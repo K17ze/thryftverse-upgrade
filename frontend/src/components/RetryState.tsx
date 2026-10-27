@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AnimatedPressable } from './AnimatedPressable';
+import { AppIcon } from './common/AppIcon';
 import { Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
@@ -23,7 +23,7 @@ export function RetryState({ onRetry, message = 'Something went wrong.' }: Retry
   return (
     <View style={styles.container}>
       <Reanimated.View entering={enter} style={styles.iconBox}>
-        <Ionicons name="warning-outline" size={64} color={colors.dangerText} />
+        <AppIcon concept="warning" size="xxl" color="dangerText" decorative />
       </Reanimated.View>
 
       <Reanimated.Text entering={enter} style={styles.title}>

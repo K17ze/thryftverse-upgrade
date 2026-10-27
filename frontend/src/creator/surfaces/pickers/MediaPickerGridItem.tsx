@@ -8,8 +8,8 @@
 import React, { useEffect } from 'react';
 import { View, Text, Pressable, type ImageStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar, HitSlop } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { HitSlop } from '../../../theme/designTokens';
 import { type ThemeColors } from '../../../theme/ThemeContext';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -82,7 +82,7 @@ export function MediaGridItem({
         />
         {asset.mediaType === 'video' && (
           <View style={styles.mediaGridVideoBadge}>
-            <Ionicons name="play" size={IconGrammar.badge} color={colors.scrimTextPrimary} aria-hidden={true} />
+            <AppIcon concept="play" variant="filled" size="micro" color="scrimTextPrimary" decorative />
             {asset.durationMs != null && (
               <Text style={styles.mediaGridDuration}>
                 {Math.floor(asset.durationMs / 1000)}s
@@ -93,7 +93,7 @@ export function MediaGridItem({
         {isSelected && (
           <View style={[styles.mediaGridSelectedOverlay, { borderColor: colors.brand }]}>
             <Reanimated.View style={[styles.mediaGridSelectionBadge, { backgroundColor: colors.brand }, badgeStyle]}>
-              <Ionicons name="checkmark" size={10} color={colors.scrimTextPrimary} aria-hidden={true} />
+              <AppIcon concept="check" size="micro" color="scrimTextPrimary" decorative />
             </Reanimated.View>
           </View>
         )}

@@ -8,11 +8,14 @@
  * 22: SwipeableMessage reset displacement only in onEnd. Commit logic now
  *     lives in onEnd and unconditional reset in onFinalize; the gesture
  *     emits a single threshold haptic instead of threshold + fire.
+ *
+ * Plus: a message the risk system holds from the other participants is
+ *     announced as held and never carries a delivery claim.
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
-import { Pressable } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { MessageBubble } from '../components/chat/MessageBubble';
 import { SwipeableMessage } from '../components/SwipeableMessage';
 
@@ -444,5 +447,54 @@ describe('SwipeableMessage gesture lifecycle', () => {
 
     expect(hapticSpies.selection).not.toHaveBeenCalled();
     expect(hapticSpies.light).not.toHaveBeenCalled();
+  });
+});
+
+/* ── A held message is never presented as delivered ── */
+
+describe('MessageBubble held-for-review state', () => {
+  const heldProps = {
+    id: 'm1',
+    conversationId: 'c1',
+    isMe: true,
+    text: 'will post after the weekend',
+    status: 'sent' as const,
+    readStatus: 'sent' as const,
+    moderationState: 'quarantined' as const,
+  };
+
+  const visibleCopy = (root: any) =>
+    root
+      .findAllByType(Text)
+      .map((n: any) => (typeof n.props.children === 'string' ? n.props.children : ''))
+      .join(' ');
+
+  /** Delivery claims are always announced through an accessibility label. */
+  const deliveryClaims = (root: any) =>
+    root.findAll((n: any) =>
+      ['Message sent', 'Message delivered', 'Message read'].includes(
+        String(n.props?.accessibilityLabel ?? '')
+      ));
+
+  it('names the hold in the bubble label and shows it as copy', () => {
+    const { root } = render(<MessageBubble {...heldProps} />);
+
+    const bubble = findBubble(
+      root,
+      'Your message, will post after the weekend, held for review, visible only to you',
+    );
+    expect(bubble).toBeTruthy();
+    expect(visibleCopy(root)).toContain('Only you can see this');
+  });
+
+  it('renders no delivery claim for a row no other participant receives', () => {
+    const { root } = render(<MessageBubble {...heldProps} />);
+    expect(deliveryClaims(root)).toHaveLength(0);
+  });
+
+  it('keeps the ordinary sent receipt when nothing was held', () => {
+    const { root } = render(<MessageBubble {...heldProps} moderationState={undefined} />);
+    expect(deliveryClaims(root).length).toBeGreaterThan(0);
+    expect(visibleCopy(root)).not.toContain('Only you can see this');
   });
 });

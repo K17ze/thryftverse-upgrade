@@ -31,6 +31,27 @@ export interface PortfolioProjectionRow {
   marketValueGbp: number | null;
   costBasisGbp: number;
   unrealisedPnlGbp: number | null;
+  /**
+   * Machine-readable honesty flag: `true` exactly when no truthful mark
+   * exists (unitPriceGbp/marketValueGbp/unrealisedPnlGbp are null). The
+   * client must render "Unpriced" — never coerce the nulls to £0.00 /
+   * −100% P&L.
+   *
+   * Why not fall back to the offering price for 'allocated' assets: once a
+   * primary offering fully allocates, the holder's only exit is the
+   * secondary book. The issue price is what they PAID (already carried by
+   * costBasisGbp), not a price they can exit at — a fresh secondary bid
+   * could clear far below it. Emitting it as the mark would fabricate a
+   * realizable valuation, so 'allocated'-never-traded stays markBasis
+   * 'none' with unpriced: true.
+   */
+  unpriced: boolean;
+  /**
+   * Lifetime realised P&L on this position (coown_holdings.realized_pnl_gbp)
+   * — booked proceeds from prior sells, independent of the current mark.
+   * null when unknown, never fabricated.
+   */
+  realizedPnlGbp: number | null;
   marketStatus: string;
   offeringStatus: string;
   bestBidGbp: number | null;
@@ -110,6 +131,7 @@ interface ProjectionDbRow {
   ask_depth_units: string | number;
   has_exit: boolean;
   avg_entry_price_gbp: string | number;
+  realized_pnl_gbp: string | number | null;
   lockup_end_date: string | null;
 }
 
@@ -118,7 +140,8 @@ const PROJECTION_SQL = `
     SELECT
       h.asset_id,
       h.units_owned,
-      h.avg_entry_price_gbp
+      h.avg_entry_price_gbp,
+      h.realized_pnl_gbp
     FROM coown_holdings h
     WHERE h.user_id = $1
       AND h.units_owned > 0
@@ -155,7 +178,8 @@ const PROJECTION_SQL = `
       COALESCE(SUM(o.remaining_units) FILTER (WHERE o.side = 'sell'), 0)::int AS ask_depth_units
     FROM coown_orders o
     JOIN user_holdings uh ON uh.asset_id = o.asset_id
-    WHERE o.status IN ('open', 'partially_filled')
+    WHERE o.user_id <> $1
+      AND o.status IN ('open', 'partially_filled')
       AND o.remaining_units > 0
       AND (o.expires_at IS NULL OR o.expires_at > NOW())
     GROUP BY o.asset_id
@@ -185,6 +209,7 @@ const PROJECTION_SQL = `
     COALESCE(book.ask_depth_units, 0)::text AS ask_depth_units,
     EXISTS (SELECT 1 FROM exits e WHERE e.asset_id = a.id) AS has_exit,
     uh.avg_entry_price_gbp,
+    uh.realized_pnl_gbp,
     a.lockup_end_date
   FROM user_holdings uh
   JOIN coown_assets a ON a.id = uh.asset_id
@@ -217,6 +242,14 @@ function rowToProjection(
   const offeringStatus = computeOfferingStatus(isOpen, availableUnits);
 
   // Mark basis precedence: last trade → reference appraisal → offering → none.
+  //
+  // The 'offering' rung applies ONLY while allocation is still open — the
+  // issue price is then a live primary price the holder genuinely paid and
+  // can still transact at. For a fully allocated ('allocated') offering
+  // with no settled secondary trade and no appraisal, the issue price is
+  // NOT an honest mark: exit is only via the secondary book, so the
+  // ladder resolves to 'none' and the row carries unpriced: true rather
+  // than a fabricated valuation.
   let markBasis: PortfolioProjectionRow['markBasis'];
   let unitPriceGbp: number | null;
   let markTimestamp: string | null;
@@ -269,6 +302,8 @@ function rowToProjection(
     marketValueGbp,
     costBasisGbp,
     unrealisedPnlGbp,
+    unpriced: unitPriceGbp === null,
+    realizedPnlGbp: toNumber(row.realized_pnl_gbp),
     marketStatus,
     offeringStatus,
     bestBidGbp: toNumber(row.best_bid_gbp),

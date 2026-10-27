@@ -10,6 +10,13 @@ import { EmojiArtworkIcon } from '../../shared/emojiArtworkIcon';
 export function WeatherLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'weather' }> }) {
   const { payload } = layer;
   const { colors } = useAppTheme();
+  // The same reading `weatherCardTexts` builds for the export and the
+  // published render: the degree only exists with a number in it - a payload
+  // with no temperature draws the condition alone, never "NaN°".
+  const temp = typeof payload.temperature === 'number' && Number.isFinite(payload.temperature)
+    ? `${Math.round(payload.temperature)}°`
+    : '';
+  const mainLine = `${temp} ${payload.condition ?? ''}`.trim();
   return (
     <View style={{
       flexDirection: 'row',
@@ -19,11 +26,11 @@ export function WeatherLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
       paddingVertical: Space.smMd,
       borderRadius: Radius.md,
       backgroundColor: payload.backgroundColor ?? colors.mediaOverlayScrim,
-      minWidth: 120 }} accessibilityLabel={`Weather, ${payload.temperature}° ${payload.condition}${payload.locationName ? `, ${payload.locationName}` : ''}`} accessibilityRole="text" accessibilityHint="Shows the weather at the chosen location">
+      minWidth: 120 }} accessibilityLabel={`Weather, ${mainLine}${payload.locationName ? `, ${payload.locationName}` : ''}`} accessibilityRole="text" accessibilityHint="Shows the weather at the chosen location">
       <EmojiArtworkIcon emoji={payload.emoji} size={TypographyV2.priceList.size} />
       <View style={{ gap: Space.xxs }}>
         <Text style={{ fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.caption.size, color: payload.textColor }} numberOfLines={1}>
-          {Math.round(payload.temperature)}° {payload.condition}
+          {mainLine}
         </Text>
         {payload.locationName ? (
           <Text style={{ fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: payload.textColor, opacity: 0.7 }} numberOfLines={1}>

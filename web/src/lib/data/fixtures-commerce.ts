@@ -659,6 +659,7 @@ import type {
   OrderSaleReceipt,
   OrderTrackingEvent,
   ReturnCase,
+  ReturnCaseEvidenceItem,
   ReturnCaseStatus,
   ReturnRemedy,
 } from '@/lib/contracts/domain';
@@ -672,6 +673,28 @@ const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString(
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const inDays = (d: number) => inHours(d * 24);
 const daysAgo = (d: number) => hoursAgo(d * 24);
+
+/**
+ * A return case's attachments, in the shape the record holds them.
+ *
+ * A case's evidence is a set of things, not a list of addresses: the server keeps
+ * one row per attachment with an id of its own (return_case_evidence,
+ * 381_return_case_evidence_identity.sql), and this store stands in for those rows,
+ * so it carries the same fields — an id, an address, and the moment the case came to
+ * hold it. Ids use the route's `rcev_` prefix with a fixture-local suffix, so no
+ * surface can mistake a fixture case for a live one while reading the same fields.
+ * `addedAt` is the case's own creation time for a case seeded with attachments, which
+ * is exactly how the migration attributes the rows it backfilled from the column this
+ * replaced.
+ */
+let fixtureEvidenceOrdinal = 0;
+function returnCaseEvidenceFixture(mediaUrls: string[], addedAt: string): ReturnCaseEvidenceItem[] {
+  return mediaUrls.map((mediaUrl) => ({
+    id: `rcev_fixture_${(fixtureEvidenceOrdinal += 1).toString(36)}`,
+    mediaUrl,
+    addedAt,
+  }));
+}
 
 /** Physical-verification floor — orders at/above this item value carry an
  *  authentication record (the buyer paid for verification at checkout). */
@@ -1085,8 +1108,13 @@ export const ORDER_ENRICHMENT: Record<string, OrderEnrichment> = {
       reasonCategory: 'not_as_described',
       reasonLabel: 'Item not as described',
       // Buyer attached two photos with the request — the listing's own
-      // imagery stands in as the received-condition evidence.
-      evidenceMediaUrls: (listingById('l17')?.images ?? []).slice(0, 2),
+      // imagery stands in as the received-condition evidence. Each one is a
+      // thing the case holds, with its own id, and the case's own creation
+      // time is when it came to hold them.
+      evidence: returnCaseEvidenceFixture(
+        (listingById('l17')?.images ?? []).slice(0, 2),
+        daysAgo(1),
+      ),
       requestedAmountGbp: null,
       stepInEligibleAt: inDays(2),
       createdAt: daysAgo(1),
@@ -1399,18 +1427,21 @@ export function requestReturnCase(
   },
 ): ReturnCase {
   const enr = enrichmentEntry(orderId);
+  const createdAt = new Date().toISOString();
   const rc: ReturnCase = {
     id: `rc-${Date.now().toString(36)}`,
     orderId,
     status: 'requested',
     reasonCategory: input.reasonId,
     reasonLabel: input.reasonLabel,
-    evidenceMediaUrls: input.evidenceMediaUrls?.length
-      ? input.evidenceMediaUrls
+    // The request names addresses; the case holds attachments. Each address named
+    // here becomes one thing the record carries, from the moment it was named.
+    evidence: input.evidenceMediaUrls?.length
+      ? returnCaseEvidenceFixture(input.evidenceMediaUrls, createdAt)
       : undefined,
     requestedAmountGbp: input.amountGbp,
     stepInEligibleAt: inDays(2),
-    createdAt: new Date().toISOString(),
+    createdAt,
   };
   enr.returnCase = rc;
   return rc;
@@ -1447,14 +1478,18 @@ export function applyReturnCaseTransition(orderId: string, action: ReturnCaseTra
     case 'decision':
       rc.status = action.decision === 'approved' ? 'approved' : 'rejected';
       break;
-    case 'evidence':
+    case 'evidence': {
       // Server semantics (POST /return-cases/:id/evidence): buyer-only,
       // legal only while 'requested'/'evidence_review', and a 'requested'
-      // case advances to 'evidence_review' on append.
+      // case advances to 'evidence_review' on append. The route appends, so
+      // what is added joins the attachments the case already holds — it does
+      // not restate them, and the ones already there keep their ids.
       if (rc.status !== 'requested' && rc.status !== 'evidence_review') return;
-      rc.evidenceMediaUrls = [...(rc.evidenceMediaUrls ?? []), ...action.urls];
+      const addedAt = new Date().toISOString();
+      rc.evidence = [...(rc.evidence ?? []), ...returnCaseEvidenceFixture(action.urls, addedAt)];
       rc.status = 'evidence_review';
       break;
+    }
     case 'reverse_shipment':
       rc.status = 'reverse_shipped';
       rc.returnCarrier = action.carrier;

@@ -4,8 +4,10 @@
  * Why these particular assertions:
  *   - The drawn list is checked as a set. A layer like this grows by accretion
  *     until it is drawing chevrons and info-circles and has become its own
- *     generic library; the seven nouns are the ones that name a thing this
- *     product has, and that boundary is worth a test.
+ *     generic library; the nouns are the ones that name a thing this product
+ *     has — the original census of seven plus the three funding/exchange
+ *     verbs task I4 audited in (`.flagship/icon-milestone/task-I4-report.md`),
+ *     and that boundary is worth a test.
  *   - The geometry is compared against `AppGlyph`'s licensed coolicons set. The
  *     failure this layer exists to fix is a noun drawn from somebody else's
  *     library, so "not copied from the library" is the load-bearing assertion.
@@ -62,7 +64,18 @@ import {
 import { APP_GLYPH_REGISTRY } from '../components/common/AppGlyph';
 import { AppIcon } from '../components/common/AppIcon';
 
-const NOUNS = ['analytics', 'auction', 'box', 'inventory', 'offer', 'trending', 'verified'];
+const NOUNS = [
+  'analytics',
+  'auction',
+  'box',
+  'deposit',
+  'inventory',
+  'offer',
+  'trade',
+  'trending',
+  'verified',
+  'withdraw',
+];
 
 function renderPair(name: string, variant: 'outline' | 'filled') {
   const glyph = (HOUSE_GLYPHS as Record<string, any>)[name][variant]({
@@ -108,7 +121,7 @@ function geometryOf(shapes: any[]): string[] {
 }
 
 describe('the house layer: nouns this product owns, drawn here', () => {
-  it('draws exactly the seven nouns, and no universal idea', () => {
+  it('draws exactly the owned nouns, and no universal idea', () => {
     expect([...HOUSE_GLYPH_NAMES].sort()).toEqual(NOUNS);
     // The census said the busiest requests in these surfaces are forward, info,
     // warning, alert, lock, close, check. Drawing any of them here would be the

@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { BottomSheet } from '../BottomSheet';
 
 export interface LookOverflowMenuProps {
   visible: boolean;
@@ -63,21 +64,12 @@ function LookOverflowMenuImpl({
   );
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable style={styles.overflowBackdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('overflow.closeMenu')}>
-        <Pressable
-          style={styles.overflowSheet}
-          onPress={(e) => e.stopPropagation()}
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.55} scrollable={false}>
+        <View
+          style={styles.overflowContent}
           accessibilityRole="menu"
           accessibilityLabel={t('overflow.menu')}
         >
-          <View style={styles.overflowHandle} />
-
           {isOwner ? (
             <>
               {/* ── Owner: take your own work off the platform ── */}
@@ -164,9 +156,8 @@ function LookOverflowMenuImpl({
               </Pressable>
             </>
           )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </View>
+    </BottomSheet>
   );
 }
 
@@ -175,25 +166,9 @@ export const LookOverflowMenu = React.memo(LookOverflowMenuImpl);
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     // ── Overflow menu — flagship bottom sheet anatomy ──
-    // Drag handle, icon+label rows, 48pt targets, hairline dividers,
-    // destructive actions in red. Slide-up animation, tap-outside dismiss.
-    overflowBackdrop: {
-      flex: 1,
-      backgroundColor: colors.overlay,
-      justifyContent: 'flex-end' },
-    overflowSheet: {
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: Radius.sheet,
-      borderTopRightRadius: Radius.sheet,
+    overflowContent: {
       paddingBottom: Space.lg,
-      paddingTop: Space.sm },
-    overflowHandle: {
-      width: Space.xl + Space.sm,
-      height: Space.xxs,
-      borderRadius: Space.xxs,
-      backgroundColor: colors.border,
-      alignSelf: 'center',
-      marginBottom: Space.md },
+    },
     overflowItem: {
       flexDirection: 'row',
       alignItems: 'center',

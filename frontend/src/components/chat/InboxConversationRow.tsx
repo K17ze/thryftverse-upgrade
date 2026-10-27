@@ -15,6 +15,7 @@ import { Space, Radius, Typography, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { CommerceStatusTone } from '../../utils/conversationClassification';
 
@@ -238,10 +239,10 @@ function InboxConversationRowBase({
                 {displayTitle}
               </Text>
               {isPinned && (
-                <Ionicons name="pin" size={11} color={colors.textMuted} style={styles.metaIcon} />
+                <AppIcon name="pin" variant="filled" size="micro" color="textMuted" style={styles.metaIcon} decorative />
               )}
               {isMuted && (
-                <Ionicons name="volume-mute" size={11} color={colors.textMuted} style={styles.metaIcon} />
+                <AppIcon name="volume-mute" size="micro" color="textMuted" style={styles.metaIcon} decorative />
               )}
             </View>
             <Text
@@ -266,13 +267,12 @@ function InboxConversationRowBase({
               </Text>
             ) : null}
             {deliveryIcon ? (
-              <Ionicons
+              <AppIcon
                 name={deliveryIcon.name}
                 size={13}
                 color={deliveryIcon.color}
                 style={styles.deliveryIcon}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                decorative
               />
             ) : null}
             {isTyping ? (

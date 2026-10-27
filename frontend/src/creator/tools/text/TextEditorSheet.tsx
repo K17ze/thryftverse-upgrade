@@ -37,6 +37,7 @@ import {
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { HitSlop } from '../../../theme/designTokens';
 import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
 import { KeyboardAwareScrollView } from '../../../platform/keyboard/KeyboardProvider';
@@ -51,6 +52,7 @@ import { TextEditorPreview } from './textEditorPreview';
 import { AlignmentTabBar, AnimationTabBar } from './textEditorTabs';
 import {
   MiniSlider,
+  EmphasisRow,
   EffectSectionHeader,
   EffectColorRow } from './textEditorControls';
 
@@ -71,6 +73,7 @@ export function TextEditorSheet({
   initialStyle,
   onConfirm }: TextEditorSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const styles = useEditorStyles(colors);
   const haptic = useHaptic();
   const {
@@ -116,6 +119,18 @@ export function TextEditorSheet({
     expandedColor,
     alignment,
     setAlignment,
+    bold,
+    setBold,
+    italic,
+    setItalic,
+    underline,
+    setUnderline,
+    boldAvailable,
+    italicAvailable,
+    setLetterSpacing,
+    setLineHeight,
+    letterSpacingValue,
+    lineHeightValue,
     alignmentLayouts,
     alignmentUnderlineLeft,
     alignmentUnderlineWidth,
@@ -131,6 +146,7 @@ export function TextEditorSheet({
     handleConfirm,
     canConfirm,
     previewTextBase,
+    previewColorRanges,
     previewShadow,
     strokeOffsets,
     previewText } = useTextEditorState({ visible, initialText, initialStyle, onConfirm });
@@ -162,6 +178,7 @@ export function TextEditorSheet({
           <TextEditorPreview
             previewText={previewText}
             previewTextBase={previewTextBase}
+            colorRanges={previewColorRanges}
             previewShadow={previewShadow}
             strokeEnabled={strokeEnabled}
             strokeColor={strokeColor}
@@ -221,6 +238,45 @@ export function TextEditorSheet({
             underlineLeft={alignmentUnderlineLeft}
             underlineWidth={alignmentUnderlineWidth}
             animateUnderline={animateUnderline}
+            colors={colors}
+          />
+
+          {/* ── Emphasis (bold / italic / underline) ── */}
+          <Text style={styles.sectionLabel}>{t('text.emphasis')}</Text>
+          <EmphasisRow
+            bold={bold}
+            italic={italic}
+            underline={underline}
+            boldAvailable={boldAvailable}
+            italicAvailable={italicAvailable}
+            onToggleBold={() => setBold((v) => !v)}
+            onToggleItalic={() => setItalic((v) => !v)}
+            onToggleUnderline={() => setUnderline((v) => !v)}
+            colors={colors}
+          />
+
+          {/* ── Spacing (tracking / leading) ── */}
+          <Text style={styles.sectionLabel}>{t('text.spacing')}</Text>
+          <MiniSlider
+            label={t('text.tracking')}
+            accessibilityLabel={t('text.trackingSlider')}
+            value={letterSpacingValue}
+            min={-2}
+            max={4}
+            step={0.1}
+            valueFormatter={(v) => `${v.toFixed(1)}px`}
+            onChange={setLetterSpacing}
+            colors={colors}
+          />
+          <MiniSlider
+            label={t('text.lineHeight')}
+            accessibilityLabel={t('text.lineHeightSlider')}
+            value={lineHeightValue}
+            min={0.9}
+            max={2}
+            step={0.05}
+            valueFormatter={(v) => `×${v.toFixed(2)}`}
+            onChange={setLineHeight}
             colors={colors}
           />
 

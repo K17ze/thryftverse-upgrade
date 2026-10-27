@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle, DimensionValue } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -13,10 +12,11 @@ import Reanimated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
-import { Space, Radius, IconGrammar, Stroke} from '../../theme/designTokens';
+import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import {
@@ -35,7 +35,7 @@ import {
  * (AGENTS §4 icon grammar). Concepts decouple copy from glyph names so the
  * registry never imports vector-icon internals.
  */
-const ICON_CONCEPT_GLYPHS: Record<IconConcept, React.ComponentProps<typeof Ionicons>['name']> = {
+const ICON_CONCEPT_GLYPHS: Record<IconConcept, string> = {
   search: 'search-outline',
   camera: 'camera-outline',
   chat: 'chatbubble-outline',
@@ -74,7 +74,7 @@ export interface FlagshipStateProps {
   subtitle?: string;
   actionLabel?: string;
   onAction?: () => void;
-  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  icon?: string;
   /** Icon concept for the state glyph / primary action. */
   actionIcon?: IconConcept;
   /** Optional secondary action (e.g. "Go back") shown below the primary. */
@@ -95,7 +95,7 @@ export interface FlagshipStateProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const DEFAULT_ICONS: Record<StateVariant, React.ComponentProps<typeof Ionicons>['name']> = {
+const DEFAULT_ICONS: Record<StateVariant, string> = {
   loading: 'sync-outline',
   empty: 'image-outline',
   error: 'alert-circle-outline',
@@ -227,10 +227,11 @@ export function FlagshipState({
         entering={enter}
         style={styles.iconSlot}
       >
-        <Ionicons
+        <AppIcon
           name={effectiveIcon}
-          size={IconGrammar.hero}
-          color={isErrorish ? colors.dangerText : colors.textMuted}
+          size="xl"
+          color={isErrorish ? 'dangerText' : 'textMuted'}
+          decorative
         />
       </Reanimated.View>
       <Reanimated.Text
@@ -366,7 +367,7 @@ function LoadingShimmer({
   return (
     <View style={styles.shimmerBlock}>
       <View style={[styles.shimmerGlyph, { backgroundColor: colors.surfaceAlt }]}>
-        <Ionicons name="image-outline" size={22} color={colors.textMuted} />
+        <AppIcon concept="image" size="standard" color="textMuted" decorative />
       </View>
       <ShimmerBar
         width="55%"

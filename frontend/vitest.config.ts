@@ -31,6 +31,11 @@ export default defineConfig({
       '@expo/vector-icons': harness('expoVectorIcons.tsx'),
       'react-native-svg': harness('reactNativeSvg.tsx'),
       'react-native-gesture-handler': harness('reactNativeGestureHandler.tsx'),
+      // Measured through the shared sheet host: BottomSheet reaches the keyboard
+      // controller through platform/keyboard/KeyboardProvider and the glass
+      // backdrop through components/LiquidGlassBackdrop.
+      'react-native-keyboard-controller': harness('reactNativeKeyboardController.tsx'),
+      '@callstack/liquid-glass': harness('callstackLiquidGlass.tsx'),
       '@react-navigation/native-stack': harness('reactNavigationNavigators.tsx'),
       '@react-navigation/bottom-tabs': harness('reactNavigationNavigators.tsx'),
       '@react-navigation/native': harness('reactNavigationNative.ts'),

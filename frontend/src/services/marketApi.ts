@@ -3059,10 +3059,47 @@ export async function removeFromCoOwnWatchlist(assetId: string): Promise<void> {
   });
 }
 
+/** Sort modes the watchlist endpoint accepts. 'watched' is the endpoint's
+ * default ordering (most recently starred first); the remaining values are
+ * the same market sorts the catalogue understands. */
+export type CoOwnWatchlistSort = 'watched' | 'volume' | 'price_asc' | 'price_desc' | 'newest' | 'movers';
+
+export interface FetchCoOwnWatchlistPageOptions {
+  limit?: number;
+  /** Opaque cursor for the next page; absent means first page. */
+  cursor?: string;
+  /** Server-side search over title, category, issuer and jurisdiction. */
+  search?: string;
+  sort?: CoOwnWatchlistSort;
+}
+
+interface FetchCoOwnWatchlistPageResponse {
+  ok: true;
+  items: MarketCoOwnAsset[];
+  /** Opaque cursor for the next page. Null when the watchlist is
+   * exhausted. Optional for backward compatibility with older backends. */
+  nextCursor?: string | null;
+}
+
+export async function fetchCoOwnWatchlistPage(
+  options: FetchCoOwnWatchlistPageOptions = {}
+): Promise<{ items: MarketCoOwnAsset[]; nextCursor: string | null }> {
+  const query = toQuery({
+    limit: options.limit,
+    cursor: options.cursor,
+    search: options.search,
+    sort: options.sort,
+  });
+  const payload = await fetchJson<FetchCoOwnWatchlistPageResponse>(`/co-own/watchlist${query}`);
+  return { items: payload.items, nextCursor: payload.nextCursor ?? null };
+}
+
+/** Items-only wrapper for callers that don't page (e.g. the store's
+ * watchlist-id hydration). New callers that page should use
+ * fetchCoOwnWatchlistPage directly. */
 export async function fetchCoOwnWatchlist(limit: number = 50): Promise<MarketCoOwnAsset[]> {
-  const query = toQuery({ limit });
-  const payload = await fetchJson<{ ok: true; items: MarketCoOwnAsset[] }>(`/co-own/watchlist${query}`);
-  return payload.items;
+  const page = await fetchCoOwnWatchlistPage({ limit });
+  return page.items;
 }
 
 /* ─── Feed: Trending ─── */
@@ -3475,6 +3512,21 @@ export async function listSyndicateExecutions(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}/executions${query}`
     );
     return payload.items;
+  } catch (error) {
+    return rethrowSyndicateUnavailable(error);
+  }
+}
+
+/** Organizer trigger for the queued pooled buy. Server requires
+ *  status='open' + fully funded + caller=organizer; settles a primary-pool
+ *  fill and allocates units pro-rata. */
+export async function executeSyndicate(syndicateId: string): Promise<Syndicate> {
+  try {
+    const payload = await fetchJson<SyndicateResponse>(
+      `/co-own/syndicates/${encodeURIComponent(syndicateId)}/execute`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' } }
+    );
+    return payload.syndicate;
   } catch (error) {
     return rethrowSyndicateUnavailable(error);
   }

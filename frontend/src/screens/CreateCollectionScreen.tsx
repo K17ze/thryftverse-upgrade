@@ -6,8 +6,8 @@ import {
   TextInput,
   Pressable,
   ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -205,7 +205,7 @@ export default function CreateCollectionScreen() {
 
         <View style={styles.flatSection}>
           <View style={styles.toggleRow}>
-            <Ionicons name={isPrivate ? 'lock-closed-outline' : 'lock-open-outline'} size={20} color={colors.textSecondary} />
+            <AppIcon name={isPrivate ? 'lock' : 'lockOpen'} size="md" color="textSecondary" decorative />
             <View style={styles.toggleText}>
               <Text style={styles.toggleLabel}>Private collection</Text>
             </View>
@@ -270,12 +270,12 @@ export default function CreateCollectionScreen() {
                           <CachedImage uri={item.images[0]} style={styles.itemThumb} contentFit="cover" accessible={false} />
                         ) : (
                           <View style={[styles.itemThumb, { backgroundColor: colors.surfaceAlt }]}>
-                            <Ionicons name="image-outline" size={20} color={colors.textMuted} />
+                            <AppIcon concept="image" size="md" color="textMuted" decorative />
                           </View>
                         )}
                         {isSelected && (
                           <View style={[styles.itemCheckBadge, { backgroundColor: colors.brand }]}>
-                            <Ionicons name="checkmark" size={14} color={colors.textInverse} />
+                            <AppIcon concept="check" size="xs" color="textInverse" decorative />
                           </View>
                         )}
                       </View>

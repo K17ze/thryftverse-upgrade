@@ -11,7 +11,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -52,7 +52,7 @@ export function CoOwnSupportCTA({
     ]}>
       {/* Header */}
       <View style={styles.headerRow}>
-        <Ionicons name="headset-outline" size={16} color={colors.textSecondary} />
+        <AppIcon name="headset-outline" size="sm" color="textSecondary" decorative />
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
           Support
         </Text>
@@ -74,7 +74,7 @@ export function CoOwnSupportCTA({
             accessibilityLabel="Contact support"
           >
             <View style={styles.actionLeft}>
-              <Ionicons name="chatbubbles-outline" size={16} color={colors.textPrimary} />
+              <AppIcon name="chatbubbles-outline" size="sm" color="textPrimary" decorative />
               <View style={styles.actionTextWrap}>
                 <Text style={[styles.actionTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                   Contact support
@@ -86,7 +86,7 @@ export function CoOwnSupportCTA({
                 )}
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
+            <AppIcon concept="forward" size={15} color="textMuted" decorative />
           </Pressable>
         )}
 
@@ -101,12 +101,12 @@ export function CoOwnSupportCTA({
             accessibilityLabel="Raise a dispute"
           >
             <View style={styles.actionLeft}>
-              <Ionicons name="flag-outline" size={16} color={colors.textPrimary} />
+              <AppIcon concept="flag" size="sm" color="textPrimary" decorative />
               <Text style={[styles.actionTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                 Raise a dispute
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
+            <AppIcon concept="forward" size={15} color="textMuted" decorative />
           </Pressable>
         )}
 
@@ -121,7 +121,7 @@ export function CoOwnSupportCTA({
             <Text style={[styles.historyText, { color: colors.textSecondary }]}>
               Support history
             </Text>
-            <Ionicons name="chevron-forward" size={13} color={colors.textMuted} />
+            <AppIcon concept="forward" size={13} color="textMuted" decorative />
           </AnimatedPressable>
         )}
       </View>

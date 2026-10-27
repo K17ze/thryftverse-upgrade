@@ -14,8 +14,7 @@ import { Image } from 'expo-image';
 import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import {
   searchUsers,
@@ -109,7 +108,7 @@ export const MentionPicker = React.memo(function MentionPicker({ onClose, onAddL
   return (
     <PickerShell title="Add Mention" onClose={onClose} compact>
       <View style={styles.searchRow}>
-        <Ionicons name="search" size={IconGrammar.metadata} color={colors.textMuted} style={styles.searchIcon} aria-hidden={true} />
+        <AppIcon concept="search" variant="filled" size="sm" color="textMuted" style={styles.searchIcon} decorative />
         <TextInput
           style={styles.searchInput}
           placeholder="Search by username..."

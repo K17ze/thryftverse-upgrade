@@ -30,6 +30,7 @@ import {
   proposeReturnRemedy,
   recordReturnInspection,
   rejectReturnRemedy,
+  removeReturnCaseEvidence,
   respondToReturnCase,
   requestReturnCaseEvidence,
   submitReturnEvidence,
@@ -151,21 +152,22 @@ export function useReturnCaseActions(
           break;
         case 'evidence': {
           // Verified upload URLs only — the file picker's own states gate what a
-          // caller can put in this action, and the server re-validates the window.
-          // A replace restates the list the case should now hold, so the line the
-          // reader is given names the change they made instead of assuming it was an
-          // addition: "Evidence added" over a case that just lost a photograph is
-          // the same lie as a control that only produces a refusal (§11). The state
-          // the case ends in is the server's answer, which the caller re-reads.
-          const mode = action.mode ?? 'append';
-          await submitReturnEvidence(returnCaseId, action.urls, mode);
-          // The counts belong to the record, and this caller is not reading them here, so the
-          // line says only what it knows from what it asked for.
-          message = mode === 'replace'
-            ? (action.urls.length === 0
-              ? 'The attachments on this return have changed. It now holds none.'
-              : 'The attachments on this return have changed.')
-            : 'Evidence added to this return.';
+          // caller can put in this action, and the server re-validates the window and
+          // the room. This route appends, and nothing else, so the line can state the
+          // one thing it is true to state. The state the case ends in is the server's
+          // answer, which the caller re-reads.
+          await submitReturnEvidence(returnCaseId, action.urls);
+          message = 'Evidence added to this return.';
+          break;
+        }
+        case 'evidence-remove': {
+          // One named attachment off the buyer's own case. The wording says which thing
+          // it did — the record's answer is about that id, so a line about "the
+          // attachments" would describe a change the reader did not make — and it stops
+          // there: the route leaves the case's state and its other attachments where
+          // they were, so claiming anything more would be a claim this call did not earn.
+          await removeReturnCaseEvidence(returnCaseId, action.evidenceId);
+          message = 'That attachment is no longer on this return.';
           break;
         }
         case 'evidence-request': {

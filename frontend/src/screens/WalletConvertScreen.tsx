@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
@@ -37,8 +37,6 @@ import { izeToUsd } from '../utils/currency';
 import { CURRENCIES } from '../constants/currencies';
 import { COPY } from '../constants/copy';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
-
-import { IconGrammar } from '../theme/designTokens';
 
 // WalletConvertScreen — thin orchestrator for the 1ZE → fiat convert
 // surface. Balance hydration lives in hooks/wallet/useConvertData, the
@@ -207,7 +205,7 @@ export default function WalletConvertScreen() {
             { backgroundColor: colors.dangerSubtle, borderBottomColor: colors.border },
           ]}
         >
-          <Ionicons name="cloud-offline-outline" size={IconGrammar.metadata} color={colors.dangerText} />
+          <AppIcon name="cloud-offline-outline" size="sm" color="dangerText" decorative />
           <Text style={[styles.offlineBannerText, { color: colors.textPrimary }]}>
             {COPY.offline}
           </Text>

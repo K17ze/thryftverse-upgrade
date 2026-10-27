@@ -16,6 +16,7 @@ import { skiaAvailable, type SkPath } from '../../tools/drawing/drawingSkia';
 import type { Tool, Point, PathEntry } from './cutoutSheetShared';
 import { PathOverlay } from './PathOverlay';
 import { styles } from './cutoutSheetStyles';
+import { TransformChrome } from '../../shared/transformChrome';
 
 interface CutoutCanvasProps {
   displaySize: { width: number; height: number };
@@ -73,7 +74,10 @@ export function CutoutCanvas({
             style={{ width: '100%', height: '100%' }}
             contentFit="cover"
           />
-          {/* Crop bounding box preview overlay */}
+          {/* Crop bounding box preview overlay. A boundary drawn over the
+              image is chrome, not brand: 1pt neutral per TransformChrome.
+              (It was 2pt brand — the same weight the reference tables spend
+              on a focused control or a canvas container.) */}
           {previewCrop && cropBBox && (
             <View
               style={{
@@ -82,8 +86,8 @@ export function CutoutCanvas({
                 top: Math.max(0, cropBBox.minY),
                 width: Math.min(displaySize.width, cropBBox.maxX - cropBBox.minX),
                 height: Math.min(displaySize.height, cropBBox.maxY - cropBBox.minY),
-                borderWidth: 2,
-                borderColor: colors.brand,
+                borderWidth: TransformChrome.crop.frameWidth,
+                borderColor: TransformChrome.outline.color,
                 backgroundColor: 'transparent' }}
               pointerEvents="none"
             />

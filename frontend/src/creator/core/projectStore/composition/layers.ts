@@ -352,6 +352,11 @@ const HashtagLayerPayloadSchema = z.object({
 const TimeLayerPayloadSchema = z.object({
   displayTime: z.string().default(() => new Date().toISOString()),
   format: z.enum(['time', 'date', 'datetime']).default('time'),
+  // The clock string the author saw when the sticker was placed. Stored so all
+  // three renderers draw the same words regardless of the host locale that
+  // happens to run them; documents without it fall back to formatting
+  // `displayTime` on the engine that draws them.
+  label: z.string().max(48).optional(),
   textColor: z.string().default('#ffffff'),
   backgroundColor: z.string().optional(),
 });

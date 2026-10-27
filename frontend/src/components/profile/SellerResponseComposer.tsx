@@ -1,12 +1,12 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, TextInput, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
 import { haptics } from '../../utils/haptics';
+import { BottomSheet } from '../BottomSheet';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -60,22 +60,14 @@ export function SellerResponseComposer({
   }, [isSubmitting, onClose]);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={handleClose}
-    >
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
+    <BottomSheet visible={visible} onDismiss={handleClose} snapPoint={0.65}>
+        <View style={styles.content}>
 
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.headerIcon}>
-                <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.brand} />
+                <AppIcon name="inbox" size="compact" color="brand" decorative />
               </View>
               <View>
                 <Text style={styles.title}>Respond to review</Text>
@@ -93,13 +85,13 @@ export function SellerResponseComposer({
               accessibilityLabel="Close response composer"
               style={({ pressed }) => pressed && { opacity: 0.5 }}
             >
-              <Ionicons name="close" size={22} color={colors.textMuted} />
+              <AppIcon concept="close" size="standard" color="textMuted" decorative />
             </Pressable>
           </View>
 
           {/* Guidance */}
           <View style={styles.guidanceBox}>
-            <Ionicons name="information-circle-outline" size={14} color={colors.textMuted} />
+            <AppIcon concept="info" size="xs" color="textMuted" decorative />
             <Text style={styles.guidanceText}>
               Your response is public. Address the transaction factually.
             </Text>
@@ -131,12 +123,11 @@ export function SellerResponseComposer({
               size="md"
               hapticFeedback="medium"
               accessibilityLabel="Post seller response"
-              icon={isSubmitting ? undefined : <Ionicons name="send-outline" size={16} color={colors.textInverse} />}
+              icon={isSubmitting ? undefined : <AppIcon concept="send" size="sm" color="textInverse" decorative />}
             />
           </View>
         </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -144,23 +135,8 @@ export function SellerResponseComposer({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: colors.overlay },
-  sheet: {
-    backgroundColor: colors.background,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+  content: {
     paddingBottom: Space.xl },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.sm,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginTop: Space.sm,
-    marginBottom: Space.md },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',

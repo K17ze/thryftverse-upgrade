@@ -75,6 +75,47 @@ describe('createOrder — reservation expiry surfacing', () => {
     });
     expect(order.checkoutExpiresAt).toBeNull();
   });
+
+  it('folds the database’s own answer about the hold into the order', async () => {
+    fetchJson.mockResolvedValue({
+      ok: true,
+      order: { ...BASE_ORDER },
+      checkout: {
+        reservationId: 'res_2',
+        expiresAt: '2026-10-14T10:30:00.000Z',
+        expired: false,
+        quoteVersion: 'v2',
+        quoteHash: 'qh_2',
+      },
+    });
+
+    const order = await createOrder({
+      buyerId: 'u_buyer',
+      listingId: 'lst_1',
+      idempotencyKey: 'order-key-3',
+      shippingQuoteId: 'q_1',
+      postageFeeGbp: 3.49,
+    });
+
+    expect(order.reservationExpired).toBe(false);
+  });
+
+  it('carries an expired answer through — the notice must not render it as held', async () => {
+    fetchJson.mockResolvedValue({
+      ok: true,
+      order: { ...BASE_ORDER, reservationExpired: true },
+    });
+
+    const order = await createOrder({
+      buyerId: 'u_buyer',
+      listingId: 'lst_1',
+      idempotencyKey: 'order-key-4',
+      shippingQuoteId: 'q_1',
+      postageFeeGbp: 3.49,
+    });
+
+    expect(order.reservationExpired).toBe(true);
+  });
 });
 
 describe('checkoutTotalsDiverge', () => {

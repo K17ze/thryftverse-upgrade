@@ -21,6 +21,7 @@ import Reanimated, {
   Easing,
 } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Space, Radius, Elevation, Control } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -88,11 +89,11 @@ export function LayerFloatingMenu({ visible, actions, x, y, bounds }: LayerFloat
           accessibilityRole="button"
           accessibilityLabel={action.label}
         >
-          <Ionicons
+          <AppIcon
             name={action.icon}
-            size={22}
-            color={action.destructive ? colors.dangerText : colors.textPrimary}
-            accessible={false}
+            size="standard"
+            color={action.destructive ? 'dangerText' : 'textPrimary'}
+            decorative
           />
         </Pressable>
       ))}

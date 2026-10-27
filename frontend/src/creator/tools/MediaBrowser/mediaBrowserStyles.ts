@@ -14,7 +14,7 @@ import {
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 
-export function createStyles(colors: ThemeColors, thumbSize: number) {
+export function createStyles(colors: ThemeColors, tileSize: number) {
   return StyleSheet.create({
     // ── Header ──
     header: {
@@ -110,8 +110,8 @@ export function createStyles(colors: ThemeColors, thumbSize: number) {
       paddingHorizontal: Space.md,
       paddingBottom: Space.xl },
     mediaGridCell: {
-      width: thumbSize,
-      height: thumbSize,
+      width: tileSize,
+      height: tileSize,
       borderRadius: Radius.md,
       overflow: 'hidden',
       justifyContent: 'center',

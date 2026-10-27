@@ -15,6 +15,7 @@ import { useA11yAudit } from '../hooks/useA11yAudit';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useBreakpoint } from '../hooks/useBreakpoint';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Motion } from '../theme/motionTokens';
 import { CommerceStateCanvas } from '../components/commerce';
 import { CommerceDetailHeader } from '../components/commerce/detail';
@@ -61,6 +62,7 @@ export default function AuctionDetailScreen() {
   const { currencySymbol } = useFormattedPrice();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler((event) => {
@@ -233,14 +235,14 @@ export default function AuctionDetailScreen() {
         <CommerceStateCanvas
           state="error"
           family="auction"
-          title="Unable to load auction"
+          title={t('stateCopy:variants.error.headline')}
           message={error}
           onRetry={() => {
             setLoading(true);
             void fetchDetail();
           }}
-          retryLabel="Try again"
-          secondaryActionLabel="Go Back"
+          retryLabel={t('stateCopy:actions.tryAgain')}
+          secondaryActionLabel={t('stateCopy:actions.goBack')}
           onSecondaryAction={() => navigation.goBack()}
         />
       </View>
@@ -253,10 +255,10 @@ export default function AuctionDetailScreen() {
         <CommerceStateCanvas
           state="unavailable"
           family="auction"
-          title="Auction not found"
-          message="This auction may have ended, been removed, or is no longer available."
+          title={t('stateCopy:variants.unavailable.headline')}
+          message={t('stateCopy:variants.unavailable.body')}
           onRetry={() => navigation.navigate('AuctionHome')}
-          retryLabel="Back to auctions"
+          retryLabel={t('auction.activity.browseAuctions')}
         />
       </View>
     );
@@ -290,7 +292,7 @@ export default function AuctionDetailScreen() {
         onBack={() => navigation.goBack()}
         rightAction={{
           icon: 'share-outline',
-          label: 'Share auction',
+          label: t('common:buttons.share'),
           onPress: social.openShare,
         }}
       />

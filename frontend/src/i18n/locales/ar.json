@@ -914,11 +914,60 @@
       "unsettledSaleProceeds": "عائدات بيع غير مُحوّلة",
       "withdrawable": "قابل للسحب",
       "sellerEarnings": "أرباح البائع",
+      "earnings": {
+        "awaitingDelivery": "بانتظار التوصيل",
+        "heldUntil": "محجوز حتى {{date}}",
+        "releaseDue": "انتهت مدة الحجز — جارٍ تحويل المبلغ للبائع",
+        "releaseNotScheduled": "تم تأكيد التوصيل — لم يتم جدولة التحويل",
+        "deliveryException": "استثناء — الأموال محجوزة بانتظار الحل",
+        "onHold": "محجوز",
+        "exceptionHeld": "محجوز — استثناء في التوصيل",
+        "showingOfTotal": "عرض {{shown}} من {{total}}"
+      },
       "safeguarded": "محمي",
       "safeguardingPending": "حماية معلّقة",
       "evidence": "الأدلة",
       "terms": "الشروط",
-      "activity": "النشاط"
+      "activity": "النشاط",
+      "history": {
+        "errorTitle": "تعذّر تحميل السجل",
+        "errorSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+        "retry": "حاول مرة أخرى",
+        "emptyTitle": "لا توجد معاملات بعد",
+        "emptySubtitle": "ستظهر معاملاتك بعملة 1ZE والعملات الورقية هنا فور بدء التداول.",
+        "loadMoreRetry": "تعذّر تحميل المزيد · إعادة المحاولة",
+        "loadMoreRetryA11y": "أعد محاولة تحميل المزيد من النشاط",
+        "loadingMore": "جارٍ تحميل المزيد…",
+        "rowA11y": "{{label}}، {{direction}} {{amount}}، {{time}}",
+        "title": "النشاط",
+        "subtitle": "حركة الأموال في المحفظة",
+        "filterAll": "الكل",
+        "filter1ze": "1ZE",
+        "filterFiat": "ورقية",
+        "filterAllA11y": "إظهار كل النشاط",
+        "filter1zeA11y": "إظهار نشاط 1ZE",
+        "filterFiatA11y": "إظهار نشاط العملات الورقية"
+      },
+      "direction": {
+        "credit": "إيداع",
+        "debit": "خصم"
+      },
+      "txDetail": {
+        "status": {
+          "posted": "مُسجَّلة"
+        },
+        "date": "التاريخ",
+        "type": "النوع",
+        "asset": "الأصل",
+        "amount": "المبلغ",
+        "balanceAfter": "الرصيد بعد",
+        "reference": "المرجع",
+        "related": "مرتبط",
+        "fee": "الرسوم",
+        "anchor": "القيمة المرجعية (INR)",
+        "rate": "سعر الذهب (INR/غ)",
+        "copy": "نسخ {{value}}"
+      }
     },
     "order": {
       "title": "الطلب",
@@ -931,6 +980,14 @@
       "statusRefunded": "تم الاسترداد",
       "holdBuyerUntil": "المنتج محجوز حتى {{time}} — ادفع قبل ذلك للاحتفاظ بهذا الطلب",
       "holdBuyerLapsed": "انتهت صلاحية حجزك لهذا المنتج — قد يُتاح لمشترين آخرين",
+      "escrowTitle": "الدفعة محفوظة لدى الوسيط",
+      "escrowAwaitingDelivery": "تم تأكيد الدفع. يُدفع للبائع بعد تأكيد التوصيل.",
+      "escrowSellerHoldsUntilDelivery": "تستلم المبلغ بعد تأكيد التوصيل.",
+      "escrowConfirmToRelease": "تم تأكيد التوصيل. أكّد الاستلام لتحويل المبلغ إلى البائع.",
+      "escrowWindowUntil": "يمكنك الإبلاغ عن مشكلة حتى {{date}}. بعد ذلك يُحوَّل المبلغ إلى البائع.",
+      "escrowWindowClosed": "انتهت مدة الإبلاغ عن مشكلة. يتم الآن تنفيذ الدفعة للبائع.",
+      "escrowHeldUnspecified": "دفعتك محفوظة حتى يُحسم هذا الطلب.",
+      "escrowReleasedToSeller": "تم تحويل مبالغ هذا الطلب إلى البائع.",
       "holdSellerUntil": "محجوز للمشتري حتى {{time}}",
       "holdSellerLapsed": "انتهت صلاحية حجز المشتري — قد يُلغى هذا الطلب",
       "receipt": {
@@ -956,7 +1013,116 @@
         "buyNowBelowBid": "يجب أن يكون سعر «اشترِ الآن» أعلى من عطاء البداية.",
         "live": "المزاد مباشر الآن.",
         "scheduled": "تم جدولة المزاد بنجاح.",
-        "launchFailed": "تعذر إطلاق المزاد. حاول مرة أخرى."
+        "launchFailed": "تعذر إطلاق المزاد. حاول مرة أخرى.",
+        "reserveAboveBuyNow": "يجب أن يكون السعر الاحتياطي مساويًا لسعر «اشترِ الآن» أو أقل منه.",
+        "scheduledStart": "يبدأ في {{date}} الساعة {{time}}",
+        "launchCta": "إطلاق المزاد المباشر",
+        "scheduleCta": "جدولة المزاد",
+        "launchingCta": "جارٍ الإطلاق…",
+        "schedulingCta": "جارٍ الجدولة…",
+        "resultLiveTitle": "المزاد مباشر",
+        "resultScheduledTitle": "تمت جدولة مزادك",
+        "enterLiveRoom": "ادخل غرفة المزاد المباشر",
+        "viewAuction": "عرض المزاد",
+        "instantDropInsight": "إصدار فوري — تظهر قطعتك على منصة العرض المباشرة الآن.",
+        "scheduledDropInsight": "تُخطِر الإصدارات المجدولة هواة الجمع المتابعين قبل بدء العد التنازلي.",
+        "headerTitle": "إطلاق إصدار المزاد",
+        "headerSubtitle": "استوديو الأرشيف المباشر",
+        "phaseTiming": "الإصدار والتوقيت",
+        "phaseEconomics": "الاقتصاد وسلم المزايدة",
+        "selectionEyebrow": "اختيار من الأرشيف",
+        "selectionHeading": "قطعة مجدولة للإصدار",
+        "noPieceSelected": "لم تُختَر أي قطعة",
+        "catalogValuation": "تقييم الكتالوج",
+        "switchPiece": "بدّل القطعة ({{count}} متاحة)",
+        "scheduleEyebrow": "جدول الإصدار",
+        "scheduleHeading": "نافذة وقت الإطلاق",
+        "durationEyebrow": "الحد الزمني",
+        "durationHeading": "مدة الإصدار",
+        "window": {
+          "m0": "إصدار مباشر الآن",
+          "m30": "بعد 30 دقيقة",
+          "m60": "بعد ساعة واحدة",
+          "m180": "بعد 3 ساعات"
+        },
+        "windowBadge": {
+          "m0": "فوري",
+          "m30": "تشويقي",
+          "m60": "الساعة الذهبية",
+          "m180": "ذروة الزيارات"
+        },
+        "duration": {
+          "h3": "3 ساعات خاطفة",
+          "h6": "6 ساعات مميزة",
+          "h12": "12 ساعة مسائية",
+          "h24": "24 ساعة يوم كامل",
+          "h72": "3 أيام أرشيف"
+        },
+        "durationSub": {
+          "h3": "كثافة عالية",
+          "h6": "النافذة القياسية",
+          "h12": "عبر المناطق الزمنية",
+          "h24": "أقصى وصول",
+          "h72": "قطعة لهواة الجمع"
+        },
+        "liveNow": "مباشر الآن",
+        "liveImmediately": "مباشر فورًا",
+        "editTiming": "تعديل التوقيت",
+        "startsInMinutes": "يبدأ بعد {{minutes}} د",
+        "durationFallback": "{{hours}} س",
+        "floorEyebrow": "حد البداية",
+        "floorHeading": "عطاء المطرقة الافتتاحي",
+        "startingBidA11y": "عطاء البداية",
+        "equivalentTo": "يعادل {{amount}}",
+        "quickPresets": "إعدادات سريعة:",
+        "presetFloor50": "50% من الحد الأدنى",
+        "presetValue70": "70% من القيمة",
+        "presetRetail90": "90% قريبًا من سعر التجزئة",
+        "minBidStep": "الحد الأدنى لخطوة العطاء",
+        "minBidStepHint": "يجب أن يتجاوز كل عطاء جديد سابقه بهذا المبلغ على الأقل.",
+        "minBidStepA11y": "الحد الأدنى لخطوة العطاء",
+        "invalidIncrement": "أدخل خطوة عطاء صحيحة.",
+        "incrementTooLarge": "خطوة العطاء كبيرة جدًا.",
+        "reserveEyebrow": "حماية الأمان",
+        "confidentialPill": "سري",
+        "reserveHeading": "السعر الاحتياطي (اختياري)",
+        "reserveDesc": "مخفي عن المزايدين. إذا لم تصل المزايدة إلى سعرك الاحتياطي، فلست ملزمًا بالبيع.",
+        "reserveA11y": "السعر الاحتياطي",
+        "reservePlaceholder": "0.00 (اتركه فارغًا لعدم وجود سعر احتياطي)",
+        "protectedAt": "محمي عند {{amount}}",
+        "setReserve": "تعيين الاحتياطي:",
+        "presetReserve20": "+20% فوق البداية",
+        "presetReserveRetail": "سعر الكتالوج",
+        "clearReserve": "مسح",
+        "buyNowEyebrow": "فتح فوري",
+        "buyNowHeading": "خيار «اشترِ الآن»",
+        "buyNowTitle": "تفعيل الدفع الفوري",
+        "buyNowDesc": "يتيح لمشتٍ حاسم إنهاء المزاد والشراء فورًا.",
+        "buyNowA11y": "سعر «اشترِ الآن»",
+        "instantBuyoutAt": "شراء فوري بسعر {{amount}}",
+        "invalidBuyNow": "أدخل سعر «اشترِ الآن» صحيحًا.",
+        "settlementHeading": "ضمان بروتوكول المزاد",
+        "protocolFeeLabel": "رسوم البروتوكول",
+        "protocolFeeValue": "3% عند البيع الناجح",
+        "escrowLabel": "تحرير الضمان",
+        "escrowValue": "يُحرَّر عند تأكيد التسليم",
+        "antiSnipingLabel": "حماية ضد المزايدة الخاطفة",
+        "antiSnipingValue": "+5 دقائق على العطاءات في آخر 5 دقائق",
+        "continueCta": "اضبط اقتصاديات الإصدار ←",
+        "continueA11y": "متابعة إلى الاقتصاديات",
+        "backToTiming": "التوقيت",
+        "launchA11y": "إطلاق إصدار المزاد",
+        "resultOpeningBid": "العطاء الافتتاحي",
+        "resultReserve": "الاحتياطي (سري)",
+        "resultBuyNow": "سقف «اشترِ الآن»",
+        "returnToStudio": "العودة إلى استوديو البائع",
+        "picker": {
+          "title": "اختر قطعة",
+          "search": "ابحث في عروضك",
+          "noMatches": "لا توجد عروض مطابقة لبحثك",
+          "empty": "لا توجد عروض متاحة",
+          "rowA11y": "اختر {{title}}"
+        }
       }
     }
   },
@@ -2107,6 +2273,89 @@
       "processing": "جارٍ المعالجة",
       "loadError": "تعذّر تحميل هذه الصورة.",
       "retry": "حاول مرة أخرى"
+    },
+    "capture": {
+      "reviewRetake": "إعادة الالتقاط",
+      "reviewRetakeLabel": "إعادة التقاط الصورة",
+      "reviewRetakeHint": "يتجاهل اللقطة ويعود إلى الكاميرا",
+      "reviewUse": "استخدام",
+      "reviewUseHint": "يفتح المحرر بهذه اللقطة",
+      "reviewSearch": "بحث",
+      "reviewSearchHint": "يبدأ بحثًا مرئيًا بالصورة الملتقطة",
+      "reviewSave": "حفظ",
+      "reviewSaveHint": "يحفظ هذه اللقطة في ألبوم الكاميرا",
+      "reviewSaved": "تم الحفظ",
+      "reviewSaveDone": "تم الحفظ في ألبوم الكاميرا",
+      "reviewSavePermission": "اسمح بالوصول إلى الصور للحفظ",
+      "reviewSaveError": "تعذّر حفظ هذه اللقطة",
+      "reviewSend": "إرسال",
+      "reviewSendHint": "يفتح صفحة النشر بهذه اللقطة",
+      "reviewCaptionHint": "اضغط لإضافة وصف",
+      "reviewCaptionHintA11y": "يفتح المحرر وأداة الوصف جاهزة",
+      "railFlip": "قلب الكاميرا",
+      "railFlipHint": "يبدّل بين الكاميرا الأمامية والخلفية",
+      "railFlash": "الفلاش {{state}}",
+      "railFlashHint": "يبدّل الفلاش بين إيقاف وتشغيل وتلقائي",
+      "flashOff": "إيقاف",
+      "flashOn": "تشغيل",
+      "flashAuto": "تلقائي",
+      "railMore": "المزيد",
+      "railMoreHint": "يفتح أدوات المؤقت والشبكة وبدون استخدام اليدين والسرعة والشاشة الخضراء والالتقاط المتعدد",
+      "countdownPhoto": "صورة",
+      "countdownVideo": "فيديو",
+      "countdownA11y": "{{action}} خلال {{seconds}} ثوانٍ",
+      "stagingFrame": "الإطار {{index}} من {{count}}",
+      "stagingSelectHint": "يحدد هذا الإطار",
+      "stagingDeselectHint": "يلغي تحديد هذا الإطار",
+      "stagingRemove": "إزالة الإطار {{index}}",
+      "stagingRemoveHint": "يزيل هذه اللقطة من الدفعة",
+      "stagingDone": "تم ({{count}})",
+      "stagingDoneA11y": "تم، تم تحديد {{count}} لقطات",
+      "stagingDoneHint": "ينهي الالتقاط المتعدد ويفتح المحرر بجميع اللقطات"
+    },
+    "text": {
+      "emphasis": "تمييز",
+      "spacing": "تباعد",
+      "tracking": "تباعد الأحرف",
+      "trackingSlider": "شريط تمرير تباعد الأحرف",
+      "lineHeight": "ارتفاع السطر",
+      "lineHeightSlider": "شريط تمرير ارتفاع السطر",
+      "bold": "نص غامق",
+      "italic": "نص مائل",
+      "underline": "نص تحته خط",
+      "emphasisHint": "يبدّل تمييز {{name}}",
+      "emphasisUnavailable": "{{name}} غير متوفر في هذا الخط",
+      "colorTargetText": "نص",
+      "colorTargetBox": "مربع",
+      "colorTargetHint": "يلوّن {{target}} باللون المختار",
+      "colorTargetA11y": "لون {{target}}",
+      "colorScopeCaptionBox": "مربع الوصف"
+    },
+    "upload": {
+      "phase": {
+        "preparing": "جارٍ تجهيز الوسائط…",
+        "transferring": "جارٍ الرفع…",
+        "finalizing": "جارٍ الإنهاء…",
+        "done": "اكتمل الرفع"
+      },
+      "failedAtPhase": {
+        "preparing": "فشل أثناء تجهيز الوسائط",
+        "transferring": "فشل أثناء الرفع",
+        "finalizing": "فشل أثناء الإنهاء"
+      },
+      "normalization": {
+        "applied": "تم تحسين الوسائط للرفع",
+        "skipped": "رُفعت كما التُقطت"
+      }
+    },
+    "drafts": {
+      "quarantinedBadge": "يحتاج إلى استرداد",
+      "quarantinedHint": "قد تكون هذه المسودة تالفة؛ يمكن استردادها في تحديث مستقبلي",
+      "resumeError": {
+        "quarantined": "لا يمكن فتح هذه المسودة. قد تكون قابلة للاسترداد في تحديث مستقبلي.",
+        "pendingDeletion": "هذه المسودة قيد الحذف ولا يمكن فتحها الآن."
+      },
+      "resumeRepaired": "فُتحت المسودة مع إزالة بعض المحتوى"
     }
   },
   "auth": {
@@ -2263,5 +2512,55 @@
       "deniedBody": "هذا التطبيق متاح فقط لمن هم في سن 18 عامًا أو أكثر.",
       "close": "إغلاق التطبيق",
       "iosCloseHint": "اسحب من أسفل الشاشة لإغلاق التطبيق."
+  },
+  "pulseFeed": {
+    "filter": {
+      "all": "الكل",
+      "auction_live": "مزادات مباشرة",
+      "fresh_drop": "إصدارات جديدة",
+      "price_drop": "تخفيضات",
+      "emptyTitle": "لا شيء هنا بعد",
+      "emptySubtitle": "لا توجد عناصر من هذا النوع حاليًا."
+    },
+    "type": {
+      "auction_live": "مزاد مباشر",
+      "fresh_drop": "إصدار جديد",
+      "price_drop": "تخفيض",
+      "sold": "مُباع"
+    }
+  },
+  "notifications": {
+    "rows": {
+      "commerce": {
+        "smartSell": "تحديث Smart Sell",
+        "caseOpened": "تم فتح حالة"
+      },
+      "auction": {
+        "secondChance": "فرصة ثانية",
+        "newBid": "عطاء جديد",
+        "cancelled": "تم إلغاء المزاد",
+        "reserveNotMet": "لم يُبلغ السعر الاحتياطي",
+        "awaitingPayment": "في انتظار الدفع",
+        "paymentExpired": "انتهت مهلة الدفع",
+        "sold": "مُباع"
+      },
+      "financial": {
+        "buyoutAccepted": "تم قبول الشراء",
+        "verificationResponded": "استجابة التوثيق",
+        "priceAlert": "تنبيه سعر",
+        "dripReceipt": "إيصال توزيع"
+      },
+      "system": {
+        "reviewModerated": "تمت مراجعة التقييم",
+        "publicationSuccess": "تم نشر المنشور المجدول",
+        "publicationBlocked": "تم حظر المنشور المجدول",
+        "publicationFailed": "فشل نشر المنشور المجدول",
+        "operatorReply": "ردّ الدعم",
+        "infoRequested": "الدعم يحتاج إلى معلومات",
+        "caseResolved": "تم حل الحالة",
+        "opsAlert": "تنبيه الخدمة",
+        "safetyOutcome": "اكتملت مراجعة السلامة"
+      }
+    }
   }
 }

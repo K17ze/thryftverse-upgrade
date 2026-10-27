@@ -1,7 +1,10 @@
 // ── Selection handles ──────────────────────────────────────────────
 // 11pt square handles, white fill, 1pt brand border, no shadow.
-// 44pt hit area via hitSlop. Rotation handle above top-center
-// connected by a 1pt brand line (16pt length).
+// 44pt hit area via hitSlop. The rotation handle sits above top-center and
+// is joined to the layer by a 1pt stem. The stem is part of that control, so
+// it now belongs to the rotation gesture: it rests at
+// TransformChrome.handleStem.idleAlpha instead of reading as a stray line
+// above every selected layer.
 //
 // The first active handle owns the canvas manipulation until finalization.
 // Haptic fires on activation and on a successful, changed document commit.
@@ -23,9 +26,12 @@ import Reanimated, {
   type SharedValue } from 'react-native-reanimated';
 import { Radius, Stroke } from '../../../theme/designTokens';
 import type { useAppTheme } from '../../../theme/ThemeContext';
+import { ScrimChrome } from '../../shared/scrimChrome';
+import { TransformChrome } from '../../shared/transformChrome';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { normaliseDegrees } from './layerGeometry';
+import { clampScale } from './layerTransformSnap';
 import { HANDLE_PARTS, HANDLE_RESIZE_PARTS, HANDLE_ROTATION_PART, type LayerManipulation } from './layerManipulation';
 
 interface CornerPanOptions {
@@ -33,7 +39,7 @@ interface CornerPanOptions {
   scaleSV: SharedValue<number>;
   session: SharedValue<LayerManipulation>;
   beginManipulation: (part: number) => boolean;
-  finishManipulation: (part: number, success: boolean) => void;
+  finishManipulation: (part: number, success: boolean, allowScaleSnap?: boolean) => void;
   layerWidth: number;
   layerHeight: number;
   touchDuration: number;
@@ -63,7 +69,7 @@ signX: number, signY: number, part: number, touchSV: SharedValue<number>) {
       const x = halfW * signX + event.translationX;
       const y = halfH * signY + event.translationY;
       const distance = Math.sqrt(x * x + y * y);
-      scaleSV.value = Math.max(0.2, Math.min(5, startScale.value * distance / initialDistance));
+      scaleSV.value = clampScale(startScale.value * distance / initialDistance);
     })
     .onFinalize((_event, success) => {
       touchSV.value = withTiming(1, { duration: releaseDuration });
@@ -95,9 +101,14 @@ export function SelectionHandles({
   session: SharedValue<LayerManipulation>;
   /** UI-thread callbacks owned by the layer's document transaction engine. */
   beginManipulation: (part: number) => boolean;
-  finishManipulation: (part: number, success: boolean) => void;
+  finishManipulation: (part: number, success: boolean, allowScaleSnap?: boolean) => void;
 }) {
-  const handleColor = layerLocked ? colors.warningText : colors.brand;
+  // A locked layer's handles keep warning ink, but on the fixed scrim value:
+  // the editor canvas is dark in both app themes and colors.warningText flips
+  // to a dark brown in light mode (see scrimChrome.ts). Brand on the handles
+  // themselves is allowed — a handle is a control. What must stay neutral is
+  // the outline drawn over the content, and that lives in LayerRenderer.
+  const handleColor = layerLocked ? ScrimChrome.warning : colors.brand;
   const haptic = useHaptic();
   const { duration } = useMotionConfig();
   const startRotation = useSharedValue(0);
@@ -120,6 +131,8 @@ export function SelectionHandles({
   const touchBL = useSharedValue(1);
   const touchBR = useSharedValue(1);
   const touchRot = useSharedValue(1);
+  // 0 = no rotation in progress, 1 = the rotation handle is being dragged.
+  const rotationChrome = useSharedValue(0);
 
   const animatedHandleStyle = useAnimatedStyle(() => ({
     transform: [{ scale: handleScaleSV.value }] }));
@@ -129,6 +142,15 @@ export function SelectionHandles({
   const touchStyleBL = useAnimatedStyle(() => ({ transform: [{ scale: touchBL.value }] }));
   const touchStyleBR = useAnimatedStyle(() => ({ transform: [{ scale: touchBR.value }] }));
   const touchStyleRot = useAnimatedStyle(() => ({ transform: [{ scale: touchRot.value }] }));
+
+  // The stem is the only chrome here that is a line rather than a mark, and
+  // at full strength it read as a reference line above every selected text
+  // block. It rests at the idle alpha and answers the rotation gesture.
+  // rotationChrome is driven to exactly 0 or 1 by withTiming, so the blend is
+  // arithmetic rather than an interpolation helper.
+  const stemStyle = useAnimatedStyle(() => ({
+    opacity: TransformChrome.handleStem.idleAlpha
+      + rotationChrome.value * (TransformChrome.handleStem.activeAlpha - TransformChrome.handleStem.idleAlpha) }));
 
   // Per-corner resize gestures. Each corner knows its sign multipliers so
   // dragging away from the layer centre enlarges and dragging toward the
@@ -156,6 +178,7 @@ export function SelectionHandles({
           if (!beginManipulation(HANDLE_ROTATION_PART)) return;
           startRotation.value = rotationSV.value;
           touchRot.value = withTiming(1.15, { duration: duration.touch });
+          rotationChrome.value = withTiming(TransformChrome.handleStem.activeAlpha, { duration: duration.touch });
           runOnJS(haptic.selection)();
         })
         .onUpdate((e) => {
@@ -165,9 +188,10 @@ export function SelectionHandles({
         })
         .onFinalize((_event, success) => {
           touchRot.value = withTiming(1, { duration: duration.pressRelease });
+          rotationChrome.value = withTiming(TransformChrome.handleStem.idleAlpha, { duration: duration.pressRelease });
           finishManipulation(HANDLE_ROTATION_PART, success);
         }),
-    [layerLocked, rotationSV, startRotation, beginManipulation, finishManipulation, session, touchRot, haptic, duration.touch, duration.pressRelease]
+    [layerLocked, rotationSV, startRotation, beginManipulation, finishManipulation, session, touchRot, rotationChrome, haptic, duration.touch, duration.pressRelease]
   );
 
   const adjust = useCallback((part: number, action: string) => {
@@ -176,8 +200,10 @@ export function SelectionHandles({
       'worklet';
       if (layerLocked || !beginManipulation(part)) return;
       if (part === HANDLE_ROTATION_PART) rotationSV.value = normaliseDegrees(rotationSV.value + direction * 15);
-      else scaleSV.value = Math.max(0.2, Math.min(5, scaleSV.value * (direction > 0 ? 1.1 : 1 / 1.1)));
-      finishManipulation(part, true);
+      else scaleSV.value = clampScale(scaleSV.value * (direction > 0 ? 1.1 : 1 / 1.1));
+      // Accessibility increments are deliberately tiny semantic adjustments;
+      // do not reinterpret one as a release aimed at a canvas snap target.
+      finishManipulation(part, true, false);
     })(action === 'increment' ? 1 : -1);
   }, [layerLocked, beginManipulation, finishManipulation, scaleSV, rotationSV]);
 
@@ -211,15 +237,17 @@ export function SelectionHandles({
         <Reanimated.View style={[handleBase, { bottom: -halfHandle, right: -halfHandle }, touchStyleBR]} hitSlop={handleHitSlop} accessible accessibilityLabel="Resize handle, bottom right" accessibilityRole="adjustable" accessibilityHint="Adjust to resize the layer" accessibilityState={accessibilityState} accessibilityActions={accessibilityActions} onAccessibilityAction={event => adjust(HANDLE_RESIZE_PARTS[3], event.nativeEvent.actionName)} />
       </GestureDetector>
 
-      <View
-        style={{
-          position: 'absolute',
-          top: -16,
-          left: '50%',
-          marginLeft: -0.5,
-          width: Stroke.standard,
-          height: 16,
-          backgroundColor: handleColor }}
+      <Reanimated.View
+        style={[
+          {
+            position: 'absolute',
+            top: -16,
+            left: '50%',
+            marginLeft: -0.5,
+            width: Stroke.standard,
+            height: 16,
+            backgroundColor: handleColor },
+          stemStyle ]}
         pointerEvents="none"
       />
       <GestureDetector gesture={rotationPan}>

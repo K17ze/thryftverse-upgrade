@@ -9,13 +9,17 @@ import { abortableSleep, computeBackoff } from './UploadBackoff';
 import { MultipartUploader, UploadContractError } from './MultipartUploader';
 import type { MultipartCompleteResult } from './MultipartUploader';
 import type { UploadJobStore } from './UploadJobStore';
+import { isRetryablePhaseFailure, phaseForStatus } from './UploadPhase';
+import { normalizeUploadSource, preparedSourceUsable } from './mediaNormalization';
 import type {
   UploadErrorCode,
   UploadEvent,
   UploadEventListener,
   UploadJob,
+  UploadPhase,
   UploadProgress,
   UploadSession,
+  PreparedUploadSource,
   QueueUploadParams,
   ProjectProgress,
 } from './UploadTypes';
@@ -101,17 +105,17 @@ export function classifyUploadError(err: unknown): UploadErrorCode {
  *
  * Replaces the previous whole-Blob PUT with:
  *
- * - **Correct MIME** â€” `MimeDetector` derives the real type from the
+ * - **Correct MIME** — `MimeDetector` derives the real type from the
  *   file extension. Never `image/*` for video.
- * - **Real file size** â€” `expo-file-system.getInfoAsync` resolves the
+ * - **Real file size** — `expo-file-system.getInfoAsync` resolves the
  *   actual byte count. Never 0.
- * - **Real byte progress** â€” `XMLHttpRequest.upload.onprogress` reports
+ * - **Real byte progress** — `XMLHttpRequest.upload.onprogress` reports
  *   actual transmitted bytes / total bytes. No fake interpolation.
- * - **Multipart (resumable)** â€” when the backend supports it and the
+ * - **Multipart (resumable)** — when the backend supports it and the
  *   file exceeds the threshold, `MultipartUploader` splits the file
  *   into 5 MB parts. On failure, only the failed part is retried. On
  *   app restart, completed parts (with ETags) are skipped.
- * - **Single-PUT (retryable)** â€” when multipart is unavailable or the
+ * - **Single-PUT (retryable)** — when multipart is unavailable or the
  *   file is small, a single XHR PUT with real progress is used. On
  *   failure, the whole file is re-uploaded. This is honestly labeled
  *   "Retryable", not "Resumable".
@@ -119,7 +123,7 @@ export function classifyUploadError(err: unknown): UploadErrorCode {
  * ## Idempotency
  *
  * Duplicate `queueUpload` calls for the same `(projectId, assetId,
- * localPath)` are de-duplicated â€” the existing job ID is returned
+ * localPath)` are de-duplicated — the existing job ID is returned
  * instead of creating a duplicate upload.
  *
  * ## Background behaviour
@@ -128,7 +132,7 @@ export function classifyUploadError(err: unknown): UploadErrorCode {
  * uploads in-flight will be paused by the OS and may fail on resume.
  * The manager retries automatically. True background upload (surviving
  * process kill) requires a native module (e.g. `react-native-s3-bg-uploader`
- * or `expo-file-system` upload tasks with background session) â€” see the
+ * or `expo-file-system` upload tasks with background session) — see the
  * "Future work" section in the module report.
  */
 export class UploadManager {
@@ -149,14 +153,14 @@ export class UploadManager {
   private readonly lastProgressPersistMs = new Map<string, number>();
   /** Multipart uploader (lazy-initialised). */
   private multipartUploader: MultipartUploader;
-  /** Whether multipart transport is enabled. Defaults to true â€” the backend
+  /** Whether multipart transport is enabled. Defaults to true — the backend
    *  exposes /uploads/multipart/* endpoints for resumable large-file uploads. */
   private multipartEnabled: boolean;
   /** Interval handle for the periodic stall-detection checker. Stored so it
    *  could be cleared if the manager is ever torn down. */
   private stallCheckInterval: ReturnType<typeof setInterval> | undefined;
   private hydrationPromise: Promise<void> | null = null;
-  /** Connectivity gate â€” while false no new jobs start and in-flight
+  /** Connectivity gate — while false no new jobs start and in-flight
    *  uploads are aborted back to 'queued' so they resume on reconnect.
    *  Defaults true; the host wires real NetInfo state via `setOnline`. */
   private isOnline = true;
@@ -205,11 +209,11 @@ export class UploadManager {
    * file size, initialises state and timestamps. Returns the job id.
    *
    * **Idempotent**: if a job already exists for the same `(projectId,
-   * assetId, localPath)`, the existing job id is returned â€” no duplicate
+   * assetId, localPath)`, the existing job id is returned — no duplicate
    * upload is created. This prevents duplicate Publish taps from
    * creating duplicate remote objects.
    *
-   * Does not start processing â€” call `processQueue()` (or rely on
+   * Does not start processing — call `processQueue()` (or rely on
    * auto-processing) to begin.
    */
   async queueUpload(params: QueueUploadParams): Promise<string> {
@@ -321,14 +325,14 @@ export class UploadManager {
   /**
    * Update the connectivity gate.
    *
-   * - **Going offline** â€” every in-flight upload's AbortController fires;
+   * - **Going offline** — every in-flight upload's AbortController fires;
    *   its owning `processJob` unwinds and leaves the job `queued` (waiting
-   *   for connectivity â€” not `paused`, which is user intent, and not
+   *   for connectivity — not `paused`, which is user intent, and not
    *   `failed`, which is a real error). The `activeUploads` entries are
    *   removed by each `processJob`'s `finally` block, so a reconnect that
    *   lands mid-unwind can never start a duplicate attempt: `pickNextJob`
    *   still skips the job until the old attempt releases its slot.
-   * - **Coming online** â€” the queue is kicked so parked jobs resume from
+   * - **Coming online** — the queue is kicked so parked jobs resume from
    *   their last checkpoint (multipart parts with ETags are skipped by the
    *   uploader; single-PUT jobs restart the byte stream honestly).
    */
@@ -361,7 +365,7 @@ export class UploadManager {
   /**
    * Start processing queued jobs up to `maxConcurrent`. Safe to call
    * repeatedly; concurrent calls are coalesced via the `processing` flag.
-   * No-ops while offline â€” jobs stay `queued` until connectivity returns.
+   * No-ops while offline — jobs stay `queued` until connectivity returns.
    */
   async processQueue(): Promise<void> {
     if (this.processing || !this.isOnline) return;
@@ -517,14 +521,14 @@ export class UploadManager {
    * 2. Counts every recoverable job (`queued`, `uploading`, `initiating`,
    *    `stalled`) so the UI can surface "N uploads resumed" truthfully.
    * 3. Rewrites non-`queued` recoverable jobs to `queued` and clears their
-   *    error. Already-`queued` jobs are counted but NOT mutated â€” they are
+   *    error. Already-`queued` jobs are counted but NOT mutated — they are
    *    already in the correct state and a redundant write would pollute
    *    the mutation history tests rely on.
    * 4. Leaves terminal jobs (`completed`, `failed`, `paused`) untouched.
    * 5. Kicks `processQueue()` so re-queued jobs actually start.
    *
    * This is JS-only reconciliation. It does NOT claim native background
-   * upload survival â€” a job interrupted by process death loses its
+   * upload survival — a job interrupted by process death loses its
    * in-flight bytes and restarts from the last persisted checkpoint
    * (multipart parts with ETags are skipped by the uploader).
    *
@@ -596,7 +600,12 @@ export class UploadManager {
               void this.jobStore.removeJob(job.id);
               continue;
             }
-            this.jobsCache.set(job.id, job);
+            // Rows persisted before the phase model have no `phase` —
+            // derive the honest fallback from their lifecycle status.
+            this.jobsCache.set(
+              job.id,
+              job.phase ? job : { ...job, phase: phaseForStatus(job.status) },
+            );
           }
         })
         .finally(() => {
@@ -682,8 +691,11 @@ export class UploadManager {
       // Cancelled leftovers carry no pending bytes — excluding them keeps
       // the aggregate fraction honest instead of pinning it below 1.
       if (j.status === 'cancelled') continue;
-      totalBytes += j.sizeBytes;
-      uploadedBytes += j.progress * j.sizeBytes;
+      // Aggregates count the bytes actually transferred — the prepared
+      // (post-normalization) size when the prepare phase produced one.
+      const bytes = j.preparedSource?.sizeBytes ?? j.sizeBytes;
+      totalBytes += bytes;
+      uploadedBytes += j.progress * bytes;
       if (j.status === 'completed') complete += 1;
     }
     return {
@@ -695,7 +707,7 @@ export class UploadManager {
     };
   }
 
-  // â”€â”€ Internals â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Internals ─────────────────────────────────────────────────────
 
   /**
    * Remove all completed/failed jobs for a project from the job store.
@@ -731,6 +743,7 @@ export class UploadManager {
       if (result.ok) {
         await this.persistState(job.id, {
           status: 'completed',
+          phase: 'done',
           progress: 1,
           remoteUrl: result.remoteUrl,
           finalizationId: result.finalizationId,
@@ -739,14 +752,17 @@ export class UploadManager {
           errorCode: undefined,
         });
         const done = this.jobsCache.get(job.id);
-        if (done) this.emit({ type: 'jobComplete', job: done });
+        if (done) {
+          this.emit({ type: 'jobPhaseChanged', job: done, phase: 'done' });
+          this.emit({ type: 'jobComplete', job: done });
+        }
         await this.maybeEmitAllComplete(job.projectId);
       } else {
         // If the job was paused while the upload was in flight (pauseJob
-        // aborted the controller), don't overwrite it with 'failed' here â€”
+        // aborted the controller), don't overwrite it with 'failed' here —
         // the user intentionally paused, not the network failing. Likewise a
         // connectivity drop aborts the attempt but leaves the job 'queued'
-        // so it resumes on reconnect â€” never a failure. The controller's
+        // so it resumes on reconnect — never a failure. The controller's
         // own signal is the source of truth: a deliberate abort is never a
         // failure regardless of what status a concurrent pause/resume
         // interleave left on the job.
@@ -777,10 +793,10 @@ export class UploadManager {
       }
     } catch (err: unknown) {
       // pauseJob calls controller.abort() and sets status to 'paused'.
-      // The AbortError surfaces here â€” check the current job status before
+      // The AbortError surfaces here — check the current job status before
       // marking it failed. If the user paused, leave the paused status
       // intact and exit quietly. A connectivity abort (setOnline(false))
-      // is the same shape â€” the job stays 'queued' for auto-resume.
+      // is the same shape — the job stays 'queued' for auto-resume.
       const current = this.jobsCache.get(job.id);
       if (
         controller.signal.aborted ||
@@ -829,7 +845,7 @@ export class UploadManager {
     let lastError: string | undefined;
     let lastErrorCode: UploadErrorCode | undefined;
     // Always loop from 0 to maxRetries. Using job.retries as the start
-    // meant resumed jobs got fewer retries than fresh ones â€” a job that
+    // meant resumed jobs got fewer retries than fresh ones — a job that
     // had already used 3 of 5 retries would only get 2 more on resume.
     // The retry counter is persisted below purely for telemetry/resume
     // visibility, not for controlling the loop bound.
@@ -840,14 +856,68 @@ export class UploadManager {
       // Persist retry counter for telemetry / resume visibility.
       await this.persistState(job.id, { retries: attempt });
 
+      const current = this.jobsCache.get(job.id) ?? job;
+
+      // ── preparing — IG UploadPhase.TRANSCODING parity ──────────────
+      // Every attempt re-enters 'preparing': client-side normalization
+      // runs before any bytes move, idempotently (a live preparedSource
+      // is reused, a reclaimed temp file re-normalizes).
+      await this.setPhase(job.id, 'preparing');
+      let uploadSource: PreparedUploadSource;
       try {
-        // Choose transport: multipart for large files when enabled,
-        // single-PUT otherwise.
-        if (this.multipartEnabled && job.sizeBytes > MULTIPART_THRESHOLD_BYTES) {
-          return await this.performMultipartUpload(this.jobsCache.get(job.id) ?? job, signal);
+        uploadSource = await this.prepareUploadSource(current);
+      } catch (err: unknown) {
+        if (signal.aborted) {
+          return { ok: false, error: 'Aborted', errorCode: 'aborted' };
+        }
+        const code = classifyUploadError(err);
+        lastError = err instanceof Error ? err.message : String(err);
+        lastErrorCode = code;
+        // 'preparing' retries only connectivity-adjacent codes — a local
+        // decode/stat failure replays deterministically to the same end.
+        if (!isRetryablePhaseFailure('preparing', code)
+          || attempt >= job.maxRetries - 1) {
+          return { ok: false, error: lastError, errorCode: code };
+        }
+        const delay = computeBackoff(attempt);
+        this.retryBackoff.add(job.id);
+        try {
+          await abortableSleep(delay, signal);
+        } finally {
+          this.retryBackoff.delete(job.id);
+        }
+        if (signal.aborted) {
+          return { ok: false, error: 'Aborted', errorCode: 'aborted' };
+        }
+        continue;
+      }
+
+      // A retry re-entering after a finalizing failure was left in
+      // 'confirming' — restore 'uploading' so the status does not claim
+      // post-transfer verification while the attempt is still preparing
+      // or re-transferring bytes.
+      const afterPrepare = this.jobsCache.get(job.id);
+      if (afterPrepare && afterPrepare.status === 'confirming') {
+        await this.persistState(job.id, { status: 'uploading' });
+      }
+
+      // ── transferring / finalizing — IG UploadPhase.UPLOADING +
+      // SharePhase parity. Transitions below fire inside the transports.
+      await this.setPhase(job.id, 'transferring');
+
+      try {
+        // Choose transport on the bytes actually transferred: a
+        // normalized image can shrink below the multipart threshold.
+        if (this.multipartEnabled && uploadSource.sizeBytes > MULTIPART_THRESHOLD_BYTES) {
+          return await this.performMultipartUpload(
+            this.jobsCache.get(job.id) ?? current,
+            uploadSource,
+            signal,
+          );
         }
         return await this.performSinglePutUpload(
-          this.jobsCache.get(job.id) ?? job,
+          this.jobsCache.get(job.id) ?? current,
+          uploadSource,
           signal,
         );
       } catch (err: unknown) {
@@ -856,11 +926,12 @@ export class UploadManager {
         }
         lastError = err instanceof Error ? err.message : String(err);
         lastErrorCode = classifyUploadError(err);
-        if (err instanceof MediaProcessingError || err instanceof UploadContractError || (
-          err instanceof ApiRequestError && err.status !== undefined
-          && err.status >= 400 && err.status < 500
-          && err.status !== 408 && err.status !== 429
-        )) {
+        // Per-phase retry policy (isRetryablePhaseFailure): deterministic
+        // codes never retry in any phase — client/contract/processing as
+        // before, plus missing_file/exhausted which previously burned the
+        // whole budget replaying a dead path or a spent counter.
+        const failurePhase = this.jobsCache.get(job.id)?.phase ?? 'transferring';
+        if (!isRetryablePhaseFailure(failurePhase, lastErrorCode)) {
           return { ok: false, error: lastError, errorCode: lastErrorCode };
         }
         // If more attempts remain, back off and continue. The job is
@@ -887,14 +958,54 @@ export class UploadManager {
     };
   }
 
-  // â”€â”€ Single-PUT transport (retryable, real byte progress) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  /**
+   * Persist a pipeline-phase transition and emit `jobPhaseChanged` with
+   * the post-transition snapshot — IG mediapublisher parity: `phase` is
+   * the serializable pipeline position (UploadPhase/SharePhase analog),
+   * orthogonal to `status` (the SessionStatus analog).
+   */
+  private async setPhase(jobId: string, phase: UploadPhase): Promise<void> {
+    await this.persistState(jobId, { phase });
+    const job = this.jobsCache.get(jobId);
+    if (job) this.emit({ type: 'jobPhaseChanged', job, phase });
+  }
+
+  /**
+   * Prepare phase — the real client-side normalization (EXIF-orientation
+   * bake-in) runs once per attempt, idempotently: a persisted
+   * `preparedSource` is reused only while its temp file still exists —
+   * the OS can reclaim cache files between attempts, so a dead reference
+   * is re-normalized rather than trusted. A failed decode degrades to
+   * the original bytes with `outcome: 'failed'` persisted — never fatal,
+   * never fake. Returns the source the transports must send.
+   */
+  private async prepareUploadSource(job: UploadJob): Promise<PreparedUploadSource> {
+    const persisted = job.preparedSource;
+    if (persisted && (await preparedSourceUsable(persisted.uri))) {
+      return persisted;
+    }
+    const { prepared, normalization } = await normalizeUploadSource({
+      localPath: job.localPath,
+      fileName: job.fileName,
+      mimeType: job.mimeType,
+    });
+    await this.persistState(job.id, { preparedSource: prepared, normalization });
+    return prepared ?? {
+      uri: job.localPath,
+      mimeType: job.mimeType,
+      sizeBytes: job.sizeBytes,
+      fileName: job.fileName,
+    };
+  }
+
+  // ── Single-PUT transport (retryable, real byte progress) ──────────
 
   /**
    * Perform a single-PUT upload with real byte progress via
    * `XMLHttpRequest.upload.onprogress`.
    *
    * Flow:
-   *   1. POST /uploads/presign â†’ obtain presigned PUT URL
+   *   1. POST /uploads/presign → obtain presigned PUT URL
    *   2. XHR PUT the file to S3 with `upload.onprogress` for real bytes
    *   3. POST /uploads/finalize and wait for the canonical publishable asset
    *
@@ -903,6 +1014,7 @@ export class UploadManager {
    */
   private async performSinglePutUpload(
     job: UploadJob,
+    uploadSource: PreparedUploadSource,
     signal: AbortSignal,
   ): Promise<UploadAttemptResult> {
     let presign: PresignResponse;
@@ -919,25 +1031,25 @@ export class UploadManager {
         ),
       };
     } else {
-      // Step 1 â€” presign via the backend (with auth + base URL).
+      // Step 1 — presign via the backend (with auth + base URL).
       presign = await fetchJson<PresignResponse>('/uploads/presign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fileName: job.fileName,
-          contentType: job.mimeType,
+          fileName: uploadSource.fileName,
+          contentType: uploadSource.mimeType,
           folder: job.folder,
-          sizeBytes: job.sizeBytes,
+          sizeBytes: uploadSource.sizeBytes,
         }),
         signal,
       });
 
-      // Step 2 â€” PUT the file to S3 via the shared XHR transport for real
-      // byte progress. RN's send({ uri }) can report event.total as 0, so
-      // the job's resolved size is the progress denominator.
-      await putFile(presign.url, job.localPath, job.mimeType, {
+      // Step 2 — PUT the prepared file to S3 via the shared XHR transport
+      // for real byte progress. RN's send({ uri }) can report event.total
+      // as 0, so the prepared size is the progress denominator.
+      await putFile(presign.url, uploadSource.uri, uploadSource.mimeType, {
         signal,
-        onProgress: (loadedBytes, _totalBytes) => this.emitProgress(job.id, loadedBytes, job.sizeBytes),
+        onProgress: (loadedBytes, _totalBytes) => this.emitProgress(job.id, loadedBytes, uploadSource.sizeBytes),
       });
 
       // Persist the post-PUT checkpoint before finalization. If the response
@@ -957,16 +1069,20 @@ export class UploadManager {
 
     // The bytes have landed, but the job is not complete until the backend
     // verifies and publishes a canonical asset. Transition to 'confirming'
-    // so the UI can distinguish "bytes transferring" from "server confirming".
-    this.emitProgress(job.id, job.sizeBytes, job.sizeBytes);
-    await this.persistState(job.id, { status: 'confirming' });
+    // (status) + 'finalizing' (phase) so the UI can distinguish "bytes
+    // transferring" from "server confirming" — IG SharePhase.POLLING parity.
+    this.emitProgress(job.id, uploadSource.sizeBytes, uploadSource.sizeBytes);
+    await this.persistState(job.id, { status: 'confirming', phase: 'finalizing' });
     const confirming = this.jobsCache.get(job.id);
-    if (confirming) this.emit({ type: 'jobConfirming', job: confirming });
+    if (confirming) {
+      this.emit({ type: 'jobConfirming', job: confirming });
+      this.emit({ type: 'jobPhaseChanged', job: confirming, phase: 'finalizing' });
+    }
     let uploaded: Awaited<ReturnType<typeof finalizePresignedMedia>>;
     try {
       uploaded = await finalizePresignedMedia({
         presign,
-        fileName: job.fileName,
+        fileName: uploadSource.fileName,
         folder: job.folder,
         scopeRefId: job.projectId,
         metadata: { clientAssetId: job.assetId },
@@ -989,39 +1105,53 @@ export class UploadManager {
       remoteUrl: uploaded.publicUrl,
       finalizationId: uploaded.finalizationId,
       mediaAssetId: uploaded.mediaAssetId,
-      uploadedBytes: job.sizeBytes,
+      uploadedBytes: uploadSource.sizeBytes,
     };
   }
 
-  // â”€â”€ Multipart transport (resumable, per-part progress) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Multipart transport (resumable, per-part progress) ────────────
 
   /**
    * Perform a multipart upload. If the job already has a session (from a
    * previous interrupted attempt), resume from the last completed part.
    * Otherwise, initiate a new session.
    *
-   * This transport is **resumable** â€” on failure, only the failed part
+   * This transport is **resumable** — on failure, only the failed part
    * is retried. On app restart, completed parts (with ETags) are skipped.
    *
    * After the backend assembles the final object and creates the
    * media_asset row, this method polls until the asset reaches a
-   * publishable state and returns the canonical URL â€” identical to the
+   * publishable state and returns the canonical URL — identical to the
    * single-PUT path's `finalizePresignedMedia` contract. The job is not
    * marked complete until the asset is processed and ready.
    */
   private async performMultipartUpload(
     job: UploadJob,
+    uploadSource: PreparedUploadSource,
     signal: AbortSignal,
   ): Promise<UploadAttemptResult> {
     let session = job.session;
+
+    // A persisted session is only valid for the bytes it was initiated
+    // against. When the prepare phase produced a different source
+    // (normalized size/mime), the old session's part map cannot describe
+    // the new bytes — discard it (abort is best-effort: the server-side
+    // session may already be dead) and initiate fresh.
+    if (session
+      && (session.totalBytes !== uploadSource.sizeBytes
+        || session.mimeType !== uploadSource.mimeType)) {
+      await this.multipartUploader.abort(session, uploadSource.uri).catch(() => {});
+      await this.persistState(job.id, { session: undefined, progress: 0 });
+      session = undefined;
+    }
 
     if (!session) {
       // Initiate a new multipart session.
       await this.persistState(job.id, { status: 'initiating' });
       session = await this.multipartUploader.initiate(
-        job.localPath,
-        job.mimeType,
-        job.sizeBytes,
+        uploadSource.uri,
+        uploadSource.mimeType,
+        uploadSource.sizeBytes,
         job.assetId,
         job.folder,
         signal,
@@ -1039,7 +1169,7 @@ export class UploadManager {
     // re-presign policy — before letting the failure stand.
     let result: Awaited<ReturnType<MultipartUploader['resume']>>;
     try {
-      result = await this.resumeMultipartSession(job, session, signal);
+      result = await this.resumeMultipartSession(job, session, uploadSource, signal);
     } catch (err: unknown) {
       const status = err instanceof ApiRequestError ? err.status : undefined;
       if (status !== 404 && status !== 409 && status !== 410) throw err;
@@ -1049,30 +1179,34 @@ export class UploadManager {
         status: 'initiating',
       });
       session = await this.multipartUploader.initiate(
-        job.localPath,
-        job.mimeType,
-        job.sizeBytes,
+        uploadSource.uri,
+        uploadSource.mimeType,
+        uploadSource.sizeBytes,
         job.assetId,
         job.folder,
         signal,
       );
       await this.persistState(job.id, { session, status: 'uploading' });
-      result = await this.resumeMultipartSession(job, session, signal);
+      result = await this.resumeMultipartSession(job, session, uploadSource, signal);
     }
 
-    this.emitProgress(job.id, job.sizeBytes, job.sizeBytes);
+    this.emitProgress(job.id, uploadSource.sizeBytes, uploadSource.sizeBytes);
 
-    // All parts uploaded â€” transition to 'confirming' while the backend
-    // assembles the final object and the asset reaches a publishable state.
-    await this.persistState(job.id, { status: 'confirming' });
+    // All parts uploaded — transition to 'confirming' (status) +
+    // 'finalizing' (phase) while the backend assembles the final object
+    // and the asset reaches a publishable state.
+    await this.persistState(job.id, { status: 'confirming', phase: 'finalizing' });
     const confirming = this.jobsCache.get(job.id);
-    if (confirming) this.emit({ type: 'jobConfirming', job: confirming });
+    if (confirming) {
+      this.emit({ type: 'jobConfirming', job: confirming });
+      this.emit({ type: 'jobPhaseChanged', job: confirming, phase: 'finalizing' });
+    }
 
     const finalizationId = result.finalizationId;
     let remoteUrl = result.publicUrl;
     const mediaAssetId = result.mediaAssetId;
 
-    // Wait for the media asset to reach a publishable state â€” same
+    // Wait for the media asset to reach a publishable state — same
     // guarantee as the single-PUT path. The backend's /complete endpoint
     // creates the media_asset + processing job, but the asset may still
     // be in 'integrity_verified' / 'processing' / 'moderation_pending'.
@@ -1107,11 +1241,12 @@ export class UploadManager {
   private async resumeMultipartSession(
     job: UploadJob,
     session: UploadSession,
+    uploadSource: PreparedUploadSource,
     signal: AbortSignal,
   ): Promise<MultipartCompleteResult> {
     return this.multipartUploader.resume(
       session,
-      job.localPath,
+      uploadSource.uri,
       (uploadedBytes) => {
         const progress = session.totalBytes > 0
           ? Math.min(1, uploadedBytes / session.totalBytes)
@@ -1143,7 +1278,7 @@ export class UploadManager {
     );
   }
 
-  // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Helpers ──────────────────────────────────────────────────────
 
   /** Find an existing job matching the same (projectId, assetId, localPath). */
   private findExistingJob(params: QueueUploadParams): UploadJob | undefined {
@@ -1163,7 +1298,7 @@ export class UploadManager {
    * Resolve the real file size in bytes via expo-file-system.
    * Falls back to reading the Blob size when `getInfoAsync` is not
    * supported (e.g. `ph://` or `content://` URIs). Never returns 0
-   * for an existing file â€” if the size cannot be determined, returns 1
+   * for an existing file — if the size cannot be determined, returns 1
    * so the presign call doesn't fail on `sizeBytes > 0` validation.
    */
   private async resolveFileSize(localPath: string): Promise<number> {
@@ -1236,11 +1371,11 @@ export class UploadManager {
     this.emit({ type: 'progress', progress: snapshot });
     // Always update the in-memory cache so the UI sees the latest value
     // synchronously. Throttle the AsyncStorage write to at most once every
-    // 500ms â€” progress events fire on every XHR byte tick and a full
+    // 500ms — progress events fire on every XHR byte tick and a full
     // read-modify-write of the job store on each tick starves the JS thread.
     const current = this.jobsCache.get(jobId);
     if (current) {
-      // If the job had stalled, real progress has resumed â€” transition
+      // If the job had stalled, real progress has resumed — transition
       // back to 'uploading' so the UI reflects the recovery.
       const nextStatus = current.status === 'stalled' ? 'uploading' : current.status;
       this.jobsCache.set(jobId, {
@@ -1254,7 +1389,7 @@ export class UploadManager {
     const now = Date.now();
     if (now - (this.lastProgressPersistMs.get(jobId) ?? 0) >= 500) {
       this.lastProgressPersistMs.set(jobId, now);
-      // Persist progress (best-effort â€” don't block the upload loop).
+      // Persist progress (best-effort — don't block the upload loop).
       void this.jobStore.updateJob(jobId, { progress });
     }
   }
@@ -1288,7 +1423,7 @@ export class UploadManager {
     const rate = (uploadedBytes - samples[0].bytes) / elapsed;
     if (!(rate > 0)) return { bytesPerSecond: 0 };
     const job = this.jobsCache.get(jobId);
-    const total = job?.sizeBytes ?? 0;
+    const total = job?.preparedSource?.sizeBytes ?? job?.sizeBytes ?? 0;
     const remaining = Math.max(0, total - uploadedBytes);
     return {
       bytesPerSecond: rate,
@@ -1320,7 +1455,8 @@ export class UploadManager {
         rate += snap.bytesPerSecond;
         hasRate = true;
       }
-      remaining += Math.max(0, job.sizeBytes - job.progress * job.sizeBytes);
+      const total = job.preparedSource?.sizeBytes ?? job.sizeBytes;
+      remaining += Math.max(0, total - job.progress * total);
     }
     if (!hasRate) return {};
     return {
@@ -1347,7 +1483,7 @@ export class UploadManager {
    * transitions it back to 'uploading'.
    */
   private checkStalledJobs(): void {
-    // While offline there are no in-flight uploads to stall â€” jobs aborted
+    // While offline there are no in-flight uploads to stall — jobs aborted
     // by the connectivity drop are already requeued as 'queued'.
     if (!this.isOnline) return;
     const now = Date.now();
@@ -1357,6 +1493,9 @@ export class UploadManager {
       // sleeping off a scheduled wait. Flagging it would emit a false
       // 'stalled' state the UI cannot distinguish from a dead transfer.
       if (this.retryBackoff.has(job.id)) continue;
+      // The preparing phase moves no bytes — normalization can take a
+      // while on large media and produces no progress ticks to judge by.
+      if ((job.phase ?? phaseForStatus(job.status)) === 'preparing') continue;
       const lastProgress = job.lastProgressAt ?? job.updatedAt;
       if (now - lastProgress > STALL_THRESHOLD_MS) {
         void this.persistState(job.id, { status: 'stalled' });
@@ -1365,7 +1504,7 @@ export class UploadManager {
           this.emit({
             type: 'jobStalled',
             job: stalled,
-            error: 'Upload stalled â€” no progress for an extended period.',
+            error: 'Upload stalled — no progress for an extended period.',
           });
         }
       }
@@ -1383,13 +1522,21 @@ export class UploadManager {
     // explicit re-queue (queueUpload superseding a leftover row). An
     // unwinding attempt's late persist must never overwrite the marker.
     if (current.status === 'cancelled' && updates.status !== 'queued') return;
+    // A re-queued job has no live pipeline position — the next attempt
+    // re-enters 'preparing' from scratch. Centralized here so every
+    // re-queue path (retryJob, setOnline, reconcile, queueUpload
+    // supersede) resets the phase identically, in cache AND on disk.
+    const phaseReset = updates.status === 'queued'
+      ? { phase: 'idle' as UploadPhase }
+      : null;
     const next: UploadJob = {
       ...current,
       ...updates,
+      ...phaseReset,
       updatedAt: Date.now(),
     };
     this.jobsCache.set(jobId, next);
-    await this.jobStore.updateJob(jobId, updates);
+    await this.jobStore.updateJob(jobId, { ...updates, ...phaseReset });
   }
 
   /** Broadcast an event to all subscribers. */

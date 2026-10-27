@@ -902,11 +902,60 @@
       "unsettledSaleProceeds": "Hasil penjualan belum diselesaikan",
       "withdrawable": "Dapat ditarik",
       "sellerEarnings": "Pendapatan penjual",
+      "earnings": {
+        "awaitingDelivery": "Menunggu pengiriman",
+        "heldUntil": "Ditahan hingga {{date}}",
+        "releaseDue": "Periode penahanan berakhir — pencairan untuk penjual sedang diproses",
+        "releaseNotScheduled": "Pengiriman dikonfirmasi — pencairan belum dijadwalkan",
+        "deliveryException": "Pengecualian — dana ditahan menunggu penyelesaian",
+        "onHold": "Ditahan",
+        "exceptionHeld": "Ditahan — pengecualian pengiriman",
+        "showingOfTotal": "Menampilkan {{shown}} dari {{total}}"
+      },
       "safeguarded": "Diamankan",
       "safeguardingPending": "Pengamanan tertunda",
       "evidence": "Bukti",
       "terms": "Syarat",
-      "activity": "Aktivitas"
+      "activity": "Aktivitas",
+      "history": {
+        "errorTitle": "Riwayat gagal dimuat",
+        "errorSubtitle": "Periksa koneksi Anda lalu coba lagi.",
+        "retry": "Coba lagi",
+        "emptyTitle": "Belum ada transaksi",
+        "emptySubtitle": "Transaksi 1ZE dan fiat Anda akan muncul di sini setelah Anda mulai berdagang.",
+        "loadMoreRetry": "Gagal memuat lebih banyak · Coba lagi",
+        "loadMoreRetryA11y": "Coba lagi memuat aktivitas lainnya",
+        "loadingMore": "Memuat lebih banyak…",
+        "rowA11y": "{{label}}, {{direction}} {{amount}}, {{time}}",
+        "title": "Aktivitas",
+        "subtitle": "Pergerakan uang di dompet",
+        "filterAll": "Semua",
+        "filter1ze": "1ZE",
+        "filterFiat": "Fiat",
+        "filterAllA11y": "Tampilkan semua aktivitas",
+        "filter1zeA11y": "Tampilkan aktivitas 1ZE",
+        "filterFiatA11y": "Tampilkan aktivitas fiat"
+      },
+      "direction": {
+        "credit": "kredit",
+        "debit": "debit"
+      },
+      "txDetail": {
+        "status": {
+          "posted": "Tercatat"
+        },
+        "date": "Tanggal",
+        "type": "Jenis",
+        "asset": "Aset",
+        "amount": "Jumlah",
+        "balanceAfter": "Saldo setelahnya",
+        "reference": "Referensi",
+        "related": "Terkait",
+        "fee": "Biaya",
+        "anchor": "Nilai acuan (INR)",
+        "rate": "Kurs emas (INR/g)",
+        "copy": "Salin {{value}}"
+      }
     },
     "order": {
       "title": "Pesanan",
@@ -919,6 +968,14 @@
       "statusRefunded": "Dikembalikan",
       "holdBuyerUntil": "Barang ditahan hingga {{time}} — bayar sebelum itu untuk mempertahankan pesanan ini",
       "holdBuyerLapsed": "Penahanan barang ini telah berakhir — dapat dilepaskan untuk pembeli lain",
+      "escrowTitle": "Pembayaran ditahan di rekening bersama",
+      "escrowAwaitingDelivery": "Pembayaran dikonfirmasi. Penjual dibayar setelah pengiriman dikonfirmasi.",
+      "escrowSellerHoldsUntilDelivery": "Anda dibayar setelah pengiriman dikonfirmasi.",
+      "escrowConfirmToRelease": "Pengiriman dikonfirmasi. Konfirmasi penerimaan untuk melepas dana ke penjual.",
+      "escrowWindowUntil": "Anda dapat melaporkan masalah hingga {{date}}. Setelah itu, dana diteruskan ke penjual.",
+      "escrowWindowClosed": "Periode pelaporan telah berakhir. Pembayaran ke penjual sedang diproses.",
+      "escrowHeldUnspecified": "Pembayaran Anda ditahan sampai pesanan ini selesai diproses.",
+      "escrowReleasedToSeller": "Dana pesanan ini telah diteruskan ke penjual.",
       "holdSellerUntil": "Dipesan untuk pembeli hingga {{time}}",
       "holdSellerLapsed": "Penahanan pembeli telah berakhir — pesanan ini dapat dibatalkan",
       "receipt": {
@@ -944,7 +1001,116 @@
         "buyNowBelowBid": "Harga «Beli sekarang» harus lebih tinggi dari harga awal.",
         "live": "Lelang sedang berlangsung sekarang.",
         "scheduled": "Lelang berhasil dijadwalkan.",
-        "launchFailed": "Lelang gagal dimulai. Coba lagi."
+        "launchFailed": "Lelang gagal dimulai. Coba lagi.",
+        "reserveAboveBuyNow": "Harga minimum harus sama atau lebih rendah dari harga «Beli sekarang».",
+        "scheduledStart": "Dimulai {{date}} pukul {{time}}",
+        "launchCta": "Mulai lelang langsung",
+        "scheduleCta": "Jadwalkan lelang",
+        "launchingCta": "Memulai…",
+        "schedulingCta": "Menjadwalkan…",
+        "resultLiveTitle": "Lelang sedang berlangsung",
+        "resultScheduledTitle": "Lelang Anda telah dijadwalkan",
+        "enterLiveRoom": "Masuk ke ruang lelang langsung",
+        "viewAuction": "Lihat lelang",
+        "instantDropInsight": "Drop instan — karya Anda langsung tampil di panggung live.",
+        "scheduledDropInsight": "Drop terjadwal memberi tahu kolektor yang mengikuti karya sebelum hitung mundur dimulai.",
+        "headerTitle": "Luncurkan drop lelang",
+        "headerSubtitle": "Studio Arsip Langsung",
+        "phaseTiming": "Drop & waktu",
+        "phaseEconomics": "Ekonomi & tangga",
+        "selectionEyebrow": "Pilihan arsip",
+        "selectionHeading": "Karya terjadwal untuk drop",
+        "noPieceSelected": "Belum ada karya yang dipilih",
+        "catalogValuation": "Penilaian katalog",
+        "switchPiece": "Ganti karya ({{count}} tersedia)",
+        "scheduleEyebrow": "Jadwal drop",
+        "scheduleHeading": "Jendela waktu peluncuran",
+        "durationEyebrow": "Batas waktu",
+        "durationHeading": "Durasi drop",
+        "window": {
+          "m0": "Drop langsung sekarang",
+          "m30": "Dalam 30 menit",
+          "m60": "Dalam 1 jam",
+          "m180": "Dalam 3 jam"
+        },
+        "windowBadge": {
+          "m0": "Instan",
+          "m30": "Pengantar",
+          "m60": "Jam utama",
+          "m180": "Lalu lintas puncak"
+        },
+        "duration": {
+          "h3": "Kilat 3 jam",
+          "h6": "Prime 6 jam",
+          "h12": "Malam 12 jam",
+          "h24": "Sehari penuh 24 jam",
+          "h72": "Arsip 3 hari"
+        },
+        "durationSub": {
+          "h3": "Intensitas tinggi",
+          "h6": "Jendela standar",
+          "h12": "Lintas zona waktu",
+          "h24": "Jangkauan maksimum",
+          "h72": "Karya kolektor"
+        },
+        "liveNow": "Langsung sekarang",
+        "liveImmediately": "Langsung seketika",
+        "editTiming": "Ubah waktu",
+        "startsInMinutes": "Dimulai dalam {{minutes}} mnt",
+        "durationFallback": "{{hours}} jam",
+        "floorEyebrow": "Dasar awal",
+        "floorHeading": "Tawaran pembuka",
+        "startingBidA11y": "Tawaran awal",
+        "equivalentTo": "Setara dengan {{amount}}",
+        "quickPresets": "Preset cepat:",
+        "presetFloor50": "50% dasar",
+        "presetValue70": "70% nilai",
+        "presetRetail90": "90% mendekati ritel",
+        "minBidStep": "Langkah penawaran minimum",
+        "minBidStepHint": "Setiap tawaran baru harus melebihi tawaran sebelumnya setidaknya sejumlah ini.",
+        "minBidStepA11y": "Langkah penawaran minimum",
+        "invalidIncrement": "Masukkan langkah penawaran yang valid.",
+        "incrementTooLarge": "Langkah penawaran terlalu besar.",
+        "reserveEyebrow": "Perlindungan pengamanan",
+        "confidentialPill": "Rahasia",
+        "reserveHeading": "Harga minimum (opsional)",
+        "reserveDesc": "Disembunyikan dari penawar. Jika penawaran tidak mencapai harga minimum Anda, Anda tidak wajib menjual.",
+        "reserveA11y": "Harga minimum",
+        "reservePlaceholder": "0,00 (kosongkan jika tanpa harga minimum)",
+        "protectedAt": "Dilindungi pada {{amount}}",
+        "setReserve": "Tetapkan harga minimum:",
+        "presetReserve20": "+20% di atas harga awal",
+        "presetReserveRetail": "Harga katalog",
+        "clearReserve": "Hapus",
+        "buyNowEyebrow": "Buka instan",
+        "buyNowHeading": "Opsi «Beli sekarang»",
+        "buyNowTitle": "Aktifkan checkout instan",
+        "buyNowDesc": "Memungkinkan pembeli yang pasti mengakhiri lelang dan membeli seketika.",
+        "buyNowA11y": "Harga «Beli sekarang»",
+        "instantBuyoutAt": "Pembelian instan seharga {{amount}}",
+        "invalidBuyNow": "Masukkan harga «Beli sekarang» yang valid.",
+        "settlementHeading": "Jaminan protokol lelang",
+        "protocolFeeLabel": "Biaya protokol",
+        "protocolFeeValue": "3% dari penjualan berhasil",
+        "escrowLabel": "Pelepasan dana titipan",
+        "escrowValue": "Dilepas saat pengiriman dikonfirmasi",
+        "antiSnipingLabel": "Perlindungan anti-sniping",
+        "antiSnipingValue": "+5 mnt untuk penawaran dalam 5 menit terakhir",
+        "continueCta": "Konfigurasi ekonomi drop →",
+        "continueA11y": "Lanjut ke ekonomi",
+        "backToTiming": "Waktu",
+        "launchA11y": "Luncurkan drop lelang",
+        "resultOpeningBid": "Tawaran pembuka",
+        "resultReserve": "Harga minimum (rahasia)",
+        "resultBuyNow": "Batas «Beli sekarang»",
+        "returnToStudio": "Kembali ke studio penjual",
+        "picker": {
+          "title": "Pilih sebuah karya",
+          "search": "Cari produk Anda",
+          "noMatches": "Tidak ada produk yang cocok dengan pencarian Anda",
+          "empty": "Tidak ada produk yang tersedia",
+          "rowA11y": "Pilih {{title}}"
+        }
       }
     }
   },
@@ -2085,6 +2251,89 @@
       "processing": "Memproses",
       "loadError": "Gambar ini tidak dapat dimuat.",
       "retry": "Coba lagi"
+    },
+    "capture": {
+      "reviewRetake": "Ambil ulang",
+      "reviewRetakeLabel": "Ambil ulang foto",
+      "reviewRetakeHint": "Membuang tangkapan dan kembali ke kamera",
+      "reviewUse": "Gunakan",
+      "reviewUseHint": "Membuka editor dengan tangkapan ini",
+      "reviewSearch": "Cari",
+      "reviewSearchHint": "Memulai pencarian visual dengan foto yang diambil",
+      "reviewSave": "Simpan",
+      "reviewSaveHint": "Menyimpan tangkapan ini ke rol kamera Anda",
+      "reviewSaved": "Tersimpan",
+      "reviewSaveDone": "Tersimpan ke rol kamera",
+      "reviewSavePermission": "Izinkan akses foto untuk menyimpan",
+      "reviewSaveError": "Tidak dapat menyimpan tangkapan ini",
+      "reviewSend": "Kirim",
+      "reviewSendHint": "Membuka lembar publikasi dengan tangkapan ini",
+      "reviewCaptionHint": "Ketuk untuk menambahkan keterangan",
+      "reviewCaptionHintA11y": "Membuka editor dengan alat keterangan siap",
+      "railFlip": "Balik kamera",
+      "railFlipHint": "Beralih antara kamera depan dan belakang",
+      "railFlash": "Flash {{state}}",
+      "railFlashHint": "Mengganti flash antara mati, menyala, dan otomatis",
+      "flashOff": "mati",
+      "flashOn": "menyala",
+      "flashAuto": "otomatis",
+      "railMore": "Lainnya",
+      "railMoreHint": "Membuka alat pengatur waktu, kisi, bebas genggam, kecepatan, layar hijau, dan multi-tangkapan",
+      "countdownPhoto": "Foto",
+      "countdownVideo": "Video",
+      "countdownA11y": "{{action}} dalam {{seconds}} detik",
+      "stagingFrame": "Bingkai {{index}} dari {{count}}",
+      "stagingSelectHint": "Memilih bingkai ini",
+      "stagingDeselectHint": "Membatalkan pilihan bingkai ini",
+      "stagingRemove": "Hapus bingkai {{index}}",
+      "stagingRemoveHint": "Menghapus tangkapan ini dari kumpulan",
+      "stagingDone": "Selesai ({{count}})",
+      "stagingDoneA11y": "Selesai, {{count}} tangkapan dipilih",
+      "stagingDoneHint": "Menyelesaikan multi-tangkapan dan membuka editor dengan semua tangkapan"
+    },
+    "text": {
+      "emphasis": "Penekanan",
+      "spacing": "Spasi",
+      "tracking": "Jarak huruf",
+      "trackingSlider": "Penggeser jarak huruf",
+      "lineHeight": "Tinggi baris",
+      "lineHeightSlider": "Penggeser tinggi baris",
+      "bold": "Teks tebal",
+      "italic": "Teks miring",
+      "underline": "Teks bergaris bawah",
+      "emphasisHint": "Mengaktifkan atau menonaktifkan penekanan {{name}}",
+      "emphasisUnavailable": "{{name}} tidak tersedia dalam jenis huruf ini",
+      "colorTargetText": "Teks",
+      "colorTargetBox": "Kotak",
+      "colorTargetHint": "Mewarnai {{target}} dengan warna yang dipilih",
+      "colorTargetA11y": "Warna {{target}}",
+      "colorScopeCaptionBox": "Kotak keterangan"
+    },
+    "upload": {
+      "phase": {
+        "preparing": "Menyiapkan media…",
+        "transferring": "Mengunggah…",
+        "finalizing": "Menyelesaikan…",
+        "done": "Unggahan selesai"
+      },
+      "failedAtPhase": {
+        "preparing": "Gagal saat menyiapkan media",
+        "transferring": "Gagal saat mengunggah",
+        "finalizing": "Gagal saat menyelesaikan"
+      },
+      "normalization": {
+        "applied": "Media dioptimalkan untuk diunggah",
+        "skipped": "Diunggah seperti yang diambil"
+      }
+    },
+    "drafts": {
+      "quarantinedBadge": "Perlu pemulihan",
+      "quarantinedHint": "Draf ini mungkin rusak; dapat dipulihkan dalam pembaruan mendatang",
+      "resumeError": {
+        "quarantined": "Draf ini tidak dapat dibuka. Mungkin dapat dipulihkan dalam pembaruan mendatang.",
+        "pendingDeletion": "Draf ini sedang dihapus dan tidak dapat dibuka saat ini."
+      },
+      "resumeRepaired": "Draf dibuka dengan beberapa konten dihapus"
     }
   },
   "auth": {
@@ -2229,5 +2478,55 @@
       "deniedBody": "Aplikasi ini hanya tersedia untuk pengguna berusia 18 tahun ke atas.",
       "close": "Tutup aplikasi",
       "iosCloseHint": "Geser ke atas dari bagian bawah layar untuk menutup aplikasi."
+  },
+  "pulseFeed": {
+    "filter": {
+      "all": "Semua",
+      "auction_live": "Lelang langsung",
+      "fresh_drop": "Drop baru",
+      "price_drop": "Turun harga",
+      "emptyTitle": "Belum ada apa pun di sini",
+      "emptySubtitle": "Tidak ada item jenis ini saat ini."
+    },
+    "type": {
+      "auction_live": "Lelang langsung",
+      "fresh_drop": "Drop baru",
+      "price_drop": "Turun harga",
+      "sold": "Terjual"
+    }
+  },
+  "notifications": {
+    "rows": {
+      "commerce": {
+        "smartSell": "Pembaruan Smart Sell",
+        "caseOpened": "Kasus dibuka"
+      },
+      "auction": {
+        "secondChance": "Kesempatan kedua",
+        "newBid": "Penawaran baru",
+        "cancelled": "Lelang dibatalkan",
+        "reserveNotMet": "Harga minimum tidak tercapai",
+        "awaitingPayment": "Menunggu pembayaran",
+        "paymentExpired": "Pembayaran kedaluwarsa",
+        "sold": "Terjual"
+      },
+      "financial": {
+        "buyoutAccepted": "Buyout diterima",
+        "verificationResponded": "Respons verifikasi",
+        "priceAlert": "Peringatan harga",
+        "dripReceipt": "Tanda terima distribusi"
+      },
+      "system": {
+        "reviewModerated": "Ulasan dimoderasi",
+        "publicationSuccess": "Postingan terjadwal diterbitkan",
+        "publicationBlocked": "Postingan terjadwal diblokir",
+        "publicationFailed": "Postingan terjadwal gagal",
+        "operatorReply": "Bantuan membalas",
+        "infoRequested": "Bantuan memerlukan informasi",
+        "caseResolved": "Kasus selesai",
+        "opsAlert": "Peringatan layanan",
+        "safetyOutcome": "Peninjauan keamanan selesai"
+      }
+    }
   }
 }

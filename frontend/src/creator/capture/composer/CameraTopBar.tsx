@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import type { EdgeInsets } from 'react-native-safe-area-context';
-import { IconGrammar, HitSlop } from '../../../theme/designTokens';
+import { HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { styles } from '../CreatorCameraStyles';
 
@@ -29,7 +29,7 @@ export function CameraTopBar({
         accessibilityHint="Closes the camera without capturing"
         accessibilityRole="button"
       >
-        <Ionicons name="close" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+        <AppIcon concept="close" size="standard" color="scrimTextPrimary" decorative />
       </Pressable>
 
       <View style={styles.topRightControls}>

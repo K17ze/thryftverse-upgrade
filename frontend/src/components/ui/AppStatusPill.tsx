@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -37,8 +37,8 @@ interface AppStatusPillProps {
   variant?: AppStatusVariant;
   /** Leading icon. `iconName` is the original App* alias; `icon` is the
    * former Premium* alias. Both are accepted for compatibility. */
-  iconName?: keyof typeof Ionicons.glyphMap;
-  icon?: keyof typeof Ionicons.glyphMap;
+  iconName?: string;
+  icon?: string;
   /** Block-variant only: renders a smaller pill. Maps to size="sm". */
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -148,7 +148,7 @@ export function AppStatusPill({
   const resolvedIcon = icon ?? iconName;
   // compact prop maps to size="sm" for the block variant
   const resolvedSize = compact ? 'sm' : size;
-  const iconSize = resolvedSize === 'sm' ? 12 : 14;
+  const iconSize = resolvedSize === 'sm' ? 'micro' : 'xs';
 
   if (variant === 'block') {
     return (
@@ -163,7 +163,7 @@ export function AppStatusPill({
         ]}
       >
         {resolvedIcon ? (
-          <Ionicons name={resolvedIcon} size={iconSize} color={tokens.textColor} style={styles.blockIcon} />
+          <AppIcon name={resolvedIcon} size={iconSize} color={tokens.textColor} style={styles.blockIcon} decorative />
         ) : (
           <View style={[styles.dot, { backgroundColor: tokens.dotColor }]} />
         )}
@@ -192,7 +192,7 @@ export function AppStatusPill({
         style,
       ]}
     >
-      {resolvedIcon ? <Ionicons name={resolvedIcon} size={iconSize} color={tokens.textColor} /> : null}
+      {resolvedIcon ? <AppIcon name={resolvedIcon} size={iconSize} color={tokens.textColor} decorative /> : null}
       <Text
         style={[
           styles.pillLabel,

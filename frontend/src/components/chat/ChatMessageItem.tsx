@@ -6,9 +6,8 @@ import {
   Text,
   StyleSheet } from "react-native";
 
-import { Ionicons } from "@expo/vector-icons";
-
 import { AnimatedPressable } from "../AnimatedPressable";
+import { AppIcon } from "../common/AppIcon";
 
 import { useAppTheme } from "../../theme/ThemeContext";
 import { useHaptic } from "../../hooks/useHaptic";
@@ -300,7 +299,7 @@ export function ChatMessageItem({
         ]}
         accessibilityLabel={t('messaging:conversation.messageDeleted')}
       >
-        <Ionicons name="close-circle-outline" size={14} color={colors.textMuted} />
+        <AppIcon name="closeCircle" size="xs" color="textMuted" decorative />
         <Text style={styles.tombstoneText}>
           {isMe
             ? t('messaging:conversation.youDeletedMessage')
@@ -388,7 +387,7 @@ export function ChatMessageItem({
           accessibilityState={{ selected: selectedMessageIds.has(msg.id) }}
         >
           {selectedMessageIds.has(msg.id) ? (
-            <Ionicons name="checkmark" size={14} color={colors.textInverse} />
+            <AppIcon concept="check" size="xs" color="textInverse" decorative />
           ) : null}
         </AnimatedPressable>
       ) : null}
@@ -444,6 +443,7 @@ export function ChatMessageItem({
             isMe && msg.status !== "reconciling" ? msg.readStatus : undefined
           }
           readBy={msg.readBy}
+          moderationState={msg.moderationState}
           isEdited={msg.isEdited === true}
           isSaved={msg.isSavedInChat === true}
           isGroup={isGroup}

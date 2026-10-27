@@ -640,6 +640,7 @@ const ACCOUNT_BOOKKEEPING: ReadonlySet<string> = new Set([
   'Return request submitted',
   'Additional evidence uploaded',
   'Evidence changed on the case',
+  'Evidence removed from the case',
   'Reverse shipment dispatched',
   'Reverse shipment details corrected',
   'Returned item received',
@@ -725,26 +726,33 @@ function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhra
         quotable: true,
       };
     }
-    const removed = recordNumber(metadata, 'removedCount');
-    if (removed !== null && removed > 0) {
-      // The destination says only that the case is at evidence review. What happened to get
-      // there - or to leave it where it already was - is in the counts the record carries, and
-      // a line that read the destination alone would tell the seller that photographs arrived
-      // on the day the buyer took one back off.
-      const added = recordNumber(metadata, 'addedCount') ?? 0;
-      if (added > 0) {
-        return {
-          acted: `changed the attachments on this return, taking ${removed} off and adding ${added}`,
-          unnamed: `the attachments on this return were changed - ${removed} taken off, ${added} added`,
-          quotable: false,
-        };
-      }
+  }
+
+  // An act on the attachments is named from the counts the record carries, whichever
+  // state the case was in when it happened. The destination is not the fact here: an
+  // attachment taken back off a case at 'requested' moves the case nowhere, and a line
+  // that read the state instead of the record told that reader the buyer had asked for
+  // the return again. The counts are the routes' own, written in the same transaction
+  // as the change (POST .../evidence and DELETE .../evidence/:evidenceId in
+  // routes/returns.ts), so they are the record talking.
+  const evidenceCounts = event.metadata ?? {};
+  const removed = recordNumber(evidenceCounts, 'removedCount');
+  if (removed !== null && removed > 0) {
+    const added = recordNumber(evidenceCounts, 'addedCount') ?? 0;
+    if (added > 0) {
+      // A swap keeps both halves of what it did. Length arithmetic would report nothing
+      // happening on the day the seller's decision changed shape.
       return {
-        acted: `took ${removed} ${removed === 1 ? 'attachment' : 'attachments'} off this return`,
-        unnamed: `${removed} ${removed === 1 ? 'attachment was' : 'attachments were'} taken off this return`,
+        acted: `changed the attachments on this return, taking ${removed} off and adding ${added}`,
+        unnamed: `the attachments on this return were changed - ${removed} taken off, ${added} added`,
         quotable: false,
       };
     }
+    return {
+      acted: `took ${removed} ${removed === 1 ? 'attachment' : 'attachments'} off this return`,
+      unnamed: `${removed} ${removed === 1 ? 'attachment was' : 'attachments were'} taken off this return`,
+      quotable: false,
+    };
   }
 
   if (to === 'closed') {
@@ -1052,13 +1060,13 @@ export interface ReturnCaseEvidenceShortfall {
 }
 
 export function describeReturnCaseEvidenceShortfall(
-  caseFacts: Pick<ReturnCase, 'evidenceExpectation' | 'evidenceMediaUrls'>,
+  caseFacts: Pick<ReturnCase, 'evidenceExpectation' | 'evidence'>,
 ): ReturnCaseEvidenceShortfall | null {
   const expectation = caseFacts.evidenceExpectation;
   if (!expectation || typeof expectation.minimumCount !== 'number' || expectation.minimumCount <= 0) {
     return null;
   }
-  const attached = Array.isArray(caseFacts.evidenceMediaUrls) ? caseFacts.evidenceMediaUrls.length : 0;
+  const attached = Array.isArray(caseFacts.evidence) ? caseFacts.evidence.length : 0;
   if (attached >= expectation.minimumCount) return null;
   const minimum = expectation.minimumCount;
   return {
@@ -1169,8 +1177,13 @@ export function returnCaseEvidenceRemoveLabel(index: number, total: number): str
 }
 
 /** One attachment, in the position the case record holds it in, with the words a
- *  surface is allowed to say about it. */
+ *  surface is allowed to say about it. `id` is the record's own identity for the
+ *  attachment (return_case_evidence.id), and it is what a removal control acts
+ *  with: the tile a reader pointed at and the row the server will take off are
+ *  then the same thing by construction, not by position-matching — which is what
+ *  a flat array could not promise when one address appeared on a case twice. */
 export interface ReturnCaseEvidenceAttachment {
+  readonly id: string;
   readonly uri: string;
   readonly index: number;
   readonly total: number;
@@ -1199,19 +1212,23 @@ export interface ReturnCaseEvidenceAttachment {
  * AfterSalesMediaGalleryComposeEvent) rather than leaving each cell to guess.
  */
 export function describeReturnCaseEvidence(
-  caseFacts: Pick<ReturnCase, 'evidenceMediaUrls'>,
+  caseFacts: Pick<ReturnCase, 'evidence'>,
   viewerRole: 'buyer' | 'seller',
 ): ReturnCaseEvidenceAttachment[] {
-  const urls = (caseFacts.evidenceMediaUrls ?? []).filter(
-    (url) => typeof url === 'string' && url.trim().length > 0,
+  const items = (caseFacts.evidence ?? []).filter(
+    (item) =>
+      item !== null
+      && typeof item.mediaUrl === 'string'
+      && item.mediaUrl.trim().length > 0,
   );
-  const total = urls.length;
-  return urls.map((uri, index) => ({
-    uri,
+  const total = items.length;
+  return items.map((item, index) => ({
+    id: item.id,
+    uri: item.mediaUrl,
     index,
     total,
     label: returnCaseEvidenceLabel(index, total, viewerRole),
-    isVideo: isVideoUri(uri),
+    isVideo: isVideoUri(item.mediaUrl),
   }));
 }
 
@@ -1259,11 +1276,13 @@ export interface ReturnCaseEvidenceRoom {
  * The room a case still has for attachments, and whether this reader may use it.
  *
  * Both halves are the server's rules, read from the record's own facts: only the
- * buyer can upload (returns.ts, "Only the buyer can upload evidence" answers anyone else
- * with 403), and only while the case is at `requested` or `evidence_review`. The arithmetic is
- * the server's too — capacity is counted from the list as stored, because that is what the
- * server counts (returns.ts, RETURN_CASE_EVIDENCE_LIMIT, which the route now enforces against
- * the list the case will hold rather than against one request), while the tiles a reader sees
+ * buyer can add an attachment or take one back (returns.ts answers anyone else 403 on
+ * both routes — "Only the buyer can upload evidence", "Only the buyer can change
+ * evidence on this case"), and only while the case is at `requested` or
+ * `evidence_review`. The arithmetic is
+ * the server's too — capacity is counted from the rows as stored, because that is what the
+ * server counts (returns.ts, RETURN_CASE_EVIDENCE_LIMIT, which the route enforces against
+ * the attachments the case will hold rather than against one request), while the tiles a reader sees
  * are counted by describeReturnCaseEvidence, which drops entries that are not attachments.
  * Those two numbers are allowed to differ, and neither is used for the other's job.
  *
@@ -1276,35 +1295,15 @@ export interface ReturnCaseEvidenceRoom {
  * answer.
  */
 export function describeReturnCaseEvidenceRoom(
-  caseFacts: Pick<ReturnCase, 'status' | 'evidenceMediaUrls'>,
+  caseFacts: Pick<ReturnCase, 'status' | 'evidence'>,
   viewerRole: 'buyer' | 'seller',
 ): ReturnCaseEvidenceRoom | null {
   if (viewerRole !== 'buyer') return null;
   if (!RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(caseFacts.status)) return null;
 
-  const held = Array.isArray(caseFacts.evidenceMediaUrls) ? caseFacts.evidenceMediaUrls.length : 0;
+  const held = Array.isArray(caseFacts.evidence) ? caseFacts.evidence.length : 0;
   const room = Math.max(0, RETURN_CASE_EVIDENCE_LIMIT - held);
   return { room, canAdd: room > 0, canEdit: held > 0 };
-}
-
-/**
- * The attachments a case would hold if one named attachment were taken back off it.
- *
- * Written against the stored list and by value, not against a row of tiles and by position:
- * describeReturnCaseEvidence drops blank entries and keeps repeats, so the third tile a reader
- * sees is not guaranteed to be the third entry the record holds, and a control that removed
- * "position 3" could take back a different thing from the one the reader pointed at. The first
- * occurrence of that address goes; two identical attachments are the same attachment as far as
- * the reader can tell, and the record says plainly how many remain either way.
- */
-export function withoutReturnCaseEvidenceAttachment(
-  caseFacts: Pick<ReturnCase, 'evidenceMediaUrls'>,
-  uri: string,
-): string[] {
-  const held = Array.isArray(caseFacts.evidenceMediaUrls) ? caseFacts.evidenceMediaUrls : [];
-  const at = held.indexOf(uri);
-  if (at < 0) return [...held];
-  return [...held.slice(0, at), ...held.slice(at + 1)];
 }
 
 /**

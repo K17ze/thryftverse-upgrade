@@ -62,7 +62,7 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
     expect(paths[1].props.fill).toBe('currentColor');
   });
 
-  it('renders StickerGlyph ("sticker") with peeled corner and smiley face', () => {
+  it('renders StickerGlyph ("sticker") as a peeled-corner sheet', () => {
     let renderer: any;
     act(() => {
       renderer = TestRenderer.create(
@@ -72,20 +72,16 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
 
     const root = renderer.root;
     const paths = root.findAllByType('Path');
-    const circles = root.findAllByType('Circle');
 
-    // Two eyes for the smiley
-    expect(circles.length).toBe(2);
-    expect(circles[0].props.cx).toBe('8');
-    expect(circles[1].props.cx).toBe('14');
-
-    // Outer peeled sticker border + crease + smile path
-    expect(paths.length).toBeGreaterThanOrEqual(2);
+    // Sheet outline + folded-corner crease, one stroke grammar — the simplified
+    // form the glyph pass shipped.
+    expect(paths.length).toBe(2);
     const dValues = paths.map((p: any) => p.props.d);
-    expect(dValues.some((d: string) => d.includes('M8 14c1.2 1.8'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M6 4h12a2 2 0 0 1 2 2v8l-6 6'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M14 20v-4a2 2 0 0 1 2-2h4'))).toBe(true);
   });
 
-  it('renders DrawingGlyph ("drawing") with calligraphy marker nib and ink wave', () => {
+  it('renders DrawingGlyph ("drawing") as a pen nib with a crease', () => {
     let renderer: any;
     act(() => {
       renderer = TestRenderer.create(
@@ -95,12 +91,11 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
 
     const root = renderer.root;
     const paths = root.findAllByType('Path');
-    expect(paths.length).toBeGreaterThanOrEqual(3);
+    // Pen body always draws; the crease only shows on the unselected outline.
+    expect(paths.length).toBe(2);
     const dValues = paths.map((p: any) => p.props.d);
-    // Pen marker body
-    expect(dValues.some((d: string) => d.includes('M17.5 3.5l3 3'))).toBe(true);
-    // Creative ink wave
-    expect(dValues.some((d: string) => d.includes('M3 20.5c3-1.5'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M15.5 4.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L15.5 4.5z'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('m13.5 6.5 3 3'))).toBe(true);
   });
 
   it('renders FilterGlyph ("filter") with Instagram magic sparkles cluster', () => {

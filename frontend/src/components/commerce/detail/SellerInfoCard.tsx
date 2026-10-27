@@ -27,7 +27,6 @@
  */
 import React from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius, Control, PressScale, Stroke, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
@@ -158,7 +157,10 @@ export function SellerInfoCard({
               {verificationTier ? <VerificationBadge tier={verificationTier} compact /> : null}
               {sellerAway ? (
                 <View style={styles.awayBadge}>
-                  <AppIcon name="pause-circle" size={IconSize.xs} color="textMuted" accessible={false} />
+                  {/* Outline by default — the away mark is a resting state,
+                      not a selected one — and decorative, since the badge text
+                      already states the fact. */}
+                  <AppIcon name="pause-circle-outline" size={IconSize.xs} color="textMuted" decorative />
                   <Text style={[styles.awayBadgeText, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={2}>
                     {seller.holidayModeUntil
                       ? tt('detail.sellerAwayBack', { date: formatShortDate(seller.holidayModeUntil) })

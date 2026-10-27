@@ -40,7 +40,13 @@ import { SkeletonLoader } from '../components/SkeletonLoader';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { OfferRow, effectiveOfferStatus, type OfferRowAction } from '../components/offers/OfferRow';
+import {
+  OfferRow,
+  effectiveOfferStatus,
+  nextOfferTickMs,
+  offerAnswerIsStale,
+  type OfferRowAction,
+} from '../components/offers/OfferRow';
 import { chainHistorySummary, offerAuthorId } from '../components/offers/offerChains';
 import {
   acceptListingOfferOnApi,
@@ -60,6 +66,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { useServerClock } from '../hooks/useServerClock';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../platform/server/queryKeys';
 import type { RootStackParamList } from '../navigation/types';
@@ -71,7 +78,6 @@ type Segment = 'received' | 'sent';
 /** Caps on the batched detail lookups — bounds worst-case fan-out. */
 const MAX_LISTING_LOOKUPS = 12;
 const MAX_PROFILE_LOOKUPS = 10;
-const TICK_MS = 30_000;
 
 interface ListingMeta {
   title?: string;
@@ -103,6 +109,7 @@ export default function OffersScreen() {
   const [actingOfferId, setActingOfferId] = useState<string | null>(null);
   const [segment, setSegment] = useState<Segment>('received');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [serverNow, setServerNow] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{
     visible: boolean;
     offer: ListingOffer | null;
@@ -120,8 +127,12 @@ export default function OffersScreen() {
   const loadOffers = useCallback(async () => {
     setLoadError('');
     try {
-      const result = await fetchMyOffersFromApi({ limit: 50 });
-      setOffers(result);
+      const page = await fetchMyOffersFromApi({ limit: 50 });
+      setOffers(page.offers);
+      // The instant the backend evaluated every row's liveness at. The
+      // countdown is anchored to it, so no handset clock decides what a row
+      // means. A page with no rows carries no stamp, and nothing ticks.
+      setServerNow(page.serverNow);
     } catch (error) {
       const message = error instanceof Error ? error.message : t('offers:error.subtitle');
       setLoadError(message);
@@ -153,11 +164,76 @@ export default function OffersScreen() {
     }, [loadOffers]),
   );
 
-  // Shared countdown clock — one interval for the whole list.
+  // ── Countdown clock ─────────────────────────────────────────────────────
+  // Anchored to `serverNow`: the instant Postgres evaluated every row's
+  // liveness at, carried by the list response. A handset clock is not allowed
+  // to decide what a row means — a phone running fast would retire a live
+  // offer, and one running slow would offer a move the server answers 410.
+  // The same server-clock offset discipline the auction surfaces use.
+  const clock = useServerClock(serverNow);
+  const clockOffsetRef = useRef(0);
+  clockOffsetRef.current = clock.offsetMs;
+  const offersRef = useRef<ListingOffer[]>([]);
+  offersRef.current = offers ?? [];
+  const rereadRef = useRef(new Set<string>());
+
+  // What still has an answer that will expire: a pending offer's deadline, or a
+  // live checkout hold's deadline. This signature is the timer's whole
+  // dependency — a new or changed row re-arms it, and a list where every row
+  // has been answered gets no timer at all.
+  const tickingKey = useMemo(
+    () => (offers ?? [])
+      .map((offer) => {
+        const parts: string[] = [];
+        if (offer.status === 'pending') parts.push(`offer:${offer.expiresAt}`);
+        if (offer.reservationStatus === 'active') {
+          parts.push(`hold:${offer.reservationExpiresAt ?? ''}`);
+        }
+        return parts.length > 0 ? `${offer.id}|${parts.join('+')}` : '';
+      })
+      .filter(Boolean)
+      .join(','),
+    [offers],
+  );
+
   useEffect(() => {
-    const interval = setInterval(() => setNowMs(Date.now()), TICK_MS);
-    return () => clearInterval(interval);
-  }, []);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    const scheduleNextTick = () => {
+      const delay = nextOfferTickMs(offersRef.current, Date.now() + clockOffsetRef.current);
+      if (delay === null) return;
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        const tickAt = Date.now() + clockOffsetRef.current;
+        setNowMs(tickAt);
+        // A row whose answer has run out — the offer deadline the server still
+        // called pending, or the hold deadline the server said was in the future
+        // — is an answer this screen is not entitled to keep: ask the server
+        // once per row and render what it says.
+        const stale = offersRef.current.filter(
+          (offer) => offerAnswerIsStale(offer, tickAt) && !rereadRef.current.has(offer.id),
+        );
+        if (stale.length > 0) {
+          for (const offer of stale) rereadRef.current.add(offer.id);
+          void loadOffers();
+          return;
+        }
+        scheduleNextTick();
+      }, delay);
+    };
+    scheduleNextTick();
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [tickingKey, loadOffers]);
+
+  // A long background leaves a stale offset. Re-reading is the re-sync: the
+  // next response carries a fresh stamp.
+  useEffect(() => {
+    if (!clock.needsResync) return;
+    void loadOffers();
+  }, [clock.needsResync, loadOffers]);
 
   useEffect(() => {
     if (!isLoading) {

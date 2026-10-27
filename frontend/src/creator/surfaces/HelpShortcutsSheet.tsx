@@ -12,8 +12,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
-import { Space, Radius, FontFamily, IconGrammar } from '../../theme/designTokens';
+import { Control, Space, Radius, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -102,7 +103,7 @@ export function HelpShortcutsSheet({ visible, onClose }: HelpShortcutsSheetProps
           {CATEGORIES.map((cat) => (
             <View key={cat.title} style={styles.category}>
               <View style={styles.categoryHeader}>
-                <Ionicons name={cat.icon} size={IconGrammar.metadata} color={colors.textSecondary} />
+                <AppIcon name={cat.icon} size="sm" color="textSecondary" decorative />
                 <Text style={[styles.categoryTitle, { color: colors.textSecondary }]}>
                   {cat.title}
                 </Text>
@@ -191,7 +192,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Space.sm,
     paddingHorizontal: Space.xs,
-    minHeight: 44 },
+    minHeight: Control.row },
   entryLabel: {
     flex: 1,
     fontFamily: FontFamily.regular,

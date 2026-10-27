@@ -355,7 +355,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
             <AgentIcon
               category={bot.category}
               name={bot.name}
-              size={25}
+              size={IconSize.lg}
               color={colors.textPrimary}
             />
           </View>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -139,11 +140,12 @@ export function CoOwnStateCanvas({
 
   return (
     <View style={styles.center}>
-      <Ionicons
+      <AppIcon
         name={icon ?? GRAPHIC_ICON_MAP[emptyGraphicVariant ?? graphics.graphic]}
         size={30}
-        color={colors.textMuted}
+        color="textMuted"
         style={styles.stateIcon}
+        decorative
       />
       <Text style={[styles.title, { color: colors.textPrimary }]}>
         {resolvedTitle}

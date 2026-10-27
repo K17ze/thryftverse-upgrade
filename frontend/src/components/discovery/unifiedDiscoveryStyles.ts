@@ -98,6 +98,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       gap: Space.xs,
       alignItems: 'center' },
     categoryPill: {
+      minHeight: 44,
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
@@ -110,13 +111,6 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     categoryPillActive: {
       backgroundColor: colors.textPrimary,
       borderColor: colors.textPrimary },
-    categoryDot: {
-      width: 5,
-      height: 5,
-      borderRadius: Radius.full,
-      backgroundColor: colors.brand },
-    categoryDotActive: {
-      backgroundColor: colors.background },
     categoryPillText: {
       fontSize: TypographyV2.caption.size,
       lineHeight: TypographyV2.caption.lineHeight,

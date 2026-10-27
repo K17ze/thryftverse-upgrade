@@ -68,6 +68,10 @@ interface LiveSellerLivePhaseProps {
    *  on stage is stale until replay or a resnapshot lands; the surface
    *  says so rather than presenting it as fresh. */
   sessionReconnecting?: boolean;
+  /** Adopts a host message the server stored but deliberately withheld from
+   *  the room — held for review — into the host's own chat list. Omit it and
+   *  a held row simply renders nothing, which is the truthful fallback. */
+  onHeldMessage?: (message: LiveStreamChatMessage) => void;
   /** Lot command surface — rendered between the preview and the chat. */
   lotPanel: React.ReactNode;
 }
@@ -87,6 +91,7 @@ export function LiveSellerLivePhase({
   pinnedMessage,
   likeCount,
   sessionReconnecting = false,
+  onHeldMessage,
   lotPanel }: LiveSellerLivePhaseProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('liveSeller');
@@ -105,8 +110,10 @@ export function LiveSellerLivePhase({
   const [mutedViewerIds, setMutedViewerIds] = useState<ReadonlySet<string>>(new Set());
 
   // ── Host chat composer — the same hook + endpoint the viewer uses. The
-  // backend marks host messages isSeller, so viewers see the seller mark.
-  const { chatInput, setChatInput, handleSendChat } = useLiveChatComposer(sessionId ?? '');
+  // backend marks host messages isSeller, so viewers see the seller mark. A
+  // host message the moderator holds is withheld from the room, so the host
+  // keeps their own row through the send response instead.
+  const { chatInput, setChatInput, handleSendChat } = useLiveChatComposer(sessionId ?? '', onHeldMessage);
   const handleHostSend = useCallback(() => {
     if (sessionId) void handleSendChat();
   }, [sessionId, handleSendChat]);

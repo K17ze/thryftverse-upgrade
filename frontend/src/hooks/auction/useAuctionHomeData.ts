@@ -144,10 +144,19 @@ export function useAuctionHomeData({
   draftRef.current = draftBrowse;
   const facetsKey = `${draftBrowse.scope}|${draftBrowse.query ?? ''}|${draftBrowse.categories.join(',')}|${draftBrowse.priceMin ?? ''}|${draftBrowse.priceMax ?? ''}`;
   useEffect(() => {
+    // Invalidate immediately, including the debounce window and dismissal.
+    // Otherwise a response for the previous selection can publish a stale count.
+    facetsReqIdRef.current += 1;
+    // Keep category labels stable while refreshing; consumers suppress counts
+    // while facetsLoading is true. Failed requests clear facets in the catch.
+    setFacetsLoading(filterSheetVisible);
     if (!filterSheetVisible) return;
     // Debounce — 300ms collapses a tap burst into one request.
     const handle = setTimeout(() => void fetchFacets(draftRef.current), 300);
-    return () => clearTimeout(handle);
+    return () => {
+      clearTimeout(handle);
+      facetsReqIdRef.current += 1;
+    };
   }, [filterSheetVisible, facetsKey, fetchFacets]);
 
   return {

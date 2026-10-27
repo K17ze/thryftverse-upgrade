@@ -1059,8 +1059,9 @@ export default function AssetDetailScreen() {
               onPress: social.openShare,
             },
             {
-              icon: social.isSavedToCollection ? 'bookmark' : 'bookmark-outline',
-              activeIcon: 'bookmark',
+              // 'bookmark' is a state-grammar pair — `isActive` resolves its
+              // outline/filled members via AppIcon's `focused` in the rail.
+              icon: 'bookmark',
               label: social.isSavedToCollection ? 'Saved to collection' : 'Save to collection',
               onPress: guardedOpenCollectionPicker,
               isActive: social.isSavedToCollection,

@@ -75,15 +75,45 @@ export function formatLedgerMoney(
   }
 }
 
-/** Active orders triage first, then settled history — newest on top. */
+/**
+ * Dispatch work leads by its earliest confirmed ship-by — the same
+ * bucketing sort=work applies server-side. Orders the seller can no longer
+ * dispatch (dispatched, awaiting the buyer, failures mid-resolution) trail
+ * the dispatch queue; settled history keeps its recency order last.
+ */
+const DISPATCH_PENDING_STATUSES = new Set(['paid', 'processing', 'preparing']);
+
+function orderDeadlineMs(order: CommerceUserOrder): number | null {
+  const ms = order.shipByDate ? Date.parse(order.shipByDate) : NaN;
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function byNewest(a: CommerceUserOrder, b: CommerceUserOrder): number {
+  return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+}
+
+function byDeadlineThenNewest(a: CommerceUserOrder, b: CommerceUserOrder): number {
+  const aDue = orderDeadlineMs(a);
+  const bDue = orderDeadlineMs(b);
+  if (aDue === null && bDue === null) return byNewest(a, b);
+  if (aDue === null) return 1;
+  if (bDue === null) return -1;
+  return aDue - bDue || byNewest(a, b);
+}
+
 export function toOrderPreviews(orders: CommerceUserOrder[]): SellerOrderPreview[] {
-  const active: CommerceUserOrder[] = [];
+  const dispatchable: CommerceUserOrder[] = [];
+  const otherActive: CommerceUserOrder[] = [];
   const settled: CommerceUserOrder[] = [];
   for (const order of orders) {
-    if (isTerminalStatus(normaliseOrderStatus(order.status))) settled.push(order);
-    else active.push(order);
+    const status = normaliseOrderStatus(order.status);
+    if (isTerminalStatus(status)) settled.push(order);
+    else if (DISPATCH_PENDING_STATUSES.has(status)) dispatchable.push(order);
+    else otherActive.push(order);
   }
-  return [...active, ...settled]
+  dispatchable.sort(byDeadlineThenNewest);
+  settled.sort(byNewest);
+  return [...dispatchable, ...otherActive, ...settled]
     .slice(0, 6)
     .map((order) => ({
       id: order.id,

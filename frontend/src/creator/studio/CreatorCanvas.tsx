@@ -195,6 +195,15 @@ export function CreatorCanvas({
   const { colors } = useAppTheme();
   const isEmpty = visibleLayers.length === 0;
 
+  // The canvas-level "a transform is live" signal. It was declared as an
+  // optional prop and no caller ever supplied it, so any chrome that wanted
+  // to withdraw during direct manipulation had nothing to read. The canvas
+  // owns one now: a parent may still bring its own (a tool workspace that
+  // keeps its own gestures), otherwise this one is used. useLayerGestures
+  // writes it on the UI thread; AlignmentGuides reads it there too.
+  const localManipulationActiveSV = useSharedValue(0);
+  const canvasManipulationActiveSV = manipulationActiveSV ?? localManipulationActiveSV;
+
   // ── Multi-select drag channel (UI thread) ────────────────────────
   // The dragged layer writes its pixel delta here every frame; selected
   // peer layers follow it inside their own useAnimatedStyle. This keeps
@@ -439,7 +448,7 @@ export function CreatorCanvas({
           clipTimeMs={clipTimeMs}
           activeClip={activeClip}
           videoPlayerRef={videoPlayerRef}
-          manipulationActiveSV={manipulationActiveSV}
+          manipulationActiveSV={canvasManipulationActiveSV}
           onManipulationChange={onManipulationChange}
           onGuidesChange={handleGuidesChange}
           isInTrashZoneSV={isInTrashZoneSV}
@@ -472,6 +481,7 @@ export function CreatorCanvas({
           canvasWidth={canvasWidth}
           canvasHeight={canvasHeight}
           colors={colors}
+          composeActiveSV={canvasManipulationActiveSV}
           smartGuides={{ vertical: guideOverlay.vertical, horizontal: guideOverlay.horizontal }}
           centerGuideVisible={guideOverlay.center}
         />

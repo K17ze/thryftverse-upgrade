@@ -1,5 +1,4 @@
 /**
-import { Space } from '../../theme/designTokens';
  * GlassSheet — shared bottom sheet shell with title + Done header.
  *
  * Extracted from the 6 inline sheet implementations in PosterComposerScreen
@@ -28,6 +27,20 @@ export interface GlassSheetProps {
   doneHint?: string;
   /** Padding bottom override (typically insets.bottom + Space.sm). */
   paddingBottom?: number;
+  /**
+   * Fraction of the viewport the sheet may occupy.
+   *
+   * It used to be a fixed 0.5 inside this shell while every other tool sheet in
+   * the same department asked for what its content needs — CreatorPublishSheet
+   * 0.85, TextEditorSheet 0.9, MediaPicker 0.9, CreatorLayersSheet 0.7,
+   * AudioBrowserSheet 0.85, AIEffectBrowserSheet 0.85 — which left the poster
+   * tool panels (Transitions, Animation/keyframes, Speed curve, Reverse,
+   * FreezeFrame, AudioFade) editing inside half a screen, and a keyframe
+   * timeline is the opposite of content that fits in half a screen. 0.85 is the
+   * department's own norm; a caller that genuinely wants a short panel passes a
+   * smaller number.
+   */
+  maxHeight?: number;
   /** Sheet content. */
   children: React.ReactNode;
 }
@@ -37,20 +50,25 @@ export interface GlassSheetProps {
 /**
  * Bottom sheet shell with a title + Done header. Delegates sheet physics
  * (slide-up, backdrop fade, swipe-to-dismiss, grabber handle) to
- * SheetContainer. The backdrop tap and Done button both call onClose.
+ * SheetContainer, and so does dismissal: the Done button, the backdrop tap and
+ * the Android back button all run SheetContainer's dismiss animation, and
+ * onClose fires when the sheet has actually left the viewport. Before that,
+ * Done and backdrop called onClose directly — the caller unmounted the sheet and
+ * the slide-down exit never played at all.
  */
 export const GlassSheet = React.memo(function GlassSheet({
   title,
   onClose,
   doneHint,
   paddingBottom = 0,
+  maxHeight = 0.85,
   children,
 }: GlassSheetProps): React.ReactElement {
   return (
     <SheetContainer
       visible={true}
       onClose={onClose}
-      maxHeight={0.5}
+      maxHeight={maxHeight}
       title={title}
       doneHint={doneHint}
     >

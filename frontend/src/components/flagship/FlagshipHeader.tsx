@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, PressScale } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 
 export type FlagshipHeaderVariant = 'pushed' | 'modal' | 'large';
 
@@ -17,7 +17,7 @@ export interface FlagshipHeaderProps {
   variant?: FlagshipHeaderVariant;
   style?: ViewStyle;
   showBackButton?: boolean;
-  backIcon?: React.ComponentProps<typeof Ionicons>['name'];
+  backIcon?: string;
   avatar?: React.ReactNode;
   onTitlePress?: () => void;
   titleAccessibilityLabel?: string;
@@ -101,7 +101,7 @@ export function FlagshipHeader({
             hapticFeedback="light"
             activeOpacity={0.62}
           >
-            <Ionicons name={effectiveBackIcon} size={Control.icon} color={colors.textPrimary} aria-hidden={true} />
+            <AppIcon name={effectiveBackIcon} size="standard" color="textPrimary" decorative />
           </AnimatedPressable>
         ) : (
           <View style={styles.iconBtnPlaceholder} accessible={false} />

@@ -8,7 +8,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
-  useWindowDimensions,
   Image as RNImage } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture } from 'react-native-gesture-handler';
@@ -22,6 +21,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { Motion } from '../../theme/motionTokens';
 import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
+import { useSheetContentWidth } from '../shared/sheetChrome';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import {
@@ -88,7 +88,7 @@ export function CutoutPreviewSheet({
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   const haptic = useHaptic();
-  const { width: screenWidth } = useWindowDimensions();
+  const sheetContentWidth = useSheetContentWidth();
   const { t } = useAppTranslation('cutout');
 
   // ── First-use onboarding gate (Snap ScissorToolOnboardingView parity).
@@ -332,8 +332,8 @@ export function CutoutPreviewSheet({
     RNImage.getSize(
       imageUri,
       (w, h) => {
-        const maxW = screenWidth - Space.lg * 2;
-        const maxH = screenWidth * 0.5;
+        const maxW = sheetContentWidth - Space.lg * 2;
+        const maxH = sheetContentWidth * 0.5;
         const ratio = Math.min(maxW / w, maxH / h);
         setDisplaySize({ width: Math.floor(w * ratio), height: Math.floor(h * ratio) });
       },
@@ -341,7 +341,7 @@ export function CutoutPreviewSheet({
         // Non-fatal — preview will use a default size.
       },
     );
-  }, [visible, imageUri, screenWidth]);
+  }, [visible, imageUri, sheetContentWidth]);
 
   // ── Brush stroke handlers ─────────────────────────────────────────
   // Points accumulate on the UI thread; the JS thread is touched once per
@@ -534,7 +534,7 @@ export function CutoutPreviewSheet({
 
   const previewSize = displaySize.width > 0
     ? displaySize
-    : { width: screenWidth - Space.lg * 2, height: screenWidth * 0.4 };
+    : { width: sheetContentWidth - Space.lg * 2, height: sheetContentWidth * 0.4 };
 
   // ── Brush colour for the current mode ─────────────────────────────
   const currentBrushColor =

@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { SharedTransitionView } from '../SharedTransitionView';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, IconGrammar, GlyphShadow } from '../../theme/designTokens';
+import { Space, GlyphShadow } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SupportedCurrencyCode } from '../../constants/currencies';
 import { CurrencyDisplayMode } from '../../utils/currency';
@@ -103,19 +103,19 @@ const ProfileShopTile = React.memo(function ProfileShopTile({
           />
         ) : (
           <View style={styles.imagePlaceholder}>
-            <Ionicons name="shirt-outline" size={IconGrammar.metadata} color={colors.textMuted} />
+            <AppIcon name="shirt-outline" size="sm" color="textMuted" decorative />
           </View>
         )}
         {/* Pinned/featured indicator — small pin glyph, top-left corner */}
         {isFeatured ? (
           <View style={styles.pinnedBadge} pointerEvents="none">
-            <Ionicons name="pin" size={11} color={colors.scrimTextPrimary} />
+            <AppIcon name="pin" variant="filled" size="micro" color="scrimTextPrimary" decorative />
           </View>
         ) : null}
         {/* Video glyph — honest media type, bottom-right, no label */}
         {coverIsVideo ? (
           <View style={styles.videoBadge} pointerEvents="none">
-            <Ionicons name="play" size={10} color={colors.scrimTextPrimary} />
+            <AppIcon concept="play" variant="filled" size="micro" color="scrimTextPrimary" decorative />
           </View>
         ) : null}
         {/* Quiet lower-edge sold marker — real short fade, image stays readable */}

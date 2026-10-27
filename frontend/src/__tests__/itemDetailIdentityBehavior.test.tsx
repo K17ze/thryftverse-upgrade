@@ -9,6 +9,7 @@ import { buildItemDetailDerived, type ItemDetailDerivedInput } from '../hooks/it
 import { CommerceIdentityBlock } from '../components/commerce/detail/CommerceIdentityBlock';
 import { CommerceTrustDossier } from '../components/commerce/detail/CommerceTrustDossier';
 import { SizeGuideSheet } from '../components/product/SizeGuideSheet';
+import { AccessibilityPreferencesProvider } from '../context/AccessibilityPreferencesContext';
 import type { Listing } from '../services/listingsApi';
 
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
@@ -69,12 +70,19 @@ describe('truthful product identity', () => {
   });
 
   it('does not guess a shoe sizing system or label the listing size as the buyer’s size', async () => {
+    // The size guide renders through the shared sheet host now, so it is mounted
+    // the way a screen mounts it: inside the preferences provider the host reads.
+    const withSheet = (props: { category: string; brand?: string; currentSize: string }) => (
+      <AccessibilityPreferencesProvider>
+        <SizeGuideSheet visible onClose={vi.fn()} {...props} />
+      </AccessibilityPreferencesProvider>
+    );
     let renderer!: TestRenderer.ReactTestRenderer;
-    await act(async () => { renderer = TestRenderer.create(<SizeGuideSheet visible category="Sneakers" currentSize="10" onClose={vi.fn()} />); });
+    await act(async () => { renderer = TestRenderer.create(withSheet({ category: 'Sneakers', currentSize: '10' })); });
     expect(renderer.root.findAllByProps({ children: '10 · Listed' })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ children: '10 · You' })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ children: 'Measure both feet from heel to longest toe. Use the longer measurement with the brand’s own size chart.' }).length).toBeGreaterThan(0);
-    await act(async () => renderer.update(<SizeGuideSheet visible category="Sneakers" brand="Nike" currentSize="UK 10" onClose={vi.fn()} />));
+    await act(async () => renderer.update(withSheet({ category: 'Sneakers', brand: 'Nike', currentSize: 'UK 10' })));
     expect(renderer.root.findAllByProps({ children: '10 · Listed' })).toHaveLength(0);
     const chartControl = renderer.root.findAll((node) => typeof node.type === 'string' && typeof node.props.onPress === 'function' && node.findAllByProps({ children: 'Men’s chart' }).length > 0).at(-1)!;
     await act(async () => chartControl.props.onPress());
@@ -82,7 +90,7 @@ describe('truthful product identity', () => {
     const sourceControl = renderer.root.findAllByProps({ accessibilityRole: 'link' }).find(node => typeof node.type === 'string')!;
     await act(async () => sourceControl.props.onPress());
     expect(openGuideURL).toHaveBeenCalledWith('https://www.nike.com/size-fit/mens-footwear', 'Nike’s full men’s size chart');
-    await act(async () => renderer.update(<SizeGuideSheet visible category="Sneakers" currentSize="US 10" onClose={vi.fn()} />));
+    await act(async () => renderer.update(withSheet({ category: 'Sneakers', currentSize: 'US 10' })));
     expect(renderer.root.findAllByProps({ children: '10 · Listed' })).toHaveLength(0);
     await act(async () => renderer.unmount());
   });

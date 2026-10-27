@@ -19,18 +19,20 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useModalFocusManagement } from '../hooks/useModalFocusManagement';
 import { Motion } from '../theme/motionTokens';
+import { SheetChrome, sheetContentWidthFor, sheetFrameFor } from '../theme/sheetChrome';
 import { useAppTheme } from '../theme/ThemeContext';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { LiquidGlassBackdrop } from './LiquidGlassBackdrop';
 
-import { Elevation, Radius, ShadowConfig, Space } from '../theme/designTokens';
+import { Elevation, ShadowConfig, Space } from '../theme/designTokens';
 
 /**
  * BottomSheet variants — semantic material grammar.
  *
  * The low-level engine does not impose a "premium AI app" material on every
  * sheet. Each variant selects an appropriate radius, shadow weight, and
- * backdrop treatment so the sheet's material matches its task:
+ * backdrop treatment so the sheet's material matches its task. All variants
+ * share the canonical sheet radius and chrome:
  *
  *   system       — default utility sheet (menus, pickers, generic overlays)
  *   form         — keyboard-aware editors, settings panels
@@ -46,8 +48,6 @@ export type BottomSheetVariant =
   | 'immersive';
 
 interface SheetVariantConfig {
-  /** Top corner radius (px). */
-  topRadius: number;
   /** Shadow config (height is negated so the shadow casts upward). */
   shadow: ShadowConfig;
   /** Max backdrop opacity (0-1). Lower keeps underlying content visible. */
@@ -59,35 +59,30 @@ interface SheetVariantConfig {
 const VARIANT_CONFIGS: Record<BottomSheetVariant, SheetVariantConfig> = {
   // System-like utility sheet — restrained material.
   system: {
-    topRadius: Radius.xl, // 16
     shadow: Elevation.floating,
     backdropMaxOpacity: 1,
     useGlassBackdrop: false,
   },
   // Keyboard-aware form/editor — same restrained material as system.
   form: {
-    topRadius: Radius.xl, // 16
     shadow: Elevation.floating,
     backdropMaxOpacity: 1,
     useGlassBackdrop: false,
   },
   // Object/detail inspector — lighter backdrop so media behind stays visible.
   inspector: {
-    topRadius: 20,
     shadow: Elevation.floating,
     backdropMaxOpacity: 0.72,
     useGlassBackdrop: false,
   },
   // Payment/confirmation — clear consequence, no decorative blur.
   transaction: {
-    topRadius: Radius.xl, // 16
     shadow: Elevation.floating,
     backdropMaxOpacity: 1,
     useGlassBackdrop: false,
   },
   // Full-bleed media experience — glass material is appropriate here.
   immersive: {
-    topRadius: 20,
     shadow: Elevation.modal,
     backdropMaxOpacity: 1,
     useGlassBackdrop: true,
@@ -104,11 +99,6 @@ interface BottomSheetProps {
   snapPoint?: number; // percentage of screen height (default 0.55)
   /** Semantic material variant. Default 'system'. */
   variant?: BottomSheetVariant;
-  /**
-   * Override the variant's default top corner radius (px). Semantic wrappers
-   * use this to fine-tune the sheet shape without forking the engine.
-   */
-  topRadius?: number;
   /**
    * Blur intensity passed to LiquidGlassBackdrop when the active variant uses
    * the glass material (immersive). Kept for backward compatibility — no
@@ -146,7 +136,6 @@ export function BottomSheet({
   footer,
   snapPoint = 0.55,
   variant = 'system',
-  topRadius,
   blurIntensity = 25,
   springDamping = 18,
   triggerRef,
@@ -158,15 +147,14 @@ export function BottomSheet({
   const haptic = useHaptic();
   const { spring, isEnabled } = useMotionConfig();
   const { colors, isDark } = useAppTheme();
-  const { height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight, width: windowWidth } = useWindowDimensions();
   const baseConfig = VARIANT_CONFIGS[variant];
-  const variantConfig: SheetVariantConfig = {
-    ...baseConfig,
-    topRadius: topRadius ?? baseConfig.topRadius,
-  };
+  const variantConfig = baseConfig;
+  const sheetFrame = sheetFrameFor(windowWidth);
+  const sheetContentWidth = sheetContentWidthFor(windowWidth);
   const styles = React.useMemo(
-    () => createStyles(colors, variantConfig),
-    [colors, variantConfig],
+    () => createStyles(colors, variantConfig, sheetContentWidth),
+    [colors, variantConfig, sheetContentWidth],
   );
   const sheetHeight = screenHeight * snapPoint;
   const translateY = useSharedValue(sheetHeight);
@@ -304,6 +292,9 @@ export function BottomSheet({
           style={[
             styles.sheet,
             {
+              width: sheetFrame.width,
+              left: sheetFrame.left,
+              right: sheetFrame.right,
               height: sheetHeight + insets.bottom,
               paddingBottom: insets.bottom,
             },
@@ -340,6 +331,7 @@ export function BottomSheet({
 const createStyles = (
   colors: ReturnType<typeof useAppTheme>['colors'],
   config: SheetVariantConfig,
+  contentWidth: number,
 ) =>
   StyleSheet.create({
     backdrop: {
@@ -353,8 +345,8 @@ const createStyles = (
       left: 0,
       right: 0,
       backgroundColor: colors.surfaceElevated,
-      borderTopLeftRadius: config.topRadius,
-      borderTopRightRadius: config.topRadius,
+      borderTopLeftRadius: SheetChrome.radius,
+      borderTopRightRadius: SheetChrome.radius,
       // Subtle upward-cast shadow for modal separation. The Elevation token
       // height is negated so the shadow casts above the sheet's top edge.
       shadowColor: config.shadow.shadowColor,
@@ -371,13 +363,15 @@ const createStyles = (
     },
     handleWrap: {
       alignItems: 'center',
-      paddingTop: Space.smPlus,
-      paddingBottom: Space.sm,
+      justifyContent: 'center',
+      minWidth: SheetChrome.touchTarget.row,
+      height: SheetChrome.handle.touchHeight,
+      marginBottom: SheetChrome.handle.bottomPadding,
     },
     handle: {
-      width: 36,
-      height: 4,
-      borderRadius: Radius.full,
+      width: SheetChrome.grabber.width,
+      height: SheetChrome.grabber.height,
+      borderRadius: SheetChrome.grabber.borderRadius,
       // Hairline chrome on an opaque sheet: in light mode 0.2 black over the
       // sheet composites to the palette border value, so one token covers
       // both themes instead of a per-theme blend.
@@ -385,6 +379,7 @@ const createStyles = (
     },
     contentWrap: {
       flex: 1,
+      width: contentWidth,
       paddingHorizontal: Space.md,
     },
   });

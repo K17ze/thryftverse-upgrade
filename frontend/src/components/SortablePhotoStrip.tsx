@@ -214,7 +214,7 @@ function SortableItem({ id, itemId, index, total, photos, itemIds, onReorder, re
 
             {isVideo && (
               <View style={styles.playBadge} pointerEvents="none">
-                <AppIcon name="play" variant="filled" size={11} color="scrimTextPrimary" accessible={false} />
+                <AppIcon name="play" variant="filled" size="micro" color="scrimTextPrimary" accessible={false} />
               </View>
             )}
           </>

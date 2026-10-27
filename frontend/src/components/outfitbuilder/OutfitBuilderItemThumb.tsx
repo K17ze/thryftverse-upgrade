@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import type { StyleItem } from '../../services/styleGraph';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { T } from '../ui/Text';
 import { haptics } from '../../utils/haptics';
@@ -38,7 +38,7 @@ function OutfitBuilderItemThumbImpl({
         <CachedImage uri={item.imageUri} style={styles.image} priority="low" />
       ) : (
         <View style={[styles.image, styles.placeholder]}>
-          <Ionicons name="image-outline" size={24} color={colors.textMuted} />
+          <AppIcon concept="image" size="lg" color="textMuted" decorative />
         </View>
       )}
       <View style={styles.meta}>
@@ -55,7 +55,7 @@ function OutfitBuilderItemThumbImpl({
       </View>
       {isSelected && (
         <View style={styles.check}>
-          <Ionicons name="checkmark-circle" size={20} color={colors.brand} />
+          <AppIcon name="checkmark-circle" size="md" color="brand" decorative />
         </View>
       )}
     </AnimatedPressable>

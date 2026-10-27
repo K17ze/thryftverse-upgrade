@@ -701,29 +701,33 @@ export function lookCardTexts(payload: CardTextPayload): { caption: string } {
  * The product sticker. `ProductLayerContent.tsx` paints one of three things, in the order it
  * tests them, and the export draws all three:
  *
- * - a listing photo with a scrim strip over its bottom edge (`:22-54`, styles at `:98-119`):
+ * - a listing photo with a scrim strip over its bottom edge (`:27-64`, styles at `:115-144`):
  *   the photo fills the box at `Radius.md` with no insets and no border, the strip is
  *   `rgba(0,0,0,0.55)` with `Space.xs` insets and a `Space.xxs` gap, and it carries the title
- *   and the price, both in the meta face at 12/16, the title in `colors.textPrimary` and the
- *   price in `colors.brand` - or `colors.dangerText` once the listing is sold (`:43`);
- * - a hotspot capsule (`:57-75`): a stadium-shaped pill - `Radius.full` on a bounded box is
+ *   and the price - the title in `overlayLabel` recoloured to the published scrim ink (`:51`)
+ *   and the price in `overlayPrice` overridden to the meta size (`:58`), in `colors.brand`,
+ *   or `colors.dangerText` once the listing is sold and `colors.scrimTextTertiary` when it
+ *   was taken;
+ * - a hotspot capsule (`:74-93`): a stadium-shaped pill - `Radius.full` on a bounded box is
  *   that pill - with `Space.smMd`/`Space.sm` insets, a 7pt dot filled in `colors.textPrimary`
  *   under a 1pt `colors.brand` edge, and the label and price `Space.sm` apart;
- * - a pill with a bag glyph (`:78-94`): the shared overlay pill, the title in the **regular**
- *   face because `:87` overrides `overlayLabel`'s family with `TypographyV2.body.fontFamily`
+ * - a pill with a bag glyph (`:95-112`): the shared overlay pill, the title in the **regular**
+ *   face because `:104` overrides `overlayLabel`'s family with `TypographyV2.body.fontFamily`
  *   (`typography.v2.ts:164`) while keeping its 12pt size, and the price *below* it in
- *   `overlayAccent` - the meta family at `body.size`, 15/20 - in `colors.brand`, in
- *   `colors.dangerText` when sold and `colors.textMuted` when the listing was deleted (`:90`).
+ *   `overlayPrice` - the meta family at `body.size`, 14/20 - in `colors.brand`, in
+ *   `colors.dangerText` when sold and `colors.textMuted` when the listing was deleted (`:107`).
+ *
+ * Every price on all three shapes is set through `overlayPrice`, which is where the tabular
+ * figures come from and - because the style names no letter spacing - why an amount draws
+ * untracked: see `priceTracking` below.
  *
  * The published frame draws all three: `compositionRenderer.ts` reads the listing's own photo
  * through a media receipt (`fetchListingPhoto`) and embeds it under the same strip drawn here, so
- * the photo shape is no longer something only this module and the component know. Its price copy
- * (`:2146`) is `£` with the amount rounded to a whole unit, which is what `productPriceText`
- * below produces: the field is `snapshotPriceGbp` (`layers.ts:258`), and the preview renders
- * the same amount through the reader's own currency (`ProductLayerContent.tsx:15`,
- * `useFormattedPrice`), which the export has no way to know - so the exported frame says what
- * the published frame says. That the two differ for a reader whose currency is not pounds is a
- * real gap and it is named here rather than resolved by guessing a currency.
+ * the photo shape is no longer something only this module and the component know. The money on
+ * all four surfaces - component, exported file, published frame, posted sticker - is one rule,
+ * `listingPriceText` below: the field is `snapshotPriceGbp` (`layers.ts:262`), the amount is
+ * stored in pounds, and pence and grouping are part of it, so a £3.49 listing reads £3.49
+ * everywhere it is printed.
  *
  * A title is optional in the document (`layers.ts:254` defaults it to empty) and its absence is
  * drawn: the component falls back to 'Listing' (`:40`, `:87`) and the frame falls back to the
@@ -780,9 +784,15 @@ export const PRODUCT_CARD = {
   // and its tracking - is still the meta one.
   titleTracking: META_TEXT_TRACKING,
   priceFace: 'Inter_500Medium', // layerContentShared.ts:83-88 -> overlayPrice keeps the meta family
-  priceSize: 15, // :86 -> TypographyV2.body.size
+  priceSize: 14, // :86 -> TypographyV2.body.size is 14, not 15 - a point the pill carried for no reason
   priceLineHeight: 20, // typography.v2.ts:161 -> body.lineHeight
-  priceTracking: META_TEXT_TRACKING, // :83-88 -> overlayPrice is built on meta, tracking included
+  /* `overlayPrice` is *not* the meta role applied whole: the style object names a colour, the meta
+   * family, the body size and the tabular flag, and declares no `letterSpacing`, so the price it
+   * paints is untracked on the canvas. `priceTracking` used to carry the meta role's 0.15 anyway,
+   * which drew every amount wider than the one the author saw — the strip price and the hotspot
+   * price inherited it through `stripTextTracking`/`hotspotTextTracking`, and `stickerCardParity
+   * .test.ts` records where those two runs are still drawn. */
+  priceTracking: 0, // :83-88 -> overlayPrice names four fields and no letterSpacing
   /* The money flag, read by all three shapes wherever an amount is painted. `overlayPrice` carries
    * `fontVariant: ['tabular-nums']` (`layerContentShared.ts:87`) because the design system makes that
    * setting a property of every money role (`typography.v2.ts:279-283`, `:306-308`;

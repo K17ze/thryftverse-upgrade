@@ -19,7 +19,6 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Pressable, View, Text, type LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -28,17 +27,18 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
-import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
-import { Radius, Space, IconGrammar } from '../../theme/designTokens';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
+import { AppIcon } from '../../components/common/AppIcon';
+import { Control, HitSlop, PressScale, Radius, Space, Stroke, IconGrammar } from '../../theme/designTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 
 // ── Constants ────────────────────────────────────────────────────────
 
-const HEIGHT = 36;
+const HEIGHT = Control.chrome;
 const INDICATOR_PADDING = 3;
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -171,29 +171,28 @@ export function CreatorSegmentControl({
         {segments.map((segment, index) => {
           const isActive = index === selectedIndex;
           return (
-            <Pressable
+            <SegmentButton
               key={segment.value}
+              segment={segment}
+              isActive={isActive}
+              colors={colors}
               onPress={() => handleSelect(index, segment.value)}
-              accessibilityRole="tab"
-              accessibilityLabel={segment.label}
-              accessibilityHint="Switches to this segment"
-              accessibilityState={{ selected: isActive }}
-              style={styles.segment}
-              hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
             >
               <Reanimated.View style={[styles.segmentContent, contentStyle]}>
                 {segment.glyph && (
                   <CreatorGlyph
                     name={segment.glyph}
                     size={IconGrammar.metadata}
-                    color={isActive ? colors.textPrimary : colors.textSecondary}
+                    colorRole={isActive ? 'default' : 'subtle'}
+                    strokeWidth={IONICONS_MATCH_STROKE}
                   />
                 )}
                 {segment.icon && !segment.glyph && (
-                  <Ionicons
-                    name={segment.icon as React.ComponentProps<typeof Ionicons>['name']}
+                  <AppIcon
+                    name={segment.icon}
                     size={IconGrammar.metadata}
-                    color={isActive ? colors.textPrimary : colors.textSecondary}
+                    colorRole={isActive ? 'default' : 'subtle'}
+                    decorative
                   />
                 )}
                 <Text
@@ -209,7 +208,7 @@ export function CreatorSegmentControl({
                   {segment.label}
                 </Text>
               </Reanimated.View>
-            </Pressable>
+            </SegmentButton>
           );
         })}
       </View>
@@ -218,6 +217,57 @@ export function CreatorSegmentControl({
 }
 
 // ── Styles ───────────────────────────────────────────────────────────
+
+interface SegmentButtonProps {
+  segment: SegmentOption;
+  isActive: boolean;
+  colors: ThemeColors;
+  onPress: () => void;
+  children: React.ReactNode;
+}
+
+function SegmentButton({ segment, isActive, colors, onPress, children }: SegmentButtonProps) {
+  const reduceMotion = useReducedMotion();
+  const pressedSV = useSharedValue(0);
+  const [focused, setFocused] = useState(false);
+  const springConfig = reduceMotion ? REDUCED_SPRING : Motion.spring.tap;
+
+  const handlePressIn = useCallback(() => {
+    pressedSV.value = withSpring(1, springConfig);
+  }, [pressedSV, springConfig]);
+
+  const handlePressOut = useCallback(() => {
+    pressedSV.value = withSpring(0, springConfig);
+  }, [pressedSV, springConfig]);
+
+  const pressedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - (1 - PressScale.tap) * pressedSV.value }],
+  }));
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      accessibilityRole="tab"
+      accessibilityLabel={segment.label}
+      accessibilityHint="Switches to this segment"
+      accessibilityState={{ selected: isActive }}
+      style={[
+        styles.segment,
+        focused && { borderColor: colors.brand, borderWidth: Stroke.emphasis },
+      ]}
+      // The 36pt chrome band is shared with surrounding editor chrome. Keep the
+      // band drawn at 36pt and grow its vertical touch area symmetrically:
+      // 36 + HitSlop.chrome(6) + HitSlop.chrome(6) = 48pt.
+      hitSlop={{ top: HitSlop.chrome, bottom: HitSlop.chrome }}
+    >
+      <Reanimated.View style={pressedStyle}>{children}</Reanimated.View>
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
   container: {

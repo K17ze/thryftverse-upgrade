@@ -2,9 +2,8 @@ import React, { useMemo } from "react";
 
 import { View, Text, StyleSheet } from "react-native";
 
-import { Ionicons } from "@expo/vector-icons";
-
 import { useAppTheme } from "../../theme/ThemeContext";
+import { AppIcon } from "../common/AppIcon";
 import { Space } from "../../theme/designTokens";
 import { TypographyV2 } from "../../theme/typography.v2";
 
@@ -44,10 +43,11 @@ export function ChatBlockedBanner({ onUnblock }: ChatBlockedBannerProps) {
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
     >
-      <Ionicons
-        name="lock-closed-outline"
-        size={14}
-        color={colors.textMuted}
+      <AppIcon
+        concept="lock"
+        size="xs"
+        color="textMuted"
+        decorative
       />
       <Text
         style={[styles.blockBannerText, { color: colors.textSecondary }]}

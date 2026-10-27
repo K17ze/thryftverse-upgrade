@@ -90,6 +90,7 @@ export function LookComposerWorkspace({
     cutoutTarget,
     setCutoutTarget,
     showTextColorPicker,
+    setShowTextColorPicker,
     colorRecents,
     commitRecentColor,
     cutoutPreviewTarget,
@@ -380,6 +381,7 @@ export function LookComposerWorkspace({
         cutoutPreviewTarget={cutoutPreviewTarget}
         setCutoutPreviewTarget={setCutoutPreviewTarget}
         showTextColorPicker={showTextColorPicker}
+        setShowTextColorPicker={setShowTextColorPicker}
         colorRecents={colorRecents}
         commitRecentColor={commitRecentColor}
         haptic={haptic}

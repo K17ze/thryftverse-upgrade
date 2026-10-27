@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Elevation, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -58,7 +58,7 @@ export function CoOwnFeaturedHero({
             <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.image, styles.imageFallback]}>
-              <Ionicons name="image-outline" size={40} color={colors.textMuted} />
+              <AppIcon concept="image" size="xxl" color="textMuted" decorative />
             </View>
           )}
           <View style={styles.imageOverlay}>
@@ -89,7 +89,7 @@ export function CoOwnFeaturedHero({
 
           {issuerLabel && (
             <View style={styles.issuerRow}>
-              <Ionicons name="person-circle-outline" size={14} color={colors.textSecondary} />
+              <AppIcon name="person-circle-outline" size="xs" color="textSecondary" decorative />
               <Text style={styles.issuerText} numberOfLines={1}>{issuerLabel}</Text>
             </View>
           )}
@@ -102,7 +102,7 @@ export function CoOwnFeaturedHero({
               accessibilityLabel={actionLabel}
             >
               <Text style={styles.actionText}>{actionLabel}</Text>
-              <Ionicons name="arrow-forward" size={16} color={colors.background} />
+              <AppIcon concept="forward" variant="filled" size="sm" color="background" decorative />
             </Pressable>
           )}
         </View>

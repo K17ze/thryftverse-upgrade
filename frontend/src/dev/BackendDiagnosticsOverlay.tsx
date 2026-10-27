@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Control, Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -66,7 +66,7 @@ export function BackendDiagnosticsOverlay() {
               <Text style={styles.sheetTitle}>Backend Diagnostics</Text>
               <Pressable onPress={() => setOpen(false)} accessibilityLabel="Close diagnostics" accessibilityRole="button"
                 hitSlop={Control.glyphHitSlop}>
-                <Ionicons name="close" size={22} color={colors.textPrimary} />
+                <AppIcon concept="close" size="standard" color="textPrimary" decorative />
               </Pressable>
             </View>
 

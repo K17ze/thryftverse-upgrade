@@ -39,7 +39,7 @@ export function usePosterPlayheadFollow({
 }: UsePosterPlayheadFollowInput): void {
   // Playhead auto-follow during playback (CapCut/Edits/Snap behavior):
   // when the track is zoomed wider than the viewport, keep the playhead
-  // visible ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â crossing the right edge scrolls it back to ~35% from the
+  // visible — crossing the right edge scrolls it back to ~35% from the
   // left; crossing the left edge pulls it back into view. Throttled and
   // playback-only so it never fights a user's manual scroll.
   const playheadFollowAtRef = useRef(0);

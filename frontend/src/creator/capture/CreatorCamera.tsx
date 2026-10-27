@@ -2,6 +2,7 @@ import React, { useRef, useState, useCallback, useEffect } from 'react';
 import {
   View,
   StyleSheet,
+  useWindowDimensions,
   Linking } from 'react-native';
 import {
   type CameraRef,
@@ -54,6 +55,7 @@ import { useCameraReview } from './useCameraReview';
 import { useCameraRecording } from './useCameraRecording';
 import { useCaptureGestures } from './useCaptureGestures';
 import { DEFAULT_SPEED } from './captureConstants';
+import { bandFor } from '../shared/creatorBands';
 
 // ── CreatorCamera ────────────────────────────────────────────────────
 // Camera component with tap-to-focus, tap=photo / press-and-hold=video,
@@ -142,6 +144,11 @@ export default function CreatorCamera({
   const reducedMotion = useReducedMotion();
   const { spring } = useMotionConfig();
   const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
+  const uploadTrayBand = bandFor('uploadTray', {
+    insetsBottom: insets.bottom,
+    screenSafeArea: { height: screenHeight, top: insets.top },
+  });
   const { colors } = useAppTheme();
   const cameraRef = useRef<CameraRef | SkiaCameraRef>(null);
   const [facing, setFacing] = useState<'back' | 'front'>('back');
@@ -537,7 +544,7 @@ export default function CreatorCamera({
       {multiCaptures.length > 0 && (
         <CaptureStagingTray
           captures={multiCaptures}
-          top={Math.max(insets.top, 16) + 56}
+          top={uploadTrayBand.offset}
           onRemoveCapture={handleRemoveCapture}
           onDone={handleFinishMultiCapture}
         />

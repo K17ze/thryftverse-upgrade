@@ -32,7 +32,9 @@ export function PortfolioPositionRow({
       unitsOwned={item.unitsOwned}
       totalUnits={item.totalUnits}
       ownershipPct={item.ownershipPct}
-      currentValueLabel={formatFromFiat(item.currentValueGbp, 'GBP')}
+      // Unpriced positions render "—" (the codebase's unknown-value mark),
+      // never a fabricated £0.00.
+      currentValueLabel={item.currentValueGbp != null ? formatFromFiat(item.currentValueGbp, 'GBP') : '—'}
       estimatedSaleProceedsLabel={item.estimatedSaleProceedsGbp === null
         ? 'No current bids'
         : formatFromFiat(item.estimatedSaleProceedsGbp, 'GBP')}
@@ -46,11 +48,13 @@ export function PortfolioPositionRow({
         ? `Quote ${formatQuoteAge(item.saleProceedsAsOf)} old`
         : undefined}
       avgEntryLabel={formatFromFiat(item.avgEntryPriceGbp, 'GBP')}
-      unrealizedLabel={item.unrealizedPnlGbp >= 0
-        ? `+${formatFromFiat(Math.abs(item.unrealizedPnlGbp), 'GBP')}`
-        : `-${formatFromFiat(Math.abs(item.unrealizedPnlGbp), 'GBP')}`
+      unrealizedLabel={item.unrealizedPnlGbp != null
+        ? (item.unrealizedPnlGbp >= 0
+          ? `+${formatFromFiat(Math.abs(item.unrealizedPnlGbp), 'GBP')}`
+          : `-${formatFromFiat(Math.abs(item.unrealizedPnlGbp), 'GBP')}`)
+        : '—'
       }
-      realizedLabel={item.realizedPnlGbp !== 0
+      realizedLabel={item.realizedPnlGbp != null && item.realizedPnlGbp !== 0
         ? (item.realizedPnlGbp >= 0
           ? `+${formatFromFiat(Math.abs(item.realizedPnlGbp), 'GBP')}`
           : `-${formatFromFiat(Math.abs(item.realizedPnlGbp), 'GBP')}`)
@@ -65,7 +69,7 @@ export function PortfolioPositionRow({
       positionState={item.positionState}
       settlementState={item.settlementState}
       mark={item.mark}
-      markValueLabel={formatFromFiat(item.markedValueGbp, 'GBP')}
+      markValueLabel={item.markedValueGbp != null ? formatFromFiat(item.markedValueGbp, 'GBP') : '—'}
       lockupEndDate={item.lockupEndDate ?? null}
     />
   );

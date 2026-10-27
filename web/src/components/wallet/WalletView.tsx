@@ -29,14 +29,10 @@ import { useWalletData } from './useWalletData';
 import { buildLedger, type WalletLedgerEntry, type LedgerFilter } from './ledgerViewModel';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StateGate } from '@/components/flagship/StateGate';
-import { DATA_MODE } from '@/lib/api/client';
 import { useSession } from '@/lib/session/SessionProvider';
 import { WalletSkeleton } from './hub/WalletSkeleton';
 import { WalletLiquidityAccounts } from './hub/WalletLiquidityAccounts';
 import { WalletActivityHub, WALLET_ACTIVITY_DESKTOP_ROWS } from './hub/WalletActivityHub';
-
-const TOP_UP_AVAILABLE = DATA_MODE !== 'live';
-const CONVERT_AVAILABLE = DATA_MODE !== 'live';
 
 export function WalletView() {
   const router = useRouter();
@@ -147,21 +143,15 @@ export function WalletView() {
         <EmptyState
           icon="wallet"
           title="No balance yet"
-          subtitle={
-            TOP_UP_AVAILABLE
-              ? 'Money from your sales lands here. Add money to check out faster.'
-              : 'Money from your sales lands here.'
-          }
-          actionLabel={TOP_UP_AVAILABLE ? 'Add money' : undefined}
-          onAction={TOP_UP_AVAILABLE ? () => setAddMoneyOpen(true) : undefined}
+          subtitle="Money from your sales lands here. Add money to check out faster."
+          actionLabel="Add money"
+          onAction={() => setAddMoneyOpen(true)}
         />
-        {TOP_UP_AVAILABLE ? (
-          <AddMoneySheet
-            open={addMoneyOpen}
-            onClose={() => setAddMoneyOpen(false)}
-            currency={data.currency}
-          />
-        ) : null}
+        <AddMoneySheet
+          open={addMoneyOpen}
+          onClose={() => setAddMoneyOpen(false)}
+          currency={data.currency}
+        />
       </>
     );
   }
@@ -197,8 +187,8 @@ export function WalletView() {
             balanceHidden={balanceHidden}
             onTogglePrivacy={handleTogglePrivacy}
             onWithdraw={() => router.push('/wallet/withdraw')}
-            onTopUp={TOP_UP_AVAILABLE ? () => setAddMoneyOpen(true) : undefined}
-            onConvert={CONVERT_AVAILABLE ? () => router.push('/wallet/convert') : undefined}
+            onTopUp={() => setAddMoneyOpen(true)}
+            onConvert={() => router.push('/wallet/convert')}
           />
 
           <WalletSubBalanceSection
@@ -219,7 +209,7 @@ export function WalletView() {
             currency={data.currency}
             ize={data.ize}
             balanceHidden={balanceHidden}
-            convertAvailable={CONVERT_AVAILABLE}
+            convertAvailable
             onRefresh={handleWalletRefresh}
           />
 
@@ -247,13 +237,11 @@ export function WalletView() {
         />
       </div>
 
-      {TOP_UP_AVAILABLE ? (
-        <AddMoneySheet
-          open={addMoneyOpen}
-          onClose={() => setAddMoneyOpen(false)}
-          currency={data.currency}
-        />
-      ) : null}
+      <AddMoneySheet
+        open={addMoneyOpen}
+        onClose={() => setAddMoneyOpen(false)}
+        currency={data.currency}
+      />
 
       <TransactionDetailDrawer
         entry={selectedEntry}

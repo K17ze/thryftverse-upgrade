@@ -180,6 +180,12 @@ export const linking: LinkingOptions<RootStackParamList> = {
       CoOwnOrderHistory: 'co-own/orders',
       MarketLedger: 'market',
       AssetLeaderboard: 'leaderboard',
+      // Co-Own group-buy pools (web parity: /co-own/pools). 'create' is
+      // declared before the :syndicateId pattern so the literal segment
+      // can't be captured as a pool id.
+      SyndicatePools: 'co-own/pools',
+      CreateSyndicatePool: 'co-own/pools/create',
+      SyndicatePoolDetail: 'co-own/pools/:syndicateId',
 
       // Chat / social
       Chat: 'chat/:conversationId',

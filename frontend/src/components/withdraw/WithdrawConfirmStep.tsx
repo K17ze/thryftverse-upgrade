@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { FlagshipScreen, FlagshipHeader, FlagshipMetricLine, FlagshipFormSection } from '../flagship';
+import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
@@ -100,14 +100,14 @@ export function WithdrawConfirmStep({
 
         <View>
           <View style={styles.flatNote}>
-            <Ionicons name="lock-closed" size={16} color={colors.textMuted} />
+            <AppIcon concept="lock" variant="filled" size="sm" color="textMuted" decorative />
             <Text style={[styles.flatNoteText, { color: colors.textMuted }]}>
               Withdrawals are processed from completed sale proceeds. This action cannot be undone.
             </Text>
           </View>
           {rateTimestampLabel && (
             <View style={styles.rateTimestampRow}>
-              <Ionicons name="time-outline" size={12} color={colors.textMuted} />
+              <AppIcon concept="pending" size="micro" color="textMuted" decorative />
               <Text style={[styles.rateTimestampText, { color: colors.textMuted }]}>
                 {rateTimestampLabel}
               </Text>

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createSellerFulfilmentStyles } from './sellerFulfilmentScreenStyles';
 
@@ -23,7 +23,7 @@ export function DispatchBlockedNotice({ statusLabel, verificationHold = false }:
 
   return (
     <View style={styles.warningInline}>
-      <Ionicons name="alert-circle-outline" size={16} color={colors.dangerText} aria-hidden={true} />
+      <AppIcon concept="error" size="sm" color="dangerText" decorative />
       <Text style={styles.warningText}>
         {verificationHold
           ? 'Dispatch is on hold until the item check finishes. You can ship as soon as it is released.'

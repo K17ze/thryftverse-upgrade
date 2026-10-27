@@ -6,11 +6,11 @@ import {
   Pressable,
   Modal,
   ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
@@ -101,7 +101,7 @@ export function ClosetGrid({
 
       {listings.length === 0 ? (
         <View style={styles.listingsEmpty}>
-          <Ionicons name="bag-add-outline" size={28} color={colors.textSecondary} aria-hidden={true} />
+          <AppIcon name="bag-add" size="xl" color="textSecondary" decorative />
           <Text style={styles.listingsEmptyTitle}>{tt('listings.emptyTitle')}</Text>
           {tt('listings.emptyBody') ? (
             <Text style={styles.listingsEmptyBody} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>

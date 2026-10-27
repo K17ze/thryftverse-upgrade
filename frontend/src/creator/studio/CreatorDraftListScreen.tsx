@@ -1,12 +1,13 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View,
+  Alert,
   Text,
   Pressable,
   RefreshControl,
   ScrollView } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp, RootStackParamList } from '../../navigation/types';
 import {
@@ -14,24 +15,21 @@ import {
   withTiming,
   withSpring } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { IconGrammar, HitSlop } from '../../theme/designTokens';
+import { IconGrammar, HitSlop, Space } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { CreatorDraftService, type DraftMeta, type Folder } from '../core/projectStore/drafts';
-import { createStableId, makeStableId } from '../../utils/createStableId';
+import { CreatorDraftService, DRAFT_UNDO_WINDOW_MS, type DraftMeta } from '../core/projectStore/drafts';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { Motion } from '../../theme/motionTokens';
-import type { CreatorDocument } from '../core/projectStore/composition';
 import { CreatorFolderOrganizeSheet } from '../surfaces/CreatorFolderOrganizeSheet';
-import {
-  useProjectFolderStore,
-  getFolderProjectCount } from '../core/projectStore/ProjectFolderStore';
+import { useDraftLibrary } from './draftList/useDraftLibrary';
+import { useDuplicateDraft } from './draftList/useDuplicateDraft';
 import { createStyles } from './draftList/draftListStyles';
 import { DraftListSkeleton } from './draftList/DraftListSkeleton';
 import { FilterTab } from './draftList/FilterTab';
 import { DraftCard } from './draftList/DraftCard';
 import { EmptyDraftsState } from './draftList/EmptyDraftsState';
-import { UndoToast, DeleteConfirmSheet } from './draftList/DraftListOverlays';
+import { UndoToast, DeleteConfirmSheet, DraftActionSheet } from './draftList/DraftListOverlays';
 
 type FolderFilter = 'all' | 'unfiled' | { folderId: string };
 type SortBy = 'recent' | 'name' | 'type';
@@ -49,24 +47,17 @@ export function CreatorDraftListScreen() {
   const reduceMotion = useReducedMotion();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const [drafts, setDrafts] = useState<DraftMeta[]>([]);
-  const [draftDocs, setDraftDocs] = useState<Record<string, CreatorDocument | null>>({});
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const { drafts, setDrafts, draftDocs, folders, loading, refreshing, error, loadDrafts } = useDraftLibrary();
   const [sortBy, setSortBy] = useState<SortBy>('recent');
-  const [undoDraft, setUndoDraft] = useState<{ meta: DraftMeta; doc: CreatorDocument | null } | null>(null);
+  const [undoDraft, setUndoDraft] = useState<{ meta: DraftMeta; token: string } | null>(null);
   const [deleteConfirmDraft, setDeleteConfirmDraft] = useState<DraftMeta | null>(null);
+  const [actionDraft, setActionDraft] = useState<DraftMeta | null>(null);
+  const { duplicating, duplicateDraft } = useDuplicateDraft();
+  const removalBusy = useRef(false);
+  const undoBusy = useRef(false);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [folders, setFolders] = useState<Folder[]>([]);
   const [folderFilter, setFolderFilter] = useState<FolderFilter>('all');
   const [organizeVisible, setOrganizeVisible] = useState(false);
-
-  // ── ProjectFolderStore integration (Meta Edits August 2026) ────────
-  // The Zustand store is the reactive source of truth for folders. We
-  // sync service-loaded folders into the store on load, and use the
-  // store's folder list to compute project counts for the filter chips.
-  const storeFolders = useProjectFolderStore((s) => s.folders);
-  const storeCreateFolder = useProjectFolderStore((s) => s.createFolder);
 
   const toastTranslateY = useSharedValue(100);
   const toastOpacity = useSharedValue(0);
@@ -80,44 +71,6 @@ export function CreatorDraftListScreen() {
     toastTranslateY.value = withTiming(100, { duration: Motion.duration.normal, easing: Motion.easing.exit });
     toastOpacity.value = withTiming(0, { duration: Motion.duration.normal });
   }, [toastTranslateY, toastOpacity]);
-
-  const loadDrafts = useCallback(async () => {
-    // Verify local thumbnail URIs still exist before rendering the list.
-    // Stale local URIs (OS cleaned up temp files) are cleared so the list
-    // shows a graceful fallback instead of a broken image.
-    await CreatorDraftService.verifyAndPruneThumbnails();
-    const items = await CreatorDraftService.listDrafts();
-    setDrafts(items);
-    const docs: Record<string, CreatorDocument | null> = {};
-    await Promise.all(items.map(async (item) => {
-      docs[item.id] = await CreatorDraftService.loadDraft(item.id);
-    }));
-    setDraftDocs(docs);
-    const loadedFolders = await CreatorDraftService.getFolders();
-    setFolders(loadedFolders);
-    // Sync service folders into the ProjectFolderStore so the store is
-    // the reactive source of truth. We only create store entries for
-    // service folders that don't already exist in the store (by name,
-    // since IDs may differ between the two systems).
-    for (const sf of loadedFolders) {
-      const exists = storeFolders.some((pf) => pf.id === sf.id || pf.name === sf.name);
-      if (!exists) {
-        storeCreateFolder(sf.name);
-      }
-    }
-    setLoading(false);
-    setRefreshing(false);
-  }, [storeFolders, storeCreateFolder]);
-
-  useEffect(() => {
-    loadDrafts();
-  }, [loadDrafts]);
-
-  // Haptic: light on screen appear
-  useEffect(() => {
-    haptic.light();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -182,114 +135,92 @@ export function CreatorDraftListScreen() {
     setDeleteConfirmDraft(draft);
   }, [haptic]);
 
-  const handleConfirmDelete = useCallback(async () => {
-    const draft = deleteConfirmDraft;
-    if (!draft) return;
-    setDeleteConfirmDraft(null);
-    haptic.success();
-    const doc = draftDocs[draft.id] ?? null;
-    setUndoDraft({ meta: draft, doc });
-    setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
-    await CreatorDraftService.deleteDraft(draft.id);
-    showToast();
-    if (undoTimerRef.current) {
-      clearTimeout(undoTimerRef.current);
+  const removeDraft = useCallback(async (draft: DraftMeta) => {
+    if (removalBusy.current) return;
+    removalBusy.current = true;
+    try {
+      const token = await CreatorDraftService.removeDraftWithUndo(draft.id);
+      setUndoDraft({ meta: draft, token });
+      setDrafts(previous => previous.filter(item => item.id !== draft.id));
+      void loadDrafts();
+      haptic.success();
+      showToast();
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = setTimeout(() => {
+        hideToast();
+        setUndoDraft(null);
+      }, DRAFT_UNDO_WINDOW_MS);
+    } catch {
+      Alert.alert('Could not remove draft', 'Your draft has been kept. Try again.');
+    } finally {
+      removalBusy.current = false;
     }
-    undoTimerRef.current = setTimeout(() => {
-      hideToast();
-      setUndoDraft(null);
-    }, 5000);
-  }, [deleteConfirmDraft, draftDocs, haptic, showToast, hideToast]);
+  }, [haptic, showToast, hideToast, setDrafts, loadDrafts]);
+
+  const handleConfirmDelete = useCallback(() => {
+    if (!deleteConfirmDraft) return;
+    const draft = deleteConfirmDraft;
+    setDeleteConfirmDraft(null);
+    void removeDraft(draft);
+  }, [deleteConfirmDraft, removeDraft]);
 
   const handleCancelDelete = useCallback(() => {
     haptic.light();
     setDeleteConfirmDraft(null);
   }, [haptic]);
 
-  const handleSwipeDelete = useCallback(async (draft: DraftMeta) => {
-    haptic.warning();
-    const doc = draftDocs[draft.id] ?? null;
-    setUndoDraft({ meta: draft, doc });
-    setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
-    await CreatorDraftService.deleteDraft(draft.id);
-    showToast();
-    if (undoTimerRef.current) {
-      clearTimeout(undoTimerRef.current);
-    }
-    undoTimerRef.current = setTimeout(() => {
-      hideToast();
-      setUndoDraft(null);
-    }, 5000);
-  }, [haptic, draftDocs, showToast, hideToast]);
+  const handleSwipeDelete = removeDraft;
 
   const handleUndoDelete = useCallback(async () => {
-    if (!undoDraft) return;
-    haptic.light();
-    if (undoTimerRef.current) {
-      clearTimeout(undoTimerRef.current);
+    if (!undoDraft || undoBusy.current || removalBusy.current) return;
+    undoBusy.current = true;
+    removalBusy.current = true;
+    try {
+      const restored = await CreatorDraftService.undoDraftRemoval(undoDraft.meta.id, undoDraft.token);
+      if (!restored) {
+        Alert.alert('Undo expired', 'The draft could not be restored.');
+      } else {
+        setDrafts(previous => [undoDraft.meta, ...previous.filter(item => item.id !== undoDraft.meta.id)]);
+        void loadDrafts();
+        haptic.light();
+      }
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      setUndoDraft(null);
+      hideToast();
+    } catch {
+      Alert.alert('Could not restore draft', 'Try Undo again before the undo window closes.');
+    } finally {
+      undoBusy.current = false;
+      removalBusy.current = false;
     }
-    if (undoDraft.doc) {
-      await CreatorDraftService.saveDraft(undoDraft.doc);
-    }
-    setDrafts((prev) => {
-      const restored = [...prev, undoDraft.meta];
-      restored.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-      return restored;
-    });
-    setUndoDraft(null);
-    hideToast();
-    loadDrafts();
-  }, [undoDraft, haptic, hideToast, loadDrafts]);
+  }, [undoDraft, haptic, hideToast, setDrafts, loadDrafts]);
 
   const handleDuplicateDraft = useCallback(async (draft: DraftMeta) => {
-    const doc = await CreatorDraftService.loadDraft(draft.id);
-    if (!doc) return;
-    const newId = createStableId('doc');
-    const duplicatedDoc = {
-      ...doc,
-      id: newId,
-      metadata: {
-        ...doc.metadata,
-        title: `${draft.title} (copy)` },
-      pages: doc.pages.map((p) => ({
-        ...p,
-        id: makeStableId('page'),
-        layers: p.layers.map((l) => ({
-          ...l,
-          id: `${l.id}_dup_${createStableId()}` })) })),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString() };
-    await CreatorDraftService.saveDraft(duplicatedDoc);
-    loadDrafts();
-  }, [loadDrafts]);
+    if (await duplicateDraft(draft)) {
+      setActionDraft(null);
+      await loadDrafts();
+    }
+  }, [duplicateDraft, loadDrafts]);
 
   const handleStartCreating = useCallback(() => {
     navigation.navigate('CreatorStudio', { type: 'look' });
   }, [navigation]);
 
-  const renderItem = useCallback(({ item, index }: { item: DraftMeta; index: number }) => {
+  const renderItem = useCallback(({ item }: { item: DraftMeta }) => {
     const doc = draftDocs[item.id];
-    const thumbW = 48;
-    const thumbH = 48;
-    const finalThumbW = thumbW;
-    const finalThumbH = thumbH;
     return (
       <DraftCard
         item={item}
         doc={doc}
-        index={index}
-        finalThumbW={finalThumbW}
-        finalThumbH={finalThumbH}
         colors={colors}
         styles={styles}
         reduceMotion={reduceMotion}
         onPress={() => handleOpenDraft(item)}
-        onDuplicate={() => handleDuplicateDraft(item)}
-        onDelete={() => handleDeleteDraft(item)}
+        onMore={() => setActionDraft(item)}
         onSwipeDelete={() => handleSwipeDelete(item)}
       />
     );
-  }, [handleOpenDraft, handleDeleteDraft, handleSwipeDelete, handleDuplicateDraft, draftDocs, styles, colors, reduceMotion]);
+  }, [handleOpenDraft, handleSwipeDelete, draftDocs, styles, colors, reduceMotion]);
 
   if (loading) {
     return (
@@ -302,7 +233,7 @@ export function CreatorDraftListScreen() {
             accessibilityHint="Returns to the previous screen"
             accessibilityRole="button"
           >
-            <Ionicons name="chevron-back" size={IconGrammar.standard} color={colors.textPrimary} />
+            <AppIcon concept="back" size="standard" color="textPrimary" decorative />
           </Pressable>
           <Text style={styles.headerTitle}>Drafts</Text>
           <View style={styles.organizeBtn} />
@@ -322,7 +253,7 @@ export function CreatorDraftListScreen() {
           accessibilityHint="Returns to the previous screen"
           accessibilityRole="button"
         >
-          <Ionicons name="chevron-back" size={IconGrammar.standard} color={colors.textPrimary} />
+          <AppIcon concept="back" size="standard" color="textPrimary" decorative />
         </Pressable>
         <Text style={styles.headerTitle}>Drafts</Text>
         <Pressable
@@ -333,13 +264,14 @@ export function CreatorDraftListScreen() {
           accessibilityRole="button"
           hitSlop={HitSlop.around(IconGrammar.standard)}
         >
-          <Ionicons name="folder-open-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+          <AppIcon name="folder-open-outline" size="standard" color="textPrimary" decorative />
         </Pressable>
       </View>
 
       {/* Folder filter tabs — with project counts from ProjectFolderStore */}
       <ScrollView
         horizontal
+        style={{ flexGrow: 0 }}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.folderTabBar}
       >
@@ -352,7 +284,7 @@ export function CreatorDraftListScreen() {
           accessibilityHint="Filters the list to all projects"
         />
         <FilterTab
-          label={`Unfiled (${getFolderProjectCount(storeFolders, null, drafts.length)})`}
+          label={`Unfiled (${drafts.filter(draft => !draft.folderId).length})`}
           isActive={folderFilter === 'unfiled'}
           onPress={() => handleFolderFilterPress('unfiled')}
           colors={colors}
@@ -362,12 +294,7 @@ export function CreatorDraftListScreen() {
         {folders.map((folder) => {
           const isActive =
             typeof folderFilter !== 'string' && folderFilter.folderId === folder.id;
-          // Use ProjectFolderStore count when available, fall back to
-          // counting drafts with matching folderId.
-          const storeFolder = storeFolders.find((pf) => pf.id === folder.id || pf.name === folder.name);
-          const count = storeFolder
-            ? getFolderProjectCount(storeFolders, storeFolder.id, drafts.length)
-            : drafts.filter((d) => d.folderId === folder.id).length;
+          const count = drafts.filter(draft => draft.folderId === folder.id).length;
           return (
             <FilterTab
               key={folder.id}
@@ -375,7 +302,6 @@ export function CreatorDraftListScreen() {
               isActive={isActive}
               onPress={() => handleFolderFilterPress({ folderId: folder.id })}
               colors={colors}
-              icon={isActive ? 'folder' : 'folder-outline'}
               accessibilityLabel={`Filter by folder ${folder.name}, ${count} projects`}
               accessibilityHint="Filters the list to this folder"
             />
@@ -398,16 +324,32 @@ export function CreatorDraftListScreen() {
         ))}
       </View>
 
+      {error && (
+        <View style={{ padding: Space.md }} accessibilityLiveRegion="polite">
+          <Text style={{ color: colors.textSecondary }}>{error}</Text>
+          <Pressable onPress={() => { void loadDrafts(); }} accessibilityRole="button" accessibilityLabel="Retry loading drafts"
+            style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+            <Text style={{ color: colors.textPrimary }}>Retry</Text>
+          </Pressable>
+        </View>
+      )}
       <FlashList
         data={filteredDrafts}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadDrafts(); }} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => { void loadDrafts(); }} />
         }
-        ListEmptyComponent={
-          <EmptyDraftsState
+        ListEmptyComponent={error ? null : folderFilter !== 'all' ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>No drafts in this folder</Text>
+            <Pressable onPress={() => setFolderFilter('all')} accessibilityRole="button" accessibilityLabel="Show all drafts"
+              style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={styles.emptyCtaText}>Show all drafts</Text>
+            </Pressable>
+          </View>
+        ) : <EmptyDraftsState
             styles={styles}
             reduceMotion={reduceMotion}
             onCreate={handleStartCreating}
@@ -423,6 +365,16 @@ export function CreatorDraftListScreen() {
         toastOpacity={toastOpacity}
         onUndo={handleUndoDelete}
         onDismiss={hideToast}
+      />
+
+      <DraftActionSheet
+        draft={actionDraft}
+        colors={colors}
+        duplicating={duplicating}
+        onDismiss={() => { if (!duplicating) setActionDraft(null); }}
+        onOpen={() => { if (actionDraft) handleOpenDraft(actionDraft); setActionDraft(null); }}
+        onDuplicate={() => { if (actionDraft) void handleDuplicateDraft(actionDraft); }}
+        onDelete={() => { if (actionDraft) handleDeleteDraft(actionDraft); setActionDraft(null); }}
       />
 
       <DeleteConfirmSheet

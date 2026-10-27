@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../common/AppIcon';
 import { haptics } from '../../utils/haptics';
 import {
   getStepInState,
@@ -151,7 +151,7 @@ export function ReturnCaseCard({
     <View style={styles.section}>
       {/* Status line */}
       <View style={styles.statusRow}>
-        <Ionicons name={statusIcon} size={20} color={statusColor} aria-hidden={true} />
+        <AppIcon name={statusIcon} size="md" color={statusColor} decorative />
         <View style={styles.statusText}>
           <Text style={[styles.title, themed.title]}>{statusLabel}</Text>
           {returnCase.requestedAmountGbp !== null ? (
@@ -189,7 +189,7 @@ export function ReturnCaseCard({
           accessibilityLabel="Ask Thryft to step in"
           accessibilityState={{ busy: isStepInSubmitting }}
         >
-          <Ionicons name="shield-half-outline" size={18} color={colors.brand} aria-hidden={true} />
+          <AppIcon name="shield-half-outline" size="compact" color="brand" decorative />
           <Text style={[styles.stepInText, themed.stepInText]}>
             {isStepInSubmitting ? 'Requesting…' : 'Ask Thryft to step in'}
           </Text>

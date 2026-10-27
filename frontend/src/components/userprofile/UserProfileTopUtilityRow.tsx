@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, {
   useAnimatedStyle,
@@ -14,6 +13,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Control } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { COVER_HEIGHT } from '../../hooks/userprofile';
 
 interface UserProfileTopUtilityRowProps {
@@ -71,7 +71,7 @@ export function UserProfileTopUtilityRow({
           accessibilityRole="button"
           accessibilityHint={t('states.backHint')}
         >
-          <Ionicons name="arrow-back" size={18} color={SCRIM_PRIMARY} />
+          <AppIcon concept="back" size="compact" color="scrimTextPrimary" decorative />
         </AnimatedPressable>
         <View style={styles.topUtilityRight}>
           <AnimatedPressable
@@ -81,7 +81,7 @@ export function UserProfileTopUtilityRow({
             accessibilityLabel={t('states.shareProfileA11y')}
             accessibilityRole="button"
           >
-            <Ionicons name="share-outline" size={18} color={SCRIM_PRIMARY} />
+            <AppIcon concept="share" size="compact" color="scrimTextPrimary" decorative />
           </AnimatedPressable>
           <AnimatedPressable
             style={[styles.topUtilityIconBtn, { backgroundColor: colors.overlay }]}
@@ -90,7 +90,7 @@ export function UserProfileTopUtilityRow({
             accessibilityLabel={t('hero.moreOptionsA11y')}
             accessibilityRole="button"
           >
-            <Ionicons name="ellipsis-horizontal" size={18} color={SCRIM_PRIMARY} />
+            <AppIcon concept="more" size="compact" color="scrimTextPrimary" decorative />
           </AnimatedPressable>
         </View>
       </Reanimated.View>

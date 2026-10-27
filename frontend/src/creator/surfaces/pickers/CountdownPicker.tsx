@@ -7,10 +7,9 @@ import {
   Pressable,
   TextInput,
   useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import {
-  Space,
-  IconGrammar } from '../../../theme/designTokens';
+  Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -113,9 +112,9 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
           accessibilityRole="button"
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="calendar-outline" size={IconGrammar.standard} color={colors.brand} aria-hidden={true} />
+          <AppIcon name="calendar-outline" size="standard" color="brand" decorative />
           <Text style={styles.countdownDateText}>{formatDate(endDate)}</Text>
-          <Ionicons name="chevron-forward" size={IconGrammar.metadata} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
         </Pressable>
         <Text style={styles.pickerSectionLabel}>Color</Text>
         <View style={styles.colorRow}>

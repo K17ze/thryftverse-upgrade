@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions, ViewStyle, Pressable, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import Reanimated, {
   useAnimatedProps,
@@ -9,7 +8,8 @@ import Reanimated, {
   useSharedValue,
   withTiming } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, IconGrammar, Control, Stroke, AvatarSize, ProfileLayout, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, Control, Stroke, AvatarSize, ProfileLayout, HitSlop } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
@@ -139,7 +139,7 @@ export function FlagshipProfileMedia({
                   accessibilityLabel={t('accessibility.uploadingCover')}
                 />
               ) : (
-                <Ionicons name="image-outline" size={IconGrammar.metadata} color={colors.scrimTextPrimary} />
+                <AppIcon concept="image" size="sm" color="scrimTextPrimary" decorative />
               )}
             </View>
           </AnimatedPressable>
@@ -202,10 +202,12 @@ export function FlagshipProfileMedia({
                   end={{ x: 1, y: 1 }}
                   style={StyleSheet.absoluteFill}
                 />
-                <Ionicons
-                  name="person"
-                  size={IconGrammar.hero}
+                <AppIcon
+                  concept="person"
+                  variant="filled"
+                  size="xl"
                   color={isDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.22)'}
+                  decorative
                 />
               </View>
             )}
@@ -230,7 +232,7 @@ export function FlagshipProfileMedia({
                     accessibilityLabel={t('accessibility.uploadingAvatar')}
                   />
                 ) : (
-                  <Ionicons name="camera" size={IconGrammar.badge} color={colors.scrimTextPrimary} />
+                  <AppIcon concept="camera" variant="filled" size="micro" color="scrimTextPrimary" decorative />
                 )}
               </AnimatedPressable>
             )}

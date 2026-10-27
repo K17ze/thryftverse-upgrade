@@ -211,9 +211,13 @@ export const BID_RETRACTION_RECENT_BID_MS = 60 * 60 * 1000;
 export function evaluateBidRetractionWindow(input: {
   endsAt: string | Date;
   bidCreatedAt: string | Date;
-  now?: Date;
+  /** Required. This window is measured against the lot's `ends_at`, which is a
+   *  database value, so it is measured in the database's clock: the POST that
+   *  enforces it and the GET that predicts it must answer from the same instant
+   *  or the app is told one thing and refused another (lib/auctionClock.ts). */
+  now: Date;
 }): 'allowed' | 'window_closed' {
-  const now = (input.now ?? new Date()).getTime();
+  const now = input.now.getTime();
   const msRemaining = new Date(input.endsAt).getTime() - now;
   if (msRemaining < BID_RETRACTION_CLOSE_WINDOW_MS) {
     const bidAgeMs = now - new Date(input.bidCreatedAt).getTime();

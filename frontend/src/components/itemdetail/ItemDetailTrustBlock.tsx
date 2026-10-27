@@ -200,7 +200,7 @@ export function ItemDetailTrustBlock({
                   name="chevron-forward"
                   size={IconSize.xs}
                   color={colors.textMuted}
-                  accessible={false}
+                  decorative
                 />
               </View>
             ) : null}

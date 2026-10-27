@@ -28,7 +28,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
-import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
 import { Control, EditorRadius, Space, HitSlop } from '../../theme/designTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -102,18 +102,13 @@ export function CreatorToolButton({
 
   const pressedSV = useSharedValue(0);
 
-  // Determine glyph color based on active state and selectedStyle.
-  // Tool buttons float on scrim chrome over media — scrim text tokens
-  // stay legible in BOTH themes (themed textPrimary is black in light
-  // mode and disappears on the dark scrim dock).
-  //   'fill'      → white glyph on the translucent selected plate (shape-driven)
-  //   'accent'    → brand glyph, no plate (deliberate accent style)
-  //   'indicator' → white glyph + brand dot below
-  const glyphColor = active
+  // Tool buttons float on scrim chrome over media. Keep the role semantic so
+  // the same intent remains legible in both light and dark themes.
+  const glyphColorRole = active
     ? selectedStyle === 'accent'
-      ? colors.brand
-      : colors.scrimTextPrimary
-    : colors.scrimTextSecondary;
+      ? 'brand' as const
+      : 'scrim' as const
+    : 'scrimMuted' as const;
 
   const springConfig = reduceMotion ? REDUCED_SPRING : Motion.spring.tap;
 
@@ -239,14 +234,15 @@ export function CreatorToolButton({
           <CreatorGlyph
             name={glyph}
             size={IconSize.lg}
-            color={glyphColor}
+            colorRole={glyphColorRole}
             selected={active}
+            strokeWidth={IONICONS_MATCH_STROKE}
           />
         ) : icon ? (
           <AppIcon
             name={icon}
             size={IconSize.lg}
-            color={glyphColor}
+            colorRole={glyphColorRole}
             opticalCenter={true}
             accessible={false}
           />

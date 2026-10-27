@@ -6,7 +6,6 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  Modal,
 } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
@@ -24,6 +23,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { BottomSheet } from '../BottomSheet';
 import { Space, Radius, Stroke, Control, AvatarSize, IconGrammar, HitSlop } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
@@ -194,7 +194,8 @@ function CommentLikeButton({
       <View style={likeButtonStyles.row}>
         <Reanimated.View style={animStyle}>
           <AppIcon
-            name={liked ? 'heart' : 'heart-outline'}
+            name="heart"
+            focused={liked}
             size={IconSize.sm}
             color={liked ? colors.dangerText : colors.textMuted}
             accessible={false}
@@ -1082,9 +1083,8 @@ export function LookCommentsSheet({
       </SafeAreaView>
 
       {/* Long-press context menu — destructive actions live one level deep */}
-      <Modal transparent visible={menuComment !== null} animationType="fade" onRequestClose={closeMenu}>
-        <Pressable style={styles.menuBackdrop} onPress={closeMenu} accessibilityLabel={t('comments.closeMenu')} accessibilityRole="button">
-          <View style={styles.menuSheet}>
+      <BottomSheet visible={menuComment !== null} onDismiss={closeMenu} snapPoint={0.45} scrollable={false}>
+          <View style={styles.menuContent}>
             <Text style={styles.menuTitle} numberOfLines={1}>
               {menuComment?.author.username ?? t('comments.menuFallback')}
             </Text>
@@ -1114,8 +1114,7 @@ export function LookCommentsSheet({
               <Text style={styles.menuCancelText}>{t('comments.cancelMenu')}</Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
     </Reanimated.View>
   );
 }
@@ -1189,17 +1188,8 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       gap: Space.xs + 2,
     },
-    menuBackdrop: {
-      flex: 1,
-      backgroundColor: colors.overlay,
-      justifyContent: 'flex-end',
-    },
-    menuSheet: {
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: Radius.xl,
-      borderTopRightRadius: Radius.xl,
+    menuContent: {
       paddingHorizontal: Space.md,
-      paddingTop: Space.md,
       paddingBottom: Space.xl,
       gap: Space.xs,
     },

@@ -4,10 +4,10 @@ import {
   Text,
   StyleSheet,
   Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useVoicePlayer } from '../../hooks/chat/useVoicePlayer';
 import {
@@ -202,12 +202,14 @@ export function VoiceMessageBubble({
     >
       <View style={styles.playBtn}>
         {isLoadingUrl ? (
-          <Ionicons name="sync" size={16} color={isMe ? colors.textInverse : colors.textPrimary} />
+          <AppIcon name="sync" size="sm" color={isMe ? 'textInverse' : 'textPrimary'} decorative />
         ) : (
-          <Ionicons
-            name={isPlaying ? 'pause' : 'play'}
-            size={16}
-            color={isMe ? colors.textInverse : colors.textPrimary}
+          <AppIcon
+            concept={isPlaying ? 'pause' : 'play'}
+            variant="filled"
+            size="sm"
+            color={isMe ? 'textInverse' : 'textPrimary'}
+            decorative
           />
         )}
       </View>

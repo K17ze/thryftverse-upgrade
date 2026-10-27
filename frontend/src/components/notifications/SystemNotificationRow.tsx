@@ -16,9 +16,12 @@ import {
   type NotificationEventV2 } from '../../services/notificationsApi';
 
 // ---------------------------------------------------------------------------
-// SystemNotificationRow — resolution / dispute / system events
+// SystemNotificationRow — resolution / support / platform system events
 // ---------------------------------------------------------------------------
-// Covers: resolution_opened, resolution_status_changed, generic system events.
+// Covers every union member whose registry semanticRole is 'system':
+// resolution_*, review_moderated, scheduled_publication_*, support.*,
+// ops_alert, safety_outcome, generic. Each type owns a distinct icon
+// metaphor; the information-circle default is for unregistered types only.
 // Layout: status icon → subject + status → optional "Respond" action button
 // ---------------------------------------------------------------------------
 
@@ -39,7 +42,7 @@ export interface SystemNotificationRowProps {
 
 interface SystemVisual {
   icon: IoniconsGlyphName;
-  accentKey: 'warningText' | 'dangerText' | 'brand';
+  accentKey: 'warningText' | 'dangerText' | 'brand' | 'successText';
   statusLabel: string;
   actionLabel?: string;
 }
@@ -48,14 +51,50 @@ interface SystemVisual {
  *  namespace (plus common), not the legacy flat translation namespace. */
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 
-function resolveSystemVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): SystemVisual {
+/**
+ * Per-type icon/accent/label resolution for system-role events. Exported so
+ * the coverage test can audit every system union member without rendering.
+ * The default branch (information-circle) is the marker for genuinely
+ * unregistered event types — registered types each own a distinct metaphor.
+ */
+export function resolveSystemVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): SystemVisual {
+  const label = (key: string) => String(t(`rows.system.${key}`));
   switch (eventType) {
     case 'resolution_opened':
-      return { icon: 'alert-circle-outline', accentKey: 'warningText', statusLabel: t('rows.system.disputeOpened'), actionLabel: t('actions.respond') };
+      return { icon: 'alert-circle-outline', accentKey: 'warningText', statusLabel: label('disputeOpened'), actionLabel: t('actions.respond') };
     case 'resolution_status_changed':
-      return { icon: 'document-text-outline', accentKey: 'brand', statusLabel: t('rows.system.statusUpdated') };
+      return { icon: 'document-text-outline', accentKey: 'brand', statusLabel: label('statusUpdated') };
+    case 'review_moderated':
+      // Moderation hid the review — the eye-off metaphor reads "taken down".
+      return { icon: 'eye-off-outline', accentKey: 'warningText', statusLabel: label('reviewModerated') };
+    case 'scheduled_publication_success':
+      // The scheduled post went out — send.
+      return { icon: 'send-outline', accentKey: 'successText', statusLabel: label('publicationSuccess') };
+    case 'scheduled_publication_blocked':
+      // Held back by a gate (rules/moderation) — the raised hand.
+      return { icon: 'hand-left-outline', accentKey: 'warningText', statusLabel: label('publicationBlocked') };
+    case 'scheduled_publication_failed':
+      return { icon: 'close-circle-outline', accentKey: 'dangerText', statusLabel: label('publicationFailed') };
+    case 'support.operator_reply':
+      return { icon: 'chatbubble-ellipses-outline', accentKey: 'brand', statusLabel: label('operatorReply') };
+    case 'support.information_requested':
+      // Support is waiting on the customer — the help glyph plus the reply
+      // affordance mirrors resolveCardActionLabel's actions.reply.
+      return { icon: 'help-circle-outline', accentKey: 'warningText', statusLabel: label('infoRequested'), actionLabel: t('actions.reply') };
+    case 'support.case_resolved':
+      return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: label('caseResolved') };
+    case 'ops_alert':
+      // Platform-level service broadcast — the megaphone.
+      return { icon: 'megaphone-outline', accentKey: 'warningText', statusLabel: label('opsAlert') };
+    case 'safety_outcome':
+      // Trust & Safety reached a decision — the shield seal.
+      return { icon: 'shield-outline', accentKey: 'brand', statusLabel: label('safetyOutcome') };
+    case 'generic':
+      // The registered "everything else" type: a bell, the notification
+      // itself — still distinct from the unregistered-type info marker.
+      return { icon: 'notifications-outline', accentKey: 'brand', statusLabel: label('systemUpdate') };
     default:
-      return { icon: 'information-circle-outline', accentKey: 'brand', statusLabel: t('rows.system.systemUpdate') };
+      return { icon: 'information-circle-outline', accentKey: 'brand', statusLabel: label('systemUpdate') };
   }
 }
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -26,7 +26,7 @@ export function MarketActivityRow({ title, detail, amount, status, timestamp, on
         <Text style={[styles.title, styles.number, { color: colors.textPrimary }]}>{amount}</Text>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>{status}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+      <AppIcon concept="forward" size="compact" color="textMuted" decorative />
     </Pressable>
   );
 }

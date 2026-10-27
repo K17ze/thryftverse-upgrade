@@ -239,7 +239,7 @@ function MediaPage({
               accessibilityLabel="Retry loading image"
               accessibilityRole="button"
             >
-              <AppIcon name="refresh-outline" size={18} color="textSecondary" />
+              <AppIcon name="refresh-outline" size={IconSize.compact} color="textSecondary" />
               <Text style={subComponentStyles.retryText}>Retry</Text>
             </Pressable>
           </ImageEmptyGraphic>
@@ -1236,7 +1236,7 @@ export function CommerceMediaStage({
           visual cue that pinch-to-zoom is available. */}
       {!reducedMotion && mediaItems.length > 0 && (
         <Reanimated.View style={[styles.zoomHint, zoomHintStyle]} pointerEvents="none">
-          <AppIcon name="add-circle-outline" size={18} color="scrimTextPrimary" glyphStyle={styles.zoomHintIcon} />
+          <AppIcon name="add-circle-outline" size={IconSize.compact} color="scrimTextPrimary" glyphStyle={styles.zoomHintIcon} />
           <Text style={styles.zoomHintText}>Pinch to zoom</Text>
         </Reanimated.View>
       )}

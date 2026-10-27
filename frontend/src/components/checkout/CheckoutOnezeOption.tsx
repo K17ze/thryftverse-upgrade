@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -33,7 +33,7 @@ function CheckoutOnezeOptionBase({ onezeBalance, neededAmount, onPress }: Props)
       accessibilityLabel={`Pay with 1ZE Wallet. ${formatIzeBalance(onezeBalance)} 1ZE available. ${formatIzeRequirement(neededAmount)} 1ZE needed.`}
       accessibilityHint="Switch to paying with your 1ZE wallet balance"
     >
-      <Ionicons name="wallet-outline" size={20} color={colors.brand} importantForAccessibility="no" />
+      <AppIcon concept="wallet" size="md" color="brand" decorative />
       <View style={styles.textCol}>
         <Text style={styles.title} maxFontSizeMultiplier={2}>
           1ZE Wallet
@@ -42,7 +42,7 @@ function CheckoutOnezeOptionBase({ onezeBalance, neededAmount, onPress }: Props)
           {formatIzeBalance(onezeBalance)} 1ZE · {formatIzeRequirement(neededAmount)} 1ZE needed
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} importantForAccessibility="no" />
+      <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
     </Pressable>
   );
 }

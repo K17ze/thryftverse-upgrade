@@ -6,7 +6,6 @@ import React from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';

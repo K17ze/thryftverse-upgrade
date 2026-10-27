@@ -6,6 +6,7 @@ import { View, Text, StyleSheet, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { AnimatedPressable } from "../AnimatedPressable";
+import { AppIcon } from "../common/AppIcon";
 
 import { useAppTheme } from "../../theme/ThemeContext";
 import { Space, Radius, Control } from "../../theme/designTokens";
@@ -257,7 +258,7 @@ export function ChatComposer({
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
-          <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
+          <AppIcon concept="lock" size="xs" color="textMuted" decorative />
           <Text style={styles.blockedNoticeText} maxFontSizeMultiplier={2}>
             {blockedNotice.message}
             {blockedNotice.actionLabel && blockedNotice.onAction ? (
@@ -373,7 +374,7 @@ export function ChatComposer({
             accessibilityRole="button"
             accessibilityHint={msg('suggestedReplies.dismissHint')}
           >
-            <Ionicons name="close" size={15} color={colors.textMuted} />
+            <AppIcon concept="close" size={15} color="textMuted" decorative />
           </Pressable>
         </View>
       )}
@@ -397,10 +398,11 @@ export function ChatComposer({
             accessibilityRole="button"
             accessibilityHint={msg('agentPicker.openManagement')}
           >
-            <Ionicons
+            <AppIcon
               name={(deployedAgents[0]?.avatar as keyof typeof Ionicons.glyphMap) || 'bag-handle-outline'}
               size={13}
-              color={colors.brand}
+              color="brand"
+              decorative
             />
             <Text style={[styles.agentChipText, { color: colors.brand }]} maxFontSizeMultiplier={2}>
               {deployedAgents.length === 1

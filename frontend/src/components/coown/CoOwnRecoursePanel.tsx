@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -176,10 +177,11 @@ export function CoOwnRecoursePanel({
             key={`${item.label}-${i}`}
             style={[styles.itemRow, i < items.length - 1 && { borderBottomColor: colors.borderSubtle }]}
           >
-            <Ionicons
+            <AppIcon
               name={item.icon}
-              size={16}
-              color={item.positive ? colors.brand : item.warning ? colors.warningText : colors.textMuted}
+              size="sm"
+              color={item.positive ? 'brand' : item.warning ? 'warningText' : 'textMuted'}
+              decorative
             />
             <View style={styles.itemBody}>
               <Text style={[styles.itemLabel, { color: colors.textMuted }]}>{item.label}</Text>
@@ -214,7 +216,7 @@ export function CoOwnRecoursePanel({
           accessibilityRole="button"
           accessibilityLabel="Request verification from seller"
         >
-          <Ionicons name="search-outline" size={16} color={colors.textPrimary} />
+          <AppIcon concept="search" size="sm" color="textPrimary" decorative />
           <Text style={[styles.demandButtonText, { color: colors.textPrimary }]}>
             Request verification
           </Text>
@@ -236,7 +238,7 @@ export function CoOwnRecoursePanel({
           accessibilityRole="button"
           accessibilityLabel="Respond to verification request"
         >
-          <Ionicons name="checkmark-circle-outline" size={16} color={colors.warningText} />
+          <AppIcon name="shieldCheck" size="sm" color="warningText" decorative />
           <Text style={[styles.demandButtonText, { color: colors.warningText }]}>
             Respond to verification ({activeVerificationDemands} pending)
           </Text>
@@ -251,7 +253,7 @@ export function CoOwnRecoursePanel({
           </Text>
           {verificationDemands.slice(0, 3).map((d) => (
             <View key={d.id} style={styles.demandRow}>
-              <Ionicons
+              <AppIcon
                 name={
                   d.status === 'compliant' ? 'checkmark-circle'
                   : d.status === 'failed' ? 'close-circle'
@@ -259,12 +261,13 @@ export function CoOwnRecoursePanel({
                   : d.status === 'responded' ? 'document-text-outline'
                   : 'alert-circle-outline'
                 }
-                size={14}
+                size="xs"
                 color={
-                  d.status === 'compliant' ? colors.brand
-                  : d.status === 'failed' ? colors.dangerText
-                  : colors.textMuted
+                  d.status === 'compliant' ? 'brand'
+                  : d.status === 'failed' ? 'dangerText'
+                  : 'textMuted'
                 }
+                decorative
               />
               <Text style={[styles.demandText, { color: colors.textSecondary }]} numberOfLines={1}>
                 {d.demandType} · {d.status}

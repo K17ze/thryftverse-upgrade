@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { FlagshipFormSection, FlagshipNavigationRow } from '../flagship';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
@@ -62,10 +62,12 @@ export function WithdrawPayoutSection({
           }
           accessibilityHint="Checks payout verification and opens any required onboarding steps"
         >
-          <Ionicons
+          <AppIcon
             name={hasActivePayoutAccount ? 'refresh' : 'open-outline'}
-            size={18}
-            color={colors.brand}
+            variant={hasActivePayoutAccount ? 'filled' : 'outline'}
+            size="compact"
+            color="brand"
+            decorative
           />
           <Text style={styles.addBankText}>
             {isConnectingPayout

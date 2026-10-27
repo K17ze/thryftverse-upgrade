@@ -21,7 +21,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../common/AppIcon';
 import { CommerceDetailIdentity, CommerceDetailSellerRow } from '../../commerce/detail';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius, FontFamily } from '../../../theme/designTokens';
@@ -166,10 +166,12 @@ export function AssetDetailIdentity({
               : 'unchanged at 0.0 percent'}`}
             accessibilityRole="text"
           >
-            <Ionicons
+            <AppIcon
               name={moveDirection === 'up' ? 'trending-up' : moveDirection === 'down' ? 'trending-down' : 'remove'}
-              size={14}
+              variant="filled"
+              size="xs"
               color={moveColor}
+              decorative
             />
             <Text style={[
               styles.movePillText,

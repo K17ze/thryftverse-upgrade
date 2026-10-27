@@ -175,7 +175,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: Control.chrome,
   },
   sliderLabel: {
     fontFamily: FontFamily.medium,

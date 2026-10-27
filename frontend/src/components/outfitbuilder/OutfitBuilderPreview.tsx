@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -9,6 +8,7 @@ import {
   type CompatibilityResult,
   type OutfitSlot } from '../../services/styleGraph';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { T } from '../ui/Text';
 import { haptics } from '../../utils/haptics';
 import { OUTFIT_SLOTS, type OutfitItemsMap } from './outfitBuilderViewModels';
@@ -90,7 +90,7 @@ function OutfitBuilderPreviewImpl({
             accessibilityLabel="Default background"
             accessibilityState={{ selected: !backgroundColor }}
           >
-            <Ionicons name="close" size={14} color={colors.textMuted} />
+            <AppIcon concept="close" size="xs" color="textMuted" decorative />
           </AnimatedPressable>
           {colors.outfitBackgrounds.map((c) => (
             <AnimatedPressable

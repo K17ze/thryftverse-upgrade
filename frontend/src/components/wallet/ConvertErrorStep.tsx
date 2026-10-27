@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 
 import { AppButton } from '../ui/AppButton';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -21,7 +21,7 @@ export function ConvertErrorStep({ errorMessage, onTryAgain, onCancel }: Props) 
     <View
       style={styles.centeredStep}
     >
-      <Ionicons name="close-circle-outline" size={56} color={colors.dangerText} style={styles.stepIcon} />
+      <AppIcon name="closeCircle" size="xxl" color="dangerText" style={styles.stepIcon} decorative />
       <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>
         Conversion failed
       </Text>

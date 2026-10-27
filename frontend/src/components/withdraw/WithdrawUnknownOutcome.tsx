@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { FlagshipScreen, FlagshipHeader } from '../flagship';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -25,7 +25,7 @@ export function WithdrawUnknownOutcome() {
       scrollEnabled={false}
     >
       <View style={[styles.centerContainer, { backgroundColor: colors.background }]}>
-        <Ionicons name="hourglass-outline" size={48} color={colors.textMuted} />
+        <AppIcon name="hourglass-outline" size="display" color="textMuted" decorative />
         <Text style={[styles.unknownTitle, { color: colors.textPrimary }]}>
           Confirming your request
         </Text>

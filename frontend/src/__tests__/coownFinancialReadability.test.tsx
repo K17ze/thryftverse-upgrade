@@ -571,10 +571,14 @@ describe('AssetDetailIdentity — three-state 24h move', () => {
     )[0];
   }
 
-  // The mocked Ionicons forwardRef renders a host 'Ionicons' element —
-  // match the host only so each glyph counts once.
+  // The mocked Ionicons forwardRef renders a host 'Ionicons' element; the
+  // mocked AppIcon renders a host 'AppIcon' element carrying the same `name`
+  // prop — match both hosts so each glyph still counts once.
   function iconsNamed(renderer: TestRenderer.ReactTestRenderer, name: string) {
-    return renderer.root.findAll((n) => (n.type as unknown) === 'Ionicons' && n.props.name === name);
+    return renderer.root.findAll(
+      (n) => ((n.type as unknown) === 'Ionicons' || (n.type as unknown) === 'AppIcon')
+        && n.props.name === name,
+    );
   }
 
   it('treats an exact zero move as unchanged, not up', () => {

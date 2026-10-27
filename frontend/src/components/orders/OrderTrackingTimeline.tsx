@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -26,7 +27,7 @@ export function OrderTrackingTimeline({ entries, warningText }: Props) {
     <View>
       {warningText ? (
         <View style={styles.warningRow}>
-          <Ionicons name="alert-circle-outline" size={14} color={colors.textMuted} />
+          <AppIcon concept="error" size="xs" color="textMuted" decorative />
           <Text style={styles.warningText}>{warningText}</Text>
         </View>
       ) : null}
@@ -70,7 +71,7 @@ export function OrderTrackingTimeline({ entries, warningText }: Props) {
             accessibilityLabel={`${entry.label}. ${entry.subtitle}${entry.date ? ` ${entry.date}` : ''}`}
           >
             <View style={styles.leftCol}>
-              <Ionicons name={iconName} size={20} color={iconColor} />
+              <AppIcon name={iconName} size="md" color={iconColor} decorative />
               {!isLast ? (
                 <View
                   style={[

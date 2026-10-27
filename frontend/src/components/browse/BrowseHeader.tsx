@@ -4,24 +4,19 @@ import { useNavigation } from '@react-navigation/native';
 
 import { AppIconButton } from '../common/AppIconButton';
 import type { BrowseStyles } from './browseStyles';
-import type { GridDensity } from '../../hooks/browse/useBrowseGridDensity';
 
 interface BrowseHeaderProps {
   styles: BrowseStyles;
   title: string;
   displayCount: number;
   backendLoading: boolean;
-  gridDensity: GridDensity;
-  onToggleGridDensity: (density: GridDensity) => void;
 }
 
 export function BrowseHeader({
   styles,
   title,
   displayCount,
-  backendLoading,
-  gridDensity,
-  onToggleGridDensity }: BrowseHeaderProps) {
+  backendLoading }: BrowseHeaderProps) {
   const navigation = useNavigation<any>();
 
   return (
@@ -46,11 +41,15 @@ export function BrowseHeader({
           <Text style={styles.itemCountText} accessibilityLiveRegion="polite">{backendLoading ? 'Loading…' : `${displayCount} items`}</Text>
         </View>
         <View style={styles.headerActions}>
+          {/* Saved searches is a header icon, not a menu row — a small
+              bookmark beside search. The grid-density toggle is gone: the
+              browse grid ships one compact density so a page packs more
+              product in. */}
           <AppIconButton
-            name={gridDensity === 'comfortable' ? 'grid-outline' : 'grid'}
-            onPress={() => onToggleGridDensity(gridDensity === 'comfortable' ? 'compact' : 'comfortable')}
-            accessibilityLabel={gridDensity === 'comfortable' ? 'Switch to compact 3 column grid' : 'Switch to comfortable 2 column grid'}
-            selected={true}
+            name="bookmark"
+            variant="outline"
+            onPress={() => navigation.navigate('SavedSearches')}
+            accessibilityLabel="Saved searches"
           />
           <AppIconButton
             name="search"

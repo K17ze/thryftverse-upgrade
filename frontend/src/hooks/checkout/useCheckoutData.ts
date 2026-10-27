@@ -31,7 +31,7 @@ export function useCheckoutData({
       .then((position) => {
         if (!cancelled) {
           setWalletBalance(position.balances.userFiatValue);
-          setOnezeBalance(position.balances.userIze);
+          setOnezeBalance(position.balances.availableIze);
         }
       })
       .catch(() => {

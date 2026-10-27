@@ -30,7 +30,8 @@ export const ko: DeepPartial<Messages> = {
       "bid": "입찰",
       "sell": "판매",
       "ok": "확인",
-      "confirm": "확인"
+      "confirm": "확인",
+      "verify": "확인"
     },
     "states": {
       "loading": "불러오는 중...",
@@ -72,7 +73,13 @@ export const ko: DeepPartial<Messages> = {
     },
     "on": "켜짐",
     "off": "꺼짐",
-    "none": "없음"
+    "none": "없음",
+    "accessibility": {
+      "closePicker": "선택기 닫기",
+      "closePickerHint": "선택기 시트 닫기",
+      "goBack": "뒤로",
+      "backHint": "이전 화면으로 돌아갑니다"
+    }
   },
   "chrome": {
     "tabs": {

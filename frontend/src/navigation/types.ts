@@ -191,6 +191,14 @@ export type RootStackParamList = {
   };
   CorporateActionVote: { actionId: string; assetId: string };
   DistributionHistory: { assetId?: string } | undefined;
+  // ── Co-Own pools (group buys) ──
+  // Pool directory — the viewer's pools first, then open pools by
+  // joinability. Mirrors web /co-own/pools.
+  SyndicatePools: undefined;
+  /** One pool — detail, members, order history, contribute/withdraw. */
+  SyndicatePoolDetail: { syndicateId: string };
+  /** Pool creation wizard — `assetId` preselects the buy target. */
+  CreateSyndicatePool: { assetId?: string } | undefined;
 
   // ── Chat & Messaging ──
   // Optional listingId preserves the source listing context when navigating
@@ -637,6 +645,9 @@ export const ROOT_STACK_ROUTES = [
   'CorporateActionDetail',
   'CorporateActionVote',
   'DistributionHistory',
+  'SyndicatePools',
+  'SyndicatePoolDetail',
+  'CreateSyndicatePool',
   'Inbox',
   'Chat',
   'CreateGroupChat',

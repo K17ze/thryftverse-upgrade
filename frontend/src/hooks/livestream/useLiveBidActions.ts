@@ -313,7 +313,21 @@ export function useLiveBidActions({
           orderId,
           ...(result.reservationId ? { reservationId: result.reservationId } : {}),
         });
-        setCurrentLot((prev) => (prev ? { ...prev, orderId } : prev));
+        // The settlement states the hold it created, so the lot keeps it: the
+        // dock can say what the window is instead of repeating "Complete
+        // checkout", and a viewer who returns to the stream without opening
+        // Checkout is not left without an answer.
+        setCurrentLot((prev) =>
+          prev
+            ? {
+                ...prev,
+                orderId,
+                reservationStatus: result.reservationStatus ?? null,
+                reservationExpiresAt: result.reservationExpiresAt ?? null,
+                reservationExpired: result.reservationExpired ?? null,
+              }
+            : prev,
+        );
       } else {
         show(t('toast.checkoutError'), 'error');
         haptic.error();

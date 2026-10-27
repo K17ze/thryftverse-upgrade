@@ -29,7 +29,7 @@ import {
   Pressable,
   ViewStyle,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -42,8 +42,8 @@ import {
   FontFamily,
   FontSize,
   LetterSpacing,
-  IconGrammar,
 } from '../../../theme/designTokens';
+import { IconColorRoleMap } from '../../../theme/iconTokens';
 
 export interface FreezeFramePickerProps {
   /** Total clip duration in milliseconds (the slider upper bound). */
@@ -146,10 +146,12 @@ export function FreezeFramePicker({
         accessibilityHint="Sets a freeze frame on the clip for dramatic emphasis"
         accessibilityRole="button"
       >
-        <Ionicons
-          name={hasFreeze ? 'pause' : 'pause-outline'}
-          size={IconGrammar.standard}
-          color={hasFreeze ? colors.textInverse : colors.textPrimary}
+        <AppIcon
+          name="pause"
+          variant={hasFreeze ? 'filled' : 'outline'}
+          size="standard"
+          colorRole={hasFreeze ? 'inverse' : 'default'}
+          decorative
         />
         <Text
           style={[
@@ -201,8 +203,8 @@ export function FreezeFramePicker({
             accessibilityHint="Removes the freeze frame and resumes normal playback"
             style={[styles.clearButton, { backgroundColor: colors.danger }]}
           >
-            <Ionicons name="close-circle-outline" size={IconGrammar.metadata} color="#FFFFFF" />
-            <Text style={styles.clearLabel}>Clear</Text>
+            <AppIcon name="close-circle-outline" size="sm" colorRole="inverse" decorative />
+            <Text style={[styles.clearLabel, { color: colors[IconColorRoleMap.inverse] }]}>Clear</Text>
           </Pressable>
         </View>
       )}
@@ -304,7 +306,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: Control.chrome,
   },
   sliderLabel: {
     fontFamily: FontFamily.medium,
@@ -330,7 +331,6 @@ const styles = StyleSheet.create({
   clearLabel: {
     fontFamily: FontFamily.semibold,
     fontSize: FontSize.body,
-    color: '#FFFFFF',
     letterSpacing: LetterSpacing.normal,
   },
 });

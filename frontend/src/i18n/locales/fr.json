@@ -905,11 +905,60 @@
       "unsettledSaleProceeds": "Produits de vente non réglés",
       "withdrawable": "Retirable",
       "sellerEarnings": "Revenus du vendeur",
+      "earnings": {
+        "awaitingDelivery": "En attente de livraison",
+        "heldUntil": "Bloqué jusqu'au {{date}}",
+        "releaseDue": "Le délai de libération est terminé — la libération est en cours",
+        "releaseNotScheduled": "Livraison confirmée — libération non planifiée",
+        "deliveryException": "Anomalie — fonds bloqués dans l'attente d'une résolution",
+        "onHold": "Bloqué",
+        "exceptionHeld": "Bloqué — anomalie de livraison",
+        "showingOfTotal": "Affichage de {{shown}} sur {{total}}"
+      },
       "safeguarded": "Protégé",
       "safeguardingPending": "Protection en cours",
       "evidence": "Preuve",
       "terms": "Conditions",
-      "activity": "Activité"
+      "activity": "Activité",
+      "history": {
+        "errorTitle": "Impossible de charger l'historique",
+        "errorSubtitle": "Vérifiez votre connexion et réessayez.",
+        "retry": "Réessayer",
+        "emptyTitle": "Aucune transaction pour le moment",
+        "emptySubtitle": "Vos transactions en 1ZE et en monnaie fiduciaire apparaîtront ici dès que vous commencerez à trader.",
+        "loadMoreRetry": "Impossible de charger plus · Réessayer",
+        "loadMoreRetryA11y": "Réessayer de charger plus d'activité",
+        "loadingMore": "Chargement…",
+        "rowA11y": "{{label}}, {{direction}} {{amount}}, {{time}}",
+        "title": "Activité",
+        "subtitle": "Mouvements d'argent du portefeuille",
+        "filterAll": "Tout",
+        "filter1ze": "1ZE",
+        "filterFiat": "Fiduciaire",
+        "filterAllA11y": "Afficher toute l'activité",
+        "filter1zeA11y": "Afficher l'activité en 1ZE",
+        "filterFiatA11y": "Afficher l'activité en monnaie fiduciaire"
+      },
+      "direction": {
+        "credit": "crédit",
+        "debit": "débit"
+      },
+      "txDetail": {
+        "status": {
+          "posted": "Comptabilisée"
+        },
+        "date": "Date",
+        "type": "Type",
+        "asset": "Actif",
+        "amount": "Montant",
+        "balanceAfter": "Solde après",
+        "reference": "Référence",
+        "related": "Associé",
+        "fee": "Frais",
+        "anchor": "Valeur de référence (INR)",
+        "rate": "Taux de l'or (INR/g)",
+        "copy": "Copier {{value}}"
+      }
     },
     "order": {
       "title": "Commande",
@@ -922,6 +971,14 @@
       "statusRefunded": "Remboursé",
       "holdBuyerUntil": "Article réservé jusqu'à {{time}} — payez avant pour conserver cette commande",
       "holdBuyerLapsed": "Votre réservation de cet article a expiré — elle peut être libérée pour d'autres acheteurs",
+      "escrowTitle": "Le paiement est retenu en séquestre",
+      "escrowAwaitingDelivery": "Paiement confirmé. Le vendeur est payé une fois la livraison confirmée.",
+      "escrowSellerHoldsUntilDelivery": "Vous serez payé une fois la livraison confirmée.",
+      "escrowConfirmToRelease": "Livraison confirmée. Confirmez la réception pour libérer les fonds du vendeur.",
+      "escrowWindowUntil": "Vous pouvez signaler un problème jusqu'au {{date}}. Passé ce délai, les fonds sont versés au vendeur.",
+      "escrowWindowClosed": "Le délai de signalement est terminé. Le paiement du vendeur est en cours de traitement.",
+      "escrowHeldUnspecified": "Votre paiement est retenu jusqu'à la résolution de cette commande.",
+      "escrowReleasedToSeller": "Les fonds de cette commande ont été versés au vendeur.",
       "holdSellerUntil": "Réservé à l'acheteur jusqu'à {{time}}",
       "holdSellerLapsed": "La réservation de l'acheteur a expiré — cette commande peut être annulée",
       "receipt": {
@@ -947,7 +1004,116 @@
         "buyNowBelowBid": "Le prix « Achat immédiat » doit être supérieur à la mise de départ.",
         "live": "La vente aux enchères est en direct.",
         "scheduled": "Vente aux enchères programmée.",
-        "launchFailed": "Impossible de lancer la vente aux enchères. Réessayez."
+        "launchFailed": "Impossible de lancer la vente aux enchères. Réessayez.",
+        "reserveAboveBuyNow": "La réserve doit être inférieure ou égale au prix « Achat immédiat ».",
+        "scheduledStart": "Commence le {{date}} à {{time}}",
+        "launchCta": "Lancer la vente en direct",
+        "scheduleCta": "Programmer la vente",
+        "launchingCta": "Lancement…",
+        "schedulingCta": "Programmation…",
+        "resultLiveTitle": "La vente aux enchères est en direct",
+        "resultScheduledTitle": "Votre vente est programmée",
+        "enterLiveRoom": "Entrer dans la salle de vente en direct",
+        "viewAuction": "Voir la vente",
+        "instantDropInsight": "Drop instantané — votre pièce apparaît maintenant sur le podium en direct.",
+        "scheduledDropInsight": "Les drops programmés préviennent les collectionneurs qui suivent la pièce avant le début du compte à rebours.",
+        "headerTitle": "Lancer un drop aux enchères",
+        "headerSubtitle": "Studio d'archives en direct",
+        "phaseTiming": "Drop et timing",
+        "phaseEconomics": "Économie et paliers",
+        "selectionEyebrow": "Sélection d'archives",
+        "selectionHeading": "Pièce programmée pour le drop",
+        "noPieceSelected": "Aucune pièce sélectionnée",
+        "catalogValuation": "Estimation catalogue",
+        "switchPiece": "Changer de pièce ({{count}} disponibles)",
+        "scheduleEyebrow": "Calendrier du drop",
+        "scheduleHeading": "Fenêtre de lancement",
+        "durationEyebrow": "Limite de temps",
+        "durationHeading": "Durée du drop",
+        "window": {
+          "m0": "Drop en direct maintenant",
+          "m30": "Dans 30 minutes",
+          "m60": "Dans 1 heure",
+          "m180": "Dans 3 heures"
+        },
+        "windowBadge": {
+          "m0": "Instantané",
+          "m30": "Teaser",
+          "m60": "Heure de pointe",
+          "m180": "Trafic maximal"
+        },
+        "duration": {
+          "h3": "Éclair 3 h",
+          "h6": "Prime 6 h",
+          "h12": "Soirée 12 h",
+          "h24": "Journée complète 24 h",
+          "h72": "Archive 3 j"
+        },
+        "durationSub": {
+          "h3": "Haute intensité",
+          "h6": "Fenêtre standard",
+          "h12": "Tous fuseaux horaires",
+          "h24": "Portée maximale",
+          "h72": "Pièce de collection"
+        },
+        "liveNow": "En direct maintenant",
+        "liveImmediately": "En direct immédiatement",
+        "editTiming": "Modifier le timing",
+        "startsInMinutes": "Commence dans {{minutes}} min",
+        "durationFallback": "{{hours}} h",
+        "floorEyebrow": "Plancher de départ",
+        "floorHeading": "Mise d'ouverture",
+        "startingBidA11y": "Mise de départ",
+        "equivalentTo": "Équivalent à {{amount}}",
+        "quickPresets": "Préréglages rapides :",
+        "presetFloor50": "50 % du plancher",
+        "presetValue70": "70 % de la valeur",
+        "presetRetail90": "90 % proche du prix public",
+        "minBidStep": "Pas de mise minimal",
+        "minBidStepHint": "Chaque nouvelle mise doit dépasser la précédente d'au moins ce montant.",
+        "minBidStepA11y": "Pas de mise minimal",
+        "invalidIncrement": "Saisissez un pas de mise valide.",
+        "incrementTooLarge": "Le pas de mise est trop grand.",
+        "reserveEyebrow": "Protection de sauvegarde",
+        "confidentialPill": "Confidentiel",
+        "reserveHeading": "Prix de réserve (facultatif)",
+        "reserveDesc": "Masqué aux enchérisseurs. Si les enchères n'atteignent pas votre réserve, vous n'êtes pas obligé de vendre.",
+        "reserveA11y": "Prix de réserve",
+        "reservePlaceholder": "0,00 (laissez vide pour aucune réserve)",
+        "protectedAt": "Protégé à {{amount}}",
+        "setReserve": "Définir la réserve :",
+        "presetReserve20": "+20 % au-dessus du départ",
+        "presetReserveRetail": "Prix catalogue",
+        "clearReserve": "Effacer",
+        "buyNowEyebrow": "Déblocage instantané",
+        "buyNowHeading": "Option « Achat immédiat »",
+        "buyNowTitle": "Activer le paiement instantané",
+        "buyNowDesc": "Permet à un acheteur décidé de mettre fin à la vente et d'acheter instantanément.",
+        "buyNowA11y": "Prix « Achat immédiat »",
+        "instantBuyoutAt": "Achat instantané à {{amount}}",
+        "invalidBuyNow": "Saisissez un prix « Achat immédiat » valide.",
+        "settlementHeading": "Garantie du protocole d'enchères",
+        "protocolFeeLabel": "Frais de protocole",
+        "protocolFeeValue": "3 % sur la vente réussie",
+        "escrowLabel": "Libération du séquestre",
+        "escrowValue": "Libéré une fois la livraison confirmée",
+        "antiSnipingLabel": "Protection anti-sniping",
+        "antiSnipingValue": "+5 min sur les enchères dans les 5 dernières minutes",
+        "continueCta": "Configurer l'économie du drop →",
+        "continueA11y": "Continuer vers l'économie",
+        "backToTiming": "Timing",
+        "launchA11y": "Lancer le drop aux enchères",
+        "resultOpeningBid": "Mise d'ouverture",
+        "resultReserve": "Réserve (confidentielle)",
+        "resultBuyNow": "Plafond « Achat immédiat »",
+        "returnToStudio": "Retour au studio vendeur",
+        "picker": {
+          "title": "Choisissez une pièce",
+          "search": "Recherchez dans vos annonces",
+          "noMatches": "Aucune annonce ne correspond à votre recherche",
+          "empty": "Aucune annonce disponible",
+          "rowA11y": "Sélectionner {{title}}"
+        }
       }
     }
   },
@@ -2095,6 +2261,89 @@
       "processing": "Traitement",
       "loadError": "Impossible de charger cette image.",
       "retry": "Réessayer"
+    },
+    "capture": {
+      "reviewRetake": "Reprendre",
+      "reviewRetakeLabel": "Reprendre la photo",
+      "reviewRetakeHint": "Abandonne la capture et revient à l'appareil photo",
+      "reviewUse": "Utiliser",
+      "reviewUseHint": "Ouvre l'éditeur avec cette capture",
+      "reviewSearch": "Rechercher",
+      "reviewSearchHint": "Lance une recherche visuelle avec la photo capturée",
+      "reviewSave": "Enregistrer",
+      "reviewSaveHint": "Enregistre cette capture dans votre pellicule",
+      "reviewSaved": "Enregistré",
+      "reviewSaveDone": "Enregistré dans la pellicule",
+      "reviewSavePermission": "Autorisez l'accès aux photos pour enregistrer",
+      "reviewSaveError": "Impossible d'enregistrer cette capture",
+      "reviewSend": "Envoyer",
+      "reviewSendHint": "Ouvre la feuille de publication avec cette capture",
+      "reviewCaptionHint": "Touchez pour ajouter une légende",
+      "reviewCaptionHintA11y": "Ouvre l'éditeur avec l'outil de légende prêt",
+      "railFlip": "Changer de caméra",
+      "railFlipHint": "Bascule entre la caméra avant et arrière",
+      "railFlash": "Flash {{state}}",
+      "railFlashHint": "Fait défiler le flash entre désactivé, activé et auto",
+      "flashOff": "désactivé",
+      "flashOn": "activé",
+      "flashAuto": "auto",
+      "railMore": "Plus",
+      "railMoreHint": "Ouvre les outils de minuterie, grille, mains libres, vitesse, fond vert et multicapture",
+      "countdownPhoto": "Photo",
+      "countdownVideo": "Vidéo",
+      "countdownA11y": "{{action}} dans {{seconds}}",
+      "stagingFrame": "Image {{index}} sur {{count}}",
+      "stagingSelectHint": "Sélectionne cette image",
+      "stagingDeselectHint": "Désélectionne cette image",
+      "stagingRemove": "Retirer l'image {{index}}",
+      "stagingRemoveHint": "Retire cette capture du lot",
+      "stagingDone": "Terminé ({{count}})",
+      "stagingDoneA11y": "Terminé, {{count}} captures sélectionnées",
+      "stagingDoneHint": "Termine la multicapture et ouvre l'éditeur avec toutes les captures"
+    },
+    "text": {
+      "emphasis": "Emphase",
+      "spacing": "Espacement",
+      "tracking": "Crénage",
+      "trackingSlider": "Curseur de crénage",
+      "lineHeight": "Interligne",
+      "lineHeightSlider": "Curseur d'interligne",
+      "bold": "Texte en gras",
+      "italic": "Texte en italique",
+      "underline": "Texte souligné",
+      "emphasisHint": "Active ou désactive l'emphase {{name}}",
+      "emphasisUnavailable": "{{name}} n'est pas disponible dans cette police",
+      "colorTargetText": "Texte",
+      "colorTargetBox": "Cadre",
+      "colorTargetHint": "Peint le {{target}} avec la couleur choisie",
+      "colorTargetA11y": "Couleur {{target}}",
+      "colorScopeCaptionBox": "Cadre de légende"
+    },
+    "upload": {
+      "phase": {
+        "preparing": "Préparation des médias…",
+        "transferring": "Envoi en cours…",
+        "finalizing": "Finalisation…",
+        "done": "Envoi terminé"
+      },
+      "failedAtPhase": {
+        "preparing": "Échec lors de la préparation des médias",
+        "transferring": "Échec lors de l'envoi",
+        "finalizing": "Échec lors de la finalisation"
+      },
+      "normalization": {
+        "applied": "Médias optimisés pour l'envoi",
+        "skipped": "Envoyé tel que capturé"
+      }
+    },
+    "drafts": {
+      "quarantinedBadge": "Récupération nécessaire",
+      "quarantinedHint": "Ce brouillon est peut-être endommagé ; il pourra être récupéré dans une prochaine mise à jour",
+      "resumeError": {
+        "quarantined": "Impossible d'ouvrir ce brouillon. Il pourra peut-être être récupéré dans une prochaine mise à jour.",
+        "pendingDeletion": "Ce brouillon est en cours de suppression et ne peut pas être ouvert pour le moment."
+      },
+      "resumeRepaired": "Brouillon ouvert avec une partie du contenu supprimée"
     }
   },
   "auth": {
@@ -2242,5 +2491,55 @@
       "deniedBody": "Cette application est réservée aux personnes âgées de 18 ans ou plus.",
       "close": "Fermer l’application",
       "iosCloseHint": "Balayez depuis le bas de l’écran pour fermer l’application."
+  },
+  "pulseFeed": {
+    "filter": {
+      "all": "Tout",
+      "auction_live": "Enchères en direct",
+      "fresh_drop": "Drops récents",
+      "price_drop": "Démarques",
+      "emptyTitle": "Rien ici pour le moment",
+      "emptySubtitle": "Aucun élément de ce type pour l'instant."
+    },
+    "type": {
+      "auction_live": "Enchères en direct",
+      "fresh_drop": "Drop récent",
+      "price_drop": "Démarque",
+      "sold": "Vendu"
+    }
+  },
+  "notifications": {
+    "rows": {
+      "commerce": {
+        "smartSell": "Mise à jour Smart Sell",
+        "caseOpened": "Dossier ouvert"
+      },
+      "auction": {
+        "secondChance": "Seconde chance",
+        "newBid": "Nouvelle mise",
+        "cancelled": "Vente aux enchères annulée",
+        "reserveNotMet": "Prix de réserve non atteint",
+        "awaitingPayment": "En attente de paiement",
+        "paymentExpired": "Paiement expiré",
+        "sold": "Vendu"
+      },
+      "financial": {
+        "buyoutAccepted": "Rachat accepté",
+        "verificationResponded": "Réponse de vérification",
+        "priceAlert": "Alerte de prix",
+        "dripReceipt": "Reçu de distribution"
+      },
+      "system": {
+        "reviewModerated": "Avis modéré",
+        "publicationSuccess": "Post programmé publié",
+        "publicationBlocked": "Post programmé bloqué",
+        "publicationFailed": "Échec du post programmé",
+        "operatorReply": "L'assistance a répondu",
+        "infoRequested": "L'assistance demande des informations",
+        "caseResolved": "Dossier résolu",
+        "opsAlert": "Alerte de service",
+        "safetyOutcome": "Contrôle de sécurité terminé"
+      }
+    }
   }
 }

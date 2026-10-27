@@ -10,10 +10,9 @@
 
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Space, Radius, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
@@ -63,7 +62,7 @@ export function PageMenu({
         <Text style={[styles.pageSheetTitle, { color: colors.textPrimary }]}>Frame {pageIndex + 1}</Text>
         <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close frame options"
         accessibilityHint="Closes the frame menu">
-          <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
+          <AppIcon concept="close" size="standard" color="textSecondary" decorative />
         </PressScale>
       </View>
       <View style={styles.pageSheetBody}>
@@ -104,7 +103,7 @@ export function PageMenu({
             accessibilityRole="button"
             accessibilityState={{ disabled: !canMoveLeft }}
           >
-            <Ionicons name="arrow-back" size={IconGrammar.standard} color={colors.textPrimary} />
+            <AppIcon name="arrow-back" size="standard" color="textPrimary" decorative />
             <Text style={[styles.pageSheetActionLabel, { color: colors.textPrimary }]}>Move Left</Text>
           </Pressable>
           <Pressable
@@ -117,7 +116,7 @@ export function PageMenu({
             accessibilityRole="button"
             accessibilityState={{ disabled: !canMoveRight }}
           >
-            <Ionicons name="arrow-forward" size={IconGrammar.standard} color={colors.textPrimary} />
+            <AppIcon name="arrow-forward" size="standard" color="textPrimary" decorative />
             <Text style={[styles.pageSheetActionLabel, { color: colors.textPrimary }]}>Move Right</Text>
           </Pressable>
         </View>
@@ -132,7 +131,7 @@ export function PageMenu({
             accessibilityHint="Creates a copy of this frame"
             accessibilityRole="button"
           >
-            <Ionicons name="copy-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+            <AppIcon name="copy-outline" size="standard" color="textPrimary" decorative />
             <Text style={[styles.pageSheetActionLabel, { color: colors.textPrimary }]}>Duplicate</Text>
           </Pressable>
           <Pressable
@@ -145,7 +144,7 @@ export function PageMenu({
             accessibilityRole="button"
             accessibilityState={{ disabled: !canDelete }}
           >
-            <Ionicons name="trash-outline" size={IconGrammar.standard} color={canDelete ? colors.dangerText : colors.textMuted} />
+            <AppIcon concept="delete" size="standard" color={canDelete ? 'dangerText' : 'textMuted'} decorative />
             <Text style={[styles.pageSheetActionLabel, { color: canDelete ? colors.dangerText : colors.textMuted }]}>Delete</Text>
           </Pressable>
         </View>

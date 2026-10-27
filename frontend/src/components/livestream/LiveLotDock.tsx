@@ -14,6 +14,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { formatTime } from '../../utils/dateFormat';
 import type { LiveLot } from '../../services/liveShoppingApi';
 import {
   deriveLotStatus,
@@ -23,7 +24,8 @@ import {
   lotStatusColor,
   lotStatusLabel,
   formatClock,
-  useServerCountdown } from './livestreamUtils';
+  useServerCountdown,
+  resolveLotCheckoutHold } from './livestreamUtils';
 
 interface LiveLotDockProps {
   lot: LiveLot;
@@ -49,6 +51,9 @@ export function LiveLotDock({
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useAppTranslation('liveStreamViewer');
+  // The hold is stated with the same words the order, checkout and offers
+  // surfaces use for the same fact — one deadline, one wording.
+  const { t: tCommerce } = useAppTranslation('commerce');
   const { formatFromFiat, currencySymbol } = useFormattedPrice();
   const viewerUserId = useStore((s) => s.currentUser?.id ?? null);
 
@@ -59,6 +64,19 @@ export function LiveLotDock({
   const timeRemainingSec = serverRemaining ?? lot.timeRemaining;
   const derivedLotStatus = deriveLotStatus({ ...lot, timeRemaining: timeRemainingSec });
   const isWinner = isWinningViewer(lot, viewerUserId);
+  // The window the winner has to finish checkout in, stated by the server that
+  // granted it. Nothing here judges liveness: `resolveLotCheckoutHold` defers to
+  // the database's own answer (the same rule the order and offers surfaces run)
+  // and returns no state at all when the lot owns no reservation, in which case
+  // this surface renders no line rather than a device-clock guess.
+  const hold = resolveLotCheckoutHold(lot, Date.now());
+  const holdMessage = hold.state === null
+    ? null
+    : hold.state === 'lapsed'
+      ? tCommerce('order.holdBuyerLapsed')
+      : hold.expiresAt
+        ? tCommerce('order.holdBuyerUntil', { time: formatTime(hold.expiresAt) })
+        : null;
   const timeRemaining = timeRemainingSec ?? 0;
   const buyNowPrice = lot.buyNowPrice ?? 0;
   // Bidding is only honest while the lot is open server-side — a sold,
@@ -86,7 +104,11 @@ export function LiveLotDock({
               style={[styles.checkoutBtn, { backgroundColor: colors.success }]}
               hapticFeedback="medium"
               accessibilityRole="button"
-              accessibilityLabel={t('a11y.completeCheckout')}
+              accessibilityLabel={
+                holdMessage
+                  ? `${t('a11y.completeCheckout')}. ${holdMessage}`
+                  : t('a11y.completeCheckout')
+              }
               accessibilityState={{ busy: settlePending }}
             >
               {settlePending ? (
@@ -101,6 +123,21 @@ export function LiveLotDock({
         </View>
       ) : null}
 
+      {/* The winner's checkout window, stated by the server that granted it.
+          A lot with no reservation renders nothing here — the absence is the
+          server's answer, not something this surface may fill in. */}
+      {isWinner && holdMessage ? (
+        <View style={styles.lotHoldRow}>
+          <Text
+            style={[
+              styles.lotHoldLine,
+              { color: hold.state === 'lapsed' ? colors.scrimDeltaNegative : colors.scrimTextSecondary },
+            ]}
+          >
+            {holdMessage}
+          </Text>
+        </View>
+      ) : null}
       {/* Lot dock — the single contained panel on this surface */}
       <View style={[styles.lotDock, { backgroundColor: colors.overlay, borderColor: colors.scrimTextTertiary }]}>
         <AnimatedPressable
@@ -220,6 +257,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center' },
+  lotHoldRow: {
+    paddingHorizontal: Space.md,
+    paddingBottom: Space.xs },
+  lotHoldLine: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily },
   checkoutBtnText: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },

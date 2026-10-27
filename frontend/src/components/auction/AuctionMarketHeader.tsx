@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, useWindowDimensions, Modal } from 'react-native';
+import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { ActionSheet } from '../sheets/ActionSheet';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { Space, Radius, Elevation, Stroke, IconGrammar } from '../../theme/designTokens';
+import { Control, Space, Radius, Stroke, IconGrammar } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export type AuctionHeaderActionKey = 'search' | 'filter' | 'create' | 'seller' | 'activity';
@@ -29,7 +30,6 @@ interface Props {
   compactContext?: string;
 }
 
-const SMALL_WIDTH_THRESHOLD = 360;
 const VERY_SMALL_THRESHOLD = 320;
 
 export function AuctionMarketHeader({
@@ -50,7 +50,6 @@ export function AuctionMarketHeader({
   const createAction = actions.find((a) => a.key === 'create');
   const searchAction = actions.find((a) => a.key === 'search');
   const filterAction = actions.find((a) => a.key === 'filter');
-  const sellerAction = actions.find((a) => a.key === 'seller');
   const activityAction = actions.find((a) => a.key === 'activity');
 
   // Show activity in header only when it has a badge needing attention
@@ -155,15 +154,10 @@ export function AuctionMarketHeader({
         </View>
       </View>
 
-      {/* Overflow modal */}
-      <Modal
-        visible={overflowOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setOverflowOpen(false)}
-      >
-        <Pressable style={styles.overflowBackdrop} onPress={() => setOverflowOpen(false)} accessibilityRole="button">
-          <View style={styles.overflowSheet}>
+      {/* Secondary destinations. The shared action sheet owns the scrim, the grab
+          handle, the back press and the dismissal; this menu describes its rows
+          and nothing else. */}
+      <ActionSheet visible={overflowOpen} onDismiss={() => setOverflowOpen(false)}>
             {overflowActions.map((action) => (
               <Pressable
                 key={action.key}
@@ -183,9 +177,7 @@ export function AuctionMarketHeader({
                 )}
               </Pressable>
             ))}
-          </View>
-        </Pressable>
-      </Modal>
+      </ActionSheet>
     </View>
   );
 }
@@ -262,27 +254,16 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     color: colors.textInverse,
     fontVariant: ['tabular-nums'],
   },
-  overflowBackdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'flex-start',
-    alignItems: 'flex-end',
-  },
-  overflowSheet: {
-    marginTop: 120,
-    marginRight: Space.md,
-    backgroundColor: colors.surface,
-    borderRadius: Radius.lg,
-    paddingVertical: Space.xs,
-    minWidth: 220,
-    ...Elevation.floating,
-  },
+  // Menu rows carry the 48pt control row the reference apps name
+  // (mtrl_min_touch_target_size) and stay on the spacing grid. The surface,
+  // radius and padding around them belong to the sheet host, not to this menu.
   overflowRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.md,
+    minHeight: Control.row,
   },
   overflowLabel: {
     flex: 1,

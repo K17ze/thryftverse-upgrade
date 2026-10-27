@@ -3,8 +3,8 @@ import {
   View,
   Text,
   StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -71,7 +71,7 @@ export function CompletionGrowthPanel({
               accessibilityRole="button"
               accessibilityLabel={tt('accessibility.dismissCompletion')}
             >
-              <Ionicons name="close" size={16} color={colors.textMuted} aria-hidden={true} />
+              <AppIcon concept="close" size="sm" color="textMuted" decorative />
             </AnimatedPressable>
           </View>
           <View style={styles.completionTrack}>
@@ -84,7 +84,7 @@ export function CompletionGrowthPanel({
             accessibilityLabel={completionCtaLabel}
           >
             <Text style={styles.completionCtaText}>{completionCtaLabel}</Text>
-            <Ionicons name="chevron-forward" size={12} color={colors.textInverse} aria-hidden={true} />
+            <AppIcon concept="chevron-right" size="micro" color="textInverse" decorative />
           </AnimatedPressable>
         </View>
       ) : null}
@@ -103,7 +103,7 @@ export function CompletionGrowthPanel({
               accessibilityRole="button"
               accessibilityLabel={tt('accessibility.dismissGrowth')}
             >
-              <Ionicons name="close" size={16} color={colors.textMuted} aria-hidden={true} />
+              <AppIcon concept="close" size="sm" color="textMuted" decorative />
             </AnimatedPressable>
           </View>
 
@@ -121,7 +121,7 @@ export function CompletionGrowthPanel({
                   {tt('growth.listFirstItemSub')}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} aria-hidden={true} />
+              <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
             </AnimatedPressable>
           ) : null}
 
@@ -139,7 +139,7 @@ export function CompletionGrowthPanel({
                   {tt('growth.growAudienceSub')}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} aria-hidden={true} />
+              <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
             </AnimatedPressable>
           ) : null}
         </View>

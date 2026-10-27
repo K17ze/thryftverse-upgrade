@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar, Space } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -33,7 +33,7 @@ export function QuizLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
               </Text>
               {isCorrect && (
                 <View style={o.overlayCorrectBadge}>
-                  <Ionicons name="checkmark" size={IconGrammar.badge} color={colors.surface} aria-hidden={true} />
+                  <AppIcon concept="check" size="micro" color="surface" decorative />
                 </View>
               )}
             </View>

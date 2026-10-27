@@ -1,7 +1,9 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
+  ScrollView,
+  RefreshControl,
   StyleSheet } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
@@ -26,51 +28,28 @@ import { IconSize } from '../theme/iconTokens';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import type { ListingMediaDerivative } from '../contracts/listingMedia';
+import { buildPulseEvents, type PulseEvent, type PulseEventType, type PulseCopy } from '../components/pulse/buildPulseEvents';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
-type ActivityType = 'auction_live' | 'fresh_drop' | 'price_drop' | 'sold';
-
-interface FeedEvent {
-  id: string;
-  type: ActivityType;
-  title: string;
-  subtitle: string;
-  image: string;
-  /** Canonical media placeholder/derivative fields carried from the
-   *  listing's `media[]` record — the card thumbnail renders through the
-   *  same blurhash → LQIP → focal → derivative pipeline as feed tiles. */
-  blurhash?: string | null;
-  lqip?: string | null;
-  focalPoint?: { x: number; y: number } | null;
-  derivatives?: ListingMediaDerivative[];
-  meta: string;
-  metaAccent?: boolean;
-  routeId?: string;
-  timestamp: number;
-}
-
 const EVENT_THUMB_SIZE = Space.xxl + Space.xl;
 
-function EventCard({ event, index }: { event: FeedEvent; index: number }) {
+function EventCard({ event, index }: { event: PulseEvent; index: number }) {
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('pulseFeed');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const iconMap: Record<ActivityType, React.ComponentProps<typeof AppIcon>['name']> = {
+  const iconMap: Record<PulseEventType, React.ComponentProps<typeof AppIcon>['name']> = {
     auction_live: 'flame-outline',
     fresh_drop: 'bag-handle-outline',
-    price_drop: 'trending-down-outline',
-    sold: 'checkmark-circle-outline' };
-  const accentMap: Record<ActivityType, string> = {
+    price_drop: 'trending-down-outline' };
+  const accentMap: Record<PulseEventType, string> = {
     auction_live: colors.dangerText,
     fresh_drop: colors.brand,
     // Price-drop orange — mapped to warning token
-    price_drop: colors.warningText,
-    sold: colors.successText };
+    price_drop: colors.warningText };
 
   const handlePress = () => {
     haptic.light();
@@ -160,85 +139,65 @@ export default function PulseFeedScreen() {
   const { isOffline } = useConnectivity();
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const customAuctions = useStore((state) => state.customAuctions);
-  const now = Date.now();
 
-  const events = useMemo<FeedEvent[]>(() => {
-    const items: FeedEvent[] = [];
+  // Ticking clock — countdown labels were frozen at mount because `now` was
+  // a render-time constant. eBay's CountdownTimerConfig cadence, adopted
+  // verbatim: per-second tick inside the final ~61 minutes, per-minute
+  // inside 24h, and no timer at all beyond that — formatCountdown renders
+  // HH:MM:SS, so the last hour genuinely needs the 1s cadence.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const nearestEnd = customAuctions
+      .map((a) => new Date(a.endsAt).getTime())
+      .filter((ends) => Number.isFinite(ends) && ends > Date.now())
+      .reduce((min, ends) => Math.min(min, ends), Infinity);
+    const msLeft = nearestEnd - Date.now();
+    const delay =
+      msLeft < 61 * 60 * 1000 ? 1_000 :
+      msLeft < 24 * 60 * 60 * 1000 ? 60_000 :
+      null;
+    if (delay === null) return;
+    const id = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(id);
+  }, [now, customAuctions]);
 
-    // Real live auctions
-    customAuctions.forEach((a) => {
-      const endsAtMs = new Date(a.endsAt).getTime();
-      const isLive = now >= new Date(a.startsAt).getTime() && now < endsAtMs;
-      if (isLive) {
-        items.push({
-          id: `auction_${a.id}`,
-          type: 'auction_live',
-          title: a.title,
-          subtitle: t('event.currentBid', { bid: formatFromFiat(a.currentBid, 'GBP') }),
-          image: a.image,
-          meta: t('event.endsIn', { time: formatCountdown(Math.max(0, endsAtMs - now)) }),
-          metaAccent: true,
-          routeId: a.listingId,
-          timestamp: endsAtMs });
-      }
-    });
+  // Event type filter — live rail / fresh drops / markdowns. Pinterest's
+  // feed segmentation pattern: one feed, cheap type-level narrowing.
+  type FeedFilter = 'all' | PulseEventType;
+  const [filter, setFilter] = useState<FeedFilter>('all');
 
-    // Real fresh drops (newest listings)
-    const recent = [...listings]
-      .sort((a, b) => {
-        const da = a.createdAt ? Date.parse(a.createdAt) : 0;
-        const db = b.createdAt ? Date.parse(b.createdAt) : 0;
-        return db - da;
-      })
-      .slice(0, 10);
-    recent.forEach((l) => {
-      const primaryMedia = l.media?.[0];
-      items.push({
-        id: `drop_${l.id}`,
-        type: 'fresh_drop',
-        title: l.title ?? t('event.newListing'),
-        subtitle: l.brand ?? 'Thryftverse',
-        image: primaryMedia?.uri ?? l.images?.[0] ?? '',
-        blurhash: primaryMedia?.blurhash ?? null,
-        lqip: primaryMedia?.lqip ?? null,
-        focalPoint: primaryMedia?.focalPoint ?? null,
-        derivatives: primaryMedia?.derivatives,
-        meta: formatFromFiat(l.price, 'GBP'),
-        routeId: l.id,
-        timestamp: l.createdAt ? Date.parse(l.createdAt) : now });
-    });
+  // Pull-to-refresh — spinner runs until the listings refresh settles.
+  // fetchHomeFeed folds transport errors into `failed` instead of throwing,
+  // so the promise always resolves and the spinner can never stick.
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = useCallback(async () => {
+    haptic.patterns.refresh();
+    setRefreshing(true);
+    await refreshListings();
+    setRefreshing(false);
+  }, [haptic, refreshListings]);
 
-    // Real price drops
-    listings
-      .filter((l) => l.originalPrice && l.originalPrice > l.price)
-      .slice(0, 6)
-      .forEach((l) => {
-        const dropPct = Math.round(((l.originalPrice! - l.price) / l.originalPrice!) * 100);
-        const primaryMedia = l.media?.[0];
-        items.push({
-          id: `drop_${l.id}_price`,
-          type: 'price_drop',
-          title: l.title ?? t('event.item'),
-          subtitle: l.brand ?? 'Thryftverse',
-          image: primaryMedia?.uri ?? l.images?.[0] ?? '',
-          blurhash: primaryMedia?.blurhash ?? null,
-          lqip: primaryMedia?.lqip ?? null,
-          focalPoint: primaryMedia?.focalPoint ?? null,
-          derivatives: primaryMedia?.derivatives,
-          meta: t('event.priceDropMeta', { pct: dropPct, price: formatFromFiat(l.price, 'GBP') }),
-          metaAccent: true,
-          routeId: l.id,
-          timestamp: now - 3600000, // Approximate recent
-        });
-      });
+  const pulseCopy = useMemo<PulseCopy>(() => ({
+    auctionSubtitle: (bid) => t('event.currentBid', { bid: formatFromFiat(bid, 'GBP') }),
+    auctionMeta: (endsAtMs) => t('event.endsIn', { time: formatCountdown(Math.max(0, endsAtMs - now)) }),
+    freshDropTitle: () => t('event.newListing'),
+    freshDropSubtitle: () => 'Thryftverse',
+    freshDropMeta: (l) => formatFromFiat(l.price, 'GBP'),
+    priceDropTitle: () => t('event.item'),
+    priceDropSubtitle: () => 'Thryftverse',
+    priceDropMeta: (l, pct) => t('event.priceDropMeta', { pct, price: formatFromFiat(l.price, 'GBP') }),
+  }), [t, formatFromFiat, now]);
 
-    // Sort by recency
-    items.sort((a, b) => b.timestamp - a.timestamp);
-    return items;
-  }, [customAuctions, listings, now, formatFromFiat, currencyCode, t]);
+  const events = useMemo<PulseEvent[]>(
+    () => buildPulseEvents(listings, customAuctions, now, pulseCopy),
+    [customAuctions, listings, now, pulseCopy]);
+
+  const visibleEvents = useMemo(
+    () => (filter === 'all' ? events : events.filter((e) => e.type === filter)),
+    [events, filter]);
 
   const renderEventCard = useCallback(
-    ({ item, index }: { item: FeedEvent; index: number }) => (
+    ({ item, index }: { item: PulseEvent; index: number }) => (
       <EventCard event={item} index={index} />
     ),
     [],
@@ -282,12 +241,60 @@ export default function PulseFeedScreen() {
       header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}
     >
       {isOffline && <OfflineBanner onRetry={refreshListings} />}
+      {/* Type filter rail — only the types the feed can actually emit. The
+          bounded maxHeight keeps chips chip-sized: a horizontal ScrollView
+          fills the cross axis its parent gives it, and the pills stretched
+          full-screen instead of wrapping their label. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterRailClip}
+        contentContainerStyle={styles.filterRail}
+        keyboardShouldPersistTaps="handled"
+      >
+        {(['all', 'auction_live', 'fresh_drop', 'price_drop'] as const).map((f) => {
+          const active = filter === f;
+          return (
+            <AnimatedPressable
+              key={f}
+              style={[styles.filterChip, active && styles.filterChipActive]}
+              onPress={() => {
+                haptic.selection();
+                setFilter(f);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={t(`filter.${f}`)}
+            >
+              <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                {t(`filter.${f}`)}
+              </Text>
+            </AnimatedPressable>
+          );
+        })}
+      </ScrollView>
       <FlashList
-        data={events}
+        data={visibleEvents}
         renderItem={renderEventCard}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />
+        }
+        ListFooterComponent={
+          visibleEvents.length > 0 ? (
+            <Text style={styles.caughtUp}>{t('caughtUp')}</Text>
+          ) : null
+        }
+        ListEmptyComponent={
+          <EmptyState
+            icon="pulse-outline"
+            title={t('filter.emptyTitle')}
+            subtitle={t('filter.emptySubtitle')}
+            density="compact"
+          />
+        }
       />
     </FlagshipScreen>
   );
@@ -341,5 +348,39 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.xs / 2 },
     cardMetaAccent: {
       color: colors.dangerText,
-      fontFamily: Typography.family.semibold } });
+      fontFamily: Typography.family.semibold },
+    // ── Type filter rail ──
+    filterRailClip: {
+      flexGrow: 0,
+      maxHeight: 44 },
+    filterRail: {
+      flexDirection: 'row',
+      gap: Space.xs,
+      paddingHorizontal: Space.md,
+      paddingTop: Space.sm,
+      paddingBottom: Space.xs },
+    filterChip: {
+      paddingHorizontal: Space.sm + 2,
+      paddingVertical: Space.xs,
+      borderRadius: Radius.full,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      backgroundColor: colors.surface },
+    filterChipActive: {
+      borderColor: colors.brand,
+      backgroundColor: colors.brandSubtle },
+    filterChipText: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: Typography.family.semibold,
+      color: colors.textSecondary },
+    filterChipTextActive: {
+      color: colors.brand },
+    // ── End-of-feed ──
+    caughtUp: {
+      paddingVertical: Space.lg,
+      textAlign: 'center',
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
+      letterSpacing: TypographyV2.meta.letterSpacing } });
 }

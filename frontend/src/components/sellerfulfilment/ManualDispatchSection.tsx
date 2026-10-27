@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ManualDispatchForm, type ManualDispatchFormProps } from './ManualDispatchForm';
 import { createSellerFulfilmentStyles } from './sellerFulfilmentScreenStyles';
@@ -30,7 +30,7 @@ export function ManualDispatchSection({
     <View style={styles.actionSection}>
       {labelGenerationUnavailable && labelError && (
         <View style={styles.labelErrorInline}>
-          <Ionicons name="alert-circle-outline" size={16} color={colors.dangerText} aria-hidden={true} />
+          <AppIcon concept="error" size="sm" color="dangerText" decorative />
           <Text style={styles.labelErrorText}>{labelError}</Text>
         </View>
       )}

@@ -32,8 +32,8 @@ import {
   Pressable,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Control, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -148,10 +148,11 @@ function AlertRow(props: {
           accessibilityLabel={alertRowSummary(alert.condition, nativePriceText, stateLine(alert, state))}
           hitSlop={Control.glyphHitSlop}>
           <View style={[styles.conditionBadge, { backgroundColor: badgeBackground }]}>
-            <Ionicons
+            <AppIcon
               name={isTriggered ? 'checkmark' : isAbove ? 'arrow-up' : 'arrow-down'}
-              size={16}
+              size="sm"
               color={badgeColor}
+              decorative
             />
           </View>
           <View style={styles.alertText}>
@@ -214,7 +215,7 @@ function AlertRow(props: {
           accessibilityLabel="Delete alert"
           hitSlop={HitSlop.around(18)}
         >
-          <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
+          <AppIcon concept="delete" size="compact" color="dangerText" decorative />
         </Pressable>
       </View>
     </View>

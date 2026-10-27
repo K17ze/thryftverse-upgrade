@@ -15,7 +15,6 @@ import { Image } from 'expo-image';
 import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconGrammar } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -374,7 +373,7 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
       {/* ── Search input (only visible on Search tab) ───────────────── */}
       {activeTab === 'search' && (
         <View style={styles.searchRow}>
-          <Ionicons name="search" size={IconGrammar.metadata} color={colors.textMuted} style={styles.searchIcon} aria-hidden={true} />
+          <AppIcon concept="search" variant="filled" size="sm" color="textMuted" style={styles.searchIcon} decorative />
           <TextInput
             style={styles.searchInput}
             placeholder="Search listings..."

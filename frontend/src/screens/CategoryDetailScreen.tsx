@@ -9,8 +9,8 @@ import {
 // The vertical scroll surface is owned by the FlashList inside PinterestMasonryGrid.
 import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { useTaxonomy } from '../context/TaxonomyContext';
+import { AppIcon } from '../components/common/AppIcon';
 import { useBackendData } from '../context/BackendDataContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -300,7 +300,7 @@ export default function CategoryDetailScreen() {
               accessibilityLabel="Search listings"
               hitSlop={HitSlop.around(20)}
             >
-              <Ionicons name="search" size={20} color={colors.textPrimary} />
+              <AppIcon concept="search" variant="filled" size="md" color="textPrimary" decorative />
             </AnimatedPressable>
           }
         />
@@ -345,7 +345,7 @@ export default function CategoryDetailScreen() {
               accessibilityState={{ selected: hasActiveFilters }}
               accessibilityHint={hasActiveFilters ? 'Filters are applied' : 'Opens filter options'}
             >
-              <Ionicons name="options-outline" size={14} color={hasActiveFilters ? colors.textPrimary : colors.textMuted} />
+              <AppIcon name="options" size="xs" color={hasActiveFilters ? 'textPrimary' : 'textMuted'} decorative />
               <Text style={[styles.filterPillText, hasActiveFilters && styles.filterPillTextActive]}>
                 {hasActiveFilters ? 'Filter on' : 'Filter'}
               </Text>
@@ -358,11 +358,11 @@ export default function CategoryDetailScreen() {
               accessibilityLabel={`Sort by ${displaySort}`}
               accessibilityState={{ expanded: sortMenuOpen }}
             >
-              <Ionicons name="swap-vertical" size={14} color={browseFilters.sort !== 'Recommended' ? colors.textPrimary : colors.textMuted} />
+              <AppIcon concept="sort" variant="filled" size="xs" color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textMuted'} decorative />
               <Text style={[styles.filterPillText, browseFilters.sort !== 'Recommended' && styles.filterPillTextActive]}>
                 {displaySort}
               </Text>
-              <Ionicons name={sortMenuOpen ? 'chevron-up' : 'chevron-down'} size={12} color={browseFilters.sort !== 'Recommended' ? colors.textPrimary : colors.textMuted} />
+              <AppIcon concept={sortMenuOpen ? 'chevron-up' : 'chevron-down'} size="micro" color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textMuted'} decorative />
             </AnimatedPressable>
             {browseFilters.condition !== 'Any' && (
               <AnimatedPressable
@@ -395,7 +395,7 @@ export default function CategoryDetailScreen() {
                   <Text style={[styles.sortMenuItemText, isActive && styles.sortMenuItemTextActive]}>
                     {opt.label}
                   </Text>
-                  {isActive ? <Ionicons name="checkmark" size={16} color={colors.brand} /> : null}
+                  {isActive ? <AppIcon concept="check" size="sm" color="brand" decorative /> : null}
                 </Pressable>
               );
             })}

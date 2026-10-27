@@ -158,6 +158,11 @@ vi.mock('../components/AnimatedPressable', () => {
   };
 });
 vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
+// LiveChatList now renders the chat report reason sheet. It is not what this
+// suite is about - its subject is likes, buy-now and pinned chat - and the real
+// sheet pulls the shared bottom-sheet surface into a node environment that
+// cannot host it. Same treatment as the other UI primitives above.
+vi.mock('../components/report/ChatReportReasonSheet', () => ({ ChatReportReasonSheet: () => null }));
 vi.mock('../components/CachedImage', () => {
   const React = require('react');
   return {

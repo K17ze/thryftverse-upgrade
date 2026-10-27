@@ -1,8 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../theme/designTokens';
+import { AppIcon } from '../../components/common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import Reanimated, {
   SharedValue,
@@ -79,7 +78,7 @@ export function PermissionState({
       <View style={styles.overlay}>
         <Reanimated.View style={[styles.content, entranceStyle]} accessibilityRole="text" accessibilityLabel="Camera not available on this device"
         accessibilityHint="Shown when the device has no camera">
-          <Ionicons name="camera-outline" size={IconGrammar.hero} color={colors.textSecondary} style={styles.unavailableIcon} />
+          <AppIcon concept="camera" size="xl" color="textSecondary" style={styles.unavailableIcon} decorative />
           <Text style={styles.title}>Camera not available</Text>
           <Text style={styles.text}>
             {`This device doesn't have a camera. You can still create ${isPoster ? 'your story' : 'your look'} from your gallery.`}

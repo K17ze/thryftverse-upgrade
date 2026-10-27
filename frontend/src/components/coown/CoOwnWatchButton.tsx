@@ -1,6 +1,6 @@
 import React, { useCallback, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -54,10 +54,12 @@ export function CoOwnWatchButton({ assetId, assetTitle }: CoOwnWatchButtonProps)
       }
       accessibilityState={{ selected: isWatched }}
     >
-      <Ionicons
-        name={isWatched ? 'eye' : 'eye-outline'}
+      <AppIcon
+        concept="eye"
+        focused={isWatched}
         size={15}
-        color={isWatched ? colors.brand : colors.textSecondary}
+        color={isWatched ? 'brand' : 'textSecondary'}
+        decorative
       />
       <Text
         style={[

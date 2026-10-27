@@ -3,10 +3,10 @@ import {
   View,
   Text,
   StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { Control, FontFamily, Space } from '../../theme/designTokens';
@@ -71,7 +71,7 @@ export function StorefrontAboutTab({
             <Text style={styles.portfolioLabel}>{tt('about.coOwnPortfolio')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs / 2 }}>
               <Text style={styles.portfolioHoldingUnits}>{tt('about.viewAll')}</Text>
-              <Ionicons name="chevron-forward" size={12} color={colors.textMuted} aria-hidden={true} />
+              <AppIcon concept="chevron-right" size="micro" color="textMuted" decorative />
             </View>
           </View>
           <View style={styles.portfolioHoldings}>
@@ -112,7 +112,7 @@ export function StorefrontAboutTab({
             <Text style={styles.aboutLabel}>{tt('about.website')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
               <Text style={[styles.aboutValue, { flexShrink: 1 }]} numberOfLines={1}>{website}</Text>
-              <Ionicons name="open-outline" size={12} color={colors.textMuted} aria-hidden={true} />
+              <AppIcon name="open" size="micro" color="textMuted" decorative />
             </View>
           </View>
         </View>
@@ -178,7 +178,7 @@ export function StorefrontAboutTab({
         accessibilityLabel={tt('about.editShopDetails')}
       >
         <Text style={styles.editShopLinkText}>{tt('about.editShopDetails')}</Text>
-        <Ionicons name="chevron-forward" size={14} color={colors.textMuted} aria-hidden={true} />
+        <AppIcon concept="chevron-right" size="xs" color="textMuted" decorative />
       </AnimatedPressable>
     </Reanimated.View>
   );

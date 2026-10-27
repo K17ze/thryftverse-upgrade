@@ -144,20 +144,23 @@ export const SellerAnalyticsModule: React.FC<SellerAnalyticsModuleProps> = ({
           showCrosshair={false}
         />
       ) : sparklineSeries ? (
-        <LineChart
-          data={sparklineSeries}
-          height={96}
-          variant="flat"
-          showGrid={false}
-          showFrame={false}
-          showCrosshair={false}
-          showAreaFill={true}
-          showPoints={false}
-          padding={{ top: 4, right: 4, bottom: 4, left: 4 }}
-          yAxisFormat={() => ''}
-          xAxisFormat={() => ''}
-          accessibilitySummary={`Daily store views across ${sparklineSeries[0].data.length} days`}
-        />
+        <View>
+          <LineChart
+            data={sparklineSeries}
+            height={96}
+            variant="flat"
+            showGrid={false}
+            showFrame={false}
+            showCrosshair={false}
+            showAreaFill={true}
+            showPoints={false}
+            padding={{ top: 4, right: 4, bottom: 4, left: 4 }}
+            yAxisFormat={() => ''}
+            xAxisFormat={() => ''}
+            accessibilitySummary={`Daily store views across ${sparklineSeries[0].data.length} days`}
+          />
+          <Text style={[styles.sparklineCaption, { color: colors.textMuted }]}>Daily store views</Text>
+        </View>
       ) : isSparklineFailed ? null : (
         <Text style={[styles.noTraffic, { color: colors.textMuted }]}>
           Not enough views yet for a chart
@@ -212,6 +215,13 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.meta.letterSpacing,
       fontFamily: FontFamily.bold,
       fontVariant: ['tabular-nums'],
+    },
+    sparklineCaption: {
+      marginTop: Space.xxs,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      fontFamily: FontFamily.regular,
     },
     noTraffic: {
       marginTop: Space.sm,

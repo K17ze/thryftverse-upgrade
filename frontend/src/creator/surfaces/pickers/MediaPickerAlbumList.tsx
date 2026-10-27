@@ -8,7 +8,7 @@
 
 import React from 'react';
 import { Text, Pressable, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { Space } from '../../../theme/designTokens';
 import { type ThemeColors } from '../../../theme/ThemeContext';
@@ -40,7 +40,7 @@ export function MediaPickerAlbumList({
           All Photos
         </Text>
         <Text style={styles.albumPickerItemCount}>{''}</Text>
-        <Ionicons name={activeAlbumId === null ? 'checkmark' : 'chevron-forward'} size={16} color={activeAlbumId === null ? colors.brand : colors.textMuted} aria-hidden={true} />
+        <AppIcon concept={activeAlbumId === null ? 'check' : 'chevron-right'} size="sm" color={activeAlbumId === null ? 'brand' : 'textMuted'} decorative />
       </Pressable>
       {albums.slice(0, 12).map((album) => (
         <Pressable
@@ -56,7 +56,7 @@ export function MediaPickerAlbumList({
             {album.title}
           </Text>
           <Text style={styles.albumPickerItemCount}>{album.assetCount}</Text>
-          <Ionicons name={activeAlbumId === album.id ? 'checkmark' : 'chevron-forward'} size={16} color={activeAlbumId === album.id ? colors.brand : colors.textMuted} aria-hidden={true} />
+          <AppIcon concept={activeAlbumId === album.id ? 'check' : 'chevron-right'} size="sm" color={activeAlbumId === album.id ? 'brand' : 'textMuted'} decorative />
         </Pressable>
       ))}
     </ScrollView>

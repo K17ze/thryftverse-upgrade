@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { VERIFICATION_TIERS, VerificationTier } from '../../platform/product/listingDetailContract';
 
@@ -38,7 +38,7 @@ export function VerificationBadge({ tier, compact = false }: VerificationBadgePr
   if (compact) {
     return (
       <View style={styles.compact}>
-        <Ionicons name={info.icon as keyof typeof Ionicons.glyphMap} size={12} color={color} />
+        <AppIcon name={info.icon} size="micro" color={color} decorative />
         <Text style={[styles.compactText, { color }]} numberOfLines={1}>
           {info.label}
         </Text>
@@ -48,7 +48,7 @@ export function VerificationBadge({ tier, compact = false }: VerificationBadgePr
 
   return (
     <View style={[styles.pill, { backgroundColor: `${color}15` /* TODO: replace with subtle token once color is resolved */, borderColor: `${color}30` /* TODO: replace with subtle token once color is resolved */ }]}>
-      <Ionicons name={info.icon as keyof typeof Ionicons.glyphMap} size={13} color={color} />
+      <AppIcon name={info.icon} size={13} color={color} decorative />
       <Text style={[styles.pillText, { color }]} numberOfLines={1}>
         {info.label}
       </Text>

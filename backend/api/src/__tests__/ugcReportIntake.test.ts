@@ -13,6 +13,9 @@
 //   - UGC auto-limit targets the content author from the report snapshot
 //   - idempotent replays resolve the original report row
 //   - the chat report reason aliases still map (scam_fraud → scam, …)
+//   - the safety taxonomy codes reach intake unchanged, so a hate-speech or
+//     minor-safety report keeps its severity class, illegal-content basis and
+//     urgency instead of being filed as a generic content complaint
 //
 // Uses node:test with a matcher-driven fake pg pool — the same convention as
 // sellerReachEnforcement.test.ts / reportSafetyBridge tests.
@@ -96,6 +99,71 @@ test('chat report reason aliases map onto the seeded safety taxonomy', () => {
   assert.equal(mapConsumerReportReasonToSafetyCode('off_platform_payment'), 'off_platform');
   assert.equal(mapConsumerReportReasonToSafetyCode('harassment'), 'harassment');
   assert.equal(mapConsumerReportReasonToSafetyCode('anything_unmapped'), 'other');
+});
+
+test('a safety taxonomy code reaches intake unchanged', () => {
+  // The chat and live-chat report routes used to fold hate_speech,
+  // minor_safety, privacy and misinformation into a generic content bucket
+  // before intake. Every one of those reads its severity, legality and SLA
+  // class from its own code, so folding them made a serious report file as
+  // severity 1 — never eligible for the auto-limit or an elevated queue.
+  for (const code of [
+    'hate_speech', 'minor_safety', 'off_platform', 'scam', 'counterfeit',
+    'prohibited', 'misinformation', 'privacy', 'impersonation', 'spam',
+  ]) {
+    assert.equal(mapConsumerReportReasonToSafetyCode(code), code, `${code} must not be rewritten`);
+  }
+});
+
+test('a live-chat hate-speech report files an illegal-content notice at elevated urgency', async () => {
+  const db = createMockDb((text, params) => {
+    if (/INSERT INTO live_chat_reports/.test(text)) return rows([{ id: params[0] }]);
+    if (/INSERT INTO safety_notices/.test(text)) return noticeRow(params);
+    if (/FROM safety_reason_codes/.test(text)) {
+      return rows([{ severity_class: 3, is_illegal_content: true, requires_legal_review: false, uk_priority_offence: 'hate_crime' }]);
+    }
+    return empty();
+  });
+
+  await recordConsumerReport(db as never, {
+    kind: 'live_chat',
+    reportId: 'lc-rep-hate',
+    reporterId: 'user-reporter',
+    subjectId: 'lcm-hate',
+    reason: 'hate_speech',
+    subjectSnapshot: { sessionId: 'sess-1', authorUserId: 'user-author' },
+  });
+
+  const notice = db.calls.find((c) => /INSERT INTO safety_notices/.test(c.text));
+  assert.ok(notice, 'safety notice filed');
+  assert.equal(notice!.params[7], 'hate_speech', 'the reported harm is named, not generalised');
+  assert.equal(notice!.params[6], 'illegal_content', 'hate speech is an allegation of illegal content');
+  assert.equal(notice!.params[9], 'elevated', 'severity 3 opens at elevated urgency');
+});
+
+test('a live-chat minor-safety report files an emergency notice', async () => {
+  const db = createMockDb((text, params) => {
+    if (/INSERT INTO live_chat_reports/.test(text)) return rows([{ id: params[0] }]);
+    if (/INSERT INTO safety_notices/.test(text)) return noticeRow(params);
+    if (/FROM safety_reason_codes/.test(text)) {
+      return rows([{ severity_class: 4, is_illegal_content: true, requires_legal_review: true, uk_priority_offence: 'child_sexual_abuse' }]);
+    }
+    return empty();
+  });
+
+  await recordConsumerReport(db as never, {
+    kind: 'live_chat',
+    reportId: 'lc-rep-minor',
+    reporterId: 'user-reporter',
+    subjectId: 'lcm-minor',
+    reason: 'minor_safety',
+    subjectSnapshot: { sessionId: 'sess-1', authorUserId: 'user-author' },
+  });
+
+  const notice = db.calls.find((c) => /INSERT INTO safety_notices/.test(c.text));
+  assert.ok(notice, 'safety notice filed');
+  assert.equal(notice!.params[7], 'minor_safety');
+  assert.equal(notice!.params[9], 'emergency');
 });
 
 // ── live_chat intake ─────────────────────────────────────────────────────

@@ -15,9 +15,9 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, type ViewStyle, type TextStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 
-import { Control, IconGrammar, Radius } from '../../../theme/designTokens';
+import { Control, Radius } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { OverflowItem } from '../../studio/OverflowMenu';
@@ -114,7 +114,7 @@ export function buildPosterOverflowSections({
           },
         ]
       : activeOverflowTools.filter((tool) => tool.id !== 'delete')),
-    // Export-without-posting (Edits parity). Image frames only ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the
+    // Export-without-posting (Edits parity). Image frames only — the
     // control is omitted entirely when the export service can't render
     // the content (e.g. video without the native module).
     ...(canExportDraft
@@ -183,7 +183,7 @@ export function PosterOverflowSurface({
             hitSlop={Control.glyphHitSlop}>
             {/* Themed sheet chrome — the sheet surface follows the app
                 theme, so scrim (white) chrome would vanish on light themes. */}
-            <Ionicons name="close" size={IconGrammar.standard} color={colors.textPrimary} />
+            <AppIcon concept="close" size="standard" color="textPrimary" decorative />
           </Pressable>
         </View>
         <ScrollView

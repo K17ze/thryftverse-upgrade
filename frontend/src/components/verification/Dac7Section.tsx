@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TextInput, Pressable, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { SettingsSection } from '../settings/SettingsSection';
 import { SettingsRow } from '../settings/SettingsRow';
@@ -104,10 +104,11 @@ export function Dac7Section({ flow, completed, savedCountry }: Dac7SectionProps)
                 accessibilityState={{ checked: flow.selfDeclared }}
                 accessibilityLabel={t('dac7.confirmA11y')}
               >
-                <Ionicons
+                <AppIcon
                   name={flow.selfDeclared ? 'checkbox-outline' : 'square-outline'}
-                  size={20}
-                  color={flow.selfDeclared ? colors.brand : colors.textMuted}
+                  size="md"
+                  color={flow.selfDeclared ? 'brand' : 'textMuted'}
+                  decorative
                 />
                 <Text style={[styles.checkboxText, { color: colors.textSecondary }]}>
                   {t('dac7.confirmLabel')}

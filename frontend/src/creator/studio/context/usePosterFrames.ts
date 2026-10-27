@@ -6,6 +6,7 @@ import type { CreatorInitialMedia } from '../../../navigation/types';
 import { makeStableId } from '../../../utils/createStableId';
 import { MAX_PAGES } from './constants';
 import { createMediaLayer } from './mediaBuilders';
+import { buildReplacedMediaLayer } from '../../core/projectStore/composition/replaceMediaLayer';
 
 export interface UsePosterFramesOptions {
   document: CreatorDocument;
@@ -107,12 +108,14 @@ export function usePosterFrames({
       const page = { ...pages[pageIndex] };
       // Find existing media layer or create a new one
       const existingMediaIdx = page.layers.findIndex((l) => l.type === 'media');
-      const newMediaLayer = createMediaLayer(media, {
-        id: existingMediaIdx >= 0 ? page.layers[existingMediaIdx].id : undefined,
-      });
       if (existingMediaIdx >= 0) {
+        const existing = page.layers[existingMediaIdx];
+        if (existing.type !== 'media') return prev;
+        const incoming = createMediaLayer(media, { id: existing.id });
+        const newMediaLayer = buildReplacedMediaLayer(existing, incoming);
         page.layers = page.layers.map((l, i) => i === existingMediaIdx ? newMediaLayer : l);
       } else {
+        const newMediaLayer = createMediaLayer(media);
         page.layers = [newMediaLayer, ...page.layers];
       }
       pages[pageIndex] = page;

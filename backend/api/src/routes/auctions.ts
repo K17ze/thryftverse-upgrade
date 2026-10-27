@@ -6,11 +6,12 @@ import { publishRealtimeEvent } from '../lib/realtime.js';
 import { createApiError, ledgerTablesAvailable, type DbQueryable } from '../lib/workerHelpers.js';
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
 import { postAuctionSettlementLedgerEntries } from '../lib/workerRuntime.js';
-import { advanceSecondChanceOffer } from '../workers/handlers/auctionSweepHandler.js';
+import { advanceSecondChanceOffer, PAYMENT_DEADLINE_HOURS, SECOND_CHANCE_DEADLINE_HOURS } from '../workers/handlers/auctionSweepHandler.js';
 import { appendAuctionOutboxEvent } from '../lib/auctionOutbox.js';
 import { drainAuctionOutboxAfterCommit } from '../workers/handlers/auctionOutboxDrainHandler.js';
 import { getSellerReach } from '../lib/sellerReach.js';
 import { isPostgresUniqueViolation } from '../lib/walletMoneyPath.js';
+import { readDatabaseNow } from '../lib/auctionClock.js';
 import { cancelOrderOnReservationExpiry } from '../lib/commerceCheckoutLifecycle.js';
 
 import { resolveCountryCapabilities } from '../lib/countryCapabilities.js';
@@ -747,7 +748,11 @@ app.post('/auctions/:auctionId/cancel', async (request, reply) => {
       [auctionId],
     );
 
-    // Cancel the auction and reactivate the listing
+    // Cancel the auction and reactivate the listing. `cancelled_at` is written
+    // by the database, and this route reports that instant back - not this
+    // process's reading of the same moment. A transaction's NOW() does not move
+    // (PostgreSQL §9.9.5), so the value echoed here is the value the row holds.
+    const cancelClockNow = await readDatabaseNow(client);
     await client.query(
       `UPDATE auctions
        SET cancelled_at = NOW(), cancelled_by = $2, cancelled_reason = $3,
@@ -815,7 +820,7 @@ app.post('/auctions/:auctionId/cancel', async (request, reply) => {
       }
     }
 
-    return { ok: true, auctionId, cancelledAt: new Date().toISOString() };
+    return { ok: true, auctionId, cancelledAt: cancelClockNow.toISOString() };
   } catch (error) {
     await client.query('ROLLBACK');
     reply.code(500);
@@ -1122,13 +1127,20 @@ app.post('/auctions/:auctionId/payment', async (request, reply) => {
       // The reservation/order TTL mirrors the auction payment deadline —
       // with a floor so a lapsed deadline row can never mint an
       // instantly-expired reservation.
+      // Whether the stored payment deadline is still ahead of now is answered by
+      // the database, because the database is what expires it (the sweep reads
+      // `payment_deadline_at <= NOW()`). Asked from this process, a host running
+      // fast treats a live deadline as lapsed and mints a fresh 48h reservation
+      // longer than the auction it is meant to mirror; a host running slow keeps
+      // a reservation the sweep has already released.
+      const paymentClockNow = await readDatabaseNow(client);
       const deadlineMs = auction.payment_deadline_at
         ? Date.parse(String(auction.payment_deadline_at))
         : NaN;
       const reservationTtl =
-        Number.isFinite(deadlineMs) && deadlineMs > Date.now()
+        Number.isFinite(deadlineMs) && deadlineMs > paymentClockNow.getTime()
           ? new Date(deadlineMs).toISOString()
-          : new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+          : new Date(paymentClockNow.getTime() + 48 * 60 * 60 * 1000).toISOString();
 
       if (reusableOrder) {
         auctionOrderId = reusableOrder.id;
@@ -1759,11 +1771,13 @@ app.post('/auctions/:auctionId/second-chance/accept', async (request, reply) => 
       status: string;
       second_chance_offered_to: string | null;
       payment_deadline_at: string | null;
+      payment_deadline_elapsed: boolean;
       winner_bid_id: number | null;
       current_bid_gbp: number | string;
     }>(
       `SELECT id, seller_id, listing_id, status, second_chance_offered_to,
-              payment_deadline_at, winner_bid_id, current_bid_gbp
+              payment_deadline_at, winner_bid_id, current_bid_gbp,
+              (payment_deadline_at IS NOT NULL AND payment_deadline_at <= NOW()) AS payment_deadline_elapsed
        FROM auctions WHERE id = $1 FOR UPDATE`,
       [auctionId],
     );
@@ -1787,8 +1801,13 @@ app.post('/auctions/:auctionId/second-chance/accept', async (request, reply) => 
       return { ok: false, error: 'You are not the second-chance recipient', code: 'NOT_SECOND_CHANCE_RECIPIENT' };
     }
 
-    // Check deadline hasn't passed
-    if (auction.payment_deadline_at && new Date(auction.payment_deadline_at) <= new Date()) {
+    // "Has the offer's deadline passed" is answered by the database, in the
+    // same statement that took the row lock - the same expression the sweep uses
+    // to expire offers (`payment_deadline_at <= NOW()`). Decided here against
+    // this process's clock instead, this route and the worker that wrote the
+    // deadline disagree about the same instant, and the offer can be alive to
+    // one and expired to the other (lib/auctionClock.ts).
+    if (auction.payment_deadline_elapsed) {
       await client.query('ROLLBACK');
       reply.code(409);
       return { ok: false, error: 'Second-chance deadline has passed', code: 'SECOND_CHANCE_EXPIRED' };
@@ -1833,7 +1852,15 @@ app.post('/auctions/:auctionId/second-chance/accept', async (request, reply) => 
     }
 
     // Transition to awaiting_payment with the new winner at THEIR bid.
-    const newDeadline = new Date(Date.now() + 24 * 3600_000).toISOString();
+    // The new window is measured from the database's now — the same instant the
+    // elapsed check above was answered at, because a transaction's NOW() does
+    // not move (PostgreSQL §9.9.5) — and the same one pass 2 of the sweep will
+    // expire it against. SECOND_CHANCE_DEADLINE_HOURS is the window the offer
+    // was made under; accepting it grants the winner that same window.
+    const secondChanceClockNow = await readDatabaseNow(client);
+    const newDeadline = new Date(
+      secondChanceClockNow.getTime() + SECOND_CHANCE_DEADLINE_HOURS * 3600_000,
+    ).toISOString();
     await client.query(
       `UPDATE auctions
        SET status = 'awaiting_payment',
@@ -2068,7 +2095,17 @@ app.post('/auctions/:auctionId/accept-highest-bid', async (request, reply) => {
       return { ok: false, error: 'No bids to accept', code: 'NO_BIDS' };
     }
 
-    const paymentDeadline = new Date(Date.now() + 72 * 3600_000).toISOString();
+    // The window this route opens is measured by the database that will close
+    // it: the sweep expires `payment_deadline_at` with `<= NOW()`, and the same
+    // instant is published to the winner's devices in the realtime payload and
+    // read back by the app anchored on `serverNow`. PAYMENT_DEADLINE_HOURS is
+    // the initial-winner window the sweep grants at settlement; accepting a bid
+    // below reserve puts a winner in the same position, so it grants the same
+    // window from the same clock.
+    const acceptClockNow = await readDatabaseNow(client);
+    const paymentDeadline = new Date(
+      acceptClockNow.getTime() + PAYMENT_DEADLINE_HOURS * 3600_000,
+    ).toISOString();
     await client.query(
       `UPDATE auctions
        SET status = 'awaiting_payment', winner_bidder_id = $2, winner_bid_id = $3,

@@ -1,11 +1,11 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
   StatusBar,
   Text,
   Platform,
-  ScrollView,
+  BackHandler,
   Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,30 +31,41 @@ import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
 import { createAuction } from '../services/marketApi';
+import { parseApiError } from '../lib/apiClient';
 import { createStableId } from '../utils/createStableId';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { EmptyState } from '../components/EmptyState';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { queryKeys } from '../platform/server/queryKeys';
 import { AuctionBidLadderPreview, suggestedBidIncrement } from '../components/auction/AuctionBidLadderPreview';
+import { AuctionListingPickerSheet } from '../components/auction/create/AuctionListingPickerSheet';
+import {
+  buildAuctionPayloadAmounts,
+  validateAuctionDraft,
+  auctionDraftFingerprint,
+  type AuctionDraftField,
+  type AuctionDraftErrorKey,
+} from '../components/auction/create/auctionDraft';
 import { haptics } from '../utils/haptics';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type RouteT = RouteProp<RootStackParamList, 'CreateAuction'>;
 
+// The literal label stays the English source and is passed to t() as
+// defaultValue; labelKey is what the other twelve catalogues translate.
 const DURATION_OPTIONS = [
-  { label: '3h Blitz', hours: 3, subtitle: 'High intensity' },
-  { label: '6h Prime', hours: 6, subtitle: 'Standard window' },
-  { label: '12h Evening', hours: 12, subtitle: 'Cross-timezone' },
-  { label: '24h Full Day', hours: 24, subtitle: 'Maximum reach' },
-  { label: '3d Archive', hours: 72, subtitle: 'Collector piece' },
+  { label: '3h Blitz', labelKey: 'auction.create.duration.h3', hours: 3, subtitle: 'High intensity', subtitleKey: 'auction.create.durationSub.h3' },
+  { label: '6h Prime', labelKey: 'auction.create.duration.h6', hours: 6, subtitle: 'Standard window', subtitleKey: 'auction.create.durationSub.h6' },
+  { label: '12h Evening', labelKey: 'auction.create.duration.h12', hours: 12, subtitle: 'Cross-timezone', subtitleKey: 'auction.create.durationSub.h12' },
+  { label: '24h Full Day', labelKey: 'auction.create.duration.h24', hours: 24, subtitle: 'Maximum reach', subtitleKey: 'auction.create.durationSub.h24' },
+  { label: '3d Archive', labelKey: 'auction.create.duration.h72', hours: 72, subtitle: 'Collector piece', subtitleKey: 'auction.create.durationSub.h72' },
 ];
 
 const START_WINDOWS = [
-  { label: 'Live Drop Now', minutes: 0, icon: 'flash' as const, badge: 'Instant' },
-  { label: 'In 30 Minutes', minutes: 30, icon: 'time-outline' as const, badge: 'Teaser' },
-  { label: 'In 1 Hour', minutes: 60, icon: 'time-outline' as const, badge: 'Primetime' },
-  { label: 'In 3 Hours', minutes: 180, icon: 'flame-outline' as const, badge: 'Peak Traffic' },
+  { label: 'Live Drop Now', labelKey: 'auction.create.window.m0', minutes: 0, icon: 'flash' as const, badge: 'Instant', badgeKey: 'auction.create.windowBadge.m0' },
+  { label: 'In 30 Minutes', labelKey: 'auction.create.window.m30', minutes: 30, icon: 'time-outline' as const, badge: 'Teaser', badgeKey: 'auction.create.windowBadge.m30' },
+  { label: 'In 1 Hour', labelKey: 'auction.create.window.m60', minutes: 60, icon: 'time-outline' as const, badge: 'Primetime', badgeKey: 'auction.create.windowBadge.m60' },
+  { label: 'In 3 Hours', labelKey: 'auction.create.window.m180', minutes: 180, icon: 'flame-outline' as const, badge: 'Peak Traffic', badgeKey: 'auction.create.windowBadge.m180' },
 ];
 
 export default function CreateAuctionScreen() {
@@ -93,6 +104,18 @@ export default function CreateAuctionScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stage, setStage] = useState<0 | 1>(0); // 0: Drop & Schedule, 1: Economics & Ladder
   const [showItemPicker, setShowItemPicker] = useState(false);
+  // Depop-style per-field validity: submit stays disabled while a field is
+  // wrong and each wrong field carries its own error under it, not a toast
+  // fired once at submit time.
+  const [fieldTouched, setFieldTouched] = useState<Partial<Record<AuctionDraftField, boolean>>>({});
+  const [launchAttempted, setLaunchAttempted] = useState(false);
+  // One idempotency key per draft fingerprint: a retried launch after a
+  // failed request must reuse the same key, and a materially changed draft
+  // must get a fresh one — regenerating on every attempt defeats the
+  // server's deduplication, never rotating it would dedupe two different
+  // auctions.
+  const idempotencyKeyRef = useRef(createStableId());
+  const fingerprintRef = useRef('');
 
   const [resultData, setResultData] = useState<{
     auctionId: string;
@@ -179,59 +202,35 @@ export default function CreateAuctionScreen() {
       return;
     }
 
-    const startingBidDisplay = Number(startingBidInput);
-    const startingBid = fromDisplayToGbp(startingBidDisplay);
-    if (!Number.isFinite(startingBid) || startingBid <= 0) {
-      show(t('auction.create.invalidStartingBid'), 'error');
+    // The draft was already validated live; mark every field so whatever is
+    // still wrong surfaces inline rather than as a one-shot toast.
+    setLaunchAttempted(true);
+    const amounts = buildAuctionPayloadAmounts(draftFields, {
+      toGbp: fromDisplayToGbp,
+      maxIncrementDisplay: fromGbpToDisplay(1000),
+      suggestedIncrementDisplay: suggestedBidIncrement(startingBidNum),
+    });
+    if (!amounts) {
+      show(draftErrorText(draftCheck.firstError?.key ?? 'invalidStartingBid'), 'error');
       return;
-    }
-
-    let reservePriceGbp: number | undefined;
-    if (reservePriceInput.trim()) {
-      reservePriceGbp = fromDisplayToGbp(Number(reservePriceInput));
-      if (!Number.isFinite(reservePriceGbp) || reservePriceGbp <= 0) {
-        show(t('auction.create.invalidReserve'), 'error');
-        return;
-      }
-      if (reservePriceGbp < startingBid) {
-        show(t('auction.create.reserveBelowBid'), 'error');
-        return;
-      }
-    }
-
-    let buyNowPriceGbp: number | undefined;
-    if (buyNowEnabled) {
-      buyNowPriceGbp = fromDisplayToGbp(Number(buyNowInput));
-      if (!Number.isFinite(buyNowPriceGbp) || buyNowPriceGbp <= startingBid) {
-        show(t('auction.create.buyNowBelowBid'), 'error');
-        return;
-      }
-      // eBay grammar: a reserve above the instant-buyout ceiling is a
-      // contradiction — Buy Now must satisfy every condition to sell.
-      if (reservePriceGbp && reservePriceGbp > buyNowPriceGbp) {
-        show(t('auction.create.reserveAboveBuyNow'), 'error');
-        return;
-      }
-    }
-
-    // The step the auction will enforce — seller override or the suggested
-    // default shown in the preview. Never send a figure the UI didn't show.
-    let minIncrementGbp: number | undefined;
-    if (minIncrementInput.trim()) {
-      const parsed = fromDisplayToGbp(Number(minIncrementInput));
-      if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 1000) {
-        show('Enter a valid bid step', 'error');
-        return;
-      }
-      minIncrementGbp = Math.round(parsed * 100) / 100;
-    } else {
-      minIncrementGbp = Math.round(fromDisplayToGbp(suggestedBidIncrement(startingBidDisplay)) * 100) / 100;
     }
 
     const now = Date.now();
     const startsAtMs = now + startInMinutes * 60 * 1000;
     const endsAtMs = startsAtMs + durationHours * 60 * 60 * 1000;
-    const idempotencyKey = createStableId();
+    // Same draft retries with the same key; an edited draft rotates to a
+    // fresh key so the server can dedupe retries but never swallow a new
+    // auction.
+    const fingerprint = auctionDraftFingerprint(draftFields, {
+      listingId: selectedListing.id,
+      startInMinutes,
+      durationHours,
+    });
+    if (fingerprintRef.current !== fingerprint) {
+      fingerprintRef.current = fingerprint;
+      idempotencyKeyRef.current = createStableId();
+    }
+    const idempotencyKey = idempotencyKeyRef.current;
 
     haptics.press();
     setIsSubmitting(true);
@@ -240,19 +239,21 @@ export default function CreateAuctionScreen() {
         listingId: selectedListing.id,
         startsAt: new Date(startsAtMs).toISOString(),
         endsAt: new Date(endsAtMs).toISOString(),
-        startingBidGbp: startingBid,
+        startingBidGbp: amounts.startingBidGbp,
         idempotencyKey,
-        ...(minIncrementGbp ? { minIncrementGbp } : {}),
-        ...(reservePriceGbp ? { reservePriceGbp } : {}),
-        ...(buyNowPriceGbp ? { buyNowPriceGbp } : {}),
+        ...(amounts.minIncrementGbp ? { minIncrementGbp: amounts.minIncrementGbp } : {}),
+        ...(amounts.reservePriceGbp ? { reservePriceGbp: amounts.reservePriceGbp } : {}),
+        ...(amounts.buyNowPriceGbp ? { buyNowPriceGbp: amounts.buyNowPriceGbp } : {}),
       });
 
       const startLabel =
         startInMinutes === 0
-          ? 'Live immediately'
-          : scheduledStartLabel ?? `Starts in ${startInMinutes}m`;
-      const durationLabel =
-        DURATION_OPTIONS.find((d) => d.hours === durationHours)?.label ?? `${durationHours}h`;
+          ? t('auction.create.liveImmediately')
+          : scheduledStartLabel ?? t('auction.create.startsInMinutes', { minutes: startInMinutes });
+      const durationOpt = DURATION_OPTIONS.find((d) => d.hours === durationHours);
+      const durationLabel = durationOpt
+        ? t(durationOpt.labelKey, { defaultValue: durationOpt.label })
+        : t('auction.create.durationFallback', { hours: durationHours });
 
       setResultData({
         auctionId: result.id,
@@ -261,17 +262,17 @@ export default function CreateAuctionScreen() {
         scheduled: startInMinutes > 0,
         startLabel,
         durationLabel,
-        startingBid: `${currencyCode} ${Number(startingBidInput).toFixed(2)}`,
-        reservePrice: reservePriceInput ? `${currencyCode} ${Number(reservePriceInput).toFixed(2)}` : null,
-        buyNow: buyNowEnabled && buyNowInput ? `${currencyCode} ${Number(buyNowInput).toFixed(2)}` : null,
+        startingBid: formatFromFiat(amounts.startingBidGbp, 'GBP'),
+        reservePrice: amounts.reservePriceGbp ? formatFromFiat(amounts.reservePriceGbp, 'GBP') : null,
+        buyNow: amounts.buyNowPriceGbp ? formatFromFiat(amounts.buyNowPriceGbp, 'GBP') : null,
       });
 
       show(startInMinutes > 0 ? t('auction.create.scheduled') : t('auction.create.live'), 'success');
       void refreshListings();
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(selectedListing.id) });
       void queryClient.invalidateQueries({ queryKey: ['auctions', 'home'] });
-    } catch {
-      show(t('auction.create.launchFailed'), 'error');
+    } catch (err) {
+      show(parseApiError(err, t('auction.create.launchFailed')).message, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -303,6 +304,67 @@ export default function CreateAuctionScreen() {
     });
   }, [startInMinutes, t]);
 
+  // Live draft validity — same rules the launch path enforces, evaluated on
+  // every keystroke so fields can flag themselves and the dock can gate.
+  const draftFields = useMemo(
+    () => ({
+      startingBidInput,
+      reservePriceInput,
+      buyNowEnabled,
+      buyNowInput,
+      minIncrementInput,
+    }),
+    [startingBidInput, reservePriceInput, buyNowEnabled, buyNowInput, minIncrementInput],
+  );
+  const draftCheck = useMemo(
+    () =>
+      validateAuctionDraft(draftFields, {
+        maxIncrementDisplay: fromGbpToDisplay(1000),
+        suggestedIncrementDisplay: suggestedBidIncrement(startingBidNum),
+      }),
+    [draftFields, fromGbpToDisplay, startingBidNum],
+  );
+  // Error keys resolve to literal t() calls — the copy tests require the
+  // keys this screen asks for to be statically visible in source.
+  const draftErrorText = useCallback((key: AuctionDraftErrorKey) => {
+    switch (key) {
+      case 'invalidStartingBid': return t('auction.create.invalidStartingBid');
+      case 'invalidReserve': return t('auction.create.invalidReserve');
+      case 'reserveBelowBid': return t('auction.create.reserveBelowBid');
+      case 'buyNowBelowBid': return t('auction.create.buyNowBelowBid');
+      case 'invalidBuyNow': return t('auction.create.invalidBuyNow');
+      case 'reserveAboveBuyNow': return t('auction.create.reserveAboveBuyNow');
+      case 'invalidIncrement': return t('auction.create.invalidIncrement');
+      case 'incrementTooLarge': return t('auction.create.incrementTooLarge');
+    }
+  }, [t]);
+
+  const fieldError = useCallback(
+    (field: AuctionDraftField) => {
+      const key = draftCheck.errors[field];
+      return key && (fieldTouched[field] || launchAttempted)
+        ? draftErrorText(key)
+        : null;
+    },
+    [draftCheck, fieldTouched, launchAttempted, draftErrorText],
+  );
+  const touchField = useCallback((field: AuctionDraftField) => {
+    setFieldTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+  }, []);
+
+  // Hardware back on stage 1 returns to timing instead of abandoning the form.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stage === 1) {
+        setStage(0);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [stage]);
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
@@ -323,8 +385,8 @@ export default function CreateAuctionScreen() {
           <AppIcon name="arrow-back" size={IconSize.md} color="textPrimary" />
         </Pressable>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>LAUNCH AUCTION DROP</Text>
-          <Text style={styles.headerSubtitle}>Archival Live Studio</Text>
+          <Text style={styles.headerTitle}>{t('auction.create.headerTitle')}</Text>
+          <Text style={styles.headerSubtitle}>{t('auction.create.headerSubtitle')}</Text>
         </View>
         <View style={styles.headerRightPlaceholder} />
       </View>
@@ -341,7 +403,7 @@ export default function CreateAuctionScreen() {
           }}
         >
           <Text style={[styles.phaseNum, stage === 0 && styles.phaseNumActive]}>01</Text>
-          <Text style={[styles.phaseLabel, stage === 0 && styles.phaseLabelActive]}>DROP & TIMING</Text>
+          <Text style={[styles.phaseLabel, stage === 0 && styles.phaseLabelActive]}>{t('auction.create.phaseTiming')}</Text>
         </Pressable>
         <View style={styles.phaseDivider} />
         <Pressable
@@ -358,7 +420,7 @@ export default function CreateAuctionScreen() {
           }}
         >
           <Text style={[styles.phaseNum, stage === 1 && styles.phaseNumActive]}>02</Text>
-          <Text style={[styles.phaseLabel, stage === 1 && styles.phaseLabelActive]}>ECONOMICS & LADDER</Text>
+          <Text style={[styles.phaseLabel, stage === 1 && styles.phaseLabelActive]}>{t('auction.create.phaseEconomics')}</Text>
         </Pressable>
       </View>
 
@@ -388,8 +450,8 @@ export default function CreateAuctionScreen() {
               <View style={styles.stageContent}>
                 {/* Active Piece Hero Showcase */}
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionEyebrow}>ARCHIVAL SELECTION</Text>
-                  <Text style={styles.sectionHeading}>Piece Scheduled for Drop</Text>
+                  <Text style={styles.sectionEyebrow}>{t('auction.create.selectionEyebrow')}</Text>
+                  <Text style={styles.sectionHeading}>{t('auction.create.selectionHeading')}</Text>
                 </View>
 
                 <View style={styles.pieceHeroCard}>
@@ -399,17 +461,14 @@ export default function CreateAuctionScreen() {
                       style={styles.pieceHeroImage}
                       contentFit="cover"
                     />
-                    <View style={styles.pieceConditionBadge}>
-                      <Text style={styles.pieceConditionText}>VAULT VERIFIED</Text>
-                    </View>
                   </View>
 
                   <View style={styles.pieceHeroMeta}>
                     <Text style={styles.pieceTitle} numberOfLines={2}>
-                      {selectedListing?.title ?? 'No piece selected'}
+                      {selectedListing?.title ?? t('auction.create.noPieceSelected')}
                     </Text>
                     <View style={styles.piecePriceRow}>
-                      <Text style={styles.piecePriceLabel}>Catalog Valuation</Text>
+                      <Text style={styles.piecePriceLabel}>{t('auction.create.catalogValuation')}</Text>
                       <Text style={styles.piecePriceValue}>
                         {selectedListing ? formatFromFiat(selectedListing.price, 'GBP') : '—'}
                       </Text>
@@ -425,59 +484,17 @@ export default function CreateAuctionScreen() {
                       >
                         <AppIcon name="swap-horizontal" size={IconSize.xs} color="brand" />
                         <Text style={styles.switchPieceText}>
-                          {showItemPicker ? 'Hide Other Pieces' : `Switch Piece (${sellerListings.length} available)`}
+                          {t('auction.create.switchPiece', { count: sellerListings.length })}
                         </Text>
                       </AnimatedPressable>
                     )}
                   </View>
                 </View>
 
-                {/* Optional Piece Selector Carousel */}
-                {showItemPicker && sellerListings.length > 1 && (
-                  <View style={styles.itemPickerContainer}>
-                    <Text style={styles.pickerSectionLabel}>CHOOSE ALTERNATIVE PIECE</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickerScroll}>
-                      {sellerListings.map((item) => {
-                        const isSelected = item.id === selectedListingId;
-                        return (
-                          <AnimatedPressable
-                            key={item.id}
-                            style={[styles.pickerItem, isSelected && styles.pickerItemSelected]}
-                            onPress={() => {
-                              haptics.selection();
-                              setSelectedListingId(item.id);
-                              setShowItemPicker(false);
-                            }}
-                          >
-                            <CachedImage
-                              uri={getListingCoverUri(item.images, '')}
-                              style={styles.pickerItemImage}
-                              contentFit="cover"
-                            />
-                            <View style={styles.pickerItemMeta}>
-                              <Text style={styles.pickerItemTitle} numberOfLines={1}>
-                                {item.title}
-                              </Text>
-                              <Text style={styles.pickerItemPrice}>
-                                {formatFromFiat(item.price, 'GBP')}
-                              </Text>
-                            </View>
-                            {isSelected && (
-                              <View style={styles.pickerItemCheck}>
-                                <AppIcon name="checkmark" size={IconSize.micro} color="textInverse" />
-                              </View>
-                            )}
-                          </AnimatedPressable>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                )}
-
                 {/* Drop Timing & Primetime Window */}
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionEyebrow}>DROP SCHEDULE</Text>
-                  <Text style={styles.sectionHeading}>Launch Timing Window</Text>
+                  <Text style={styles.sectionEyebrow}>{t('auction.create.scheduleEyebrow')}</Text>
+                  <Text style={styles.sectionHeading}>{t('auction.create.scheduleHeading')}</Text>
                 </View>
 
                 <View style={styles.windowGrid}>
@@ -501,11 +518,11 @@ export default function CreateAuctionScreen() {
                             />
                           </View>
                           <Text style={[styles.windowBadge, isSelected && styles.windowBadgeSelected]}>
-                            {win.badge}
+                            {t(win.badgeKey, { defaultValue: win.badge })}
                           </Text>
                         </View>
                         <Text style={[styles.windowLabel, isSelected && styles.windowLabelSelected]}>
-                          {win.label}
+                          {t(win.labelKey, { defaultValue: win.label })}
                         </Text>
                       </AnimatedPressable>
                     );
@@ -525,8 +542,8 @@ export default function CreateAuctionScreen() {
 
                 {/* Auction Duration Segmented Selector */}
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionEyebrow}>TIME LIMIT</Text>
-                  <Text style={styles.sectionHeading}>Drop Duration</Text>
+                  <Text style={styles.sectionEyebrow}>{t('auction.create.durationEyebrow')}</Text>
+                  <Text style={styles.sectionHeading}>{t('auction.create.durationHeading')}</Text>
                 </View>
 
                 <View style={styles.durationRow}>
@@ -542,10 +559,10 @@ export default function CreateAuctionScreen() {
                         }}
                       >
                         <Text style={[styles.durationChipLabel, isSelected && styles.durationChipLabelSelected]}>
-                          {opt.label}
+                          {t(opt.labelKey, { defaultValue: opt.label })}
                         </Text>
                         <Text style={[styles.durationChipSub, isSelected && styles.durationChipSubSelected]}>
-                          {opt.subtitle}
+                          {t(opt.subtitleKey, { defaultValue: opt.subtitle })}
                         </Text>
                       </AnimatedPressable>
                     );
@@ -571,7 +588,7 @@ export default function CreateAuctionScreen() {
                       {selectedListing?.title}
                     </Text>
                     <Text style={styles.recapSchedule}>
-                      {startInMinutes === 0 ? 'Live now' : scheduledStartLabel} · {durationHours}h
+                      {startInMinutes === 0 ? t('auction.create.liveNow') : scheduledStartLabel} · {durationHours}h
                     </Text>
                   </View>
                   <Pressable
@@ -582,59 +599,65 @@ export default function CreateAuctionScreen() {
                     }}
                   
                     accessibilityRole="button">
-                    <Text style={styles.recapEditText}>Edit Timing</Text>
+                    <Text style={styles.recapEditText}>{t('auction.create.editTiming')}</Text>
                   </Pressable>
                 </View>
 
                 {/* 1. Starting Bid */}
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionEyebrow}>STARTING FLOOR</Text>
-                  <Text style={styles.sectionHeading}>Opening Hammer Bid</Text>
+                  <Text style={styles.sectionEyebrow}>{t('auction.create.floorEyebrow')}</Text>
+                  <Text style={styles.sectionHeading}>{t('auction.create.floorHeading')}</Text>
                 </View>
 
                 <View style={styles.inputCard}>
                   <AppInput
                     value={startingBidInput}
                     onChangeText={setStartingBidInput}
+                    onBlur={() => touchField('startingBid')}
                     keyboardType="decimal-pad"
                     placeholder="0.00"
                     prefix={currencyCode}
-                    accessibilityLabel="Starting bid"
+                    accessibilityLabel={t('auction.create.startingBidA11y')}
                     containerStyle={styles.numericInput}
                   />
+                  {fieldError('startingBid') ? (
+                    <Text style={styles.fieldError} accessibilityLiveRegion="polite">
+                      {fieldError('startingBid')}
+                    </Text>
+                  ) : null}
 
                   {startingBidNum > 0 && (
                     <View style={styles.izeConversionPill}>
                       <AppIcon name="cube-outline" size={13} color="brand" />
                       <Text style={styles.izeConversionText}>
-                        Equivalent to {formatIzeAmount(toIze(startingBidNum, currencyCode, fxRates))}
+                        {t('auction.create.equivalentTo', { amount: formatIzeAmount(toIze(startingBidNum, currencyCode, fxRates)) })}
                       </Text>
                     </View>
                   )}
 
                   {/* Preset Ratio Chips */}
                   <View style={styles.presetChipsRow}>
-                    <Text style={styles.presetLabel}>Quick Presets:</Text>
+                    <Text style={styles.presetLabel}>{t('auction.create.quickPresets')}</Text>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyStartingBidRatio(0.5)}
                     
                       accessibilityRole="button">
-                      <Text style={styles.presetChipText}>50% Floor</Text>
+                      <Text style={styles.presetChipText}>{t('auction.create.presetFloor50')}</Text>
                     </Pressable>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyStartingBidRatio(0.7)}
                     
                       accessibilityRole="button">
-                      <Text style={styles.presetChipText}>70% Value</Text>
+                      <Text style={styles.presetChipText}>{t('auction.create.presetValue70')}</Text>
                     </Pressable>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyStartingBidRatio(0.9)}
                     
                       accessibilityRole="button">
-                      <Text style={styles.presetChipText}>90% Near Retail</Text>
+                      <Text style={styles.presetChipText}>{t('auction.create.presetRetail90')}</Text>
                     </Pressable>
                   </View>
 
@@ -642,35 +665,41 @@ export default function CreateAuctionScreen() {
                       previews the exact step that will be enforced. */}
                   <View style={styles.bidStepRow}>
                     <View style={styles.bidStepMeta}>
-                      <Text style={styles.bidStepLabel}>Minimum bid step</Text>
+                      <Text style={styles.bidStepLabel}>{t('auction.create.minBidStep')}</Text>
                       <Text style={styles.bidStepHint}>
-                        Each new bid must beat the last by at least this amount.
+                        {t('auction.create.minBidStepHint')}
                       </Text>
                     </View>
                     <AppInput
                       value={minIncrementInput}
                       onChangeText={setMinIncrementInput}
+                      onBlur={() => touchField('increment')}
                       keyboardType="decimal-pad"
                       placeholder={effectiveIncrement.toFixed(2)}
                       prefix={currencyCode}
-                      accessibilityLabel="Minimum bid step"
+                      accessibilityLabel={t('auction.create.minBidStepA11y')}
                       containerStyle={styles.bidStepInput}
                     />
                   </View>
+                  {fieldError('increment') ? (
+                    <Text style={styles.fieldError} accessibilityLiveRegion="polite">
+                      {fieldError('increment')}
+                    </Text>
+                  ) : null}
                 </View>
 
                 {/* 2. Confidential Reserve Price */}
                 <View style={styles.sectionHeader}>
                   <View style={styles.headingWithBadge}>
-                    <Text style={styles.sectionEyebrow}>SAFEGUARD PROTECTION</Text>
+                    <Text style={styles.sectionEyebrow}>{t('auction.create.reserveEyebrow')}</Text>
                     <View style={styles.confidentialPill}>
                       <AppIcon name="lock-closed" size={IconSize.micro} color="brand" />
-                      <Text style={styles.confidentialPillText}>CONFIDENTIAL</Text>
+                      <Text style={styles.confidentialPillText}>{t('auction.create.confidentialPill')}</Text>
                     </View>
                   </View>
-                  <Text style={styles.sectionHeading}>Reserve Price (Optional)</Text>
+                  <Text style={styles.sectionHeading}>{t('auction.create.reserveHeading')}</Text>
                   <Text style={styles.sectionDesc}>
-                    Hidden from bidders. If bidding fails to reach your reserve, you are under no obligation to sell.
+                    {t('auction.create.reserveDesc')}
                   </Text>
                 </View>
 
@@ -678,38 +707,44 @@ export default function CreateAuctionScreen() {
                   <AppInput
                     value={reservePriceInput}
                     onChangeText={setReservePriceInput}
+                    onBlur={() => touchField('reserve')}
                     keyboardType="decimal-pad"
-                    placeholder="0.00 (Leave empty for no reserve)"
+                    placeholder={t('auction.create.reservePlaceholder')}
                     prefix={currencyCode}
-                    accessibilityLabel="Reserve price"
+                    accessibilityLabel={t('auction.create.reserveA11y')}
                     containerStyle={styles.numericInput}
                   />
+                  {fieldError('reserve') ? (
+                    <Text style={styles.fieldError} accessibilityLiveRegion="polite">
+                      {fieldError('reserve')}
+                    </Text>
+                  ) : null}
 
                   {reservePriceNum ? (
                     <View style={styles.izeConversionPill}>
                       <AppIcon name="shield-checkmark" size={13} color="brand" />
                       <Text style={styles.izeConversionText}>
-                        Protected at {formatIzeAmount(toIze(reservePriceNum, currencyCode, fxRates))}
+                        {t('auction.create.protectedAt', { amount: formatIzeAmount(toIze(reservePriceNum, currencyCode, fxRates)) })}
                       </Text>
                     </View>
                   ) : null}
 
                   {/* Reserve Quick Presets */}
                   <View style={styles.presetChipsRow}>
-                    <Text style={styles.presetLabel}>Set Reserve:</Text>
+                    <Text style={styles.presetLabel}>{t('auction.create.setReserve')}</Text>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyReservePreset('plus20')}
                     
                       accessibilityRole="button">
-                      <Text style={styles.presetChipText}>+20% Over Start</Text>
+                      <Text style={styles.presetChipText}>{t('auction.create.presetReserve20')}</Text>
                     </Pressable>
                     <Pressable
                       style={styles.presetChip}
                       onPress={() => applyReservePreset('retail')}
                     
                       accessibilityRole="button">
-                      <Text style={styles.presetChipText}>Catalog Price</Text>
+                      <Text style={styles.presetChipText}>{t('auction.create.presetReserveRetail')}</Text>
                     </Pressable>
                     {reservePriceInput ? (
                       <Pressable
@@ -717,7 +752,7 @@ export default function CreateAuctionScreen() {
                         onPress={() => applyReservePreset('none')}
                       
                         accessibilityRole="button">
-                        <Text style={styles.presetChipClearText}>Clear</Text>
+                        <Text style={styles.presetChipClearText}>{t('auction.create.clearReserve')}</Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -725,16 +760,16 @@ export default function CreateAuctionScreen() {
 
                 {/* 3. Instant Buyout (Buy Now) */}
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionEyebrow}>INSTANT UNLOCK</Text>
-                  <Text style={styles.sectionHeading}>Buy Now Option</Text>
+                  <Text style={styles.sectionEyebrow}>{t('auction.create.buyNowEyebrow')}</Text>
+                  <Text style={styles.sectionHeading}>{t('auction.create.buyNowHeading')}</Text>
                 </View>
 
                 <View style={styles.inputCard}>
                   <View style={styles.buyNowToggleHeader}>
                     <View style={styles.buyNowInfoCol}>
-                      <Text style={styles.buyNowTitle}>Enable Instant Checkout</Text>
+                      <Text style={styles.buyNowTitle}>{t('auction.create.buyNowTitle')}</Text>
                       <Text style={styles.buyNowDesc}>
-                        Allows a decisive buyer to terminate the auction and purchase instantly.
+                        {t('auction.create.buyNowDesc')}
                       </Text>
                     </View>
                     <Pressable
@@ -755,17 +790,23 @@ export default function CreateAuctionScreen() {
                       <AppInput
                         value={buyNowInput}
                         onChangeText={setBuyNowInput}
+                        onBlur={() => touchField('buyNow')}
                         keyboardType="decimal-pad"
                         placeholder="0.00"
                         prefix={currencyCode}
-                        accessibilityLabel="Buy now price"
+                        accessibilityLabel={t('auction.create.buyNowA11y')}
                         containerStyle={styles.numericInput}
                       />
+                      {fieldError('buyNow') ? (
+                        <Text style={styles.fieldError} accessibilityLiveRegion="polite">
+                          {fieldError('buyNow')}
+                        </Text>
+                      ) : null}
                       {buyNowPriceNum ? (
                         <View style={styles.izeConversionPill}>
                           <AppIcon name="flash" size={13} color="warningText" />
                           <Text style={styles.izeConversionText}>
-                            Instant buyout at {formatIzeAmount(toIze(buyNowPriceNum, currencyCode, fxRates))}
+                            {t('auction.create.instantBuyoutAt', { amount: formatIzeAmount(toIze(buyNowPriceNum, currencyCode, fxRates)) })}
                           </Text>
                         </View>
                       ) : null}
@@ -783,23 +824,26 @@ export default function CreateAuctionScreen() {
                   currencyCode={currencyCode}
                 />
 
-                {/* 5. Protocol & Settlement Guarantee */}
+                {/* 5. Settlement terms — values mirror the server defaults
+                     (workerHelpers.AUCTION_PLATFORM_FEE_RATE, config.ts
+                     auctionAntiSniping*); the create payload sets none of
+                     these, so what renders here is what the server applies. */}
                 <View style={styles.settlementCard}>
-                  <Text style={styles.settlementHeading}>AUCTION PROTOCOL GUARANTEE</Text>
+                  <Text style={styles.settlementHeading}>{t('auction.create.settlementHeading')}</Text>
                   <View style={styles.settlementRow}>
                     <AppIcon name="cube-outline" size={IconSize.xs} color="textSecondary" />
-                    <Text style={styles.settlementLabel}>Protocol Fee</Text>
-                    <Text style={styles.settlementValue}>1.5% on successful hammer</Text>
+                    <Text style={styles.settlementLabel}>{t('auction.create.protocolFeeLabel')}</Text>
+                    <Text style={styles.settlementValue}>{t('auction.create.protocolFeeValue')}</Text>
                   </View>
                   <View style={styles.settlementRow}>
                     <AppIcon name="lock-closed-outline" size={IconSize.xs} color="textSecondary" />
-                    <Text style={styles.settlementLabel}>Escrow Release</Text>
-                    <Text style={styles.settlementValue}>Instant to 1ZE or Bank balance</Text>
+                    <Text style={styles.settlementLabel}>{t('auction.create.escrowLabel')}</Text>
+                    <Text style={styles.settlementValue}>{t('auction.create.escrowValue')}</Text>
                   </View>
                   <View style={styles.settlementRow}>
                     <AppIcon name="shield-outline" size={IconSize.xs} color="textSecondary" />
-                    <Text style={styles.settlementLabel}>Anti-Sniping Protection</Text>
-                    <Text style={styles.settlementValue}>+2 min extension on last-minute bids</Text>
+                    <Text style={styles.settlementLabel}>{t('auction.create.antiSnipingLabel')}</Text>
+                    <Text style={styles.settlementValue}>{t('auction.create.antiSnipingValue')}</Text>
                   </View>
                 </View>
               </View>
@@ -813,7 +857,7 @@ export default function CreateAuctionScreen() {
         <View style={styles.bottomDock}>
           {stage === 0 ? (
             <AppButton
-              title="Configure Drop Economics →"
+              title={t('auction.create.continueCta')}
               onPress={() => {
                 if (!selectedListing) {
                   show(t('auction.create.selectListingError'), 'error');
@@ -826,41 +870,64 @@ export default function CreateAuctionScreen() {
               size="lg"
               style={styles.dockFullBtn}
               hapticFeedback="medium"
-              accessibilityLabel="Continue to economics"
+              accessibilityLabel={t('auction.create.continueA11y')}
             />
           ) : (
-            <View style={styles.dockActionRow}>
-              <Pressable
-                style={styles.dockBackBtn}
-                onPress={() => {
-                  haptics.tap();
-                  setStage(0);
-                }}
-              
-                accessibilityRole="button">
-                <AppIcon name="arrow-back" size={18} color="textPrimary" />
-                <Text style={styles.dockBackText}>Timing</Text>
-              </Pressable>
+            <View style={styles.dockActionCol}>
+              {/* First blocking field named above the CTA — a disabled button
+                  alone never explains itself (Depop offer-drawer pattern). */}
+              {!isSubmitting && launchAttempted && draftCheck.firstError ? (
+                <Text style={styles.dockBlockReason} accessibilityLiveRegion="polite">
+                  {draftErrorText(draftCheck.firstError.key)}
+                </Text>
+              ) : null}
+              <View style={styles.dockActionRow}>
+                <Pressable
+                  style={styles.dockBackBtn}
+                  onPress={() => {
+                    haptics.tap();
+                    setStage(0);
+                  }}
+                
+                  accessibilityRole="button">
+                  <AppIcon name="arrow-back" size={18} color="textPrimary" />
+                  <Text style={styles.dockBackText}>{t('auction.create.backToTiming')}</Text>
+                </Pressable>
 
-              <AppButton
-                title={
-                  isSubmitting
-                    ? (startInMinutes > 0 ? t('auction.create.schedulingCta') : t('auction.create.launchingCta'))
-                    : (startInMinutes > 0 ? t('auction.create.scheduleCta') : t('auction.create.launchCta'))
-                }
-                onPress={launchAuction}
-                variant="primary"
-                size="lg"
-                style={styles.dockSubmitBtn}
-                disabled={isSubmitting}
-                loading={isSubmitting}
-                hapticFeedback="heavy"
-                accessibilityLabel="Launch auction drop"
-              />
+                <AppButton
+                  title={
+                    isSubmitting
+                      ? (startInMinutes > 0 ? t('auction.create.schedulingCta') : t('auction.create.launchingCta'))
+                      : (startInMinutes > 0 ? t('auction.create.scheduleCta') : t('auction.create.launchCta'))
+                  }
+                  onPress={launchAuction}
+                  variant="primary"
+                  size="lg"
+                  style={styles.dockSubmitBtn}
+                  disabled={isSubmitting}
+                  loading={isSubmitting}
+                  hapticFeedback="heavy"
+                  accessibilityLabel={t('auction.create.launchA11y')}
+                />
+              </View>
             </View>
           )}
         </View>
       )}
+
+      {/* Searchable piece picker — replaces the horizontal carousel, which
+          did not scale past a handful of listings and gave no way to find
+          one. */}
+      <AuctionListingPickerSheet
+        visible={showItemPicker && sellerListings.length > 1}
+        listings={sellerListings}
+        selectedId={selectedListingId}
+        onSelect={(id) => {
+          setSelectedListingId(id);
+          setShowItemPicker(false);
+        }}
+        onDismiss={() => setShowItemPicker(false)}
+      />
 
       {/* ══════════════════════════════════════════════
           RESULT MODAL / CELEBRATION MOMENT
@@ -893,18 +960,18 @@ export default function CreateAuctionScreen() {
 
             <View style={styles.resultSummaryTable}>
               <View style={styles.resultSummaryRow}>
-                <Text style={styles.resultSummaryLabel}>OPENING BID</Text>
+                <Text style={styles.resultSummaryLabel}>{t('auction.create.resultOpeningBid')}</Text>
                 <Text style={styles.resultSummaryValue}>{resultData.startingBid}</Text>
               </View>
               {resultData.reservePrice ? (
                 <View style={styles.resultSummaryRow}>
-                  <Text style={styles.resultSummaryLabel}>RESERVE (CONFIDENTIAL)</Text>
+                  <Text style={styles.resultSummaryLabel}>{t('auction.create.resultReserve')}</Text>
                   <Text style={styles.resultSummaryValue}>{resultData.reservePrice}</Text>
                 </View>
               ) : null}
               {resultData.buyNow ? (
                 <View style={styles.resultSummaryRow}>
-                  <Text style={styles.resultSummaryLabel}>BUY NOW CEILING</Text>
+                  <Text style={styles.resultSummaryLabel}>{t('auction.create.resultBuyNow')}</Text>
                   <Text style={styles.resultSummaryValue}>{resultData.buyNow}</Text>
                 </View>
               ) : null}
@@ -921,7 +988,7 @@ export default function CreateAuctionScreen() {
                 style={styles.resultPrimaryBtn}
               />
               <AppButton
-                title="Return to Seller Studio"
+                title={t('auction.create.returnToStudio')}
                 onPress={() => navigation.goBack()}
                 variant="secondary"
                 size="md"
@@ -1680,6 +1747,24 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     },
     resultSecondaryBtn: {
       width: '100%',
+    },
+    // Inline money-field errors — Depop pattern, the field itself flags
+    // rather than the submit surfacing a toast once.
+    fieldError: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: Typography.family.semibold,
+      color: colors.dangerText,
+      marginTop: Space.xs,
+    },
+    dockActionCol: {
+      flexDirection: 'column',
+      gap: Space.xs,
+    },
+    dockBlockReason: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: Typography.family.semibold,
+      color: colors.dangerText,
+      textAlign: 'center',
     },
   });
 }

@@ -6,10 +6,9 @@ import {
   Text,
   Pressable,
   useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import {
-  Radius,
-  IconGrammar } from '../../../theme/designTokens';
+  Radius } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -60,9 +59,9 @@ export const ShapePicker = React.memo(function ShapePicker({ onClose, onAddLayer
           </View>
         );
       case 'star':
-        return <Ionicons name="star" size={IconGrammar.hero} color={activeColor} aria-hidden={true} />;
+        return <AppIcon concept="star" variant="filled" size="xl" color={activeColor} decorative />;
       case 'heart':
-        return <Ionicons name="heart" size={IconGrammar.hero} color={activeColor} aria-hidden={true} />;
+        return <AppIcon concept="heart" variant="filled" size="xl" color={activeColor} decorative />;
       default:
         return null;
     }

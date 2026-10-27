@@ -595,6 +595,14 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     }
   }, [sessionId, endingStream, haptic, liveKit.disconnect, t]);
 
+  /** Adopt a row the server confirmed for this host but deliberately did not
+   *  broadcast — a held message is stored and reads back for its author only,
+   *  so it arrives through the send response instead of the room. */
+  const adoptHeldMessage = useCallback((message: LiveStreamChatMessage) => {
+    setMessages((prev) =>
+      prev.some((m) => m.id === message.id) ? prev : [...prev.slice(-80), message]);
+  }, []);
+
   return {
     phase,
     session,
@@ -608,6 +616,7 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     viewerCount,
     messages,
     pinnedMessage,
+    adoptHeldMessage,
     likeCount,
     liveSeconds,
     lotsSold,

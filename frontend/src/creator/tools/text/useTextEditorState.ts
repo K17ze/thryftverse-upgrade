@@ -12,12 +12,14 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { Animated, TextInput, type TextStyle } from 'react-native';
 import { Motion } from '../../../theme/motionTokens';
+import { normalizeTextColorRanges, rebaseTextColorRanges } from '../../../../modules/thryft-media-export/src/textColorRanges';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { authorTextTypography, resolveTextTypography, textStyleDefinition, TEXT_REFERENCE_WIDTH } from '../../../../modules/thryft-media-export/src/textTypography';
 import {
   DEFAULT_TEXT_STYLE,
   type TextStyleConfig } from './textStylePresets';
+import { getFontById } from './FontRegistry';
 import {
   useCreatorColorHistory,
   toHexString,
@@ -49,10 +51,17 @@ export function useTextEditorState({
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const inputRef = useRef<TextInput>(null);
+  const confirmed = useRef(false);
   const { recents, commitColor: addRecent } = useCreatorColorHistory();
 
   // ── State ──
-  const [text, setText] = useState(initialText);
+  const [text, setTextValue] = useState(initialText);
+  const textDraft = useRef({ text: initialText, colorRanges: normalizeTextColorRanges(initialText, initialStyle?.colorRanges) });
+  const setText = useCallback((value: string) => {
+    textDraft.current = { text: value,
+      colorRanges: rebaseTextColorRanges(textDraft.current.text, value, textDraft.current.colorRanges) };
+    setTextValue(value);
+  }, []);
   const [fontId, setFontId] = useState<string>(initialStyle?.textStyle ?? DEFAULT_TEXT_STYLE.textStyle);
 
   // Fill color (CreatorColor)
@@ -64,6 +73,18 @@ export function useTextEditorState({
   const [alignment, setAlignment] = useState<AlignmentKey>(
     initialStyle?.alignment ?? DEFAULT_TEXT_STYLE.alignment,
   );
+
+  // Emphasis — Snap's text action carries bold/italic/underline as orthogonal
+  // attributes. Underline renders everywhere; bold/italic only resolve into a
+  // real font file for faces that bundle the weight (Inter, Playfair).
+  const [bold, setBold] = useState(initialStyle?.bold ?? false);
+  const [italic, setItalic] = useState(initialStyle?.italic ?? false);
+  const [underline, setUnderline] = useState(initialStyle?.underline ?? false);
+
+  // Spacing — undefined means "the active preset's own tracking/leading",
+  // matching how resolveTextTypography falls back for unauthored fields.
+  const [letterSpacing, setLetterSpacing] = useState<number | undefined>(initialStyle?.letterSpacing);
+  const [lineHeight, setLineHeight] = useState<number | undefined>(initialStyle?.lineHeight);
 
   // Stroke
   const [strokeEnabled, setStrokeEnabled] = useState(Boolean(initialStyle?.stroke));
@@ -90,6 +111,12 @@ export function useTextEditorState({
 
   // Track which color section is expanded (only one at a time)
   const [expandedColor, setExpandedColor] = useState<ColorSection | null>(null);
+
+  // Only faces that bundle a heavier weight or an italic cut can draw the
+  // matching emphasis — the toggles are disabled otherwise so a flag that
+  // renders nothing can never be authored.
+  const boldAvailable = getFontById(fontId)?.weights.some((weight) => weight >= 700) ?? false;
+  const italicAvailable = getFontById(fontId)?.italicAvailable ?? false;
 
   // ── Tab underline animations ──────────────────────────────────────
   // Alignment tabs (3 fixed-width)
@@ -151,7 +178,9 @@ export function useTextEditorState({
   // ── Migrate legacy fields on open ──
   useEffect(() => {
     if (visible) {
-      setText(initialText);
+      confirmed.current = false;
+      textDraft.current = { text: initialText, colorRanges: normalizeTextColorRanges(initialText, initialStyle?.colorRanges) };
+      setTextValue(initialText);
       setFontId(initialStyle?.textStyle ?? DEFAULT_TEXT_STYLE.textStyle);
 
       // Migrate textColor → fill
@@ -164,6 +193,11 @@ export function useTextEditorState({
       }
 
       setAlignment(initialStyle?.alignment ?? DEFAULT_TEXT_STYLE.alignment);
+      setBold(initialStyle?.bold ?? false);
+      setItalic(initialStyle?.italic ?? false);
+      setUnderline(initialStyle?.underline ?? false);
+      setLetterSpacing(initialStyle?.letterSpacing);
+      setLineHeight(initialStyle?.lineHeight);
 
       // Migrate textEffect → stroke/shadow
       const effect = initialStyle?.textEffect;
@@ -224,7 +258,13 @@ export function useTextEditorState({
         setBgStyle('block');
       }
 
-      setAnimation('none');
+      // 'rise' and 'slide' share one payload value — resolve to the tab
+      // whose key names the payload exactly, else the first payload match,
+      // so a 'slide' payload highlights Slide rather than its alias.
+      setAnimation((
+        ANIMATIONS.find(option => option.key === initialStyle?.textAnimation)
+        ?? ANIMATIONS.find(option => ANIMATION_TO_PAYLOAD[option.key] === initialStyle?.textAnimation)
+      )?.key ?? 'none');
       setExpandedColor(null);
 
       // Auto-focus the input on open.
@@ -261,20 +301,29 @@ export function useTextEditorState({
 
   // ── Confirm ──
   const handleConfirm = useCallback(() => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
+    const value = textDraft.current.text;
+    if (confirmed.current || !value.trim()) return;
+    confirmed.current = true;
 
     const style: TextStyleConfig = {
       ...initialStyle,
-      text: trimmed,
+      text: value,
+      colorRanges: textDraft.current.colorRanges,
       textStyle: fontId,
       // Legacy fields (backward compat)
       textColor: toHexString(fillColor),
       backgroundColor: bgEnabled ? toHexString(bgColor) : undefined,
       alignment,
-      opacity: 1,
+      opacity: initialStyle?.opacity ?? 1,
       textEffect: strokeEnabled ? 'outline' : shadowEnabled ? 'shadow' : 'none',
       textAnimation: ANIMATION_TO_PAYLOAD[animation],
+      // Emphasis attributes stay orthogonal to the style id, but are only
+      // written when the active face can actually draw them.
+      bold: bold && boldAvailable ? true : undefined,
+      italic: italic && italicAvailable ? true : undefined,
+      underline: underline || undefined,
+      letterSpacing,
+      lineHeight,
       // New canonical fields
       fill: fillColor,
       stroke: strokeEnabled ? { color: strokeColor, width: strokeWidth } : undefined,
@@ -286,19 +335,33 @@ export function useTextEditorState({
         : undefined };
 
     haptic.light();
-    onConfirm(trimmed, authorTextTypography(style));
+    const authored = authorTextTypography(style);
+    if (fontId === initialStyle?.textStyle && initialStyle.fontFamilyId) {
+      authored.fontFamilyId = initialStyle.fontFamilyId;
+    }
+    onConfirm(value, authored);
   }, [
-    text, fontId, fillColor, alignment, strokeEnabled, strokeWidth, strokeColor,
+    text, fontId, fillColor, alignment, bold, italic, underline, letterSpacing, lineHeight,
+    boldAvailable, italicAvailable,
+    strokeEnabled, strokeWidth, strokeColor,
     shadowEnabled, shadowBlur, shadowOffsetX, shadowOffsetY, shadowColor,
     bgEnabled, bgColor, bgRadius, bgPaddingX, bgPaddingY, bgStyle, animation,
     haptic, onConfirm, initialStyle,
   ]);
 
   // ── Preview style ──
+  // The resolver only applies bold/italic and authored spacing to *authored*
+  // payloads (fontReferenceWidth set), so force the authored context at the
+  // reference width. For an unauthored initialStyle this resolves identical
+  // size/leading/tracking as before — only the font file gains emphasis.
   const previewFontStyle = useMemo(
     () => resolveTextTypography({ ...initialStyle, textStyle: fontId,
-      fontFamilyId: textStyleDefinition(fontId).fontId }, TEXT_REFERENCE_WIDTH),
-    [fontId, initialStyle],
+      fontFamilyId: fontId === initialStyle?.textStyle && initialStyle.fontFamilyId
+        ? initialStyle.fontFamilyId : textStyleDefinition(fontId).fontId,
+      fontReferenceWidth: initialStyle?.fontReferenceWidth ?? TEXT_REFERENCE_WIDTH,
+      fontSize: initialStyle?.fontReferenceWidth !== undefined ? initialStyle?.fontSize : undefined,
+      bold, italic, letterSpacing, lineHeight }, TEXT_REFERENCE_WIDTH),
+    [fontId, initialStyle, bold, italic, letterSpacing, lineHeight],
   );
 
   const canConfirm = text.trim().length > 0;
@@ -309,7 +372,11 @@ export function useTextEditorState({
     fontFamily: previewFontStyle.fontId,
     lineHeight: previewFontStyle.fontSize * previewFontStyle.lineHeight,
     letterSpacing: previewFontStyle.letterSpacing,
+    includeFontPadding: false,
+    textTransform: previewFontStyle.uppercase ? 'uppercase' : 'none',
     textAlign: alignment,
+    opacity: initialStyle?.opacity ?? 1,
+    textDecorationLine: underline ? 'underline' : 'none',
     color: colorToRgba(fillColor) };
 
   // Shadow style for preview
@@ -336,7 +403,7 @@ export function useTextEditorState({
     ];
   }, [strokeEnabled, strokeWidth]);
 
-  const previewText = text.trim() || 'Your text preview';
+  const previewText = text.trim() ? text : 'Your text preview';
 
   return {
     inputRef,
@@ -350,6 +417,21 @@ export function useTextEditorState({
     setFillColor,
     alignment,
     setAlignment,
+    bold,
+    setBold,
+    italic,
+    setItalic,
+    underline,
+    setUnderline,
+    boldAvailable,
+    italicAvailable,
+    letterSpacing,
+    setLetterSpacing,
+    lineHeight,
+    setLineHeight,
+    // Concrete slider values — the authored number, else the preset's own.
+    letterSpacingValue: letterSpacing ?? textStyleDefinition(fontId).spacing,
+    lineHeightValue: lineHeight ?? textStyleDefinition(fontId).lineHeight,
     strokeEnabled,
     setStrokeEnabled,
     strokeWidth,
@@ -396,6 +478,7 @@ export function useTextEditorState({
     handleConfirm,
     canConfirm,
     previewTextBase,
+    previewColorRanges: text.trim() ? textDraft.current.colorRanges : undefined,
     previewShadow,
     strokeOffsets,
     previewText };

@@ -6,7 +6,6 @@ import {
   Pressable,
   ActivityIndicator,
   Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, { useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
@@ -115,8 +114,8 @@ export function ProfileHero({
   displayCover,
   viewer,
   stats,
-  activeCount,
-  soldCount,
+  activeCount: _activeCount,
+  soldCount: _soldCount,
   memberSince,
   sellerTrust,
   traderClassification,
@@ -128,8 +127,8 @@ export function ProfileHero({
   onMessage,
   onMore,
   onOpenConnections,
-  onTabSelect,
-  onShopSegmentSelect }: ProfileHeroProps) {
+  onTabSelect: _onTabSelect,
+  onShopSegmentSelect: _onShopSegmentSelect }: ProfileHeroProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('profile');
   const reducedMotionHook = useReducedMotion();
@@ -144,12 +143,8 @@ export function ProfileHero({
   const initials = getInitials(targetProfile?.displayName || displayUsername || 'Thryft');
   const followerCount = stats?.followerCount ?? 0;
   const followingCount = stats?.followingCount ?? 0;
-  // Seller rating — same precedence as ProfileTrustSignals: the seller-trust
-  // endpoint is authoritative, the profile aggregate's ratingAverage is the
-  // fallback. Rendered only when the server reports a real rating; the review
-  // count rides alongside it so the tab destination is honest.
-  const rating = sellerTrust?.rating ?? stats?.ratingAverage ?? null;
-  const ratingReviewCount = sellerTrust?.reviewCount ?? stats?.reviewCount ?? 0;
+  // Seller rating removed from the hero on request — the trust line keeps
+  // response-time and member-since segments only.
   // Verification tier — only from seller trust (authoritative backend source).
   // Email verification is never used as a proxy for seller/identity verification.
   const verificationTier: VerificationTier | null =
@@ -226,16 +221,6 @@ export function ProfileHero({
             <View style={styles.seamStats}>
               <Pressable
                 style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
-                onPress={() => { onTabSelect('Listings'); onShopSegmentSelect('forsale'); }}
-                accessibilityRole="button"
-                accessibilityLabel={t('hero.forSaleA11y', { count: formatFullCount(activeCount) })}
-                hitSlop={{ top: 10, bottom: 10 }}
-              >
-                <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(activeCount)}</Text>
-                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statForSale')}</Text>
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
                 onPress={() => onOpenConnections('followers')}
                 accessibilityRole="button"
                 accessibilityLabel={t('hero.followersA11y', { count: formatFullCount(followerCount) })}
@@ -254,16 +239,6 @@ export function ProfileHero({
                 <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(followingCount)}</Text>
                 <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowing')}</Text>
               </Pressable>
-              <Pressable
-                style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
-                onPress={() => { onTabSelect('Listings'); onShopSegmentSelect('sold'); }}
-                accessibilityRole="button"
-                accessibilityLabel={t('hero.soldA11y', { count: formatFullCount(soldCount) })}
-                hitSlop={{ top: 10, bottom: 10 }}
-              >
-                <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(soldCount)}</Text>
-                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statSold')}</Text>
-              </Pressable>
             </View>
           </View>
 
@@ -273,10 +248,10 @@ export function ProfileHero({
               {targetProfile?.displayName || displayUsername}
             </Text>
             {verificationTier ? (
-              <Ionicons
-                name={VERIFICATION_TIERS[verificationTier].icon as keyof typeof Ionicons.glyphMap}
-                size={18}
-                color={VERIFICATION_TIERS[verificationTier].color === 'brand' ? colors.brand : colors.successText}
+              <AppIcon
+                name={VERIFICATION_TIERS[verificationTier].icon}
+                size="compact"
+                color={VERIFICATION_TIERS[verificationTier].color === 'brand' ? 'brand' : 'successText'}
                 style={styles.verifiedBadge}
                 accessibilityLabel={VERIFICATION_TIERS[verificationTier].label}
               />
@@ -300,47 +275,13 @@ export function ProfileHero({
             />
           ) : null}
 
-          {/* Trust line — one muted run, Depop shop-header grammar:
-              ★ rating (routes to the Reviews tab) · Replies in 2h ·
-              Joined June 2026. The sold count already leads the seam
-              stats, so restating it here would duplicate the same fact.
+          {/* Trust line — one muted run: Replies in 2h · Joined June 2026.
+              The star-rating mark was removed from the hero on request.
               Every segment renders only from a real server field — a
               seller with no track record shows no line at all. */}
-          {rating != null || sellerTrust?.responseTimeLabel || memberSince ? (
+          {sellerTrust?.responseTimeLabel || memberSince ? (
             <View style={styles.trustBlock}>
               <View style={styles.trustMetaRow}>
-                {rating != null ? (
-                  <>
-                    {ratingReviewCount > 0 ? (
-                      <Pressable
-                        style={({ pressed }) => [styles.trustRating, pressed && { opacity: 0.55 }]}
-                        onPress={() => onTabSelect('Reviews')}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('hero.ratedWithCountA11y', {
-                          rating: rating.toFixed(1),
-                          count: ratingReviewCount,
-                        })}
-                        hitSlop={HitSlop.around(16)}
-                      >
-                        <AppIcon name="star" focused size={IconSize.xs} color="ratingStar" opticalCenter accessible={false} />
-                        <Text style={styles.trustRatingValue}>{rating.toFixed(1)}</Text>
-                        <Text style={styles.trustMeta}>({formatCompactCount(ratingReviewCount)})</Text>
-                      </Pressable>
-                    ) : (
-                      <View
-                        style={styles.trustRating}
-                        accessible
-                        accessibilityLabel={t('hero.ratedA11y', { rating: rating.toFixed(1) })}
-                      >
-                        <AppIcon name="star" focused size={IconSize.xs} color="ratingStar" opticalCenter accessible={false} />
-                        <Text style={styles.trustRatingValue}>{rating.toFixed(1)}</Text>
-                      </View>
-                    )}
-                    {sellerTrust?.responseTimeLabel || memberSince ? (
-                      <Text style={styles.trustDot} accessible={false}>·</Text>
-                    ) : null}
-                  </>
-                ) : null}
                 {sellerTrust?.responseTimeLabel ? (
                   <Text style={styles.trustMeta}>
                     {t('hero.replies', { label: sellerTrust.responseTimeLabel })}
@@ -418,7 +359,7 @@ export function ProfileHero({
               accessibilityLabel={viewer.canMessage ? t('hero.messageSellerA11y') : t('hero.messagingUnavailableA11y')}
               accessibilityState={{ disabled: !viewer.canMessage }}
             >
-              <Ionicons name="chatbubble-outline" size={15} color={colors.textPrimary} />
+              <AppIcon concept="message" size={15} color="textPrimary" decorative />
               <Text style={[styles.actionBtnText, { color: colors.textPrimary }]}>{t('hero.message')}</Text>
             </AnimatedPressable>
             <AnimatedPressable
@@ -428,7 +369,7 @@ export function ProfileHero({
               accessibilityRole="button"
               accessibilityLabel={t('hero.moreOptionsA11y')}
             >
-              <Ionicons name="ellipsis-horizontal" size={18} color={colors.textPrimary} />
+              <AppIcon concept="more" size="compact" color="textPrimary" decorative />
             </AnimatedPressable>
           </View>
         ) : null}

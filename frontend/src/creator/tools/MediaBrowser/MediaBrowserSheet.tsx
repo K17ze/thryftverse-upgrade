@@ -45,15 +45,14 @@
  *   MediaGrid.tsx           — limited banner + FlashList
  */
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import {
-  View,
-  useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import type { ListRenderItem } from '@shopify/flash-list';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { Space } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { SheetContainer } from '../../shared/CreatorAnimations';
+import { useSheetContentWidth } from '../../shared/sheetChrome';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -105,9 +104,9 @@ export function MediaBrowserSheet({
   // Live window width so the thumbnail grid responds to rotation and
   // multi-window changes (not frozen at module load — the former
   // `Dimensions.get('window')` at module level was a frozen-dimension defect).
-  const { width: screenWidth } = useWindowDimensions();
+  const sheetContentWidth = useSheetContentWidth();
   const thumbSize = Math.floor(
-    (screenWidth - Space.md * 2 - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS,
+    (sheetContentWidth - Space.md * 2 - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS,
   );
 
   const styles = React.useMemo(() => createStyles(colors, thumbSize), [colors, thumbSize]);

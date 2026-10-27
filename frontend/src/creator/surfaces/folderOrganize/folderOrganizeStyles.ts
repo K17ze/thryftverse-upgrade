@@ -279,7 +279,7 @@ export function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs,
       marginBottom: Space.xs,
-      minHeight: 44,
+      minHeight: Control.row,
     },
     dropZoneTitle: {
       flex: 1,
@@ -310,7 +310,7 @@ export function createStyles(colors: ThemeColors) {
       paddingVertical: Space.sm,
       paddingHorizontal: Space.sm,
       borderRadius: Radius.md,
-      minHeight: 44,
+      minHeight: Control.row,
       backgroundColor: colors.surface,
       marginBottom: Space.xxs,
     },
@@ -376,7 +376,7 @@ export function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.md,
       paddingVertical: Space.md,
       marginBottom: Space.md,
-      minHeight: 44,
+      minHeight: Control.row,
     },
     manageConfirmBtn: {
       backgroundColor: colors.brand,

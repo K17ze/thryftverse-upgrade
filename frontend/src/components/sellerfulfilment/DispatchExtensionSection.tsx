@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { HitSlop } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
@@ -59,11 +59,11 @@ export function DispatchExtensionSection({
         accessibilityState={{ expanded: pickerOpen }}
       >
         <Text style={styles.extensionToggleText}>Need more time to dispatch?</Text>
-        <Ionicons
-          name={pickerOpen ? 'chevron-up' : 'chevron-down'}
-          size={14}
-          color={colors.textSecondary}
-          aria-hidden={true}
+        <AppIcon
+          concept={pickerOpen ? 'chevron-up' : 'chevron-down'}
+          size="xs"
+          color="textSecondary"
+          decorative
         />
       </Pressable>
       {pickerOpen && (

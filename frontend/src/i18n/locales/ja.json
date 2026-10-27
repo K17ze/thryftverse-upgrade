@@ -902,11 +902,60 @@
       "unsettledSaleProceeds": "未決済の売上",
       "withdrawable": "出金可能",
       "sellerEarnings": "販売者収益",
+      "earnings": {
+        "awaitingDelivery": "商品のお届け待ち",
+        "heldUntil": "{{date}}まで保留",
+        "releaseDue": "保留期間が終了しました — 販売者への出金を処理中です",
+        "releaseNotScheduled": "配送確認済み — 出金の日程が未設定",
+        "deliveryException": "例外 — 解決待ちのため資金を保留しています",
+        "onHold": "保留中",
+        "exceptionHeld": "保留中 — 配送の例外",
+        "showingOfTotal": "全{{total}}件中{{shown}}件を表示"
+      },
       "safeguarded": "保護済み",
       "safeguardingPending": "保護保留中",
       "evidence": "エビデンス",
       "terms": "規約",
-      "activity": "アクティビティ"
+      "activity": "アクティビティ",
+      "history": {
+        "errorTitle": "履歴を読み込めませんでした",
+        "errorSubtitle": "接続を確認してもう一度お試しください。",
+        "retry": "再試行",
+        "emptyTitle": "まだ取引がありません",
+        "emptySubtitle": "取引を始めると、1ZEと法定通貨の取引がここに表示されます。",
+        "loadMoreRetry": "さらに読み込めません · 再試行",
+        "loadMoreRetryA11y": "アクティビティの追加読み込みを再試行",
+        "loadingMore": "さらに読み込み中…",
+        "rowA11y": "{{label}}、{{direction}} {{amount}}、{{time}}",
+        "title": "アクティビティ",
+        "subtitle": "ウォレットの資金の動き",
+        "filterAll": "すべて",
+        "filter1ze": "1ZE",
+        "filterFiat": "法定通貨",
+        "filterAllA11y": "すべてのアクティビティを表示",
+        "filter1zeA11y": "1ZEのアクティビティを表示",
+        "filterFiatA11y": "法定通貨のアクティビティを表示"
+      },
+      "direction": {
+        "credit": "入金",
+        "debit": "出金"
+      },
+      "txDetail": {
+        "status": {
+          "posted": "処理済み"
+        },
+        "date": "日付",
+        "type": "種類",
+        "asset": "資産",
+        "amount": "金額",
+        "balanceAfter": "取引後残高",
+        "reference": "参照番号",
+        "related": "関連",
+        "fee": "手数料",
+        "anchor": "アンカー値（INR）",
+        "rate": "金相場（INR/g）",
+        "copy": "{{value}} をコピー"
+      }
     },
     "order": {
       "title": "注文",
@@ -919,6 +968,14 @@
       "statusRefunded": "返金済み",
       "holdBuyerUntil": "{{time}} まで商品を確保しています — この注文を保持するにはそれまでにお支払いください",
       "holdBuyerLapsed": "この商品の確保期限が切れました — 他の購入者に解放される場合があります",
+      "escrowTitle": "支払いは保証（エスクロー）で保留中です",
+      "escrowAwaitingDelivery": "支払いは確認済みです。配達の確認後に出品者へ支払われます。",
+      "escrowSellerHoldsUntilDelivery": "配送が確認されると、あなたへの支払いが行われます。",
+      "escrowConfirmToRelease": "配達を確認しました。受取確認を行うと出品者への支払いが解放されます。",
+      "escrowWindowUntil": "{{date}} までにご報告いただけます。以降、代金は出品者へ支払われます。",
+      "escrowWindowClosed": "報告期間は終了しました。出品者への支払いを処理しています。",
+      "escrowHeldUnspecified": "この注文の解決まで支払いは保留されます。",
+      "escrowReleasedToSeller": "この注文の代金は出品者へ支払われました。",
       "holdSellerUntil": "購入者向けに {{time}} まで確保中",
       "holdSellerLapsed": "購入者の確保期限が切れました — この注文はキャンセルされる場合があります",
       "receipt": {
@@ -944,7 +1001,116 @@
         "buyNowBelowBid": "「今すぐ購入」価格は開始入札額より高くする必要があります。",
         "live": "オークションが始まりました。",
         "scheduled": "オークションが正常に予約されました。",
-        "launchFailed": "オークションを開始できませんでした。もう一度お試しください。"
+        "launchFailed": "オークションを開始できませんでした。もう一度お試しください。",
+        "reserveAboveBuyNow": "最低落札価格は「今すぐ購入」価格以下にしてください。",
+        "scheduledStart": "{{date}} {{time}} に開始",
+        "launchCta": "ライブオークションを開始",
+        "scheduleCta": "オークションを予約",
+        "launchingCta": "開始中…",
+        "schedulingCta": "予約中…",
+        "resultLiveTitle": "オークションはライブ中です",
+        "resultScheduledTitle": "オークションが予約されました",
+        "enterLiveRoom": "ライブオークションルームへ",
+        "viewAuction": "オークションを見る",
+        "instantDropInsight": "インスタントドロップ — あなたの作品が今すぐライブランウェイに登場します。",
+        "scheduledDropInsight": "予約ドロップはカウントダウン開始前に、ウォッチ中のコレクターへ通知します。",
+        "headerTitle": "オークションドロップを開始",
+        "headerSubtitle": "アーカイバルライブスタジオ",
+        "phaseTiming": "ドロップとタイミング",
+        "phaseEconomics": "価格設定と入札ラダー",
+        "selectionEyebrow": "アーカイブセレクション",
+        "selectionHeading": "ドロップ予定の作品",
+        "noPieceSelected": "作品が選択されていません",
+        "catalogValuation": "カタログ評価額",
+        "switchPiece": "作品を変更（{{count}} 件あり）",
+        "scheduleEyebrow": "ドロップスケジュール",
+        "scheduleHeading": "開始タイミング",
+        "durationEyebrow": "制限時間",
+        "durationHeading": "ドロップ期間",
+        "window": {
+          "m0": "今すぐライブドロップ",
+          "m30": "30分後",
+          "m60": "1時間後",
+          "m180": "3時間後"
+        },
+        "windowBadge": {
+          "m0": "即時",
+          "m30": "ティーザー",
+          "m60": "ゴールデン",
+          "m180": "アクセス集中"
+        },
+        "duration": {
+          "h3": "3時間ブリッツ",
+          "h6": "6時間プライム",
+          "h12": "12時間イブニング",
+          "h24": "24時間フルデイ",
+          "h72": "3日間アーカイブ"
+        },
+        "durationSub": {
+          "h3": "高強度",
+          "h6": "標準ウィンドウ",
+          "h12": "時差またぎ",
+          "h24": "最大リーチ",
+          "h72": "コレクター向け"
+        },
+        "liveNow": "ライブ中",
+        "liveImmediately": "すぐにライブ開始",
+        "editTiming": "タイミングを編集",
+        "startsInMinutes": "{{minutes}}分後に開始",
+        "durationFallback": "{{hours}}時間",
+        "floorEyebrow": "スタートフロア",
+        "floorHeading": "オープニングハンマー入札額",
+        "startingBidA11y": "開始入札額",
+        "equivalentTo": "{{amount}} 相当",
+        "quickPresets": "クイックプリセット:",
+        "presetFloor50": "フロアの50%",
+        "presetValue70": "評価額の70%",
+        "presetRetail90": "定価に近い90%",
+        "minBidStep": "最小入札ステップ",
+        "minBidStepHint": "新しい入札は直前の入札を少なくともこの金額上回る必要があります。",
+        "minBidStepA11y": "最小入札ステップ",
+        "invalidIncrement": "有効な入札ステップを入力してください。",
+        "incrementTooLarge": "入札ステップが大きすぎます。",
+        "reserveEyebrow": "セーフガード保護",
+        "confidentialPill": "非公開",
+        "reserveHeading": "最低落札価格（任意）",
+        "reserveDesc": "入札者には非公開です。入札が最低落札価格に達しなければ、販売する義務はありません。",
+        "reserveA11y": "最低落札価格",
+        "reservePlaceholder": "0.00（空欄で最低落札価格なし）",
+        "protectedAt": "{{amount}} で保護",
+        "setReserve": "最低落札価格を設定:",
+        "presetReserve20": "開始額から+20%",
+        "presetReserveRetail": "カタログ価格",
+        "clearReserve": "クリア",
+        "buyNowEyebrow": "即時アンロック",
+        "buyNowHeading": "「今すぐ購入」オプション",
+        "buyNowTitle": "即時チェックアウトを有効化",
+        "buyNowDesc": "決断した購入者がオークションを終了し、すぐに購入できます。",
+        "buyNowA11y": "「今すぐ購入」価格",
+        "instantBuyoutAt": "{{amount}} で即時購入",
+        "invalidBuyNow": "有効な「今すぐ購入」価格を入力してください。",
+        "settlementHeading": "オークションプロトコル保証",
+        "protocolFeeLabel": "プロトコル手数料",
+        "protocolFeeValue": "成約時に3%",
+        "escrowLabel": "エスクロー解放",
+        "escrowValue": "配送確認後に解放",
+        "antiSnipingLabel": "スナイピング防止",
+        "antiSnipingValue": "終了5分前の入札で+5分延長",
+        "continueCta": "ドロップの価格設定へ →",
+        "continueA11y": "価格設定へ進む",
+        "backToTiming": "タイミング",
+        "launchA11y": "オークションドロップを開始",
+        "resultOpeningBid": "開始入札額",
+        "resultReserve": "最低落札価格（非公開）",
+        "resultBuyNow": "「今すぐ購入」上限",
+        "returnToStudio": "セラースタジオに戻る",
+        "picker": {
+          "title": "作品を選択",
+          "search": "出品を検索",
+          "noMatches": "検索に一致する出品がありません",
+          "empty": "利用可能な出品がありません",
+          "rowA11y": "{{title}} を選択"
+        }
       }
     }
   },
@@ -2085,6 +2251,89 @@
       "processing": "処理しています",
       "loadError": "この画像を読み込めませんでした。",
       "retry": "もう一度試す"
+    },
+    "capture": {
+      "reviewRetake": "撮り直す",
+      "reviewRetakeLabel": "写真を撮り直す",
+      "reviewRetakeHint": "この撮影を破棄してカメラに戻ります",
+      "reviewUse": "使用",
+      "reviewUseHint": "この撮影でエディターを開きます",
+      "reviewSearch": "検索",
+      "reviewSearchHint": "撮影した写真でビジュアル検索を開始します",
+      "reviewSave": "保存",
+      "reviewSaveHint": "この撮影をカメラロールに保存します",
+      "reviewSaved": "保存しました",
+      "reviewSaveDone": "カメラロールに保存しました",
+      "reviewSavePermission": "保存するには写真へのアクセスを許可してください",
+      "reviewSaveError": "この撮影を保存できませんでした",
+      "reviewSend": "送信",
+      "reviewSendHint": "この撮影で公開シートを開きます",
+      "reviewCaptionHint": "タップしてキャプションを追加",
+      "reviewCaptionHintA11y": "キャプションツールを使える状態でエディターを開きます",
+      "railFlip": "カメラを切り替え",
+      "railFlipHint": "前面カメラと背面カメラを切り替えます",
+      "railFlash": "フラッシュ {{state}}",
+      "railFlashHint": "フラッシュをオフ、オン、自動の順に切り替えます",
+      "flashOff": "オフ",
+      "flashOn": "オン",
+      "flashAuto": "自動",
+      "railMore": "その他",
+      "railMoreHint": "タイマー、グリッド、ハンズフリー、速度、グリーンバック、マルチキャプチャのツールを開きます",
+      "countdownPhoto": "写真",
+      "countdownVideo": "動画",
+      "countdownA11y": "{{seconds}}秒後に{{action}}を撮影",
+      "stagingFrame": "フレーム {{index}} / {{count}}",
+      "stagingSelectHint": "このフレームを選択します",
+      "stagingDeselectHint": "このフレームの選択を解除します",
+      "stagingRemove": "フレーム {{index}} を削除",
+      "stagingRemoveHint": "この撮影をバッチから削除します",
+      "stagingDone": "完了（{{count}}）",
+      "stagingDoneA11y": "完了、{{count}}件の撮影を選択済み",
+      "stagingDoneHint": "マルチキャプチャを終了し、すべての撮影でエディターを開きます"
+    },
+    "text": {
+      "emphasis": "強調",
+      "spacing": "スペーシング",
+      "tracking": "トラッキング",
+      "trackingSlider": "トラッキングスライダー",
+      "lineHeight": "行の高さ",
+      "lineHeightSlider": "行の高さスライダー",
+      "bold": "太字テキスト",
+      "italic": "斜体テキスト",
+      "underline": "下線テキスト",
+      "emphasisHint": "{{name}}の強調を切り替えます",
+      "emphasisUnavailable": "{{name}}はこの書体では使用できません",
+      "colorTargetText": "テキスト",
+      "colorTargetBox": "ボックス",
+      "colorTargetHint": "選択した色で{{target}}を塗ります",
+      "colorTargetA11y": "{{target}}の色",
+      "colorScopeCaptionBox": "キャプションボックス"
+    },
+    "upload": {
+      "phase": {
+        "preparing": "メディアを準備中…",
+        "transferring": "アップロード中…",
+        "finalizing": "完了処理中…",
+        "done": "アップロード完了"
+      },
+      "failedAtPhase": {
+        "preparing": "メディアの準備中に失敗しました",
+        "transferring": "アップロード中に失敗しました",
+        "finalizing": "完了処理中に失敗しました"
+      },
+      "normalization": {
+        "applied": "アップロード用にメディアを最適化しました",
+        "skipped": "撮影したままアップロードしました"
+      }
+    },
+    "drafts": {
+      "quarantinedBadge": "復元が必要",
+      "quarantinedHint": "この下書きは破損している可能性があります。将来のアップデートで復元できます",
+      "resumeError": {
+        "quarantined": "この下書きは開けません。将来のアップデートで復元できる可能性があります。",
+        "pendingDeletion": "この下書きは削除中のため、現在開けません。"
+      },
+      "resumeRepaired": "一部のコンテンツを削除して下書きを開きました"
     }
   },
   "auth": {
@@ -2229,5 +2478,55 @@
       "deniedBody": "このアプリは18歳以上のみ利用できます。",
       "close": "アプリを閉じる",
       "iosCloseHint": "画面の下から上にスワイプしてアプリを閉じる。"
+  },
+  "pulseFeed": {
+    "filter": {
+      "all": "すべて",
+      "auction_live": "ライブオークション",
+      "fresh_drop": "新着ドロップ",
+      "price_drop": "値下げ",
+      "emptyTitle": "まだここには何もありません",
+      "emptySubtitle": "現在このタイプのアイテムはありません。"
+    },
+    "type": {
+      "auction_live": "ライブオークション",
+      "fresh_drop": "新着ドロップ",
+      "price_drop": "値下げ",
+      "sold": "売却済み"
+    }
+  },
+  "notifications": {
+    "rows": {
+      "commerce": {
+        "smartSell": "Smart Sell の更新",
+        "caseOpened": "ケースが開始されました"
+      },
+      "auction": {
+        "secondChance": "セカンドチャンス",
+        "newBid": "新しい入札",
+        "cancelled": "オークションがキャンセルされました",
+        "reserveNotMet": "最低落札価格に達しませんでした",
+        "awaitingPayment": "支払い待ち",
+        "paymentExpired": "支払い期限切れ",
+        "sold": "売却済み"
+      },
+      "financial": {
+        "buyoutAccepted": "バイアウトが承認されました",
+        "verificationResponded": "本人確認の回答",
+        "priceAlert": "価格アラート",
+        "dripReceipt": "分配の領収書"
+      },
+      "system": {
+        "reviewModerated": "レビューが審査されました",
+        "publicationSuccess": "予約投稿が公開されました",
+        "publicationBlocked": "予約投稿がブロックされました",
+        "publicationFailed": "予約投稿に失敗しました",
+        "operatorReply": "サポートからの返信",
+        "infoRequested": "サポートが情報を求めています",
+        "caseResolved": "ケースが解決しました",
+        "opsAlert": "サービスアラート",
+        "safetyOutcome": "安全審査が完了しました"
+      }
+    }
   }
 }

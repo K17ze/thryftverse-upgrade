@@ -9,7 +9,6 @@ import Reanimated, {
   withTiming,
   Easing,
   SharedValue } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Motion } from '../theme/motionTokens';

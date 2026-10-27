@@ -876,6 +876,20 @@ export type ReturnCaseStatus =
   | 'refund_confirmed'
   | 'closed';
 
+/**
+ * One attachment a return case's record holds, mirrors the mobile
+ * returnsApi.ReturnCaseEvidenceItem and the backend's `return_case_evidence` rows
+ * (backend routes/returns.ts, returnCaseEvidenceItemsSql; the per-attachment table
+ * is 381_return_case_evidence_identity.sql). `id` is the identity the record issued
+ * for the attachment and the value a removal is addressed to; `addedAt` is the
+ * server's recorded time. Ordered as the record lists them.
+ */
+export interface ReturnCaseEvidenceItem {
+  id: string;
+  mediaUrl: string;
+  addedAt: string;
+}
+
 /** Structured return/refund case attached to an order — mirrors the mobile
  *  returnsApi state machine. Only legal transitions render as actions. */
 export interface ReturnCase {
@@ -884,9 +898,10 @@ export interface ReturnCase {
   status: ReturnCaseStatus;
   reasonCategory: string;
   reasonLabel: string;
-  /** Buyer-attached evidence photos — mirrors returnsApi
-   *  evidenceMediaUrls. Absent when nothing was attached. */
-  evidenceMediaUrls?: string[];
+  /** What the buyer attached to the case — mirrors returnsApi `evidence`, one entry
+   *  per attachment. This used to be a flat list of addresses, which could not name
+   *  one of them. Absent when nothing was attached. */
+  evidence?: ReturnCaseEvidenceItem[];
   /** Null = full refund requested. */
   requestedAmountGbp: number | null;
   proposedRemedy?: ReturnRemedy | null;

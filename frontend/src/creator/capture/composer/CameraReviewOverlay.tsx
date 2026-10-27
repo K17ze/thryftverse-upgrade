@@ -54,13 +54,27 @@ export function CameraReviewOverlay({
   const haptic = useHaptic();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Once a confirm intent is handed to the host the review has done its
+  // job — Snap's preview verbs go inert the moment the handoff fires.
+  // Without the guard a second tap during the navigation transition
+  // re-delivers the same capture (double onCaptureBatch / double push).
+  // Retake stays live: if the host never consumed the handoff, it is the
+  // only way back to the camera.
+  const [confirmedIntent, setConfirmedIntent] = useState<CreatorEntryIntent | null>(null);
 
-  // A new capture resets the save state — the saved flag belongs to the
-  // reviewed file, not the overlay.
+  // A new capture resets the save + confirm state — both flags belong to
+  // the reviewed file, not the overlay.
   useEffect(() => {
     setSaved(false);
     setSaving(false);
+    setConfirmedIntent(null);
   }, [uri]);
+
+  const confirmOnce = useCallback((intent?: CreatorEntryIntent) => {
+    if (confirmedIntent !== null) return;
+    setConfirmedIntent(intent ?? 'edit');
+    onConfirm(intent);
+  }, [confirmedIntent, onConfirm]);
 
   // Save the reviewed capture straight to the device — Snap's preview
   // "Save" affordance. Write-only permission; the composer keeps its own
@@ -138,11 +152,13 @@ export function CameraReviewOverlay({
       {showComposerVerbs && (
         <View style={styles.reviewCaptionAnchor} pointerEvents="box-none">
           <Pressable
-            style={({ pressed }) => [styles.reviewCaptionChip, { backgroundColor: colors.mediaOverlayScrim }, pressed && styles.reviewRetakePressed]}
-            onPress={() => onConfirm('caption')}
+            style={({ pressed }) => [styles.reviewCaptionChip, { backgroundColor: colors.mediaOverlayScrim }, pressed && styles.reviewRetakePressed, confirmedIntent !== null && styles.reviewRetakePressed]}
+            onPress={() => confirmOnce('caption')}
+            disabled={confirmedIntent !== null}
             accessibilityLabel={t('capture.reviewCaptionHint')}
             accessibilityHint={t('capture.reviewCaptionHintA11y')}
             accessibilityRole="button"
+            accessibilityState={{ disabled: confirmedIntent !== null }}
           >
             <Text style={[styles.reviewCaptionChipText, { color: colors.scrimTextPrimary }]}>
               {t('capture.reviewCaptionHint')}
@@ -198,23 +214,27 @@ export function CameraReviewOverlay({
         {showComposerVerbs ? (
           <View style={styles.reviewActionRight}>
             <Pressable
-              style={({ pressed }) => [styles.reviewSecondaryPill, { borderColor: colors.scrimTextPrimary }, pressed && styles.reviewPrimaryPressed]}
-              onPress={() => onConfirm('edit')}
+              style={({ pressed }) => [styles.reviewSecondaryPill, { borderColor: colors.scrimTextPrimary }, pressed && styles.reviewPrimaryPressed, confirmedIntent !== null && styles.reviewRetakePressed]}
+              onPress={() => confirmOnce('edit')}
+              disabled={confirmedIntent !== null}
               hitSlop={8}
               accessibilityLabel={t('capture.reviewUse')}
               accessibilityHint={t('capture.reviewUseHint')}
               accessibilityRole="button"
+              accessibilityState={{ disabled: confirmedIntent !== null }}
             >
               <Text style={[styles.reviewSecondaryPillLabel, { color: colors.scrimTextPrimary }]}>
                 {t('capture.reviewUse')}
               </Text>
             </Pressable>
             <Pressable
-              style={({ pressed }) => [styles.reviewSendPill, { backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed]}
-              onPress={() => onConfirm('send')}
+              style={({ pressed }) => [styles.reviewSendPill, { backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed, confirmedIntent !== null && styles.reviewRetakePressed]}
+              onPress={() => confirmOnce('send')}
+              disabled={confirmedIntent !== null}
               accessibilityLabel={t('capture.reviewSend')}
               accessibilityHint={t('capture.reviewSendHint')}
               accessibilityRole="button"
+              accessibilityState={{ disabled: confirmedIntent !== null }}
             >
               <Text style={[styles.reviewPrimaryFullLabel, { color: colors.background }]}>
                 {t('capture.reviewSend')}
@@ -224,12 +244,14 @@ export function CameraReviewOverlay({
           </View>
         ) : (
           <Pressable
-            style={({ pressed }) => [styles.reviewPrimaryFullBtn, { flex: 1, backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed]}
-            onPress={() => onConfirm('edit')}
+            style={({ pressed }) => [styles.reviewPrimaryFullBtn, { flex: 1, backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed, confirmedIntent !== null && styles.reviewRetakePressed]}
+            onPress={() => confirmOnce('edit')}
+            disabled={confirmedIntent !== null}
             hitSlop={16}
             accessibilityLabel={isVisualSearch ? t('capture.reviewSearch') : t('capture.reviewUse')}
             accessibilityHint={isVisualSearch ? t('capture.reviewSearchHint') : t('capture.reviewUseHint')}
             accessibilityRole="button"
+            accessibilityState={{ disabled: confirmedIntent !== null }}
           >
             <Text style={[styles.reviewPrimaryFullLabel, { color: colors.background }]}>
               {isVisualSearch ? t('capture.reviewSearch') : t('capture.reviewUse')}

@@ -15,7 +15,6 @@
 import React, { useState, useCallback } from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
@@ -105,8 +104,12 @@ export function ShippingReturnsInfo({
               table below owns the detail. */}
           <View style={styles.factRows}>
             <View style={styles.factRow}>
+              {/* The delivery mark is a parcel, not a sedan — `cube-outline`
+                  is the registry's package glyph (SemanticIconMap.box /
+                  concepts shipping, package), mirroring Depop's ic_parcel /
+                  ic_delivery drawables. */}
               <AppIcon
-                name="car-outline"
+                name="cube-outline"
                 size={IconSize.sm}
                 color={colors.textSecondary}
                 decorative

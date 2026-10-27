@@ -10,7 +10,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -54,7 +54,7 @@ export function CoOwnDepthPreview({
           Depth impact
         </Text>
         <View style={[styles.warningRow, { backgroundColor: colors.warningSubtle }]}>
-          <Ionicons name="warning-outline" size={14} color={colors.warningText} />
+          <AppIcon concept="warning" size="xs" color="warningText" decorative />
           <Text style={[styles.warningText, { color: colors.warningText }]}>
             Slippage beyond visible depth — use limit
           </Text>

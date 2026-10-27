@@ -24,7 +24,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 
 const HOLD_DURATION_MS = Motion.duration.crawl;
 
@@ -34,7 +34,7 @@ export interface HoldToSubmitButtonProps {
   /** Button label (e.g. "Confirm buy"). */
   title: string;
   /** Icon name to show inside the button. */
-  iconName?: React.ComponentProps<typeof Ionicons>['name'];
+  iconName?: string;
   /** Whether the button is disabled. */
   disabled?: boolean;
   /** Called when the hold completes (or tap, if below threshold). */
@@ -136,7 +136,7 @@ export function HoldToSubmitButton({
 
       <View style={styles.content}>
         {iconName && (
-          <Ionicons name={iconName} size={16} color={textColor} />
+          <AppIcon name={iconName} size="sm" color={textColor} decorative />
         )}
         <Reanimated.Text
           style={[styles.label, { color: textColor }]}

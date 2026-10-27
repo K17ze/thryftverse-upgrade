@@ -13,6 +13,8 @@ import { CachedImage } from '../CachedImage';
 import type { LiveLotAggregate, LotSettlementStatus } from '../../services/liveShoppingApi';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { lotStatusLabel, lotStatusColor, settlementLabel } from './liveSellerUtils';
+import { resolveLotCheckoutHold } from './livestreamUtils';
+import { formatTime } from '../../utils/dateFormat';
 import { useSellerStyles } from './liveSellerStyles';
 
 interface LiveSellerLotPanelProps {
@@ -55,6 +57,28 @@ export function LiveSellerLotPanel({
   const { formatFromFiat } = useFormattedPrice();
   const styles = useSellerStyles();
   const { t } = useAppTranslation('liveSeller');
+  // The hold wording belongs to the commerce namespace, shared with the buyer's
+  // dock, the offers rows and the order surfaces: one vocabulary for one fact,
+  // with the seller-side half naming the other party's obligation.
+  const { t: tCommerce } = useAppTranslation('commerce');
+
+  /** The buyer's checkout window on a lot this host settled, resolved by the same
+   *  rule the buyer's own dock uses — `resolveLotCheckoutHold` → `resolveHoldLiveness`,
+   *  server answer first, device clock only where the read stated no answer at
+   *  all. A lot whose read stated no hold renders no line.
+   *
+   *  The shape is the one Depop's receipt uses from the other side of the same
+   *  transaction: its hold copy is chosen from the server's hold state and its
+   *  reason string (`oqo.java:396-433` reading `dispute_raised` / `awaiting_delivery`
+   *  against the `OnHoldReason.kt` wire values decompiled as `z1l.java:19-23`) and
+   *  the date is only ever *formatted* for display — never weighed against the
+   *  device's clock to decide what is true. */
+  const hold = currentLot.status === 'sold' ? resolveLotCheckoutHold(currentLot, Date.now()) : null;
+  const holdLine = hold?.state === 'held' && hold.expiresAt
+    ? tCommerce('order.holdSellerUntil', { time: formatTime(hold.expiresAt) })
+    : hold?.state === 'lapsed'
+      ? tCommerce('order.holdSellerLapsed')
+      : null;
 
   const canOpen = currentLot.status === 'scheduled';
   const canClose = currentLot.status === 'open' || currentLot.status === 'closing';
@@ -131,6 +155,14 @@ export function LiveSellerLotPanel({
           {currentLotIndex + 1}/{lotsCount}
         </Text>
       </View>
+
+      {holdLine ? (
+        <Text
+          style={[styles.lotPanelSettle, { color: hold?.state === 'lapsed' ? colors.danger : colors.textSecondary }]}
+        >
+          {holdLine}
+        </Text>
+      ) : null}
 
       {/* Actions — real lot engine transitions only */}
       <View style={styles.lotActionsRow}>

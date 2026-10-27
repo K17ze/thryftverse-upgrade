@@ -7,6 +7,11 @@ import type { LayerManipulation, LayerTransformValues } from './layerManipulatio
 
 const reaction = vi.hoisted(() => ({ run: null as (() => void) | null }));
 vi.mock('react-native-reanimated', () => ({ withSpring: (value: number) => value, withTiming: (value: number) => value,
+  Easing: {
+    ease: () => 0, linear: () => 0, quad: () => 0, cubic: () => 0, poly: () => 0, bounce: () => 0,
+    in: (e: unknown) => e, out: (e: unknown) => e, inOut: (e: unknown) => e, bezier: () => (t: number) => t,
+    sin: () => 0, circle: () => 0, exp: () => 0, elastic: () => 0, back: () => 0,
+  },
   useSharedValue: (initial: unknown) => React.useRef({ value: initial }).current,
   useAnimatedReaction: (prepare: () => unknown, react: (value: unknown, previous: null) => void) => {
     React.useEffect(() => { reaction.run = () => react(prepare(), null); reaction.run(); return () => { reaction.run = null; }; });

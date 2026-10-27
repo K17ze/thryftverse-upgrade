@@ -86,13 +86,18 @@ export function CommerceTrustDossier({
         if (sellerAway) {
           // Suppress the dispatch/delivery row — see note above.
         } else if (seller?.dispatchTimeLabel) {
+          // The dispatch mark is a parcel, not a sedan: `car-outline` read as
+          // a private vehicle, not a shipment. `cube-outline` is the registry's
+          // package mark (SemanticIconMap.box, "Package & delivery"; the
+          // shipping/package concepts resolve to it) and mirrors Depop's
+          // ic_parcel / ic_delivery product-page drawables.
           trustRows.push({
-            icon: 'car-outline',
+            icon: 'cube-outline',
             label: seller.dispatchTimeLabel,
           });
         } else if (commerce.shippingMethod) {
           trustRows.push({
-            icon: commerce.shippingPayer === 'seller' ? 'gift-outline' : 'car-outline',
+            icon: commerce.shippingPayer === 'seller' ? 'gift-outline' : 'cube-outline',
             label: commerce.shippingPayer === 'seller'
               ? SELLER_COVERED_POSTAGE_LABEL
               : commerce.shippingMethod,
@@ -114,8 +119,12 @@ export function CommerceTrustDossier({
         // glance icon beside delivery/returns; it is also the M1
         // fallback trust signal for sellers with no reputation yet.
         if (commerce.protectionPolicy?.available) {
+          // The protection-program mark is the shield (Depop
+          // ic_buyer_protection / ic_shield) — the same glyph
+          // ItemDetailTrustBlock's closed union carries for this fact,
+          // not a generic check-circle.
           trustRows.push({
-            icon: 'checkmark-circle-outline',
+            icon: 'shield-checkmark-outline',
             label: commerce.protectionPolicy.label ?? 'Buyer Protection',
           });
         }

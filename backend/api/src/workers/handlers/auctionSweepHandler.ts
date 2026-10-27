@@ -31,15 +31,20 @@ import { recordAuctionSettlement } from '../../lib/metrics.js';
 import { appendAuctionOutboxEvent } from '../../lib/auctionOutbox.js';
 import { drainAuctionOutboxAfterCommit } from './auctionOutboxDrainHandler.js';
 import { foldDueAuctionPreBids } from '../../lib/auctionPreBids.js';
+import { readDatabaseNow } from '../../lib/auctionClock.js';
 
 export type AuctionSweepHandlerDeps = {
   /** Uses shared db singleton + worker runtime helpers. */
 };
 
-/** Payment deadline for the initial winner (72h). */
-const PAYMENT_DEADLINE_HOURS = 72;
+/**
+ * Payment deadline for the initial winner (72h). Exported because the seller
+ * routes grant the same window when they accept a bid below reserve
+ * (routes/auctions.ts); a policy value that lives in two files drifts.
+ */
+export const PAYMENT_DEADLINE_HOURS = 72;
 /** Payment deadline for a second-chance winner (24h). */
-const SECOND_CHANCE_DEADLINE_HOURS = 24;
+export const SECOND_CHANCE_DEADLINE_HOURS = 24;
 
 type SweepClient = {
   query: <T = any>(text: string, values?: any[]) => Promise<{ rows: T[]; rowCount?: number }>;
@@ -118,7 +123,19 @@ export async function advanceSecondChanceOffer(input: {
   const next = nextBidder.rows[0] ?? null;
 
   if (next) {
-    const secondChanceDeadline = new Date(Date.now() + SECOND_CHANCE_DEADLINE_HOURS * 3600_000).toISOString();
+    // This value lands in the same column the expiry scans read
+    // (`payment_deadline_at <= NOW()`, later in this file), and the same
+    // instant is printed into the buyer's notification ("Respond by …").
+    // Ask the database for it: inside this transaction `NOW()` is the one
+    // instant every pass of the sweep is already deciding under, so the offer
+    // cannot be written already-expired from the database's point of view -
+    // which is how a second-chance buyer on a host whose clock runs ahead
+    // received the offer and then got SECOND_CHANCE_EXPIRED on their first
+    // accept (lib/auctionClock.ts).
+    const sweepNow = await readDatabaseNow(client);
+    const secondChanceDeadline = new Date(
+      sweepNow.getTime() + SECOND_CHANCE_DEADLINE_HOURS * 3600_000,
+    ).toISOString();
     // current_bid_gbp moves to the OFFERED bidder's amount — it is the
     // settlement price, and leaving the flaked winner's higher bid would
     // overcharge the second-chance buyer (or wedge settlement on an
@@ -546,7 +563,15 @@ async function sweepEndedAuctions(
     }
 
     // Reserve met (or no reserve): set winner and await payment.
-    const paymentDeadline = new Date(Date.now() + PAYMENT_DEADLINE_HOURS * 3600_000).toISOString();
+    // The winner's payment window is measured by the database, not by this
+    // worker: pass 2 expires it with `payment_deadline_at <= NOW()`, so a
+    // window built from the process clock is 72 hours plus or minus whatever
+    // this host is off by, and a winner who paid inside the window they were
+    // told could find the win already released.
+    const sweepNow = await readDatabaseNow(client);
+    const paymentDeadline = new Date(
+      sweepNow.getTime() + PAYMENT_DEADLINE_HOURS * 3600_000,
+    ).toISOString();
     await client.query(
       `
         UPDATE auctions

@@ -2,9 +2,9 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import type { EdgeInsets } from 'react-native-safe-area-context';
-import { Space, IconGrammar, Scrim } from '../../../theme/designTokens';
+import { Space, Scrim } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -290,11 +290,11 @@ export function LookBottomSurfaces({
                 accessibilityHint={t('effects.styleEntryHint')}
                 scale={0.97}
               >
-                <Ionicons name="bulb-outline" size={IconGrammar.metadata} color={colors.textPrimary} />
+                <AppIcon name="sparkles" size="sm" color="textPrimary" decorative />
                 <Text style={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}>
                   Style effects
                 </Text>
-                <Ionicons name="chevron-forward" size={IconGrammar.metadata} color={colors.textMuted} />
+                <AppIcon concept="forward" size="sm" color="textMuted" decorative />
               </PressScale>
               <View style={[styles.effectsAdjustWrap, { borderTopColor: colors.border }]}>
                 <View style={styles.effectsAutoRow}>

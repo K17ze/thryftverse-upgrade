@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -104,7 +105,7 @@ export function CoOwnActivityRow({
           <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
         ) : (
           <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name="swap-horizontal-outline" size={18} color={colors.textMuted} />
+            <AppIcon name="trade" size="compact" color="textMuted" decorative />
           </View>
         )}
       </View>
@@ -137,7 +138,7 @@ export function CoOwnActivityRow({
           {/* Doc 10 §3.3: settlement finality badge */}
           {settlementCfg && (
             <View style={[styles.settlementPill, { backgroundColor: settlementColor + '12' }]}>
-              <Ionicons name={settlementCfg.icon} size={10} color={settlementColor} />
+              <AppIcon name={settlementCfg.icon} size="micro" color={settlementColor} decorative />
               <Text style={[styles.settlementText, { color: settlementColor }]} numberOfLines={1}>
                 {settlementCfg.label}{settlementEtaLabel ? ` · ${settlementEtaLabel}` : ''}
               </Text>
@@ -156,7 +157,7 @@ export function CoOwnActivityRow({
             and the user's recovery path — not just a badge. */}
         {(settlementState === 'failed' || settlementState === 'reversed') && failureReason && (
           <View style={[styles.failureRow, { backgroundColor: colors.dangerSubtle }]}>
-            <Ionicons name="alert-circle-outline" size={12} color={colors.dangerText} />
+            <AppIcon concept="error" size="micro" color="dangerText" decorative />
             <Text style={[styles.failureText, { color: colors.dangerText }]} numberOfLines={2}>
               {failureReason}{recoveryAction ? ` · ${recoveryAction}` : ''}
             </Text>

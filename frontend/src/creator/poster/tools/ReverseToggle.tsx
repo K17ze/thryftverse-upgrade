@@ -15,7 +15,7 @@
 
 import React, { useCallback } from 'react';
 import { Text, StyleSheet, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -66,10 +66,11 @@ export function ReverseToggle({
       accessibilityHint={accessibilityHint ?? 'Reverses the clip so it plays from end to start'}
       accessibilityRole="button"
     >
-      <Ionicons
-        name={reversed ? 'swap-horizontal' : 'swap-horizontal-outline'}
+      <CreatorGlyph
+        name="reverse"
         size={IconGrammar.standard}
         color={reversed ? colors.textInverse : colors.textPrimary}
+        selected={reversed}
       />
       <Text
         style={[

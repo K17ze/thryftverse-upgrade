@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -60,7 +60,7 @@ function BundleUpsellRowComponent({
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Ionicons name="layers-outline" size={16} color={colors.brand} />
+          <AppIcon name="layers" size="sm" color="brand" decorative />
           <Text style={styles.sectionTitle}>Bundle and save</Text>
         </View>
         <View style={styles.bundleCountBadge}>
@@ -98,7 +98,7 @@ function BundleUpsellRowComponent({
                 />
                 {!bundleItem.images?.[0] ? (
                   <View style={styles.thumbFallback}>
-                    <Ionicons name="shirt-outline" size={20} color={colors.textMuted} />
+                    <AppIcon name="shirt-outline" size="md" color="textMuted" decorative />
                   </View>
                 ) : null}
               </View>
@@ -122,9 +122,9 @@ function BundleUpsellRowComponent({
           accessibilityRole="button"
           accessibilityLabel="Open bundle bag to select items and checkout"
         >
-          <Ionicons name="bag-add-outline" size={16} color={colors.brand} />
+          <AppIcon name="bag-add-outline" size="sm" color="brand" decorative />
           <Text style={styles.createBundleBtnText}>Create bundle</Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.brand} />
+          <AppIcon concept="chevron-right" size="xs" color="brand" decorative />
         </Pressable>
       )}
     </View>

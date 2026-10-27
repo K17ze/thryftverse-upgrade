@@ -6,13 +6,12 @@
  */
 import React, { useMemo } from 'react';
 import { View, Text, Image } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   withTiming,
   runOnJS,
   type SharedValue } from 'react-native-reanimated';
-import { IconGrammar } from '../../../theme/designTokens';
 import { Motion } from '../../../theme/motionTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
@@ -99,7 +98,7 @@ export const DraggableProductCard = React.memo(function DraggableProductCard({
           />
         ) : (
           <View style={[styles.itemImagePlaceholder, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name="image-outline" size={IconGrammar.standard} color={colors.textMuted} />
+            <AppIcon concept="image" size="standard" color="textMuted" decorative />
           </View>
         )}
         {/* Dedup indicator — subtle dot on items already on canvas */}

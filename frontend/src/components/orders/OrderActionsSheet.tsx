@@ -4,12 +4,13 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  Modal,
   ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
+import { Control, HitSlop, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { BottomSheet } from '../BottomSheet';
 import {
   normaliseOrderStatus,
   needsAction,
@@ -46,20 +47,8 @@ export function OrderActionsSheet({
   const hasAction = needsAction(orderStatus, role);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close actions">
-        <Pressable
-          style={[styles.sheet, { backgroundColor: colors.background }]}
-          onPress={(e) => e.stopPropagation()}
-        accessibilityRole="button"
-        >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
-
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.7} scrollable={false}>
+        <View style={styles.content} accessibilityRole="button">
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>
               Order options
@@ -70,13 +59,13 @@ export function OrderActionsSheet({
               accessibilityRole="button"
               accessibilityLabel="Close actions sheet"
             >
-              <Ionicons name="close" size={22} color={colors.textPrimary} />
+              <AppIcon concept="close" size="standard" color="textPrimary" decorative />
             </Pressable>
           </View>
 
           {hasAction && (
             <View style={styles.actionBanner}>
-              <Ionicons name="alert-circle-outline" size={16} color={colors.brand} />
+              <AppIcon concept="error" size="sm" color="brand" decorative />
               <Text style={[styles.actionBannerText, { color: colors.brand }]}>
                 This order needs your attention
               </Text>
@@ -102,9 +91,9 @@ export function OrderActionsSheet({
                   accessibilityRole="button"
                   accessibilityLabel={action.label}
                 >
-                  <Ionicons name={action.icon} size={20} color={color} />
+                  <AppIcon name={action.icon} size="md" color={color} decorative />
                   <Text style={[styles.actionText, { color }]}>{action.label}</Text>
-                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                  <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
                 </Pressable>
               );
             })}
@@ -118,29 +107,16 @@ export function OrderActionsSheet({
               {orderId.slice(0, 12).toUpperCase()}
             </Text>
           </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </View>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end' },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+  content: {
     paddingHorizontal: Space.md,
     paddingBottom: Space.xl,
-    maxHeight: '70%' },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    alignSelf: 'center',
-    marginTop: Space.sm,
-    marginBottom: Space.md },
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

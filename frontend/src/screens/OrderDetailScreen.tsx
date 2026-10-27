@@ -6,8 +6,8 @@ import {
   ScrollView,
   Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { openProfile } from '../navigation/openProfile';
@@ -259,6 +259,7 @@ export default function OrderDetailScreen() {
           orderStatus={normalisedStatus}
           checkoutExpiresAt={backendOrder.checkoutExpiresAt ?? null}
           reservationStatus={backendOrder.reservationStatus ?? null}
+          reservationExpired={backendOrder.reservationExpired ?? null}
           isBuyer={isBuyer}
         />
 
@@ -268,7 +269,7 @@ export default function OrderDetailScreen() {
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
           >
-            <Ionicons name="alert-circle-outline" size={16} color={colors.textMuted} aria-hidden={true} />
+            <AppIcon concept="error" size="sm" color="textMuted" decorative />
             <Text style={[styles.refreshErrorText, themed.refreshErrorText]}>{loadError}</Text>
             <Pressable
               onPress={() => { haptics.tap(); void refreshOrder(false); }}
@@ -314,9 +315,10 @@ export default function OrderDetailScreen() {
 
         <View style={[styles.sectionDivider, themed.sectionDivider]} />
 
-        {/* 4c. Escrow status indicator — shows when funds are held */}
+        {/* 4c. Escrow status indicator — shows when funds are held. What the banner
+            says comes from the order read's moneyProjection, not from the phone clock. */}
         {!isCompleted && isBuyer && (normalisedStatus === 'paid' || normalisedStatus === 'shipped' || normalisedStatus === 'in transit' || normalisedStatus === 'out for delivery') ? (
-          <EscrowBanner order={backendOrder} normalisedStatus={normalisedStatus} />
+          <EscrowBanner order={backendOrder} />
         ) : null}
 
         {/* 4c2. Pending dispatch extension — buyer approves/declines inline.
@@ -335,7 +337,7 @@ export default function OrderDetailScreen() {
         {/* 4d. Buyer inspection window — shown when delivered but not yet completed */}
         {!isCompleted && isBuyer && normalisedStatus === 'delivered' ? (
           <InspectionBanner
-            inspectionDeadlineAt={backendOrder.inspectionDeadlineAt ?? null}
+            money={backendOrder.moneyProjection ?? null}
             onConfirmReceipt={() => {
               haptics.heavyPress();
               setConfirmSheet({

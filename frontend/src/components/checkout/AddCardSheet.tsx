@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import {
   AddressCollectionMode,
   CollectionMode,
@@ -150,7 +150,7 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
     <BottomSheet visible={visible} onDismiss={onDismiss} snapPoint={0.58}>
       <View style={styles.header}>
         <View style={styles.providerMark} accessibilityElementsHidden>
-          <Ionicons name="card-outline" size={24} color={themed.brand} />
+          <AppIcon name="card" size="lg" color="brand" decorative />
         </View>
         <Text style={styles.title}>Add a payment method</Text>
         <Text style={styles.subtitle}>
@@ -162,10 +162,11 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
 
       <View style={styles.boundary}>
         <View style={styles.boundaryRow}>
-          <Ionicons
-            name="lock-closed-outline"
-            size={19}
-            color={themed.success}
+          <AppIcon
+            concept="lock"
+            size="md"
+            color="successText"
+            decorative
           />
           <View style={styles.boundaryCopy}>
             <Text style={styles.boundaryTitle}>Secure card entry</Text>
@@ -177,10 +178,11 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
         </View>
         <View style={styles.separator} />
         <View style={styles.boundaryRow}>
-          <Ionicons
-            name="eye-off-outline"
-            size={19}
-            color={themed.textSecondary}
+          <AppIcon
+            name="eyeOff"
+            size="md"
+            color="textSecondary"
+            decorative
           />
           <View style={styles.boundaryCopy}>
             <Text style={styles.boundaryTitle}>Limited card details</Text>
@@ -224,10 +226,11 @@ export function AddCardSheet({ visible, onDismiss, onSuccess }: Props) {
         {isOpeningProvider ? (
           <ActivityIndicator size="small" color={themed.textInverse} />
         ) : (
-          <Ionicons
+          <AppIcon
             name="open-outline"
-            size={18}
-            color={themed.textInverse}
+            size="compact"
+            color="textInverse"
+            decorative
           />
         )}
         <Text style={styles.primaryActionText}>

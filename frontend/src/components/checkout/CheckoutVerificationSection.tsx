@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Radius, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -54,7 +54,7 @@ function CheckoutVerificationSectionBase({ visible, enabled, onToggle }: Props) 
 
       {enabled ? (
         <View style={styles.enabledBadge}>
-          <Ionicons name="shield-checkmark-outline" size={12} color={colors.successText} importantForAccessibility="no" />
+          <AppIcon name="shield-checkmark-outline" size="micro" color="successText" decorative />
           <Text style={styles.enabledText} maxFontSizeMultiplier={2}>
             Verification requested — a record is added to your order
           </Text>

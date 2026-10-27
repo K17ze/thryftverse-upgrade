@@ -12,6 +12,14 @@
  * The English half is asserted unchanged: a translation commit may not rewrite the sentence it
  * moves.
  *
+ * The second half of this file is the seller-earnings hold family - the sentences that say why a
+ * sale's proceeds are not yet the seller's to withdraw. Those two facts are stated by the balances
+ * read itself (`hold_reason` and `release_window_closed`, projected inside the statement that lists
+ * the money, against that statement's clock). What they replace was assembled on the phone from an
+ * order status and a subtraction against the device clock, including a sentence for two order
+ * statuses `orders_status_check` has never admitted. Two of the eight strings are wording this app
+ * already had in the flat catalogue and are asserted below as moved, not reworded.
+ *
  * @see docs/flagship-elevation/IMPLEMENTATION-LOG.md
  */
 
@@ -134,5 +142,174 @@ describe('the surfaces that used to hold their own English now read that family'
     const text = source('../screens/BalanceHistoryScreen.tsx');
     expect(text).toContain('t(\'wallet.empty\')');
     expect(text).not.toContain('Your order history will appear here');
+  });
+});
+
+// ── The seller-earnings hold family ─────────────────────────────────────────
+//
+// The balances read states, inside the statement that lists the money, why each
+// held amount is held (`hold_reason`, a CASE over the statuses
+// `orders_status_check` admits) and whether its release window has closed
+// (`release_window_closed`, judged against that statement's own NOW() — the same
+// predicate the escrow release sweep uses). These are the sentences that say
+// those facts.
+//
+// Two of them are wording this app already had in the flat catalogue
+// (`sellerEarnings.awaitingDelivery`, `sellerEarnings.exceptionFundsOnHold`) and
+// are asserted below as moved, not rewritten. The others replace sentences the
+// screen assembled on the phone: "Releases in {n}d" from `Date.now()` against a
+// server timestamp, "Releasing soon" as the fallback when that subtraction went
+// negative, and "Under review — release paused during dispute" for an order
+// status the schema has never admitted. Depop is the reason for the shape:
+// `isOnHold` plus `onHoldReason` travel with the money, and a reason is only
+// produced when the value says the money is on hold (com/depop/dz5.java:30-64).
+
+const HOLD_KEYS = [
+  'awaitingDelivery',
+  'heldUntil',
+  'releaseDue',
+  'releaseNotScheduled',
+  'deliveryException',
+  'onHold',
+  'exceptionHeld',
+  'showingOfTotal',
+] as const;
+
+/** A label is allowed to be short in a script that says it in fewer marks; a
+ *  sentence is not allowed to be a placeholder word in any of them. */
+const MIN_LENGTH: Record<string, number> = { onHold: 3 };
+
+/** What en.json carries for this family. Pinned: a later translation commit may
+ *  not rewrite the sentence it moves. */
+const EN_HOLD: Record<string, string> = {
+  awaitingDelivery: 'Awaiting delivery',
+  heldUntil: 'Held until {{date}}',
+  releaseDue: 'Release window ended — the release is being applied',
+  releaseNotScheduled: 'Delivery confirmed — release not yet scheduled',
+  deliveryException: 'Exception — funds on hold pending resolution',
+  onHold: 'On hold',
+  exceptionHeld: 'On hold — delivery exception',
+  showingOfTotal: 'Showing {{shown}} of {{total}}',
+};
+
+/** The two sentences this app already wrote, and the flat keys they lived under. */
+const MOVED_FROM_FLAT: Record<string, string> = {
+  awaitingDelivery: 'sellerEarnings.awaitingDelivery',
+  deliveryException: 'sellerEarnings.exceptionFundsOnHold',
+};
+
+function earningsHoldCopy(locale: SupportedLocale): Map<string, string> {
+  const doc = JSON.parse(
+    readFileSync(`${FRONTEND}src/i18n/locales/${locale}.json`, 'utf8'),
+  ) as { commerce?: { wallet?: { earnings?: unknown } } };
+  const out = new Map<string, string>();
+  const walk = (node: unknown, prefix: string) => {
+    if (typeof node === 'string') { out.set(prefix, node); return; }
+    if (!node || typeof node !== 'object') return;
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+      walk(value, prefix ? `${prefix}.${key}` : key);
+    }
+  };
+  walk(doc.commerce?.wallet?.earnings, '');
+  return out;
+}
+
+describe('the seller-earnings hold family exists in every language the app ships', () => {
+  it.each<SupportedLocale>(CODES)('%s carries all eight hold strings', (locale) => {
+    const copy = earningsHoldCopy(locale);
+    for (const key of HOLD_KEYS) {
+      const value = copy.get(key);
+      expect(value, `${locale} is missing commerce.wallet.earnings.${key}`).toBeTypeOf('string');
+      expect((value ?? '').trim().length)
+        .toBeGreaterThanOrEqual(MIN_LENGTH[key] ?? 8);
+    }
+  });
+
+  it.each<SupportedLocale>(CODES)('%s holds the English wording exactly as written', (locale) => {
+    const copy = earningsHoldCopy(locale);
+    for (const key of HOLD_KEYS) {
+      const value = copy.get(key) ?? '';
+      if (locale === 'en') expect(value).toBe(EN_HOLD[key]);
+      else expect(value, `${locale}.earnings.${key} is the English string`).not.toBe(EN_HOLD[key]);
+    }
+  });
+
+  it.each<SupportedLocale>(CODES)('%s keeps both slots and uses no single-brace slot', (locale) => {
+    const copy = earningsHoldCopy(locale);
+    for (const key of HOLD_KEYS) {
+      const value = copy.get(key) ?? '';
+      expect(
+        value.match(/(^|[^{])\{[A-Za-z0-9_]+\}(?!\})/g) ?? [],
+        `${locale}.earnings.${key} has a single-brace slot`,
+      ).toEqual([]);
+    }
+    // An interpolation is part of the sentence, in every script. A translation
+    // that dropped it would render "Held until" with no date and no marker.
+    expect(copy.get('heldUntil') ?? '').toContain('{{date}}');
+    expect(copy.get('showingOfTotal') ?? '').toContain('{{shown}}');
+    expect(copy.get('showingOfTotal') ?? '').toContain('{{total}}');
+  });
+
+  it('two of the sentences are the words this app already had, moved and not rewritten', () => {
+    const en = earningsHoldCopy('en');
+    const flat = source('../i18n/index.ts');
+    for (const [key, flatKey] of Object.entries(MOVED_FROM_FLAT)) {
+      expect(flat, `the flat catalogue no longer carries ${flatKey}`).toContain(`'${flatKey}': '${en.get(key)}'`);
+    }
+  });
+
+  it('the slots are filled at call time in scripts that are not Latin', async () => {
+    const date = '2 November 2026, 14:30';
+    const checked: SupportedLocale[] = ['de', 'ja', 'ko', 'zh', 'ar', 'ru', 'hi'];
+    try {
+      for (const locale of checked) {
+        await setI18nLocale(locale);
+        const t = namespaceT('commerce');
+        const held = t('commerce:wallet.earnings.heldUntil', { date });
+        expect(held, `${locale} did not fill the date slot`).toContain(date);
+        expect(held, `${locale} left a slot marker on screen`).not.toContain('{{');
+        const shown = t('commerce:wallet.earnings.showingOfTotal', { shown: '50', total: '61' });
+        expect(shown, `${locale} did not fill the count slots`).toContain('50');
+        expect(shown, `${locale} did not fill the count slots`).toContain('61');
+        expect(shown).not.toContain('{{');
+      }
+    } finally {
+      await setI18nLocale('en');
+    }
+  });
+});
+
+describe('the earnings surface reads the hold family instead of assembling sentences', () => {
+  const screen = source('../screens/SellerEarningsScreen.tsx');
+  const viewModel = source('../components/wallet/walletViewModels.ts');
+
+  it('each held amount is described through the resolver, at the tone it earns', () => {
+    expect(screen).toContain('resolveSellerEarningsHoldLine(item)');
+    expect(screen).toContain('{hold.text}');
+    expect(screen).toContain('getSellerEarningsExceptionHeldLabel()');
+    expect(screen).toContain('getSellerEarningsTruncationNotice(');
+  });
+
+  it('the sentences it used to build are gone from the surface', () => {
+    const assembled = [
+      'Releases in',
+      'Releasing soon',
+      'Under review',
+      'pending resolution',
+      'Awaiting delivery',
+      'Awaiting shipment',
+    ];
+    for (const literal of assembled) {
+      expect(screen, `the screen still says ${literal}`).not.toContain(literal);
+    }
+  });
+
+  it('the resolver reaches the family through the runtime module, in the namespaced form', () => {
+    expect(viewModel).toContain("namespaceT('commerce')");
+    expect(viewModel).toContain("t('commerce:wallet.earnings.awaitingDelivery')");
+    expect(viewModel).toContain("t('commerce:wallet.earnings.deliveryException')");
+    expect(viewModel).not.toMatch(/\bt\('commerce\.wallet\./);
+    expect(viewModel).not.toMatch(/import \{[^}]*\bt\b[^}]*\}\s*from\s*'\.\.\/\.\.\/i18n'/);
+    expect(viewModel).toMatch(/import \{ namespaceT \} from '\.\.\/\.\.\/i18n\/i18n';/);
   });
 });

@@ -8,11 +8,12 @@ import { LiquidGlassBackdrop } from '../components/LiquidGlassBackdrop';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { TabParamList, RootStackParamList } from './types';
-import { Space, Radius, Typography, Stroke, Elevation, IconSize } from '../theme/designTokens';
+import { Space, Radius, Typography, Stroke, Elevation, IconSize, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useStore } from '../store/useStore';
 import { useIsGuest } from '../store/useStore';
 import { useSignupWall } from '../hooks/useSignupWall';
@@ -27,8 +28,12 @@ import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring } from 'react-native-reanimated';
+import { Motion } from '../theme/motionTokens';
+import { TAB_SELECTION_CHROME } from './tabSelectionChrome';
+import { getTabLabelTypography } from './tabLabelTypography';
 
 const Tab = createBottomTabNavigator<TabParamList>();
+// State-aware labels use React Navigation's supported tabBarLabel callback.
 
 // Tab bar geometry — these are deliberate layout values, not token candidates.
 // Shared across platform materials, with 24pt icons and labels below.
@@ -36,8 +41,12 @@ const NAV_HEIGHT = 68;
 // Create button: 52pt hit area (exceeds 44pt minimum), 40pt visible control
 const CREATE_HIT_SIZE = 52;
 const CREATE_CONTROL_SIZE = 40;
-// Profile avatar: 27pt — fits within 28pt tabIconWrap with 0.5pt inset
-const AVATAR_SIZE = 27;
+// Profile avatar geometry is owned by TAB_SELECTION_CHROME; its 31pt focused
+// footprint (27pt avatar + 2pt ring on each side) fits the 32pt icon band.
+interface TabSelectionIndicatorProps {
+  color: string;
+  focused: boolean;
+}
 
 interface TabIconProps {
   name: SemanticIconName | keyof typeof Ionicons.glyphMap;
@@ -45,6 +54,58 @@ interface TabIconProps {
   focused: boolean;
   badgeCount?: number;
 }
+
+interface TabLabelRendererProps {
+  focused: boolean;
+  color: string;
+  children: string;
+}
+
+interface TabLabelProps {
+  focused: boolean;
+  color: string;
+  label: string;
+}
+
+const TabLabel = ({ focused, color, label }: TabLabelProps) => (
+  <Text
+    accessible={false}
+    numberOfLines={1}
+    style={[tabStyles.tabLabel, getTabLabelTypography(focused), { color }]}
+  >
+    {label}
+  </Text>
+);
+
+const renderTabLabel = ({ focused, color, children }: TabLabelRendererProps) => (
+  <TabLabel focused={focused} color={color} label={children} />
+);
+
+const TabSelectionIndicator = ({ color, focused }: TabSelectionIndicatorProps) => {
+  const reducedMotion = useReducedMotion();
+  const progress = useSharedValue(Number(focused));
+
+  useEffect(() => {
+    const target = Number(focused);
+    if (reducedMotion) {
+      progress.value = target;
+    } else {
+      progress.value = withSpring(target, Motion.spring.indicator);
+    }
+  }, [focused, progress, reducedMotion]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ scale: progress.value }],
+  }));
+
+  return (
+    <Reanimated.View
+      pointerEvents="none"
+      style={[tabStyles.selectionIndicator, { backgroundColor: color }, animatedStyle]}
+    />
+  );
+};
 
 const TabIcon = ({ name, color, focused, badgeCount }: TabIconProps) => {
   const { colors } = useAppTheme();
@@ -55,15 +116,26 @@ const TabIcon = ({ name, color, focused, badgeCount }: TabIconProps) => {
 
   return (
     <View style={tabStyles.tabIconWrap} accessible={false} importantForAccessibility="no-hide-descendants">
-      <AppIcon name={name} size={IconSize.lg} color={color} focused={focused} accessible={false} />
-      {displayBadge && (
-        <View
-          style={[tabStyles.badge, { backgroundColor: colors.danger, borderColor: colors.surface }]}
-          accessibilityLabel={`${badgeLabel} unread`}
-        >
-          <Text style={[tabStyles.badgeText, { color: colors.surface }]} maxFontSizeMultiplier={1.3}>{badgeLabel}</Text>
-        </View>
-      )}
+      <TabSelectionIndicator
+        color={colors[TAB_SELECTION_CHROME.indicatorColorToken]}
+        focused={focused}
+      />
+      <View style={tabStyles.tabGlyphWrap}>
+        <AppIcon name={name} size={IconSize.lg} color={color} focused={focused} accessible={false} />
+        {displayBadge && (
+          // A status marker, not a control: the count is announced as part of the
+          // tab button it sits inside, and it has no action to hint. The a11y
+          // lint asks for a hint whenever a label is present; a hint here would
+          // be read out for an element that cannot be activated.
+          // eslint-disable-next-line react-native-a11y/has-accessibility-hint
+          <View
+            style={[tabStyles.badge, { backgroundColor: colors.danger, borderColor: colors.surface }]}
+            accessibilityLabel={`${badgeLabel} unread`}
+          >
+            <Text style={[tabStyles.badgeText, { color: colors.surface }]} maxFontSizeMultiplier={1.3}>{badgeLabel}</Text>
+          </View>
+        )}
+      </View>
     </View>
   );
 };
@@ -98,13 +170,19 @@ const ProfileTabIcon = ({ color, focused }: ProfileTabIconProps) => {
         importantForAccessibility="no-hide-descendants"
         style={tabStyles.tabIconWrap}
       >
-        <AppIcon
-          name="profile"
-          size={IconSize.lg}
-          color={color}
+        <TabSelectionIndicator
+          color={colors[TAB_SELECTION_CHROME.indicatorColorToken]}
           focused={focused}
-          accessible={false}
         />
+        <View style={tabStyles.tabGlyphWrap}>
+          <AppIcon
+            name="profile"
+            size={IconSize.lg}
+            color={color}
+            focused={focused}
+            accessible={false}
+          />
+        </View>
       </View>
     );
   }
@@ -113,22 +191,35 @@ const ProfileTabIcon = ({ color, focused }: ProfileTabIconProps) => {
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      style={[
-        tabStyles.avatarWrap,
-        focused && { borderWidth: 2, borderColor: colors.textPrimary },
-      ]}
+      style={tabStyles.tabIconWrap}
     >
-      {avatarUri ? (
-        <CachedImage
-          uri={avatarUri}
-          style={tabStyles.avatarImage}
-          contentFit="cover"
-        />
-      ) : (
-        <View style={[tabStyles.avatarFallback, { backgroundColor: colors.borderSubtle }]}>
-          <Text style={[tabStyles.avatarFallbackText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>{initials}</Text>
-        </View>
-      )}
+      <TabSelectionIndicator
+        color={colors[TAB_SELECTION_CHROME.indicatorColorToken]}
+        focused={focused}
+      />
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          tabStyles.avatarWrap,
+          focused && {
+            borderWidth: TAB_SELECTION_CHROME.profileFocusRingWidth,
+            borderColor: colors.textPrimary,
+          },
+        ]}
+      >
+        {avatarUri ? (
+          <CachedImage
+            uri={avatarUri}
+            style={tabStyles.avatarImage}
+            contentFit="cover"
+          />
+        ) : (
+          <View style={[tabStyles.avatarFallback, { backgroundColor: colors.borderSubtle }]}>
+            <Text style={[tabStyles.avatarFallbackText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>{initials}</Text>
+          </View>
+        )}
+      </View>
     </View>
   );
 };
@@ -298,13 +389,8 @@ export default function TabNavigator() {
           // Create stays label-less via its custom tabBarButton (no label prop).
           tabBarShowLabel: true,
           tabBarHideOnKeyboard: true,
-          // Compact 10pt label below each icon. Active/inactive tint is
-          // controlled by tabBarActiveTintColor / tabBarInactiveTintColor.
-          tabBarLabelStyle: {
-            fontSize: TypographyV2.meta.size,
-            fontFamily: TypographyV2.meta.fontFamily,
-            letterSpacing: TypographyV2.meta.letterSpacing,
-            marginTop: Space.xs },
+          // Per-state label sizes come from each tab's tabBarLabel renderer.
+          // Active/inactive tint remains controlled by the library's colors.
           // The backdrop owns platform material: opaque Android canvas,
           // supported iOS glass, and an opaque accessibility fallback.
           tabBarStyle: {
@@ -352,7 +438,7 @@ export default function TabNavigator() {
           name="Home"
           getComponent={() => require('./tabStacks/HomeStack').HomeStack}
           options={{
-            tabBarLabel: 'Home',
+            tabBarLabel: renderTabLabel,
             freezeOnBlur: true,
             tabBarIcon: ({ color, focused }) => (
               <TabIcon name="home" color={color} focused={focused} />
@@ -363,7 +449,7 @@ export default function TabNavigator() {
           name="Explore"
           getComponent={() => require('./tabStacks/ExploreStack').ExploreStack}
           options={{
-            tabBarLabel: 'Explore',
+            tabBarLabel: renderTabLabel,
             freezeOnBlur: true,
             tabBarIcon: ({ color, focused }) => (
               <TabIcon name="explore" color={color} focused={focused} />
@@ -396,7 +482,7 @@ export default function TabNavigator() {
           name="Inbox"
           getComponent={() => require('./tabStacks/InboxStack').InboxStack}
           options={{
-            tabBarLabel: 'Inbox',
+            tabBarLabel: renderTabLabel,
             freezeOnBlur: true,
             tabBarIcon: ({ color, focused }) => (
               <TabIcon
@@ -426,7 +512,13 @@ export default function TabNavigator() {
           getComponent={() => require('./tabStacks/ProfileStack').ProfileStack}
           options={{
             // Guest mode: the Profile tab becomes a "Sign in" entry point.
-            tabBarLabel: isGuest ? 'Sign in' : 'Profile',
+            tabBarLabel: ({ focused, color }) => (
+              <TabLabel
+                focused={focused}
+                color={color}
+                label={isGuest ? 'Sign in' : 'Profile'}
+              />
+            ),
             freezeOnBlur: true,
             tabBarIcon: ({ color, focused }) => (
               <ProfileTabIcon color={color} focused={focused} />
@@ -459,17 +551,38 @@ export default function TabNavigator() {
 
 // Static layout styles (no theme-dependent colors)
 const tabStyles = StyleSheet.create({
+  tabLabel: {
+    marginTop: TAB_SELECTION_CHROME.labelGap,
+    textAlign: 'center',
+    backgroundColor: 'transparent' },
   tabBarItem: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 0,
-    minHeight: 44 },
+    // The box every reference names for a control (mtrl_min_touch_target_size /
+    // min_touch_target_unit = 48dp). The item's own content — a 32pt indicator
+    // band, the 4pt label gap and a 16pt line — already stands taller than
+    // this, so the floor changes nothing that was rendering.
+    minHeight: Control.row },
   tabIconWrap: {
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    width: 28,
-    height: 28 },
+    width: TAB_SELECTION_CHROME.iconWrapWidth,
+    height: TAB_SELECTION_CHROME.iconWrapHeight },
+  tabGlyphWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    width: TAB_SELECTION_CHROME.glyphWrapSize,
+    height: TAB_SELECTION_CHROME.glyphWrapSize },
+  selectionIndicator: {
+    position: 'absolute',
+    left: TAB_SELECTION_CHROME.indicatorMarginHorizontal,
+    top: 0,
+    width: TAB_SELECTION_CHROME.indicatorWidth,
+    height: TAB_SELECTION_CHROME.indicatorHeight,
+    borderRadius: TAB_SELECTION_CHROME.indicatorRadius },
   badge: {
     position: 'absolute',
     top: -7,
@@ -498,20 +611,20 @@ const tabStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center' },
   avatarWrap: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2,
+    width: TAB_SELECTION_CHROME.profileAvatarSize,
+    height: TAB_SELECTION_CHROME.profileAvatarSize,
+    borderRadius: TAB_SELECTION_CHROME.profileAvatarSize / 2,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center' },
   avatarImage: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2 },
+    width: TAB_SELECTION_CHROME.profileAvatarSize,
+    height: TAB_SELECTION_CHROME.profileAvatarSize,
+    borderRadius: TAB_SELECTION_CHROME.profileAvatarSize / 2 },
   avatarFallback: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2,
+    width: TAB_SELECTION_CHROME.profileAvatarSize,
+    height: TAB_SELECTION_CHROME.profileAvatarSize,
+    borderRadius: TAB_SELECTION_CHROME.profileAvatarSize / 2,
     alignItems: 'center',
     justifyContent: 'center' },
   avatarFallbackText: {

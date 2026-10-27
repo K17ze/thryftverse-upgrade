@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { HitSlop } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
@@ -44,7 +44,7 @@ export function ManualDispatchForm({
         <Text style={[styles.carrierSelectorText, !shippingProvider && styles.placeholderText]}>
           {shippingProvider || 'Select carrier'}
         </Text>
-        <Ionicons name={showCarrierDropdown ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} aria-hidden={true} />
+        <AppIcon concept={showCarrierDropdown ? 'chevron-up' : 'chevron-down'} size="sm" color="textMuted" decorative />
       </Pressable>
 
       {showCarrierDropdown && (
@@ -68,7 +68,7 @@ export function ManualDispatchForm({
                 {carrier}
               </Text>
               {shippingProvider === carrier && (
-                <Ionicons name="checkmark" size={16} color={colors.brand} aria-hidden={true} />
+                <AppIcon concept="check" size="sm" color="brand" decorative />
               )}
             </Pressable>
           ))}
@@ -102,7 +102,7 @@ export function ManualDispatchForm({
           accessibilityRole="button"
           accessibilityLabel="Paste tracking number from clipboard"
         >
-          <Ionicons name="clipboard-outline" size={18} color={colors.brand} accessible={false} />
+          <AppIcon name="clipboard-outline" size="compact" color="brand" decorative />
         </Pressable>
       </View>
 

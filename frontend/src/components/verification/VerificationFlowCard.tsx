@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { HitSlop } from '../../theme/designTokens';
 import { createVerificationScreenStyles } from './verificationScreenStyles';
@@ -41,7 +41,7 @@ export function VerificationFlowCard({
           hitSlop={HitSlop.around(22)}
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Ionicons name="close-outline" size={22} color={colors.textMuted} />
+          <AppIcon name="close-outline" size="standard" color="textMuted" decorative />
         </Pressable>
       </View>
       <View style={styles.flowBody}>{children}</View>

@@ -8,8 +8,8 @@ import {
   RefreshControl,
   TextInput } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { openProfile } from '../navigation/openProfile';
@@ -173,7 +173,7 @@ export default function ConnectionListScreen() {
       {/* Search bar */}
       <View style={styles.searchRow}>
         <View style={styles.searchInputWrap}>
-          <Ionicons name="search-outline" size={16} color={colors.textMuted} style={styles.searchIcon} />
+          <AppIcon concept="search" size="sm" color="textMuted" style={styles.searchIcon} decorative />
           <TextInput
             style={styles.searchInput}
             placeholder={searchPlaceholder}
@@ -191,7 +191,7 @@ export default function ConnectionListScreen() {
               accessibilityLabel="Clear search"
               hitSlop={HitSlop.around(16)}
             >
-              <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+              <AppIcon concept="close" variant="filled" size="sm" color="textMuted" decorative />
             </Pressable>
           ) : null}
         </View>

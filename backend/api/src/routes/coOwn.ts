@@ -2245,11 +2245,74 @@ app.get('/co-own/assets', async (request) => {
 
 app.get('/co-own/watchlist', async (request) => {
   const userId = resolveAuthenticatedUserId(request);
-  const { limit } = z
-    .object({ limit: z.coerce.number().int().min(1).max(200).default(50) })
+  // Same paging contract as the public catalogue — an opaque offset cursor,
+  // bounded page size, and server-side search/sort so the hub's watchlist
+  // segment reads one convention instead of two.
+  const parsedQuery = z
+    .object({
+      limit: z.coerce.number().int().min(1).max(200).default(50),
+      // Opaque offset cursor (base64-encoded integer). Absent = first page.
+      cursor: z.string().max(64).optional(),
+      // Free-text filter over title, category, issuer username and
+      // jurisdiction — identical fields to the catalogue search.
+      search: z.string().max(200).optional(),
+      // 'watched' preserves the historical ordering (most recently starred
+      // first); the market sorts reuse the catalogue's clause semantics.
+      sort: z
+        .enum(['watched', 'volume', 'price_asc', 'price_desc', 'newest', 'movers'])
+        .default('watched'),
+    })
     .parse(request.query);
+  const { limit, search, sort } = parsedQuery;
 
   const haltState = await getOnezeMintBurnHaltState();
+
+  const orderClause =
+    sort === 'price_asc'
+      ? 'ORDER BY sa.unit_price_gbp ASC, sa.id ASC'
+      : sort === 'price_desc'
+        ? 'ORDER BY sa.unit_price_gbp DESC, sa.id ASC'
+        : sort === 'movers'
+          ? 'ORDER BY ABS(sa.market_move_pct_24h) DESC NULLS LAST, sa.id DESC'
+          : sort === 'newest'
+            ? 'ORDER BY sa.created_at DESC, sa.id DESC'
+            : sort === 'volume'
+              ? 'ORDER BY sa.volume_24h_gbp DESC, sa.created_at DESC, sa.id DESC'
+              : 'ORDER BY w.created_at DESC, w.asset_id DESC';
+
+  let offset = 0;
+  if (parsedQuery.cursor) {
+    try {
+      const decoded = Number(Buffer.from(parsedQuery.cursor, 'base64').toString('utf-8'));
+      // Bound the offset so a malformed cursor cannot force a deep scan.
+      if (Number.isInteger(decoded) && decoded >= 0 && decoded <= 100_000) {
+        offset = decoded;
+      }
+    } catch {
+      // Invalid cursor — treat as first page.
+    }
+  }
+
+  const whereConditions: string[] = [];
+  const whereParams: Array<string | number> = [userId];
+  whereConditions.push('w.user_id = $1');
+
+  const searchTerm = search?.trim();
+  if (searchTerm) {
+    // Escape ILIKE metacharacters so user input can't act as a pattern.
+    const escaped = searchTerm.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    whereParams.push(`%${escaped}%`);
+    whereConditions.push(
+      `(sa.title ILIKE $${whereParams.length} OR sa.issuer_jurisdiction ILIKE $${whereParams.length} OR u.username ILIKE $${whereParams.length} OR l.category ILIKE $${whereParams.length})`,
+    );
+  }
+
+  // Fetch one extra row so "exactly limit rows remain" is distinguishable
+  // from "limit rows and more remain" — no empty final page.
+  whereParams.push(limit + 1, offset);
+  const whereClause = `WHERE ${whereConditions.join(' AND ')}`;
+  const limitPlaceholder = `$${whereParams.length - 1}`;
+  const offsetPlaceholder = `$${whereParams.length}`;
 
   const result = await db.query<CoOwnAssetListRow>(
     `
@@ -2311,16 +2374,23 @@ app.get('/co-own/watchlist', async (request) => {
           AND o.remaining_units > 0
           AND (o.expires_at IS NULL OR o.expires_at > NOW())
       ) book ON TRUE
-      WHERE w.user_id = $1
-      ORDER BY w.created_at DESC
-      LIMIT $2
+      ${whereClause}
+      ${orderClause}
+      LIMIT ${limitPlaceholder}
+      OFFSET ${offsetPlaceholder}
     `,
-    [userId, limit]
+    whereParams
   );
+
+  const hasMore = result.rows.length > limit;
+  const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
   return {
     ok: true,
-    items: result.rows.map((row) => toCoOwnAssetListItem(row, haltState.halted)),
+    nextCursor: hasMore
+      ? Buffer.from(String(offset + limit)).toString('base64')
+      : null,
+    items: pageRows.map((row) => toCoOwnAssetListItem(row, haltState.halted)),
   };
 });
 

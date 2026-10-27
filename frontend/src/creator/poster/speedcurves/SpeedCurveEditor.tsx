@@ -29,7 +29,7 @@ import {
   Text,
   ScrollView,
   LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   runOnJS,
@@ -55,10 +55,10 @@ import {
   Radius,
   Stroke,
   Control,
+  HitSlop,
   FontFamily,
   LetterSpacing } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { IconGrammar } from '../../../theme/designTokens';
 
 export interface SpeedCurveEditorProps {
   curve: SpeedCurve;
@@ -68,6 +68,9 @@ export interface SpeedCurveEditorProps {
 const CURVE_HEIGHT = 200;
 const POINT_RADIUS = 6;
 const POINT_HIT = 28; // generous hit area for dragging
+// Keep the 12pt point ink and grow its direct-manipulation target:
+// 28 + HitSlop.around(28)(10) + 10 = 48pt.
+const POINT_HIT_SLOP = HitSlop.around(POINT_HIT);
 const EASINGS: SpeedCurveEasing[] = ['linear', 'smooth', 'hold'];
 const EASING_LABELS: Record<SpeedCurveEasing, string> = {
   linear: 'Linear',
@@ -440,7 +443,7 @@ export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
                 accessibilityHint="Lowers the point speed"
                 hitSlop={Control.hit / 2}
               >
-                <Ionicons name="remove" size={IconGrammar.metadata} color={colors.textPrimary} />
+                <AppIcon name="remove" variant="filled" size="sm" color="textPrimary" decorative />
               </Pressable>
               <Text style={[styles.valueText, { color: colors.textPrimary }]}>
                 {selectedPoint.speed.toFixed(2)}x
@@ -453,7 +456,7 @@ export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
                 accessibilityHint="Raises the point speed"
                 hitSlop={Control.hit / 2}
               >
-                <Ionicons name="add" size={IconGrammar.metadata} color={colors.textPrimary} />
+                <AppIcon concept="add" size="sm" color="textPrimary" decorative />
               </Pressable>
             </View>
           </View>
@@ -472,7 +475,7 @@ export function SpeedCurveEditor({ curve, onChange }: SpeedCurveEditorProps) {
             accessibilityHint="Removes this control point"
             style={({ pressed }) => [styles.deleteButton, pressed && { opacity: 0.6 }]}
           >
-            <Ionicons name="trash-outline" size={16} color={colors.dangerText} />
+            <AppIcon concept="delete" size="sm" color="dangerText" decorative />
             <Text style={[styles.deleteLabel, { color: colors.dangerText }]}>Delete</Text>
           </Pressable>
         </View>
@@ -528,7 +531,7 @@ const DraggablePoint = React.memo(function DraggablePoint({
     () =>
       Gesture.Pan()
         .minDistance(3)
-        .hitSlop((Control.hit - POINT_HIT) / 2)
+        .hitSlop(POINT_HIT_SLOP)
         .onBegin(() => {
           'worklet';
           dragXSV.value = 0;
@@ -569,7 +572,7 @@ const DraggablePoint = React.memo(function DraggablePoint({
           },
           animStyle,
         ]}
-        hitSlop={(Control.hit - POINT_HIT) / 2}
+        hitSlop={POINT_HIT_SLOP}
         onStartShouldSetResponder={() => true}
         onResponderGrant={onSelect}
         accessibilityRole="adjustable"
@@ -654,9 +657,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Space.md },
   easingButton: {
+    // A text easing control is a full button, so its drawn box reaches 48pt.
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
-    height: 36,
+    height: Control.row,
     borderRadius: Radius.sm,
     justifyContent: 'center' },
   easingLabel: {

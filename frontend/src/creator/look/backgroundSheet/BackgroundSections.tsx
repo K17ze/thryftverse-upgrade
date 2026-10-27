@@ -9,8 +9,7 @@ import React from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls/CreatorSlider';
@@ -267,7 +266,7 @@ export function ImageSection({
             accessibilityLabel="Change image"
             accessibilityHint="Opens the photo library to pick a different background image"
           >
-            <Ionicons name="swap-horizontal-outline" size={IconGrammar.metadata} color={colors.textPrimary} />
+            <AppIcon name="swap-horizontal-outline" size="sm" color="textPrimary" decorative />
             <Text style={[styles.imageChangeBtnText, { color: colors.textPrimary }]}>
               {isPickingImage ? 'Opening…' : 'Change Image'}
             </Text>

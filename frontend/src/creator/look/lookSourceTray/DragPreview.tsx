@@ -5,9 +5,8 @@
  */
 import React from 'react';
 import { View, Text, Image, type StyleProp, type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, { type AnimatedStyle } from 'react-native-reanimated';
-import { IconGrammar } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { TrayItem } from './lookSourceTrayShared';
 import { styles } from './lookSourceTrayStyles';
@@ -38,7 +37,7 @@ export function DragPreview({
         />
       ) : (
         <View style={[styles.previewImage, { backgroundColor: colors.surfaceAlt }]}>
-          <Ionicons name="image-outline" size={IconGrammar.hero} color={colors.textMuted} />
+          <AppIcon concept="image" size="xl" color="textMuted" decorative />
         </View>
       )}
       <Text style={[styles.previewTitle, { color: colors.textPrimary }]} numberOfLines={1}>

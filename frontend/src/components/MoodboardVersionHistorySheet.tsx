@@ -140,7 +140,8 @@ export function MoodboardVersionHistorySheet({
               accessibilityLabel={version.isPinned ? 'Unpin version' : 'Pin version'}
             >
               <AppIcon
-                name={version.isPinned ? 'pin' : 'pin-outline'}
+                name="pin"
+                focused={version.isPinned}
                 size={18}
                 color={version.isPinned ? colors.brand : colors.textMuted}
                 accessible={false}

@@ -1,8 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { IconGrammar } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
 import type { CoOwn1ZeBalance } from '../coown';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatWalletBalance, hasWalletSubBalances } from './walletViewModels';
@@ -51,7 +50,7 @@ export function WalletSubBalanceSection({ balance, withdrawable }: WalletSubBala
   return (
     <View style={[styles.withdrawableRow, { borderTopColor: colors.border, borderBottomColor: colors.border }]}>
       <View style={styles.withdrawableLeft}>
-        <Ionicons name="arrow-down-circle-outline" size={IconGrammar.metadata} color={colors.textMuted} />
+        <AppIcon name="arrow-down-circle-outline" size="sm" color="textMuted" decorative />
         <Text style={[styles.withdrawableLabel, { color: colors.textMuted }]}>{t('commerce:wallet.withdrawable')}</Text>
       </View>
       <Text style={[styles.withdrawableValue, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>

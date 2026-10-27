@@ -10,9 +10,8 @@
  */
 import React from 'react';
 import { View, Pressable, type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 
-import { IconGrammar } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -36,6 +35,7 @@ export interface PosterPageSegmentsStyles {
   pageSegmentTarget: ViewStyle;
   pageSegmentTrack: ViewStyle;
   pageSegmentFill: ViewStyle;
+  pageSegmentAddTarget: ViewStyle;
   pageSegmentAdd: ViewStyle;
 }
 
@@ -103,16 +103,17 @@ export function PosterPageSegments({
             </View>
           </Pressable>
         ))}
-        {/* Add frame ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â sits at the end of the page dots row */}
+        {/* Add frame — sits at the end of the page dots row */}
         {pageCount < 10 && (
           <PressScale
             onPress={handleAddFrame}
-            style={styles.pageSegmentAdd}
+            style={styles.pageSegmentAddTarget}
             accessibilityLabel={t('composer.addFrame')}
             accessibilityHint={t('composer.addFrameHint')}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="add" size={IconGrammar.metadata} color={colors.scrimTextSecondary} />
+            <View style={styles.pageSegmentAdd}>
+              <AppIcon concept="add" size="sm" color="scrimTextSecondary" decorative />
+            </View>
           </PressScale>
         )}
       </View>

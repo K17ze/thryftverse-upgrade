@@ -34,7 +34,6 @@ import {
   TextInput,
   ScrollView,
   FlatList,
-  useWindowDimensions,
   type TextStyle,
   type ViewStyle } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
@@ -46,6 +45,7 @@ import {
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
+import { useSheetContentWidth } from '../../shared/sheetChrome';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { AppIcon } from '../../../components/common/AppIcon';
@@ -86,8 +86,21 @@ export function StickerBrowserSheet({
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
-  const { width: screenWidth } = useWindowDimensions();
-  const styles = useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
+  const sheetContentWidth = useSheetContentWidth();
+  const columns = useMemo(
+    () => Math.max(
+      1,
+      Math.min(
+        GRID_COLUMNS,
+        Math.floor((sheetContentWidth - Space.md * 2 + Space.xs) / (CELL_TOUCH + Space.xs)),
+      ),
+    ),
+    [sheetContentWidth],
+  );
+  const styles = useMemo(
+    () => createStyles(colors, sheetContentWidth, columns),
+    [colors, sheetContentWidth, columns],
+  );
 
   const [activeCategoryId, setActiveCategoryId] = useState<string>(
     categories[0]?.id ?? 'auto',
@@ -343,7 +356,7 @@ export function StickerBrowserSheet({
               data={gridData}
               renderItem={renderItem}
               keyExtractor={keyExtractor}
-              numColumns={GRID_COLUMNS}
+              numColumns={columns}
               contentContainerStyle={styles.gridContent}
               showsVerticalScrollIndicator={false}
             />
@@ -403,10 +416,10 @@ const StickerCell = React.memo(function StickerCell({
 
 // ── Styles ───────────────────────────────────────────────────────────
 
-function createStyles(colors: ThemeColors, screenWidth: number) {
-  /** Square cell side: screen width minus sheet padding and inter-cell gaps. */
+function createStyles(colors: ThemeColors, contentWidth: number, columns: number) {
+  /** Square cell side: capped sheet width minus padding and inter-cell gaps. */
   const CELL_SIZE = Math.floor(
-    (screenWidth - Space.md * 2 - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS,
+    (contentWidth - Space.md * 2 - Space.xs * (columns - 1)) / columns,
   );
   return StyleSheet.create({
     container: {

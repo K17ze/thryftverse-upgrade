@@ -129,6 +129,37 @@ const ITEM_STATES: readonly UploadQueueItemState[] = [
   'cancelled',
 ];
 
+/**
+ * Pipeline position for a queue item — the same phase grammar the durable
+ * `UploadManager` exposes (`UploadPhase`), for mediapublisher parity:
+ * IDLE → TRANSCODING → UPLOADING → (SharePhase) POLLING → DONE. Item
+ * state is the session lifecycle; this projection is where in the
+ * prepare → transfer → finalize pipeline the bytes are.
+ */
+export type UploadQueuePhase =
+  | 'idle'
+  | 'preparing'
+  | 'transferring'
+  | 'finalizing'
+  | 'done';
+
+/** Map an item's lifecycle state onto its pipeline phase. */
+export function uploadQueuePhaseForState(state: UploadQueueItemState): UploadQueuePhase {
+  switch (state) {
+    case 'preparing':
+      return 'preparing';
+    case 'uploading':
+      return 'transferring';
+    case 'processing':
+      return 'finalizing';
+    case 'uploaded':
+      return 'done';
+    // pending / failed / cancelled: no live pipeline position.
+    default:
+      return 'idle';
+  }
+}
+
 /** Extract an HTTP status from an upload/API error, or undefined for a
  *  network-level failure that never reached the server. */
 function getErrorStatus(err: unknown): number | undefined {

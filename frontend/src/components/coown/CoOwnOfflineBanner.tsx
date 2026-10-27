@@ -10,7 +10,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -34,7 +34,7 @@ export function CoOwnOfflineBanner({ isOffline, lastSyncedLabel }: CoOwnOfflineB
       accessibilityRole="alert"
       accessibilityLabel={`Offline. ${lastSyncedLabel ? `Last synced ${lastSyncedLabel}.` : ''} Showing cached data.`}
     >
-      <Ionicons name="cloud-offline-outline" size={14} color={colors.warningText} />
+      <AppIcon name="cloud-offline-outline" size="xs" color="warningText" decorative />
       <View style={styles.textWrap}>
         <Text style={[styles.title, { color: colors.warningText }]} numberOfLines={1}>
           Offline

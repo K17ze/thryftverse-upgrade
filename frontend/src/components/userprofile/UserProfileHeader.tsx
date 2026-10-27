@@ -1,7 +1,6 @@
 import React from 'react';
 import { ShopInventoryControls, type ShopInventoryControlsProps } from './ShopInventoryControls';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import type { SharedValue } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
@@ -21,6 +20,7 @@ import { ProfileHero } from '../profile/ProfileHero';
 import { TabRail, SegmentedControl, type TabKey } from '../profile/ProfileTabRail';
 import { ReviewSummaryBlock } from '../profile/ProfileReviews';
 import { ShopRail, type ShopRailItem } from '../profile/ShopRail';
+import { AppIcon } from '../common/AppIcon';
 import type { UserProfileTab, UserProfileShopSegment } from '../../hooks/userprofile';
 import { formatShortDate } from '../../utils/dateFormat';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -140,7 +140,7 @@ export function UserProfileHeader({
           viewer-dependent). sellerTrust is a secondary signal for detailed trust. */}
       {awayState?.holidayMode === true ? (
         <View style={[styles.awayBanner, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-          <Ionicons name="pause-circle" size={18} color={MUTED} />
+          <AppIcon name="pause-circle" size="compact" color="textMuted" decorative />
           <View style={styles.awayBannerTextWrap}>
             <Text style={[styles.awayBannerTitle, { color: TEXT }]}>
               {t('common:awayMode.shopOnHoliday')}

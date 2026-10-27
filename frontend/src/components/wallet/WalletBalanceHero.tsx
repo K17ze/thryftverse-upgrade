@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, HitSlop, IconGrammar } from '../../theme/designTokens';
+import { Control, HitSlop } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatWalletBalance } from './walletViewModels';
@@ -46,10 +46,11 @@ export function WalletBalanceHero({
           accessibilityLabel={balanceHidden ? t('commerce:wallet.showBalance') : t('commerce:wallet.hideBalance')}
           accessibilityHint={t('commerce:wallet.a11y.togglesPrivacy')}
         >
-          <Ionicons
-            name={balanceHidden ? 'eye-off-outline' : 'eye-outline'}
-            size={IconGrammar.standard}
-            color={colors.textSecondary}
+          <AppIcon
+            name={balanceHidden ? 'eyeOff' : 'eye'}
+            size="standard"
+            color="textSecondary"
+            decorative
           />
         </Pressable>
       </View>
@@ -72,7 +73,7 @@ export function WalletBalanceHero({
       )}
       {usdLabel && !balanceHidden && (
         <View style={styles.localFiatRow}>
-          <Ionicons name="cash-outline" size={IconGrammar.badge} color={colors.textMuted} />
+          <AppIcon concept="payout" size="micro" color="textMuted" decorative />
           <Text style={[styles.localFiatText, { color: colors.textMuted }]} numberOfLines={1} accessibilityLabel={`${usdLabel} USD at par`} maxFontSizeMultiplier={2}>
             {usdLabel}
             <Text style={styles.localFiatSuffix}> USD · at par</Text>

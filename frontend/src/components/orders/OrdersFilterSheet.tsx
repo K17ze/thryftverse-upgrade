@@ -4,12 +4,12 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  Modal,
   ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { Control, HitSlop, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { BottomSheet } from '../BottomSheet';
 
 export type FilterClassification =
   | 'all'
@@ -70,20 +70,8 @@ export function OrdersFilterSheet({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close filter">
-        <Pressable
-          style={[styles.sheet, { backgroundColor: colors.background }]}
-          onPress={(e) => e.stopPropagation()}
-        accessibilityRole="button"
-        >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
-
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.8} scrollable={false}>
+      <View style={styles.content}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>
               Filter orders
@@ -94,7 +82,7 @@ export function OrdersFilterSheet({
               accessibilityRole="button"
               accessibilityLabel="Close filter sheet"
             >
-              <Ionicons name="close" size={22} color={colors.textPrimary} />
+              <AppIcon concept="close" size="standard" color="textPrimary" decorative />
             </Pressable>
           </View>
 
@@ -123,7 +111,7 @@ export function OrdersFilterSheet({
                     {option.label}
                   </Text>
                   {isSelected && (
-                    <Ionicons name="checkmark" size={18} color={colors.brand} />
+                    <AppIcon concept="check" size="compact" color="brand" decorative />
                   )}
                 </Pressable>
               );
@@ -151,7 +139,7 @@ export function OrdersFilterSheet({
                     All years
                   </Text>
                   {localYear === null && (
-                    <Ionicons name="checkmark" size={18} color={colors.brand} />
+                    <AppIcon concept="check" size="compact" color="brand" decorative />
                   )}
                 </Pressable>
                 {availableYears.map((year) => {
@@ -175,7 +163,7 @@ export function OrdersFilterSheet({
                         {year}
                       </Text>
                       {isSelected && (
-                        <Ionicons name="checkmark" size={18} color={colors.brand} />
+                        <AppIcon concept="check" size="compact" color="brand" decorative />
                       )}
                     </Pressable>
                   );
@@ -208,29 +196,16 @@ export function OrdersFilterSheet({
               </Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+      </View>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end' },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+  content: {
     paddingHorizontal: Space.md,
     paddingBottom: Space.xl,
-    maxHeight: '80%' },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    alignSelf: 'center',
-    marginTop: Space.sm,
-    marginBottom: Space.md },
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

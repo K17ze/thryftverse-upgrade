@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -24,7 +24,7 @@ export function ConvertReceiptStep({ result }: Props) {
   return (
     <View>
       <View style={styles.receiptWrap}>
-        <Ionicons name="checkmark-circle" size={56} color={colors.successText} style={styles.stepIcon} />
+        <AppIcon name="checkmark-circle" size="display" color="successText" style={styles.stepIcon} decorative />
         <Text style={[styles.receiptTitle, { color: colors.textPrimary }]}>
           Conversion complete
         </Text>

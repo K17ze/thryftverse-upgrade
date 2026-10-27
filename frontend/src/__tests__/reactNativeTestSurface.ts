@@ -193,6 +193,34 @@ const findDOMNode = (component?: unknown) => component ?? null;
 
 const dispatchViewManagerCommand = vi.fn();
 
+/**
+ * The hardware back affordance. Node has no back button, so this models the
+ * subscription contract React Native defines — the most recently added listener
+ * is asked first, and a listener that returns true consumes the press — and adds
+ * `pressHardwareBack`, so a test can drive the affordance the way a device would
+ * rather than only checking that a sheet has a close button.
+ */
+type BackPressListener = () => boolean | undefined | void;
+const backPressListeners: BackPressListener[] = [];
+
+const BackHandler = {
+  addEventListener: (_eventName: 'hardwareBackPress', listener: BackPressListener) => {
+    backPressListeners.push(listener);
+    return { remove: () => BackHandler.removeEventListener('hardwareBackPress', listener) };
+  },
+  removeEventListener: (_eventName: 'hardwareBackPress', listener: BackPressListener) => {
+    const index = backPressListeners.lastIndexOf(listener);
+    if (index !== -1) backPressListeners.splice(index, 1);
+  },
+  pressHardwareBack: (): boolean => {
+    for (let index = backPressListeners.length - 1; index >= 0; index -= 1) {
+      if (backPressListeners[index]() === true) return true;
+    }
+    return false;
+  },
+  listenerCount: (): number => backPressListeners.length,
+};
+
 const surface = {
   View,
   Text,
@@ -224,6 +252,7 @@ const surface = {
   findNodeHandle,
   findDOMNode,
   dispatchViewManagerCommand,
+  BackHandler,
 };
 
 export {
@@ -257,6 +286,7 @@ export {
   findNodeHandle,
   findDOMNode,
   dispatchViewManagerCommand,
+  BackHandler,
 };
 
 export default surface;

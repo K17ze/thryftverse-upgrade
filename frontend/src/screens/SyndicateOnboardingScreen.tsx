@@ -9,8 +9,8 @@ import Reanimated, {
 } from 'react-native-reanimated';
 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
@@ -38,7 +38,7 @@ const SLIDES = [
     body: 'Browse available items, see the unit price, and buy as many units as you want. Settlement is in 1ZE. A 1% fee applies.',
   },
   {
-    icon: 'swap-horizontal-outline' as const,
+    icon: 'trade' as const,
     title: 'Sell when you are ready',
     body: 'List your units for sale at market price or set a limit. Buyers must match your offer for the trade to fill. Liquidity is not guaranteed.',
   },
@@ -106,7 +106,7 @@ export default function CoOwnOnboardingScreen() {
             accessibilityLabel="Previous slide"
             accessibilityHint="Go back to the previous Co-Own introduction slide"
           >
-            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+            <AppIcon concept="back" variant="filled" size="standard" color="textPrimary" decorative />
           </AnimatedPressable>
         ) : (
           <AnimatedPressable
@@ -117,7 +117,7 @@ export default function CoOwnOnboardingScreen() {
             accessibilityRole="button"
             accessibilityLabel="Close"
           >
-            <Ionicons name="close" size={22} color={colors.textPrimary} />
+            <AppIcon concept="close" size="standard" color="textPrimary" decorative />
           </AnimatedPressable>
         )}
         <Text style={[styles.progressLabel, { color: colors.textMuted }]}>
@@ -142,7 +142,7 @@ export default function CoOwnOnboardingScreen() {
           exiting={slideExit}
           style={styles.heroSlide}
         >
-          <Ionicons name={slide.icon} size={64} color={colors.brand} style={styles.slideIcon} />
+          <AppIcon name={slide.icon} size="display" color="brand" style={styles.slideIcon} decorative />
 
           {/* Welcome badge — shown only on the first slide */}
           {index === 0 && (
@@ -164,7 +164,7 @@ export default function CoOwnOnboardingScreen() {
                 'Trust, protection, and risk disclosure',
               ].map((item, i) => (
                 <View key={i} style={styles.checklistItem}>
-                  <Ionicons name="checkmark-circle-outline" size={14} color={colors.brand} />
+                  <AppIcon name="shieldCheck" size="xs" color="brand" decorative />
                   <Text style={[styles.checklistText, { color: colors.textSecondary }]}>{item}</Text>
                 </View>
               ))}
@@ -199,7 +199,7 @@ export default function CoOwnOnboardingScreen() {
           <Text style={[styles.primaryBtnText, { color: colors.background }]}>
             {isLast ? 'Enter Co-Own' : 'Next'}
           </Text>
-          <Ionicons name="arrow-forward" size={16} color={colors.background} />
+          <AppIcon concept="forward" variant="filled" size="sm" color="background" decorative />
         </AnimatedPressable>
       </View>
     </SafeAreaView>

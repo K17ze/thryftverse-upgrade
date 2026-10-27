@@ -1,6 +1,5 @@
 import React, { ErrorInfo, ReactNode } from 'react';
 import { View, Text, StyleSheet, Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as ExpoLinking from 'expo-linking';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -8,6 +7,7 @@ import { trackTelemetryEvent } from '../../lib/telemetry';
 import { Sentry, isSentryAvailable } from './sentry';
 import { resetNavigationToHome, getAppNavigationRef } from './appNavigation';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Typography, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -192,7 +192,7 @@ function CrashRecoveryUI({
 
         {/* Warning icon */}
         <Reanimated.View entering={enter} style={styles.iconBox}>
-          <Ionicons name="warning-outline" size={56} color={colors.dangerText} />
+          <AppIcon concept="warning" size="xxl" color="dangerText" decorative />
         </Reanimated.View>
 
         <Reanimated.Text entering={enter} style={styles.title}>
@@ -221,7 +221,7 @@ function CrashRecoveryUI({
             scaleValue={0.97}
             autoHaptic
           >
-            <Ionicons name="refresh-outline" size={20} color={colors.background} style={styles.btnIcon} />
+            <AppIcon concept="refresh" size="md" color="background" style={styles.btnIcon} decorative />
             <Text style={styles.primaryBtnText}>Reload app</Text>
           </AnimatedPressable>
         </Reanimated.View>
@@ -238,7 +238,7 @@ function CrashRecoveryUI({
             scaleValue={0.97}
             autoHaptic
           >
-            <Ionicons name="home-outline" size={20} color={colors.textPrimary} style={styles.btnIcon} />
+            <AppIcon concept="home" size="md" color="textPrimary" style={styles.btnIcon} decorative />
             <Text style={styles.secondaryBtnText}>Go to home</Text>
           </AnimatedPressable>
         </Reanimated.View>

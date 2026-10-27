@@ -19,8 +19,8 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Pressable, StyleProp, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useStateCopy, type StateCopyState } from '../../theme/stateCopyRegistry';
@@ -44,7 +44,7 @@ export interface StateCopyViewProps {
 // ── Icon mapping ────────────────────────────────────────────────────────────
 // One icon per state. All 24pt, colors.textMuted — calm, not alarming.
 
-const STATE_ICONS: Record<StateCopyState, React.ComponentProps<typeof Ionicons>['name']> = {
+const STATE_ICONS: Record<StateCopyState, string> = {
   loading: 'sync-outline',
   empty: 'cube-outline',
   emptyFiltered: 'filter-outline',
@@ -112,7 +112,7 @@ export function StateCopyView({
       style={[styles.container, style]}
       accessibilityLiveRegion={isErrorish ? 'assertive' : 'polite'}
     >
-      <Ionicons name={iconName} size={24} color={colors.textMuted} />
+      <AppIcon name={iconName} size="lg" color="textMuted" decorative />
 
       <Text
         style={[styles.message, { color: isErrorish ? colors.warningText : colors.textSecondary }]}

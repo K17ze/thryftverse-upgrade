@@ -1,6 +1,6 @@
 import React from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { EmptyState } from '../EmptyState';
 import { AppButton } from '../ui/AppButton';
 import { MoodboardCollectionGrid } from '../profile/MoodboardCollectionGrid';
@@ -65,7 +65,7 @@ export function ClosetCollectionsSection({
       {/* FAB-style create button on Collections tab */}
       <AppButton
         title="Create Collection"
-        icon={<Ionicons name="add" size={16} color={colors.background} />}
+        icon={<AppIcon concept="add" size="sm" color={colors.background} decorative />}
         onPress={onCreateCollection}
         style={closetStyles.createCollectionBtn}
       />

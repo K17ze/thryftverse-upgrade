@@ -11,7 +11,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, ExchangeLayout, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -152,7 +152,7 @@ export function CoOwnMarketStatusStrip({
           style={[styles.staleBadge, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}
           accessibilityLabel={`Data stale${dataStaleAgeLabel ? `, last updated ${dataStaleAgeLabel}` : ''}`}
         >
-          <Ionicons name="time-outline" size={10} color={colors.warningText} />
+          <AppIcon concept="pending" size="micro" color="warningText" decorative />
           <Text style={[styles.staleBadgeText, { color: colors.warningText }]} numberOfLines={1}>
             Data stale{dataStaleAgeLabel ? ` · ${dataStaleAgeLabel}` : ''}
           </Text>
@@ -193,7 +193,7 @@ function PressableChip({
       <Text style={[styles.chipText, { color: colors.textSecondary }]} numberOfLines={1}>
         {label}
       </Text>
-      <Ionicons name="chevron-forward" size={10} color={colors.textMuted} />
+      <AppIcon concept="chevron-right" size="micro" color="textMuted" decorative />
     </Pressable>
   );
 }

@@ -29,7 +29,9 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
  */
 export interface CommerceDetailMediaAction {
   icon: IoniconsGlyphName;
-  /** Filled/active icon when the state is on (e.g. bookmark saved). */
+  /** Filled/active icon when the state is on (e.g. bookmark saved). Only
+   *  needed when the active glyph is a different noun — same-noun swaps are
+   *  handled by the state-grammar pair `isActive` resolves through `AppIcon`. */
   activeIcon?: IoniconsGlyphName;
   label: string;
   onPress: () => void;
@@ -156,7 +158,13 @@ export function CommerceDetailMediaRail({
             >
               {action.busy
                 ? <ActivityIndicator color={colors.mediaOverlayText} size="small" />
-                : <AppIcon name={icon} size={IconSize.lg} color="mediaOverlayText" glyphStyle={styles.scrimIcon} decorative />}
+                : (
+                  // `focused` carries the state grammar: active renders the
+                  // pair's filled member (a bare 'bookmark'/'heart' name used
+                  // to resolve to the outline slot — the saved state never
+                  // actually inked).
+                  <AppIcon name={icon} focused={Boolean(action.isActive)} size={IconSize.lg} color="mediaOverlayText" glyphStyle={styles.scrimIcon} decorative />
+                )}
             </RailControl>
           );
         })}

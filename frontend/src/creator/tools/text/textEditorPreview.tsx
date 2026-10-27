@@ -11,12 +11,14 @@ import { StyleSheet, Text, View, type TextLayoutEvent, type TextStyle } from 're
 import Svg, { Path as SvgPath } from 'react-native-svg';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { buildCaptionHighlightPath, type CaptionLineRect } from '../../../../modules/thryft-media-export/src/captionHighlightPath';
+import { textColorSegments, type TextColorRange } from '../../../../modules/thryft-media-export/src/textColorRanges';
 import type { CreatorColor } from '../../color';
 import { colorToRgba } from './textEditorShared';
 import { useEditorStyles } from './textEditorStyles';
 
 export interface TextEditorPreviewProps {
   previewText: string;
+  colorRanges?: TextColorRange[];
   /** Base preview style (font, size, alignment, fill color). */
   previewTextBase: TextStyle;
   /** Text shadow style, or {} when shadow is disabled. */
@@ -35,6 +37,7 @@ export interface TextEditorPreviewProps {
 
 export function TextEditorPreview({
   previewText,
+  colorRanges,
   previewTextBase,
   previewShadow,
   strokeEnabled,
@@ -49,13 +52,20 @@ export function TextEditorPreview({
   colors }: TextEditorPreviewProps) {
   const styles = useEditorStyles(colors);
   const highlightBg = bgEnabled && bgStyle === 'highlight';
+  const coloredText = useMemo(() => colorRanges?.length
+    ? textColorSegments(previewText, colorRanges).map((segment, index) => (
+      <Text key={index} style={segment.fill ? { color: colorToRgba(segment.fill) } : undefined}>{segment.text}</Text>
+    )) : previewText, [previewText, colorRanges]);
 
   // Same joined-highlight geometry as the canvas layer and the exporter:
   // measure the preview text's typographic lines and trace one silhouette.
-  const [rawLines, setRawLines] = useState<Array<{ x: number; y: number; width: number; height: number }> | null>(null);
+  const measurementKey = JSON.stringify([previewText, previewTextBase.fontFamily, previewTextBase.fontSize,
+    previewTextBase.lineHeight, previewTextBase.letterSpacing, previewTextBase.textAlign, previewTextBase.textTransform]);
+  const [measurement, setMeasurement] = useState<{ key: string; lines: Array<{ x: number; y: number; width: number; height: number }> } | null>(null);
+  const rawLines = measurement?.key === measurementKey ? measurement.lines : null;
   const onTextLayout = useCallback((event: TextLayoutEvent) => {
-    setRawLines(event.nativeEvent.lines);
-  }, []);
+    setMeasurement({ key: measurementKey, lines: event.nativeEvent.lines });
+  }, [measurementKey]);
   const highlight = useMemo(() => {
     if (!highlightBg || !rawLines || rawLines.length === 0) return null;
     const fontSize = typeof previewTextBase.fontSize === 'number' ? previewTextBase.fontSize : 16;
@@ -68,7 +78,8 @@ export function TextEditorPreview({
     return {
       d: buildCaptionHighlightPath(lines, {
         cornerRadius: Math.max(1, bgRadius),
-        alignment: 'center',
+        alignment: previewTextBase.textAlign === 'left' || previewTextBase.textAlign === 'right'
+          ? previewTextBase.textAlign : 'center',
         snapUnit: fontSize * 0.2,
       }),
       minX: Math.min(...lines.map((l) => l.left)),
@@ -76,7 +87,7 @@ export function TextEditorPreview({
       maxX: Math.max(...lines.map((l) => l.right)),
       maxY: Math.max(...lines.map((l) => l.bottom)),
     };
-  }, [highlightBg, rawLines, bgPaddingX, bgPaddingY, bgRadius, previewTextBase.fontSize]);
+  }, [highlightBg, rawLines, bgPaddingX, bgPaddingY, bgRadius, previewTextBase.fontSize, previewTextBase.textAlign]);
 
   const textNode = strokeEnabled && strokeOffsets.length > 0 ? (
         <View style={styles.strokePreviewWrap}>
@@ -87,31 +98,33 @@ export function TextEditorPreview({
                 previewTextBase,
                 {
                   position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  top: 0,
                   color: 'transparent',
                   textShadowColor: colorToRgba(strokeColor),
                   textShadowOffset: offset,
                   textShadowRadius: 0 },
               ]}
-              numberOfLines={3}
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
             >
               {previewText}
             </Text>
           ))}
           <Text
-            style={[previewTextBase, previewShadow, { position: 'absolute' }]}
-            numberOfLines={3}
+            style={[previewTextBase, previewShadow, { alignSelf: 'stretch' }]}
             onTextLayout={onTextLayout}
           >
-            {previewText}
+            {coloredText}
           </Text>
         </View>
       ) : (
         <Text
-          style={[previewTextBase, previewShadow]}
-          numberOfLines={3}
+          style={[previewTextBase, previewShadow, { alignSelf: 'stretch' }]}
           onTextLayout={onTextLayout}
         >
-          {previewText}
+          {coloredText}
         </Text>
       );
 
@@ -126,9 +139,10 @@ export function TextEditorPreview({
           paddingVertical: bgPaddingY },
       ]}
     >
-      {highlight ? (
         <View style={previewStyles.highlightWrap}>
+          {highlight ? (
           <Svg
+            accessible={false}
             style={[previewStyles.highlightSvg, { left: highlight.minX, top: highlight.minY,
               width: Math.max(1, highlight.maxX - highlight.minX),
               height: Math.max(1, highlight.maxY - highlight.minY) }]}
@@ -136,15 +150,16 @@ export function TextEditorPreview({
           >
             <SvgPath d={highlight.d} fill={colorToRgba(bgColor)} />
           </Svg>
+          ) : null}
           {textNode}
         </View>
-      ) : textNode}
     </View>
   );
 }
 
 const previewStyles = StyleSheet.create({
   highlightWrap: {
+    alignSelf: 'stretch',
     overflow: 'visible',
   },
   highlightSvg: {

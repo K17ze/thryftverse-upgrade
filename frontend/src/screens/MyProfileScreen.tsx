@@ -208,12 +208,6 @@ export default function MyProfileScreen() {
         value: coOwnHoldings.length > 0 ? tt('utility.assetsCount', { count: coOwnHoldings.length }) : undefined,
         onPress: () => { haptic.light(); navigation.navigate('CoOwnHub'); },
         accessibilityLabel: tt('accessibility.browseCoOwnMarket') },
-      {
-        icon: 'albums-outline' as const,
-        label: tt('utility.storyArchive'),
-        onPress: () => { haptic.light(); navigation.navigate('PosterArchive'); },
-        accessibilityLabel: tt('accessibility.storyArchive'),
-        accessibilityHint: tt('accessibility.storyArchiveHint') },
     ],
     [coOwnHoldings.length, haptic, navigation, tt]
   );

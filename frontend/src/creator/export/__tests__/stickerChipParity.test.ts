@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 // numbers, so it must not need one either.
 import {
   CHIP_GEOMETRY, CHIP_ROW, CHIP_SCRIM, HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP, LINK_CHIP,
-  hashtagChipText, locationChipText, timeChipText, linkChipText,
+  hashtagChipText, locationChipText, timeChipText, linkChipText, linkChipHost,
 } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { TEXT_FONT_MODULES } from '../../../../modules/thryft-media-export/src/textFonts';
@@ -41,6 +41,7 @@ const time = read('../../studio/layers/TimeLayerContent.tsx');
 const link = read('../../studio/layers/LinkLayerContent.tsx');
 const palette = read('../../../theme/coreTokens.generated.ts');
 const glyphSource = read('../../../../modules/thryft-media-export/src/stickerGlyphs.ts');
+const deviceChips = read('../../../../modules/thryft-media-export/src/stickerChipRenderer.ts');
 
 function minWidthOf(source: string): number {
   const declared = source.match(/minWidth:\s*(\d+)/)?.[1];
@@ -199,5 +200,55 @@ describe('a pill with nothing written on it is not drawn', () => {
     const fixed = new Date('2026-10-18T15:04:00.000Z');
     expect(timeChipText({ displayTime: fixed.toISOString(), format: 'date' }))
       .toBe(fixed.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+  });
+});
+
+/* The link pill is two lines in the composer: the call to action, and under it the hostname the
+ * URL resolves to, drawn in the meta family at the meta size and dimmed (`LinkLayerContent.tsx:38-47`).
+ * `drawLinkLayer` and the published renderer still paint it one line high — the destination a reader
+ * needs most is the line they do not draw. `LINK_CHIP` now carries the second line's numbers and
+ * `linkChipHost` carries the read, so this describe pins the geometry the renderer closes the gap
+ * with, and the gap itself: the last test here fails on purpose the day either side moves. */
+describe('the link pill names the destination its call to action points at', () => {
+  it('the hostname is resolved the way the component resolves it', () => {
+    // `LinkLayerContent.tsx:19-26` — the same read, kept on the export side so
+    // the pill cannot resolve a host the composer would have hidden.
+    expect(link).toMatch(/new URL\(payload\.url\)\.hostname \|\| null/);
+    expect(linkChipHost({ url: 'https://www.thryft.shop/products/co-ord-set?utm_source=story' }))
+      .toBe('www.thryft.shop');
+    expect(linkChipHost({ url: 'https://example.com:8080/x' })).toBe('example.com');
+    expect(linkChipHost({ url: 'not a url' })).toBeNull();
+    expect(linkChipHost({ url: '' })).toBeNull();
+    expect(linkChipHost({ url: 42 })).toBeNull();
+    expect(linkChipHost({})).toBeNull();
+  });
+
+  it('the line draws with the numbers the component writes', () => {
+    // The host style (`LinkLayerContent.tsx:43`) is built the way every label
+    // on these pills is — named fields on a plain object — so the same "no
+    // tracking rides along" rule applies to it that applies to the label above.
+    expect(link).toMatch(/fontFamily: TypographyV2\.meta\.fontFamily, fontSize: TypographyV2\.meta\.size, color: payload\.textColor, opacity: 0\.72/);
+    expect(LINK_CHIP.hostSize).toBe(TypographyV2.meta.size);
+    expect(LINK_CHIP.hostLineHeight).toBe(TypographyV2.meta.lineHeight);
+    expect(LINK_CHIP.hostOpacity).toBe(0.72);
+    expect(LINK_CHIP.hostTracking).toBe(0);
+    // The column the two lines sit in (`:38`) carries no `gap`, so the host
+    // packs directly under the call to action.
+    expect(link).toMatch(/<View style=\{\{ flexShrink: 1 \}\}>/);
+    expect(link).not.toMatch(/flexShrink: 1,\s*gap/);
+    expect(LINK_CHIP.hostGap).toBe(0);
+    // And the a11y label already announces the pair the canvas composes —
+    // the words the drawn pill is missing.
+    expect(link).toMatch(/\['Link', cta, host\]/);
+  });
+
+  it('both renderers still paint the pill one line high — pinned until they close the gap', () => {
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    // One text line, one line box, on the device side…
+    expect(deviceChips).toContain('paddingY * 2 + lineBox');
+    expect(deviceChips).not.toContain('linkChipHost');
+    // …and a single `centeredRow` for the kind on the published side.
+    expect(server.match(/centeredRow\('link'/g) ?? []).toHaveLength(1);
+    expect(server).not.toContain('hostname');
   });
 });

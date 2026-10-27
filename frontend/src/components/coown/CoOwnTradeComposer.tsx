@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, PressScale, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -150,7 +150,7 @@ export function CoOwnTradeComposer({
             <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
-              <Ionicons name="image-outline" size={20} color={colors.textMuted} />
+              <AppIcon concept="image" size="md" color="textMuted" decorative />
             </View>
           )}
         </View>
@@ -211,7 +211,7 @@ export function CoOwnTradeComposer({
         {/* Reservation line — from computeReservation() */}
         {reservationLine && (
           <View style={[styles.reservationRow, { borderColor: colors.border }]}>
-            <Ionicons name="lock-closed-outline" size={13} color={colors.textMuted} />
+            <AppIcon concept="lock" size={13} color="textMuted" decorative />
             <Text style={[styles.reservationText, { color: colors.textSecondary }]} numberOfLines={2}>
               {reservationLine}
             </Text>
@@ -234,10 +234,11 @@ export function CoOwnTradeComposer({
           <Text style={[styles.detailsToggleText, { color: colors.textSecondary }]}>
             Details
           </Text>
-          <Ionicons
+          <AppIcon
             name={detailsExpanded ? 'chevron-up-outline' : 'chevron-down-outline'}
-            size={16}
-            color={colors.textSecondary}
+            size="sm"
+            color="textSecondary"
+            decorative
           />
         </Pressable>
       )}
@@ -318,7 +319,7 @@ export function CoOwnTradeComposer({
       {/* Settlement + rights version */}
       <View style={styles.footerRow}>
         <View style={styles.settlementRow}>
-          <Ionicons name="card-outline" size={14} color={colors.textMuted} />
+          <AppIcon name="card" size="xs" color="textMuted" decorative />
           <Text style={[styles.settlementText, { color: colors.textSecondary }]} numberOfLines={1}>
             Settlement: {settlementLabel}
             {settlementEtaHours != null ? ` · ~${settlementEtaHours}h` : ''}
@@ -337,7 +338,7 @@ export function CoOwnTradeComposer({
           when the backend provides them. Fail closed (omit when null). */}
       {escrowPartner ? (
         <View style={[styles.settlementRow, { marginTop: Space.xs }]}>
-          <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
+          <AppIcon concept="lock" size="xs" color="textMuted" decorative />
           <Text style={[styles.settlementText, { color: colors.textSecondary }]} numberOfLines={1}>
             Escrow: {escrowPartner}
             {escrowTermsUrl ? ' · terms available' : ''}
@@ -351,7 +352,7 @@ export function CoOwnTradeComposer({
           (sells are disposals, not new commitments). */}
       {isBuy ? (
         <View style={[styles.riskDisclosureRow, { borderColor: colors.borderSubtle }]}>
-          <Ionicons name="warning-outline" size={13} color={colors.textMuted} />
+          <AppIcon concept="warning" size={13} color="textMuted" decorative />
           <Text style={[styles.riskDisclosureText, { color: colors.textMuted }]}>
             Fractional ownership is irrevocable. Subject to corporate actions. No guaranteed return. Past performance does not indicate future results.
           </Text>

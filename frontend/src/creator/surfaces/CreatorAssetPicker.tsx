@@ -86,19 +86,8 @@ function TextEditorAdapter({ onClose, onAddLayer, editingLayer }: { onClose: () 
       visible={true}
       onClose={onClose}
       initialText={existingPayload?.text ?? ''}
-      initialStyle={existingPayload ? {
-        text: existingPayload.text,
-        textStyle: existingPayload.textStyle,
-        textColor: existingPayload.textColor,
-        backgroundColor: existingPayload.backgroundColor,
-        fill: existingPayload.fill,
-        stroke: existingPayload.stroke,
-        shadow: existingPayload.shadow,
-        background: existingPayload.background,
-        alignment: existingPayload.alignment,
-        opacity: 1,
-        textEffect: existingPayload.textEffect,
-        textAnimation: existingPayload.textAnimation } : undefined}
+      key={editingLayer?.id ?? "new-text"}
+      initialStyle={existingPayload ?? undefined}
       onConfirm={handleConfirm}
     />
   );

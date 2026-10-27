@@ -6,10 +6,8 @@ import React, {
   useRef } from 'react';
 import {
   View,
-  Text,
-  useWindowDimensions } from 'react-native';
+  Text } from 'react-native';
 import { type ListRenderItem } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../../components/common/AppIcon';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
@@ -23,6 +21,7 @@ import { createStableId } from '../../../utils/createStableId';
 import {
   SheetContainer,
   PressScale } from '../../shared/CreatorAnimations';
+import { useSheetContentWidth } from '../../shared/sheetChrome';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useToast } from '../../../context/ToastContext';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
@@ -55,8 +54,8 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { show: showToast } = useToast();
-  const { width: screenWidth } = useWindowDimensions();
-  const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
+  const sheetContentWidth = useSheetContentWidth();
+  const styles = React.useMemo(() => createStyles(colors, sheetContentWidth), [colors, sheetContentWidth]);
   const { spring } = useMotionConfig();
   const reduceMotion = useReducedMotion();
   const [status, requestPermission] = MediaLibrary.usePermissions();
@@ -357,7 +356,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
       <SheetContainer visible={true} onClose={selectedCount > 0 ? () => { setSelectedIds([]); } : onClose} maxHeight={0.9}>
         <View style={styles.header}>
           <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={HitSlop.around(22)}>
-            <Ionicons name="close" size={22} color={colors.textSecondary} aria-hidden={true} />
+            <AppIcon concept="close" size="standard" color="textSecondary" decorative />
           </PressScale>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
             Select

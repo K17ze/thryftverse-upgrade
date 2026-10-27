@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { PressScale } from './CreatorAnimations';
 
@@ -27,6 +27,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', paddingLeft: Space.md },
   message: { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight, flexShrink: 1 },
-  retry: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center',
+  retry: { minWidth: 44, minHeight: Control.row, justifyContent: 'center', alignItems: 'center',
     paddingHorizontal: Space.md, marginLeft: 'auto' },
 });

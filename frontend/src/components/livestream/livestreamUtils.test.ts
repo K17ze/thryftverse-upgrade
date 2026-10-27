@@ -13,6 +13,7 @@ import { describe, it, expect } from 'vitest';
 
 import {
   canReportChatMessage,
+  isHeldChatRowForViewer,
   resolveStageCaption,
   describeExtensionBudget,
   formatExtensionBudget,
@@ -57,6 +58,30 @@ describe('the live chat report rule (canReportChatMessage)', () => {
   it('a host speaking as a seller is still reportable', () => {
     // Reporting is about the message, not the sender's role in the auction.
     expect(canReportChatMessage('viewer-1', chat({ isSeller: true }))).toBe(true);
+  });
+});
+
+describe('the held-message rule (isHeldChatRowForViewer)', () => {
+  it("the author's own held row is shown to them, and named as held", () => {
+    expect(isHeldChatRowForViewer('viewer-1', chat({ userId: 'viewer-1', moderationState: 'quarantined' }))).toBe(true);
+  });
+
+  it('someone else’s held row is not this viewer’s to show', () => {
+    expect(isHeldChatRowForViewer('viewer-1', chat({ moderationState: 'quarantined' }))).toBe(false);
+  });
+
+  it('a row with no server verdict renders the ordinary way', () => {
+    expect(isHeldChatRowForViewer('viewer-1', chat({ userId: 'viewer-1' }))).toBe(false);
+  });
+
+  it('a signed-out viewer is shown nobody’s held row', () => {
+    expect(isHeldChatRowForViewer(null, chat({ userId: 'viewer-1', moderationState: 'quarantined' }))).toBe(false);
+    expect(isHeldChatRowForViewer(undefined, chat({ userId: 'viewer-1', moderationState: 'quarantined' }))).toBe(false);
+  });
+
+  it('a host is held to the same rule as a viewer', () => {
+    expect(isHeldChatRowForViewer('host-1', chat({ userId: 'host-1', isSeller: true, moderationState: 'quarantined' }))).toBe(true);
+    expect(isHeldChatRowForViewer('host-1', chat({ userId: 'viewer-9', moderationState: 'quarantined' }))).toBe(false);
   });
 });
 

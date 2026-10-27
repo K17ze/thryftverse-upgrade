@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, Elevation } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -52,7 +52,7 @@ export function OutfitCard({
       >
         {thumbs.length === 0 ? (
           <View style={styles.emptyGrid}>
-            <Ionicons name="shirt-outline" size={28} color={colors.textMuted} />
+            <AppIcon name="shirt-outline" size="xl" color="textMuted" decorative />
           </View>
         ) : (
           <View style={styles.gridInner}>

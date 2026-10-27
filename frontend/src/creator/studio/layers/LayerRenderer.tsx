@@ -7,14 +7,17 @@
 // the numeric contracts in layerGeometry. Behavior is unchanged.
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
+  useDerivedValue,
   withSpring,
+  interpolate,
+  Extrapolation,
   type SharedValue } from 'react-native-reanimated';
-import { Radius, Typography, IconGrammar, Stroke } from '../../../theme/designTokens';
+import { Radius, Typography } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -34,6 +37,8 @@ import { useLayerGestures, type MultiDragChannel, type LayerPositionRegistry } f
 import { useLayerTemporalPlayback } from './useLayerTemporalPlayback';
 import { useSmartGuides } from './useSmartGuides';
 import { SelectionHandles } from './SelectionHandles';
+import { TRANSFORM_PARTS } from './layerManipulation';
+import { TransformChrome } from '../../shared/transformChrome';
 import { layerScalesContent } from './textLayerFit';
 
 export type { MultiDragChannel, LayerPositionRegistry };
@@ -317,8 +322,9 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   // Smart alignment guides: while dragging, detect when this layer's
   // left/right/centre aligns with a sibling's left/right/centre (vertical
   // guide) or top/bottom/centre (horizontal guide). Computed on the UI
-  // thread from the live translate shared values and committed sibling
-  // geometry, then mirrored to JS state for rendering.
+  // thread from the live translate AND the live scale shared values — a resize
+  // writes scaleSV every frame while `layer.scale` still holds the
+  // pre-gesture value — then mirrored to JS state for rendering.
   useSmartGuides({
     layer,
     siblingLayers,
@@ -329,6 +335,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     lastGuideY,
     translateX,
     translateY,
+    scaleSV,
     onGuidesChange,
   });
 
@@ -336,11 +343,27 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   // product/mention/look/vote = 8px (pill content), decorative = 0
   const layerRadius = getLayerRadius(layer);
 
+  // Direct manipulation is live when this layer's own gesture session holds a
+  // transform part, or when the canvas-level manipulation flag is on. Both
+  // are UI-thread reads, so the selection affordance retires and returns on
+  // the same frame the gesture starts and commits — no bridge hop.
+  const chromeActiveSV = useDerivedValue(() => (
+    (session.value.active & TRANSFORM_PARTS) !== 0 || (manipulationActiveSV?.value ?? 0) > 0 ? 1 : 0),
+    [session, manipulationActiveSV]);
+
+  // Selection outline over content: 1pt neutral hairline at rest, fully
+  // withdrawn while a finger is doing the work. It was a 2pt brand rectangle
+  // that stayed at full strength through the whole pinch, which is what read
+  // as a border reference line around text while it was being sized. See
+  // creator/shared/transformChrome.ts for the reference weights.
   const selectionBorderStyle = useAnimatedStyle(() => ({
-    borderWidth: Stroke.emphasis,
-    borderColor: layer.locked ? colors.warning : colors.brand,
+    borderWidth: TransformChrome.outline.width,
+    borderColor: layer.locked ? colors.warning : TransformChrome.outline.color,
     borderRadius: layerRadius,
-    opacity: selectionOpacity.value }));
+    opacity: selectionOpacity.value * interpolate(
+      chromeActiveSV.value, [0, 1],
+      [TransformChrome.outline.idleAlpha, TransformChrome.outline.activeAlpha],
+      Extrapolation.CLAMP ) }));
 
   if (mode === 'edit') {
     return (
@@ -384,7 +407,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
             {/* Locked badge */}
             {isSelected && layer.locked && (
               <View style={[styles.lockedBadge, { backgroundColor: colors.warning }]} pointerEvents="none" accessibilityLabel="Layer locked" accessibilityRole="image" accessibilityHint="Indicates this layer cannot be edited until unlocked">
-                <Ionicons name="lock-closed" size={IconGrammar.badge} color={colors.scrimTextPrimary} aria-hidden={true} />
+                <AppIcon name="lock-closed" size="micro" color="scrimTextPrimary" decorative />
               </View>
             )}
 

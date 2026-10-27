@@ -7,6 +7,16 @@
 
 export const en = {
   "common": {
+    "awayMode": {
+      "shopOnHoliday": "This shop is on holiday",
+      "awayDefaultMessage": "The seller is away right now. Listings are paused and will return when they are back.",
+      "backOn": "Back {{date}}",
+      "dockBadge": "Seller away",
+      "dockPausedWithDate": "Listings are paused — back {{date}}",
+      "dockPausedNoDate": "Listings are paused until the seller returns",
+      "dossierPausedWithDate": "Seller away — back {{date}}",
+      "dossierPausedNoDate": "Seller away — shop paused"
+    },
     "buttons": {
       "save": "Save",
       "cancel": "Cancel",
@@ -28,7 +38,8 @@ export const en = {
       "bid": "Bid",
       "sell": "Sell",
       "ok": "OK",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "verify": "Verify"
     },
     "states": {
       "loading": "Loading...",
@@ -72,7 +83,44 @@ export const en = {
     "off": "Off",
     "none": "None",
     "searchPlaceholder": "Search...",
-    "noResults": "No results found"
+    "noResults": "No results found",
+    "mediaUpload": {
+      "preparing": "Preparing file",
+      "processing": "Processing",
+      "queued": "Queued for upload",
+      "waitingForConnection": "Waiting for a connection",
+      "uploading": "Uploading",
+      "uploadComplete": "Upload complete",
+      "photo": "photo",
+      "video": "video",
+      "retryItem": "Retry uploading {{kind}} {{position}}",
+      "retryCoverItem": "Retry uploading cover {{kind}}"
+    },
+    "listingMedia": {
+      "photoCount": "{{count}} of {{max}}",
+      "photoCountA11y": "{{count}} of {{max}} photos added",
+      "coverTag": "Cover",
+      "limitReached": "Photo limit reached — remove one to add more"
+    },
+    "accessibility": {
+      "closePicker": "Close picker",
+      "closePickerHint": "Close the picker sheet",
+      "goBack": "Go back",
+      "backHint": "Returns to the previous screen"
+    },
+    "filters": {
+      "removeQuery": "Remove the query {{value}}",
+      "priceRange": "{{min}} – {{max}}",
+      "priceOver": "Over {{price}}",
+      "priceUnder": "Under {{price}}",
+      "removePrice": "Remove the price filter",
+      "removeBrand": "Remove brand {{value}}",
+      "removeSize": "Remove size {{value}}",
+      "removeCondition": "Remove the condition filter",
+      "openToOffers": "Open to offers",
+      "removeOffers": "Remove the offers filter",
+      "clearAllA11y": "Clear all filters"
+    }
   },
   "chrome": {
     "tabs": {
@@ -181,6 +229,54 @@ export const en = {
     }
   },
   "stateCopy": {
+    "variants": {
+      "loading": {
+        "headline": "Loading",
+        "body": "One moment while this loads."
+      },
+      "empty": {
+        "headline": "Nothing here yet",
+        "body": "Content will appear here once it is available."
+      },
+      "error": {
+        "headline": "Could not load this",
+        "body": "Check your connection and try again."
+      },
+      "offline": {
+        "headline": "You are offline",
+        "body": "Reconnect to load the latest content."
+      },
+      "unavailable": {
+        "headline": "Not available",
+        "body": "This is not available right now."
+      },
+      "partial": {
+        "headline": "Some items did not load",
+        "body": "You can still browse what loaded."
+      },
+      "conflict": {
+        "headline": "This changed",
+        "body": "This was updated elsewhere."
+      },
+      "stale": {
+        "headline": "Data stale",
+        "body": "Showing the last reliable data. Reconnecting…",
+        "bodyWithData": "Last reliable data: {{timestamp}}. Reconnecting…"
+      },
+      "halted": {
+        "headline": "Trading halted",
+        "body": "Trading is temporarily suspended.",
+        "bodyWithReason": "Trading halted: {{reason}}"
+      },
+      "restricted": {
+        "headline": "Not eligible in your region",
+        "body": "This instrument is not available for trading in your jurisdiction."
+      },
+      "thin": {
+        "headline": "Thin market",
+        "body": "No active orders on one side. Use limit orders or request a quote."
+      }
+    },
     "conversations": {
       "loading": "Loading your conversations",
       "empty": "No conversations yet. Start chatting from a listing or profile.",
@@ -272,6 +368,7 @@ export const en = {
       "stale": "This profile may be outdated. Refresh to see the latest."
     },
     "actions": {
+      "goBack": "Go back",
       "tryAgain": "Try again",
       "refresh": "Refresh",
       "browseListings": "Browse listings",

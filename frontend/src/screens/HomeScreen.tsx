@@ -22,7 +22,6 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 
 // Typography simplified - using direct font names
 import { fetchLooksFromApi } from '../services/looksApi';
-import { usePosterStories } from '../hooks/usePosterStories';
 import { useNavigation, useScrollToTop, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -93,6 +92,8 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 const HEADER_EXPANDED = 58;
 const HEADER_COLLAPSED = 52;
+// Posters rail was moved off Home (it renders at the top of the Inbox).
+const NO_POSTER_STORIES: never[] = [];
 
 export default function HomeScreen() {
   const { colors, isDark } = useAppTheme();
@@ -340,7 +341,6 @@ export default function HomeScreen() {
     await refreshListings();
     void followingFeed.refresh();
     void forYouFeed.refresh();
-    refreshPosters();
     loadFeedLooks();
     acknowledgeNewListings();
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
@@ -350,13 +350,11 @@ export default function HomeScreen() {
     }, 380);
   };
 
-  // Poster stories — shared rail data source (the same rail renders in the
-  // Inbox). Refetches on screen focus inside the hook.
-  const { posters: realPosters, postersLoading, refresh: refreshPosters } = usePosterStories();
+  // Poster stories are intentionally absent from Home — the rail lives at
+  // the top of the Inbox (messages surface), not in the product feed.
   const recentlyViewed = useRecentlyViewedListings();
-  const hasStories = !postersLoading && realPosters.length > 0;
   const hasRecentHistory = !isGuest && !recentlyViewed.isLoading && recentlyViewed.entries.length > 0;
-  const hasSupportingContent = hasStories || hasRecentHistory;
+  const hasSupportingContent = hasRecentHistory;
   // What this account may be shown: a guest has no history, and a list still
   // being read from storage is not yet a history. Which rails to draw, and in
   // what order, is the row's own decision — components/home/HomeSupportingRails.
@@ -367,13 +365,13 @@ export default function HomeScreen() {
   const supportingContent = React.useMemo(
     () => (
       <HomeSupportingRails
-        stories={realPosters}
-        storiesLoading={postersLoading}
+        stories={NO_POSTER_STORIES}
+        storiesLoading={false}
         recentEntries={recentEntriesToShow}
         onClearRecentEntries={recentlyViewed.clear}
       />
     ),
-    [realPosters, postersLoading, recentEntriesToShow, recentlyViewed.clear],
+    [recentEntriesToShow, recentlyViewed.clear],
   );
   // Looks fetched for the feed interruption rail. Optional enrichment — a
   // fetch failure silently leaves the feed without a Looks rail rather than

@@ -1014,7 +1014,7 @@ export function useConversationMessages({
         setMessages((prev) =>
           prev.map((m) =>
             m.id === messageId
-              ? { ...m, id: serverMsg.id, status: "sent" as const }
+              ? { ...m, id: serverMsg.id, status: "sent" as const, moderationState: serverMsg.moderationState }
               : m,
           ),
         );
@@ -1023,7 +1023,7 @@ export function useConversationMessages({
         // confirms. The draft was never in the store, so this is the first
         // and only store insertion.
         appendToConversationStore(
-          { ...draftMsg, id: serverMsg.id, status: "sent" },
+          { ...draftMsg, id: serverMsg.id, status: "sent", moderationState: serverMsg.moderationState },
           draftMsg.senderId,
         );
       } catch {
@@ -1098,14 +1098,17 @@ export function useConversationMessages({
         replyToMessageId: replyTo?.id,
       }, currentUser?.id)
         .then((serverMsg) => {
+          // A held row is real and belongs to this sender, but nobody else
+          // received it — carry the server's verdict on the row itself rather
+          // than relabelling it as a delivered message.
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === localId ? { ...m, id: serverMsg.id, status: "sent" as const } : m,
+              m.id === localId ? { ...m, id: serverMsg.id, status: "sent" as const, moderationState: serverMsg.moderationState } : m,
             ),
           );
           patchStoreMessage(
             { clientMessageId },
-            { id: serverMsg.id, status: "sent", readStatus: "sent" },
+            { id: serverMsg.id, status: "sent", readStatus: "sent", moderationState: serverMsg.moderationState },
           );
           performance.mark("chat:delivered");
         })
@@ -1246,12 +1249,12 @@ export function useConversationMessages({
         .then((serverMsg) => {
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === msgId ? { ...m, id: serverMsg.id, uploadStatus: "sent" as const, mediaUri: canonicalUrl } : m,
+              m.id === msgId ? { ...m, id: serverMsg.id, uploadStatus: "sent" as const, mediaUri: canonicalUrl, moderationState: serverMsg.moderationState } : m,
             ),
           );
           patchStoreMessage(
             { id: msgId, clientMessageId },
-            { id: serverMsg.id, status: "sent", uploadStatus: "sent", mediaUri: canonicalUrl },
+            { id: serverMsg.id, status: "sent", uploadStatus: "sent", mediaUri: canonicalUrl, moderationState: serverMsg.moderationState },
           );
         })
         .catch((err: unknown) => {
@@ -1360,13 +1363,13 @@ export function useConversationMessages({
           setMessages((prev) =>
             prev.map((m) =>
               m.id === msgId
-                ? { ...m, id: serverMsg.id, uploadStatus: "sent" as const, status: "sent" as const, documentUri: canonicalUrl }
+                ? { ...m, id: serverMsg.id, uploadStatus: "sent" as const, status: "sent" as const, documentUri: canonicalUrl, moderationState: serverMsg.moderationState }
                 : m,
             ),
           );
           patchStoreMessage(
             { id: msgId, clientMessageId },
-            { id: serverMsg.id, status: "sent", uploadStatus: "sent", documentUri: canonicalUrl },
+            { id: serverMsg.id, status: "sent", uploadStatus: "sent", documentUri: canonicalUrl, moderationState: serverMsg.moderationState },
           );
         })
         .catch((err: unknown) => {
@@ -1466,12 +1469,12 @@ export function useConversationMessages({
         .then((serverMsg) => {
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === msgId ? { ...m, id: serverMsg.id, uploadStatus: "sent" as const, voiceUri: canonicalUrl } : m,
+              m.id === msgId ? { ...m, id: serverMsg.id, uploadStatus: "sent" as const, voiceUri: canonicalUrl, moderationState: serverMsg.moderationState } : m,
             ),
           );
           patchStoreMessage(
             { id: msgId, clientMessageId },
-            { id: serverMsg.id, status: "sent", uploadStatus: "sent", voiceUri: canonicalUrl },
+            { id: serverMsg.id, status: "sent", uploadStatus: "sent", voiceUri: canonicalUrl, moderationState: serverMsg.moderationState },
           );
         })
         .catch(() => {
@@ -1603,13 +1606,13 @@ export function useConversationMessages({
               setMessages((p) =>
                 p.map((m) =>
                   m.id === msgId
-                    ? { ...m, id: serverMsg.id, status: "sent" as const }
+                    ? { ...m, id: serverMsg.id, status: "sent" as const, moderationState: serverMsg.moderationState }
                     : m,
                 ),
               );
               patchStoreMessage(
                 { id: msgId, clientMessageId },
-                { id: serverMsg.id, status: "sent", readStatus: "sent" },
+                { id: serverMsg.id, status: "sent", readStatus: "sent", moderationState: serverMsg.moderationState },
               );
             })
             .catch(() => {
@@ -1784,12 +1787,12 @@ export function useConversationMessages({
         .then((serverMsg) => {
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === localId ? { ...m, id: serverMsg.id, status: 'sent' as const } : m,
+              m.id === localId ? { ...m, id: serverMsg.id, status: 'sent' as const, moderationState: serverMsg.moderationState } : m,
             ),
           );
           patchStoreMessage(
             { clientMessageId },
-            { id: serverMsg.id, status: 'sent', readStatus: 'sent' },
+            { id: serverMsg.id, status: 'sent', readStatus: 'sent', moderationState: serverMsg.moderationState },
           );
         })
         .catch(() => {

@@ -11,11 +11,15 @@ import {
 import type { CoOwn1ZeBalance } from '../../components/coown';
 import { t } from '../../i18n';
 
-/** Seller wallet: pending vs available balance with per-order breakdown. */
+/** Seller wallet: pending vs available balance with per-order breakdown.
+ *  `exceptionHeldGbp` is carried through unchanged: money held by a failed
+ *  delivery is neither available nor part of the pending release schedule, and a
+ *  summary type that dropped it would make the next surface blind to it. */
 export interface SellerBalancesSummary {
   availableGbp: number;
   pendingGbp: number;
   heldInReserveGbp: number;
+  exceptionHeldGbp: number;
   pendingBreakdown: SellerWalletBalanceItem[];
 }
 
@@ -106,6 +110,7 @@ export function useWalletData() {
             availableGbp: sellerWallet.balances.availableGbp,
             pendingGbp: sellerWallet.balances.pendingGbp,
             heldInReserveGbp: sellerWallet.balances.heldInReserveGbp,
+            exceptionHeldGbp: sellerWallet.balances.exceptionHeldGbp,
             pendingBreakdown: sellerWallet.pendingBreakdown });
         }
       })

@@ -302,12 +302,21 @@ function createEngineDb(client: PoolClient, opts: {
   snapshotRows?: Record<string, unknown>[];
   /** Joined ledger rows served to the bid-history / highBid reads (the
    *  test supplies the users-joined username column directly). */
+  reservationRows?: Record<string, unknown>[];
+  /** Served to the lot-list checkout-hold read, keyed by order id — including the
+   *  `reservation_expired` judgement the statement computes on the DB clock. */
   bidRows?: Record<string, unknown>[];
 } = {}) {
   const queries: QueryCall[] = [];
   const db = {
     query: async (sql: string, args: unknown[] = []) => {
       queries.push({ sql, args });
+      // The open-lot path asks the database for its own instant before it
+      // builds or validates a deadline (readDatabaseNow, lib/auctionClock.ts).
+      // The fake answers that the way Postgres does.
+      if (sql.includes('SELECT NOW()::timestamptz AS now')) {
+        return { rows: [{ now: new Date() }] };
+      }
       if (sql.includes('FROM live_lots') && sql.includes("closes_at <= NOW()")) {
         return { rows: opts.dueLotIds ?? [] };
       }
@@ -319,6 +328,9 @@ function createEngineDb(client: PoolClient, opts: {
       }
       if (sql.includes('FROM live_shopping_bids')) {
         return { rows: opts.bidRows ?? [] };
+      }
+      if (sql.includes('FROM listing_checkout_reservations')) {
+        return { rows: opts.reservationRows ?? [] };
       }
       if (sql.includes('FROM live_lots')) {
         return { rows: opts.lotRows ?? [] };
@@ -348,7 +360,14 @@ function createBidClient(opts: {
         return { rows: [] };
       }
       if (sql.includes('FROM live_lots') && sql.includes('FOR UPDATE')) {
-        return { rows: [opts.lot] };
+        // Mirror the `(l.closes_at IS NOT NULL AND l.closes_at <= NOW()) AS
+        // due_now` column the pinned-lot lock computes on the DB clock, so a
+        // lot whose deadline has passed is due here the way the database says
+        // it is - the post-deadline bid assertions below stay real.
+        const closesAt = opts.lot.closes_at ? Date.parse(String(opts.lot.closes_at)) : null;
+        return {
+          rows: [{ ...opts.lot, due_now: closesAt !== null && closesAt <= Date.now() }],
+        };
       }
       if (sql.includes('FROM live_shopping_current_lots')) {
         return { rows: opts.currentLot ? [opts.currentLot] : [CURRENT_LOT_ROW()] };
@@ -971,6 +990,13 @@ describe('lot settlement pricing', () => {
                 }],
           };
         }
+// A settlement now asks the database for its own instant before it writes an
+// order or a reservation deadline (readDatabaseNow, lib/auctionClock.ts), so the
+// settle fake answers that the way Postgres does — a clock it cannot read is an
+// AUCTION_CLOCK_UNAVAILABLE, not a value this service may invent.
+        if (sql.includes('SELECT NOW()::timestamptz AS now')) {
+          return { rows: [{ now: new Date() }] };
+        }
         if (sql.includes('INSERT INTO orders')) {
           orderInsertArgs = args;
           return {
@@ -1379,6 +1405,106 @@ describe('proxy max-bid ceiling', () => {
 });
 
 // ── 9. Lot postage estimate — migration 359 ────────────────────────────────
+
+// ── 8b. The checkout hold each settled lot owns ────────────────────────────
+
+describe('lot-list checkout holds', () => {
+  const lotsPath = '/streaming/sessions/:sessionId/lots';
+  const params = { sessionId: 'sess-1' };
+
+  type LotWithHold = {
+    orderId: string | null;
+    reservationStatus?: string | null;
+    reservationExpiresAt?: string | null;
+    reservationExpired?: boolean | null;
+  };
+
+  const registerLots = (db: unknown) => {
+    const { app, handlers } = createMockApp();
+    registerLiveLotEngineRoutes({
+      app: app as never,
+      db: db as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+      createApiError: createApiError as never,
+      calculateCommercePlatformChargeGbp: (() => 0) as never,
+    });
+    return handlers;
+  };
+
+  const settledLot = LIVE_LOT_ROW({
+    status: 'sold',
+    winner_id: 'bidder-1',
+    order_id: 'order-9',
+    high_bid_minor: '6000',
+  });
+
+  const run = async (reservationRows: Record<string, unknown>[] | undefined) => {
+    const engine = createEngineClient([]);
+    const { db, queries } = createEngineDb(engine.client, {
+      lotRows: [settledLot],
+      snapshotRows: [],
+      reservationRows,
+    });
+    const handlers = registerLots(db);
+    const { result } = await invoke(handlers, lotsPath, params, undefined);
+    return {
+      lot: (result as { lots: LotWithHold[] }).lots[0],
+      queries,
+    };
+  };
+
+  it('carries the hold the database judged for a lot whose order owns a reservation', async () => {
+    const { lot, queries } = await run([{
+      order_id: 'order-9',
+      reservation_status: 'active',
+      reservation_expires_at: '2026-10-25T12:30:00.000Z',
+      reservation_expired: false,
+    }]);
+
+    assert.equal(lot.orderId, 'order-9');
+    assert.equal(lot.reservationStatus, 'active');
+    assert.equal(lot.reservationExpiresAt, '2026-10-25T12:30:00.000Z');
+    assert.equal(lot.reservationExpired, false, 'the server answer is passed through unchanged');
+
+    const holdRead = queries.find((q) => q.sql.includes('FROM listing_checkout_reservations'));
+    assert.ok(holdRead, 'the lot-list read must ask the reservation table');
+    assert.ok(
+      holdRead!.sql.includes('r.order_id = ANY($1::text[])'),
+      'the hold is keyed on the lot order link, not on a listing guess',
+    );
+    assert.ok(
+      holdRead!.sql.includes("(r.status = 'active' AND r.expires_at <= NOW())"),
+      'whether the window has closed is judged by the database, never by a Node clock',
+    );
+  });
+
+  it('states no hold facts for a lot whose order owns no reservation row', async () => {
+    const { lot } = await run([]);
+
+    assert.equal(lot.orderId, 'order-9');
+    // Absence, not a null the client would have to interpret: nothing was found,
+    // so nothing is said, and the host's panel renders no window.
+    assert.equal('reservationStatus' in lot, false);
+    assert.equal('reservationExpiresAt' in lot, false);
+    assert.equal('reservationExpired' in lot, false);
+  });
+
+  it('does not forward a reservation status the schema does not admit', async () => {
+    const { lot } = await run([{
+      order_id: 'order-9',
+      reservation_status: 'pending',
+      reservation_expires_at: '2026-10-25T12:30:00.000Z',
+      reservation_expired: null,
+    }]);
+
+    assert.equal(
+      lot.reservationStatus,
+      null,
+      'listing_checkout_reservations.status admits active/converted/expired/cancelled only',
+    );
+    assert.equal(lot.reservationExpired, null, 'an unanswered judgement is not turned into a boolean');
+  });
+});
 
 describe('lot postage estimate', () => {
   const lotsPath = '/streaming/sessions/:sessionId/lots';

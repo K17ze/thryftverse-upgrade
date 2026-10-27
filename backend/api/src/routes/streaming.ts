@@ -122,6 +122,13 @@ type LiveShoppingCurrentLotRow = {
   lot_status?: string | null;
   lot_winner_id?: string | null;
   lot_order_id?: string | null;
+  /** The hold the lot's order owns, judged by the database at the instant this
+   *  projection is read. Absent/null when the lot has no order or the order has
+   *  no reservation — "no hold" and "the hold is live" are different facts, and
+   *  the mobile lot surface renders a line only when it is given one. */
+  lot_reservation_status?: string | null;
+  lot_reservation_expires_at?: string | null;
+  lot_reservation_expired?: boolean | null;
   lot_closes_at?: string | null;
   lot_extension_count?: number | null;
   lot_min_increment_minor?: string | null;
@@ -526,6 +533,9 @@ const fetchCurrentLotRow = async (
             l.status AS lot_status,
             l.winner_id AS lot_winner_id,
             l.order_id AS lot_order_id,
+             lot_hold.reservation_status AS lot_reservation_status,
+             lot_hold.reservation_expires_at AS lot_reservation_expires_at,
+             lot_hold.reservation_expired AS lot_reservation_expired,
             l.closes_at AS lot_closes_at,
             l.extension_count AS lot_extension_count,
             l.min_increment_minor AS lot_min_increment_minor,
@@ -544,6 +554,19 @@ const fetchCurrentLotRow = async (
        LEFT JOIN live_lot_snapshots snap ON snap.lot_id = l.id
        LEFT JOIN listings li ON li.id = c.listing_id
        LEFT JOIN users hb ON hb.id = c.high_bidder_id
+       LEFT JOIN LATERAL (
+         -- The hold the lot's order owns, if it has one. order_id is NOT NULL
+         -- UNIQUE on listing_checkout_reservations
+         -- (db/migrations/067_backend_workflow_closure.sql:10), so this can add at
+         -- most one row and never duplicates the lot. expired is judged here, at
+         -- the same NOW() this projection reads, rather than by a device clock.
+         SELECT r.status AS reservation_status,
+                TO_CHAR(r.expires_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS reservation_expires_at,
+                (r.status = 'active' AND r.expires_at <= NOW()) AS reservation_expired
+           FROM listing_checkout_reservations r
+          WHERE r.order_id = l.order_id
+       ) lot_hold ON TRUE
       WHERE c.session_id = $1
       ORDER BY CASE WHEN l.status IN ('open', 'closing') THEN 0
                     WHEN l.status = 'sold' THEN 1 ELSE 2 END,
@@ -596,6 +619,16 @@ const mapCurrentLotRow = (row: LiveShoppingCurrentLotRow) => ({
   // Migration 357 — fixed buy-now price in minor units; null when the lot
   // is auction-only. Mobile maps this onto LiveLot.buyNowPrice.
   buyNowPriceMinor: row.lot_buy_now_price_minor == null ? null : Number(row.lot_buy_now_price_minor),
+  // The hold the lot's order owns, stated by the database that enforces it.
+  // A lot purchase reserves the listing for the buyer, and the window in which
+  // the winner must finish checkout is the fact the winner's surface does not
+  // state today. This is the projection every viewer and the host panel read on
+  // connect and on every lot change, so the hold reaches a phone that walked away
+  // mid-checkout and came back, not only the client that made the purchase.
+  // Nulls here mean "there is no hold", never "the hold is live".
+  reservationStatus: row.lot_reservation_status ?? null,
+  reservationExpiresAt: row.lot_reservation_expires_at ?? null,
+  reservationExpired: row.lot_reservation_expired ?? null,
   // Migration 359 — the dock's postage line. £0 only when the schedule-time
   // snapshot says the seller covers postage; a buyer-pays figure is
   // address-quoted at checkout, so the field stays NULL rather than a
@@ -1924,18 +1957,27 @@ export const registerStreamingRoutes = ({
               OR (ub.blocker_id = m.user_id AND ub.blocked_id = ${"$v"})
          )`
       : '';
+    // A quarantined live-chat row is held from the room until a reviewer
+    // clears it, but the person who wrote it keeps their own row — the same
+    // projection chat_messages applies to held DM text. Without it the author's
+    // message vanishes with no trace, because the room broadcast is
+    // deliberately suppressed for held text and this query was its only path
+    // back to the author.
+    const heldAuthorFilter = viewerId
+      ? `OR (m.moderation_state = 'quarantined' AND m.user_id = ${"$v"})`
+      : '';
     const baseSelect = `SELECT m.* FROM live_shopping_chat_messages m
             WHERE m.session_id = $1
-              AND m.moderation_state = 'visible'`;
+              AND (m.moderation_state = 'visible' ${heldAuthorFilter})`;
 
     const result = await db.query<LiveShoppingChatMessageRow>(
       before
-        ? `${baseSelect} AND m.created_at < $2 ${blockFilter.replaceAll('$v', '$4')}
+        ? `${baseSelect} AND m.created_at < $2 ${blockFilter}
             ORDER BY m.created_at DESC
-            LIMIT $3`
-        : `${baseSelect} ${blockFilter.replaceAll('$v', '$3')}
+            LIMIT $3`.replaceAll('$v', '$4')
+        : `${baseSelect} ${blockFilter}
             ORDER BY m.created_at DESC
-            LIMIT $2`,
+            LIMIT $2`.replaceAll('$v', '$3'),
       before
         ? viewerId ? [sessionId, before, limit, viewerId] : [sessionId, before, limit]
         : viewerId ? [sessionId, limit, viewerId] : [sessionId, limit],
@@ -1981,9 +2023,18 @@ export const registerStreamingRoutes = ({
         .parse(request.params);
       const payload = z
         .object({
+          // The safety intake reads severity, legality and the minor flag from
+          // safety_reason_codes by code, so a live-chat report has to be able
+          // to name the harm rather than file everything as 'other' (severity
+          // 1, which can never reach the auto-limit or an elevated SLA).
+          // Item-only and seller-only codes are not offered here — a live chat
+          // row is speech, not a listing or a service. The three chat-era
+          // aliases remain accepted; the intake map folds them onto the same
+          // codes.
           reason: z.enum([
-            'spam', 'harassment', 'scam_fraud', 'inappropriate_content',
-            'off_platform_payment', 'impersonation', 'other',
+            'spam', 'harassment', 'hate_speech', 'scam', 'off_platform',
+            'impersonation', 'minor_safety', 'inappropriate', 'other',
+            'scam_fraud', 'inappropriate_content', 'off_platform_payment',
           ]),
           details: z.string().trim().max(2000).optional(),
           idempotencyKey: z.string().min(2).optional(),
@@ -2601,10 +2652,11 @@ export const registerStreamingRoutes = ({
       // Lock the PINNED lot — not just any open lot. A host who advanced
       // the pin without closing the previous lot could otherwise let a bid
       // land on a lot that isn't on screen.
-      const lotResult = await client.query<LiveLotRow>(
+      const lotResult = await client.query<LiveLotRow & { due_now: boolean }>(
         `SELECT l.*, COALESCE(s.seller_id, li.seller_id) AS seller_id,
                 li.status AS listing_status,
-                COALESCE(s.title, li.title) AS lot_title
+                COALESCE(s.title, li.title) AS lot_title,
+                (l.closes_at IS NOT NULL AND l.closes_at <= NOW()) AS due_now
            FROM live_lots l
            JOIN live_shopping_current_lots c
              ON c.session_id = l.session_id
@@ -2684,8 +2736,11 @@ export const registerStreamingRoutes = ({
       // closes_at is rejected even though the sweep has not flipped the lot
       // to closed yet — otherwise the deadline would be cosmetic. Idempotent
       // replays are resolved above so a retried accepted bid still reports
-      // success rather than lying about a rejection.
-      if (lockedLot.closes_at && Date.parse(lockedLot.closes_at) <= Date.now()) {
+      // success rather than lying about a rejection. "At or after" is decided
+      // by the same due_now expression the engine's own close path uses, in the
+      // statement that locked this row, instead of comparing the stored instant
+      // against this Node process's clock (lib/auctionClock.ts).
+      if (lockedLot.due_now) {
         await client.query("ROLLBACK");
         reply.code(409);
         return {

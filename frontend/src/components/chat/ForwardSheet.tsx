@@ -3,24 +3,20 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
-  Animated,
-  useWindowDimensions,
   FlatList,
   Pressable,
   TextInput,
 } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Elevation } from '../../theme/designTokens';
+import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Caption, BodyEmphasis } from '../ui/Text';
 import { CachedImage } from '../CachedImage';
-import { Motion } from '../../theme/motionTokens';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { colorForId, initialsFromName } from '../../utils/avatarColor';
 import { useStore } from '../../store/useStore';
 import type { Conversation } from '../../domain';
+import { BottomSheet } from '../BottomSheet';
 
 interface ForwardSheetProps {
   visible: boolean;
@@ -50,56 +46,12 @@ export function ForwardSheet({
 }: ForwardSheetProps) {
   const { colors } = useAppTheme();
   const currentUserId = useStore((s) => s.currentUser?.id);
-  const reducedMotion = useReducedMotion();
-  const { height: screenHeight } = useWindowDimensions();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [query, setQuery] = useState('');
 
-  const slideAnim = React.useRef(new Animated.Value(screenHeight)).current;
-  const fadeAnim = React.useRef(new Animated.Value(0)).current;
-
   React.useEffect(() => {
-    if (visible) {
-      setQuery('');
-      if (reducedMotion) {
-        fadeAnim.setValue(1);
-        slideAnim.setValue(0);
-      } else {
-        Animated.parallel([
-          Animated.timing(fadeAnim, {
-            toValue: 1,
-            duration: Motion.duration.fast,
-            useNativeDriver: true,
-          }),
-          Animated.spring(slideAnim, {
-            toValue: 0,
-            useNativeDriver: true,
-            damping: Motion.spring.sheet.damping,
-            stiffness: Motion.spring.sheet.stiffness,
-            mass: Motion.spring.sheet.mass,
-          }),
-        ]).start();
-      }
-    } else {
-      if (reducedMotion) {
-        fadeAnim.setValue(0);
-        slideAnim.setValue(screenHeight);
-      } else {
-        Animated.parallel([
-          Animated.timing(fadeAnim, {
-            toValue: 0,
-            duration: Motion.duration.fast,
-            useNativeDriver: true,
-          }),
-          Animated.timing(slideAnim, {
-            toValue: screenHeight,
-            duration: Motion.duration.slow,
-            useNativeDriver: true,
-          }),
-        ]).start();
-      }
-    }
-  }, [visible, reducedMotion, screenHeight, fadeAnim, slideAnim]);
+    if (visible) setQuery('');
+  }, [visible]);
 
   const filteredConversations = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -119,19 +71,9 @@ export function ForwardSheet({
     onClose();
   };
 
-  if (!visible) return null;
-
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <View style={StyleSheet.absoluteFill}>
-        <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
-          <AnimatedPressable style={StyleSheet.absoluteFill} onPress={onClose} activeOpacity={1} />
-        </Animated.View>
-
-        <Animated.View
-          style={[styles.sheet, { transform: [{ translateY: slideAnim }] }]}
-        >
-          <View style={styles.handle} />
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.8} scrollable={false}>
+          <View style={styles.content}>
 
           <View style={styles.header}>
             <BodyEmphasis color={colors.textPrimary} style={styles.title}>
@@ -208,39 +150,16 @@ export function ForwardSheet({
             style={styles.list}
             contentContainerStyle={styles.listContent}
           />
-        </Animated.View>
-      </View>
-    </Modal>
+          </View>
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    backdrop: {
-      ...StyleSheet.absoluteFill,
-      backgroundColor: colors.overlay,
-    },
-    sheet: {
-      position: 'absolute',
-      bottom: 0,
-      left: 0,
-      right: 0,
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: Radius.xl + 8,
-      borderTopRightRadius: Radius.xl + 8,
+    content: {
       paddingHorizontal: Space.lg - 4,
-      paddingTop: Space.smMd,
       paddingBottom: Space.xl + 14,
-      maxHeight: '80%',
-      ...Elevation.floating,
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      backgroundColor: colors.border,
-      borderRadius: Radius.sm,
-      alignSelf: 'center',
-      marginBottom: Space.md,
     },
     header: {
       flexDirection: 'row',

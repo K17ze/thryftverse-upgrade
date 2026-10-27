@@ -3,8 +3,8 @@ import {
   View,
   Text,
   StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { Space, FontFamily, HitSlop } from '../theme/designTokens';
@@ -75,10 +75,11 @@ export default function ChangePasswordScreen() {
 
   const eyeIcon = (
     <AnimatedPressable onPress={() => setIsSecure(!isSecure)} hitSlop={HitSlop.around(20)} accessibilityRole="button" accessibilityLabel={isSecure ? 'Show passwords' : 'Hide passwords'}>
-      <Ionicons
-        name={isSecure ? 'eye-off-outline' : 'eye-outline'}
-        size={20}
-        color={colors.textSecondary}
+      <AppIcon
+        name={isSecure ? 'eyeOff' : 'eye'}
+        size="md"
+        color="textSecondary"
+        decorative
       />
     </AnimatedPressable>
   );
@@ -105,10 +106,11 @@ export default function ChangePasswordScreen() {
       <SettingsSection title="Security">
         {!twoFactorEnabled && (
           <View style={styles.banner}>
-            <Ionicons
-              name="warning-outline"
-              size={20}
-              color={colors.warningText}
+            <AppIcon
+              concept="warning"
+              size="md"
+              color="warningText"
+              decorative
             />
             <View style={styles.bannerText}>
               <Text style={[styles.bannerTitle, { color: colors.textPrimary }]}>
@@ -211,10 +213,11 @@ export default function ChangePasswordScreen() {
 
       {/* Sessions note — flat info row, no card, no border. */}
         <View style={styles.sessionsNote}>
-          <Ionicons
-            name="information-circle-outline"
-            size={18}
-            color={colors.textMuted}
+          <AppIcon
+            concept="info"
+            size="compact"
+            color="textMuted"
+            decorative
           />
           <Text style={[styles.sessionsNoteText, { color: colors.textMuted }]}>
             After changing your password, you'll stay signed in on this device. Review your active sessions to sign out of other devices.

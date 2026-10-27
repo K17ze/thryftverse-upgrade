@@ -5,7 +5,7 @@ import {
   TextInput,
   ActivityIndicator,
   Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { HitSlop } from '../../theme/designTokens';
@@ -127,7 +127,7 @@ export function ConvertAmountStep({
               </View>
             ) : quoteError ? (
               <View style={styles.quoteErrorRow}>
-                <Ionicons name="alert-circle-outline" size={14} color={colors.dangerText} />
+                <AppIcon concept="error" size="xs" color="dangerText" decorative />
                 <Text style={[styles.quoteStatusText, { color: colors.dangerText }]}>
                   Couldn't fetch quote.
                 </Text>

@@ -1,9 +1,15 @@
 import crypto from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { config } from '../config.js';
 import { appendDomainEvent } from './domainOutbox.js';
-
-const OFFER_CHECKOUT_RESERVATION_MINUTES = 30;
-const CHECKOUT_QUOTE_VERSION = 'commerce-gbp-2026-07-28.1';
+import { readDatabaseNow } from './auctionClock.js';
+// One quote-policy stamp for every order this service creates. The constant names
+// the rule a quote_snapshot was produced under, so carrying a superseded literal
+// here (this file had 'commerce-gbp-2026-07-28.1' while direct checkout stamps
+// COMMERCE_CHECKOUT_QUOTE_VERSION) wrote an accepted-offer order whose audit
+// record named an old rule. bundleDiscountPricing.test.ts already guards index.ts
+// against the stale stamp; this is the same rule at the other door.
+import { COMMERCE_CHECKOUT_QUOTE_VERSION as CHECKOUT_QUOTE_VERSION } from './orderPricing.js';
 
 export type OfferAcceptanceResult = {
   orderId: string;
@@ -47,8 +53,20 @@ export async function executeOfferAcceptance(
   const totalGbp = Number((subtotalGbp + platformChargeGbp).toFixed(2));
   const orderId = `ord_offer_${crypto.randomUUID()}`;
   const reservationId = `lres_${crypto.randomUUID()}`;
+  // The hold deadline is authored by the same clock that enforces it.
+  // `listing_checkout_reservations.expires_at` is judged in SQL
+  // (`status = 'active' AND expires_at <= NOW()`) and enforced by the pay path
+  // (410 CHECKOUT_RESERVATION_EXPIRED), so a deadline produced from the app
+  // server's `Date.now()` is a second clock setting a window the database then
+  // measures against its own — the exact drift this service removed from
+  // offer expiry, order creation and the auction paths. Postgres `NOW()` is
+  // `transaction_timestamp()`, so inside the caller's transaction this is the
+  // same instant the `orders`/reservation rows below are written at.
+  // The window is `config.checkoutReservationTtlSeconds` — the same knob that
+  // POST /orders uses, so an offer-bound hold and a Buy-Now hold cannot drift
+  // apart when an operator tunes one.
   const reservationExpiresAt = new Date(
-    Date.now() + OFFER_CHECKOUT_RESERVATION_MINUTES * 60_000,
+    (await readDatabaseNow(client)).getTime() + config.checkoutReservationTtlSeconds * 1000,
   ).toISOString();
   const quoteSnapshot = {
     source: 'accepted_offer',

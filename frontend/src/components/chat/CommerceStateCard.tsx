@@ -5,6 +5,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { OrderStatusStepper, OrderStepperStage } from '../orders/OrderStatusStepper';
 import { formatShortDateTime } from '../../utils/dateFormat';
@@ -248,7 +249,7 @@ export function CommerceStateCard({
       {/* Top Header Row — Icon squircle, Title & Status Pill */}
       <View style={styles.headerRow}>
         <View style={[styles.iconSquircle, { backgroundColor: colors.surfaceAlt }]}>
-          <Ionicons name={config.icon} size={18} color={config.iconColor} />
+          <AppIcon name={config.icon} size="compact" color={config.iconColor} decorative />
         </View>
         <View style={styles.headerBody}>
           <View style={styles.titleLine}>
@@ -277,7 +278,7 @@ export function CommerceStateCard({
             <CachedImage uri={itemImage} style={styles.itemImage} contentFit="cover" />
           ) : (
             <View style={[styles.itemImage, styles.itemImageFallback]}>
-              <Ionicons name="shirt-outline" size={16} color={colors.textMuted} />
+              <AppIcon name="shirt-outline" size="sm" color="textMuted" decorative />
             </View>
           )}
           <View style={styles.itemInfo}>
@@ -301,7 +302,7 @@ export function CommerceStateCard({
       {/* Carrier & Tracking Chip */}
       {(trackingNumber || carrier) && (
         <View style={styles.trackingChip}>
-          <Ionicons name="cube-outline" size={13} color={colors.textSecondary} />
+          <AppIcon concept="package" size={13} color="textSecondary" decorative />
           <Text style={styles.trackingText} numberOfLines={1}>
             {carrier ? `${carrier.toUpperCase()}` : 'TRACKED'}
             {trackingNumber ? ` · ${trackingNumber}` : ''}
@@ -312,7 +313,7 @@ export function CommerceStateCard({
       {/* Next Step Guidance */}
       {config.nextStep && !config.isFailure && (
         <View style={styles.nextStepRow}>
-          <Ionicons name="time-outline" size={12} color={colors.textMuted} />
+          <AppIcon concept="pending" size="micro" color="textMuted" decorative />
           <Text style={styles.nextStepText} numberOfLines={1}>
             Next: {config.nextStep}
           </Text>
@@ -322,7 +323,7 @@ export function CommerceStateCard({
       {/* Footer CTA Action */}
       <View style={styles.footerRow}>
         <Text style={styles.viewDetailsText}>{config.ctaLabel ?? t('orders.viewDetails')}</Text>
-        <Ionicons name="arrow-forward" size={13} color={colors.brand} />
+        <AppIcon concept="forward" variant="filled" size={13} color="brand" decorative />
       </View>
     </AnimatedPressable>
   );

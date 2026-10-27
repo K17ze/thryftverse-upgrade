@@ -30,7 +30,8 @@ export const hi: DeepPartial<Messages> = {
       "bid": "बोली लगाएँ",
       "sell": "बेचें",
       "ok": "ठीक है",
-      "confirm": "पुष्टि करें"
+      "confirm": "पुष्टि करें",
+      "verify": "सत्यापित करें"
     },
     "states": {
       "loading": "लोड हो रहा है...",
@@ -72,7 +73,13 @@ export const hi: DeepPartial<Messages> = {
     },
     "on": "चालू",
     "off": "बंद",
-    "none": "कोई नहीं"
+    "none": "कोई नहीं",
+    "accessibility": {
+      "closePicker": "पिकर बंद करें",
+      "closePickerHint": "पिकर शीट बंद करें",
+      "goBack": "वापस जाएँ",
+      "backHint": "पिछली स्क्रीन पर वापस जाता है"
+    }
   },
   "chrome": {
     "tabs": {

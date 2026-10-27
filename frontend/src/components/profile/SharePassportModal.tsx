@@ -8,12 +8,12 @@ import {
   Share,
   useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { ShareCard } from '../share/ShareCard';
 import { buildShopShareUrl } from '../share/shareLinks';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -94,7 +94,7 @@ export function SharePassportModal({
               accessibilityRole="button"
               accessibilityLabel="Close"
             >
-              <Ionicons name="close" size={20} color={colors.textSecondary} />
+              <AppIcon concept="close" size="md" color="textSecondary" decorative />
             </Pressable>
           </View>
 
@@ -127,10 +127,11 @@ export function SharePassportModal({
               accessibilityRole="button"
               accessibilityLabel={copied ? 'Profile link copied' : 'Copy profile link'}
             >
-              <Ionicons
+              <AppIcon
                 name={copied ? 'checkmark-circle' : 'copy-outline'}
-                size={16}
-                color={copied ? colors.successText : colors.textPrimary}
+                size="sm"
+                color={copied ? 'successText' : 'textPrimary'}
+                decorative
               />
               <Text style={[styles.actionBtnSecondaryText, copied && { color: colors.successText }]}>
                 {copied ? 'Copied' : 'Copy link'}
@@ -145,7 +146,7 @@ export function SharePassportModal({
               accessibilityRole="button"
               accessibilityLabel="Share profile via device"
             >
-              <Ionicons name="share-outline" size={16} color={colors.textInverse} />
+              <AppIcon concept="share" size="sm" color="textInverse" decorative />
               <Text style={styles.actionBtnPrimaryText}>Share</Text>
             </AnimatedPressable>
           </View>

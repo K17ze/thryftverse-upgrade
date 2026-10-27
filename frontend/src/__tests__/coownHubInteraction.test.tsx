@@ -10,7 +10,7 @@ const mock = vi.hoisted(() => ({
   listings: [],
 }));
 vi.mock('react-native', async () => ({ ...(await import('./reactNativeTestSurface')), Keyboard: { dismiss: vi.fn() } }));
-vi.mock('../services/marketApi', () => ({ listCoOwnAssetsPage: mock.catalogue, fetchCoOwnHoldings: mock.holdings, fetchCoOwnWatchlist: mock.watchlist }));
+vi.mock('../services/marketApi', () => ({ listCoOwnAssetsPage: mock.catalogue, fetchCoOwnHoldings: mock.holdings, fetchCoOwnWatchlistPage: mock.watchlist }));
 vi.mock('../store/useStore', () => ({ useStore: (select: (state: typeof mock.state) => unknown) => select(mock.state) }));
 vi.mock('../context/BackendDataContext', () => ({ useBackendData: () => ({ listings: mock.listings }) }));
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: mock.show }) }));
@@ -71,7 +71,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   mock.catalogue.mockReset().mockResolvedValue({ items: [asset('initial', 'Initial market')], nextCursor: null });
   mock.holdings.mockReset().mockResolvedValue([]);
-  mock.watchlist.mockReset().mockResolvedValue([]);
+  mock.watchlist.mockReset().mockResolvedValue({ items: [], nextCursor: null });
+  mock.state.coOwnWatchlist = [];
 });
 afterEach(() => { act(() => { trees.splice(0).forEach(tree => tree.unmount()); }); vi.useRealTimers(); });
 
@@ -191,6 +192,56 @@ describe('Co-Own catalogue interactions', () => {
     act(() => controls(tree).props.onQueryChange('watches'));
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(text(tree)).toContain('Vintage timepiece');
+  });
+
+  it('fetches and pages the watchlist endpoint when the watchlist segment is active', async () => {
+    mock.state.coOwnWatchlist = ['w1', 'w2'];
+    mock.watchlist.mockResolvedValue({ items: [asset('w1', 'Watched one')], nextCursor: 'watch-cursor-2' });
+    const tree = await mount();
+    act(() => tree.root.find(node => String(node.type) === 'MarketSegments').props.onSelect('watchlist'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(mock.watchlist).toHaveBeenLastCalledWith({ limit: 50, search: undefined, sort: 'newest' });
+    expect(text(tree)).toContain('Watched one');
+    mock.watchlist.mockResolvedValue({ items: [asset('w2', 'Watched two')], nextCursor: null });
+    const list = tree.root.find(node => String(node.type) === 'FlashList');
+    await act(async () => list.props.onEndReached());
+    // Paging in the watchlist segment hits the watchlist endpoint, not the
+    // public catalogue — the cursor belongs to the watchlist page stream.
+    expect(mock.watchlist).toHaveBeenLastCalledWith({ limit: 50, cursor: 'watch-cursor-2', search: undefined, sort: 'newest' });
+    expect(text(tree)).toContain('Watched two');
+    expect(mock.catalogue).not.toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'watch-cursor-2' }));
+  });
+
+  it('refetches the watchlist with live criteria while typing in the watchlist segment', async () => {
+    mock.state.coOwnWatchlist = ['w1'];
+    const tree = await mount();
+    act(() => tree.root.find(node => String(node.type) === 'MarketSegments').props.onSelect('watchlist'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    mock.watchlist.mockClear();
+    act(() => controls(tree).props.onQueryChange('rolex'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    // The watchlist is the displayed catalogue in this segment — a
+    // catalogue-only criteria reload still refetches it, while personal
+    // holdings stay untouched.
+    expect(mock.watchlist).toHaveBeenLastCalledWith({ limit: 50, search: 'rolex', sort: 'newest' });
+    expect(mock.holdings).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards a watchlist page response that resolves after a criteria refresh', async () => {
+    mock.state.coOwnWatchlist = ['w1', 'w2'];
+    mock.watchlist.mockResolvedValue({ items: [asset('w1', 'Watched one')], nextCursor: 'watch-cursor-2' });
+    const tree = await mount();
+    act(() => tree.root.find(node => String(node.type) === 'MarketSegments').props.onSelect('watchlist'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    const pageTwo = deferred();
+    mock.watchlist.mockReturnValueOnce(pageTwo.promise);
+    const list = tree.root.find(node => String(node.type) === 'FlashList');
+    await act(async () => list.props.onEndReached());
+    expect(mock.watchlist).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'watch-cursor-2' }));
+    act(() => controls(tree).props.onQueryChange('gmt'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    await act(async () => pageTwo.resolve({ items: [asset('w2', 'Stale page')], nextCursor: null }));
+    expect(text(tree)).not.toContain('Stale page');
   });
 
   it('opens a single-choice sort sheet, commits selection and supports dismiss without changing it', async () => {

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CachedImage } from '../../../components/CachedImage';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import {
   useSharedValue,
   useAnimatedReaction,
@@ -16,7 +16,6 @@ import {
   Fit as SkiaFit,
   fitbox as skiaFitbox,
   rect as skiaRect } from '@shopify/react-native-skia';
-import { IconGrammar } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { mediaStyles } from './layerContentShared';
@@ -183,7 +182,7 @@ export function SkiaVideoLayerContent({
       </SkiaCanvas>
       <View style={[mediaStyles.videoBadge, { backgroundColor: colors.mediaOverlayScrim }]} pointerEvents="none" accessibilityLabel="Video media layer"
       accessibilityHint="Plays the video in the canvas" accessibilityRole="image">
-        <Ionicons name="videocam" size={IconGrammar.badge} color={colors.scrimTextPrimary} aria-hidden={true} />
+        <AppIcon name="videocam" variant="filled" size="micro" color="scrimTextPrimary" decorative />
       </View>
     </>
   );

@@ -1,9 +1,8 @@
 import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, LayoutAnimation, UIManager, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useSharedValue } from 'react-native-reanimated';
+import Reanimated, { useSharedValue, useAnimatedRef, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { IconGrammar } from '../../theme/designTokens';
+import { AppIcon } from '../../components/common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useCreator } from '../studio/CreatorContext';
 import { getAllLayersSorted } from '../core/projectStore/composition';
@@ -40,6 +39,11 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
   const layers = useMemo(() => page ? getAllLayersSorted(page).reverse() : [], [page]);
   const rowLayouts = useSharedValue<Record<string, LayerRowLayout>>({});
   const stackDrag = useSharedValue<LayerStackDrag | null>(null);
+  const scrollRef = useAnimatedRef<ScrollView>();
+  const scrollOffset = useSharedValue(0);
+  const viewportHeight = useSharedValue(0);
+  const contentHeight = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler(event => { scrollOffset.value = event.contentOffset.y; });
   const activeScope = useRef({ pageId: page?.id, visible });
   activeScope.current = { pageId: page?.id, visible };
   useEffect(() => {
@@ -173,7 +177,7 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.7}>
       <View style={styles.header}>
         <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel="Close layers" accessibilityHint="Closes the layers panel" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-          <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
+          <AppIcon concept="close" size="standard" color="textSecondary" decorative />
         </PressScale>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{reorderMode ? 'Reorder' : 'Layers'}</Text>
         <PressScale onPress={reorderMode ? handleExitReorder : handleClose} style={styles.doneBtn} accessibilityLabel={reorderMode ? 'Done reordering' : 'Done'} accessibilityHint={reorderMode ? 'Exits reorder mode' : 'Closes the layers panel'} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
@@ -181,7 +185,11 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
         </PressScale>
       </View>
 
-      <ScrollView scrollEnabled={!draggingId} style={styles.scrollBody} contentContainerStyle={styles.scrollContent}>
+      <Reanimated.ScrollView ref={scrollRef} scrollEnabled={!draggingId}
+        onScroll={onScroll} scrollEventThrottle={16}
+        onLayout={event => { viewportHeight.value = event.nativeEvent.layout.height; }}
+        onContentSizeChange={(_width, height) => { contentHeight.value = height; }}
+        style={styles.scrollBody} contentContainerStyle={styles.scrollContent}>
         {layers.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={[styles.emptyText, { color: colors.textMuted }]}>No layers yet</Text>
@@ -207,6 +215,10 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
                 dragEnabled={visible}
                 rowLayouts={rowLayouts}
                 stackDrag={stackDrag}
+                scrollRef={scrollRef}
+                scrollOffset={scrollOffset}
+                viewportHeight={viewportHeight}
+                contentHeight={contentHeight}
                 isSelected={isSelected}
                 isDragging={isDragging}
                 reorderMode={reorderMode}
@@ -228,7 +240,7 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
           })}
           </>
         )}
-      </ScrollView>
+      </Reanimated.ScrollView>
 
       <LayerOverflowActionSheet
         layer={overflowLayer}

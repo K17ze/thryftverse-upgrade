@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -63,7 +63,7 @@ export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTr
             <Text style={[styles.aboutLabel, { color: MUTED }]}>{t('about.website')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
               <Text style={[styles.aboutValue, { color: TEXT }, { flexShrink: 1 }]} numberOfLines={1}>{website}</Text>
-              <Ionicons name="open-outline" size={12} color={MUTED} aria-hidden={true} />
+              <AppIcon name="open" size="micro" color="textMuted" decorative />
             </View>
           </View>
         </View>

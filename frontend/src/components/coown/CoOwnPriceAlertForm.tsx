@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Stroke, Control, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -10,6 +10,7 @@ import { AppButton } from '../ui/AppButton';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
 import { formatFiatAmount } from '../../utils/currency';
 import { readerLocale } from '../../utils/readerLocale';
+import { BottomSheet } from '../BottomSheet';
 import {
   alertBasisExplanation,
   alertDirectionPhrase,
@@ -97,19 +98,12 @@ export function CoOwnPriceAlertForm({
     : false;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={[priceAlertStyles.overlay, { backgroundColor: colors.overlay }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[priceAlertStyles.sheet, { backgroundColor: colors.surface }]}>
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.75}>
+        <View style={priceAlertStyles.content}>
           {/* Header with icon */}
           <View style={priceAlertStyles.headerRow}>
             <View style={[priceAlertStyles.headerIcon, { backgroundColor: colors.brand }]}>
-              <Ionicons name="notifications" size={20} color={colors.textInverse} />
+              <AppIcon concept="bell" variant="filled" size="md" color="textInverse" decorative />
             </View>
             <View style={priceAlertStyles.headerText}>
               <Text style={[priceAlertStyles.sheetTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>Create price alert</Text>
@@ -168,10 +162,11 @@ export function CoOwnPriceAlertForm({
                   accessibilityLabel={`Alert when price goes ${c}`}
                   accessibilityState={{ selected: isSelected }}
                 >
-                  <Ionicons
+                  <AppIcon
                     name={c === 'above' ? 'arrow-up' : 'arrow-down'}
-                    size={18}
-                    color={isSelected ? colors.textInverse : colors.textSecondary}
+                    size="compact"
+                    color={isSelected ? 'textInverse' : 'textSecondary'}
+                    decorative
                   />
                   <Text style={[priceAlertStyles.conditionText, { color: isSelected ? colors.textInverse : colors.textSecondary }]}>
                     {c === 'above' ? 'Above' : 'Below'}
@@ -238,20 +233,13 @@ export function CoOwnPriceAlertForm({
             />
           </View>
         </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const priceAlertStyles = StyleSheet.create({
   // ── Price alert sheet — calm, professional modal ──
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: RadiusRoleValue.elevatedPanel,
-    borderTopRightRadius: RadiusRoleValue.elevatedPanel,
+  content: {
     padding: Space.lg,
     paddingBottom: Space.xl,
   },

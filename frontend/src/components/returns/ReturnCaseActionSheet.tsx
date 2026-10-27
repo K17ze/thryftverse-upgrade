@@ -63,7 +63,6 @@ import {
   sellerReturnAction,
   describeReturnCaseEvidenceRoom,
   returnCaseShipmentCorrection,
-  withoutReturnCaseEvidenceAttachment,
 } from '../../utils/returnCase';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { HitSlop, Radius, Space } from '../../theme/designTokens';
@@ -166,14 +165,13 @@ export function ReturnCaseActionSheet<T>({
             // this case, so the refusal the server gives arrives in the same place as every
             // other refusal, the seller is told through the same transition record, and the
             // host's own refetch on an accepted move is what makes the tiles, the count and
-            // the shortfall line agree again.
+            // the shortfall line agree again. It is dispatched with the id the case's read
+            // carried on that tile, which is the whole point of the identity the record now
+            // keeps: the sheet is not reconstructing which attachment the reader meant from
+            // an address or a position, it is repeating back the one it was shown.
             onRemoveAttachment={evidenceRoom?.canEdit === true
-              ? (uri) => {
-                  void state.run({
-                    type: 'evidence',
-                    urls: withoutReturnCaseEvidenceAttachment(returnCase, uri),
-                    mode: 'replace',
-                  });
+              ? (evidenceId) => {
+                  void state.run({ type: 'evidence-remove', evidenceId });
                 }
               : undefined}
           />

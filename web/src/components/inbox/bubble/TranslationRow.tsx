@@ -6,13 +6,14 @@
  * displays attribution with language name, and allows toggling original vs translated text.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Message } from '@/lib/contracts/domain';
 import { type TranslationResult } from '@/lib/api/services/chat';
 import {
   getCachedTranslation,
   isForeignLanguageMessage,
   languageDisplayName,
+  TRANSLATE_REQUEST_EVENT,
   translateMessage,
 } from '@/lib/chat/translation';
 import { DATA_MODE } from '@/lib/api/client';
@@ -27,8 +28,16 @@ interface TranslationRowProps {
  * TranslationRow — the in-bubble translate affordance, port of the
  * mobile translationRow block: idle "Translate" link → spinner →
  * translated body with source-language label + "Show original", or the
- * honest failed state with retry. Script detection decides whether the
- * row shows at all; results cache per message+locale for the session.
+ * honest failed state with retry.
+ *
+ * Two triggers share the row: the inline link (only offered when the
+ * script heuristic reads the text as foreign) and the message context
+ * menu's Translate action (`TRANSLATE_REQUEST_EVENT` — it stays
+ * reachable for Latin-script foreign text the heuristic can't
+ * distinguish, e.g. a French message read by an English locale). The row
+ * mounts for every incoming text bubble in live mode so the event
+ * always has a listener; results cache per message+locale for the
+ * session.
  */
 export function TranslationRow({ message }: TranslationRowProps) {
   const { locale } = useLocale();
@@ -39,12 +48,6 @@ export function TranslationRow({ message }: TranslationRowProps) {
     getCachedTranslation(message.id, locale) ? 'done' : 'idle',
   );
 
-  // Fixture mode has no translate backend — an affordance that can only
-  // ever fail is worse than none.
-  const foreign =
-    DATA_MODE === 'live' && isForeignLanguageMessage(message.text ?? '', locale);
-  if (!foreign) return null;
-
   const run = () => {
     setState('loading');
     translateMessage(message.id, message.text ?? '', locale)
@@ -54,6 +57,29 @@ export function TranslationRow({ message }: TranslationRowProps) {
       })
       .catch(() => setState('error'));
   };
+
+  // Context-menu trigger — the menu can't reach into this bubble's
+  // state, so it dispatches the request by message id.
+  useEffect(() => {
+    const onRequest = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== message.id) return;
+      setState('loading');
+      translateMessage(message.id, message.text ?? '', locale)
+        .then((r) => {
+          setResult(r);
+          setState('done');
+        })
+        .catch(() => setState('error'));
+    };
+    window.addEventListener(TRANSLATE_REQUEST_EVENT, onRequest);
+    return () => window.removeEventListener(TRANSLATE_REQUEST_EVENT, onRequest);
+  }, [message.id, message.text, locale]);
+
+  // Fixture mode has no translate backend — an affordance that can only
+  // ever fail is worse than none.
+  const foreign =
+    DATA_MODE === 'live' && isForeignLanguageMessage(message.text ?? '', locale);
+  if (state === 'idle' && !foreign) return null;
 
   return (
     <div className="mt-1.5 border-t border-border-subtle pt-1.5">

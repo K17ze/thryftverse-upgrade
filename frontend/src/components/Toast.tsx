@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { AccessibilityInfo, View, Text, StyleSheet, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useToast, ToastType, ToastAction } from '../context/ToastContext';
+import { AppIcon } from './common/AppIcon';
+import { StatusIconChip } from './common/StatusIconChip';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from './AnimatedPressable';
 import { Typography, Radius, Space, Elevation, HitSlop, Stroke } from '../theme/designTokens';
@@ -20,7 +21,7 @@ import {
 
 // Info toast uses the antiqueGold accent — a Thryftverse signature color.
 // Success and error use theme tokens.
-function getTypeConfig(colors: ReturnType<typeof useAppTheme>['colors']): Record<ToastType, { borderColor: string; icon: keyof typeof Ionicons.glyphMap; iconColor: string }> {
+function getTypeConfig(colors: ReturnType<typeof useAppTheme>['colors']): Record<ToastType, { borderColor: string; icon: string; iconColor: string }> {
   return {
     success: { borderColor: colors.success, icon: 'checkmark-circle', iconColor: colors.successText },
     error: { borderColor: colors.danger, icon: 'alert-circle', iconColor: colors.dangerText },
@@ -98,7 +99,9 @@ function ToastItem({ id, message, type, action, onDismiss, durationMs }: ToastIt
       accessibilityLiveRegion="polite"
       accessibilityRole="alert"
     >
-      <Ionicons name={config.icon} size={20} color={config.iconColor} />
+      {/* Status disc — the shared chip; the left border keeps the tone,
+          the disc gives the glyph the tinted-status grammar. */}
+      <StatusIconChip icon={config.icon} accentColor={config.iconColor} size="md" />
       <Text style={styles.message} numberOfLines={2}>{message}</Text>
       {action ? (
         <AnimatedPressable
@@ -123,7 +126,7 @@ function ToastItem({ id, message, type, action, onDismiss, durationMs }: ToastIt
         accessibilityLabel="Dismiss notification"
         accessibilityRole="button"
       >
-        <Ionicons name="close" size={16} color={colors.textMuted} />
+        <AppIcon concept="close" size="sm" color="textMuted" decorative />
       </AnimatedPressable>
     </Reanimated.View>
   );
@@ -243,15 +246,18 @@ export function PushSoftAskOverlay() {
       onDismiss={() => close(false)}
       snapPoint={0.42}
       variant="system"
-      topRadius={Radius.xl}
+      // This card's own radius lives in `softAskStyles.content` (Radius.xl);
+      // the sheet host no longer takes a second radius, so this surface has
+      // exactly one radius instead of two competing ones.
     >
       {copy ? (
         <View style={softAskStyles.content}>
-          <Ionicons
-            name="notifications-outline"
-            size={28}
-            color={colors.brand}
+          <AppIcon
+            concept="bell"
+            size="xl"
+            color="brand"
             style={softAskStyles.icon}
+            decorative
           />
           <Text style={[softAskStyles.title, { color: colors.textPrimary }]}>
             {copy.title}

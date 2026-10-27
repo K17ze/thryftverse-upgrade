@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 import { Space, Radius, Stroke, IconGrammar, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, META_TEXT_TRACKING, listingPriceText } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, META_TEXT_TRACKING, listingPriceText, quizCardTexts } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { STICKER_INKS, stickerInkFor } from '../../surfaces/pickers/stickerInk';
@@ -372,6 +372,90 @@ describe('the poll is the shared option style', () => {
   });
 });
 
+describe('the quiz card is the one the component composes', () => {
+  const quiz = read('../../studio/layers/QuizLayerContent.tsx');
+
+  it('its frame, header row and option list are the numbers the component writes', () => {
+    expect(quiz).toMatch(/o\.overlayPill, \{ gap: Space\.smMd, minWidth: 180 \}/);
+    expect(quiz).toMatch(/flexDirection: 'row', alignItems: 'center', gap: Space\.sm \}/);
+    expect(quiz).toMatch(/<View style=\{\{ gap: Space\.sm \}\}>/);
+    expect(quiz).toMatch(/size=\{TypographyV2\.sectionTitle\.size\}/);
+    expect(QUIZ_CARD.minWidth).toBe(180);
+    expect(QUIZ_CARD.headGap).toBe(Space.smMd);
+    expect(QUIZ_CARD.emojiGap).toBe(Space.sm);
+    expect(QUIZ_CARD.optionGap).toBe(Space.sm);
+    expect(QUIZ_CARD.emojiSize).toBe(TypographyV2.sectionTitle.size);
+  });
+
+  it('its question is overlayBody with the section-title family over it, tracking included', () => {
+    expect(quiz).toMatch(/o\.overlayBody, \{ fontFamily: TypographyV2\.sectionTitle\.fontFamily, flex: 1 \}/);
+    // `overlayBody` is a role applied whole - it declares the body's letterSpacing itself.
+    expect(overlayStyle('overlayBody')).toMatch(/letterSpacing: TypographyV2\.body\.letterSpacing/);
+    expect(TypographyV2.sectionTitle.fontFamily).toBe(FontFamily.semibold);
+    expect(QUIZ_CARD.questionFace).toBe('Inter_600SemiBold');
+    expect(QUIZ_CARD.questionSize).toBe(TypographyV2.body.size);
+    expect(QUIZ_CARD.questionLineHeight).toBe(TypographyV2.body.lineHeight);
+    expect(QUIZ_CARD.questionTracking).toBe(TypographyV2.body.letterSpacing);
+  });
+
+  it('its options and its correct mark are the shared option styles', () => {
+    const option = overlayStyle('overlayOption');
+    const optionText = overlayStyle('overlayOptionText');
+    const correctText = overlayStyle('overlayOptionTextCorrect');
+    const badge = overlayStyle('overlayCorrectBadge');
+    expect(option).toMatch(/paddingVertical: Space\.sm,/);
+    expect(option).toMatch(/paddingHorizontal: Space\.md,/);
+    expect(option).toMatch(/borderRadius: Radius\.md,/);
+    expect(option).toMatch(/borderWidth: Stroke\.standard,/);
+    expect(optionText).toMatch(/fontFamily: TypographyV2\.body\.fontFamily,/);
+    expect(optionText).toMatch(/fontSize: TypographyV2\.caption\.size,/);
+    expect(optionText).toMatch(/letterSpacing: TypographyV2\.caption\.letterSpacing,/);
+    expect(correctText).toMatch(/fontFamily: TypographyV2\.meta\.fontFamily,/);
+    expect(badge).toMatch(/width: 18,[\s\S]*?height: 18,[\s\S]*?borderRadius: Radius\.full,/);
+    expect(QUIZ_CARD.optionPaddingX).toBe(Space.md);
+    expect(QUIZ_CARD.optionPaddingY).toBe(Space.sm);
+    expect(QUIZ_CARD.optionRadius).toBe(Radius.md);
+    expect(QUIZ_CARD.optionBorderWidth).toBe(Stroke.standard);
+    expect(QUIZ_CARD.optionFace).toBe(TypographyV2.body.fontFamily);
+    expect(QUIZ_CARD.optionSize).toBe(TypographyV2.caption.size);
+    expect(QUIZ_CARD.optionLineHeight).toBe(TypographyV2.caption.lineHeight);
+    expect(QUIZ_CARD.optionTracking).toBe(TypographyV2.caption.letterSpacing);
+    expect(QUIZ_CARD.correctFace).toBe(TypographyV2.meta.fontFamily);
+    expect(QUIZ_CARD.badgeSize).toBe(18);
+  });
+
+  it('the correct mark is the size the component gives it, drawn as a path on both renderers', () => {
+    // `concept="check" size="micro"` in the component resolves through iconTokens to Ionicons
+    // `checkmark` at IconSize.micro - which is what IconGrammar.badge aliases (`designTokens.ts:671`).
+    // The glyph table this export carries has no checkmark entry on purpose: the mark is stroked as
+    // two line segments here and on the published frame (`compositionRenderer.ts`'s check path), a
+    // documented approximation rather than a font lookup. This pins the approximation's numbers.
+    const tokens = read('../../../theme/iconTokens.ts');
+    expect(quiz).toMatch(/concept="check" size="micro"/);
+    expect(tokens).toMatch(/check: \{ outline: 'checkmark'/);
+    expect(installedGlyphs().checkmark).toBeTypeOf('number');
+    expect(STICKER_GLYPH_CODEPOINTS).not.toHaveProperty('checkmark');
+    expect(QUIZ_CARD.badgeMarkSize).toBe(IconGrammar.badge);
+    expect(QUIZ_CARD.badgeMarkWeight).toBe(2);
+    expect(deviceCards).toContain('QUIZ_CARD.badgeMarkSize * unit * 0.34');
+    expect(deviceCards).toContain('QUIZ_CARD.badgeMarkWeight * unit');
+  });
+
+  it('a quiz with no question or no surviving option is not drawn, and a dropped answer unmarks its row', () => {
+    expect(schema).toMatch(/options: z\.array\(z\.object\(\{ id: z\.string\(\), label: z\.string\(\)\.min\(1\)\.max\(50\) \}\)\)\.min\(2\)\.max\(4\)/);
+    expect(schema).toMatch(/emoji: z\.string\(\)\.default\('🎯'\)/);
+    expect(quizCardTexts({ question: '', options: [{ id: 'a', label: 'yes' }] })).toBeNull();
+    expect(quizCardTexts({ question: 'Tea or coffee?', options: [{ id: 'a', label: ' ' }] })).toBeNull();
+    // The same blank-label drop `parseStickerOptions` applies on the published frame.
+    expect(quizCardTexts({
+      question: 'Tea or coffee?',
+      options: [{ id: 'a', label: 'tea' }, { id: 'b', label: ' ' }],
+      correctOptionId: 'b', emoji: '',
+    })).toEqual({ question: 'Tea or coffee?', emoji: QUIZ_CARD.defaultEmoji,
+      options: [{ id: 'a', label: 'tea' }], correctOptionId: 'b' });
+  });
+});
+
 describe('the countdown card is the one the component composes', () => {
   const clock = read('../../studio/layers/CountdownLayerContent.tsx');
 
@@ -705,6 +789,24 @@ describe('a price on a poster is the same money on every surface', () => {
     expect(PRODUCT_CARD.priceTabular).toBe(true);
   });
 
+  it('sets the amount untracked, because the price role names no letter spacing', () => {
+    /* `overlayPrice` publishes four fields - a colour, the meta family, the body size and the
+     * tabular flag (`layerContentShared.ts:83-88`) - and no `letterSpacing`, so an amount on the
+     * canvas carries none. `PRODUCT_CARD.priceTracking` used to claim the meta role's 0.15 anyway,
+     * which drew every exported amount a fraction of a point per digit wider than the one the
+     * author saw - the same bug class the chip labels at `stickerChipParity.test.ts` had. */
+    const price = overlayStyle('overlayPrice');
+    expect(price).toMatch(/fontFamily: TypographyV2\.meta\.fontFamily,/);
+    expect(price).toMatch(/fontSize: TypographyV2\.body\.size,/);
+    expect(price).not.toContain('letterSpacing');
+    expect(PRODUCT_CARD.priceTracking).toBe(0);
+    expect(PRODUCT_CARD.priceFace).toBe(TypographyV2.meta.fontFamily);
+    expect(PRODUCT_CARD.priceSize).toBe(TypographyV2.body.size);
+    expect(PRODUCT_CARD.priceLineHeight).toBe(TypographyV2.body.lineHeight);
+    // And the run that draws the pill's price takes the table's field.
+    expect(deviceCards).toContain('PRODUCT_CARD.priceTracking, moneyFeatures(texts.price)');
+  });
+
   it('asks each renderer for the feature exactly where a number is painted', () => {
     // The exported file: the feature is built once from the table's flag and handed to the paragraph at
     // each of the three shapes, and only when the string is an amount rather than the word that stands
@@ -865,5 +967,52 @@ describe('what the poll and the countdown did not close', () => {
     expect(deviceCards).toContain("texts.timerLabel, contentWidth, 'left', VOTE_CARD.timerLabelTracking)");
     // The measurement method still differs - shaped text through Skia there, the sum of glyph advances
     // here, which is the conservative direction for a fit - and that stays in the gap registry.
+  });
+});
+
+describe('what the listing card and the response row did not close', () => {
+  it('the strip and the hotspot still draw a price in the label\u2019s tracking', () => {
+    /* The prices on the photo strip and the hotspot are set in `overlayPrice` too
+     * (`ProductLayerContent.tsx:58,87`), which names no letter spacing - but both runs are handed
+     * the tracking of the `overlayLabel` line they sit beside, and so is the SOLD word the strip
+     * paints in the price's place (`:61`). `PRODUCT_CARD.priceTracking` is the field those runs
+     * should take; swapping the argument is `stickerCardRenderer.ts`'s change, and these three
+     * call sites are what it touches when it lands. */
+    expect(deviceCards).toContain('PRODUCT_CARD.stripTextTracking, moneyFeatures(texts.price)');
+    expect(deviceCards).toContain('PRODUCT_CARD.hotspotTextTracking, moneyFeatures(texts.price)');
+    expect(deviceCards).toContain("CHIP_SCRIM.text, PRODUCT_CARD.soldWord, cardWidth, 'center', undefined, PRODUCT_CARD.stripTextTracking");
+    // What `overlayLabel` and `overlayPrice` actually carry - the label is tracked, the price is not.
+    expect(overlayStyle('overlayLabel')).toMatch(/letterSpacing: TypographyV2\.meta\.letterSpacing/);
+    expect(overlayStyle('overlayPrice')).not.toContain('letterSpacing');
+    expect(PRODUCT_CARD.priceTracking).toBe(0);
+    /* The published frame carries the same pair twice over: its pill price is `15 * u` where the
+     * role's size is 14 (`compositionRenderer.ts:2925`), and every price run - strip, hotspot, pill,
+     * the strip's SOLD word, the badge's - is set through `emitText`/`roomFor`/`fitLabel`, whose
+     * default spacing is the meta tracking (`:2111`, `:2137`, `:2152`). The backend is outside this
+     * module's reach; the table now publishes the numbers that close it there too. */
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    expect(server).toContain('const priceSize = 15 * u;');
+    expect(server).toContain('const spacing = opts?.spacing ?? STICKER_META_TEXT_TRACKING * u;');
+  });
+
+  it('the response row is two units shorter in both renderers than the preview draws it', () => {
+    /* `overlayInputAffordance` centres its children (`layerContentShared.ts:137-145`), and the send
+     * ring at 18 is the tallest of them - taller than the chat glyph at 16 and the hint line's 16
+     * box - so the preview's row is `paddingY * 2 + sendHintSize` = 34. Both renderers reserve
+     * `paddingY * 2 + placeholderLineHeight` = 32 (`stickerCardRenderer.ts`'s `affordanceHeight`,
+     * `compositionRenderer.ts`'s `affordanceDesignH`): the chrome draws two units thin and the
+     * centre the contents align to sits one unit off. The reservation formula is the renderers'
+     * to change; these are the numbers it balances against when it does. */
+    expect(QUESTION_CARD.sendHintSize).toBe(18);
+    expect(QUESTION_CARD.placeholderLineHeight).toBe(TypographyV2.meta.lineHeight);
+    expect(QUESTION_CARD.glyphSize).toBe(IconGrammar.metadata);
+    const previewRow = QUESTION_CARD.affordancePaddingY * 2
+      + Math.max(QUESTION_CARD.sendHintSize, QUESTION_CARD.glyphSize, QUESTION_CARD.placeholderLineHeight);
+    const reserved = QUESTION_CARD.affordancePaddingY * 2 + QUESTION_CARD.placeholderLineHeight;
+    expect(previewRow).toBe(34);
+    expect(reserved).toBe(32);
+    expect(deviceCards).toContain('QUESTION_CARD.affordancePaddingY * 2 * unit + QUESTION_CARD.placeholderLineHeight * unit');
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    expect(server).toContain('const affordanceDesignH = 8 * 2 + 16;');
   });
 });

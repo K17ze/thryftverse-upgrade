@@ -18,6 +18,7 @@ import { haptics } from '../utils/haptics';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { SettingsInfoBanner } from '../components/settings/SettingsInfoBanner';
 import { AppIcon } from '../components/common/AppIcon';
+import { StatusIconChip } from '../components/common/StatusIconChip';
 import { IconSize } from '../theme/iconTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import type { SupportTicket } from '../store/useStore';
@@ -136,7 +137,10 @@ export default function ResolutionCentreScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('resolutionCentre.a11yTicket', { topic: item.topicLabel, status: statusLabel })}
         >
-          <AppIcon name={statusCfg.icon} size={IconSize.lg} color={statusCfg.color} opticalCenter accessible={false} />
+          {/* Ticket-status disc — the shared chip; the row's status pill
+              already tints text from the same accent, now the leading
+              glyph carries the same hue on a disc. */}
+          <StatusIconChip icon={statusCfg.icon} accentColor={statusCfg.color} size="lg" />
           <View style={styles.ticketInfo}>
             <Text style={styles.ticketTopic} numberOfLines={1}>{item.topicLabel}</Text>
             <Text style={styles.ticketDetails} numberOfLines={2}>{item.details}</Text>

@@ -107,8 +107,9 @@ export function AuctionDetailHero({
             onPress: onShare,
           },
           {
-            icon: isSavedToCollection ? 'bookmark' : 'bookmark-outline',
-            activeIcon: 'bookmark',
+            // 'bookmark' is a state-grammar pair — the rail's `isActive`
+            // resolves its outline/filled members via AppIcon's `focused`.
+            icon: 'bookmark',
             label: isSavedToCollection ? 'Saved to collection' : 'Save to collection',
             onPress: onOpenCollectionPicker,
             isActive: isSavedToCollection,

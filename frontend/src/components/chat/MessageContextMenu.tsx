@@ -2,20 +2,16 @@ import React from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
-  Animated,
-  useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Elevation } from '../../theme/designTokens';
+import { Space, Radius } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { Caption, BodyEmphasis } from '../ui/Text';
 import { deriveMessageActions } from '../../utils/messageContextMenuCapabilities';
 import type { ActionDef } from '../../utils/messageContextMenuCapabilities';
-import { Motion } from '../../theme/motionTokens';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { BottomSheet } from '../BottomSheet';
 
 export type MessageAction = 'copy' | 'reply' | 'react' | 'forward' | 'pin' | 'save' | 'askAgent' | 'edit' | 'delete' | 'retry' | 'report';
 
@@ -65,8 +61,6 @@ export function MessageContextMenu({
 }: MessageContextMenuProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
-  const reducedMotion = useReducedMotion();
-  const { height: screenHeight } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   const actions = React.useMemo<ActionDef[]>(() => {
@@ -83,73 +77,29 @@ export function MessageContextMenu({
       isPinned: Boolean(isPinned),
     });
   }, [messageText, isOwnMessage, isFailed, canEdit, canSave, isSaved, isDeleted, canForward, canPin, isPinned]);
-  const slideAnim = React.useRef(new Animated.Value(screenHeight)).current;
-  const fadeAnim = React.useRef(new Animated.Value(0)).current;
-
-  React.useEffect(() => {
-    if (visible) {
-      if (reducedMotion) {
-        fadeAnim.setValue(1);
-        slideAnim.setValue(0);
-      } else {
-        Animated.parallel([
-          Animated.timing(fadeAnim, {
-            toValue: 1,
-            duration: Motion.duration.fast,
-            useNativeDriver: true,
-          }),
-          Animated.spring(slideAnim, {
-            toValue: 0,
-            useNativeDriver: true,
-            damping: Motion.spring.sheet.damping,
-            stiffness: Motion.spring.sheet.stiffness,
-            mass: Motion.spring.sheet.mass,
-          }),
-        ]).start();
-      }
-    } else {
-      if (reducedMotion) {
-        fadeAnim.setValue(0);
-        slideAnim.setValue(screenHeight);
-      } else {
-        Animated.parallel([
-          Animated.timing(fadeAnim, {
-            toValue: 0,
-            duration: Motion.duration.fast,
-            useNativeDriver: true,
-          }),
-          Animated.timing(slideAnim, {
-            toValue: screenHeight,
-            duration: Motion.duration.slow,
-            useNativeDriver: true,
-          }),
-        ]).start();
-      }
-    }
-  }, [visible, reducedMotion, screenHeight]);
 
   const handleAction = (action: MessageAction) => {
     onAction(action);
     onClose();
   };
 
-  if (!visible) return null;
-
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <View style={StyleSheet.absoluteFill}>
-        <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
-          <AnimatedPressable style={StyleSheet.absoluteFill} onPress={onClose} activeOpacity={1} />
-        </Animated.View>
-
-        <Animated.View
-          style={[
-            styles.sheet,
-            { transform: [{ translateY: slideAnim }] },
-          ]}
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.65} scrollable={false}>
+        {/* The sheet is a menu of choices, so it is announced as one — the same
+         *  menu/menuitem grammar LookOverflowMenu.tsx:70 and PosterOptionsMenu.tsx:54
+         *  use. The shared host already marks the sheet as a modal view
+         *  (BottomSheet.tsx:266), which is what drops the sibling backdrop — an
+         *  unlabelled dismiss target — from the reading order; the labelled Cancel
+         *  row below stays the dismiss control on both platforms.
+         *  `onAccessibilityEscape` is the escape affordance
+         *  CoOwnPositionActionSheet.tsx:49 exposes. */}
+        <View
+          style={styles.content}
+          accessibilityRole="menu"
+          accessibilityLabel={t('messageActions.menu')}
+          accessibilityViewIsModal
+          onAccessibilityEscape={onClose}
         >
-          <View style={styles.handle} />
-
           {messageText ? (
             <View style={styles.previewRow}>
               <Caption color={colors.textSecondary} numberOfLines={2}>
@@ -165,22 +115,23 @@ export function MessageContextMenu({
                 <AnimatedPressable
                   style={styles.actionRow}
                   onPress={() => handleAction(action.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={action.label}
+                  accessibilityRole="menuitem"
+                  accessibilityLabel={t(action.labelKey)}
                   activeOpacity={0.7}
                   scaleValue={0.98}
                   hapticFeedback="light"
                 >
-                  <Ionicons
+                  <AppIcon
                     name={action.icon}
-                    size={22}
-                    color={action.destructive ? colors.dangerText : colors.textPrimary}
+                    size="standard"
+                    color={action.destructive ? 'dangerText' : 'textPrimary'}
+                    decorative
                   />
                   <BodyEmphasis
                     color={action.destructive ? colors.dangerText : colors.textPrimary}
                     style={styles.actionLabel}
                   >
-                    {action.label}
+                    {t(action.labelKey)}
                   </BodyEmphasis>
                 </AnimatedPressable>
               </React.Fragment>
@@ -198,37 +149,15 @@ export function MessageContextMenu({
           >
             <BodyEmphasis color={colors.textPrimary}>{t('common.cancel')}</BodyEmphasis>
           </AnimatedPressable>
-        </Animated.View>
-      </View>
-    </Modal>
+        </View>
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.overlay,
-  },
-  sheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: Radius.xl + 8,
-    borderTopRightRadius: Radius.xl + 8,
+  content: {
     paddingHorizontal: Space.lg - 4,
-    paddingTop: Space.smMd,
     paddingBottom: Space.xl + 14,
-    ...Elevation.floating,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    backgroundColor: colors.border,
-    borderRadius: Radius.sm,
-    alignSelf: 'center',
-    marginBottom: Space.md,
   },
   previewRow: {
     backgroundColor: colors.surfaceAlt,

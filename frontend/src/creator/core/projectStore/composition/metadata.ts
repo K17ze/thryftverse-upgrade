@@ -19,6 +19,9 @@ export const CreatorMetadataSchema = z.object({
       reopened so editing resumes where the user left off. Written
       silently (no history entry) since it is session state, not content. */
   playheadMs: z.number().nonnegative().optional(),
+  /** Page the editor was focused on when the draft last saved — restored
+      on reopen alongside playheadMs. Session state, not content. */
+  activePageIndex: z.number().int().min(0).optional(),
 });
 
 export type CreatorMetadata = z.infer<typeof CreatorMetadataSchema>;

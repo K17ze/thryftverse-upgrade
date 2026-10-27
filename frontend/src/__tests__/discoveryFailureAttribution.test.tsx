@@ -501,6 +501,54 @@ describe('DiscoverySearchResultsView — failed-page retry (FRESH-03)', () => {
 // FRESH-10 + FRESH-08 — module attribution and editorial hero
 // ============================================================================
 describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () => {
+  it('keeps category navigation and page recovery available with zero filtered matches', async () => {
+    const onCategoryChange = vi.fn();
+    const onEndReached = vi.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoveryFeedView {...feedViewProps({
+        units: [], activeCategory: 'Shoes', showFilteredEmpty: true, hasMore: true,
+        onCategoryChange, onEndReached,
+      })} />);
+    });
+    const all = findByA11yLabel(renderer.root, 'Filter by All');
+    expect(all).toHaveLength(1);
+    act(() => all[0].props.onPress());
+    expect(onCategoryChange).toHaveBeenCalledWith('All');
+    const more = findByA11yLabel(renderer.root, 'Load more items');
+    expect(more).toHaveLength(1);
+    act(() => more[0].props.onPress());
+    expect(onEndReached).toHaveBeenCalledOnce();
+    const state = renderer.root.findByType('FlagshipState' as unknown as React.ElementType);
+    expect(state.props.title).toBe('No shoes in these items');
+    act(() => renderer.unmount());
+  });
+
+  it('keeps categories but shows connectivity recovery for an offline filtered-empty feed', async () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoveryFeedView {...feedViewProps({
+        units: [], activeCategory: 'Shoes', showFilteredEmpty: true, isOffline: true, hasMore: true, onEndReached: vi.fn(),
+      })} />);
+    });
+    expect(findByA11yLabel(renderer.root, 'Filter by All')).toHaveLength(1);
+    expect(findByA11yLabel(renderer.root, 'Load more items')).toHaveLength(0);
+    expect(renderer.root.findByType('FlagshipState' as unknown as React.ElementType).props.variant).toBe('offline');
+    act(() => renderer.unmount());
+  });
+
+  it('removes unrelated editorial and collection modules while a category is selected', async () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoveryFeedView {...feedViewProps({
+        activeCategory: 'Shoes', heroEditorial: editorial, onEditorialPress: vi.fn(), collections: [collection],
+      })} />);
+    });
+    expect(findByA11yLabel(renderer.root, editorial.title)).toHaveLength(0);
+    expect(h.gridProps.current.items.some((unit: DiscoveryFeedUnit) => unit.type === 'collection_rail')).toBe(false);
+    act(() => renderer.unmount());
+  });
+
   it('renders an inline retry at a failed module’s position', async () => {
     const onRefresh = vi.fn();
     let renderer!: TestRenderer.ReactTestRenderer;

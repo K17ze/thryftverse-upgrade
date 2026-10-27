@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -50,11 +50,11 @@ function OrderAuthenticationSectionBase({
   return (
     <View style={styles.section}>
       <View style={styles.row}>
-        <Ionicons
+        <AppIcon
           name={presentation.icon}
-          size={22}
+          size="standard"
           color={themed.iconColor}
-          aria-hidden={true}
+          decorative
         />
         <View style={styles.info}>
           <Text style={[styles.label, themed.label]} maxFontSizeMultiplier={2}>

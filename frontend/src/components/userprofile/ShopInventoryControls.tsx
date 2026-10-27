@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, Keyboard } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeSheet } from '../../platform/native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { FontFamily } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
+import { FontFamily, Space } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { UserListingSort } from '../../services/listingsApi';
 
@@ -26,7 +27,7 @@ export function ShopInventoryControls({ searchText, onSearchChange, onClearSearc
   return (
     <View style={styles.wrap}>
       <View style={[styles.inputRow, { borderColor: colors.border }]}>
-        <Ionicons name="search-outline" size={20} color={colors.textMuted} accessible={false} />
+        <AppIcon concept="search" size="md" color="textMuted" decorative />
         <TextInput
           value={searchText}
           onChangeText={onSearchChange}
@@ -43,7 +44,7 @@ export function ShopInventoryControls({ searchText, onSearchChange, onClearSearc
         />
         {searchText ? <Pressable accessibilityRole="button" accessibilityLabel={t('shop.clear')} accessibilityHint={t('shop.clearHint')}
           onPress={onClearSearch} style={({ pressed }) => [styles.icon, { opacity: pressed ? 0.6 : 1 }]}>
-          <Ionicons name="close" size={20} color={colors.textPrimary} />
+          <AppIcon concept="close" size="md" color="textPrimary" decorative />
         </Pressable> : null}
       </View>
       <Pressable onPress={() => { Keyboard.dismiss(); setSortVisible(true); }}
@@ -51,7 +52,7 @@ export function ShopInventoryControls({ searchText, onSearchChange, onClearSearc
         accessibilityHint={t('shop.sortHint')}
         accessibilityState={{ expanded: sortVisible }}
         style={({ pressed }) => [styles.sort, { opacity: pressed ? 0.6 : 1 }]}>
-        <Ionicons name="swap-vertical-outline" size={20} color={colors.textPrimary} />
+        <AppIcon name="swap-vertical" size="md" color="textPrimary" decorative />
         <Text style={[styles.label, { color: colors.textPrimary }]}>{t(`shop.${sort}`)}</Text>
       </Pressable>
       <NativeSheet visible={sortVisible} onDismiss={() => setSortVisible(false)} snapPoints={['half', 'full']}>
@@ -62,7 +63,7 @@ export function ShopInventoryControls({ searchText, onSearchChange, onClearSearc
             onPress={() => { onSortChange(option); setSortVisible(false); }}
             style={({ pressed }) => [styles.option, { borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
             <Text style={[styles.label, { color: colors.textPrimary }]}>{t(`shop.${option}`)}</Text>
-            {option === sort ? <Ionicons name="checkmark" size={22} color={colors.textPrimary} /> : null}
+            {option === sort ? <AppIcon concept="check" size="standard" color="textPrimary" decorative /> : null}
           </Pressable>)}
         </View>
       </NativeSheet>
@@ -71,13 +72,13 @@ export function ShopInventoryControls({ searchText, onSearchChange, onClearSearc
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 16, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  inputRow: { flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingStart: 12 },
-  input: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 10, paddingHorizontal: 8, fontSize: 15, fontFamily: FontFamily.regular },
+  wrap: { paddingHorizontal: Space.md, paddingBottom: Space.sm, flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  inputRow: { flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingStart: Space.smMd },
+  input: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: Space.smPlus, paddingHorizontal: Space.sm, fontSize: 15, fontFamily: FontFamily.regular },
   icon: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  sort: { minHeight: 44, flexDirection: 'row', alignItems: 'center', maxWidth: 130, gap: 6 },
+  sort: { minHeight: 44, flexDirection: 'row', alignItems: 'center', maxWidth: 130, gap: Space.xsSm },
   label: { fontSize: 14, fontFamily: FontFamily.medium, flexShrink: 1 },
-  options: { paddingHorizontal: 20, paddingBottom: 24 },
-  title: { fontSize: 18, fontFamily: FontFamily.semibold, paddingVertical: 16 },
-  option: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, gap: 12 },
+  options: { paddingHorizontal: Space.mdLg, paddingBottom: Space.lg },
+  title: { fontSize: TypographyV2.itemTitle.size, fontFamily: TypographyV2.itemTitle.fontFamily, paddingVertical: Space.md },
+  option: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, gap: Space.smMd },
 });

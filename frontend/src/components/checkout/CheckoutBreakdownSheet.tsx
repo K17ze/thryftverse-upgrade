@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -61,7 +61,7 @@ export function CheckoutBreakdownSheet({
           <PriceRow label="Item verification" value={verificationLabel} />
         ) : null}
         <View style={styles.protectionIncludedRow}>
-          <Ionicons name="checkmark-circle" size={12} color={colors.successText} importantForAccessibility="no" />
+          <AppIcon name="checkmark-circle" size="micro" color="successText" decorative />
           <Text style={styles.protectionIncludedText}>
             Includes buyer protection — funds held until you receive your order
           </Text>
@@ -87,7 +87,7 @@ export function CheckoutBreakdownSheet({
         </View>
         <View style={styles.divider} />
         <View style={styles.policyRow}>
-          <Ionicons name="return-down-back-outline" size={16} color={colors.textMuted} importantForAccessibility="no" />
+          <AppIcon name="return-down-back-outline" size="sm" color="textMuted" decorative />
           <Text style={styles.policyText}>
             Returns accepted within 14 days. Refunds issued to your original payment method.
           </Text>

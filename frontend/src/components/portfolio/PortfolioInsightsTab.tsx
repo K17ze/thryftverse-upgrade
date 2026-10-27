@@ -96,8 +96,10 @@ export function PortfolioInsightsTab({
         onToggleAllocation={onToggleAllocation}
       />
 
-      {/* Realised returns — income surface from closed positions */}
-      {summary.totalRealizedGbp !== 0 && (
+      {/* Realised returns — income surface from closed positions.
+          Null means the backend reports no realised figure at all: hide
+          the row exactly as a true zero is hidden, never draw £0.00. */}
+      {summary.totalRealizedGbp != null && summary.totalRealizedGbp !== 0 && (
         <View style={[styles.realisedCard, { borderBottomColor: colors.border }]}>
           <View style={styles.realisedHeader}>
             <Text style={[styles.realisedLabel, { color: colors.textMuted }]}>Realised returns</Text>
@@ -113,17 +115,22 @@ export function PortfolioInsightsTab({
           reference-priced position labelled "Last trade" lies about where
           the price came from. */}
       {performers.best && performers.best.avgEntryPriceGbp > 0 && (() => {
-        const bestMark = performers.best.mark;
+        const bestMark = performers.best!.mark;
+        const bestPosition = performers.best!;
         const markSourceLabel = bestMark?.source === 'last' ? 'Last trade' : 'Reference price';
         const markAgeLabel = bestMark?.ageSeconds != null
           ? formatMarkAge(bestMark.ageSeconds)
           : bestMark ? 'unknown' : undefined;
+        // The storytelling price is a mark: when no mark exists the label
+        // degrades to '—' rather than dividing a null marked value.
+        const lastPrice = bestMark?.price
+          ?? (bestPosition.markedValueGbp != null && bestPosition.unitsOwned > 0
+            ? bestPosition.markedValueGbp / bestPosition.unitsOwned
+            : null);
         return (
           <CoOwnPortfolioStorytelling
             premiumPct={null}
-            lastPriceLabel={formatFromFiat(
-              bestMark?.price ?? performers.best.markedValueGbp / performers.best.unitsOwned,
-              'GBP')}
+            lastPriceLabel={lastPrice != null ? formatFromFiat(lastPrice, 'GBP') : '—'}
             markSourceLabel={markSourceLabel}
             markAgeLabel={markAgeLabel}
             isStaleMark={bestMark?.isStale}

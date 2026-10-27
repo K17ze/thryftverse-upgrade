@@ -1,13 +1,13 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface UtilityItem {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: string;
   label: string;
   value?: string;
   onPress: () => void;
@@ -53,7 +53,7 @@ export function ProfileUtilityRail({ items }: { items: UtilityItem[] }) {
             accessibilityLabel={item.accessibilityLabel}
             accessibilityHint={item.accessibilityHint}
           >
-            <Ionicons name={item.icon} size={20} color={hasValue ? colors.brand : colors.textPrimary} />
+            <AppIcon name={item.icon} size="md" color={hasValue ? 'brand' : 'textPrimary'} decorative />
             <Text style={styles.label} numberOfLines={1}>
               {item.label}
             </Text>
@@ -98,7 +98,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size - 1,
     lineHeight: TypographyV2.meta.lineHeight },
   valueWithData: {
-    color: colors.brandSubtle,
+    color: colors.brand,
     fontFamily: Typography.family.semibold },
   valuePlaceholder: {
     height: 12 } });

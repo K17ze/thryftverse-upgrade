@@ -13,7 +13,7 @@ import Reanimated, {
   withTiming } from 'react-native-reanimated';
 import { Space, Radius, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -114,7 +114,7 @@ export function LayerOverflowActionSheet({
             accessibilityHint={opt.danger ? `Deletes the layer` : `Performs ${opt.label.toLowerCase()} on the layer`}
             accessibilityRole="button"
           >
-            <Ionicons name={opt.icon} size={IconGrammar.standard} color={opt.disabled ? colors.textMuted : opt.danger ? colors.dangerText : colors.textPrimary} />
+            <AppIcon name={opt.icon} size="standard" color={opt.disabled ? 'textMuted' : opt.danger ? 'dangerText' : 'textPrimary'} decorative />
             <Text style={[overflowStyles.optionText, { color: opt.disabled ? colors.textMuted : opt.danger ? colors.dangerText : colors.textPrimary }]}>
               {opt.label}
             </Text>

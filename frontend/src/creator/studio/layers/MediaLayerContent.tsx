@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CachedImage } from '../../../components/CachedImage';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import {
   Canvas as SkiaCanvas,
   Image as SkiaImage,
@@ -15,7 +15,6 @@ import {
   Turbulence as SkiaTurbulence,
   Group as SkiaGroup,
   vec } from '@shopify/react-native-skia';
-import { IconGrammar } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Video, ResizeMode } from '../../../components/compat/Video';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -347,7 +346,7 @@ export function MediaLayerContent({
             when the capability is supported. */}
         <View style={[mediaStyles.videoBadge, { backgroundColor: colors.mediaOverlayScrim }]} pointerEvents="none" accessibilityLabel="Video media layer"
         accessibilityHint="Plays the video in the canvas" accessibilityRole="image">
-          <Ionicons name="videocam" size={IconGrammar.badge} color={colors.scrimTextPrimary} aria-hidden={true} />
+          <AppIcon name="videocam" variant="filled" size="micro" color="scrimTextPrimary" decorative />
         </View>
       </>
     );

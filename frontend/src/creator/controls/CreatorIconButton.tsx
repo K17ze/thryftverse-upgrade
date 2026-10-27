@@ -26,7 +26,6 @@
 import React, { useCallback } from 'react';
 import { StyleSheet, ActivityIndicator, Pressable, View } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -36,6 +35,7 @@ import Reanimated, {
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Control, Radius } from '../../theme/designTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -67,6 +67,13 @@ export interface CreatorIconButtonProps {
   icon?: string;
   /** Glyph size override (default 23). */
   size?: number;
+  /**
+   * Stroke weight for the custom CreatorGlyph path (24-grid units; default
+   * house weight 1.9). Pass `IONICONS_MATCH_STROKE` (1.5) when this button
+   * co-renders with `icon=` buttons so both families share one optical
+   * weight. No effect on the `icon` (Ionicons) path — its stroke is baked.
+   */
+  strokeWidth?: number;
   /** Glyph color. Defaults to theme textSecondary; accent when selected. */
   color?: string;
   /** Selected/active state — shows filled backplate. */
@@ -95,6 +102,7 @@ export function CreatorIconButton({
   glyph,
   icon,
   size = GLYPH_SIZE,
+  strokeWidth,
   color,
   selected = false,
   disabled = false,
@@ -114,6 +122,7 @@ export function CreatorIconButton({
 
   // Resolve glyph color: explicit > selected accent > theme secondary
   const resolvedColor = color ?? (selected ? colors.brand : colors.textSecondary);
+  const resolvedColorRole = color ? undefined : selected ? 'brand' : 'subtle';
 
   // Spring config for press feedback (tap config per AGENTS.md §27.3)
   const springConfig = reduceMotion ? REDUCED_SPRING : Motion.spring.tap;
@@ -233,11 +242,19 @@ export function CreatorIconButton({
           <CreatorGlyph
             name={glyph}
             size={size}
-            color={resolvedColor}
+            color={color}
+            colorRole={resolvedColorRole}
             selected={selected}
+            strokeWidth={strokeWidth}
           />
         ) : icon ? (
-          <Ionicons name={icon as React.ComponentProps<typeof Ionicons>['name']} size={size} color={resolvedColor} />
+          <AppIcon
+            name={icon}
+            size={size}
+            color={color}
+            colorRole={resolvedColorRole}
+            decorative
+          />
         ) : null}
       </Reanimated.View>
     </Pressable>

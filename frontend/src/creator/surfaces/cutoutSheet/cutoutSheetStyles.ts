@@ -4,7 +4,7 @@
  * orchestrator and the extracted components under cutoutSheet/.
  */
 import { StyleSheet } from 'react-native';
-import { Space, Radius, FontFamily, Stroke, Typography } from '../../../theme/designTokens';
+import { Control, Space, Radius, FontFamily, Stroke, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 
 export const styles = StyleSheet.create({
@@ -62,7 +62,9 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.xsSm,
-    height: 44,
+    // Tool tabs are row controls; grow the drawn box to the reference 48pt
+    // target while keeping the underline as the visible selection mark.
+    height: Control.row,
     zIndex: 1 },
   toolSelectorLabel: {
     fontSize: TypographyV2.meta.size,

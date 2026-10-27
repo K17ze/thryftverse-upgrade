@@ -18,13 +18,14 @@
  *   fades, filters, focal crop) are cleared — re-applying them would
  *   double-apply what the artifact already contains.
  * - Static overlay layers that the renderer draws into the artifact
- *   (text, draw, gif, decorative, countdown, location, hashtag,
- *   adjustment) are dropped — keeping them would double-draw.
+ *   (text, draw, gif, decorative, location, hashtag, adjustment) are
+ *   dropped — keeping them would double-draw.
  * - Layers that require live behavior keep rendering: interactive
  *   stickers (vote, quiz, question, emojiSlider, link, product, look),
- *   dynamic data stickers (mention, time, weather), and music. Their
- *   baked static copy sits underneath the live layer at the same authored
- *   geometry — the live layer covers it and stays tappable.
+ *   dynamic data stickers (mention, time, weather, countdown), and
+ *   music. Their baked static copy sits underneath the live layer at the
+ *   same authored geometry — the live layer covers it, stays tappable,
+ *   and keeps ticking after publish instead of freezing at bake time.
  */
 import type { CreatorLayer, CreatorPage } from '../core/projectStore/composition';
 
@@ -42,6 +43,7 @@ const LIVE_VIEW_LAYER_TYPES = new Set<CreatorLayer['type']>([
   'mention',
   'time',
   'weather',
+  'countdown',
 ]);
 
 /**
@@ -86,20 +88,24 @@ export function pageWithRenderedMedia(
             opacity: 1,
           },
         });
-      } else {
-        // Additional media layers are not baked by the renderer — keep
-        // them verbatim so nothing authored is silently dropped.
+      } else if (renderedMediaType === 'video') {
+        // A video bake can only contain the primary clip — secondary
+        // media is never burned into it, so keep the layers verbatim or
+        // authored media would be lost from playback entirely.
         layers.push(layer);
       }
+      // Image stills bake EVERY visible secondary media layer into the
+      // artifact (compositionRenderer composites each one); keeping them
+      // here would double-draw the baked copy and double alpha-blend it.
       continue;
     }
     if (!layer.hidden && LIVE_VIEW_LAYER_TYPES.has(layer.type)) {
       layers.push(layer);
     }
-    // Baked static overlays (text, draw, gif, decorative, countdown,
-    // location, hashtag, adjustment) are already in the artifact. Hidden
-    // live layers are also dropped — the author hid them; viewers must
-    // not see a tappable sticker over the baked frame.
+    // Baked static overlays (text, draw, gif, decorative, location,
+    // hashtag, adjustment) are already in the artifact. Hidden live
+    // layers are also dropped — the author hid them; viewers must not
+    // see a tappable sticker over the baked frame.
   }
 
   return { ...page, layers };

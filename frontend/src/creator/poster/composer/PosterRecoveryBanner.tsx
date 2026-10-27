@@ -9,9 +9,8 @@
  */
 import React from 'react';
 import { View, Text, type ViewStyle, type TextStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 
-import { IconGrammar } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 
@@ -48,7 +47,7 @@ export function PosterRecoveryBanner({
 }: PosterRecoveryBannerProps) {
   return (
     <View style={[styles.recoveryBanner, { borderLeftColor: colors.brand }]}>
-      <Ionicons name="alert-circle-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+      <AppIcon name="alert" size="standard" color="textPrimary" decorative />
       <Text style={[styles.recoveryText, { color: colors.scrimTextPrimary }]}>Recover unsaved project?</Text>
       <PressScale
         onPress={() => { void recoverCrashedProject(); }}
@@ -66,7 +65,7 @@ export function PosterRecoveryBanner({
         accessibilityHint="Discards the recovery offer"
         accessibilityRole="button"
       >
-        <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
+        <AppIcon concept="close" size="standard" color="textSecondary" decorative />
       </PressScale>
     </View>
   );

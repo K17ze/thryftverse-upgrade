@@ -1,16 +1,16 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 
 interface AppSelectRowProps {
   label: string;
   value?: string;
   placeholder?: string;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: string;
   helperText?: string;
   errorText?: string;
   disabled?: boolean;
@@ -54,11 +54,12 @@ export function AppSelectRow({
         accessibilityLabel={`${label}: ${isEmpty ? placeholder : value}`}
       >
         {icon ? (
-          <Ionicons
+          <AppIcon
             name={icon}
-            size={18}
-            color={hasError ? colors.dangerText : colors.textMuted}
+            size="compact"
+            color={hasError ? 'dangerText' : 'textMuted'}
             style={styles.icon}
+            decorative
           />
         ) : null}
 
@@ -72,10 +73,11 @@ export function AppSelectRow({
           {isEmpty ? placeholder : value}
         </Text>
 
-        <Ionicons
-          name="chevron-forward"
-          size={16}
-          color={disabled ? colors.border : colors.textMuted}
+        <AppIcon
+          concept="chevron-right"
+          size="sm"
+          color={disabled ? 'border' : 'textMuted'}
+          decorative
         />
       </AnimatedPressable>
 

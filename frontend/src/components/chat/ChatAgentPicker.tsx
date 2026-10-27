@@ -18,7 +18,7 @@
  * populated. No demo catalogue, no mock agents.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -38,6 +38,7 @@ import { deployBotToConversationOnApi } from '../../services/chatApi';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { BottomSheet } from '../BottomSheet';
 
 // Stable empty array reference for Zustand selector fallbacks.
 // Returning `[]` inline in a useStore selector creates a new array on
@@ -195,15 +196,11 @@ export function ChatAgentPicker({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.85} scrollable={false}>
         <View
-          style={[styles.sheet, { backgroundColor: colors.surface }]}
+          style={styles.content}
           accessibilityLabel="Add AI Agent sheet"
         >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
-
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>Add AI Agent</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
@@ -259,8 +256,7 @@ export function ChatAgentPicker({
             />
           )}
         </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -359,24 +355,10 @@ function EmptyState({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: colors.overlay,
-      justifyContent: 'flex-end' },
-    sheet: {
-      borderTopLeftRadius: Radius.xl,
-      borderTopRightRadius: Radius.xl,
+    content: {
       paddingHorizontal: Space.md,
-      paddingTop: Space.sm,
       paddingBottom: Space.xxl,
-      gap: Space.sm,
-      maxHeight: '85%' },
-    handle: {
-      width: 36,
-      height: 4,
-      borderRadius: Radius.full,
-      alignSelf: 'center',
-      marginBottom: Space.sm },
+      gap: Space.sm },
     header: {
       marginBottom: Space.xs },
     title: {

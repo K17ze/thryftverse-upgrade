@@ -3,8 +3,8 @@ import { View, Text, StyleSheet, StatusBar, Keyboard, Linking, Pressable, Activi
 import Reanimated, { useSharedValue, useAnimatedStyle, withSequence, withTiming, FadeInRight, FadeOutLeft, FadeInUp, FadeOutUp, Layout } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { AppIcon } from '../components/common/AppIcon';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -341,7 +341,7 @@ export default function SignUpScreen() {
           accessibilityLabel="Go back"
           accessibilityHint={step > 0 ? 'Returns to the previous step' : 'Returns to the previous screen'}
         >
-          <Ionicons name="arrow-back" size={Control.icon} color={colors.textPrimary} />
+          <AppIcon concept="back" variant="filled" size="standard" color="textPrimary" decorative />
         </AnimatedPressable>
       </View>
 
@@ -388,7 +388,7 @@ export default function SignUpScreen() {
                   <ActivityIndicator color={colors.textPrimary} size="small" />
                 ) : (
                   <>
-                    <Ionicons name="logo-apple" size={20} color={colors.textPrimary} />
+                    <AppIcon name="logo-apple" size="md" color="textPrimary" decorative />
                     <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Sign up with Apple</Text>
                   </>
                 )}
@@ -408,7 +408,7 @@ export default function SignUpScreen() {
                     <ActivityIndicator color={colors.textPrimary} size="small" />
                   ) : (
                     <>
-                      <Ionicons name="logo-google" size={18} color={colors.textPrimary} />
+                      <AppIcon name="logo-google" size="compact" color="textPrimary" decorative />
                       <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>Sign up with Google</Text>
                     </>
                   )}
@@ -426,7 +426,7 @@ export default function SignUpScreen() {
           {/* Inline auth error banner for social signup failures */}
           {authError ? (
             <View style={styles.errorBanner} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-              <Ionicons name="alert-circle-outline" size={16} color={colors.dangerText} />
+              <AppIcon concept="error" size="sm" color="dangerText" decorative />
               <Text style={styles.errorBannerText} maxFontSizeMultiplier={1.3}>{authError}</Text>
               <Pressable
                 onPress={() => setAuthError(null)}
@@ -434,7 +434,7 @@ export default function SignUpScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Dismiss error"
               >
-                <Ionicons name="close" size={16} color={colors.textMuted} />
+                <AppIcon concept="close" size="sm" color="textMuted" decorative />
               </Pressable>
             </View>
           ) : null}
@@ -484,10 +484,11 @@ export default function SignUpScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={showPassword ? t('signUp.hidePassword') : t('signUp.showPassword')}
                     >
-                      <Ionicons
-                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                        size={20}
-                        color={colors.textMuted}
+                      <AppIcon
+                        name={showPassword ? 'eyeOff' : 'eye'}
+                        size="md"
+                        color="textMuted"
+                        decorative
                       />
                     </Pressable>
                   }
@@ -512,10 +513,11 @@ export default function SignUpScreen() {
                 <View style={styles.passwordReqList} accessibilityLiveRegion="polite">
                   {passwordRequirements.map((req) => (
                     <View key={req.key} style={styles.passwordReqRow}>
-                      <Ionicons
+                      <AppIcon
                         name={req.met ? 'checkmark-circle' : 'ellipse-outline'}
-                        size={14}
-                        color={req.met ? colors.brand : colors.textMuted}
+                        size="xs"
+                        color={req.met ? 'brand' : 'textMuted'}
+                        decorative
                       />
                       <Text
                         style={[styles.passwordReqText, req.met && { color: colors.textPrimary }]}
@@ -613,7 +615,7 @@ export default function SignUpScreen() {
                 >
                   <View style={[styles.checkbox, termsAccepted && styles.checkboxActive]}>
                     {termsAccepted && (
-                      <Ionicons name="checkmark" size={16} color={colors.textInverse} />
+                      <AppIcon concept="check" size="sm" color="textInverse" decorative />
                     )}
                   </View>
                   <Text style={styles.termsText} maxFontSizeMultiplier={1.3}>
@@ -670,7 +672,7 @@ export default function SignUpScreen() {
                 variant="primary"
                 size="lg"
                 onPress={step === 0 ? handleContinueFromEmail : handleContinueFromPassword}
-                trailingIcon={<Ionicons name="arrow-forward" size={20} color={colors.textInverse} />}
+                trailingIcon={<AppIcon concept="forward" variant="filled" size="md" color="textInverse" decorative />}
                 style={styles.primaryBtn}
                 hapticFeedback="medium"
                 accessibilityLabel="Continue to next step"

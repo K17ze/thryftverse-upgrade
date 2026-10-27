@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { describeSellerStanding } from '../../utils/sellerStanding';
 
@@ -76,7 +76,7 @@ function CheckoutItemSummaryBase({
               accessibilityRole="button"
               accessibilityLabel="Message seller"
             >
-              <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.textMuted} />
+              <AppIcon name="inbox" size="sm" color="textMuted" decorative />
             </Pressable>
           ) : null}
         </View>

@@ -91,6 +91,56 @@ export const REPORT_REASONS: ReportReasonOption[] = [
     icon: 'help-circle-outline' },
 ];
 
+/**
+ * The reasons a chat message can be reported for.
+ *
+ * A message is speech, not a listing and not a seller, so the item-only codes
+ * (fake item, prohibited item) and the seller-service code (unresponsive) are
+ * not offered — and both chat report endpoints reject them.
+ *
+ * Naming the harm is not ceremony. The safety intake reads severity class,
+ * illegal-content basis, the minor-safety flag and the SLA class from the
+ * reason code itself, so filing everything as "Something else" — severity 1, a
+ * terms allegation — files a hate-speech report (severity 3, illegal content)
+ * and a minor-safety report (severity 4, an offence involving a child)
+ * identically: neither can reach an elevated queue or the automatic reach
+ * limit. These codes are exactly the ones the safety graph can act on.
+ */
+export type ChatReportReason =
+  | 'spam'
+  | 'harassment'
+  | 'hate_speech'
+  | 'off_platform'
+  | 'scam'
+  | 'impersonation'
+  | 'minor_safety'
+  | 'other';
+
+/** A chat report option carries a chat reason key, not just a catalogue key. */
+export interface ChatReportReasonOption extends ReportReasonOption {
+  key: ChatReportReason;
+}
+
+const CHAT_REPORT_REASON_KEYS: readonly ChatReportReason[] = [
+  'spam',
+  'harassment',
+  'hate_speech',
+  'off_platform',
+  'scam',
+  'impersonation',
+  'minor_safety',
+  'other',
+];
+
+function isChatReportReasonOption(option: ReportReasonOption): option is ChatReportReasonOption {
+  return (CHAT_REPORT_REASON_KEYS as readonly string[]).includes(option.key);
+}
+
+/** Chat report options, drawn from the shared catalogue, in its order. */
+export const CHAT_REPORT_REASONS: ChatReportReasonOption[] = REPORT_REASONS.filter(
+  isChatReportReasonOption,
+);
+
 export interface ReportSubmitEligibility {
   targetId: string | undefined;
   selectedReason: ReportReason | null;

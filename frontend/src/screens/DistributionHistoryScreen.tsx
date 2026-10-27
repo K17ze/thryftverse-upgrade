@@ -10,8 +10,8 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -406,7 +406,7 @@ export default function DistributionHistoryScreen() {
                         {assetTitles[assetId] ?? 'Asset'}
                       </Text>
                       {state.error ? (
-                        <Ionicons name="alert-circle" size={14} color={colors.dangerText} />
+                        <AppIcon concept="error" variant="filled" size="xs" color="dangerText" decorative />
                       ) : null}
                       <Switch
                         value={state.enrolled}
@@ -459,7 +459,7 @@ export default function DistributionHistoryScreen() {
                     <Text style={[styles.eligibleName, { color: colors.textPrimary }]} numberOfLines={1}>
                       {assetTitles[assetId] ?? 'Asset'}
                     </Text>
-                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                    <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
                   </Pressable>
                 ))}
                 <Text style={[styles.eligibleNote, { color: colors.textMuted }]}>
@@ -508,7 +508,7 @@ export default function DistributionHistoryScreen() {
                       </Text>
                     </View>
                     <Text style={[styles.amountText, { color: amountColor }]}>{amountLabel}</Text>
-                    <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+                    <AppIcon concept={expanded ? 'chevron-up' : 'chevron-down'} size="sm" color="textMuted" decorative />
                   </Pressable>
                   {expanded ? (
                     <View style={styles.distDetails}>

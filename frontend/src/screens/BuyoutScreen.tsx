@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, useWindowDimensions, TextInput, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
@@ -351,7 +351,7 @@ export default function BuyoutScreen() {
         {/* Status message — flat section */}
         {ownsAll ? (
           <View style={[styles.statusSection, { borderBottomColor: colors.borderSubtle }]}>
-            <Ionicons name="checkmark-circle" size={28} color={colors.successText} />
+            <AppIcon concept="success" variant="filled" size="xl" color="successText" decorative />
             <Text style={[styles.statusTitle, { color: colors.textPrimary }]}>You own 100% of this item</Text>
             <Text style={[styles.statusBody, { color: colors.textSecondary }]}>
               You already hold all units in this Co-Own. No buyout is needed.
@@ -359,7 +359,7 @@ export default function BuyoutScreen() {
           </View>
         ) : (
           <View style={[styles.statusSection, { borderBottomColor: colors.borderSubtle }]}>
-            <Ionicons name="cash-outline" size={28} color={colors.brand} />
+            <AppIcon concept="payout" size="xl" color="brand" decorative />
             <Text style={[styles.statusTitle, { color: colors.textPrimary }]}>Make a buyout offer</Text>
             <Text style={[styles.statusBody, { color: colors.textSecondary }]}>
               Submit an offer to acquire the remaining {remainingUnits != null ? `${remainingUnits} ` : ''}units from current holders. Holders will be notified and can accept or decline.
@@ -433,7 +433,7 @@ export default function BuyoutScreen() {
             may already be live. The user can retry to resolve it. */}
         {submitUncertain && !ownsAll && (
           <View style={[styles.uncertainSection, { borderBottomColor: colors.borderSubtle }]}>
-            <Ionicons name="cloud-offline-outline" size={24} color={colors.warningText} />
+            <AppIcon name="cloud-offline-outline" size="lg" color="warningText" decorative />
             <Text style={[styles.uncertainTitle, { color: colors.textPrimary }]}>
               Submission not confirmed
             </Text>
@@ -622,7 +622,7 @@ export default function BuyoutScreen() {
             onPress={() => { haptics.tap(); navigation.replace('AssetDetail', { assetId: asset.id }); }}
             variant="secondary"
             size="lg"
-            icon={<Ionicons name="arrow-back" size={16} color={colors.textPrimary} />}
+            icon={<AppIcon concept="back" variant="filled" size="sm" color="textPrimary" decorative />}
             accessibilityLabel="Go back to item detail"
             style={{ flex: 1 }}
           />
@@ -642,7 +642,7 @@ export default function BuyoutScreen() {
               variant="primary"
               size="lg"
               disabled={submitting || !offerPrice}
-              icon={submitting ? <ActivityIndicator size="small" color={colors.textInverse} /> : <Ionicons name="send-outline" size={16} color={colors.textInverse} />}
+              icon={submitting ? <ActivityIndicator size="small" color={colors.textInverse} /> : <AppIcon concept="send" size="sm" color="textInverse" decorative />}
               accessibilityLabel="Submit buyout offer"
               style={{ flex: 2 }}
             />

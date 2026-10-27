@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
+import type { IoniconsGlyphName } from '../../theme/iconTokens';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -55,10 +56,10 @@ export interface CoOwnTradeReceiptProps {
   vehicleName?: string;
 }
 
-const STATUS_CONFIG: Record<CoOwnReceiptStatus, { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; positive: boolean }> = {
+const STATUS_CONFIG: Record<CoOwnReceiptStatus, { label: string; icon: IoniconsGlyphName; positive: boolean }> = {
   pending: { label: 'Pending', icon: 'time-outline', positive: false },
   open: { label: 'Open', icon: 'hourglass-outline', positive: true },
-  partially_filled: { label: 'Partially filled', icon: 'swap-horizontal-outline', positive: true },
+  partially_filled: { label: 'Partially filled', icon: 'trade', positive: true },
   filled: { label: 'Filled', icon: 'checkmark-circle', positive: true },
   cancelled: { label: 'Cancelled', icon: 'close-circle', positive: false },
   rejected: { label: 'Rejected', icon: 'alert-circle', positive: false },
@@ -127,7 +128,7 @@ export function CoOwnTradeReceipt({
       {/* Status header */}
       <View style={styles.statusHeader}>
         <View style={[styles.statusIconWrap, { backgroundColor: statusColor + '22' }]}>
-          <Ionicons name={statusCfg.icon} size={28} color={statusColor} />
+          <AppIcon name={statusCfg.icon} size="xl" color={statusColor} decorative />
         </View>
         <Text style={[styles.statusTitle, { color: colors.textPrimary }]} numberOfLines={1}>{statusCfg.label}</Text>
         {timestamp ? (
@@ -142,7 +143,7 @@ export function CoOwnTradeReceipt({
             <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
-              <Ionicons name="image-outline" size={20} color={colors.textMuted} />
+              <AppIcon concept="image" size="md" color="textMuted" decorative />
             </View>
           )}
         </View>
@@ -261,7 +262,7 @@ export function CoOwnTradeReceipt({
         {/* Max reserved — prominent (full obligation from computeReservation) */}
         {maxReservedLabel && (
           <View style={[styles.maxReservedRow, { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder }]}>
-            <Ionicons name="lock-closed" size={14} color={colors.brand} />
+            <AppIcon concept="lock" variant="filled" size="xs" color="brand" decorative />
             <Text style={[styles.maxReservedLabel, { color: colors.textMuted }]} numberOfLines={1}>
               {isBuy ? 'MAX 1ZE RESERVED' : 'UNITS RESERVED'}
             </Text>
@@ -288,7 +289,7 @@ export function CoOwnTradeReceipt({
       {/* Local-fiat indication */}
       {localFiatLabel && (
         <View style={styles.localFiatRow}>
-          <Ionicons name="cash-outline" size={13} color={colors.textMuted} />
+          <AppIcon concept="payout" size={13} color="textMuted" decorative />
           <Text style={[styles.localFiatText, { color: colors.textSecondary }]} numberOfLines={1}>
             {localFiatLabel}
             {localFiatSource ? ` · ${localFiatSource}` : ''}
@@ -300,7 +301,7 @@ export function CoOwnTradeReceipt({
       {marketWarning && (
         <View style={[styles.warningCard, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
           <View style={styles.warningRow}>
-            <Ionicons name="warning-outline" size={14} color={colors.warningText} />
+            <AppIcon concept="warning" size="xs" color="warningText" decorative />
             <Text style={[styles.warningTitle, { color: colors.warningText }]}>Market & liquidity</Text>
           </View>
           <Text style={[styles.warningText, { color: colors.textSecondary }]}>
@@ -312,7 +313,7 @@ export function CoOwnTradeReceipt({
       {/* Disclosure */}
       {rightsVersion && (
         <View style={styles.disclosureRow}>
-          <Ionicons name="document-text-outline" size={13} color={colors.textMuted} />
+          <AppIcon name="document" size={13} color="textMuted" decorative />
           <Text style={[styles.disclosureText, { color: colors.textMuted }]} numberOfLines={1}>
             {rightsVersion} · accepted
           </Text>

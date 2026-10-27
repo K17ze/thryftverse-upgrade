@@ -15,8 +15,8 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Ionicons } from '@expo/vector-icons';
 import { useHaptic } from '../hooks/useHaptic';
+import { AppIcon } from './common/AppIcon';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Motion } from '../theme/motionTokens';
@@ -88,7 +88,7 @@ export function DoubleTapHeart({
 
         {/* Animated heart overlay */}
         <Animated.View style={[styles.heartOverlay, heartStyle]} pointerEvents="none">
-          <Ionicons name="heart" size={heartSize} color={colors.dangerText} />
+          <AppIcon concept="heart" variant="filled" size={heartSize} color="dangerText" decorative />
         </Animated.View>
       </View>
     </GestureDetector>

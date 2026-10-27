@@ -33,7 +33,7 @@ export function layerTypeLabel(
     case 'product': return isLook ? 'Item' : 'Product';
     case 'mention': return 'Mention';
     case 'look': return 'Look';
-    case 'vote': return 'Vote';
+    case 'vote': return 'Poll';
     case 'quiz': return 'Quiz';
     case 'question': return 'Question';
     case 'emojiSlider': return 'Slider';

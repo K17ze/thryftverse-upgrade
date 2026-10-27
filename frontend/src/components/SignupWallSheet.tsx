@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { BottomSheet } from './BottomSheet';
+import { AppIcon } from './common/AppIcon';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
@@ -17,7 +17,7 @@ import type { SignupAction } from '../hooks/useSignupWall';
  */
 const ACTION_COPY: Record<
   SignupAction,
-  { title: string; body: string; icon: keyof typeof Ionicons.glyphMap }
+  { title: string; body: string; icon: string }
 > = {
   save_item: {
     title: 'Save items',
@@ -81,13 +81,12 @@ export function SignupWallSheet({
     >
       {copy ? (
         <View style={styles.content}>
-          <Ionicons
+          <AppIcon
             name={copy.icon}
-            size={28}
-            color={colors.brand}
+            size="xl"
+            color="brand"
             style={styles.icon}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
+            decorative
           />
 
           <Text style={styles.title} maxFontSizeMultiplier={1.2}>

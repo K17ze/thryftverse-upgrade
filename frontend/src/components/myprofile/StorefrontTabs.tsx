@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ActivityIndicator } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { EmptyState } from '../EmptyState';
 import { Motion } from '../../theme/motionTokens';

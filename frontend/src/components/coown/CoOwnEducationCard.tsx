@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface CoOwnEducationTopic {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: React.ComponentProps<typeof AppIcon>['name'];
   title: string;
   body: string;
 }
@@ -33,7 +33,7 @@ const DEFAULT_TOPICS: CoOwnEducationTopic[] = [
     body: 'Buy available units at the listed price. Settlement is in 1ZE. A 1% fee applies.',
   },
   {
-    icon: 'swap-horizontal-outline',
+    icon: 'trade',
     title: 'How selling works',
     body: 'List your units for sale at market or a limit price. Buyers must match your offer for the trade to fill.',
   },
@@ -63,7 +63,7 @@ export function CoOwnEducationCard({
             style={[styles.topicRow, i < topics.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
           >
             <View style={[styles.topicIcon, { backgroundColor: colors.surfaceAlt }]}>
-              <Ionicons name={topic.icon} size={18} color={colors.textPrimary} />
+              <AppIcon name={topic.icon} size="compact" color="textPrimary" decorative />
             </View>
             <View style={styles.topicContent}>
               <Text style={[styles.topicTitle, { color: colors.textPrimary }]}>{topic.title}</Text>
@@ -85,7 +85,7 @@ export function CoOwnEducationCard({
           accessibilityLabel={learnMoreLabel}
         >
           <Text style={[styles.learnMoreText, { color: colors.textPrimary }]}>{learnMoreLabel}</Text>
-          <Ionicons name="arrow-forward" size={15} color={colors.textPrimary} />
+          <AppIcon concept="forward" variant="filled" size={15} color="textPrimary" decorative />
         </Pressable>
       ) : null}
     </View>

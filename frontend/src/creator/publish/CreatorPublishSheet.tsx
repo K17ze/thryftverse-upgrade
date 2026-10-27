@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, ActivityIndicator, Share } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../theme/designTokens';
+import { AppIcon } from '../../components/common/AppIcon';
 import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
 import { useCreatorPublishWorkflow, REVIEW_STATE, type CreatorPublishSheetProps } from './useCreatorPublishWorkflow';
 export type { CreatorPublishSheetProps } from './useCreatorPublishWorkflow';
@@ -18,7 +17,7 @@ export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPre
         <View style={styles.header}>
           <Text style={styles.title}>{t('common:buttons.share')}</Text>
           <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel={t('publish.closeShare')} accessibilityHint={t('publish.closeShareHint')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-            <Ionicons name="close" size={IconGrammar.standard} color={colors.textPrimary} aria-hidden={true} />
+            <AppIcon concept="close" size="standard" color="textPrimary" decorative />
           </PressScale>
         </View>
 

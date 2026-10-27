@@ -118,7 +118,8 @@ function AuctionRunwayCardBase({
                 accessibilityLabel={isWatching ? 'Stop watching' : 'Watch this auction'}
               >
                 <AppIcon
-                  name={isWatching ? 'eye' : 'eye-outline'}
+                  name="eye"
+                  focused={isWatching}
                   size={IconSize.sm}
                   color={isWatching ? colors.brand : colors.textInverse}
                 />
@@ -197,7 +198,8 @@ function AuctionRunwayCardBase({
               accessibilityLabel={isWatching ? 'Stop watching' : 'Watch this auction'}
             >
               <AppIcon
-                name={isWatching ? 'eye' : 'eye-outline'}
+                name="eye"
+                focused={isWatching}
                 size={IconSize.sm}
                 color={isWatching ? colors.brand : colors.textInverse}
               />

@@ -3,16 +3,15 @@
  * entrance and spring thumbnail. Extracted verbatim from
  * CreatorDraftListScreen.tsx.
  */
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
-  withTiming,
-  withSpring,
-  withDelay } from 'react-native-reanimated';
-import { Control, HitSlop, IconGrammar } from '../../../theme/designTokens';
+  withSpring } from 'react-native-reanimated';
+import { Control, HitSlop } from '../../../theme/designTokens';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { DraftMeta } from '../../core/projectStore/drafts';
 import { formatRelativeTime } from '../../../utils/dateFormat';
@@ -26,56 +25,35 @@ import type { createStyles } from './draftListStyles';
 interface DraftCardProps {
   item: DraftMeta;
   doc: CreatorDocument | null | undefined;
-  index: number;
-  finalThumbW: number;
-  finalThumbH: number;
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
   reduceMotion: boolean;
   onPress: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
+  onMore: () => void;
   onSwipeDelete: () => void;
 }
 
 export function DraftCard({
   item,
   doc,
-  index,
-  finalThumbW,
-  finalThumbH,
   colors,
   styles,
   reduceMotion,
   onPress,
-  onDuplicate,
-  onDelete,
+  onMore,
   onSwipeDelete }: DraftCardProps) {
+  const { t } = useAppTranslation('creator');
   // Thumbnail press spring scale
   const thumbScale = useSharedValue(1);
   const thumbAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: thumbScale.value }] }));
 
-  // Refined stagger entrance — opacity only (no scale), 30ms delay per
-  // card, 200ms duration. Capped to the first viewport per Motion.stagger.maxItems
-  // so long lists do not animate their entire history (AGENTS §16).
-  // Respects reduceMotion (opacity = 1 immediately).
-  const entranceOpacity = useSharedValue(reduceMotion ? 1 : 0);
-  useEffect(() => {
-    if (reduceMotion) {
-      entranceOpacity.value = 1;
-    } else if (index < Motion.stagger.maxItems) {
-      entranceOpacity.value = withDelay(index * 30, withTiming(1, { duration: Motion.duration.normal, easing: Motion.easing.entrance }));
-    } else {
-      // Beyond the first viewport — appear instantly, no cascade.
-      entranceOpacity.value = 1;
-    }
-  }, [reduceMotion, index, entranceOpacity]);
-  const entranceStyle = useAnimatedStyle(() => ({
-    opacity: entranceOpacity.value }));
+  // Fit the complete authored composition, not a square reinterpretation.
+  const aspectRatio = doc?.canvas.aspectRatio ?? (item.type === 'look' ? 0.8 : 9 / 16);
+  const finalThumbW = Math.min(72, 88 * aspectRatio);
+  const finalThumbH = finalThumbW / aspectRatio;
 
   return (
-    <Reanimated.View style={entranceStyle}>
     <SwipeableRow
         accessibilityLabel={`Open draft ${item.title}`}
         accessibilityHint="Swipe left to delete"
@@ -90,17 +68,15 @@ export function DraftCard({
         <View style={styles.draftRow}>
           <Pressable
             onPress={onPress}
-            onPressIn={() => { if (!reduceMotion) thumbScale.value = withSpring(0.95, Motion.spring.tap); }}
+            onPressIn={() => { if (!reduceMotion) thumbScale.value = withSpring(0.98, Motion.spring.tap); }}
             onPressOut={() => { if (!reduceMotion) thumbScale.value = withSpring(1, Motion.spring.tap); }}
             accessibilityLabel={`Open draft ${item.title}`}
             accessibilityHint="Opens the draft for editing"
             accessibilityRole="button"
-            // The drawn box is the thumbnail itself (48pt); the derivation adds
-            // only what is left and grows automatically if the thumb shrinks.
-            hitSlop={HitSlop.around(finalThumbW)}
+            style={{ width: 72, height: 88, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Reanimated.View style={[thumbAnimatedStyle]}>
-              {doc ? (
+            <Reanimated.View style={thumbAnimatedStyle} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {doc?.pages[0] ? (
                 <View style={[styles.draftThumb, { width: finalThumbW, height: finalThumbH }]}>
                   <CreatorCanvas
                     document={doc}
@@ -108,54 +84,46 @@ export function DraftCard({
                     canvasWidth={finalThumbW}
                     canvasHeight={finalThumbH}
                     mode="view"
+                    interactionEnabled={false}
                   />
                 </View>
               ) : (
-                <View style={[styles.draftIcon, { width: finalThumbW, height: finalThumbH, backgroundColor: colors.surfaceAlt }]}>
-                  <Ionicons
-                    name={item.type === 'look' ? 'shirt-outline' : 'film-outline'}
-                    size={20}
-                    color={colors.textMuted}
+                <View
+                  style={[styles.draftIcon, { width: finalThumbW, height: finalThumbH, backgroundColor: colors.surfaceAlt }]}
+                  accessible={!!item.quarantinedAt}
+                  accessibilityLabel={item.quarantinedAt ? t('drafts.quarantinedBadge') : undefined}
+                  accessibilityHint={item.quarantinedAt ? t('drafts.quarantinedHint') : undefined}
+                >
+                  <AppIcon
+                    // Quarantined drafts (unrecoverable stored payload)
+                    // badge with a warning glyph instead of the type icon.
+                    name={item.quarantinedAt ? 'warning-outline' : item.type === 'look' ? 'shirt-outline' : 'film-outline'}
+                    size="md"
+                    color={item.quarantinedAt ? 'dangerText' : 'textMuted'}
+                    decorative
                   />
                 </View>
               )}
             </Reanimated.View>
           </Pressable>
           <View style={styles.draftInfo}>
-            <Text style={styles.draftTitle} numberOfLines={1}>{item.title}</Text>
+            <Text style={styles.draftTitle} numberOfLines={2}>{item.title}</Text>
             <View style={styles.draftMetaRow}>
-              <View style={[styles.draftTypeDot, item.type === 'look' ? styles.draftTypeDotLook : styles.draftTypeDotPoster]} />
               <Text style={styles.draftMeta} numberOfLines={1}>
-                {formatRelativeTime(item.updatedAt)}
+                {item.type === 'look' ? 'Look' : 'Poster'} � {formatRelativeTime(item.updatedAt)}
               </Text>
             </View>
           </View>
-          <View style={styles.actions}>
-            <Pressable
-              onPress={onDuplicate}
-              style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
-              // actionBtn declares Control.hit (44pt); 8pt of hand slop made the
-              // two adjacent buttons' hit areas overlap by 12pt. Derive instead.
-              hitSlop={HitSlop.around(Control.hit)}
-              accessibilityLabel={`Duplicate draft ${item.title}`}
-              accessibilityHint="Creates a copy of this draft"
-              accessibilityRole="button"
-            >
-              <Ionicons name="copy-outline" size={IconGrammar.metadata} color={colors.textSecondary} />
-            </Pressable>
-            <Pressable
-              onPress={onDelete}
-              style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
-              hitSlop={HitSlop.around(Control.hit)}
-              accessibilityLabel={`Delete draft ${item.title}`}
-              accessibilityHint="Shows the delete confirmation"
-              accessibilityRole="button"
-            >
-              <Ionicons name="trash-outline" size={IconGrammar.metadata} color={colors.dangerText} />
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={onMore}
+            style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
+            hitSlop={HitSlop.around(Control.hit)}
+            accessibilityLabel={`More actions for ${item.title}`}
+            accessibilityRole="button"
+          >
+            <AppIcon concept="more" size="standard" color="textSecondary" decorative />
+          </Pressable>
         </View>
       </SwipeableRow>
-    </Reanimated.View>
   );
 }

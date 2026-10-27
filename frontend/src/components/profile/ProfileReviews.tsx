@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, AvatarSize, ThumbSize, HitSlop } from '../../theme/designTokens';
@@ -270,7 +269,7 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
           accessibilityRole="button"
           accessibilityLabel="Respond to this review"
         >
-          <Ionicons name="chatbubble-ellipses-outline" size={14} color={colors.brand} />
+          <AppIcon name="inbox" size="xs" color="brand" decorative />
           <Text style={styles.respondBtnText}>Respond</Text>
         </Pressable>
       )}
@@ -287,7 +286,7 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
           accessibilityLabel={canOpenListing ? `Open listing ${item.listing!.title}` : undefined}
           hitSlop={HitSlop.around(18)}
         >
-          <Ionicons name="bag-handle-outline" size={13} color={colors.textMuted} />
+          <AppIcon concept="cart" size={13} color="textMuted" decorative />
           <Text style={styles.reviewListingTitle} numberOfLines={1}>{item.listing.title}</Text>
         </Pressable>
       ) : null}

@@ -13,6 +13,7 @@ import { Space, Radius, Elevation } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { Caption, BodyEmphasis } from '../ui/Text';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -174,9 +175,9 @@ export function GroupMediaSourceSheet({
               accessibilityRole="button"
               accessibilityLabel={opt.label}
             >
-              <Ionicons name={opt.icon} size={22} color={colors.brand} />
+              <AppIcon name={opt.icon} size="standard" color="brand" decorative />
               <Caption color={colors.textPrimary} style={styles.optionLabel}>{opt.label}</Caption>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             </AnimatedPressable>
           ))}
 
@@ -191,9 +192,9 @@ export function GroupMediaSourceSheet({
               accessibilityRole="button"
               accessibilityLabel="Remove photo"
             >
-              <Ionicons name="trash-outline" size={22} color={colors.dangerText} />
+              <AppIcon concept="delete" size="standard" color="dangerText" decorative />
               <Caption color={colors.dangerText} style={styles.optionLabel}>Remove photo</Caption>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             </AnimatedPressable>
           ) : null}
 

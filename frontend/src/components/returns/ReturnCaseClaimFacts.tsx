@@ -7,8 +7,11 @@
  * decided by the server when the case was created (backend src/routes/returns.ts
  * decides 'protection' only when the order carried a buyer protection fee);
  * `description`, the buyer's own account of the item, written once and never
- * rewritten; and `evidence_media_urls`, media only the buyer may attach
- * (returns.ts answers 403 "Only the buyer can upload evidence"). The seller reading
+ * rewritten; and `evidence`, media only the buyer may attach — one row per
+ * attachment in `return_case_evidence`, each carrying the id the record issued for it
+ * (381_return_case_evidence_identity.sql), which is why a surface can name one. Both
+ * evidence routes answer 403 to anyone but the buyer: "Only the buyer can upload
+ * evidence", "Only the buyer can change evidence on this case". The seller reading
  * the queue and the buyer re-reading their own returns have both been acting on
  * that case without any of it. A seller could decline a return without knowing the
  * buyer had paid for protection on the order, or without the sentence the buyer
@@ -43,12 +46,25 @@
  * containment.
  *
  * What the record still accepts a change to, this shows a way to make it. Where a
- * case's evidence is still the buyer's to edit — the states POST
- * /return-cases/:id/evidence accepts, and the reader that route answers 403 to anyone
- * else about — each attachment carries a removal on itself, because a buyer who sent
- * the wrong photograph had nowhere in this application to put that right, and a
- * control that takes one thing off belongs on the thing it takes off rather than in a
- * list of verbs. The reference puts it there too: the cell for a return's photo has an
+ * case's evidence is still the buyer's to edit — the states the evidence routes accept,
+ * and the reader those routes answer 403 to anyone else about — each attachment carries
+ * a removal on itself, because a buyer who sent the wrong photograph had nowhere in this
+ * application to put that right, and a control that takes one thing off belongs on the
+ * thing it takes off rather than in a list of verbs. The record now says which thing:
+ * the tile is handed the id `return_case_evidence` issued for that attachment, and the
+ * removal is DELETE /return-cases/:id/evidence/:evidenceId addressed to it. Before that
+ * there was no id to address, so the only removal this app had restated the case's whole
+ * list minus the first entry that matched the address, which could not act on the
+ * sentence "this one" when the same address was on the case twice — the reason eBay
+ * models evidence as records with an id at all (`aftersales.paymentdispute.wiremodel.
+ * EvidenceModel`, `evidenceId: java.lang.String`, ev_88bf313b857c501cb6b6a27c12e438deab0887e18a827fb5e3946c75f4eb9ad4).
+ * The reference puts the control on the cell too: that cell has an
+ * identity of its own (aftersales.rtn.wiremodel.ReturnPhotoCellComponent
+ * getUniqueId(): java.lang.String, ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76)
+ * and the state behind that cell holds a removal in flight beside the action it offers
+ * (aftersales.common.ui.compose.photo.PhotoCellUxState field _removeLoadingState, method
+ * updateRemoveLoadingState(boolean), ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5).
+ * Where the record does not accept the change, the control is not drawn (§11).
  * identity of its own (aftersales.rtn.wiremodel.ReturnPhotoCellComponent
  * getUniqueId(): java.lang.String, ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76)
  * and the state behind that cell holds a removal in flight beside the action it offers
@@ -128,11 +144,14 @@ const STATEMENT_LINES = 6;
  * contract for returns either.
  */
 export function returnCaseEvidenceViewerMedia(
-  caseFacts: Pick<ReturnCase, 'evidenceMediaUrls'>,
+  caseFacts: Pick<ReturnCase, 'evidence'>,
   viewerRole: 'buyer' | 'seller',
 ): ProductMediaItem[] {
   return describeReturnCaseEvidence(caseFacts, viewerRole).map((attachment) => ({
-    id: `${attachment.index}-${attachment.uri}`,
+    // The record's own identity for the attachment, which is also what the removal
+    // control acts with: the page in the viewer, the tile in the strip and the row the
+    // server takes off are the same thing, by identity rather than by position.
+    id: attachment.id,
     uri: attachment.uri,
     kind: attachment.isVideo ? 'video' : 'image',
     fit: 'contain',
@@ -144,7 +163,7 @@ export interface ReturnCaseClaimFactsProps {
   /** The case's own substance, exactly as its read carries it. */
   caseFacts: Pick<
     ReturnCase,
-    'basis' | 'status' | 'reason' | 'description' | 'evidenceMediaUrls' | 'evidenceExpectation'
+    'basis' | 'status' | 'reason' | 'description' | 'evidence' | 'evidenceExpectation'
   >;
   /** Which side of the case is reading, because attribution is part of the fact. */
   viewerRole: 'buyer' | 'seller';
@@ -161,12 +180,15 @@ export interface ReturnCaseClaimFactsProps {
    * not is the defect §11 names, so the control appears exactly where the record will accept
    * the act and nowhere else.
    *
-   * It is given the attachment's address, not its position: describeReturnCaseEvidence keeps
-   * repeats and drops blanks, so the tile a reader pointed at is not reliably the entry at
-   * that index in the stored list, and a control that removed the wrong one would be worse
-   * than no control. withoutReturnCaseEvidenceAttachment takes it from there.
+   * It is given the record's own identity for the attachment — the `id` every case read carries
+   * with it — because the tile a reader pointed at has to be the row the record takes off.
+   * Neither position nor address could promise that: describeReturnCaseEvidence drops entries
+   * that are not attachments, so a tile's index is not reliably a stored position, and the
+   * same address on a case twice is two attachments a match-by-value cannot tell apart. Both
+   * of those were the shape this application had before, and the second is precisely the case
+   * where it removed something the reader did not point at.
    */
-  onRemoveAttachment?: (uri: string) => void;
+  onRemoveAttachment?: (evidenceId: string) => void;
   /**
    * The record of what has been done to this case, which is part of reading a case and not
    * something a surface asks for afterwards (both case reads answer with it). It is taken here
@@ -270,10 +292,11 @@ export function ReturnCaseClaimFacts({
           contentContainerStyle={styles.strip}
         >
           {attachments.map((attachment) => {
-            // The evidence route appends to the recorded list, so the same
-            // attachment can legitimately appear twice; the position in the
-            // record is what makes each one addressable.
-            const key = `${attachment.index}-${attachment.uri}`;
+            // The record's id, not a position and not the address. Both evidence routes
+            // append, so the same address can legitimately sit on a case twice — two
+            // attachments the buyer attached twice — and only an identity the record
+            // issued keeps a tile, a viewer page and a removal the same thing.
+            const key = attachment.id;
             const openable = onOpenAttachment !== undefined;
             const removable = onRemoveAttachment !== undefined;
             const image = (
@@ -307,11 +330,13 @@ export function ReturnCaseClaimFacts({
               // evidence list (components/support/SupportEvidenceFileList.tsx): same glyph,
               // same corner, same 44pt target reached by hitSlop rather than by a grey circle
               // drawn around a 22pt glyph (§4). A buyer who attached the wrong photograph has
-              // had nowhere to put that right until this control existed.
+              // had nowhere to put that right until this control existed, and it is the
+              // record's id for the attachment that makes "this one" something the record can
+              // act on instead of a guess about which copy of an address was meant.
               <Pressable
                 onPress={() => {
                   haptics.tap();
-                  onRemoveAttachment(attachment.uri);
+                  onRemoveAttachment(attachment.id);
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={returnCaseEvidenceRemoveLabel(attachment.index, attachment.total)}

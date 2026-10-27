@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -69,11 +69,12 @@ export function BiometricGatePrompt({
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {header}
       <View style={styles.center}>
-        <Ionicons
-          name="lock-closed-outline"
-          size={32}
-          color={colors.textPrimary}
+        <AppIcon
+          concept="lock"
+          size="hero"
+          color="textPrimary"
           style={styles.icon}
+          decorative
         />
         <Text style={[styles.title, { color: colors.textPrimary }]}>
           Authenticate to continue
@@ -153,7 +154,7 @@ export function BiometricGate({
               borderColor: colors.warningBorder },
           ]}
         >
-          <Ionicons name="lock-closed-outline" size={16} color={colors.warningText} />
+          <AppIcon concept="lock" size="sm" color="warningText" decorative />
           <Text style={[styles.warningText, { color: colors.textSecondary }]}>
             Biometric protection is not set up on this device. Use a strong
             password and keep your device locked.

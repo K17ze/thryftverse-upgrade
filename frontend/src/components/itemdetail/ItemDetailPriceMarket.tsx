@@ -90,11 +90,14 @@ export function ItemDetailPriceMarket({
               accessibilityLabel={priceAlertEnabled ? 'Disable price drop alert' : 'Enable price drop alert'}
             >
               <View style={styles.alertRowLeft}>
+                {/* The bell is on/off state art inside a switch — the switch's
+                    own label carries the meaning, so the glyph is decorative. */}
                 <AppIcon
                   name="notifications"
                   focused={priceAlertEnabled}
                   size={Control.iconCompact}
                   color={priceAlertEnabled ? 'brand' : 'textSecondary'}
+                  decorative
                 />
                 <Text style={[styles.alertRowLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
                   Price drop alerts

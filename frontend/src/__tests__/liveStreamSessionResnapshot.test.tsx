@@ -12,6 +12,10 @@ import TestRenderer, { act } from 'react-test-renderer';
  *   - refetch the canonical snapshot (session + chat history) on resnapshot
  *   - ignore resnapshot signals addressed to other topics
  *   - never let a superseded resnapshot fetch overwrite newer state
+ *   - carry a lot purchase's reservation deadline onto the lot from
+ *     lot.order_created, while leaving the facts that event does not name
+ *     (the reservation's status, whether it has lapsed) unanswered — the
+ *     surface may hold a deadline it was told, never a state it invented
  *
  * These FAIL on the pre-fix hook: it had no onResnapshot subscription and
  * no reconnecting state at all.
@@ -27,12 +31,20 @@ const disconnectFromStreamMock = vi.fn();
 // pinned/unpinned pair through these.
 const likeHandlers: Array<(p: { sessionId?: string; totalLikes: number }) => void> = [];
 const pinnedHandlers: Array<(m: unknown) => void> = [];
+// Captured stream-event subscribers — the lot lifecycle and checkout-hold cases
+// below drive the same callback the realtime client would.
+const streamEventHandlers: Array<(event: { type: string; payload: unknown }) => void> = [];
+const fetchCurrentLotMock = vi.fn<() => Promise<unknown>>();
 
 vi.mock('../services/liveShoppingApi', () => ({
   connectToStream: (id: string) => connectToStreamMock(id),
   disconnectFromStream: (id: string) => disconnectFromStreamMock(id),
   fetchStreamChatSnapshot: (id: string) => fetchStreamChatSnapshotMock(id),
-  subscribeToStreamEvents: () => () => {},
+  subscribeToStreamEvents: (_id: string, cb: (event: { type: string; payload: unknown }) => void) => {
+    streamEventHandlers.push(cb);
+    return () => {};
+  },
+  fetchCurrentLot: () => fetchCurrentLotMock(),
   subscribeToChat: () => () => {},
   subscribeToViewerCount: () => () => {},
   subscribeToBids: () => () => {},
@@ -152,6 +164,9 @@ const emitLike = async (payload: { sessionId?: string; totalLikes: number }) =>
 const emitPinned = async (message: unknown | null) =>
   act(async () => { pinnedHandlers.forEach((cb) => cb(message)); });
 
+const emitStreamEvent = async (event: { type: string; payload: unknown }) =>
+  act(async () => { streamEventHandlers.forEach((cb) => cb(event)); });
+
 const makeChatMessage = (overrides: Record<string, unknown> = {}) => ({
   id: 'msg-1',
   streamId: 'session-1',
@@ -170,6 +185,8 @@ beforeEach(() => {
   disconnectFromStreamMock.mockReset();
   likeHandlers.length = 0;
   pinnedHandlers.length = 0;
+  streamEventHandlers.length = 0;
+  fetchCurrentLotMock.mockReset().mockResolvedValue(null);
   stateHandlers.clear();
   resnapshotHandlers.clear();
   latest = null;
@@ -274,6 +291,78 @@ describe('useLiveStreamSession — resnapshot & reconnecting (R8)', () => {
 
     expect(latest?.connectionState).toBe('ended');
     expect(latest?.reconnecting).toBe(false);
+  });
+});
+
+describe('useLiveStreamSession — the checkout hold a lot purchase creates (R46/R47)', () => {
+  it('carries the deadline the purchase event names, and invents no state around it', async () => {
+    await mount();
+    expect(latest?.currentLot?.orderId).toBeUndefined();
+
+    // The lot.order_created payload routes/liveLotEngine.ts emits: the reservation
+    // identity and its deadline, and nothing about whether the window still
+    // stands. Only the deadline may land on the lot.
+    await emitStreamEvent({
+      type: 'lot_update',
+      payload: {
+        lotId: 'lot-1',
+        listingId: 'listing-1',
+        orderId: 'order-9',
+        reservationId: 'lres_9',
+        expiresAt: '2099-01-01T00:31:00.000Z',
+      },
+    });
+
+    expect(latest?.currentLot?.orderId).toBe('order-9');
+    expect(latest?.currentLot?.reservationExpiresAt).toBe('2099-01-01T00:31:00.000Z');
+    // The two facts the event did not name stay unanswered rather than guessed —
+    // `resolveLotCheckoutHold` renders no hold line without them, and the
+    // current-lot projection is what answers them.
+    expect(latest?.currentLot?.reservationStatus ?? null).toBeNull();
+    expect(latest?.currentLot?.reservationExpired ?? null).toBeNull();
+  });
+
+  it('an event that names no reservation puts no hold on the lot', async () => {
+    await mount();
+    await emitStreamEvent({
+      type: 'lot_update',
+      payload: { lotId: 'lot-1', listingId: 'listing-1', status: 'closing', winnerId: 'viewer-1' },
+    });
+    expect(latest?.currentLot?.winnerId).toBe('viewer-1');
+    expect(latest?.currentLot?.reservationExpiresAt ?? null).toBeNull();
+  });
+
+  it('re-reads the authoritative lot at the instant its stated hold answer runs out', async () => {
+    vi.useFakeTimers();
+    try {
+      const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      const held = makeLot({
+        status: 'sold',
+        winnerId: 'viewer-1',
+        orderId: 'order-9',
+        reservationStatus: 'active',
+        reservationExpiresAt: expiresAt,
+        reservationExpired: false,
+      });
+      // The server's answer at the moment the window is reached: the reservation
+      // is lapsed. The surface does not decide that — it asks, and adopts.
+      const lapsed = { ...held, reservationExpired: true };
+      connectToStreamMock.mockResolvedValue(makeStream({ lots: [held] }));
+      fetchCurrentLotMock.mockResolvedValue(lapsed);
+
+      await mount();
+      expect(latest?.currentLot?.reservationExpired).toBe(false);
+      expect(fetchCurrentLotMock).not.toHaveBeenCalled();
+
+      await act(async () => { vi.advanceTimersByTime(10 * 60_000 + 250); });
+
+      // One re-read at the named instant, and the answer it returns is what the
+      // lot now carries. No polling before that instant.
+      expect(fetchCurrentLotMock).toHaveBeenCalledTimes(1);
+      expect(latest?.currentLot?.reservationExpired).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

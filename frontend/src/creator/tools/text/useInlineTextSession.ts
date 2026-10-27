@@ -13,6 +13,8 @@ export interface InlineTextDraft {
   highlight: HighlightMode;
   /** Explicit user color, independent of a highlight's suggested ink. */
   fill?: TextLayer['payload']['fill'];
+  /** Explicit user color for the caption box, independent of `fill`. */
+  boxColor?: TextLayer['payload']['fill'];
   colorRanges?: TextLayer['payload']['colorRanges'];
 }
 

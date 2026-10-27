@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -25,7 +26,7 @@ function CheckoutGuardStateBase({ icon, title, body, ctaLabel, onCtaPress }: Pro
 
   return (
     <View style={styles.container}>
-      <Ionicons name={icon} size={28} color={colors.textMuted} importantForAccessibility="no" />
+      <AppIcon name={icon} size="xl" color="textMuted" decorative />
       <Text style={styles.title} maxFontSizeMultiplier={2}>{title}</Text>
       <Text style={styles.body} maxFontSizeMultiplier={2}>{body}</Text>
       <Pressable

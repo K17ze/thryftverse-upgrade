@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AppButton } from '../ui/AppButton';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -38,7 +38,7 @@ export function WithdrawFormFooter({ amountLabel, canWithdraw, onReview }: Props
           tabular figures. */}
       <View style={[styles.settlementRow, { borderColor: colors.border }]}>
         <View style={styles.settlementLeft}>
-          <Ionicons name="time-outline" size={16} color={colors.textSecondary} />
+          <AppIcon concept="pending" size="sm" color="textSecondary" decorative />
           <Text style={[styles.settlementLabel, { color: colors.textSecondary }]}>
             Settlement
           </Text>

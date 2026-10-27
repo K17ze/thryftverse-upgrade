@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { NativeSheet } from '../../platform/native';
 import { Space, Typography, Radius, HitSlop } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
@@ -31,7 +32,7 @@ function SheetItem({
       accessibilityLabel={label}
       hitSlop={HitSlop.around(20)}
     >
-      <Ionicons name={icon} size={20} color={destructive ? colors.dangerText : colors.textPrimary} />
+      <AppIcon name={icon} size="md" color={destructive ? 'dangerText' : 'textPrimary'} decorative />
       <Text style={[
         styles.sheetItemText,
         { color: colors.textPrimary },

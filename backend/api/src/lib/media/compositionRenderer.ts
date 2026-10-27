@@ -400,6 +400,17 @@ function str(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }
 
+/**
+ * Mirrors the resolver rule `stickerChipGeometry.ts` publishes for a chip's
+ * authored text: a trimmed string, or nothing when the field is absent or
+ * blank. A sticker with an empty field keeps its chrome and draws no invented
+ * word - the same answer the preview and the exported frame give.
+ */
+function chipText(p: Record<string, unknown>, key: string): string {
+  const v = p[key];
+  return typeof v === 'string' ? v.trim() : '';
+}
+
 function bool(value: unknown, fallback = false): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
@@ -1234,16 +1245,26 @@ async function renderMediaLayer(
   allowedUrls: ReadonlySet<string>,
 ): Promise<{ buffer: Buffer; width: number; height: number } | null> {
   const mediaType = str(layer.payload['mediaType'], 'image');
-  if (mediaType === 'video') return null;
+  // Still path: sharp cannot decode a clip. A secondary video layer draws
+  // the poster frame the editor shows (payload.thumbnailUri) instead of
+  // refusing the whole composition; a video layer with no poster stays
+  // unrenderable. (True multi-video compositions are refused earlier, at
+  // the video-primary guard in renderComposition.)
+  let effectiveSourceUrl = sourceUrl;
+  if (mediaType === 'video') {
+    const posterUrl = str(layer.payload['thumbnailUri'], '');
+    if (!posterUrl) return null;
+    effectiveSourceUrl = posterUrl;
+  }
 
   const layerW = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
   const layerH = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));
 
   let sourceBuffer: Buffer;
   try {
-    sourceBuffer = await fetchSourceBuffer(sourceUrl, allowedUrls);
+    sourceBuffer = await fetchSourceBuffer(effectiveSourceUrl, allowedUrls);
   } catch (error) {
-    logger.warn({ sourceUrl, error: String(error) }, '[compositionRenderer] media fetch failed');
+    logger.warn({ sourceUrl: effectiveSourceUrl, error: String(error) }, '[compositionRenderer] media fetch failed');
     return null;
   }
 
@@ -1252,7 +1273,7 @@ async function renderMediaLayer(
   try {
     meta = await image.metadata();
   } catch (error) {
-    logger.warn({ sourceUrl, error: String(error) }, '[compositionRenderer] media decode failed');
+    logger.warn({ sourceUrl: effectiveSourceUrl, error: String(error) }, '[compositionRenderer] media decode failed');
     return null;
   }
   const srcW = meta.width ?? 0;
@@ -2182,7 +2203,7 @@ export function buildStickerLayerSvg(
        * measured, in a box it never grew. The row centres its one child, and the child declares no
        * alignment of its own, so a handle long enough to wrap keeps its lines left-aligned and puts the
        * block on the card's axis - which is how the exported file lays it too. */
-      const handle = '@' + str(p['username'], 'user');   // MENTION_CARD.unknownHandle
+      const handle = '@' + chipText(p, 'username');      // a handle with no name draws the mark alone
       const padX = 12 * u;        // MentionLayerContent.tsx:13 -> Space.smMd
       const padY = 4 * u;         // :13 -> Space.xs
       const handleSize = 14 * u;  // :15 overlayBodySemibold -> TypographyV2.body.size
@@ -2208,7 +2229,7 @@ export function buildStickerLayerSvg(
       break;
     }
     case 'vote': {
-      const question = str(p['question'], 'Vote');
+      const question = str(p['question'], '');
       const options = parseStickerOptions(p['options']);
       /* The poll, taken from `VOTE_CARD`, which records `VoteLayerContent.tsx:22-45` and the shared
        * overlay styles it composes: an `overlayPill` with a 160 minimum, a question in the body role
@@ -2342,7 +2363,7 @@ export function buildStickerLayerSvg(
       break;
     }
     case 'quiz': {
-      const question = str(p['question'], 'Quiz');
+      const question = chipText(p, 'question');
       const emoji = str(p['emoji'], '🎯');
       const options = parseStickerOptions(p['options']);
       const correctId = str(p['correctOptionId'], '');
@@ -2443,7 +2464,7 @@ export function buildStickerLayerSvg(
       break;
     }
     case 'question': {
-      const prompt = str(p['prompt'], 'Ask me');
+      const prompt = chipText(p, 'prompt');
       const placeholder = str(p['placeholder'], 'Type something...');   // `layers.ts:296` writes the same default
       const bg = svgSolidColor(p['backgroundColor'], '#9b0202');
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
@@ -2507,7 +2528,7 @@ export function buildStickerLayerSvg(
       break;
     }
     case 'countdown': {
-      const label = str(p['label'], 'Countdown');
+      const label = chipText(p, 'label');
       const bg = svgSolidColor(p['color'], STICKER_BRONZE);
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       // The canvas ticks live; the export bakes the remaining interval at
@@ -2581,7 +2602,7 @@ export function buildStickerLayerSvg(
       break;
     }
     case 'link': {
-      const cta = str(p['ctaText'], 'Link');
+      const cta = chipText(p, 'ctaText');
       const bg = svgSolidColor(p['backgroundColor'], STICKER_BRONZE);
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       const fs = 12 * u;
@@ -2597,7 +2618,7 @@ export function buildStickerLayerSvg(
       break;
     }
     case 'location': {
-      const place = str(p['placeName'], 'Location');
+      const place = chipText(p, 'placeName');
       const fs = 12 * u;
       const lineBox = 16;
       growTo(CHIP_FLOORS.location.minWidth, CHIP_FLOORS.location.paddingY * 2 + lineBox);
@@ -2608,7 +2629,7 @@ export function buildStickerLayerSvg(
       break;
     }
     case 'hashtag': {
-      const tag = '#' + str(p['tag'], 'tag');
+      const tag = '#' + chipText(p, 'tag');
       const bg = svgSolidColor(p['backgroundColor'], STICKER_BRONZE);
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       const fs = 12 * u;
@@ -2627,7 +2648,14 @@ export function buildStickerLayerSvg(
         : STICKER_SCRIM;
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_SCRIM_TEXT));
       const fs = 12 * u;
-      const timeStr = formatTimeSticker(str(p['displayTime'], ''), str(p['format'], 'time'));
+      // A stored `label` is the clock the author saw at placement - draw it
+      // verbatim so this frame shows what the composer and the on-device
+      // export show. Documents without one fall back to this frame's own
+      // formatter, and an unparseable time draws no clock at all.
+      const storedLabel = str(p['label'], '').trim();
+      const timeStr = storedLabel !== ''
+        ? storedLabel
+        : formatTimeSticker(str(p['displayTime'], ''), str(p['format'], 'time'));
       const lineBox = 16;
       growTo(CHIP_FLOORS.time.minWidth, CHIP_FLOORS.time.paddingY * 2 + lineBox);
       content = pill(bg, pillRx, false) +
@@ -2649,7 +2677,7 @@ export function buildStickerLayerSvg(
       const subSize = 12 * u;
       const temp = num(p['temperature'], NaN);
       const condition = str(p['condition'], '');
-      const mainLine = `${Number.isFinite(temp) ? Math.round(temp) : ''}° ${condition}`.trim();
+      const mainLine = `${Number.isFinite(temp) ? `${Math.round(temp)}°` : ''} ${condition}`.trim();
       const locationName = str(p['locationName'], '');
       /* The card's own floors. The condition glyph, the two meta lines with the gap between them,
        * and the 120 `WeatherLayerContent.tsx:22` asks for are all declared in `WEATHER_CARD`
@@ -2710,7 +2738,7 @@ export function buildStickerLayerSvg(
     case 'music': {
       // Track sticker: artwork tile (or the bronze note tile), track name,
       // artist, and the trailing play affordance (MusicLayerContent).
-      const track = str(p['trackName'], 'Track');
+      const track = chipText(p, 'trackName');
       const artist = str(p['artistName'], '');
       /* The same rule as the weather card, from `MUSIC_CARD`: the artwork tile, the play control's
        * diameter, the two meta lines and the gap between them are the tallest thing this card draws,
@@ -2887,7 +2915,7 @@ export function buildStickerLayerSvg(
       break;
     }
     case 'product': {
-      const title = str(p['snapshotTitle'], 'Listing');
+      const title = chipText(p, 'snapshotTitle');
       const hotspot = str(p['hotspotLabel'], '');
       const availability = str(p['availability'], 'active');
       const isSold = availability === 'sold';

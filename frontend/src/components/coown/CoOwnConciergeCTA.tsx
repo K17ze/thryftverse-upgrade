@@ -16,6 +16,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -105,7 +106,7 @@ export function CoOwnConciergeCTA({
     <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       {/* Header */}
       <View style={styles.headerRow}>
-        <Ionicons name={config.icon} size={22} color={colors.brand} />
+        <AppIcon name={config.icon} size="standard" color="brand" decorative />
         <View style={styles.headerText}>
           <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>
             {config.title}
@@ -145,7 +146,7 @@ export function CoOwnConciergeCTA({
       {nextAuctionLabel && (
         <View style={[styles.auctionCard, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
           <View style={styles.auctionHeader}>
-            <Ionicons name="time-outline" size={14} color={colors.warningText} />
+            <AppIcon concept="pending" size="xs" color="warningText" decorative />
             <Text style={[styles.auctionTitle, { color: colors.warningText }]}>Next call auction</Text>
           </View>
           <Text style={[styles.auctionTime, { color: colors.textSecondary }]}>
@@ -168,7 +169,7 @@ export function CoOwnConciergeCTA({
             accessibilityRole="button"
             accessibilityLabel={`Request quote for ${assetTitle ?? 'this asset'}`}
           >
-            <Ionicons name="chatbubbles-outline" size={16} color={colors.background} />
+            <AppIcon name="chatbubbles-outline" size="sm" color="background" decorative />
             <Text style={[styles.primaryBtnText, { color: colors.background }]}>Request quote</Text>
           </Pressable>
         )}
@@ -179,7 +180,7 @@ export function CoOwnConciergeCTA({
             accessibilityRole="button"
             accessibilityLabel={`Join the next call auction for ${assetTitle ?? 'this asset'}`}
           >
-            <Ionicons name="people-outline" size={16} color={colors.textPrimary} />
+            <AppIcon concept="people" size="sm" color="textPrimary" decorative />
             <Text style={[styles.secondaryBtnText, { color: colors.textPrimary }]}>Join auction</Text>
           </Pressable>
         )}
@@ -192,11 +193,11 @@ export function CoOwnConciergeCTA({
             scaleValue={0.98}
             hapticFeedback="light"
           >
-            <Ionicons name="headset-outline" size={14} color={colors.textSecondary} />
+            <AppIcon name="headset-outline" size="xs" color="textSecondary" decorative />
             <Text style={[styles.conciergeText, { color: colors.textSecondary }]}>
               Contact concierge
             </Text>
-            <Ionicons name="chevron-forward" size={13} color={colors.textMuted} />
+            <AppIcon concept="forward" size={13} color="textMuted" decorative />
           </AnimatedPressable>
         )}
       </View>

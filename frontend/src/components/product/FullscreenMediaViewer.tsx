@@ -6,6 +6,7 @@ import {
   Pressable,
   useWindowDimensions,
   AccessibilityInfo,
+  BackHandler,
   AppState,
   StatusBar,
   ScrollView } from 'react-native';
@@ -24,8 +25,8 @@ import {
   GestureDetector,
   Gesture,
   FlatList } from 'react-native-gesture-handler';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppIcon } from '../common/AppIcon';
 import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -89,10 +90,10 @@ function FullscreenImagePage({
       scale.value = Math.min(Math.max(savedScale.value * e.scale, MIN_ZOOM), MAX_ZOOM);
     })
     .onEnd(() => {
-      if (scale.value < MIN_ZOOM) {
-        scale.value = withSpring(MIN_ZOOM, spring.tap);
-        translateX.value = withSpring(0, spring.tap);
-        translateY.value = withSpring(0, spring.tap);
+      if (scale.value <= MIN_ZOOM + 0.01) {
+        scale.value = MIN_ZOOM;
+        translateX.value = 0;
+        translateY.value = 0;
         savedScale.value = MIN_ZOOM;
         savedTranslateX.value = 0;
         savedTranslateY.value = 0;
@@ -134,6 +135,7 @@ function FullscreenImagePage({
   // make horizontal swipes fail fast so the pager FlatList pages.
   const panDismiss = Gesture.Pan()
     .enabled(!isZoomed)
+    .maxPointers(1)
     .activeOffsetY([-10, 10])
     .failOffsetX([-25, 25])
     .onUpdate((e) => {
@@ -160,7 +162,8 @@ function FullscreenImagePage({
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
-    .onEnd(() => {
+    .onEnd((_event, success) => {
+      if (!success) return;
       if (scale.value > 1) {
         scale.value = withSpring(1, spring.tap);
         translateX.value = withSpring(0, spring.tap);
@@ -179,11 +182,12 @@ function FullscreenImagePage({
 
   // Single tap toggles chrome visibility (iOS Photos pattern).
   const singleTap = Gesture.Tap()
-    .onEnd(() => {
+    .onEnd((_event, success) => {
+      if (!success) return;
       if (onToggleChrome) runOnJS(onToggleChrome)();
     });
 
-  const composed = Gesture.Simultaneous(Gesture.Race(doubleTap, panZoom, panDismiss, singleTap), pinch);
+  const composed = Gesture.Simultaneous(Gesture.Race(Gesture.Exclusive(doubleTap, singleTap), panZoom, panDismiss), pinch);
   const animStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: translateX.value },
@@ -286,7 +290,8 @@ function FullscreenVideoPage({
 
   // Single tap toggles chrome for video pages too.
   const singleTap = Gesture.Tap()
-    .onEnd(() => {
+    .onEnd((_event, success) => {
+      if (!success) return;
       if (onToggleChrome) runOnJS(onToggleChrome)();
     });
 
@@ -365,6 +370,15 @@ export function FullscreenMediaViewer({
     ? Math.min(Math.max(initialIndex, 0), mediaItems.length - 1)
     : 0;
   const [activeIndex, setActiveIndex] = useState(safeInitialIndex);
+
+  useEffect(() => {
+    if (!visible) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [visible, onClose]);
 
   // ── Chrome visibility (tap-to-toggle) ──
   // iOS Photos pattern: tap the image to hide/show chrome. Chrome starts
@@ -476,7 +490,7 @@ export function FullscreenMediaViewer({
           accessibilityLabel="Close fullscreen viewer"
           accessibilityHint="Closes the image viewer and returns to the previous screen"
         >
-          <Ionicons name="close" size={24} color={colors.scrimTextPrimary} />
+          <AppIcon concept="close" size="lg" color="scrimTextPrimary" decorative />
         </AnimatedPressable>
       </Reanimated.View>
 
@@ -522,7 +536,7 @@ export function FullscreenMediaViewer({
                   />
                   {item.kind === 'video' && (
                     <View style={styles.thumbVideoBadge} pointerEvents="none">
-                      <Ionicons name="play" size={10} color={colors.scrimTextPrimary} />
+                      <AppIcon concept="play" variant="filled" size="micro" color="scrimTextPrimary" decorative />
                     </View>
                   )}
                 </Pressable>

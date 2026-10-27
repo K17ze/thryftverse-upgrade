@@ -97,9 +97,7 @@ describe('browse header chrome as a tab root', () => {
           styles={styles}
           title="Browse All"
           displayCount={0}
-          backendLoading={false}
-          gridDensity="comfortable"
-          onToggleGridDensity={() => {}} />,
+          backendLoading={false} />,
       );
     });
     return tree;

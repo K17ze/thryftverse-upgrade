@@ -1,9 +1,8 @@
 import React, { useCallback } from 'react';
 import { View, StyleSheet, Pressable, LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { Space, Control } from '../../../theme/designTokens';
-import { IconGrammar } from '../../../theme/designTokens';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -192,10 +191,11 @@ export const TimelineTrack = React.memo(function TimelineTrack({
                   },
                 ]}
               >
-                <Ionicons
+                <AppIcon
                   name={hasTransition ? 'swap-horizontal' : 'add'}
-                  size={IconGrammar.badge}
-                  color={hasTransition ? colors.textInverse : colors.scrimTextSecondary}
+                  size="micro"
+                  color={hasTransition ? 'textInverse' : 'scrimTextSecondary'}
+                  decorative
                 />
               </Pressable>
             );

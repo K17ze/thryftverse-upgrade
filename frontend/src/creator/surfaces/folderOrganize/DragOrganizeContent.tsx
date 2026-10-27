@@ -11,7 +11,7 @@ import {
   Pressable,
   ScrollView,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { runOnJS } from 'react-native-reanimated';
 import { IconGrammar, HitSlop } from '../../../theme/designTokens';
@@ -80,9 +80,9 @@ export function DragOrganizeContent({
         accessibilityRole="button"
         scale={0.97}
       >
-        <Ionicons name="folder-open-outline" size={IconGrammar.standard} color={colors.brand} />
+        <AppIcon name="folder-open-outline" size="standard" color="brand" decorative />
         <Text style={styles.newFolderText}>New Folder</Text>
-        <Ionicons name="add" size={IconGrammar.standard} color={colors.brand} />
+        <AppIcon concept="add" size="standard" color="brand" decorative />
       </PressScale>
 
       {/* Root (unfiled) drop zone */}
@@ -101,10 +101,11 @@ export function DragOrganizeContent({
         ]}
       >
         <View style={styles.dropZoneHeader}>
-          <Ionicons
+          <AppIcon
             name={dropTargetFolderId === null && draggingItemId ? 'folder-open' : 'folder-outline'}
-            size={IconGrammar.metadata}
-            color={dropTargetFolderId === null && draggingItemId ? colors.brand : colors.textSecondary}
+            size="sm"
+            color={dropTargetFolderId === null && draggingItemId ? 'brand' : 'textSecondary'}
+            decorative
           />
           <Text style={styles.dropZoneTitle}>All {itemNoun.plural}</Text>
           <Text style={styles.dropZoneCount}>{unfiledItems.length}</Text>
@@ -153,10 +154,12 @@ export function DragOrganizeContent({
             ]}
           >
             <View style={styles.dropZoneHeader}>
-              <Ionicons
-                name={isDropTarget ? 'folder' : 'folder-outline'}
-                size={IconGrammar.metadata}
-                color={isDropTarget ? colors.brand : colors.textSecondary}
+              <AppIcon
+                name="folder"
+                variant={isDropTarget ? 'filled' : 'outline'}
+                size="sm"
+                color={isDropTarget ? 'brand' : 'textSecondary'}
+                decorative
               />
               <Pressable
                 onPress={() => onStartRename(folder)}
@@ -180,7 +183,7 @@ export function DragOrganizeContent({
                 accessibilityRole="button"
                 hitSlop={HitSlop.around(IconGrammar.metadata)}
               >
-                <Ionicons name="trash-outline" size={IconGrammar.metadata} color={colors.dangerText} />
+                <AppIcon concept="delete" size="sm" color="dangerText" decorative />
               </Pressable>
             </View>
             {folderItems.length === 0 ? (
@@ -263,17 +266,18 @@ const DraggableItemRow = React.memo(function DraggableItemRow({
         accessibilityActions={accessibilityActions}
         onAccessibilityAction={(e) => onAccessibilityAction(e.nativeEvent.actionName)}
       >
-        <Ionicons
+        <AppIcon
           name={item.type === 'look' ? 'shirt-outline' : 'film-outline'}
-          size={IconGrammar.metadata}
-          color={colors.textSecondary}
+          size="sm"
+          color="textSecondary"
+          decorative
         />
         <Text style={styles.itemTitle} numberOfLines={1}>
           {item.title}
         </Text>
         {/* Explicit drag handle */}
         <View style={styles.dragHandle} accessibilityLabel="Drag handle" accessibilityRole="button" accessibilityHint="Long-press and drag to move this item">
-          <Ionicons name="menu" size={IconGrammar.metadata} color={colors.textMuted} />
+          <AppIcon concept="menu" size="sm" color="textMuted" decorative />
         </View>
       </Reanimated.View>
     </GestureDetector>

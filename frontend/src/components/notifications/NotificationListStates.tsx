@@ -19,7 +19,10 @@ function NotificationSkeletonRows({ count }: { count: number }) {
     <>
       {Array.from({ length: count }, (_, index) => index).map((index) => (
         <View key={index} style={styles.notificationSkeletonRow}>
-          <SkeletonLoader width={40} height={40} borderRadius={Radius.md} />
+          {/* The leading visual is now a 40px circle everywhere — the status
+              icon's tinted chip and the social avatar share that silhouette —
+              so the placeholder mirrors a disc, not a rounded square. */}
+          <SkeletonLoader width={40} height={40} borderRadius={Radius.full} />
           <View style={styles.notificationSkeletonCopy}>
             <SkeletonLoader width={index % 2 === 0 ? '58%' : '44%'} height={13} borderRadius={Radius.sm} />
             <SkeletonLoader width={index % 2 === 0 ? '88%' : '76%'} height={11} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
@@ -165,7 +168,7 @@ export function NotificationListEmpty({
       density="compact"
       graphic={
         <View style={styles.caughtUpGraphic}>
-          <AppIcon name="checkmark-circle" size="display" color="brand" />
+          <AppIcon name="checkmark-circle" size="display" color="brand" decorative />
         </View>
       }
       title={t('states.caughtUpTitle')}

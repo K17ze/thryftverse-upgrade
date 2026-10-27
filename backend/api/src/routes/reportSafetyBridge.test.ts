@@ -18,6 +18,7 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
+import { z } from "zod";
 import type { Pool, QueryResult, QueryResultRow } from "pg";
 import type { Redis } from "ioredis";
 
@@ -182,6 +183,20 @@ async function buildChatApp(db: ReturnType<typeof createMockDb>) {
         ? (value as Record<string, unknown>)
         : {},
     queueUserNotification: async () => null,
+  });
+  // Same client-error mapping the production app installs (index.ts): a
+  // rejected request body is a client 400, and an error carrying its own
+  // statusCode keeps the status the route chose (401 / 403 / 404 / 409).
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof z.ZodError) {
+      reply.code(400).send({ ok: false, error: "Invalid request body" });
+      return;
+    }
+    const status = (error as { statusCode?: unknown }).statusCode;
+    const message = (error as { message?: unknown }).message;
+    reply
+      .code(typeof status === "number" ? status : 500)
+      .send({ ok: false, error: typeof message === "string" ? message : "Unexpected error" });
   });
   await app.ready();
   return app;
@@ -483,6 +498,59 @@ test("POST /chat/conversations/:id/report maps chat reason aliases and carries m
     const snapshot = JSON.parse(p[5] as string);
     assert.equal(snapshot.evidenceMessageId, "msg-1");
     assert.equal(snapshot.conversationType, "dm");
+  } finally {
+    await app.close();
+  }
+});
+
+test("POST /chat/conversations/:id/report files the harm the reporter named, at its own severity", async () => {
+  // The route used to fold hate_speech and minor_safety into a generic content
+  // bucket before intake. Severity class, illegal-content basis, minor flag and
+  // SLA class all come from the reason code, so folding them filed a serious
+  // report as a severity-1 terms complaint.
+  const db = createMockDb(chatMatcher({ inserted: false }));
+  const app = await buildChatApp(db);
+  try {
+    const hate = await app.inject({
+      method: "POST",
+      url: `/chat/conversations/${CONV}/report`,
+      headers: auth,
+      payload: { reason: "hate_speech", idempotencyKey: "client-key-hate" },
+    });
+    assert.equal(hate.statusCode, 201);
+
+    const minor = await app.inject({
+      method: "POST",
+      url: `/chat/conversations/${CONV}/report`,
+      headers: auth,
+      payload: { reason: "minor_safety", idempotencyKey: "client-key-minor" },
+    });
+    assert.equal(minor.statusCode, 201);
+
+    const [hateNotice, minorNotice] = noticeInserts(db);
+    assert.equal(hateNotice.params[7], "hate_speech");
+    assert.equal(hateNotice.params[6], "illegal_content");
+    assert.equal(hateNotice.params[9], "elevated");
+
+    assert.equal(minorNotice.params[7], "minor_safety");
+    assert.equal(minorNotice.params[9], "emergency");
+  } finally {
+    await app.close();
+  }
+});
+
+test("POST /chat/conversations/:id/report rejects an unknown reason instead of filing it as 'other'", async () => {
+  const db = createMockDb(chatMatcher({ inserted: false }));
+  const app = await buildChatApp(db);
+  try {
+    const res = await app.inject({
+      method: "POST",
+      url: `/chat/conversations/${CONV}/report`,
+      headers: auth,
+      payload: { reason: "not_a_real_reason", idempotencyKey: "client-key-unknown" },
+    });
+    assert.equal(res.statusCode, 400);
+    assert.equal(noticeInserts(db).length, 0, "no notice is filed for a reason nobody chose");
   } finally {
     await app.close();
   }

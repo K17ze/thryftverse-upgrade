@@ -6,14 +6,17 @@
  *   - EffectSectionHeader: section label + enable/disable toggle (stroke,
  *     shadow, background sections)
  *   - EffectColorRow: color well toggle + expandable CreatorColorPicker
+ *   - EmphasisRow: bold / italic / underline glyph toggles
  */
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { CreatorSlider } from '../../controls/CreatorSlider';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../../controls/CreatorGlyph';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { HitSlop } from '../../../theme/designTokens';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { Control, HitSlop, IconGrammar } from '../../../theme/designTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
 import {
   CreatorColorPicker,
@@ -27,6 +30,8 @@ import { useEditorStyles } from './textEditorStyles';
 
 export interface MiniSliderProps {
   label: string;
+  /** Screen-reader name for the slider itself; defaults to "<label> slider". */
+  accessibilityLabel?: string;
   value: number;
   min: number;
   max: number;
@@ -38,6 +43,7 @@ export interface MiniSliderProps {
 
 export function MiniSlider({
   label,
+  accessibilityLabel,
   value,
   min,
   max,
@@ -64,7 +70,7 @@ export function MiniSlider({
         max={max}
         step={step}
         onValueChange={onChange}
-        accessibilityLabel={`${label} slider`}
+        accessibilityLabel={accessibilityLabel ?? `${label} slider`}
         accessibilityHint="Adjusts the value"
       />
     </View>
@@ -110,6 +116,71 @@ export function EffectSectionHeader({
           accessible={false}
         />
       </Pressable>
+    </View>
+  );
+}
+
+// ── EmphasisRow (bold / italic / underline toggles) ───────────────────
+
+export interface EmphasisRowProps {
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  /** False when the active face bundles no heavier weight — the toggle is
+      disabled so a flag that renders nothing is never authored. */
+  boldAvailable: boolean;
+  italicAvailable: boolean;
+  onToggleBold: () => void;
+  onToggleItalic: () => void;
+  onToggleUnderline: () => void;
+  colors: ThemeColors;
+}
+
+export function EmphasisRow({
+  bold,
+  italic,
+  underline,
+  boldAvailable,
+  italicAvailable,
+  onToggleBold,
+  onToggleItalic,
+  onToggleUnderline,
+  colors }: EmphasisRowProps) {
+  const haptic = useHaptic();
+  const { t } = useAppTranslation('creator');
+  const styles = useEditorStyles(colors);
+  const items: Array<{ key: string; glyph: CreatorGlyphName; label: string;
+    selected: boolean; enabled: boolean; onToggle: () => void }> = [
+    { key: 'bold', glyph: 'bold', label: String(t('text.bold')), selected: bold, enabled: boldAvailable, onToggle: onToggleBold },
+    { key: 'italic', glyph: 'italic', label: String(t('text.italic')), selected: italic, enabled: italicAvailable, onToggle: onToggleItalic },
+    { key: 'underline', glyph: 'underline', label: String(t('text.underline')), selected: underline, enabled: true, onToggle: onToggleUnderline },
+  ];
+
+  return (
+    <View style={styles.tabBar}>
+      {items.map((item) => (
+        <Pressable
+          key={item.key}
+          onPress={() => { haptic.selection(); item.onToggle(); }}
+          disabled={!item.enabled}
+          style={styles.tabItem}
+          accessibilityLabel={item.label}
+          accessibilityHint={item.enabled
+            ? t('text.emphasisHint', { name: item.label.toLowerCase() })
+            : t('text.emphasisUnavailable', { name: item.label })}
+          accessibilityRole="button"
+          accessibilityState={{ selected: item.enabled && item.selected, disabled: !item.enabled }}
+          hitSlop={HitSlop.around(Control.row)}
+        >
+          <CreatorGlyph
+            name={item.glyph}
+            size={IconGrammar.metadata}
+            color={!item.enabled ? colors.textMuted : item.selected ? colors.brand : colors.textSecondary}
+            selected={item.enabled && item.selected}
+            strokeWidth={IONICONS_MATCH_STROKE}
+          />
+        </Pressable>
+      ))}
     </View>
   );
 }

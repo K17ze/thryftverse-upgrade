@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import Svg, { Path, Defs, LinearGradient, Stop, Circle } from 'react-native-svg';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
@@ -241,7 +241,7 @@ export function CoOwnPriceChart({
     return (
       <View style={styles.inlineState}>
         <View style={styles.inlineStateTextCluster}>
-          <Ionicons name="cloud-offline-outline" size={18} color={colors.textMuted} style={styles.inlineStateIcon} />
+          <AppIcon name="cloud-offline-outline" size="compact" color="textMuted" style={styles.inlineStateIcon} decorative />
           <View style={styles.inlineStateCopy}>
             <Text style={[styles.inlineStateTitle, { color: colors.textSecondary }]} numberOfLines={1}>
               Price history unavailable
@@ -270,7 +270,7 @@ export function CoOwnPriceChart({
     return (
       <View style={styles.inlineState}>
         <View style={styles.inlineStateTextCluster}>
-          <Ionicons name="bar-chart-outline" size={18} color={colors.textMuted} style={styles.inlineStateIcon} />
+          <AppIcon name="bar-chart-outline" size="compact" color="textMuted" style={styles.inlineStateIcon} decorative />
           <View style={styles.inlineStateCopy}>
             <Text style={[styles.inlineStateTitle, { color: colors.textSecondary }]} numberOfLines={1}>
               No settled trade history yet
@@ -300,12 +300,12 @@ export function CoOwnPriceChart({
           transaction surface above (spec 02 §C: one dominant price). */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Ionicons name="analytics-outline" size={16} color={colors.textMuted} />
+          <AppIcon name="analytics-outline" size="sm" color="textMuted" decorative />
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Price</Text>
           {/* Phase 2: last-age badge */}
           {lastAgeLabel && (
             <View style={[styles.lastAgeBadge, { backgroundColor: (isStaleLast ? colors.warning : colors.textMuted) + '22' /* TODO: replace with subtle token once dynamic color is resolved */ }]}>
-              <Ionicons name="time-outline" size={10} color={isStaleLast ? colors.warningText : colors.textMuted} />
+              <AppIcon concept="pending" size="micro" color={isStaleLast ? 'warningText' : 'textMuted'} decorative />
               <Text style={[styles.lastAgeText, { color: isStaleLast ? colors.warningText : colors.textMuted }]}>
                 {lastAgeLabel}
               </Text>
@@ -314,10 +314,11 @@ export function CoOwnPriceChart({
         </View>
         {hasMovement && (
           <View style={[styles.changeBadge, { backgroundColor: `${changeColor}15` /* TODO: replace with subtle token once changeColor is resolved */ }]}>
-            <Ionicons
+            <AppIcon
               name={isPositive ? 'trending-up' : 'trending-down'}
-              size={11}
+              size="micro"
               color={changeColor}
+              decorative
             />
             <Text style={[styles.changeText, { color: changeColor }]}>
               {/* The badge states direction three ways already - the trending icon, its colour, and the
@@ -389,7 +390,7 @@ export function CoOwnPriceChart({
                 accessibilityLabel={showVolume ? 'Hide volume bars' : 'Show volume bars'}
                 accessibilityState={{ selected: showVolume }}
               >
-                <Ionicons name="stats-chart-outline" size={13} color={showVolume ? colors.brand : colors.textMuted} />
+                <AppIcon name="stats-chart-outline" size={13} color={showVolume ? 'brand' : 'textMuted'} decorative />
               </AnimatedPressable>
             )}
             {/* Phase 2: line/candle toggle */}
@@ -407,10 +408,12 @@ export function CoOwnPriceChart({
                 accessibilityLabel={chartMode === 'candle' ? 'Switch to line chart' : 'Switch to candle chart'}
                 accessibilityState={{ selected: chartMode === 'candle' }}
               >
-                <Ionicons
-                  name={chartMode === 'candle' ? 'analytics-outline' : 'analytics'}
+                <AppIcon
+                  concept="analytics"
+                  variant={chartMode === 'candle' ? 'outline' : 'filled'}
                   size={13}
-                  color={chartMode === 'candle' ? colors.brand : colors.textMuted}
+                  color={chartMode === 'candle' ? 'brand' : 'textMuted'}
+                  decorative
                 />
               </AnimatedPressable>
             )}
@@ -428,7 +431,7 @@ export function CoOwnPriceChart({
         </View>
       ) : !hasHistory ? (
         <View style={styles.chartEmpty}>
-          <Ionicons name="bar-chart-outline" size={24} color={colors.textMuted} />
+          <AppIcon name="bar-chart-outline" size="lg" color="textMuted" decorative />
           <Text style={[styles.chartEmptyText, { color: colors.textMuted }]}>
             {tradeCount === 0 ? 'No executions in this period' : 'One execution in this period'}
           </Text>

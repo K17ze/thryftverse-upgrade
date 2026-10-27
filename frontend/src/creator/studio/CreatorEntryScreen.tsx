@@ -5,14 +5,14 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
+  useWindowDimensions,
   Image as RNImage } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Typography, Radius, Space, EditorMaterial, Stroke, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import CreatorCamera from '../capture/CreatorCamera';
@@ -22,6 +22,7 @@ import { MediaBrowserSheet, type SelectedAsset } from '../tools/MediaBrowser';
 import { CreatorDraftService, type DraftMeta } from '../core/projectStore/drafts';
 import { useHaptic } from '../../hooks/useHaptic';
 import { CreatorModeSwitch, type CreatorCaptureMode } from '../capture/CreatorModeSwitch';
+import { bandFor } from '../shared/creatorBands';
 
 // ── Relative time formatter for draft "Last edited" timestamps ────────
 // Compact, human wording. Falls back to a localized date for old entries.
@@ -117,6 +118,7 @@ export function CreatorEntryScreen({
   onVisualSearchCapture,
   onViewportChange }: CreatorEntryScreenProps) {
   const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
   const isPoster = documentType === 'poster';
   const haptic = useHaptic();
   const { colors } = useAppTheme();
@@ -272,6 +274,10 @@ export function CreatorEntryScreen({
   }, [onOpenDraft, haptic]);
 
   const hasDrafts = onOpenDraft && drafts.length > 0;
+  const modeBand = bandFor('modeSwitch', {
+    insetsBottom: insets.bottom,
+    screenSafeArea: { height: screenHeight, top: insets.top },
+  });
 
   return (
     <View style={styles.container}>
@@ -292,7 +298,7 @@ export function CreatorEntryScreen({
         renderBottomOverlay={() => (
           <View
             pointerEvents="box-none"
-            style={[styles.modeSwitcherContainer, { bottom: insets.bottom + 100 }]}
+            style={[styles.modeSwitcherContainer, { bottom: modeBand.offset }]}
           >
             <CreatorModeSwitch mode={mode} onModeChange={handleModeChange} />
           </View>
@@ -324,7 +330,7 @@ export function CreatorEntryScreen({
           accessibilityHint="Shows your saved creator drafts"
           accessibilityRole="button"
         >
-          <Ionicons name="documents-outline" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+          <AppIcon name="documents-outline" size="standard" color="scrimTextPrimary" decorative />
           {drafts.length > 1 ? (
             <View style={[styles.draftsCountBadge, { backgroundColor: colors.brand }]}>
               <Text style={[styles.draftsCountText, { color: colors.textInverse }]}>{drafts.length}</Text>
@@ -366,7 +372,7 @@ export function CreatorEntryScreen({
             accessibilityHint="Closes the drafts view"
             accessibilityRole="button"
           >
-            <Ionicons name="close" size={IconGrammar.hero} color={colors.textPrimary} />
+            <AppIcon concept="close" size="xl" color="textPrimary" decorative />
           </Pressable>
         </View>
         <ScrollView
@@ -394,10 +400,11 @@ export function CreatorEntryScreen({
                     />
                   ) : (
                     <View style={[styles.draftThumb, styles.draftThumbPlaceholder, { backgroundColor: colors.mediaOverlayScrim }]}>
-                      <Ionicons
+                      <AppIcon
                         name={draft.type === 'poster' ? 'film-outline' : 'square-outline'}
-                        size={IconGrammar.hero}
-                        color={colors.scrimTextSecondary}
+                        size="xl"
+                        color="scrimTextSecondary"
+                        decorative
                       />
                     </View>
                   )}

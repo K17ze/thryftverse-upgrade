@@ -1,22 +1,38 @@
-import React, { useCallback, useEffect } from 'react';
-import { StyleSheet, Pressable, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Pressable, View, type LayoutChangeEvent } from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring } from 'react-native-reanimated';
-import { Control, Typography } from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
-import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { setStoredCreateMode } from '../../preferences/createModePreferences';
 
 // ── CreatorModeSwitch ──────────────────────────────────────────────────
-// A minimal Look / Poster / Search switch that sits at the bottom of the
-// camera preview. This is NOT a bulky rounded segmented control — it is a
-// simple text-based switch with a subtle active indicator (a small dot
-// beneath the active label) that springs between modes.
+// A minimal Look / Poster / Board / Search switch that sits at the bottom of
+// the camera preview. It is not a segmented control — no plate, no filled
+// track — because it is drawn over live camera content, where a plate would
+// read as a second surface on top of the viewfinder. Selection is carried by
+// type weight and by an indicator measured from the label that is selected.
+//
+// The indicator measures. Every label reports its own box through onLayout, and
+// the rule under the active label is placed at that box's x with a width of
+// that box minus the padding the target declares around its text. Nothing here
+// knows how wide "Poster" is: the row reports it. This is the same pattern the
+// department already uses for its in-sheet selection rules
+// (creator/look/BackgroundSheet.tsx: typeTabLayouts + Motion.spring.indicator)
+// and the one the reference apps use for tab selection — an indicator sized
+// from the measured item, not from a slot assumed to be wide enough.
+//
+// Previously this component laid labels out in fixed 72pt slots and computed the
+// indicator's x from the slot count. That made the indicator independent of the
+// labels it was supposed to point at: a label whose text did not fill its slot
+// left the marker sitting beside the word rather than under it, and the row was
+// 288pt wide regardless of the words it carried.
 //
 // Per the human-flow reconstruction spec: "Creation is a continuous state,
 // not a wizard." The mode switch lets the user reframe their intent without
@@ -41,34 +57,61 @@ const MODES: { key: CreatorCaptureMode; label: string }[] = [
   { key: 'visual-search', label: 'Search' },
 ];
 
-// Fixed-width label slots so the active-indicator dot position is
-// deterministic without per-label layout measurement.
-const SLOT_WIDTH = 72;
-const DOT_SIZE = 5;
+/**
+ * The padding every label target declares around its text. Subtracting it from
+ * a measured target box leaves the label's own width — which is what the
+ * selection rule should span. It is one declared value, not two guesses.
+ */
+const LABEL_PADDING_HORIZONTAL = Space.sm;
+
+type LabelLayout = { x: number; width: number };
 
 export function CreatorModeSwitch({ mode, onModeChange }: CreatorModeSwitchProps) {
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
-  const { spring } = useMotionConfig();
   const { colors } = useAppTheme();
 
-  // Active-indicator x-offset (animated dot). Each slot is SLOT_WIDTH wide;
-  // the dot centres under the active slot.
-  const initialModeIndex = Math.max(0, MODES.findIndex((item) => item.key === mode));
-  const dotX = useSharedValue(initialModeIndex * SLOT_WIDTH + SLOT_WIDTH / 2 - DOT_SIZE / 2);
+  // Measured geometry: each label reports the box it actually occupies inside
+  // the row. The row's own width bounds the indicator track.
+  const labelLayouts = useRef<Map<CreatorCaptureMode, LabelLayout>>(new Map());
+  const [rowWidth, setRowWidth] = useState(0);
 
-  const updateDot = useCallback((activeMode: CreatorCaptureMode) => {
-    const idx = MODES.findIndex((m) => m.key === activeMode);
-    if (idx >= 0) {
-      const target = idx * SLOT_WIDTH + SLOT_WIDTH / 2 - DOT_SIZE / 2;
-      dotX.value = reducedMotion ? target : withSpring(target, spring.tap);
+  const indicatorX = useSharedValue(0);
+  const indicatorWidth = useSharedValue(0);
+
+  const moveIndicator = useCallback((activeMode: CreatorCaptureMode, animate: boolean) => {
+    const layout = labelLayouts.current.get(activeMode);
+    if (!layout || layout.width <= 2 * LABEL_PADDING_HORIZONTAL) return;
+    const targetX = layout.x + LABEL_PADDING_HORIZONTAL;
+    const targetWidth = layout.width - 2 * LABEL_PADDING_HORIZONTAL;
+    if (!animate || reducedMotion) {
+      indicatorX.value = targetX;
+      indicatorWidth.value = targetWidth;
+      return;
     }
-  }, [dotX, reducedMotion, spring.tap]);
+    indicatorX.value = withSpring(targetX, Motion.spring.indicator);
+    indicatorWidth.value = withSpring(targetWidth, Motion.spring.indicator);
+  }, [indicatorX, indicatorWidth, reducedMotion]);
 
-  // Position the dot whenever the mode changes.
+  // Position the indicator whenever the mode changes.
   useEffect(() => {
-    updateDot(mode);
-  }, [mode, updateDot]);
+    moveIndicator(mode, true);
+  }, [mode, moveIndicator, rowWidth]);
+
+  const handleLabelLayout = useCallback((key: CreatorCaptureMode) => (e: LayoutChangeEvent) => {
+    labelLayouts.current.set(key, {
+      x: e.nativeEvent.layout.x,
+      width: e.nativeEvent.layout.width,
+    });
+    // A label that reports its box after the mode is already active owns the
+    // first placement of the rule; it must not animate in from the row's edge.
+    if (key === mode) moveIndicator(key, false);
+  }, [mode, moveIndicator]);
+
+  const handleRowLayout = useCallback((e: LayoutChangeEvent) => {
+    setRowWidth(e.nativeEvent.layout.width);
+    moveIndicator(mode, false);
+  }, [mode, moveIndicator]);
 
   const handlePress = (next: CreatorCaptureMode) => {
     if (next === mode) return;
@@ -83,12 +126,16 @@ export function CreatorModeSwitch({ mode, onModeChange }: CreatorModeSwitchProps
     onModeChange(next);
   };
 
-  const dotStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: dotX.value }] }));
+  const indicatorStyle = useAnimatedStyle(() => ({
+    width: indicatorWidth.value,
+    transform: [{ translateX: indicatorX.value }],
+  }));
+
+  const placed = rowWidth > 0 && labelLayouts.current.has(mode);
 
   return (
     <View style={styles.container} pointerEvents="box-none">
-      <View style={styles.row}>
+      <View style={styles.row} onLayout={handleRowLayout}>
         {MODES.map((m) => {
           const active = m.key === mode;
           return (
@@ -96,6 +143,7 @@ export function CreatorModeSwitch({ mode, onModeChange }: CreatorModeSwitchProps
               key={m.key}
               style={styles.labelBtn}
               onPress={() => handlePress(m.key)}
+              onLayout={handleLabelLayout(m.key)}
               accessibilityLabel={`${m.label} mode`}
               accessibilityHint={`Switches the camera to ${m.label.toLowerCase()} mode`}
               accessibilityRole="button"
@@ -114,11 +162,19 @@ export function CreatorModeSwitch({ mode, onModeChange }: CreatorModeSwitchProps
             </Pressable>
           );
         })}
-      </View>
-      {/* Active indicator — a small dot that springs beneath the active label.
-          The track matches the row width so translateX maps 1:1 to slots. */}
-      <View style={styles.indicatorTrack} pointerEvents="none">
-        <Reanimated.View style={[styles.dot, { backgroundColor: colors.scrimTextPrimary }, dotStyle]} />
+        {/* Selection rule — placed at the measured box of the active label,
+            inset by the padding that label declares around its own text. */}
+        {placed ? (
+          <View style={[styles.indicatorTrack, { width: rowWidth }]} pointerEvents="none">
+            <Reanimated.View
+              style={[
+                styles.indicator,
+                { backgroundColor: colors.scrimTextPrimary },
+                indicatorStyle,
+              ]}
+            />
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -130,34 +186,32 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center' },
-  // Fixed-width slot; 44pt minHeight satisfies the touch-target minimum
-  // while the visible text remains compact.
+    // The labels decide the row's width; the row does not impose one on them.
+    gap: Space.md },
+  // A label target is the touch minimum tall, with declared padding around the
+  // text so the target is wider than the word it carries. The visible thing
+  // stays the text; the box is what gets pressed.
   labelBtn: {
-    width: SLOT_WIDTH,
     minHeight: Control.row,
+    paddingHorizontal: LABEL_PADDING_HORIZONTAL,
     alignItems: 'center',
     justifyContent: 'center' },
   label: {
     fontSize: TypographyV2.body.size,
     // color + fontFamily applied inline via scrim text tokens (active/inactive)
   },
-  labelActive: {
-    // Applied inline via colors.scrimTextPrimary + Typography.family.semibold
-  },
-  // The dot track is exactly the row width (3 × SLOT_WIDTH).
   indicatorTrack: {
-    position: 'relative',
-    height: DOT_SIZE + 4,
-    width: SLOT_WIDTH * MODES.length,
-    alignItems: 'flex-start' },
-  dot: {
     position: 'absolute',
-    top: 0,
+    bottom: Space.xs,
     left: 0,
-    width: DOT_SIZE,
-    height: DOT_SIZE,
-    borderRadius: DOT_SIZE / 2,
+    height: Stroke.emphasis + Space.xxs,
+    justifyContent: 'flex-end' },
+  indicator: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    height: Stroke.emphasis,
+    borderRadius: Radius.full,
     // backgroundColor applied inline via colors.scrimTextPrimary (theme token)
   } });
 

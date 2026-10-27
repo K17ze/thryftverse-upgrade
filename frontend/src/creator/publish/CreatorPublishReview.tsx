@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, TextInput, Switch, useWindowDimensions, Keyboard } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, Space, IconGrammar } from '../../theme/designTokens';
+import { Control, Space } from '../../theme/designTokens';
 import { useCreator } from '../studio/CreatorContext';
 import { CreatorCanvas } from '../studio/CreatorCanvas';
 import { AppDatePicker } from '../../components/primitives/AppDatePicker';
@@ -115,7 +115,7 @@ export function PublishReview({
             {coverPage && <CreatorCanvas document={document} page={coverPage} canvasWidth={previewWidth} canvasHeight={previewHeight} mode="preview" />}
             {onOpenPreview && (
               <View style={styles.previewExpand}>
-                <Ionicons name="expand-outline" size={20} color={colors.scrimTextPrimary} aria-hidden />
+                <AppIcon name="expand-outline" size="md" color="scrimTextPrimary" decorative />
               </View>
             )}
           </Pressable>
@@ -135,7 +135,7 @@ export function PublishReview({
                   
                     hitSlop={Control.glyphHitSlop}>
                     <CreatorCanvas document={document} page={page} canvasWidth={thumbWidth} canvasHeight={thumbHeight} mode="preview" />
-                    {coverPageIndex === index && <View style={styles.coverBadge}><Ionicons name="checkmark" size={IconGrammar.badge} color={colors.textInverse} aria-hidden /></View>}
+                    {coverPageIndex === index && <View style={styles.coverBadge}><AppIcon concept="check" size="micro" color="textInverse" decorative /></View>}
                   </Pressable>
                 ))}
               </ScrollView>
@@ -182,7 +182,7 @@ export function PublishReview({
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected }}
               >
-                <Ionicons name={option === 'public' ? 'globe-outline' : 'lock-closed-outline'} size={20} color={selected ? colors.textInverse : colors.textSecondary} aria-hidden />
+                <AppIcon name={option === 'public' ? 'globe-outline' : 'lock-closed-outline'} size="md" color={selected ? 'textInverse' : 'textSecondary'} decorative />
                 <Text style={[styles.audienceSegmentText, selected && styles.audienceSegmentTextActive]}>{option === 'public' ? t('publish.review.audiencePublic') : t('publish.review.audiencePrivate')}</Text>
               </Pressable>
             );
@@ -230,7 +230,7 @@ export function PublishReview({
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected }}
               >
-                <Ionicons name={option === 'now' ? 'send-outline' : 'time-outline'} size={20} color={selected ? colors.textInverse : colors.textSecondary} aria-hidden />
+                <AppIcon name={option === 'now' ? 'send-outline' : 'time-outline'} size="md" color={selected ? 'textInverse' : 'textSecondary'} decorative />
                 <Text style={[styles.audienceSegmentText, selected && styles.audienceSegmentTextActive]}>{option === 'now' ? t('publish.review.now') : t('publish.review.later')}</Text>
               </Pressable>
             );

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -62,7 +63,7 @@ export function DispatchCountdown({ shipByDate, shipped }: Props) {
     return (
       <View style={styles.container}>
         <View style={styles.row}>
-          <Ionicons name="time-outline" size={14} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon concept="pending" size="xs" color="textMuted" decorative />
           <Text style={[styles.label, { color: colors.textMuted }]} numberOfLines={1}>
             Dispatch deadline unavailable
           </Text>
@@ -99,7 +100,7 @@ export function DispatchCountdown({ shipByDate, shipped }: Props) {
   return (
     <View style={[styles.container, { backgroundColor: bgColor }]}>
       <View style={styles.row}>
-        <Ionicons name={icon} size={14} color={color} />
+        <AppIcon name={icon} size="xs" color={color} decorative />
         <Text style={[styles.label, { color }]} numberOfLines={1}>
           {label}
         </Text>

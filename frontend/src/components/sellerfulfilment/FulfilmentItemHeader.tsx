@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createSellerFulfilmentStyles } from './sellerFulfilmentScreenStyles';
@@ -41,7 +41,7 @@ export function FulfilmentItemHeader({
         <CachedImage uri={imageUrl} style={styles.itemImage} contentFit="cover" />
       ) : (
         <View style={[styles.itemImage, styles.itemImagePlaceholder]}>
-          <Ionicons name="image-outline" size={24} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon concept="image" size="lg" color="textMuted" decorative />
         </View>
       )}
       <View style={styles.itemInfo}>

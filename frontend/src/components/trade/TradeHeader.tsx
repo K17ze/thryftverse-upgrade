@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Space } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Headline } from '../ui/Text';
@@ -49,10 +50,11 @@ export function TradeHeader({
             accessibilityLabel={showClose ? 'Close' : 'Go back'}
             accessibilityHint={showClose ? 'Closes this screen' : 'Returns to the previous screen'}
           >
-            <Ionicons
+            <AppIcon
               name={showClose ? 'close' : backIcon}
-              size={22}
-              color={colors.textPrimary}
+              size="standard"
+              color="textPrimary"
+              decorative
             />
           </AnimatedPressable>
         )}

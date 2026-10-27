@@ -1,5 +1,5 @@
 /**
- * ReturnCaseLedgerRow â€” one return case as a row the reader can act on.
+ * ReturnCaseLedgerRow — one return case as a row the reader can act on.
  *
  * A return case read on its own is a state machine with a reason string. In a
  * list it has to answer four questions in one glance: which purchase this is,
@@ -9,7 +9,7 @@
  * the same helper the order page and the Seller Hub use.
  *
  * The helpers are not re-implemented here. `getReturnCaseStatusLabel` is the
- * status text the order page renders (including "Refund approved â€” processing"
+ * status text the order page renders (including "Refund approved — processing"
  * for an accepted refund that has not moved yet); `returnCaseActionLine` is the
  * line OrderLedgerRow puts on an order whose case is waiting on the viewer;
  * `getStepInState` / `resolveSellerAbsenceNotice` are the escalation window and
@@ -22,7 +22,7 @@
  * the buyer asked for the paid total, so the total is shown instead of nothing.
  * Once a remedy exists, its amount is shown; once a refund is confirmed, the
  * confirmed amount is shown. A replacement or a repair carries no figure, and
- * the row shows no figure â€” an empty money column is not a zero.
+ * the row shows no figure — an empty money column is not a zero.
  *
  * Row grammar is the Seller Hub's returns queue exactly: flat rows on the
  * canvas, hairline separators, the item image as the only containment, tabular
@@ -32,8 +32,8 @@
  * Pressing a row opens the case. That is not the same thing as doing what the
  * case is waiting for. Where a case still has a move the reader is allowed to
  * make, the row carries that move as a control of its own, gated by
- * `buyerReturnAction` â€” the client mirror of the server's transition table that
- * the case's own action surface renders its controls from â€” so a row never shows
+ * `buyerReturnAction` — the client mirror of the server's transition table that
+ * the case's own action surface renders its controls from — so a row never shows
  * a control with nothing behind it, and a case the reader cannot move describes
  * itself and offers nothing to press. Where the row already states the step the
  * reader owes, that statement *is* the control: the same words, now pressable,
@@ -124,7 +124,7 @@ export function ReturnCaseLedgerRow({
   const contextParts = viewerRole === 'buyer'
     ? [date, counterparty ? `@${counterparty}` : null].filter(Boolean)
     : [counterparty ? `From @${counterparty}` : null, date].filter(Boolean);
-  const contextLine = contextParts.join(' Â· ');
+  const contextLine = contextParts.join(' · ');
 
   // The reader's own next step, in the same words the order row uses. A case
   // waiting on the other side renders nothing here: it is not their work. A case
@@ -143,8 +143,8 @@ export function ReturnCaseLedgerRow({
   // is called. This is the gate the case's own action surface renders its
   // controls from (utils/returnCase.ts): a row may only offer a control the
   // surface behind it can honour, and a case whose next move belongs to somebody
-  // else â€” the seller opening a parcel, Thryft deciding an appeal, money already
-  // on its way â€” offers none.
+  // else — the seller opening a parcel, Thryft deciding an appeal, money already
+  // on its way — offers none.
   // A restatement of the parcel is added to that gate for one reason: this row
   // states the tracking, so it is where a buyer finds out it is wrong, and the
   // surface it opens renders the control that fixes it against the same endpoint
@@ -155,8 +155,8 @@ export function ReturnCaseLedgerRow({
     ? buyerReturnAction(item.status) ?? returnCaseShipmentCorrection(item)
     : null;
 
-  // Where the row already states the step the reader owes â€” the line the order
-  // row prints for the same case â€” that statement becomes the control, so the
+  // Where the row already states the step the reader owes — the line the order
+  // row prints for the same case — that statement becomes the control, so the
   // promise and the press are one thing and the words are not shown twice.
   // Where the row states no step and a move is still legal, because the case is
   // waiting on the other side while the reader can still add evidence, post the
@@ -172,7 +172,7 @@ export function ReturnCaseLedgerRow({
     : null;
 
   // The escalation window, read from the server's timestamp exactly as the
-  // order page reads it â€” the two surfaces cannot disagree about a deadline.
+  // order page reads it — the two surfaces cannot disagree about a deadline.
   const stepIn = getStepInState(item);
 
   // A buyer looking at a stalled return needs to know the seller is away, and
@@ -200,7 +200,7 @@ export function ReturnCaseLedgerRow({
   // case belongs to there is no figure to state, and the money column stays empty.
   const claim = resolveReturnCaseClaim(item, context.orderTotalGbp);
   const claimText = claim === null ? null : formatFromFiat(claim.amountGbp, 'GBP');
-  // A screen reader needs the word, not just the number: Â£8.00 is a very
+  // A screen reader needs the word, not just the number: £8.00 is a very
   // different fact as an offer, an agreement, a claim, or money that has landed.
   const claimSpoken = claim === null || claimText === null
     ? null
@@ -217,7 +217,7 @@ export function ReturnCaseLedgerRow({
     claimSpoken,
     parcel?.spoken ?? null,
     // Where the row carries the step as a control, the control says it. The row
-    // does not also say it â€” the same sentence read out twice is not more
+    // does not also say it — the same sentence read out twice is not more
     // information, it is the same information announced by two elements.
     actionControl ? null : actionLine?.text ?? null,
     settledLine,

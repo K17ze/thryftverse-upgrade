@@ -1,21 +1,20 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { Space, Radius, IconGrammar } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+import { timeChipText } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
 
 // ── Time layer content ─────────────────────────────────────────────
 export function TimeLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'time' }> }) {
   const { payload } = layer;
   const { colors } = useAppTheme();
-  const date = new Date(payload.displayTime);
-  const timeStr = payload.format === 'time'
-    ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-    : payload.format === 'date'
-    ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    : date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  // The same resolver the export gates on: a stored `label` wins, a legacy
+  // payload formats `displayTime` on this engine, and an unparseable one draws
+  // the chip's chrome with no clock — never the words "Invalid Date".
+  const timeStr = timeChipText(payload) ?? '';
   return (
     <View style={{
       flexDirection: 'row',
@@ -25,8 +24,8 @@ export function TimeLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
       paddingVertical: Space.sm,
       borderRadius: Radius.md,
       backgroundColor: payload.backgroundColor ?? colors.mediaOverlayScrim,
-      minWidth: 80 }} accessibilityLabel={`Time, ${timeStr}`} accessibilityRole="text" accessibilityHint="Shows the chosen date or time">
-      <Ionicons name="time-outline" size={IconGrammar.metadata} color={payload.textColor} aria-hidden={true} />
+      minWidth: 80 }} accessibilityLabel={timeStr ? `Time, ${timeStr}` : 'Time'} accessibilityRole="text" accessibilityHint="Shows the chosen date or time">
+      <AppIcon name="time-outline" size={IconGrammar.metadata} color={payload.textColor} decorative />
       <Text style={{ fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.caption.size, color: payload.textColor }} numberOfLines={1}>
         {timeStr}
       </Text>

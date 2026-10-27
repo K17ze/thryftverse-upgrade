@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSharedValue, runOnJS } from 'react-native-reanimated';
 import { Space, FontFamily, Radius, HitSlop } from '../../../theme/designTokens';
@@ -17,7 +18,6 @@ import {
 } from './TimelineGestureRegistry';
 import { getToolLabel, getSliderLabel } from '../../core/a11y/CanvasAccessibilityLabels';
 
-import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { ScrimChrome } from '../../shared/scrimChrome';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -184,7 +184,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
               accessibilityHint={t('composer.speedCurveHint')}
               accessibilityState={{ disabled: !!isLocked }}
             >
-              <Ionicons name="analytics-outline" size={18} color={colors.brand} />
+              <CreatorGlyph name="speed-curve" size={IconSize.compact} color={colors.brand} strokeWidth={IONICONS_MATCH_STROKE} />
             </PressScale>
           )}
         </View>

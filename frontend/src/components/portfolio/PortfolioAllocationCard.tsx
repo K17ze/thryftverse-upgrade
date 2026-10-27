@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { formatRatePercent } from '../../utils/currency';
 import { CoOwnPortfolioAllocation } from '../coown';
@@ -54,10 +54,11 @@ export function PortfolioAllocationCard({
             {classBars.length > 0 ? ` · ${classBars.length} ${classBars.length === 1 ? 'class' : 'classes'}` : ''}
           </Text>
         </View>
-        <Ionicons
+        <AppIcon
           name={allocationExpanded ? 'chevron-up-outline' : 'chevron-down-outline'}
-          size={18}
-          color={colors.textSecondary}
+          size="compact"
+          color="textSecondary"
+          decorative
         />
       </AnimatedPressable>
       {allocationExpanded && (
@@ -68,12 +69,19 @@ export function PortfolioAllocationCard({
               with the bar breakdowns below for detail. */}
           {allocationBars.length > 0 && (
             <CoOwnPortfolioAllocation
-              positions={positions.map((p) => ({
-                assetId: p.assetId,
-                title: p.title,
-                marketValueGbp: p.currentValueGbp,
-                category: p.category,
-              }))}
+              // The donut draws shares of the marked total, so it takes the
+              // same positions the total covers — unpriced slices (null
+              // value) are excluded, never drawn as a fake £0 wedge.
+              positions={positions.flatMap((p) =>
+                p.currentValueGbp == null
+                  ? []
+                  : [{
+                      assetId: p.assetId,
+                      title: p.title,
+                      marketValueGbp: p.currentValueGbp,
+                      category: p.category,
+                    }],
+              )}
               totalValueGbp={totalValueGbp}
               groupBy="asset"
             />

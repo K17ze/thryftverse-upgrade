@@ -1,5 +1,6 @@
 import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 
 type AgentIconName = keyof typeof Ionicons.glyphMap;
 
@@ -43,10 +44,11 @@ export function AgentIcon({
   color: string;
 }) {
   return (
-    <Ionicons
+    <AppIcon
       name={resolveAgentIcon(category, name)}
       size={size}
       color={color}
+      decorative
     />
   );
 }

@@ -145,7 +145,7 @@ describe('COOWN-FLAGSHIP: Co-Own department flagship upgrade', () => {
       // sticky list row — no stickyHeaderIndices anywhere.
       expect(src).toContain('CoOwnSegmentTabs');
       expect(src).not.toContain('stickyHeaderIndices');
-      expect(src).toContain('Market search and sorting');
+      expect(src).toContain('CoOwnMarketControls');
       expect(src).not.toContain('CoOwnFeaturedAsset');
     });
   });

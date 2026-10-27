@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Typography, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -90,10 +90,10 @@ export function CommercePartyStrip({
                 {party.displayName ?? party.username}
               </Text>
               {showSellerVerified && (
-                <Ionicons name="checkmark-circle" size={14} color={colors.successText} />
+                <AppIcon name="shieldCheck" variant="filled" size="xs" color="successText" decorative />
               )}
               {showIssuerVerified && (
-                <Ionicons name="checkmark-circle-outline" size={14} color={colors.successText} />
+                <AppIcon name="shieldCheck" size="xs" color="successText" decorative />
               )}
             </View>
             {party.location ? (
@@ -138,7 +138,7 @@ export function CommercePartyStrip({
               accessibilityLabel={`${messageLabel} ${party.username}`}
               accessibilityRole="button"
             >
-              <Ionicons name="chatbubble-outline" size={16} color={colors.textPrimary} />
+              <AppIcon concept="chat" size="sm" color="textPrimary" decorative />
               <Text style={styles.messageText}>{messageLabel}</Text>
             </AnimatedPressable>
           )}

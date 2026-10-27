@@ -23,6 +23,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -141,7 +142,7 @@ export function CoOwnCorporateActionRow({
     >
       {/* Leading type icon — 44pt hit-target area */}
       <View style={styles.iconArea}>
-        <Ionicons name={actionCfg.icon} size={18} color={colors.textSecondary} />
+        <AppIcon name={actionCfg.icon} size="compact" color="textSecondary" decorative />
       </View>
 
       {/* Content */}
@@ -168,7 +169,7 @@ export function CoOwnCorporateActionRow({
         )}
         <View style={styles.statusRow}>
           {hasDocuments && (
-            <Ionicons name="document-text-outline" size={14} color={colors.textMuted} />
+            <AppIcon name="document" size="xs" color="textMuted" decorative />
           )}
           <View style={[styles.statusChip, { backgroundColor: statusFill }]}>
             <Text style={[styles.statusText, { color: statusText }]} numberOfLines={1}>

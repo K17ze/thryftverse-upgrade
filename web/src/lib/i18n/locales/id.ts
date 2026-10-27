@@ -30,7 +30,8 @@ export const id: DeepPartial<Messages> = {
       "bid": "Tawar",
       "sell": "Jual",
       "ok": "OK",
-      "confirm": "Konfirmasi"
+      "confirm": "Konfirmasi",
+      "verify": "Verifikasi"
     },
     "states": {
       "loading": "Memuat...",
@@ -72,7 +73,13 @@ export const id: DeepPartial<Messages> = {
     },
     "on": "Aktif",
     "off": "Nonaktif",
-    "none": "Tidak ada"
+    "none": "Tidak ada",
+    "accessibility": {
+      "closePicker": "Tutup pemilih",
+      "closePickerHint": "Tutup lembar pemilih",
+      "goBack": "Kembali",
+      "backHint": "Kembali ke layar sebelumnya"
+    }
   },
   "chrome": {
     "tabs": {

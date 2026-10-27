@@ -9,9 +9,19 @@
  *  - counter-chain history reflects real API fields (counter_round,
  *    parent_offer_id, offered_by_user_id)
  *  - offer-to-likers fan-out rows are detected honestly
+ *  - the countdown is measured against the server's own stamp: the rendered
+ *    status stays separate from the status the server stated, a row whose
+ *    countdown outran that stamp is marked for re-reading rather than judged
+ *    locally, and a list with nothing live gets no ticker at all
+ *  - the checkout hold an accepted offer owns is read the way the order
+ *    surfaces read it — the server's answer first, the device clock only as a
+ *    fallback — and a row whose answer has run out is re-read instead of
+ *    re-judged
  *  - the offers i18n namespace carries every key the UI resolves
  *
- * Backend contract: backend/api/src/db/migrations/062_listing_offers.sql
+ * Backend contract: backend/api/src/db/migrations/062_listing_offers.sql and
+ * backend/api/src/db/migrations/067_backend_workflow_closure.sql (the checkout
+ * reservation an accepted offer owns).
  */
 
 import { describe, it, expect, beforeAll } from 'vitest';
@@ -29,6 +39,10 @@ import {
 } from '../components/offers/offerChains';
 import {
   effectiveOfferStatus,
+  resolveOfferCountdown,
+  resolveOfferHold,
+  offerAnswerIsStale,
+  nextOfferTickMs,
   resolveOfferActions,
   offerActionCopyKey,
   offerStatusCopyKey,
@@ -65,6 +79,11 @@ function makeOffer(overrides: Partial<ListingOffer> = {}): ListingOffer {
     parentOfferId: null,
     offeredByUserId: 'buyer_1',
     orderId: null,
+    // No hold by default. An offer that never placed an order owns none, so a
+    // hold test states the facts it means rather than inheriting a guess.
+    reservationStatus: null,
+    reservationExpiresAt: null,
+    reservationExpired: null,
     metadata: {},
     createdAt: ISO,
     updatedAt: ISO,
@@ -293,5 +312,243 @@ describe('offers i18n namespace', () => {
     const s = translate('offers:row.hoursMinutesLeft', { hours: 5, minutes: 20 });
     expect(s).toContain('5');
     expect(s).toContain('20');
+  });
+});
+
+// ── Countdown: the server's stamp, not the handset's ───────────────
+// The list response carries `serverNow`, the instant Postgres evaluated each
+// row's `expired_now` at (backend/api/src/routes/listingOffers.ts). These
+// cover what the surface is allowed to conclude from that instant, and what it
+// is required to ask again.
+describe('resolveOfferCountdown', () => {
+  it('keeps what the server said separate from what the row renders', () => {
+    const outrun = makeOffer({ expiresAt: '2026-10-14T11:00:00.000Z' });
+    const countdown = resolveOfferCountdown(outrun, NOW);
+    expect(countdown.serverStatus).toBe('pending');
+    expect(countdown.displayStatus).toBe('expired');
+    // The disagreement is the reason to re-read, and it is named.
+    expect(countdown.outranTheServer).toBe(true);
+    expect(countdown.isCounting).toBe(false);
+    expect(countdown.msRemaining).toBe(0);
+  });
+
+  it('counts a live offer down and concludes nothing beyond that', () => {
+    const live = makeOffer({ expiresAt: '2026-10-14T12:30:00.000Z' });
+    const countdown = resolveOfferCountdown(live, NOW);
+    expect(countdown.displayStatus).toBe('pending');
+    expect(countdown.isCounting).toBe(true);
+    expect(countdown.msRemaining).toBe(30 * 60_000);
+    expect(countdown.outranTheServer).toBe(false);
+  });
+
+  it('does not re-read a row the authority already called expired', () => {
+    const expired = makeOffer({ status: 'expired', expiresAt: '2026-10-14T11:00:00.000Z' });
+    expect(resolveOfferCountdown(expired, NOW).outranTheServer).toBe(false);
+  });
+
+  it('an unparseable deadline has no countdown to draw', () => {
+    const broken = makeOffer({ expiresAt: 'not a deadline' });
+    const countdown = resolveOfferCountdown(broken, NOW);
+    expect(countdown.isCounting).toBe(false);
+    expect(countdown.outranTheServer).toBe(false);
+    expect(countdown.msRemaining).toBe(0);
+  });
+});
+
+describe('nextOfferTickMs', () => {
+  it('runs no timer at all when nothing on screen is counting', () => {
+    const finished = [
+      makeOffer({ status: 'expired', expiresAt: '2026-10-14T11:00:00.000Z' }),
+      makeOffer({ status: 'declined', expiresAt: FUTURE }),
+      makeOffer({ status: 'pending', expiresAt: '2026-10-14T11:59:00.000Z' }),
+    ];
+    expect(nextOfferTickMs(finished, NOW)).toBeNull();
+    expect(nextOfferTickMs([], NOW)).toBeNull();
+  });
+
+  it('resolves the interval to the resolution the copy can actually show', () => {
+    expect(nextOfferTickMs([makeOffer({ expiresAt: '2026-10-14T12:45:00.000Z' })], NOW))
+      .toBe(15_000);
+    expect(nextOfferTickMs([makeOffer({ expiresAt: '2026-10-14T20:00:00.000Z' })], NOW))
+      .toBe(60_000);
+    expect(nextOfferTickMs([makeOffer({ expiresAt: FUTURE })], NOW)).toBe(15 * 60_000);
+  });
+
+  it('follows the nearest deadline on screen, not the furthest', () => {
+    const rows = [
+      makeOffer({ expiresAt: FUTURE }),
+      makeOffer({ expiresAt: '2026-10-14T12:05:00.000Z' }),
+    ];
+    expect(nextOfferTickMs(rows, NOW)).toBe(15_000);
+  });
+
+  it('arms the same bounded ticker for a live checkout hold as for a pending offer', () => {
+    const near = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'active',
+      reservationExpired: false,
+      reservationExpiresAt: '2026-10-14T12:30:00.000Z',
+    });
+    expect(nextOfferTickMs([near], NOW)).toBe(15_000);
+    const far = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'active',
+      reservationExpired: false,
+      reservationExpiresAt: FUTURE,
+    });
+    expect(nextOfferTickMs([far], NOW)).toBe(15 * 60_000);
+  });
+
+  it('runs the fastest interval when an answer is already past the instant it named', () => {
+    // Only clock skew or elapsed time can put the device past a deadline the
+    // server said was ahead. The answer is no longer evidence, so the surface
+    // asks again at the shortest interval rather than keeping what it has.
+    const skew = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'active',
+      reservationExpired: false,
+      reservationExpiresAt: '2026-10-14T11:00:00.000Z',
+    });
+    expect(nextOfferTickMs([skew], NOW)).toBe(15_000);
+  });
+
+  it('runs no ticker for a hold the server already called lapsed', () => {
+    const lapsed = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'expired',
+      reservationExpired: true,
+      reservationExpiresAt: FUTURE,
+    });
+    expect(nextOfferTickMs([lapsed], NOW)).toBeNull();
+  });
+});
+
+// ── The checkout hold an accepted offer owns ──────────────────────
+describe('resolveOfferHold', () => {
+  it('says nothing about a row that owns no checkout hold', () => {
+    expect(resolveOfferHold(makeOffer(), NOW)).toEqual({
+      state: null,
+      expiresAt: null,
+      answerExpiresAtMs: null,
+    });
+  });
+
+  it('keeps the server answer when the device clock disagrees with it', () => {
+    // The read said this hold was live at the instant it was taken. A device
+    // running past that deadline does not get to overrule the authority — it
+    // renders the answer it was given and asks again (offerAnswerIsStale).
+    const held = makeOffer({
+      status: 'accepted',
+      orderId: 'order_1',
+      reservationStatus: 'active',
+      reservationExpired: false,
+      reservationExpiresAt: '2026-10-14T11:00:00.000Z',
+    });
+    const hold = resolveOfferHold(held, NOW);
+    expect(hold.state).toBe('held');
+    expect(hold.answerExpiresAtMs).toBe(Date.parse('2026-10-14T11:00:00.000Z'));
+  });
+
+  it('renders a server-stated lapsed hold as lapsed even when the clock says live', () => {
+    const lapsed = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'active',
+      reservationExpired: true,
+      reservationExpiresAt: FUTURE,
+    });
+    expect(resolveOfferHold(lapsed, NOW).state).toBe('lapsed');
+    expect(resolveOfferHold(lapsed, NOW).answerExpiresAtMs).toBeNull();
+  });
+
+  it('treats a terminal reservation status as lapsed and a converted one as nothing to say', () => {
+    const expired = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'expired',
+      reservationExpiresAt: FUTURE,
+    });
+    expect(resolveOfferHold(expired, NOW).state).toBe('lapsed');
+    const cancelled = makeOffer({ status: 'accepted', reservationStatus: 'cancelled' });
+    expect(resolveOfferHold(cancelled, NOW).state).toBe('lapsed');
+    // 'converted' means the hold became the sale. There is no hold left to
+    // report, so the row says nothing.
+    const converted = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'converted',
+      reservationExpiresAt: FUTURE,
+    });
+    expect(resolveOfferHold(converted, NOW).state).toBeNull();
+  });
+
+  it('consults the device clock only when the payload carries no server answer', () => {
+    const live = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'active',
+      reservationExpiresAt: FUTURE,
+    });
+    expect(resolveOfferHold(live, NOW).state).toBe('held');
+    const past = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'active',
+      reservationExpiresAt: '2026-10-14T11:00:00.000Z',
+    });
+    expect(resolveOfferHold(past, NOW).state).toBe('lapsed');
+    const nameless = makeOffer({ status: 'accepted', reservationStatus: 'active' });
+    expect(resolveOfferHold(nameless, NOW)).toEqual({
+      state: null,
+      expiresAt: null,
+      answerExpiresAtMs: null,
+    });
+  });
+
+  it('names the hold with the words the order surfaces already use', () => {
+    // The row reuses `commerce:order.hold*` instead of growing an offers-only
+    // fourth wording for the same deadline.
+    for (const key of [
+      'commerce:order.holdBuyerUntil',
+      'commerce:order.holdBuyerLapsed',
+      'commerce:order.holdSellerUntil',
+      'commerce:order.holdSellerLapsed',
+    ]) {
+      const value = translate(key, { time: '18:05' });
+      expect(value, key).not.toBe(key);
+    }
+    expect(translate('commerce:order.holdBuyerUntil', { time: '18:05' }))
+      .not.toBe(translate('commerce:order.holdSellerUntil', { time: '18:05' }));
+  });
+});
+
+describe('offerAnswerIsStale', () => {
+  it('is false while the answer the server gave still stands', () => {
+    expect(offerAnswerIsStale(makeOffer({ expiresAt: FUTURE }), NOW)).toBe(false);
+    expect(offerAnswerIsStale(makeOffer({
+      status: 'accepted',
+      reservationStatus: 'active',
+      reservationExpired: false,
+      reservationExpiresAt: FUTURE,
+    }), NOW)).toBe(false);
+  });
+
+  it('is true when a countdown runs past a deadline the server called pending', () => {
+    expect(offerAnswerIsStale(makeOffer({ expiresAt: '2026-10-14T11:59:00.000Z' }), NOW)).toBe(true);
+  });
+
+  it('is true when a hold the server said was live reaches the instant it named', () => {
+    const held = makeOffer({
+      status: 'accepted',
+      reservationStatus: 'active',
+      reservationExpired: false,
+      reservationExpiresAt: '2026-10-14T11:30:00.000Z',
+    });
+    expect(offerAnswerIsStale(held, NOW)).toBe(true);
+  });
+
+  it('does not ask again about a row with nothing left to answer', () => {
+    expect(offerAnswerIsStale(makeOffer({ status: 'declined' }), NOW)).toBe(false);
+    expect(offerAnswerIsStale(makeOffer({
+      status: 'accepted',
+      reservationStatus: 'expired',
+      reservationExpired: true,
+      reservationExpiresAt: '2026-10-14T11:00:00.000Z',
+    }), NOW)).toBe(false);
   });
 });

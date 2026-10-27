@@ -7,7 +7,7 @@ import {
   StatusBar,
   Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
@@ -19,7 +19,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { IconGrammar, EditorCanvas } from '../../theme/designTokens';
+import { EditorCanvas } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useCreator } from '../studio/CreatorContext';
 import { CreatorCanvas } from '../studio/CreatorCanvas';
@@ -101,7 +101,7 @@ class PreviewCanvasBoundary extends Component<BoundaryProps, BoundaryState> {
       return (
         // Always-dark stage — the preview is a dark room in both themes.
         <View style={[styles.stateWrap, { backgroundColor: EditorCanvas }]}>
-          <Ionicons name="alert-circle-outline" size={48} color={colors.scrimTextSecondary} />
+          <AppIcon concept="error" size="display" color="scrimTextSecondary" decorative />
           <Text style={[styles.stateTitle, { color: colors.scrimTextPrimary }]}>
             {errorTitle}
           </Text>
@@ -338,7 +338,7 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
           accessibilityLabel={t('composer.closePreview')}
           accessibilityHint={t('composer.goBackHint')}
         >
-          <Ionicons name="close" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+          <AppIcon concept="close" size="standard" color="scrimTextPrimary" decorative />
         </PressScale>
 
         <View style={styles.topCenter}>
@@ -383,7 +383,7 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
       {/* Offline banner — quiet, bottom-anchored. Publish is gated above. */}
       {isOffline && (
         <SafeAreaView style={styles.offlineBanner} edges={['bottom']}>
-          <Ionicons name="cloud-offline-outline" size={14} color={ScrimChrome.warning} />
+          <AppIcon name="cloud-offline-outline" size="xs" color={ScrimChrome.warning} decorative />
           <Text style={[styles.offlineText, { color: ScrimChrome.warning }]} numberOfLines={1}>
             {t('composer.offlinePreview')}
           </Text>

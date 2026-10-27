@@ -14,6 +14,7 @@ import { StyleSheet } from 'react-native';
 import { LayerFloatingMenu } from './LayerFloatingMenu';
 
 const context = vi.hoisted(() => ({ current: null as unknown as ReturnType<typeof useCreator> }));
+const frames = vi.hoisted(() => ({ callbacks: new Set<(frame: { timeSincePreviousFrame: number }) => void>(), scroll: vi.fn() }));
 vi.mock('../studio/CreatorContext', () => ({ useCreator: () => context.current }));
 vi.mock('../../theme/ThemeContext', async () => {
   const { LIGHT_COLORS } = await import('../../constants/colors');
@@ -28,7 +29,21 @@ vi.mock('../shared/creatorAnalytics', () => ({ CreatorAnalytics: {
   layerAdd: vi.fn(), layerTransform: vi.fn(), layerRemove: vi.fn(), layerDuplicate: vi.fn(), layerReorder: vi.fn(),
 } }));
 vi.mock('react-native-reanimated', () => ({
-  default: { View: 'AnimatedView' },
+  default: { View: 'AnimatedView', ScrollView: 'AnimatedScrollView' },
+  useAnimatedRef: () => React.useRef(null),
+  useAnimatedScrollHandler: (fn: unknown) => fn,
+  scrollTo: frames.scroll,
+  useFrameCallback: (fn: (frame: { timeSincePreviousFrame: number }) => void) => {
+    const latest = React.useRef(fn);
+    const state = React.useRef({ active: false, setActive: (active: boolean) => { state.current.active = active; } });
+    latest.current = fn;
+    React.useEffect(() => {
+      const callback = (frame: { timeSincePreviousFrame: number }) => { if (state.current.active) latest.current(frame); };
+      frames.callbacks.add(callback);
+      return () => { frames.callbacks.delete(callback); };
+    }, []);
+    return state.current;
+  },
   useSharedValue: (initial: unknown) => React.useRef({ value: initial }).current,
   useAnimatedStyle: (fn: () => unknown) => fn(),
   withTiming: (value: unknown) => value, withSpring: (value: unknown) => value,
@@ -88,6 +103,62 @@ function mount() {
 }
 
 describe('layer panel editing transactions', () => {
+  it('scrolls upward from an existing offset and stops immediately when the sheet closes', () => {
+    const editor = mount();
+    editor.layout();
+    const scroll = editor.tree.root.find(node => String(node.type) === 'AnimatedScrollView');
+    act(() => {
+      scroll.props.onLayout({ nativeEvent: { layout: { height: 120 } } });
+      scroll.props.onContentSizeChange(320, 268);
+      scroll.props.onScroll({ contentOffset: { y: 148 } });
+    });
+    const drag = editor.gesture('a');
+    act(() => { drag.onStart(); drag.onUpdate({ translationY: -90 }); });
+    frames.scroll.mockClear();
+    act(() => {
+      for (let frame = 0; frame < 100; frame += 1) frames.callbacks.forEach(fn => fn({ timeSincePreviousFrame: 16 }));
+    });
+    expect(frames.scroll).toHaveBeenLastCalledWith(expect.anything(), 0, 0, false);
+    expect(editor.row('a').props.stackDrag.value.toIndex).toBe(0);
+    act(() => editor.read().setVisible(false));
+    frames.scroll.mockClear();
+    act(() => {
+      frames.callbacks.forEach(fn => fn({ timeSincePreviousFrame: 16 }));
+      drag.onEnd({}, true);
+      drag.onFinalize();
+    });
+    expect(frames.scroll).not.toHaveBeenCalled();
+    expect(editor.order()).toEqual(['a', 'b', 'c']);
+    expect(editor.read().history.canUndo).toBe(false);
+    editor.unmount();
+  });
+  it('scrolls a held drag to off-screen rows, bounds the scroll, and commits one undo step', () => {
+    const editor = mount();
+    editor.layout();
+    const scroll = editor.tree.root.find(node => String(node.type) === 'AnimatedScrollView');
+    act(() => {
+      scroll.props.onLayout({ nativeEvent: { layout: { height: 120 } } });
+      scroll.props.onContentSizeChange(320, 268);
+    });
+    frames.scroll.mockClear();
+    const drag = editor.gesture('c');
+    act(() => { drag.onStart(); drag.onUpdate({ translationY: 90 }); });
+    act(() => {
+      for (let frame = 0; frame < 100; frame += 1) frames.callbacks.forEach(fn => fn({ timeSincePreviousFrame: 16 }));
+    });
+    expect(frames.scroll).toHaveBeenLastCalledWith(expect.anything(), 0, 148, false);
+    expect(editor.row('c').props.stackDrag.value.toIndex).toBe(2);
+    expect(editor.order()).toEqual(['a', 'b', 'c']);
+    act(() => { drag.onEnd({}, true); drag.onFinalize(); });
+    expect(editor.order()).toEqual(['c', 'a', 'b']);
+    frames.scroll.mockClear();
+    act(() => frames.callbacks.forEach(fn => fn({ timeSincePreviousFrame: 16 })));
+    expect(frames.scroll).not.toHaveBeenCalled();
+    act(() => editor.read().undo());
+    expect(editor.order()).toEqual(['a', 'b', 'c']);
+    expect(editor.read().history.canUndo).toBe(false);
+    editor.unmount();
+  });
   it('drags front to back using measured geometry, then undoes and redoes the entire move', () => {
     const editor = mount();
     editor.layout();

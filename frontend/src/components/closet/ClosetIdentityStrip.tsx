@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { ClosetStats } from '../../domain/closet';
 import { closetStyles, useClosetThemedStyles } from './closetStyles';
@@ -41,7 +41,7 @@ export function ClosetIdentityStrip({ stats }: ClosetIdentityStripProps) {
       </View>
       {stats.totalSavings > 0 ? (
         <View style={[closetStyles.savingsRow, t.savingsRow]}>
-          <Ionicons name="trending-down" size={12} color={colors.successText} />
+          <AppIcon name="trending-down" size="micro" color="successText" decorative />
           <Text style={[closetStyles.savingsText, t.savingsText]} maxFontSizeMultiplier={2}>
             {formatFromFiat(stats.totalSavings, 'GBP')} in price drops tracked
           </Text>

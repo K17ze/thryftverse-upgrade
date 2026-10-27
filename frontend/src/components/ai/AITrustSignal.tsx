@@ -37,7 +37,7 @@ import {
   StyleProp,
   ViewStyle,
   Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -179,10 +179,11 @@ export function AITrustSignal({
                 { opacity: pressed ? 0.5 : 1 },
               ]}
             >
-              <Ionicons
-                name={expanded ? 'chevron-up' : 'chevron-down'}
-                size={16}
-                color={colors.textSecondary}
+              <AppIcon
+                concept={expanded ? 'chevron-up' : 'chevron-down'}
+                size="sm"
+                color="textSecondary"
+                decorative
               />
             </Pressable>
           )}

@@ -20,12 +20,16 @@ interface Props {
   withdrawals: PayoutRequestPayload[];
   loadState: WithdrawalsLoadState;
   onRetry: () => void;
+  /** More history exists beyond the loaded page — shows the load-more row. */
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 // Recent withdrawals — honest payout status.
 // Flat list, hairline separators, colored dot + text.
 // No card-on-card, no decorative pills.
-export function WithdrawHistorySection({ withdrawals, loadState, onRetry }: Props) {
+export function WithdrawHistorySection({ withdrawals, loadState, onRetry, hasMore, isLoadingMore, onLoadMore }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
@@ -120,6 +124,21 @@ export function WithdrawHistorySection({ withdrawals, loadState, onRetry }: Prop
                 </View>
               );
             })}
+            {/* Bounded continuation — the first page is "recent"; older
+                withdrawals load on explicit request, never silently capped. */}
+            {hasMore && onLoadMore ? (
+              <AnimatedPressable
+                onPress={onLoadMore}
+                disabled={isLoadingMore}
+                style={styles.loadMoreRow}
+                accessibilityRole="button"
+                accessibilityLabel="Show earlier withdrawals"
+              >
+                <Text style={[styles.loadMoreText, { color: colors.brand }]}>
+                  {isLoadingMore ? 'Loading…' : 'Show earlier withdrawals'}
+                </Text>
+              </AnimatedPressable>
+            ) : null}
           </View>
         )}
       </FlagshipFormSection>
@@ -212,7 +231,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   timelineConnector: {
     width: StyleSheet.hairlineWidth,
     flex: 1,
-    marginVertical: 2 },
+    marginVertical: Space.xxs },
   timelineBody: {
     flex: 1,
     paddingLeft: Space.xs,
@@ -225,7 +244,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: 1 },
+    marginTop: Space.xxs },
   withdrawalsStatusText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -237,6 +256,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Space.sm + 2 },
+  loadMoreRow: {
+    alignItems: 'center',
+    paddingVertical: Space.sm + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    marginTop: Space.xs },
+  loadMoreText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing },
   withdrawalLeft: {
     flex: 1,
     marginRight: Space.sm },

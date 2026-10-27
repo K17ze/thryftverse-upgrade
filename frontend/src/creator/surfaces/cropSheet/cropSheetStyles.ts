@@ -7,6 +7,7 @@
 import { StyleSheet } from 'react-native';
 import { Control, Radius, Space, Stroke, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { TransformChrome } from '../../shared/transformChrome';
 
 export const cropSheetStyles = StyleSheet.create({
   stage: {
@@ -32,7 +33,7 @@ export const cropSheetStyles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: Typography.family.medium },
   doneBtn: {
-    minHeight: 44,
+    minHeight: Control.row,
     minWidth: 44,
     justifyContent: 'center',
     alignItems: 'center',
@@ -48,9 +49,13 @@ export const cropSheetStyles = StyleSheet.create({
   previewFrame: {
     overflow: 'hidden' },
   dimOverlay: {},
+  // The crop boundary. Weight and alpha come from TransformChrome.crop —
+  // 1pt, the weight the reference dimension tables use for anything drawn on
+  // top of content — and the opacity is animated at the call site so the
+  // boundary is quieter at rest than the corner marks below it.
   cropBorder: {
     position: 'absolute',
-    borderWidth: Stroke.emphasis },
+    borderWidth: Stroke.standard },
   gridLineV: {
     position: 'absolute',
     top: 0,
@@ -61,37 +66,43 @@ export const cropSheetStyles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1 },
-  // Minimal corner handles — 8pt visible squares, no shadows.
+  // Corner handles — filled L arms, inside the crop rect, at the size the
+  // observed reference cropper uses: com.pinterest.kit.view.ImageCropperLayout
+  // configures Paint(FILL, -1) with 17.0f × density arm length and 5.0f ×
+  // density arm thickness, and its dispatchDraw builds each corner from two
+  // filled rects (left, top, left+17dp, top+5dp) and (left, top+5dp, left+5dp,
+  // top+17dp). Two thick borders on a square box is the same shape. The corners
+  // are the handle; the frame line above them is only a transient aid.
   corner: {
     position: 'absolute',
-    width: 8,
-    height: 8 },
+    width: TransformChrome.crop.cornerArmLength,
+    height: TransformChrome.crop.cornerArmLength },
   cornerTL: {
-    top: -4,
-    left: -4,
-    borderTopWidth: Stroke.emphasis,
-    borderLeftWidth: Stroke.emphasis },
+    top: 0,
+    left: 0,
+    borderTopWidth: TransformChrome.crop.cornerArmThickness,
+    borderLeftWidth: TransformChrome.crop.cornerArmThickness },
   cornerTR: {
-    top: -4,
-    right: -4,
-    borderTopWidth: Stroke.emphasis,
-    borderRightWidth: Stroke.emphasis },
+    top: 0,
+    right: 0,
+    borderTopWidth: TransformChrome.crop.cornerArmThickness,
+    borderRightWidth: TransformChrome.crop.cornerArmThickness },
   cornerBL: {
-    bottom: -4,
-    left: -4,
-    borderBottomWidth: Stroke.emphasis,
-    borderLeftWidth: Stroke.emphasis },
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: TransformChrome.crop.cornerArmThickness,
+    borderLeftWidth: TransformChrome.crop.cornerArmThickness },
   cornerBR: {
-    bottom: -4,
-    right: -4,
-    borderBottomWidth: Stroke.emphasis,
-    borderRightWidth: Stroke.emphasis },
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: TransformChrome.crop.cornerArmThickness,
+    borderRightWidth: TransformChrome.crop.cornerArmThickness },
   focalReticle: {
     position: 'absolute',
     width: 20,
     height: 20,
     borderRadius: Radius.full,
-    borderWidth: Stroke.emphasis },
+    borderWidth: Stroke.standard },
   focalReticleOuter: {
     position: 'absolute',
     width: 44,
@@ -105,7 +116,7 @@ export const cropSheetStyles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm },
   ratioChip: {
-    minHeight: 44,
+    minHeight: Control.hit,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: Space.md,

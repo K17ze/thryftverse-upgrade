@@ -30,7 +30,7 @@ import Reanimated, {
   withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useTranslation } from 'react-i18next';
 
 import { Space } from '../../../theme/designTokens';
@@ -408,7 +408,7 @@ export function DrawingWorkspace({
                 accessibilityRole="button"
                 accessibilityState={{ disabled: strokes.length === 0 }}
               >
-                <Ionicons name="trash-outline" size={20} color={colors.textPrimary} />
+                <AppIcon concept="delete" size="md" color="textPrimary" decorative />
                 <Text style={styles.overflowItemText}>Clear</Text>
               </Pressable>
             </View>

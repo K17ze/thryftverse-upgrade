@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CLOSET_SORT_OPTIONS, type ClosetSortOption } from '../../domain/closet';
 import { closetStyles, useClosetThemedStyles } from './closetStyles';
@@ -39,7 +39,7 @@ export function ClosetSortMenu({ sortBy, onSelect }: ClosetSortMenuProps) {
           >
             {opt}
           </Text>
-          {sortBy === opt && <Ionicons name="checkmark" size={16} color={colors.brand} />}
+          {sortBy === opt && <AppIcon concept="check" size="sm" color="brand" decorative />}
         </AnimatedPressable>
       ))}
     </View>

@@ -3,8 +3,8 @@ import {
   View,
   Text,
   StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
@@ -193,10 +193,11 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
 
           <View style={styles.flatSection}>
             <View style={styles.toggleRow}>
-              <Ionicons
-                name={isPrivate ? 'lock-closed-outline' : 'lock-open-outline'}
-                size={20}
-                color={colors.textSecondary}
+              <AppIcon
+                name={isPrivate ? 'lock' : 'lockOpen'}
+                size="md"
+                color="textSecondary"
+                decorative
               />
               <View style={styles.toggleText}>
                 <Text style={styles.toggleLabel}>Private collection</Text>
@@ -229,11 +230,11 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
               accessibilityLabel={`Manage items, ${itemCount} item${itemCount !== 1 ? 's' : ''} in collection`}
               accessibilityRole="button"
             >
-              <Ionicons name="list-outline" size={18} color={colors.textSecondary} />
+              <AppIcon name="list-outline" size="compact" color="textSecondary" decorative />
               <View style={styles.manageItemsText}>
                 <Text style={styles.manageItemsLabel}>Manage items</Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             </AnimatedPressable>
 
           <View style={styles.dangerSection}>
@@ -241,7 +242,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
               title="Delete collection"
               variant="secondary"
               size="lg"
-              icon={<Ionicons name="trash-outline" size={18} color={colors.dangerText} />}
+              icon={<AppIcon concept="delete" size="compact" color="dangerText" decorative />}
               titleStyle={{ color: colors.dangerText }}
               style={styles.deleteBtn}
               onPress={handleDelete}

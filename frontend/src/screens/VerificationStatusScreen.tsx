@@ -10,6 +10,7 @@ import {
   Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
+import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Control, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -259,7 +260,7 @@ export default function VerificationStatusScreen({ navigation }: Props) {
                 <ReviewCheckItem icon="happy-outline" text="Selfie matches the document photo" colors={colors} styles={styles} />
                 <ReviewCheckItem icon="lock-closed-outline" text="Sanctions and fraud screening" colors={colors} styles={styles} />
                 <View style={[styles.etaBanner, { backgroundColor: colors.surfaceAlt }]}>
-                  <Ionicons name="time-outline" size={16} color={colors.warningText} />
+                  <AppIcon concept="pending" size="sm" color="warningText" decorative />
                   <Text style={[styles.etaText, { color: colors.textSecondary }]}>
                     Estimated review time: within 24 hours
                   </Text>
@@ -396,11 +397,12 @@ function StatusHero({ status }: { status: EffectiveStatus }) {
 
   return (
     <View style={styles.statusHero}>
-      <Ionicons
+      <AppIcon
         name={config.icon}
-        size={32}
+        size="hero"
         color={accentColor}
         style={styles.statusHeroIcon}
+        decorative
       />
       <View style={styles.statusHeroBody}>
         <Text style={[styles.statusHeroTitle, { color: colors.textPrimary }]}>
@@ -457,7 +459,7 @@ function ReviewCheckItem({
 }) {
   return (
     <View style={styles.checkRow}>
-      <Ionicons name={icon} size={18} color={colors.textMuted} />
+      <AppIcon name={icon} size="compact" color="textMuted" decorative />
       <Text style={[styles.checkText, { color: colors.textSecondary }]}>{text}</Text>
     </View>
   );
@@ -475,7 +477,7 @@ function BenefitItem({
 }) {
   return (
     <View style={styles.checkRow}>
-      <Ionicons name={icon} size={18} color={colors.successText} />
+      <AppIcon name={icon} size="compact" color="successText" decorative />
       <Text style={[styles.checkText, { color: colors.textPrimary }]}>{text}</Text>
     </View>
   );
@@ -502,7 +504,7 @@ function TimelineRow({
     <View style={[styles.timelineRow, isLast && styles.timelineRowLast]}>
       <View style={styles.timelineMarkerCol}>
         <View style={[styles.timelineDot, { borderColor: color }]}>
-          <Ionicons name={step.icon} size={14} color={color} />
+          <AppIcon name={step.icon} size="xs" color={color} decorative />
         </View>
         {!isLast && <View style={[styles.timelineConnector, { backgroundColor: colors.borderSubtle }]} />}
       </View>

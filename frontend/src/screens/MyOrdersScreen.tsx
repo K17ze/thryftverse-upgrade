@@ -9,8 +9,8 @@ import {
   TextInput } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -344,9 +344,12 @@ export default function MyOrdersScreen() {
         counterpartyUsername,
         shipByDate: order.shipByDate ?? null,
         // List-payload reservation contract — the "Pay by" line on unpaid
-        // orders resolves entirely from these two fields (no detail fetch).
+        // orders resolves entirely from these three fields (no detail fetch).
+        // reservationExpired is the backend's own answer about the deadline;
+        // the row must not re-derive it from the device clock.
         checkoutExpiresAt: order.checkoutExpiresAt ?? null,
         reservationStatus: order.reservationStatus ?? null,
+        reservationExpired: order.reservationExpired ?? null,
         serviceName: order.fulfilmentSnapshot?.serviceName ?? order.fulfilmentSnapshot?.carrierId ?? null,
         deliveredAt: order.deliveredAt,
         etaWindow: capabilities.etaWindow,
@@ -527,7 +530,7 @@ export default function MyOrdersScreen() {
 
   const renderError = useCallback(() => (
     <View style={styles.errorContainer}>
-      <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} accessible={false} />
+      <AppIcon name="cloud-offline-outline" size="xxl" color="textMuted" decorative />
       <Text style={styles.errorTitle}>{isOffline ? 'You are offline' : 'Orders could not be loaded'}</Text>
       <Text style={styles.errorSubtitle}>{isOffline ? 'Check your connection and try again.' : 'Tap below to try again.'}</Text>
       <Pressable
@@ -583,9 +586,9 @@ export default function MyOrdersScreen() {
           accessibilityRole="button"
           accessibilityLabel="Get help with an order"
         >
-          <Ionicons name="help-buoy-outline" size={15} color={colors.textMuted} accessible={false} />
+          <AppIcon name="help-buoy-outline" size={15} color="textMuted" decorative />
           <Text style={styles.supportRowText}>Get help with an order</Text>
-          <Ionicons name="chevron-forward" size={13} color={colors.textMuted} accessible={false} />
+          <AppIcon concept="chevron-right" size={13} color="textMuted" decorative />
         </Pressable>
       ) : null}
     </View>
@@ -628,7 +631,7 @@ export default function MyOrdersScreen() {
               accessibilityRole="button"
               accessibilityLabel="Your returns"
             >
-              <Ionicons name="return-down-back-outline" size={22} color={colors.textPrimary} accessible={false} />
+              <AppIcon name="return-down-back-outline" size="standard" color="textPrimary" decorative />
             </Pressable>
             <Pressable
               onPress={() => setFilterSheetVisible(true)}
@@ -636,11 +639,12 @@ export default function MyOrdersScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Filter orders${filterSummary ? `, current filter: ${filterSummary}` : ''}`}
             >
-              <Ionicons
-                name={hasActiveFilter ? 'filter' : 'filter-outline'}
-                size={22}
-                color={hasActiveFilter ? colors.brand : colors.textPrimary}
-                accessible={false}
+              <AppIcon
+                concept="filter"
+                focused={hasActiveFilter}
+                size="standard"
+                color={hasActiveFilter ? 'brand' : 'textPrimary'}
+                decorative
               />
             </Pressable>
           </View>
@@ -660,17 +664,17 @@ export default function MyOrdersScreen() {
           accessibilityRole="button"
           accessibilityLabel={`${needsActionCount} orders need your attention. Tap to view.`}
         >
-          <Ionicons name="alert-circle-outline" size={16} color={colors.brand} accessible={false} />
+          <AppIcon concept="error" size="sm" color="brand" decorative />
           <Text style={[styles.needsActionText, { color: colors.brand }]}>
             {needsActionCount} {needsActionCount === 1 ? 'order' : 'orders'} need{needsActionCount === 1 ? 's' : ''} your attention
           </Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.textMuted} accessible={false} />
+          <AppIcon concept="chevron-right" size="xs" color="textMuted" decorative />
         </Pressable>
       )}
 
       <View style={styles.searchRow}>
         <ElevatedSurface variant="surface" style={styles.searchInputWrap}>
-          <Ionicons name="search-outline" size={16} color={colors.textMuted} style={styles.searchIcon} accessible={false} />
+          <AppIcon concept="search" size="sm" color="textMuted" style={styles.searchIcon} decorative />
           <TextInput
             style={styles.searchInput}
             placeholder="Search orders"
@@ -689,7 +693,7 @@ export default function MyOrdersScreen() {
               accessibilityRole="button"
               accessibilityLabel="Clear search"
             >
-              <Ionicons name="close-circle" size={16} color={colors.textMuted} accessible={false} />
+              <AppIcon concept="close" variant="filled" size="sm" color="textMuted" decorative />
             </Pressable>
           )}
         </ElevatedSurface>
@@ -717,7 +721,7 @@ export default function MyOrdersScreen() {
           Surface it quietly instead of swallowing the error. */}
       {!isOffline && loadError && orders.length > 0 ? (
         <View style={styles.staleBanner}>
-          <Ionicons name="cloud-offline-outline" size={14} color={colors.textMuted} accessible={false} />
+          <AppIcon name="cloud-offline-outline" size="xs" color="textMuted" decorative />
           <Text style={styles.staleBannerText}>Couldn’t refresh — showing saved orders</Text>
           <Pressable
             onPress={() => { haptics.tap(); void handleRefresh(); }}

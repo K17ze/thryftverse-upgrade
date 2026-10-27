@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 
 import { Space, Control, Typography, PressScale } from '../../theme/designTokens';
@@ -16,7 +16,7 @@ interface ScreenHeaderProps {
   style?: ViewStyle;
   showBackButton?: boolean;
   backButtonColor?: string;
-  backIcon?: React.ComponentProps<typeof Ionicons>['name'];
+  backIcon?: string;
   subtitle?: string;
 }
 
@@ -48,7 +48,7 @@ export function ScreenHeader({
           hapticFeedback="light"
           activeOpacity={0.62}
         >
-          <Ionicons name={backIcon} size={Control.icon} color={backButtonColor ?? colors.textPrimary} aria-hidden={true} />
+          <AppIcon name={backIcon} size="standard" color={backButtonColor ?? colors.textPrimary} decorative />
         </AnimatedPressable>
       ) : (
         <View style={styles.backBtnPlaceholder} accessible={false} />

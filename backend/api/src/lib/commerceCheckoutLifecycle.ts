@@ -69,6 +69,41 @@ export function noInFlightPaymentGuardSql(orderAlias = 'orders'): string {
       )`;
 }
 
+/**
+ * SQL expression that answers "is this order's checkout hold no longer live?"
+ * from the database clock, as a column the read queries project.
+ *
+ * Why the database answers it: `listing_checkout_reservations.expires_at` and
+ * `orders.checkout_expires_at` are timestamptz columns, and the paths that
+ * *act* on a lapsed hold already decide it in SQL - the new-checkout reconcile
+ * (`status = 'active' AND expires_at <= NOW()`, index.ts), the offer sweep and
+ * the offer filters (routes/listingOffers.ts). The payability gate, the pay
+ * mutation and the order reads asked `Date.now()` instead, so the same order
+ * was live to one statement and lapsed to another, and the difference was the
+ * offset between an API host and the database - not anything about the order.
+ *
+ * Semantics preserved exactly as the TypeScript this replaces: a hold is
+ * reported lapsed only when a deadline exists for it (the TTL column, or the
+ * order column when there is no reservation row); a non-'active' reservation
+ * counts as lapsed when a deadline exists. `COALESCE(..., '') <> 'active'`
+ * mirrors `row.reservation_status !== 'active'`, including the no-reservation-row
+ * case. Pass `reservationAlias: null` for a statement that does not join the
+ * reservation table - it answers from the order column alone, which is what
+ * that path's TypeScript did.
+ */
+export function checkoutHoldLapsedSql(options: {
+  orderAlias?: string;
+  reservationAlias?: string | null;
+} = {}): string {
+  const orderAlias = options.orderAlias ?? 'orders';
+  const reservationAlias = options.reservationAlias;
+  if (reservationAlias == null) {
+    return `(${orderAlias}.checkout_expires_at IS NOT NULL AND ${orderAlias}.checkout_expires_at <= NOW())`;
+  }
+  const ttl = `COALESCE(${reservationAlias}.expires_at, ${orderAlias}.checkout_expires_at)`;
+  return `(${ttl} IS NOT NULL AND (COALESCE(${reservationAlias}.status, '') <> 'active' OR ${ttl} <= NOW()))`;
+}
+
 export type ReleaseParkedIntentOutcome =
   /** The order had a parked intent; it is now cancelled + unbound. */
   | 'released'

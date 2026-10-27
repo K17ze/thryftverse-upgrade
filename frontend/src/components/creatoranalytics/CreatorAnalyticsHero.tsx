@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
@@ -46,10 +46,11 @@ export function CreatorAnalyticsHero({
               </Text>
               {viewsDelta ? (
                 <View style={styles.heroDeltaInline}>
-                  <Ionicons
+                  <AppIcon
                     name={viewsUp ? 'arrow-up' : 'arrow-down'}
-                    size={11}
-                    color={colors.scrimTextPrimary}
+                    size="micro"
+                    color="scrimTextPrimary"
+                    decorative
                   />
                   <Text style={styles.heroDeltaInlineText}>
                     {viewsDelta}
@@ -73,10 +74,11 @@ export function CreatorAnalyticsHero({
                 styles.heroDelta,
                 { backgroundColor: viewsUp ? colors.successSubtle : colors.dangerSubtle },
               ]}>
-                <Ionicons
+                <AppIcon
                   name={viewsUp ? 'arrow-up' : 'arrow-down'}
-                  size={11}
-                  color={viewsUp ? colors.successText : colors.dangerText}
+                  size="micro"
+                  color={viewsUp ? 'successText' : 'dangerText'}
+                  decorative
                 />
                 <Text style={[
                   styles.heroDeltaText,

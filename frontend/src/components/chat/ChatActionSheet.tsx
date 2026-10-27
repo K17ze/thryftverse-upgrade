@@ -1,12 +1,13 @@
 import React, { useMemo } from "react";
 
-import { TypographyV2 } from '../../theme/typography.v2';import { View, Text, StyleSheet, Modal, Pressable } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { Space, Radius, Elevation } from "../../theme/designTokens";
+import { TypographyV2 } from '../../theme/typography.v2';import { View, Text, StyleSheet, Pressable } from "react-native";
+import { Space, Radius } from "../../theme/designTokens";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { AnimatedPressable } from "../AnimatedPressable";
+import { AppIcon } from "../common/AppIcon";
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control } from '../../theme/designTokens';
+import { BottomSheet } from '../BottomSheet';
 
 export type ChatAction = "gallery" | "camera" | "document" | "location" | "agent" | "offer" | "share_listing";
 
@@ -23,7 +24,7 @@ interface ChatActionSheetProps {
 
 interface ActionDef {
   id: ChatAction;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: React.ComponentProps<typeof AppIcon>['name'];
   label: string;
   description: string;
   disabled?: boolean;
@@ -59,17 +60,16 @@ export function ChatActionSheet({
             {
               id: "document" as ChatAction,
               icon: "document-attach-outline" as const,
-              label: "File",
-              description: "Send PDF, ZIP, or other file" },
+              label: t('attachments.file'),
+              description: t('attachments.fileDescription') },
           ]),
       ...(hasLinkedListing && !isSeller
         ? [
             {
               id: "offer" as ChatAction,
-              icon: "pricetag-outline" as const,
-              label: "Make an offer",
-              description: "Propose a price to the seller",
-            },
+              icon: "offer" as const,
+              label: t('attachments.makeOffer'),
+              description: t('attachments.offerDescription') },
           ]
         : []),
       ...(hasLinkedListing && !hideShareListing
@@ -77,9 +77,8 @@ export function ChatActionSheet({
             {
               id: "share_listing" as ChatAction,
               icon: "bag-handle-outline" as const,
-              label: "Share listing",
-              description: "Send product card into conversation",
-            },
+              label: t('attachments.shareListing'),
+              description: t('attachments.shareListingDescription') },
           ]
         : []),
       {
@@ -92,13 +91,17 @@ export function ChatActionSheet({
   );
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.65} scrollable={false}>
+      <View style={styles.content}>
+        {/* Attachment choices are a menu, not a list of buttons — the same role
+         *  grammar MessageContextMenu.tsx:97, LookOverflowMenu.tsx:70 and
+         *  PosterOptionsMenu.tsx:54 use. The visible "Attach" title already names the
+         *  group, so no container label is authored on top of it. */}
         <View
-          style={[styles.sheet, { backgroundColor: colors.surface, shadowColor: colors.shadow }]}
+          style={styles.menu}
+          accessibilityRole="menu"
+          onAccessibilityEscape={onClose}
         >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>{t('attachments.actionSheetTitle')}</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
@@ -119,16 +122,17 @@ export function ChatActionSheet({
                 activeOpacity={0.7}
                 scaleValue={action.disabled ? 1 : 0.98}
                 hapticFeedback={action.disabled ? undefined : "light"}
-                accessibilityRole="button"
+                accessibilityRole="menuitem"
                 accessibilityLabel={action.label}
                 accessibilityHint={action.description}
                 accessibilityState={action.disabled ? { disabled: true } : undefined}
                 disabled={action.disabled}
               >
-                <Ionicons
+                <AppIcon
                   name={action.icon}
-                  size={22}
-                  color={action.disabled ? colors.textMuted : colors.brand}
+                  size="standard"
+                  color={action.disabled ? 'textMuted' : 'brand'}
+                  decorative
                 />
                 <View style={styles.rowText}>
                   <Text
@@ -151,10 +155,11 @@ export function ChatActionSheet({
                     </Text>
                   </View>
                 ) : (
-                  <Ionicons
-                    name="chevron-forward"
-                    size={18}
-                    color={colors.textMuted}
+                  <AppIcon
+                    concept="chevron-right"
+                    size="compact"
+                    color="textMuted"
+                    decorative
                   />
                 )}
               </AnimatedPressable>
@@ -173,28 +178,18 @@ export function ChatActionSheet({
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end" },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    paddingHorizontal: Space.md,
-    paddingTop: Space.sm,
+  content: {
     paddingBottom: Space.xxl,
+  },
+  menu: {
+    paddingHorizontal: Space.md,
     gap: Space.md,
-    ...Elevation.floating },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    alignSelf: "center",
-    marginBottom: Space.sm },
+  },
   header: {
     marginBottom: Space.xs },
   title: {

@@ -11,20 +11,14 @@ import React from 'react';
 import {
   View,
   Text,
-  Modal,
   Pressable,
-  StyleSheet,
-  useWindowDimensions } from 'react-native';
-import Reanimated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming } from 'react-native-reanimated';
+  StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Space, Radius, Elevation, Control, FontFamily } from '../../theme/designTokens';
+import { Space, Control, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { FeedHideReason } from '../../services/hideFeedbackApi';
+import { BottomSheet } from '../BottomSheet';
 
 // `as const` keeps the label keys literal so `t(row.labelKey)` resolves to
 // a typed string under the feed namespace instead of an overload union.
@@ -52,53 +46,9 @@ export function FeedHideReasonSheet({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { t } = useAppTranslation('feed');
-  const { height } = useWindowDimensions();
-  const reducedMotion = useReducedMotion();
-  const translateY = useSharedValue(height);
-  const backdropOpacity = useSharedValue(0);
-
-  React.useEffect(() => {
-    if (visible) {
-      const duration = reducedMotion ? 0 : 240;
-      translateY.value = withTiming(0, { duration });
-      backdropOpacity.value = withTiming(1, { duration });
-    } else {
-      // Re-arm below the fold so the next open slides in again.
-      translateY.value = height;
-      backdropOpacity.value = 0;
-    }
-  }, [visible, reducedMotion, height, translateY, backdropOpacity]);
-
-  const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }] }));
-  const backdropStyle = useAnimatedStyle(() => ({
-    opacity: backdropOpacity.value }));
-
   return (
-    <Modal
-      transparent
-      visible={visible}
-      animationType="none"
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
-      <View style={styles.root}>
-        <Reanimated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel={t('common:buttons.cancel')}
-          />
-        </Reanimated.View>
-
-        <Reanimated.View
-          style={[styles.sheet, sheetStyle]}
-          accessibilityViewIsModal
-        >
-          <View style={styles.handleWrap}>
-            <View style={styles.handle} />
-          </View>
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.55} scrollable={false}>
+        <View style={styles.content}>
 
           <Text style={styles.title} maxFontSizeMultiplier={1.8}>
             {t('hide.sheetTitle')}
@@ -142,33 +92,15 @@ export function FeedHideReasonSheet({
               {t('common:buttons.cancel')}
             </Text>
           </Pressable>
-        </Reanimated.View>
-      </View>
-    </Modal>
+        </View>
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  root: {
-    flex: 1,
-    justifyContent: 'flex-end' },
-  backdrop: {
-    backgroundColor: colors.overlay },
-  sheet: {
-    backgroundColor: colors.surfaceElevated,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+  content: {
     paddingBottom: Space.xl,
-    ...Elevation.modal },
-  handleWrap: {
-    alignItems: 'center',
-    paddingTop: Space.smPlus,
-    paddingBottom: Space.xs },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: colors.border },
+  },
   title: {
     textAlign: 'center',
     fontSize: TypographyV2.sectionTitle.size,

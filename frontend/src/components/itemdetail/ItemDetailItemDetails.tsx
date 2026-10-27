@@ -95,11 +95,15 @@ export function ItemDetailItemDetails({
               accessibilityLabel="View all item photos"
               accessibilityRole="button"
             >
-              <AppIcon name="images-outline" size={Control.iconCompact} color="brand" />
+              {/* Both glyphs sit inside a labelled control — decorative keeps
+                  a private-use codepoint out of the row's accessible name. The
+                  trailing chevron is the detail-row affordance size
+                  (IconSize.compact), matching the leading glyph's weight. */}
+              <AppIcon name="images-outline" size={Control.iconCompact} color="brand" decorative />
               <Text style={[styles.conditionEvidenceJumpText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 View all photos
               </Text>
-              <AppIcon name="chevron-forward" size={IconSize.sm} color="brand" />
+              <AppIcon name="chevron-forward" size={IconSize.compact} color="brand" decorative />
             </AnimatedPressable>
           ) : null}
         </View>

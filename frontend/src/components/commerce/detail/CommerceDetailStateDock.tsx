@@ -254,8 +254,12 @@ export function CommerceDetailStateDock({
             <View
               style={[styles.protectionStrip, { borderBottomColor: colors.borderSubtle }]}
             >
+              {/* Buyer protection wears the protection-program shield
+                  (Depop ic_buyer_protection / ic_shield) — the same mark the
+                  trust dossier and the trust tail carry — so it stops sharing
+                  the generic check-circle the authentication strip uses. */}
               <AppIcon
-                name="checkmark-circle-outline"
+                name="shield-checkmark-outline"
                 size={IconSize.sm}
                 color={colors.successText}
                 decorative

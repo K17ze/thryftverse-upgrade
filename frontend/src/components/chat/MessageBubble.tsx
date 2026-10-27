@@ -95,6 +95,9 @@ interface MessageBubbleProps {
   status?: 'sending' | 'sent' | 'failed' | 'draft' | 'reconciling';
   readStatus?: 'sending' | 'sent' | 'delivered' | 'read';
   readBy?: string[];
+  /** A risk decision held this message: it was stored and stays visible to
+   *  the sender only. It is never delivered, so it gets no delivery claim. */
+  moderationState?: 'quarantined';
   isGroup?: boolean;
   currentUserId?: string;
   reactions?: Reaction[];
@@ -155,6 +158,7 @@ function MessageBubbleBase({
   status,
   readStatus,
   readBy,
+  moderationState,
   isGroup,
   currentUserId,
   reactions,
@@ -250,6 +254,7 @@ function MessageBubbleBase({
     : undefined;
   const hasFailed = status === 'failed' || uploadStatus === 'failed';
   const isUploading = uploadStatus === 'uploading' || status === 'sending';
+  const isHeldForReview = moderationState === 'quarantined';
   const isMedia = !!mediaUri;
 
   const otherReaders = (readBy ?? []).filter((uid) => uid !== currentUserId);
@@ -277,8 +282,10 @@ function MessageBubbleBase({
   const a11yLabel = [
     isMe ? 'Your message' : senderLabel ? `${senderLabel}'s message` : 'Message',
     text ? text.slice(0, 100) : mediaUri ? (mediaType === 'video' ? 'video' : 'photo') : undefined,
-    status === 'failed'
-      ? 'failed to send'
+    isHeldForReview
+      ? 'held for review, visible only to you'
+      : status === 'failed'
+        ? 'failed to send'
       : status === 'sending'
         ? 'sending'
         : status === 'reconciling'
@@ -620,7 +627,25 @@ function MessageBubbleBase({
             {timestamp ? <Text style={[styles.timestamp, { color: metaColor }]}>{timestamp}</Text> : null}
             {isMe && (readStatus || status) ? (
               <View style={styles.statusWrap}>
-                {isUploading || readStatus === 'sending' ? (
+                {isHeldForReview ? (
+                  // The row exists and this person can read it. Nobody else
+                  // ever received it, so a checkmark would claim a delivery
+                  // that never happened.
+                  <>
+                    <AppIcon
+                      concept="shield"
+                      size={IconSize.micro}
+                      color={metaColor}
+                      accessibilityLabel={t('conversation.heldForReview')}
+                    />
+                    <Text
+                      style={[styles.readReceiptText, { color: `${colors.textInverse}B8` }]}
+                      accessibilityLabel={t('conversation.heldForReviewA11y')}
+                    >
+                      {t('conversation.heldForReview')}
+                    </Text>
+                  </>
+                ) : isUploading || readStatus === 'sending' ? (
                   <AppIcon name="clock" size={IconSize.micro} color={metaColor} />
                 ) : hasFailed ? (
                   <AppIcon name="alert" variant="filled" size={IconSize.micro} color={isMe ? colors.textInverse : colors.dangerText} />

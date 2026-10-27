@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Radius, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
@@ -53,7 +53,7 @@ function CheckoutBalanceSectionBase({ visible, useBalance, balanceLabel, savings
 
       {savingsAmount ? (
         <View style={styles.savingsBadge}>
-          <Ionicons name="wallet-outline" size={12} color={colors.successText} importantForAccessibility="no" />
+          <AppIcon concept="wallet" size="micro" color="successText" decorative />
           <Text style={styles.savingsText} maxFontSizeMultiplier={2}>
             Saving {savingsAmount} with wallet balance
           </Text>

@@ -122,8 +122,9 @@ export function CommerceMediaHero({
             onPress: onShare,
           },
           {
-            icon: isSaved ? 'bookmark' : 'bookmark-outline',
-            activeIcon: 'bookmark',
+            // 'bookmark' is a state-grammar pair — `isActive` resolves its
+            // outline/filled members via AppIcon's `focused` in the rail.
+            icon: 'bookmark',
             label: savePending ? 'Updating Saved' : isSaved ? 'Saved' : 'Save',
             busy: savePending,
             accessibilityHint: onSaveLongPress

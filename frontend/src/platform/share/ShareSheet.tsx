@@ -17,6 +17,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -168,7 +169,7 @@ export function ShareSheet({ visible, onClose, shareParams }: ShareSheetProps) {
               <CachedImage uri={previewImage} style={styles.previewImage} contentFit="cover" />
             ) : (
               <View style={styles.previewIconFallback}>
-                <Ionicons name="image-outline" size={24} color={colors.textMuted} />
+                <AppIcon concept="image" size="lg" color="textMuted" decorative />
               </View>
             )}
           </View>
@@ -204,10 +205,11 @@ export function ShareSheet({ visible, onClose, shareParams }: ShareSheetProps) {
               accessibilityRole="button"
             >
               <View style={styles.optionIconWrap}>
-                <Ionicons
+                <AppIcon
                   name={option.icon}
-                  size={24}
-                  color={option.iconColor ?? colors.textPrimary}
+                  size="lg"
+                  color={option.iconColor ?? 'textPrimary'}
+                  decorative
                 />
               </View>
               <Text style={[styles.optionLabel, { color: colors.textSecondary }]}>

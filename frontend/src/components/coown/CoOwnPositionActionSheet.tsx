@@ -1,19 +1,20 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppIcon } from '../common/AppIcon';
+import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { BottomSheet } from '../BottomSheet';
 
 export interface CoOwnPositionAction {
   label: string;
   onPress: () => void;
-  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  icon?: IoniconsGlyphName;
   variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
 }
@@ -43,19 +44,15 @@ export function CoOwnPositionActionSheet({
 }: CoOwnPositionActionSheetProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const reducedMotion = useReducedMotion();
-
   return (
-    <Modal visible={visible} transparent animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose} accessible={false} importantForAccessibility="no" />
-      <View accessibilityViewIsModal onAccessibilityEscape={onClose} style={[styles.sheet, { backgroundColor: colors.background, paddingBottom: insets.bottom + Space.md }]}>
-        <View style={[styles.handle, { backgroundColor: colors.border }]} />
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.7} scrollable={false}>
+      <View accessibilityViewIsModal onAccessibilityEscape={onClose} style={[styles.content, { paddingBottom: insets.bottom + Space.md }]}>
 
         <View style={{ alignItems: 'flex-end' }}>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close position actions"
             style={({ pressed }) => ({ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.65 : 1 })}
             hitSlop={Control.glyphHitSlop}>
-            <Ionicons name="close" size={24} color={colors.textPrimary} />
+            <AppIcon concept="close" size="lg" color="textPrimary" decorative />
           </Pressable>
         </View>
         <View style={styles.header}>
@@ -65,7 +62,7 @@ export function CoOwnPositionActionSheet({
                 <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
               ) : (
                 <View style={styles.imageFallback}>
-                  <Ionicons name="image-outline" size={22} color={colors.textMuted} />
+                  <AppIcon concept="image" size="standard" color="textMuted" decorative />
                 </View>
               )}
             </View>
@@ -104,7 +101,7 @@ export function CoOwnPositionActionSheet({
                   accessibilityState={{ disabled: action.disabled ?? false }}
                 >
                   {action.icon ? (
-                    <Ionicons name={action.icon} size={18} color={textColor} />
+                    <AppIcon name={action.icon} size="compact" color={textColor} decorative />
                   ) : null}
                   <Text style={[styles.actionText, { color: textColor }]}>{action.label}</Text>
                 </AnimatedPressable>
@@ -113,27 +110,13 @@ export function CoOwnPositionActionSheet({
           </View>
         </ScrollView>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-  },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+  content: {
     paddingHorizontal: Space.md,
-    paddingTop: Space.sm,
-    maxHeight: '70%',
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.sm,
-    alignSelf: 'center',
-    marginBottom: Space.md,
   },
   header: {
     marginBottom: Space.md,

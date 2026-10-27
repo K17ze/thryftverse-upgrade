@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
@@ -84,7 +84,7 @@ export function ClosetBoardCard({
                 if (!uri) {
                   return (
                     <View key={i} style={[styles.collageCell, styles.collageCellEmpty]}>
-                      <Ionicons name="images-outline" size={14} color={colors.textMuted} />
+                      <AppIcon concept="gallery" size="xs" color="textMuted" decorative />
                     </View>
                   );
                 }
@@ -104,7 +104,7 @@ export function ClosetBoardCard({
           )
         ) : (
           <View style={styles.emptyCollage}>
-            <Ionicons name="folder-open-outline" size={32} color={colors.textMuted} />
+            <AppIcon name="folder" size="hero" color="textMuted" decorative />
           </View>
         )}
       </View>
@@ -119,7 +119,7 @@ export function ClosetBoardCard({
         <View style={styles.metaRow}>
           {isPrivate ? (
             <View style={styles.privateMetaWrap}>
-              <Ionicons name="lock-closed" size={11} color={colors.textMuted} />
+              <AppIcon concept="lock" variant="filled" size="micro" color="textMuted" decorative />
               <Text style={styles.meta}>Private</Text>
             </View>
           ) : (

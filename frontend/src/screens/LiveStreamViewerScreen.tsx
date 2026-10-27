@@ -85,6 +85,7 @@ export function LiveStreamViewerScreen() {
     stream,
     messages,
     pinnedMessage,
+    adoptHeldMessage,
     viewerCount,
     likeCount,
     setLikeCount,
@@ -119,7 +120,7 @@ export function LiveStreamViewerScreen() {
     handleShare,
     handleFollowToggle } = useLiveSellerActions({ sellerId: stream?.sellerId, sellerName: sellerIdentity?.name });
 
-  const { chatInput, setChatInput, handleSendChat } = useLiveChatComposer(sessionId);
+  const { chatInput, setChatInput, handleSendChat } = useLiveChatComposer(sessionId, adoptHeldMessage);
 
   // Reactions — the heart beside the composer. sendLike is paced
   // client-side (≤ ~3/sec) so taps never exhaust the server's per-viewer

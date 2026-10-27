@@ -310,7 +310,8 @@ export function DiscoverySearchResultsView({
             hitSlop={HitSlop.around(IconSize.sm)}
           >
             <AppIcon
-              name={isSearchSaved ? 'bookmark' : 'bookmark-outline'}
+              name="bookmark"
+              focused={isSearchSaved}
               size={IconSize.sm}
               color={isSearchSaved ? 'brand' : 'textSecondary'}
               accessible={false}

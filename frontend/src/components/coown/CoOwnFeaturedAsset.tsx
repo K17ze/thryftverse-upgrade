@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -59,7 +59,7 @@ export function CoOwnFeaturedAsset({
             <CachedImage uri={imageUri} style={[styles.image, { height: heroHeight }]} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.image, styles.imageFallback, { height: heroHeight, backgroundColor: colors.surfaceAlt }]}>
-              <Ionicons name="image-outline" size={40} color={colors.textMuted} />
+              <AppIcon concept="image" size="xxl" color="textMuted" decorative />
               <Text style={[styles.imageFallbackText, { color: colors.textMuted }]}>No photo yet</Text>
             </View>
           )}
@@ -105,7 +105,7 @@ export function CoOwnFeaturedAsset({
                 accessibilityLabel={actionLabel}
               >
                 <Text style={styles.actionText}>{actionLabel}</Text>
-                <Ionicons name="arrow-forward" size={15} color={colors.scrimTextPrimary} />
+                <AppIcon concept="forward" variant="filled" size={15} color="scrimTextPrimary" decorative />
               </Pressable>
             ) : null}
           </View>

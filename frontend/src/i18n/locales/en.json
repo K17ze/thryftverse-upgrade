@@ -834,6 +834,8 @@
       "sustainabilitySubtitle": "Goals, shipping, impact",
       "accessibility": "Accessibility",
       "accessibilitySubtitle": "Text size, motion, contrast",
+      "posterArchive": "Poster archive",
+      "posterArchiveSubtitle": "Your saved posters and highlights",
       "searchHistory": "Search history",
       "searchHistorySubtitle": "Clear recent searches",
       "dataSharing": "Data sharing",
@@ -1399,6 +1401,8 @@
       "messageDelivered": "Message delivered",
       "messageRead": "Message read",
       "confirmingDelivery": "Confirming delivery",
+      "heldForReview": "Only you can see this",
+      "heldForReviewA11y": "Held for review — only you can see this message",
       "sending": "Sending…",
       "draft": "Draft",
       "ai": "AI",
@@ -1748,10 +1752,14 @@
       "chooseFromLibrary": "Choose from your library",
       "camera": "Camera",
       "takePhotoOrVideo": "Take a new photo or video",
-      "makeOffer": "Make Offer",
+      "file": "File",
+      "fileDescription": "Send PDF, ZIP, or other file",
+      "makeOffer": "Make an offer",
+      "offerDescription": "Propose a price to the seller",
       "product": "Listing",
       "priceQuote": "Price Quote",
-      "shareListing": "Share Listing",
+      "shareListing": "Share listing",
+      "shareListingDescription": "Send product card into conversation",
       "orderStatus": "Order Status",
       "payment": "Payment",
       "agent": "Agent"
@@ -1944,7 +1952,18 @@
       "openPhotoHint": "Opens the photo",
       "openVideoHint": "Opens the video",
       "openDocumentHint": "Opens the document",
-      "showMessageActionsHint": "Opens message actions"
+      "showMessageActionsHint": "Opens message actions",
+      "menu": "Message actions",
+      "copyText": "Copy text",
+      "react": "React",
+      "forward": "Forward",
+      "pin": "Pin message",
+      "unpin": "Unpin message",
+      "save": "Save in chat",
+      "unsave": "Unsave",
+      "edit": "Edit",
+      "askAgent": "Ask agent about this",
+      "deleteMessage": "Delete message"
     },
     "translation": {
       "translate": "Translate",
@@ -2299,7 +2318,104 @@
         "enterLiveRoom": "Enter live auction room",
         "viewAuction": "View auction",
         "instantDropInsight": "Instant drop — your piece appears on the live runway now.",
-        "scheduledDropInsight": "Scheduled drops notify watching collectors before the countdown begins."
+        "scheduledDropInsight": "Scheduled drops notify watching collectors before the countdown begins.",
+        "headerTitle": "LAUNCH AUCTION DROP",
+        "headerSubtitle": "Archival Live Studio",
+        "phaseTiming": "DROP & TIMING",
+        "phaseEconomics": "ECONOMICS & LADDER",
+        "selectionEyebrow": "ARCHIVAL SELECTION",
+        "selectionHeading": "Piece Scheduled for Drop",
+        "noPieceSelected": "No piece selected",
+        "catalogValuation": "Catalog Valuation",
+        "switchPiece": "Switch Piece ({{count}} available)",
+        "scheduleEyebrow": "DROP SCHEDULE",
+        "scheduleHeading": "Launch Timing Window",
+        "durationEyebrow": "TIME LIMIT",
+        "durationHeading": "Drop Duration",
+        "window": {
+          "m0": "Live Drop Now",
+          "m30": "In 30 Minutes",
+          "m60": "In 1 Hour",
+          "m180": "In 3 Hours"
+        },
+        "windowBadge": {
+          "m0": "Instant",
+          "m30": "Teaser",
+          "m60": "Primetime",
+          "m180": "Peak Traffic"
+        },
+        "duration": {
+          "h3": "3h Blitz",
+          "h6": "6h Prime",
+          "h12": "12h Evening",
+          "h24": "24h Full Day",
+          "h72": "3d Archive"
+        },
+        "durationSub": {
+          "h3": "High intensity",
+          "h6": "Standard window",
+          "h12": "Cross-timezone",
+          "h24": "Maximum reach",
+          "h72": "Collector piece"
+        },
+        "liveNow": "Live now",
+        "liveImmediately": "Live immediately",
+        "editTiming": "Edit Timing",
+        "startsInMinutes": "Starts in {{minutes}}m",
+        "durationFallback": "{{hours}}h",
+        "floorEyebrow": "STARTING FLOOR",
+        "floorHeading": "Opening Hammer Bid",
+        "startingBidA11y": "Starting bid",
+        "equivalentTo": "Equivalent to {{amount}}",
+        "quickPresets": "Quick Presets:",
+        "presetFloor50": "50% Floor",
+        "presetValue70": "70% Value",
+        "presetRetail90": "90% Near Retail",
+        "minBidStep": "Minimum bid step",
+        "minBidStepHint": "Each new bid must beat the last by at least this amount.",
+        "minBidStepA11y": "Minimum bid step",
+        "invalidIncrement": "Enter a valid bid step",
+        "incrementTooLarge": "Bid step is too large",
+        "reserveEyebrow": "SAFEGUARD PROTECTION",
+        "confidentialPill": "CONFIDENTIAL",
+        "reserveHeading": "Reserve Price (Optional)",
+        "reserveDesc": "Hidden from bidders. If bidding fails to reach your reserve, you are under no obligation to sell.",
+        "reserveA11y": "Reserve price",
+        "reservePlaceholder": "0.00 (Leave empty for no reserve)",
+        "protectedAt": "Protected at {{amount}}",
+        "setReserve": "Set Reserve:",
+        "presetReserve20": "+20% Over Start",
+        "presetReserveRetail": "Catalog Price",
+        "clearReserve": "Clear",
+        "buyNowEyebrow": "INSTANT UNLOCK",
+        "buyNowHeading": "Buy Now Option",
+        "buyNowTitle": "Enable Instant Checkout",
+        "buyNowDesc": "Allows a decisive buyer to terminate the auction and purchase instantly.",
+        "buyNowA11y": "Buy now price",
+        "instantBuyoutAt": "Instant buyout at {{amount}}",
+        "invalidBuyNow": "Enter a valid buy now price",
+        "settlementHeading": "AUCTION PROTOCOL GUARANTEE",
+        "protocolFeeLabel": "Protocol Fee",
+        "protocolFeeValue": "3% on successful sale",
+        "escrowLabel": "Escrow Release",
+        "escrowValue": "Released when delivery is confirmed",
+        "antiSnipingLabel": "Anti-Sniping Protection",
+        "antiSnipingValue": "+5 min on bids in the final 5 minutes",
+        "continueCta": "Configure Drop Economics →",
+        "continueA11y": "Continue to economics",
+        "backToTiming": "Timing",
+        "launchA11y": "Launch auction drop",
+        "resultOpeningBid": "OPENING BID",
+        "resultReserve": "RESERVE (CONFIDENTIAL)",
+        "resultBuyNow": "BUY NOW CEILING",
+        "returnToStudio": "Return to Seller Studio",
+        "picker": {
+          "title": "Choose a piece",
+          "search": "Search your listings",
+          "noMatches": "No listings match your search",
+          "empty": "No listings available",
+          "rowA11y": "Select {{title}}"
+        }
       },
       "mayExtend": "May extend",
       "extended": "Bidding extended",
@@ -2493,6 +2609,16 @@
       "unsettledSaleProceeds": "Unsettled sale proceeds",
       "withdrawable": "Withdrawable",
       "sellerEarnings": "Seller earnings",
+      "earnings": {
+        "awaitingDelivery": "Awaiting delivery",
+        "heldUntil": "Held until {{date}}",
+        "releaseDue": "Release window ended — the release is being applied",
+        "releaseNotScheduled": "Delivery confirmed — release not yet scheduled",
+        "deliveryException": "Exception — funds on hold pending resolution",
+        "onHold": "On hold",
+        "exceptionHeld": "On hold — delivery exception",
+        "showingOfTotal": "Showing {{shown}} of {{total}}"
+      },
       "safeguarded": "Safeguarded",
       "safeguardingPending": "Safeguarding pending",
       "evidence": "Evidence",
@@ -2502,7 +2628,46 @@
       "convertQuoteExpired": "quote expired — getting a fresh rate",
       "convertHeldHint": "This rate is held for {{countdown}}; the final amount is confirmed at execution and shown on your receipt.",
       "convertExpiredHint": "This quote has expired — the conversion is re-quoted at the live rate on confirm.",
-      "convertIndicativeHint": "This quote is indicative: final amounts are confirmed at execution and shown on your receipt."
+      "convertIndicativeHint": "This quote is indicative: final amounts are confirmed at execution and shown on your receipt.",
+      "history": {
+        "errorTitle": "Couldn't load history",
+        "errorSubtitle": "Check your connection and try again.",
+        "retry": "Try Again",
+        "emptyTitle": "No transactions yet",
+        "emptySubtitle": "Your 1ZE and fiat transactions will appear here once you start trading.",
+        "loadMoreRetry": "Couldn't load more · Retry",
+        "loadMoreRetryA11y": "Retry loading more activity",
+        "loadingMore": "Loading more…",
+        "rowA11y": "{{label}}, {{direction}} {{amount}}, {{time}}",
+        "title": "Activity",
+        "subtitle": "Wallet money movement",
+        "filterAll": "All",
+        "filter1ze": "1ZE",
+        "filterFiat": "Fiat",
+        "filterAllA11y": "Show all activity",
+        "filter1zeA11y": "Show 1ZE activity",
+        "filterFiatA11y": "Show fiat activity"
+      },
+      "direction": {
+        "credit": "credit",
+        "debit": "debit"
+      },
+      "txDetail": {
+        "status": {
+          "posted": "Posted"
+        },
+        "date": "Date",
+        "type": "Type",
+        "asset": "Asset",
+        "amount": "Amount",
+        "balanceAfter": "Balance after",
+        "reference": "Reference",
+        "related": "Related",
+        "fee": "Fee",
+        "anchor": "Anchor value (INR)",
+        "rate": "Gold rate (INR/g)",
+        "copy": "Copy {{value}}"
+      }
     },
     "order": {
       "title": "Order",
@@ -2516,6 +2681,14 @@
       "payBy": "Pay by {{time}}",
       "holdBuyerUntil": "Item held until {{time}} — pay before then to keep this order",
       "holdBuyerLapsed": "Your hold on this item lapsed — it may open to other buyers",
+      "escrowTitle": "Funds held in escrow",
+      "escrowAwaitingDelivery": "Payment confirmed. The seller is paid once delivery is confirmed.",
+      "escrowSellerHoldsUntilDelivery": "You are paid after delivery is confirmed.",
+      "escrowConfirmToRelease": "Delivery confirmed. Confirm receipt to release the funds to the seller.",
+      "escrowWindowUntil": "You have until {{date}} to report a problem. After that the funds go to the seller.",
+      "escrowWindowClosed": "The reporting window has ended. The payment to the seller is being processed.",
+      "escrowHeldUnspecified": "Your payment is held until this order is resolved.",
+      "escrowReleasedToSeller": "The funds for this order have been released to the seller.",
       "holdSellerUntil": "Held for the buyer until {{time}}",
       "holdSellerLapsed": "The buyer's hold lapsed — this order may be cancelled",
       "receipt": {
@@ -2972,10 +3145,9 @@
     "chat": {
       "seller": "Seller",
       "pinned": "Pinned",
+      "held": "Only you can see this",
       "placeholder": "Send a message…",
       "mutedPlaceholder": "The host muted you in this chat",
-      "reportTitle": "Report this message?",
-      "reportAction": "Report",
       "reportHint": "Long-press to report this message",
       "reportSuccess": "Report submitted. Thank you.",
       "reportFailed": "Failed to submit report. Please try again."
@@ -3035,6 +3207,7 @@
       "closesIn": "Closes in {{time}}",
       "closesInExtended": "Closes in {{time}} — {{extension}}",
       "chatMessage": "{{name}}: {{message}}",
+      "chatMessageHeld": "{{name}}: {{message}} — held for review, only you can see it",
       "pinnedMessage": "Pinned message from {{name}}: {{message}}"
     }
   },
@@ -3549,6 +3722,7 @@
       "reportContent": "Report content",
       "reportGroup": "Report group",
       "reportListing": "Report listing",
+      "reportMessage": "Report message",
       "subtitle": "Reports are confidential"
     },
     "received": {
@@ -4245,7 +4419,18 @@
       "flashOn": "on",
       "flashAuto": "auto",
       "railMore": "More",
-      "railMoreHint": "Opens timer, grid, hands-free, speed, green screen, and multi-capture tools"
+      "railMoreHint": "Opens timer, grid, hands-free, speed, green screen, and multi-capture tools",
+      "countdownPhoto": "Photo",
+      "countdownVideo": "Video",
+      "countdownA11y": "{{action}} in {{seconds}}",
+      "stagingFrame": "Frame {{index}} of {{count}}",
+      "stagingSelectHint": "Selects this frame",
+      "stagingDeselectHint": "Deselects this frame",
+      "stagingRemove": "Remove frame {{index}}",
+      "stagingRemoveHint": "Removes this capture from the batch",
+      "stagingDone": "Done ({{count}})",
+      "stagingDoneA11y": "Done, {{count}} captures selected",
+      "stagingDoneHint": "Finishes multi-capture and opens the editor with all captures"
     },
     "camera": {
       "toolsTitle": "Tools",
@@ -4281,6 +4466,81 @@
       "recentPhotoA11y": "Recent photo {{index}}",
       "recentVideoA11y": "Recent video {{index}}",
       "recentItemHint": "Opens this recent item"
+    },
+    "text": {
+      "emphasis": "Emphasis",
+      "spacing": "Spacing",
+      "tracking": "Tracking",
+      "trackingSlider": "Tracking slider",
+      "lineHeight": "Line height",
+      "lineHeightSlider": "Line height slider",
+      "bold": "Bold text",
+      "italic": "Italic text",
+      "underline": "Underline text",
+      "emphasisHint": "Toggles {{name}} emphasis",
+      "emphasisUnavailable": "{{name}} is not available in this typeface",
+      "colorTargetText": "Text",
+      "colorTargetBox": "Box",
+      "colorTargetHint": "Paints the {{target}} with the chosen color",
+      "colorTargetA11y": "Color {{target}}",
+      "colorScopeCaptionBox": "Caption box"
+    },
+    "upload": {
+      "phase": {
+        "preparing": "Preparing media…",
+        "transferring": "Uploading…",
+        "finalizing": "Finishing up…",
+        "done": "Upload complete"
+      },
+      "failedAtPhase": {
+        "preparing": "Failed while preparing media",
+        "transferring": "Failed while uploading",
+        "finalizing": "Failed while finishing up"
+      },
+      "normalization": {
+        "applied": "Media optimized for upload",
+        "skipped": "Uploaded as captured"
+      }
+    },
+    "drafts": {
+      "quarantinedBadge": "Needs recovery",
+      "quarantinedHint": "This draft may be damaged; it can be recovered in a future update",
+      "resumeError": {
+        "quarantined": "This draft can't be opened. It may be recoverable in a future update.",
+        "pendingDeletion": "This draft is being deleted and can't be opened right now."
+      },
+      "resumeRepaired": "Draft opened with some content removed"
+    },
+    "stickers": {
+      "link": {
+        "addTitle": "Add Link",
+        "editTitle": "Edit Link",
+        "defaultCta": "Link",
+        "urlLabel": "URL",
+        "urlPlaceholder": "depop.com or https://...",
+        "urlA11y": "Link URL",
+        "urlA11yHint": "Type the link URL",
+        "errorUnsupportedScheme": "Only http and https links can be added.",
+        "errorTooLong": "That link is too long.",
+        "errorInvalid": "Enter a valid link.",
+        "ctaLabel": "Button Text",
+        "ctaA11y": "Link button text",
+        "ctaA11yHint": "Type the button label",
+        "colorLabel": "Color",
+        "colorA11yHint": "Sets the link color",
+        "update": "Update",
+        "saveA11yAdd": "Add link",
+        "saveA11yEdit": "Update link",
+        "saveA11yHint": "Saves the link sticker",
+        "colors": {
+          "warmGold": "Warm gold",
+          "deepRed": "Deep red",
+          "forestGreen": "Forest green",
+          "royalBlue": "Royal blue",
+          "black": "Black",
+          "white": "White"
+        }
+      }
     }
   },
   "cutout": {
@@ -4885,6 +5145,20 @@
       "24h": "24h",
       "7d": "7d",
       "30d": "30d"
+    },
+    "filter": {
+      "all": "All",
+      "auction_live": "Live auctions",
+      "fresh_drop": "Fresh drops",
+      "price_drop": "Markdowns",
+      "emptyTitle": "Nothing here yet",
+      "emptySubtitle": "No items of this type right now."
+    },
+    "type": {
+      "auction_live": "LIVE AUCTION",
+      "fresh_drop": "FRESH DROP",
+      "price_drop": "MARKDOWN",
+      "sold": "SOLD"
     }
   },
   "auth": {
@@ -5158,6 +5432,8 @@
         "deliveryFailed": "Delivery failed",
         "parcelLost": "Parcel lost",
         "parcelDamaged": "Parcel damaged",
+        "smartSell": "Smart Sell update",
+        "caseOpened": "Case opened",
         "orderUpdate": "Order update",
         "orderNumber": "Order {{id}}",
         "yourOrder": "your order",
@@ -5171,9 +5447,16 @@
       "auction": {
         "outbid": "Outbid",
         "won": "Auction won",
+        "secondChance": "Second chance",
         "endingSoon": "Ending soon",
+        "newBid": "New bid",
         "prebid": "Pre-bid placed",
         "bidRetracted": "Bid retracted",
+        "cancelled": "Auction cancelled",
+        "reserveNotMet": "Reserve not met",
+        "awaitingPayment": "Awaiting payment",
+        "paymentExpired": "Payment expired",
+        "sold": "Sold",
         "update": "Auction update",
         "yourBid": "Your bid",
         "currentBid": "Current bid",
@@ -5186,6 +5469,10 @@
         "refundInitiated": "Refund started",
         "paymentFailed": "Payment failed",
         "verification": "Verification",
+        "buyoutAccepted": "Buyout accepted",
+        "verificationResponded": "Verification response",
+        "priceAlert": "Price alert",
+        "dripReceipt": "Distribution receipt",
         "transaction": "Transaction",
         "statusProcessed": "processed"
       },
@@ -5194,7 +5481,16 @@
         "systemUpdate": "System update",
         "thryft": "Thryft",
         "disputeOpened": "Dispute opened",
-        "statusUpdated": "Status updated"
+        "statusUpdated": "Status updated",
+        "reviewModerated": "Review moderated",
+        "publicationSuccess": "Scheduled post published",
+        "publicationBlocked": "Scheduled post blocked",
+        "publicationFailed": "Scheduled post failed",
+        "operatorReply": "Support replied",
+        "infoRequested": "Support needs information",
+        "caseResolved": "Case resolved",
+        "opsAlert": "Service alert",
+        "safetyOutcome": "Safety review completed"
       },
       "social": {
         "someone": "Someone",
@@ -5920,6 +6216,10 @@
       "moduleFailedA11y": "{{label}} couldn't load. Tap to retry.",
       "errorTitle": "Discovery unavailable",
       "errorSubtitle": "We couldn't load discovery right now. Check your connection and try again.",
+      "filteredPageEmptyTitle": "No {{category}} in these items",
+      "filteredPageEmptySubtitle": "Load more items or choose another category.",
+      "loadMoreItems": "Load more items",
+      "loadingMoreItems": "Loading more items…",
       "filteredEmptyTitle": "No {{category}} items yet",
       "filteredEmptySubtitle": "Try another category or check back soon.",
       "browseAll": "Browse all",

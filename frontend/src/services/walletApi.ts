@@ -235,6 +235,15 @@ interface CreatePayoutRequestResponse {
 interface ListPayoutRequestsResponse {
   ok: true;
   items: PayoutRequestPayload[];
+  /** Opaque keyset cursor for the next page — null/absent when the list
+   *  is exhausted. Older backends omit it; callers must degrade to a
+   *  single page rather than assume more pages exist. */
+  nextCursor?: string | null;
+}
+
+export interface PayoutRequestsPage {
+  items: PayoutRequestPayload[];
+  nextCursor: string | null;
 }
 
 function buildQuery(params: Record<string, string | number | boolean | undefined>) {
@@ -558,15 +567,21 @@ export async function createPayoutRequest(
   );
 }
 
+/**
+ * Page of payout requests (newest first). The endpoint accepts an opaque
+ * `cursor` (absent = first page) and returns `nextCursor` (null =
+ * exhausted). Backends that predate the contract omit nextCursor — the
+ * caller then sees a single page, never a phantom continuation.
+ */
 export async function listPayoutRequests(
   userId: string,
-  options?: { limit?: number }
-) {
-  const query = buildQuery({ limit: options?.limit });
+  options?: { limit?: number; cursor?: string | null }
+): Promise<PayoutRequestsPage> {
+  const query = buildQuery({ limit: options?.limit, cursor: options?.cursor ?? undefined });
   const payload = await fetchJson<ListPayoutRequestsResponse>(
     `/users/${encodeURIComponent(userId)}/payout-requests${query}`
   );
-  return payload.items;
+  return { items: payload.items, nextCursor: payload.nextCursor ?? null };
 }
 
 // ── Unknown-outcome reconciliation ──────────────────────────────────
@@ -832,6 +847,22 @@ export async function getWalletSnapshot(userId: string) {
 }
 
 // ── Seller wallet: pending vs available balance ───────────────────────
+/**
+ * Why an amount is not available, as stated by the read that lists it.
+ * The set is the closed projection in the balances route (its CASE is written
+ * against the states `orders_status_check` admits — migration 313), so a value
+ * outside it means the backend changed shape: the display layer then says a
+ * generic hold, it does not guess. 'unknown' is the backend's own
+ * admitted value for a row it cannot explain — never a client's invention.
+ */
+export type SellerEarningsHoldReason =
+  | 'awaiting_delivery'
+  | 'delivery_exception'
+  | 'release_not_scheduled'
+  | 'protection_window'
+  | 'release_due'
+  | 'unknown';
+
 export interface SellerWalletBalanceItem {
   orderId: string;
   listingTitle: string | null;
@@ -839,6 +870,11 @@ export interface SellerWalletBalanceItem {
   orderStatus: string;
   deliveredAt: string | null;
   releaseScheduledAt: string | null;
+  /** Stated by the server's projection, in the server's own clock judgement. */
+  holdReason: SellerEarningsHoldReason | string;
+  /** The server's answer to "has the release window passed". The device does
+   *  not decide this: a phone clock cannot judge an escrow window. */
+  releaseWindowClosed: boolean;
 }
 
 export interface SellerWalletBalancesResponse {
@@ -847,8 +883,17 @@ export interface SellerWalletBalancesResponse {
     availableGbp: number;
     pendingGbp: number;
     heldInReserveGbp: number;
+    /** Money held by a failed delivery. Its own total, never part of
+     *  pendingGbp — the two figures are stated separately so they cannot be
+     *  summed into a number the backend never computed. */
+    exceptionHeldGbp: number;
   };
   pendingBreakdown: SellerWalletBalanceItem[];
+  /** True count behind the capped breakdown. The backend sends it precisely so
+   *  the surface can say how much of the list it is showing; without it a
+   *  truncated list reads as the whole story. */
+  pendingOrderCount: number;
+  exceptionHeldCount: number;
 }
 
 export async function getSellerWalletBalances(userId: string) {
@@ -882,15 +927,26 @@ interface WalletLedgerResponse {
   ok: true;
   wallet: unknown;
   items: WalletLedgerItem[];
+  /** Opaque keyset cursor (id DESC) for the next page — null/absent when
+   *  exhausted. Mirrors /users/:userId/market-history. Older backends omit
+   *  it; the caller then treats the first page as the whole ledger. */
+  nextCursor?: string | null;
 }
 
+/**
+ * Fetch one page of the wallet ledger (newest first). `cursor` is the
+ * opaque `nextCursor` from the previous page — absent = first page. The
+ * response's `nextCursor` is null when the ledger is exhausted, so callers
+ * paginate on `response.nextCursor != null` rather than on a filled page.
+ */
 export async function getWalletLedger(
   userId: string,
-  options?: { asset?: 'ALL' | '1ZE' | 'FIAT'; limit?: number }
+  options?: { asset?: 'ALL' | '1ZE' | 'FIAT'; limit?: number; cursor?: string | null }
 ) {
   const params = new URLSearchParams();
   params.set('asset', options?.asset ?? 'ALL');
   params.set('limit', String(options?.limit ?? 100));
+  if (options?.cursor) params.set('cursor', options.cursor);
   return fetchJson<WalletLedgerResponse>(
     `/wallet/1ze/${encodeURIComponent(userId)}/ledger?${params.toString()}`
   );

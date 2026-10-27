@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Control, Space, Radius } from '../../theme/designTokens';
 import { IconHitTarget } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -65,7 +65,7 @@ export function FilterChipsBar({
             hapticFeedback="light"
           >
             <Text style={styles.filterChipText} numberOfLines={1}>{chip.label}</Text>
-            <Ionicons name="close" size={13} color={colors.textSecondary} />
+            <AppIcon concept="close" size={13} color="textSecondary" decorative />
           </AnimatedPressable>
         ))}
         <AnimatedPressable

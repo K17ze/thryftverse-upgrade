@@ -1,12 +1,14 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useHaptic } from '../../hooks/useHaptic';
+import { BottomSheet } from '../BottomSheet';
 
 /**
  * Overflow bottom sheet — lower-frequency hero actions that don't fit
@@ -45,15 +47,21 @@ export function CoOwnOverflowSheet({
 }: CoOwnOverflowSheetProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const reducedMotion = useReducedMotion();
   const haptic = useHaptic();
+  const reducedMotion = useReducedMotion();
 
   const handleAction = (cb: () => void) => {
     if (!reducedMotion) haptic.light();
     cb();
   };
 
-  const actions = [
+  const actions: Array<{
+    icon: keyof typeof Ionicons.glyphMap;
+    /** 'heart'/'eye' are semantic keys whose outline alias differs — pass the filled variant explicitly. */
+    iconFilled?: boolean;
+    label: string;
+    onPress: () => void;
+  }> = [
     ...(onShare ? [{
       icon: 'share-outline' as keyof typeof Ionicons.glyphMap,
       label: 'Share asset',
@@ -71,7 +79,10 @@ export function CoOwnOverflowSheet({
       }),
     }] : []),
     {
-      icon: (isFav ? 'heart' : 'heart-outline') as keyof typeof Ionicons.glyphMap,
+      // 'heart' is a SemanticIconMap pair — `variant` in the row renderer
+      // resolves 'heart-outline' at rest and 'heart' when filled.
+      icon: 'heart' as keyof typeof Ionicons.glyphMap,
+      iconFilled: isFav,
       label: isFav ? 'Favourited' : 'Favourite',
       onPress: () => handleAction(() => {
         onToggleFav();
@@ -79,7 +90,8 @@ export function CoOwnOverflowSheet({
       }),
     },
     {
-      icon: (isWatched ? 'eye' : 'eye-outline') as keyof typeof Ionicons.glyphMap,
+      icon: 'eye' as keyof typeof Ionicons.glyphMap,
+      iconFilled: isWatched,
       label: isWatched ? 'Watching' : 'Watch',
       onPress: () => handleAction(() => {
         onWatch();
@@ -103,25 +115,8 @@ export function CoOwnOverflowSheet({
   ];
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType={reducedMotion ? 'none' : 'slide'}
-      onRequestClose={onClose}
-      accessibilityViewIsModal
-    >
-      <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
-        <Pressable style={styles.backdropPress} onPress={onClose} accessibilityLabel="Close more actions" />
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.background,
-              paddingBottom: Math.max(insets.bottom, Space.md),
-            },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.6} scrollable={false}>
+        <View style={[styles.content, { paddingBottom: Math.max(insets.bottom, Space.md) }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>
               More actions
@@ -133,7 +128,7 @@ export function CoOwnOverflowSheet({
               accessibilityRole="button"
               style={styles.closeBtn}
             >
-              <Ionicons name="close" size={22} color={colors.textSecondary} />
+              <AppIcon concept="close" size="standard" color="textSecondary" decorative />
             </Pressable>
           </View>
           <View style={styles.actionList}>
@@ -145,7 +140,7 @@ export function CoOwnOverflowSheet({
                 accessibilityLabel={action.label}
                 accessibilityRole="button"
               >
-                <Ionicons name={action.icon} size={20} color={colors.textPrimary} />
+                <AppIcon name={action.icon} variant={action.iconFilled ? 'filled' : 'outline'} size="md" color="textPrimary" decorative />
                 <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
                   {action.label}
                 </Text>
@@ -153,30 +148,13 @@ export function CoOwnOverflowSheet({
             ))}
           </View>
         </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdropPress: {
-    flex: 1,
-  },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    maxHeight: '60%',
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.sm,
-    alignSelf: 'center',
-    marginTop: Space.sm,
+  content: {
+    backgroundColor: 'transparent',
   },
   header: {
     flexDirection: 'row',

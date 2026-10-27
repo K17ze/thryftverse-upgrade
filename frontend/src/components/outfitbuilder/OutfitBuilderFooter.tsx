@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space, Stroke } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
 import { saveCtaTitle } from './outfitBuilderViewModels';
 
@@ -28,7 +28,7 @@ function OutfitBuilderFooterImpl({ filledCount, onSave, onShare }: OutfitBuilder
           accessibilityLabel="Share outfit"
           hapticFeedback="light"
         >
-          <Ionicons name="share-outline" size={22} color={colors.textPrimary} />
+          <AppIcon concept="share" size="standard" color="textPrimary" decorative />
         </AnimatedPressable>
         <View style={{ flex: 1 }}>
           <AppButton
@@ -37,8 +37,8 @@ function OutfitBuilderFooterImpl({ filledCount, onSave, onShare }: OutfitBuilder
             size="lg"
             onPress={onSave}
             disabled={filledCount < 2}
-            icon={<Ionicons name="bookmark-outline" size={18} color={filledCount >= 2 ? colors.background : colors.textPrimary} />}
-            trailingIcon={<Ionicons name="arrow-forward" size={18} color={filledCount >= 2 ? colors.background : colors.textMuted} />}
+            icon={<AppIcon concept="bookmark" size="compact" color={filledCount >= 2 ? colors.background : colors.textPrimary} decorative />}
+            trailingIcon={<AppIcon concept="forward" size="compact" color={filledCount >= 2 ? colors.background : colors.textMuted} decorative />}
           />
         </View>
       </View>

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { Caption, BodyEmphasis, Meta } from '../ui/Text';
 import { CachedImage } from '../CachedImage';
 import * as WebBrowser from 'expo-web-browser';
@@ -94,7 +94,7 @@ export function LinkPreviewCard({
           <Caption color={colors.textSecondary} numberOfLines={1}>{url}</Caption>
         )}
         <View style={styles.domainRow}>
-          <Ionicons name="link-outline" size={12} color={colors.textMuted} />
+          <AppIcon name="link" size="micro" color="textMuted" decorative />
           <Caption color={colors.textMuted}>{localPreview.domain}</Caption>
         </View>
       </View>

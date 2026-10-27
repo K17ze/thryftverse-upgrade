@@ -55,7 +55,9 @@ export function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md,
-    padding: Space.md },
+    paddingVertical: Space.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border },
   draftRowPressed: {
     opacity: 0.85 },
   draftThumb: {
@@ -77,22 +79,10 @@ export function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs },
-  draftTypeDot: {
-    width: 8,
-    height: 8,
-    borderRadius: Radius.full,
-    marginRight: Space.xxs },
-  draftTypeDotLook: {
-    backgroundColor: colors.textPrimary },
-  draftTypeDotPoster: {
-    backgroundColor: colors.warning },
   draftMeta: {
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.meta.size,
     color: colors.textSecondary },
-  actions: {
-    flexDirection: 'row',
-    gap: Space.xs },
   actionBtn: {
     width: Control.hit,
     height: Control.hit,

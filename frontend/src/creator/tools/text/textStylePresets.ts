@@ -1,4 +1,5 @@
 import { textStyleDefinition } from '../../../../modules/thryft-media-export/src/textTypography';
+import type { TextColorRange } from '../../../../modules/thryft-media-export/src/textColorRanges';
 /**
  * textStylePresets — curated text style families for the creator text editor.
  *
@@ -75,6 +76,7 @@ export const TEXT_STYLE_PRESETS: TextStylePreset[] = ([
 export interface TextStyleConfig {
   text: string;
   textStyle: string;
+  colorRanges?: TextColorRange[];
   // Legacy color (backward compat) — migrated to `fill` on load
   textColor: string;
   backgroundColor?: string;

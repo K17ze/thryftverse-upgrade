@@ -11,10 +11,10 @@ import {
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import type { MultiDragCommit, MultiDragOwnerTransform, MultiDragPosition } from '../../shared/useMultiSelect';
-import { applyRotationDetent, beginLayerManipulation, finishLayerManipulation, settleLayerManipulation, settleGroupPositions, PAN_PART, PINCH_PART, ROTATION_PART, HANDLE_PARTS, TRANSFORM_PARTS, type LayerManipulation, type LayerTransformValues } from './layerManipulation';
+import { beginLayerManipulation, finishLayerManipulation, settleLayerManipulation, settleGroupPositions, PAN_PART, PINCH_PART, ROTATION_PART, HANDLE_PARTS, TRANSFORM_PARTS, type LayerManipulation, type LayerTransformValues } from './layerManipulation';
+import { applyRotationDetent, applyScaleConstraint, snapWithHysteresis } from './layerTransformSnap';
 import {
   RAD_TO_DEG,
-  SMART_GUIDE_THRESHOLD_PX,
   TRASH_ZONE_THRESHOLD,
   normaliseDegrees } from './layerGeometry';
 
@@ -186,7 +186,12 @@ export function useLayerGestures({
     origin: { x: layer.x * canvasWidth, y: layer.y * canvasHeight, scale: layer.scale, rotation: layer.rotation } });
   const multiEpoch = useSharedValue(0);
   const pendingTransform = useSharedValue<LayerTransformValues | null>(null);
-  const rotationDetentSV = useSharedValue(0);
+  const scaleSnapAllowedSV = useSharedValue(1);
+  // Captured rotation detent angle — NaN while the twist is free.
+  const rotationDetentSV = useSharedValue(Number.NaN);
+  // Index of the guide currently holding each drag axis — -1 while free.
+  const snapIndexXSV = useSharedValue(-1);
+  const snapIndexYSV = useSharedValue(-1);
   const notifyManipulation = useCallback((active: boolean) => {
     if (!active || live.current) {
       notifiedActive.current = active;
@@ -230,6 +235,7 @@ export function useLayerGestures({
       x: translateX.value, y: translateY.value, scale: scaleSV.value, rotation: rotationSV.value,
     });
     if (next === previous) return false;
+    if ((part & HANDLE_PARTS) !== 0) scaleSnapAllowedSV.value = 1;
     session.value = next;
     if (wasIdle) {
       if (manipulationActiveSV) manipulationActiveSV.value = 1;
@@ -237,7 +243,7 @@ export function useLayerGestures({
       liftSV.value = 1;
     }
     return !session.value.cancelled;
-  }, [session, translateX, translateY, scaleSV, rotationSV, manipulationActiveSV, notifyManipulation, liftSV]);
+  }, [session, translateX, translateY, scaleSV, rotationSV, manipulationActiveSV, notifyManipulation, liftSV, scaleSnapAllowedSV]);
 
 
   const handlePress = useCallback(() => {
@@ -284,7 +290,7 @@ export function useLayerGestures({
     [layer, siblingLayers, canvasWidth, canvasHeight],
   );
 
-  const commitManipulation = useCallback((values: LayerTransformValues, origin: LayerTransformValues, parts: number, epoch: number, snapped: boolean, revision: number, positions?: MultiDragPosition[]) => {
+  const commitManipulation = useCallback((values: LayerTransformValues, origin: LayerTransformValues, parts: number, epoch: number, snapped: boolean, scaleSnapped: boolean, revision: number, positions?: MultiDragPosition[]) => {
     if (!live.current) return;
     try {
       if (isMultiSelectActive && multiDrag && onMultiDragCommit && (parts & PAN_PART) !== 0) {
@@ -295,7 +301,8 @@ export function useLayerGestures({
       const updates: Partial<CreatorLayer> = {};
       if ((parts & PAN_PART) !== 0) { updates.x = values.x / canvasWidth; updates.y = values.y / canvasHeight; }
       if ((parts & TRANSFORM_PARTS) !== 0) { updates.scale = values.scale; updates.rotation = values.rotation; }
-      if (snapped || (parts & HANDLE_PARTS) !== 0) haptic.light();
+      if (scaleSnapped) haptic.selection();
+      else if (snapped || (parts & HANDLE_PARTS) !== 0) haptic.light();
       onTransformChange?.(layer.id, updates);
     } finally {
       notifyCompletion(revision);
@@ -308,10 +315,11 @@ export function useLayerGestures({
     finally { notifyCompletion(revision); }
   }, [haptic, onDelete, layer.id, notifyCompletion]);
 
-  const finishManipulation = useCallback((part: number, success: boolean) => {
+  const finishManipulation = useCallback((part: number, success: boolean, allowScaleSnap = true) => {
     'worklet';
     const previous = session.value;
     if ((previous.active & part) === 0) return;
+    if (!allowScaleSnap) scaleSnapAllowedSV.value = 0;
     const next = finishLayerManipulation(previous, part, success);
     session.value = next;
     if (next.cancelled) {
@@ -350,7 +358,7 @@ export function useLayerGestures({
     }
     const groupDrag = isMultiSelectActive && multiDrag && onMultiDragCommit && (next.participants & PAN_PART) !== 0;
     const settled = settleLayerManipulation(values, groupDrag ? next.participants & ~PAN_PART : next.participants,
-      layer.width, layer.height, canvasWidth, canvasHeight);
+      layer.width, layer.height, canvasWidth, canvasHeight, next.origin.scale, scaleSnapAllowedSV.value === 1);
     const moved = (next.participants & PAN_PART) !== 0
       && (settled.values.x !== next.origin.x || settled.values.y !== next.origin.y);
     const transformed = (next.participants & TRANSFORM_PARTS) !== 0
@@ -377,10 +385,10 @@ export function useLayerGestures({
       if (positions) commitPeersOnUI(registry, multiDrag, values.x - next.origin.x, values.y - next.origin.y,
         multiEpoch.value, positions, canvasWidth, canvasHeight, pendingTransform, layer.id);
     }
-    runOnJS(commitManipulation)(settled.values, next.origin, next.participants, multiEpoch.value, settled.snapped, next.revision, positions);
+    runOnJS(commitManipulation)(settled.values, next.origin, next.participants, multiEpoch.value, settled.snapped, settled.scaleSnapped, next.revision, positions);
   }, [session, translateX, translateY, scaleSV, rotationSV, wasInTrashZoneSV, isInTrashZoneSV, multiDrag, multiEpoch,
     layer.id, layer.width, layer.height, manipulationActiveSV, notifyCompletion, liftSV, setShowGuides, onGuidesChange,
-    canvasWidth, canvasHeight, isMultiSelectActive, onDelete, deleteManipulation, onMultiDragCommit, commitManipulation, pendingTransform]);
+    canvasWidth, canvasHeight, isMultiSelectActive, onDelete, deleteManipulation, onMultiDragCommit, commitManipulation, pendingTransform, scaleSnapAllowedSV]);
 
   const panGesture = useMemo(
     () =>
@@ -395,6 +403,8 @@ export function useLayerGestures({
           wasInTrashZoneSV.value = 0;
           if (isInTrashZoneSV) isInTrashZoneSV.value = 0;
           didSnap.value = 0;
+          snapIndexXSV.value = -1;
+          snapIndexYSV.value = -1;
           // Claim the shared multi-drag channel before the JS round-trip —
           // peers start following on the very next UI frame. The epoch bump
           // invalidates any still-in-flight commit from a previous drag.
@@ -424,21 +434,16 @@ export function useLayerGestures({
           let newX = startX.value + e.translationX;
           let newY = startY.value + e.translationY;
           if (!isMultiSelectActive) {
-            let snapped = false;
-            for (let i = 0; i < snapTargetX.length; i++) {
-              if (Math.abs(newX - snapTargetX[i]) < SMART_GUIDE_THRESHOLD_PX) {
-                newX = snapTargetX[i];
-                snapped = true;
-                break;
-              }
-            }
-            for (let i = 0; i < snapTargetY.length; i++) {
-              if (Math.abs(newY - snapTargetY[i]) < SMART_GUIDE_THRESHOLD_PX) {
-                newY = snapTargetY[i];
-                snapped = true;
-                break;
-              }
-            }
+            // Hysteresis: a captured guide holds until the finger strays
+            // past the exit band, so the snap + its haptic can't flicker
+            // at the capture edge.
+            const snapX = snapWithHysteresis(newX, snapTargetX, snapIndexXSV.value);
+            snapIndexXSV.value = snapX.capturedIndex;
+            newX = snapX.position;
+            const snapY = snapWithHysteresis(newY, snapTargetY, snapIndexYSV.value);
+            snapIndexYSV.value = snapY.capturedIndex;
+            newY = snapY.position;
+            const snapped = snapX.capturedIndex >= 0 || snapY.capturedIndex >= 0;
             if (snapped && didSnap.value === 0) {
               didSnap.value = 1;
               runOnJS(haptic.selection)();
@@ -466,7 +471,7 @@ export function useLayerGestures({
           }
         })
         .onFinalize((_event, success) => finishManipulation(PAN_PART, success)),
-    [mode, layer.locked, layer.id, translateX, translateY, startX, startY, beginManipulation, finishManipulation, session, multiEpoch, isMultiSelectActive, onMultiDragStart, onMultiDragCommit, onDelete, canvasHeight, isInTrashZoneSV, wasInTrashZoneSV, onTrashZoneEnter, haptic, snapTargetX, snapTargetY, didSnap, multiDrag, handlePress, setShowGuides]
+    [mode, layer.locked, layer.id, translateX, translateY, startX, startY, beginManipulation, finishManipulation, session, multiEpoch, isMultiSelectActive, onMultiDragStart, onMultiDragCommit, onDelete, canvasHeight, isInTrashZoneSV, wasInTrashZoneSV, onTrashZoneEnter, haptic, snapTargetX, snapTargetY, didSnap, snapIndexXSV, snapIndexYSV, multiDrag, handlePress, setShowGuides]
   );
 
   const pinchGesture = useMemo(
@@ -475,12 +480,15 @@ export function useLayerGestures({
         .enabled(mode === 'edit' && !layer.locked)
         .onStart(() => {
           if (!beginManipulation(PINCH_PART)) return;
+          scaleSnapAllowedSV.value = 1;
           startScale.value = scaleSV.value;
           lastBadgeSV.value = -1;
         })
         .onUpdate((e) => {
           if (session.value.cancelled || (session.value.active & PINCH_PART) === 0) return;
-          scaleSV.value = startScale.value * e.scale;
+          // Elastic bound: the layer trails the pinch past SCALE_MIN/MAX,
+          // then the commit clamp springs it back (rubber-band return).
+          scaleSV.value = applyScaleConstraint(startScale.value * e.scale);
           // Dedupe: the badge only crosses the bridge when the displayed
           // integer changes — not on every move event.
           const pct = Math.round(scaleSV.value * 100);
@@ -489,8 +497,8 @@ export function useLayerGestures({
             runOnJS(setGestureBadge)(`${pct}%`);
           }
         })
-        .onFinalize((_event, success) => finishManipulation(PINCH_PART, success)),
-    [mode, layer.locked, scaleSV, startScale, beginManipulation, finishManipulation, session, lastBadgeSV]
+        .onFinalize((event, success) => finishManipulation(PINCH_PART, success, (event.numberOfPointers ?? 0) <= 1)),
+    [mode, layer.locked, scaleSV, startScale, beginManipulation, finishManipulation, session, lastBadgeSV, scaleSnapAllowedSV]
   );
 
   const rotationGesture = useMemo(
@@ -501,18 +509,18 @@ export function useLayerGestures({
           if (!beginManipulation(ROTATION_PART)) return;
           startRotation.value = rotationSV.value;
           lastBadgeSV.value = -1;
-          rotationDetentSV.value = 0;
+          rotationDetentSV.value = Number.NaN;
         })
         .onUpdate((e) => {
           if (session.value.cancelled || (session.value.active & ROTATION_PART) === 0) return;
-          const live = applyRotationDetent(startRotation.value + e.rotation * RAD_TO_DEG);
+          const live = applyRotationDetent(startRotation.value + e.rotation * RAD_TO_DEG, rotationDetentSV.value);
           rotationSV.value = live.rotation;
-          // One tick on entering a detent, none while held or on leaving.
-          const inDetent = live.detent ? 1 : 0;
-          if (inDetent !== rotationDetentSV.value) {
-            rotationDetentSV.value = inDetent;
-            if (inDetent === 1) runOnJS(haptic.selection)();
+          // One tick on entering a detent (or hopping to a new stop on a
+          // fast flick), none while held or on leaving.
+          if (!Number.isNaN(live.captured) && live.captured !== rotationDetentSV.value) {
+            runOnJS(haptic.selection)();
           }
+          rotationDetentSV.value = live.captured;
           const deg = Math.round(normaliseDegrees(rotationSV.value));
           if (deg !== lastBadgeSV.value) {
             lastBadgeSV.value = deg;

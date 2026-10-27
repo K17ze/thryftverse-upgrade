@@ -254,6 +254,50 @@ export function returnCaseEvidenceAskOpenSql(caseAlias: string): string {
 }
 
 /**
+ * SQL for the attachments this case's record holds, as one JSON array ordered by
+ * `ordinal` — the position the record lists each attachment in.
+ *
+ * The attachments are rows in `return_case_evidence` (381_return_case_evidence_
+ * identity.sql) and this is the one expression every case read reaches them
+ * through, for the same reason the predicates above are functions rather than text
+ * written out per query: written separately they drift, and a case whose tiles are
+ * ordered one way on the order page and another way on its own page is exactly the
+ * desync those functions exist to prevent.
+ *
+ * Each entry carries the row's `id` because the record's identity for an
+ * attachment is what a removal is now addressed to. Until 381 a case's evidence
+ * was a flat `text[]`, which made "restate the whole list minus one address" the
+ * only verb the record had — and match-by-value on an address the buyer attached
+ * twice takes off whichever one the scan reaches first, not the one the reader
+ * pointed at. The reference models this as per-cell identity throughout:
+ * `aftersales.rtn.component.ReturnPhotoCellComponent.getUniqueId(): java.lang.String`
+ * (ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76) and the
+ * matching per-row model in its dispute flow, `aftersales.paymentdispute.wiremodel.
+ * EvidenceModel` with `evidenceId: String`
+ * (ev_88bf313b857c501cb6b6a27c12e438deab0887e18a827fb5e3946c75f4eb9ad4).
+ *
+ * `COALESCE(..., '[]')` keeps the column a list even for a case holding nothing,
+ * so a read answers "no attachments" without every caller handling a null twice.
+ */
+export function returnCaseEvidenceItemsSql(caseAlias: string): string {
+  return `(
+    SELECT COALESCE(
+      jsonb_agg(
+        jsonb_build_object(
+          'id', attachment.id,
+          'media_url', attachment.media_url,
+          'added_at', attachment.added_at::text
+        )
+        ORDER BY attachment.ordinal
+      ),
+      '[]'::jsonb
+    )
+    FROM return_case_evidence attachment
+    WHERE attachment.return_case_id = ${caseAlias}.id
+  )`;
+}
+
+/**
  * SQL for "this open case owes the buyer something they can actually do": the decision has come
  * around to them, or more evidence has been asked of them and nothing has answered it. Only the
  * buyer's side is composed this way. A seller who has asked for evidence has not discharged the
@@ -420,6 +464,30 @@ export function computeStepInEligibility(input: {
   return { eligible: now >= new Date(eligibleAt).getTime(), eligibleAt };
 }
 
+/**
+ * One attachment row, exactly as `returnCaseEvidenceItemsSql` projects it. `id` is
+ * the record's identity for the attachment (`return_case_evidence.id`, `rcev_`
+ * prefix, migration 381) and the value a removal route is addressed to. `added_at`
+ * is a recorded time for every row a route wrote, and the case's creation time for
+ * rows the migration backfilled from the array that column used to be — the
+ * attribution is stated in 381_return_case_evidence_identity.sql and no surface
+ * renders it as a claim.
+ */
+interface ReturnCaseEvidenceItemRow {
+  id: string;
+  media_url: string;
+  added_at: string;
+}
+
+/** Maps projected attachment rows to their wire shape. The identity travels. */
+function serializeEvidenceItems(items: ReturnCaseEvidenceItemRow[] | null | undefined) {
+  return (items ?? []).map((attachment) => ({
+    id: attachment.id,
+    mediaUrl: attachment.media_url,
+    addedAt: attachment.added_at,
+  }));
+}
+
 interface ReturnCaseRow {
   id: string;
   order_id: string;
@@ -429,7 +497,7 @@ interface ReturnCaseRow {
   status: ReturnCaseStatus;
   reason: string;
   description: string | null;
-  evidence_media_urls: string[];
+  evidence_items: ReturnCaseEvidenceItemRow[];
   return_window_deadline: string | null;
   return_carrier: string | null;
   return_tracking_number: string | null;
@@ -766,46 +834,6 @@ export function evidenceExpectationForReason(
   return { minimumCount: minimum };
 }
 
-/**
- * What changed between the attachments a case held and the attachments it now holds.
- *
- * Counted as a difference between the two lists, not as a difference in their lengths, and
- * counted over occurrences rather than over distinct values: the same address can legitimately
- * appear twice on one case, and a buyer who swaps a photograph of the packaging for a
- * photograph of the damage sends back exactly as many attachments as they had. Length
- * arithmetic reads that as nothing happening, and "nothing happened" is the wrong thing to tell
- * a seller who is deciding on the case.
- *
- * Pure, so the arithmetic is testable without a database - the same reason the notice policy
- * below is.
- */
-export function describeEvidenceChange(
-  previous: readonly string[],
-  next: readonly string[],
-): { added: number; removed: number } {
-  const remaining = new Map<string, number>();
-  for (const url of next) remaining.set(url, (remaining.get(url) ?? 0) + 1);
-
-  let removed = 0;
-  for (const url of previous) {
-    const left = remaining.get(url) ?? 0;
-    if (left > 0) remaining.set(url, left - 1);
-    else removed += 1;
-  }
-
-  const stillMissing = new Map<string, number>();
-  for (const url of previous) stillMissing.set(url, (stillMissing.get(url) ?? 0) + 1);
-
-  let added = 0;
-  for (const url of next) {
-    const left = stillMissing.get(url) ?? 0;
-    if (left > 0) stillMissing.set(url, left - 1);
-    else added += 1;
-  }
-
-  return { added, removed };
-}
-
 export type ReturnCaseNoticeAudience = 'buyer' | 'seller' | 'both';
 
 export interface ReturnCaseNotice {
@@ -851,6 +879,30 @@ export function describeReturnCaseNotice(input: {
   const other: ReturnCaseNoticeAudience =
     actorRole === 'buyer' ? 'seller' : actorRole === 'seller' ? 'buyer' : 'both';
 
+  const evidenceChange = input.evidenceChange;
+  // An attachment taken back off a case does not move it, so the event that records it carries
+  // whichever state the case was already in - 'requested' as readily as 'evidence_review'. It is
+  // answered here rather than inside the state switch for the reason the switch cannot answer it:
+  // the state is not the news. Read out of 'requested' the switch would re-announce a return the
+  // seller was told about the day it opened, and say nothing about the photograph that just came
+  // off it. The decision still waits on the seller, so this is not a notice that asks for nothing.
+  if (
+    evidenceChange &&
+    evidenceChange.removed > 0 &&
+    actorRole === 'buyer' &&
+    RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(toStatus)
+  ) {
+    return {
+      audience: 'seller',
+      eventType: 'resolution_status_changed',
+      title: 'Return evidence changed',
+      body: evidenceChange.added > 0
+        ? `The buyer changed the attachments on their return request: ${evidenceChange.removed} taken off, ${evidenceChange.added} added.`
+        : `The buyer removed ${evidenceChange.removed} ${evidenceChange.removed === 1 ? 'attachment' : 'attachments'} from their return request.`,
+      requiresAction: true,
+    };
+  }
+
   switch (toStatus) {
     case 'requested':
       return {
@@ -861,7 +913,6 @@ export function describeReturnCaseNotice(input: {
         requiresAction: true,
       };
     case 'evidence_review': {
-      const change = input.evidenceChange;
       if (actorRole !== 'buyer') {
         // Nothing but the buyer's own route reaches this state as the buyer: the evidence route
         // answers 403 to anyone else. So a transition into evidence review made by the seller or
@@ -877,22 +928,8 @@ export function describeReturnCaseNotice(input: {
           requiresAction: true,
         };
       }
-      if (change && change.removed > 0) {
-        // Something came off the case. A seller mid-decision is deciding on what the record
-        // holds, so what they need to know is the change, and a notice that said "added" here
-        // would be the same kind of lie as a control that only produces a refusal - the buyer
-        // took a photograph back, and the seller would be told the opposite of what happened.
-        // The decision still waits on them, so this is not a notice that asks for nothing.
-        return {
-          audience: 'seller',
-          eventType: 'resolution_status_changed',
-          title: 'Return evidence changed',
-          body: change.added > 0
-            ? `The buyer changed the attachments on their return request: ${change.removed} taken off, ${change.added} added.`
-            : `The buyer removed ${change.removed} ${change.removed === 1 ? 'attachment' : 'attachments'} from their return request.`,
-          requiresAction: true,
-        };
-      }
+      // A removal is not decided here: it is answered above, in the one place that
+      // recognises an attachment coming off regardless of which open state it happened in.
       // The first upload moves requested -> evidence_review; later uploads
       // stay put. Either way the seller has new evidence to read.
       return {
@@ -1102,7 +1139,12 @@ function serializeReturnCase(row: ReturnCaseRow) {
     status: row.status,
     reason: row.reason,
     description: row.description,
-    evidenceMediaUrls: row.evidence_media_urls,
+    /** The attachments the record holds, each one named by the id its row carries.
+     *  This is a list of things now, not a list of addresses: taking one off a case
+     *  (DELETE /return-cases/:id/evidence/:evidenceId) acts on the attachment the
+     *  reader pointed at, and every surface that lists them lists the same rows in
+     *  the same order, because they all come from returnCaseEvidenceItemsSql. */
+    evidence: serializeEvidenceItems(row.evidence_items),
     /** What this case's reason asks for as evidence, resolved from RETURN_REQUEST_MEDIA_
      *  REQUIREMENTS above. Null when the reason asks for nothing or is not a reason this
      *  vocabulary can read. A surface states a shortfall only from this value - never from
@@ -1453,10 +1495,10 @@ export function registerReturnRoutes({
       await client.query(
         `INSERT INTO return_cases
            (id, order_id, buyer_id, seller_id, basis, status,
-            reason, description, evidence_media_urls, return_window_deadline,
+            reason, description, return_window_deadline,
             requested_amount_gbp)
          VALUES ($1, $2, $3, $4, $5, 'requested',
-                 $6, $7, $8, $9, $10)`,
+                 $6, $7, $8, $9)`,
         [
           returnCaseId,
           orderId,
@@ -1465,11 +1507,23 @@ export function registerReturnRoutes({
           basis,
           payload.reason,
           payload.description ?? null,
-          payload.evidenceMediaUrls,
           returnWindowDeadline,
           requestedAmountGbp,
         ],
       );
+
+      // The attachments named with the request get their own rows in the same
+      // transaction (return_case_evidence, migration 381), in the order the buyer
+      // named them: a case is opened with its evidence, and from this moment each
+      // attachment is a thing the record can be pointed at — which is what lets
+      // the buyer's first surface already carry a per-attachment removal.
+      for (const [ordinal, mediaUrl] of payload.evidenceMediaUrls.entries()) {
+        await client.query(
+          `INSERT INTO return_case_evidence (id, return_case_id, media_url, ordinal)
+           VALUES ($1, $2, $3, $4)`,
+          [`rcev_${crypto.randomUUID()}`, returnCaseId, mediaUrl, ordinal],
+        );
+      }
 
       await recordTransition(
         client,
@@ -1529,7 +1583,7 @@ export function registerReturnRoutes({
         // read, and a seller row that cannot be read must never drop it - it
         // only means the counterparty fact is unresolved.
         `SELECT rc.id, rc.order_id, rc.buyer_id, rc.seller_id, rc.basis, rc.status,
-                rc.reason, rc.description, rc.evidence_media_urls,
+                rc.reason, rc.description, ${returnCaseEvidenceItemsSql('rc')} AS evidence_items,
                 rc.return_window_deadline::text, rc.return_carrier, rc.return_tracking_number,
                 rc.return_label_url, rc.inspection_notes, rc.inspection_condition,
                 rc.proposed_remedy, rc.remedy_amount_gbp, rc.requested_amount_gbp,
@@ -1584,26 +1638,28 @@ export function registerReturnRoutes({
   });
 
   // POST /return-cases/:returnCaseId/evidence
-  // The one route that owns what a case holds as evidence. A buyer may add to that list
-  // ('append', what the upload picker has always done) or restate it ('replace' - the list the
-  // case should now hold). Restating it is the act a buyer needs when the photograph they sent
-  // is the wrong one: until now there was no way to take an attachment back off a return.
+  // The route that adds to what a case holds as evidence. An append names at least one
+  // attachment - the assertion the previous schema made for every caller and mode, which
+  // is now the assertion it makes for the one act this route performs.
   //
-  // The reference puts that control on the attachment itself. eBay's photo cell for a return
-  // has an identity of its own - `aftersales.rtn.wiremodel.ReturnPhotoCellComponent`
-  // `getUniqueId(): java.lang.String` and `getComparisonIdentifier(): java.lang.Object`
-  // (verified against the shipped base.apk, ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76) -
-  // and the state behind that cell carries a removal in flight beside the add control it holds:
-  // fields `_removeLoadingState` and `action: com.ebay.mobile.experience.data.type.base.Action`,
-  // methods `updateRemoveLoadingState(boolean)` and `updatePhoto(Photo, String)`
-  // (aftersales.common.ui.compose.photo.PhotoCellUxState, ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5).
-  // Evidence there is a set of things the buyer can still change, not a list of addresses that
-  // only ever grows.
-  //
-  // A replace may name nothing at all: a case holding no evidence is a state this record has to
-  // be able to hold, and naming that is what keeps the shortfall line honest afterwards. An
-  // append must name at least one attachment - the assertion the previous schema made for every
-  // caller, which is now the assertion it makes for the one caller it applies to.
+  // The other half of changing evidence is its own route below, addressed to an
+  // attachment rather than to a list. Restating a whole list to take one entry out was
+  // the workaround a record with no per-attachment identity forced, and it was only half
+  // honest: match-by-value on an address the buyer attached twice removed whichever row
+  // the scan reached first, not the one the reader pointed at. The reference never had
+  // that problem. eBay's photo cell for a return has an identity of its own -
+  // `aftersales.rtn.wiremodel.ReturnPhotoCellComponent` `getUniqueId(): java.lang.String`
+  // and `getComparisonIdentifier(): java.lang.Object` (verified against the shipped
+  // base.apk, ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76) -
+  // and the state behind that cell carries a removal in flight beside the add control it
+  // holds: fields `_removeLoadingState` and
+  // `action: com.ebay.mobile.experience.data.type.base.Action`, methods
+  // `updateRemoveLoadingState(boolean)` and `updatePhoto(Photo, String)`
+  // (aftersales.common.ui.compose.photo.PhotoCellUxState,
+  // ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5). Evidence
+  // there is a set of things the buyer can still change, not a list of addresses that
+  // only ever grows. The record says the same thing here now — see
+  // 381_return_case_evidence_identity.sql and the DELETE route that follows.
   app.post('/return-cases/:returnCaseId/evidence', async (request, reply) => {
     const authUserId = resolveAuthenticatedUserId(request);
     if (!authUserId) {
@@ -1613,12 +1669,10 @@ export function registerReturnRoutes({
 
     const paramsSchema = z.object({ returnCaseId: z.string().min(4).max(64) });
     const bodySchema = z.object({
-      evidenceMediaUrls: z.array(z.string().url()).max(RETURN_CASE_EVIDENCE_LIMIT).default([]),
-      mode: z.enum(['append', 'replace']).default('append'),
-    }).refine(
-      (value) => value.mode === 'replace' || value.evidenceMediaUrls.length > 0,
-      { message: 'An append must name at least one attachment', path: ['evidenceMediaUrls'] },
-    );
+      evidenceMediaUrls: z.array(z.string().url())
+        .min(1, 'An append must name at least one attachment')
+        .max(RETURN_CASE_EVIDENCE_LIMIT),
+    });
 
     const { returnCaseId } = paramsSchema.parse(request.params);
     const payload = bodySchema.parse(request.body ?? {});
@@ -1629,7 +1683,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -1672,15 +1726,12 @@ export function registerReturnRoutes({
       }
 
       const previousStatus = returnCase.status;
-      const held = Array.isArray(returnCase.evidence_media_urls) ? returnCase.evidence_media_urls : [];
-      const newUrls = payload.mode === 'replace'
-        ? payload.evidenceMediaUrls
-        : [...held, ...payload.evidenceMediaUrls];
+      const held = Array.isArray(returnCase.evidence_items) ? returnCase.evidence_items : [];
 
-      // The ceiling is on the record. Checked against the list the case will hold rather than
-      // the list in this request, because that is the number every client of this route already
-      // behaves as if it were true (RETURN_CASE_EVIDENCE_LIMIT above).
-      if (newUrls.length > RETURN_CASE_EVIDENCE_LIMIT) {
+      // The ceiling is on the record. Checked against the attachments the case will hold
+      // rather than the ones in this request, because that is the number every client of
+      // this route already behaves as if it were true (RETURN_CASE_EVIDENCE_LIMIT above).
+      if (held.length + payload.evidenceMediaUrls.length > RETURN_CASE_EVIDENCE_LIMIT) {
         await client.query('ROLLBACK');
         reply.code(409);
         return {
@@ -1689,60 +1740,72 @@ export function registerReturnRoutes({
         };
       }
 
-      // What actually changed, counted as a difference between two lists rather than as a
-      // difference in their lengths: the buyer who swaps one photograph for another sends the
-      // same number of attachments they had, and a change of zero would be a lie about a fact
-      // the seller is deciding on.
-      const change = describeEvidenceChange(held, newUrls);
+      // Ordinals continue from the highest position the case holds, not from its count,
+      // so an attachment taken back off leaves its neighbours exactly where the reader
+      // left them rather than sliding the remaining tiles under their fingers.
+      const ordinalResult = await client.query<{ max_ordinal: number }>(
+        `SELECT COALESCE(MAX(ordinal), -1)::int AS max_ordinal
+         FROM return_case_evidence
+         WHERE return_case_id = $1`,
+        [returnCase.id],
+      );
+      let ordinal = (ordinalResult.rows[0]?.max_ordinal ?? -1) + 1;
+      for (const mediaUrl of payload.evidenceMediaUrls) {
+        await client.query(
+          `INSERT INTO return_case_evidence (id, return_case_id, media_url, ordinal)
+           VALUES ($1, $2, $3, $4)`,
+          [`rcev_${crypto.randomUUID()}`, returnCase.id, mediaUrl, ordinal++],
+        );
+      }
 
-      // Evidence arriving is what moves a request into evidence review. Evidence being taken
-      // back is not a step backwards on the state table: the seller has already been asked, and
-      // the record now states plainly how short the case is (evidenceExpectationForReason, read
-      // from the response below).
-      const nextStatus: ReturnCaseStatus = change.added > 0 ? 'evidence_review' : previousStatus;
+      // Every named attachment became a row, so this route's act always added.
+      const added = payload.evidenceMediaUrls.length;
+
+      // Evidence arriving is what moves a request into evidence review - the one move on
+      // the state table this route makes - and the record states plainly how short the
+      // case still is beside it (evidenceExpectationForReason, in the response below).
+      const nextStatus: ReturnCaseStatus = 'evidence_review';
 
       await client.query(
         `UPDATE return_cases
-         SET evidence_media_urls = $2,
-             status = $3,
+         SET status = $2,
              updated_at = NOW()
          WHERE id = $1`,
-        [returnCaseId, newUrls, nextStatus],
+        [returnCase.id, nextStatus],
       );
 
-      // Every accepted change is recorded, not only the one that changed a status.
-      // What the seller is being asked to decide on is the evidence, not the state
-      // code: an append that wrote nothing left the case's own account without the
-      // fact a decision rests on, and the notice policy in this file already says as
-      // much - "later uploads stay put. Either way the seller has new evidence to
-      // read" - a policy this route never let it reach, because the only path to a
-      // notice is the event this guard skipped. A line whose two states are the same
-      // is not new to this file either: a corrected tracking number is recorded
-      // exactly that way (resolveReverseShipmentDecision / 'correct'), and both
-      // parties read those lines through the case's account.
-      //
-      // A restatement that changed nothing writes no line. A case's account is the story of
-      // what happened to it, and a request that changed nothing did not happen.
-      if (change.added > 0 || change.removed > 0) {
-        await recordTransition(
-          client,
-          returnCaseId,
-          previousStatus,
-          nextStatus,
-          authUserId,
-          'buyer',
-          change.removed > 0
-            ? 'Evidence changed on the case'
-            : 'Additional evidence uploaded',
-          {
-            addedCount: change.added,
-            removedCount: change.removed,
-            heldCount: newUrls.length,
-            evidenceAdded: change.added,
-            evidenceRemoved: change.removed,
-          },
-        );
-      }
+      // Every accepted append is recorded, with the counts the case's account and the
+      // notice policy both read (evidenceAdded / evidenceRemoved are the keys
+      // outboxDrainHandler resolves a notice from). What the seller is being asked to
+      // decide on is the evidence, not the state code, and an append always changed the
+      // record — a request that named nothing cannot reach here.
+      await recordTransition(
+        client,
+        returnCaseId,
+        previousStatus,
+        nextStatus,
+        authUserId,
+        'buyer',
+        'Additional evidence uploaded',
+        {
+          addedCount: added,
+          removedCount: 0,
+          heldCount: held.length + added,
+          evidenceAdded: added,
+          evidenceRemoved: 0,
+        },
+      );
+
+      // Read the record back inside the same lock it was just written under: the
+      // response carries the attachments the case now holds with the ids their rows
+      // carry, so a surface redraws exactly what it changed — including the removal
+      // control each new attachment now has — and re-derives nothing.
+      const after = await client.query<{ evidence_items: ReturnCaseEvidenceItemRow[] }>(
+        `SELECT ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items
+         FROM return_cases
+         WHERE id = $1`,
+        [returnCase.id],
+      );
 
       await client.query('COMMIT');
 
@@ -1750,12 +1813,158 @@ export function registerReturnRoutes({
         ok: true,
         returnCaseId,
         status: nextStatus,
-        evidenceMediaUrls: newUrls,
-        // The same number the case read and the creation response carry. This is the
+        evidence: serializeEvidenceItems(after.rows[0]?.evidence_items),
+        // The same expectation the case read and the creation response carry. This is the
         // response a client gets right after adding an attachment, so it is the one place a
         // surface can learn whether the case is still short of what its reason asks for -
         // without any client working the arithmetic out for itself, which is what this app's
         // own evidence map used to do, wrongly.
+        evidenceExpectation: evidenceExpectationForReason(returnCase.reason),
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  // DELETE /return-cases/:returnCaseId/evidence/:evidenceId
+  // The buyer takes one named attachment back off the case's record.
+  //
+  // The id in the path is the point of this route and of 381_return_case_evidence_identity.sql:
+  // the reader pointed at a tile, and the record can now act on the thing that tile shows.
+  // The workaround this retires restated the whole list minus the first address match
+  // (withoutReturnCaseEvidenceAttachment) - on a case holding the same photograph twice, that
+  // took off whichever row the scan reached first, not the one the buyer meant. eBay models
+  // this verb on the cell: ReturnPhotoCellComponent.getUniqueId() (ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76),
+  // PhotoCellUxState.updateRemoveLoadingState(boolean) (ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5).
+  //
+  // The case does not move. A removed attachment is not a step backwards on the state
+  // table - the seller has already been asked, and the record states plainly how short the
+  // case now is (evidenceExpectationForReason, in the response). The window a seller is
+  // held to is measured from when the case became stalled, so taking something back off
+  // does not restart it: the buyer cannot delay their own step-in date with it, and the
+  // seller gets no new material to buy time with. `updated_at` stays where it is for
+  // exactly that reason - the one deliberate difference from the append route above, which
+  // gives the seller a fresh window because new evidence is a fresh thing to decide on.
+  //
+  // What did change is recorded with the same counts the append route writes, because the
+  // case's account is where both parties read what happened to a case: the buyer who took
+  // an attachment back is named as the one who did, and the seller deciding the case is
+  // told what is no longer in front of them. The position the removed attachment held is
+  // left empty rather than closed up, so the tiles that stay stay put.
+  app.delete('/return-cases/:returnCaseId/evidence/:evidenceId', async (request, reply) => {
+    const authUserId = resolveAuthenticatedUserId(request);
+    if (!authUserId) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const paramsSchema = z.object({
+      returnCaseId: z.string().min(4).max(64),
+      evidenceId: z.string().min(4).max(80),
+    });
+    const { returnCaseId, evidenceId } = paramsSchema.parse(request.params);
+
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+
+      const result = await client.query<ReturnCaseRow>(
+        `SELECT id, order_id, buyer_id, seller_id, basis, status,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
+                  return_window_deadline::text, return_carrier, return_tracking_number,
+                  return_label_url, inspection_notes, inspection_condition,
+                  proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
+                  resolution_notes, resolved_at::text,
+                  appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
+                  operator_id, operator_reason,
+                  created_at::text, updated_at::text
+         FROM return_cases
+         WHERE id = $1
+         LIMIT 1
+         FOR UPDATE`,
+        [returnCaseId],
+      );
+
+      if (!result.rowCount) {
+        await client.query('ROLLBACK');
+        reply.code(404);
+        return { ok: false, error: 'Return case not found' };
+      }
+
+      const returnCase = result.rows[0];
+
+      if (returnCase.buyer_id !== authUserId) {
+        await client.query('ROLLBACK');
+        reply.code(403);
+        return { ok: false, error: 'Only the buyer can change evidence on this case' };
+      }
+
+      // The same window the append and the ask share: a case whose facts are settled has
+      // nothing left for anyone to take back off it.
+      if (!RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(returnCase.status)) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: `Cannot change evidence from status '${returnCase.status}'`,
+        };
+      }
+
+      const previousStatus = returnCase.status;
+      const held = Array.isArray(returnCase.evidence_items) ? returnCase.evidence_items : [];
+
+      // id AND return_case_id: an attachment belonging to another case is that other
+      // case's business, and this answer says nothing about it.
+      const removed = await client.query(
+        `DELETE FROM return_case_evidence
+         WHERE id = $1 AND return_case_id = $2`,
+        [evidenceId, returnCase.id],
+      );
+
+      if (!removed.rowCount) {
+        await client.query('ROLLBACK');
+        reply.code(404);
+        return { ok: false, error: 'No attachment with that id is on this case' };
+      }
+
+      await recordTransition(
+        client,
+        returnCaseId,
+        previousStatus,
+        previousStatus,
+        authUserId,
+        'buyer',
+        'Evidence removed from the case',
+        {
+          addedCount: 0,
+          removedCount: 1,
+          heldCount: Math.max(0, held.length - 1),
+          evidenceAdded: 0,
+          evidenceRemoved: 1,
+        },
+      );
+
+      const after = await client.query<{ evidence_items: ReturnCaseEvidenceItemRow[] }>(
+        `SELECT ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items
+         FROM return_cases
+         WHERE id = $1`,
+        [returnCase.id],
+      );
+
+      await client.query('COMMIT');
+
+      return {
+        ok: true,
+        returnCaseId,
+        status: previousStatus,
+        evidence: serializeEvidenceItems(after.rows[0]?.evidence_items),
+        // Stated after the removal rather than before it: the reader who just took an
+        // attachment off a case is exactly the one entitled to be told what that leaves
+        // the case short of.
         evidenceExpectation: evidenceExpectationForReason(returnCase.reason),
       };
     } catch (error) {
@@ -1820,7 +2029,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -1947,7 +2156,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -2086,7 +2295,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -2198,7 +2407,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -2363,7 +2572,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -2462,7 +2671,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -2572,7 +2781,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -2706,7 +2915,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -2853,7 +3062,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -2950,7 +3159,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -3074,7 +3283,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -3202,7 +3411,7 @@ export function registerReturnRoutes({
 
       const result = await client.query<ReturnCaseRow>(
         `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                  reason, description, evidence_media_urls,
+                  reason, description, ${returnCaseEvidenceItemsSql('return_cases')} AS evidence_items,
                   return_window_deadline::text, return_carrier, return_tracking_number,
                   return_label_url, inspection_notes, inspection_condition,
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
@@ -3300,7 +3509,7 @@ export function registerReturnRoutes({
         // stalled return is stalled, and a reader arriving from the returns list
         // is the reader most in need of that sentence.
         `SELECT rc.id, rc.order_id, rc.buyer_id, rc.seller_id, rc.basis, rc.status,
-                rc.reason, rc.description, rc.evidence_media_urls,
+                rc.reason, rc.description, ${returnCaseEvidenceItemsSql('rc')} AS evidence_items,
                 rc.return_window_deadline::text, rc.return_carrier, rc.return_tracking_number,
                 rc.return_label_url, rc.inspection_notes, rc.inspection_condition,
                 rc.proposed_remedy, rc.remedy_amount_gbp, rc.requested_amount_gbp,
@@ -3458,7 +3667,7 @@ export function registerReturnRoutes({
       const listParams = [...params, query.limit + 1, query.offset];
       const result = await client.query<ReturnCaseListRow>(
         `SELECT rc.id, rc.order_id, rc.buyer_id, rc.seller_id, rc.basis, rc.status,
-                rc.reason, rc.description, rc.evidence_media_urls,
+                rc.reason, rc.description, ${returnCaseEvidenceItemsSql('rc')} AS evidence_items,
                 rc.return_window_deadline::text, rc.return_carrier, rc.return_tracking_number,
                 rc.return_label_url, rc.inspection_notes, rc.inspection_condition,
                 rc.proposed_remedy, rc.remedy_amount_gbp, rc.requested_amount_gbp,

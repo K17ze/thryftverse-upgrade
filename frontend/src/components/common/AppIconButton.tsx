@@ -34,9 +34,11 @@ import { AppIcon, type AppIconProps } from './AppIcon';
 import {
   IconSize,
   IconHitTarget,
+  IconColorRoleMap,
   type IconSizeKey,
   type IoniconsGlyphName,
   type SemanticIconName,
+  type IconColorRole,
 } from '../../theme/iconTokens';
 import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -65,8 +67,16 @@ export interface AppIconButtonProps {
   size?: IconSizeKey | number;
   /**
    * Glyph color token key or raw color string. Defaults to 'textPrimary'.
+   * `color` is the justified escape hatch — where the color is a statement
+   * about state or meaning, prefer `colorRole` (the Gestalt `zx1.p` role set).
    */
   color?: keyof ThemeColors | string;
+  /**
+   * Semantic color role ('brand' | 'inverse' | 'disabled' | 'danger' | ...) —
+   * wins over `color` when set; state still wins over both (disabled forces
+   * the disabled role, selected+tinted forces brand).
+   */
+  colorRole?: IconColorRole;
   /**
    * State variant of the icon: 'outline' vs 'filled'.
    */
@@ -100,6 +110,19 @@ export interface AppIconButtonProps {
    */
   badgeLabel?: string;
   /**
+   * Status dot on the button's top-end corner — the Gestalt Indicator:
+   * presence without a count (unread signal, "new" mark). Shares the badge
+   * slot, so a displayed `badgeCount`/`badgeLabel` pill takes precedence and
+   * the dot is suppressed. Never announces itself to screen readers; the
+   * button's own label carries the meaning.
+   */
+  indicator?: boolean;
+  /**
+   * Color of the `indicator` dot — a theme key or raw color. Defaults to
+   * 'danger', the unread/attention role.
+   */
+  indicatorColor?: keyof ThemeColors | string;
+  /**
    * Accessibility label for screen readers (required for accessibility).
    */
   accessibilityLabel: string;
@@ -132,6 +155,7 @@ export const AppIconButton = memo(function AppIconButton({
   onLongPress,
   size = 'lg',
   color = 'textPrimary',
+  colorRole,
   variant = 'outline',
   containerVariant = 'ghost',
   selected = false,
@@ -139,6 +163,8 @@ export const AppIconButton = memo(function AppIconButton({
   loading = false,
   badgeCount,
   badgeLabel,
+  indicator = false,
+  indicatorColor = 'danger',
   accessibilityLabel,
   accessibilityHint,
   hitSize = IconHitTarget.preferred,
@@ -184,19 +210,31 @@ export const AppIconButton = memo(function AppIconButton({
     transform: [{ scale: scale.value }],
   }));
 
-  // Resolve glyph color based on state
-  let resolvedColor: keyof ThemeColors | string = color;
+  // Resolve glyph color based on state — a stated role outranks a raw color,
+  // and state outranks both (Gestalt keeps color inside the state record for
+  // the same reason).
+  let resolvedColor: keyof ThemeColors | string = colorRole
+    ? IconColorRoleMap[colorRole]
+    : color;
   if (selected && containerVariant === 'tinted') {
     resolvedColor = 'brand';
   } else if (disabled) {
     resolvedColor = 'textMuted';
   }
 
+  const resolvedIndicatorColor: string =
+    typeof indicatorColor === 'string' && indicatorColor in colors
+      ? (colors[indicatorColor as keyof ThemeColors] as string)
+      : indicatorColor;
+
   // Determine badge text
   const displayBadge =
     (badgeCount !== undefined && badgeCount > 0) || Boolean(badgeLabel);
   const formattedBadge =
     badgeLabel ?? (badgeCount && badgeCount > 99 ? '99+' : String(badgeCount));
+  // One slot, two signals — the count badge wins it, exactly as Gestalt's
+  // IconButton renders its Badge into the Indicator position.
+  const showIndicator = Boolean(indicator) && !displayBadge;
 
   // Resolved container visual styles
   const isContained = containerVariant === 'contained';
@@ -292,6 +330,22 @@ export const AppIconButton = memo(function AppIconButton({
             </Text>
           </View>
         )}
+
+        {showIndicator && (
+          <View
+            style={[
+              styles.indicatorDot,
+              {
+                backgroundColor: resolvedIndicatorColor,
+                borderColor: colors.surface,
+              },
+            ]}
+            accessible={false}
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            testID={testID ? `${testID}-indicator` : undefined}
+          />
+        )}
       </View>
     </AnimatedPressable>
   );
@@ -336,5 +390,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: TypographyV2.meta.lineHeight,
     textAlign: 'center',
+  },
+  indicatorDot: {
+    position: 'absolute',
+    top: -1,
+    right: -1,
+    width: 9,
+    height: 9,
+    borderRadius: Radius.full,
+    borderWidth: Stroke.standard,
   },
 });

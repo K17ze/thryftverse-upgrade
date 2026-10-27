@@ -19,7 +19,7 @@ import {
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 import Reanimated, {
   useAnimatedStyle,
@@ -239,7 +239,7 @@ export function PosterCanvasStage({
               }
               const l = page?.layers.find((x) => x.id === layerId);
               if (l?.type === 'text') {
-                // In-place content editing ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â the TextInput renders AT the
+                // In-place content editing — the TextInput renders AT the
                 // layer's position on the canvas. The canvas stays visible.
                 setEditingTextLayerId(l.id);
               }
@@ -259,7 +259,7 @@ export function PosterCanvasStage({
             onLayerDelete={removeLayer}
             onTrashZoneEnter={() => {
               // Medium haptic when the dragged layer enters the trash
-              // zone ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â "you're about to delete" feedback.
+              // zone — "you're about to delete" feedback.
               haptic.medium();
             }}
             playbackClock={playbackClock}
@@ -279,7 +279,7 @@ export function PosterCanvasStage({
             }}
             onCanvasLongPressEnd={() => setCompareOriginal(false)}
           />
-          {/* Drag-to-trash overlay ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â fades in during layer drag, highlights
+          {/* Drag-to-trash overlay — fades in during layer drag, highlights
               when the dragged layer enters the bottom zone. Visual-only. */}
           <TrashZone
             manipulationActiveSV={manipulationActiveSV}
@@ -303,7 +303,7 @@ export function PosterCanvasStage({
           bounds={{ width: screenWidth, height: canvasVerticalOffset + canvasHeight }}
         />
 
-        {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Filter HUD pill (Instagram/Snapchat swipe-to-filter indicator) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
+        {/* ── Filter HUD pill (Instagram/Snapchat swipe-to-filter indicator) ── */}
         {filterHudName && (
           <Reanimated.View
             style={[styles.filterHudPill, filterHudAnimatedStyle, { top: insets.top + 64 }]}
@@ -315,7 +315,7 @@ export function PosterCanvasStage({
           </Reanimated.View>
         )}
 
-        {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ In-place text content editor (Snapchat/Instagram pattern) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
+        {/* ── In-place text content editor (Snapchat/Instagram pattern) ── */}
         {/* Renders a TextInput AT the text layer's position so the user can
             type in place while the canvas stays visible. The modal
             TextEditorSheet is reserved for advanced styling (More button). */}
@@ -363,7 +363,7 @@ export function PosterCanvasStage({
           </View>
         )}
 
-        {/* Empty frame hint ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â authored two-line empty state */}
+        {/* Empty frame hint — authored two-line empty state */}
         {!hasContent && !isLoadingDraft && !draftError && entryComplete && !selectedLayer && (
           <View style={styles.canvasEmptyHint} pointerEvents="none">
             <Text style={[styles.canvasEmptyHintTitle, { color: colors.scrimTextSecondary }]}>
@@ -375,10 +375,10 @@ export function PosterCanvasStage({
           </View>
         )}
 
-        {/* Draft load error overlay ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â visible when loading failed */}
+        {/* Draft load error overlay — visible when loading failed */}
         {!isLoadingDraft && draftError && (
           <View style={styles.canvasErrorOverlay}>
-            <Ionicons name="alert-circle-outline" size={28} color={colors.dangerText} />
+            <AppIcon name="alert" size="xl" color="dangerText" decorative />
             <Text style={[styles.canvasErrorTitle, { color: colors.scrimTextPrimary }]}>
               {t('composer.draftErrorTitle')}
             </Text>
@@ -403,7 +403,7 @@ export function PosterCanvasStage({
           </View>
         )}
 
-        {/* Safe zone overlay (advanced ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â behind More) */}
+        {/* Safe zone overlay (advanced — behind More) */}
         {showSafeZone && (
           <View style={styles.safeZoneOverlay} pointerEvents="none">
             <View style={[styles.safeZoneTop, { top: 0, height: safeZoneInsets(insets).top }]} />

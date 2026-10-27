@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -46,7 +47,7 @@ export function CoOwnLedgerSummary({
     <View style={[styles.root, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       {isEmpty ? (
         <View style={styles.emptyWrap}>
-          <Ionicons name="receipt-outline" size={16} color={colors.textMuted} />
+          <AppIcon concept="receipt" size="sm" color="textMuted" decorative />
           <Text style={[styles.emptyText, { color: colors.textMuted }]}>
             No activity yet — your trades will appear here.
           </Text>
@@ -60,7 +61,7 @@ export function CoOwnLedgerSummary({
             i < items.length - 1 && { borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.border },
           ]}
         >
-          <Ionicons name={item.icon} size={18} color={colors.textSecondary} />
+          <AppIcon name={item.icon} size="compact" color="textSecondary" decorative />
           <Text
             style={[styles.itemValue, { color: colors.textPrimary }]}
             accessibilityLabel={`${item.label}: ${item.value}`}

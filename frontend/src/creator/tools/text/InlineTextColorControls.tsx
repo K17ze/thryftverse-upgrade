@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -7,8 +8,9 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
-import { Radius, Space } from '../../../theme/designTokens';
+import { Control, Radius, Space } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { AlphaSlider } from '../../color/AlphaSlider';
 import { HexColorField } from '../../color/HexColorField';
@@ -17,12 +19,23 @@ import { SVPlane } from '../../color/SVPlane';
 import type { CreatorColor, HSV } from '../../color/ColorTypes';
 import { hsvToRgb, normalize, rgbToHsv, withAlpha } from '../../color/ColorMath';
 
+export interface InlineTextColorTarget {
+  key: string;
+  label: string;
+}
+
 export interface InlineTextColorControlsProps {
   color: CreatorColor;
   onChange: (color: CreatorColor) => void;
   onCommit: (color: CreatorColor) => void;
   maxHeight: number;
   scopeLabel?: string;
+  /** Orthogonal color targets (Snap's color action paints the caption's
+      active surface — the text, or the caption box when one is present).
+      Rendered as a pill row when more than one target exists. */
+  targets?: readonly InlineTextColorTarget[];
+  target?: string;
+  onSelectTarget?: (key: string) => void;
 }
 
 const MAX_PLANE_SIZE = 280;
@@ -35,9 +48,13 @@ export function InlineTextColorControls({
   onCommit,
   maxHeight,
   scopeLabel,
+  targets,
+  target,
+  onSelectTarget,
 }: InlineTextColorControlsProps) {
   const { width: windowWidth } = useWindowDimensions();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const [hsv, setHsv] = useState<HSV>(() => rgbToHsv(color));
   const latestHsv = useRef(hsv);
@@ -89,11 +106,35 @@ export function InlineTextColorControls({
     onCommit(normalize(withAlpha(color, alpha)));
   }, [color, onCommit]);
 
+  const showTargets = (targets?.length ?? 0) > 1;
+
   return (
     <View onLayout={handleLayout} style={[styles.root, { backgroundColor: colors.surface }]}>
+      {showTargets ? (
+        <View style={styles.targetRow}>
+          {(targets ?? []).map((option) => {
+            const selected = option.key === target;
+            return (
+              <Pressable
+                key={option.key}
+                onPress={() => onSelectTarget?.(option.key)}
+                style={[styles.targetPill, { backgroundColor: selected ? colors.brand : colors.surfaceAlt }]}
+                accessibilityRole="button"
+                accessibilityLabel={t('text.colorTargetA11y', { target: option.label.toLowerCase() })}
+                accessibilityHint={t('text.colorTargetHint', { target: option.label.toLowerCase() })}
+                accessibilityState={{ selected }}
+              >
+                <Text style={[styles.targetPillText, { color: selected ? colors.textInverse : colors.textSecondary }]}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
       {scopeLabel ? <Text style={[styles.scopeLabel, { color: colors.textSecondary }]}>{scopeLabel}</Text> : null}
       <ScrollView
-        style={[styles.scroll, { maxHeight: Math.max(0, maxHeight - (scopeLabel ? 28 : 0)) }]}
+        style={[styles.scroll, { maxHeight: Math.max(0, maxHeight - (scopeLabel ? 28 : 0) - (showTargets ? 36 : 0)) }]}
         contentContainerStyle={[styles.content, sideBySide && styles.contentColumns]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="always"
@@ -161,6 +202,23 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
-    minHeight: 28,
+  },
+  targetRow: {
+    flexDirection: 'row',
+    gap: Space.xs,
+    paddingHorizontal: Space.md,
+    paddingTop: Space.sm,
+  },
+  targetPill: {
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.xs,
+    borderRadius: Radius.full,
+    minHeight: Control.hit,
+    justifyContent: 'center',
+  },
+  targetPillText: {
+    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
   },
 });

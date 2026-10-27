@@ -441,7 +441,7 @@ export function PosterReactionReplyBar({
             accessibilityHint={t('replyBar.saveHint')}
             accessibilityState={{ selected: !!isSaved }}
           >
-            <AppIcon name={isSaved ? 'bookmark' : 'bookmark-outline'} size={Control.icon} color="scrimTextPrimary" accessible={false} />
+            <AppIcon name="bookmark" focused={isSaved} size={Control.icon} color="scrimTextPrimary" accessible={false} />
           </AnimatedPressable>
         )}
 

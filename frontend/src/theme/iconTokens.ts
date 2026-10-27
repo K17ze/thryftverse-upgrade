@@ -12,7 +12,85 @@
  * 4. Optical Center Compensation: Centroid offset correction for asymmetrical glyphs.
  */
 
+import type { ThemeColors } from './ThemeContext';
+
 export type IoniconsGlyphName = string;
+
+// ============================================================================
+// SEMANTIC ICON COLOR ROLES
+// ============================================================================
+/**
+ * THE CLOSED SET OF ICON COLOR ROLES.
+ *
+ * Pinterest Gestalt's icon DisplayState (`zx1.q`) carries the color not as a
+ * value but as `zx1.p` — a sealed hierarchy of semantic roles that each resolve
+ * a color *resource* at render time: BRAND, DARK, DEFAULT, DISABLED, ERROR,
+ * INFO, INVERSE, LIGHT, RECOMMENDATION, SUBTLE, SUCCESS, VERIFIED_MERCHANT,
+ * VERIFIED_PINNER, WARNING — plus one escape hatch, `CUSTOM(color,
+ * justification)`, whose constructor throws unless the caller supplies a
+ * non-blank written justification (zx1/b.java). A raw color is therefore a
+ * statement that has to defend itself; a role is the default.
+ *
+ * This layer is the same move for `AppIcon`/`AppGlyph`/`AppIconButton`: the
+ * `colorRole` prop names intent, `color` remains the justified escape hatch.
+ * Every role resolves to an existing `ThemeColors` key — this table introduces
+ * no new palette entries and each mapping is documented with the role it
+ * stands in for. (`ThemeColors` is imported type-only: this file stays
+ * dependency-free at runtime, and `designTokens.ts` already depends on it.)
+ */
+export type IconColorRole =
+  /** Resting ink — the default glyph color. Gestalt DEFAULT → `textPrimary`. */
+  | 'default'
+  /** Secondary ink — quieter glyphs beside stronger content. Gestalt SUBTLE → `textSecondary`. */
+  | 'subtle'
+  /** Non-interactive/disabled ink. Gestalt DISABLED → `textMuted`. */
+  | 'disabled'
+  /** Ink printed on a filled surface of the base color. Gestalt INVERSE → `textInverse`. */
+  | 'inverse'
+  /** Brand accent. Gestalt BRAND (`comp_icon_color_primary`) → `brand`. */
+  | 'brand'
+  /** Destructive / error state. Gestalt ERROR → `danger`. */
+  | 'danger'
+  /** Caution. Gestalt WARNING → `warning`. */
+  | 'warning'
+  /** Positive confirmation. Gestalt SUCCESS → `success`. */
+  | 'success'
+  /** Informational accent — no dedicated info token exists, so the app's
+   *  accent carries it. Gestalt INFO → `brand`. */
+  | 'info'
+  /** Contextual recommendation accent. Gestalt RECOMMENDATION → `discovery`. */
+  | 'recommendation'
+  /** Trust marks (verified seals, provenance). Gestalt VERIFIED_* → `commerceTrust`. */
+  | 'verified'
+  /** Always-light glyph over media scrims — theme-stable in both modes.
+   *  Gestalt LIGHT → `scrimTextPrimary`. */
+  | 'scrim'
+  /** Secondary always-light glyph over media scrims.
+   *  Gestalt LIGHT (secondary) → `scrimTextSecondary`. */
+  | 'scrimMuted';
+
+/**
+ * Role → `ThemeColors` key. Single source of truth; `IconColorRole` is derived
+ * from its keys, so a role can never exist without a mapping.
+ */
+export const IconColorRoleMap = {
+  default: 'textPrimary',
+  subtle: 'textSecondary',
+  disabled: 'textMuted',
+  inverse: 'textInverse',
+  brand: 'brand',
+  danger: 'danger',
+  warning: 'warning',
+  success: 'success',
+  info: 'brand',
+  recommendation: 'discovery',
+  verified: 'commerceTrust',
+  scrim: 'scrimTextPrimary',
+  scrimMuted: 'scrimTextSecondary',
+} as const satisfies Record<IconColorRole, keyof ThemeColors>;
+
+/** Every declared role, for audit tooling and tests. */
+export const ICON_COLOR_ROLES = Object.freeze(Object.keys(IconColorRoleMap) as IconColorRole[]);
 
 // ============================================================================
 // OPTICAL SIZE SCALE
@@ -183,9 +261,12 @@ export const SemanticIconMap = {
   wallet: { outline: 'wallet-outline', filled: 'wallet', description: 'Wallet & balance' },
   card: { outline: 'card-outline', filled: 'card', description: 'Payment card' },
   receipt: { outline: 'receipt-outline', filled: 'receipt', description: 'Order receipt' },
-  box: { outline: 'cube-outline', filled: 'cube', description: 'Package & delivery' },
-  auction: { outline: 'hammer-outline', filled: 'hammer', description: 'Auction' },
-  trending: { outline: 'trending-up-outline', filled: 'trending-up', description: 'Market trend' },
+  // NOTE: `box`, `auction`, `trending`, `offer`, `analytics`, `verified` and
+  // `inventory` are deliberately NOT registered here — they are house-drawn
+  // nouns owned by `components/common/HouseGlyphs.tsx`, and `AppIcon` routes
+  // those names to the house layer before this map is consulted. Entries here
+  // were dead config shadowed by that intercept (R5 audit §4c); the names
+  // remain valid `SemanticIconName`s and resolve to house SVGs.
 
   // Media & Camera
   camera: { outline: 'camera-outline', filled: 'camera', description: 'Camera capture' },
@@ -201,7 +282,6 @@ export const SemanticIconMap = {
   shieldCheck: { outline: 'checkmark-circle-outline', filled: 'checkmark-circle', description: 'Verified & protected' },
   lock: { outline: 'lock-closed-outline', filled: 'lock-closed', description: 'Encrypted / Secure' },
   lockOpen: { outline: 'lock-open-outline', filled: 'lock-open', description: 'Unlocked' },
-  verified: { outline: 'checkmark-circle-outline', filled: 'checkmark-circle', description: 'Verified badge' },
   warning: { outline: 'warning-outline', filled: 'warning', description: 'Warning alert' },
   alert: { outline: 'alert-circle-outline', filled: 'alert-circle', description: 'Alert error' },
   info: { outline: 'information-circle-outline', filled: 'information-circle', description: 'Informational note' },
@@ -210,7 +290,6 @@ export const SemanticIconMap = {
   // Settings, Security & System
   leaf: { outline: 'leaf-outline', filled: 'leaf', description: 'Sustainability & eco-friendly' },
   accessibility: { outline: 'accessibility-outline', filled: 'accessibility', description: 'Accessibility' },
-  analytics: { outline: 'stats-chart-outline', filled: 'stats-chart', description: 'Analytics & performance' },
   feed: { outline: 'newspaper-outline', filled: 'newspaper', description: 'Curated feed & algorithm' },
   compass: { outline: 'compass-outline', filled: 'compass', description: 'Exploration compass' },
   shield: { outline: 'shield-outline', filled: 'shield', description: 'Security & privacy' },
@@ -262,7 +341,6 @@ export const SemanticIconMap = {
   sort: { outline: 'swap-vertical-outline', filled: 'swap-vertical', description: 'Sort order' },
   remove: { outline: 'remove-outline', filled: 'remove', description: 'Remove item' },
   bag: { outline: 'bag-outline', filled: 'bag', description: 'Shopping bag' },
-  offer: { outline: 'pricetags-outline', filled: 'pricetags', description: 'Offer / multi-tag' },
   payout: { outline: 'cash-outline', filled: 'cash', description: 'Payout / cash' },
   send: { outline: 'send-outline', filled: 'send', description: 'Send message' },
   follow: { outline: 'person-add-outline', filled: 'person-add', description: 'Follow user' },
@@ -272,8 +350,13 @@ export const SemanticIconMap = {
   language: { outline: 'language-outline', filled: 'language', description: 'Language' },
   fire: { outline: 'flame-outline', filled: 'flame', description: 'Trending hot' },
   store: { outline: 'storefront-outline', filled: 'storefront', description: 'Store / shop' },
-  inventory: { outline: 'file-tray-stacked-outline', filled: 'file-tray-stacked', description: 'Inventory' },
   dashboard: { outline: 'grid-outline', filled: 'grid', description: 'Dashboard' },
+
+  // Owned verbs — house glyphs answer these names; the Ionicons pair is kept
+  // as the documented fallback mapping, not the drawing that renders.
+  trade: { outline: 'swap-horizontal-outline', filled: 'swap-horizontal', description: 'Trade / convert exchange' },
+  deposit: { outline: 'arrow-down-circle-outline', filled: 'arrow-down-circle', description: 'Add money / funds in' },
+  withdraw: { outline: 'arrow-up-circle-outline', filled: 'arrow-up-circle', description: 'Withdraw / funds out' },
 } as const;
 
 export type SemanticIconName =
@@ -378,6 +461,9 @@ export type SemanticIconName =
   | 'store'
   | 'inventory'
   | 'dashboard'
+  | 'trade'
+  | 'deposit'
+  | 'withdraw'
   | 'offline';
 
 // ============================================================================
@@ -545,5 +631,139 @@ export function getIconName(concept: IconConcept, filled: boolean = false): stri
     return 'help-outline';
   }
   return filled ? (def.filled ?? def.outline) : def.outline;
+}
+
+// ============================================================================
+// ACTIVE/INACTIVE STATE-GRAMMAR PAIRS
+// ============================================================================
+/**
+ * The Coinbase `[-{active|inactive}]` grammar stated once for the whole app:
+ * an inactive control renders the stroked outline member of a glyph's pair,
+ * an active/selected control renders the filled silhouette of the SAME noun
+ * (R4 §Coinbase; IG reaches the same effect by swapping res-ids, Depop by
+ * `_on`/`_off` name suffixes — see `.flagship/icon-milestone/research/`).
+ *
+ * `SemanticIconMap` entries are already authored as (outline, filled) pairs,
+ * so they seed the pair table below. `EXTRA_ICON_STATE_PAIRS` adds the raw
+ * Ionicons pairs the registry does not name but real toggle surfaces use
+ * (camera flash, seal ribbons, disclosure rows, chat read receipts) plus the
+ * borrowed forms the house nouns replaced, which remain legitimate raw-name
+ * usages outside house contexts.
+ *
+ * Every name in both tables was verified against the vendored Ionicons
+ * glyphmap (`@expo/vector-icons/build/vendor/react-native-vector-icons/
+ * glyphmaps/Ionicons.json` — 1,357 keys). `iconStateGrammar.test.tsx`
+ * asserts the whole table against that file, so a name can never drift into
+ * naming a glyph the font does not ship. A glyph with no real partner is
+ * never invented — `resolveIconName` returns it unchanged.
+ */
+export interface IconStatePair {
+  /** Inactive / resting member — the stroked glyph. */
+  outline: IoniconsGlyphName;
+  /** Active / selected member — the filled silhouette of the same noun. */
+  filled: IoniconsGlyphName;
+}
+
+/**
+ * Raw-glyph pairs not covered by a `SemanticIconMap` entry. `[outline, filled]`,
+ * both names verified against the shipped Ionicons glyphmap.
+ */
+export const EXTRA_ICON_STATE_PAIRS: ReadonlyArray<readonly [IoniconsGlyphName, IoniconsGlyphName]> = [
+  // The toggles named in the state-grammar brief (flash, ribbon) — every other
+  // name it listed (heart, bookmark, star, bell, compass, home, person, grid,
+  // bag, chatbubble, eye, pin) is already a SemanticIconMap pair.
+  ['flash-outline', 'flash'],
+  ['ribbon-outline', 'ribbon'],
+  // Pairs used by real toggle/state surfaces outside the semantic registry.
+  ['open-outline', 'open'],
+  ['briefcase-outline', 'briefcase'],
+  ['checkmark-done-outline', 'checkmark-done'],
+  ['car-outline', 'car'],
+  ['albums-outline', 'albums'],
+  ['color-fill-outline', 'color-fill'],
+  ['ellipse-outline', 'ellipse'],
+  ['move-outline', 'move'],
+  ['hand-right-outline', 'hand-right'],
+  ['crop-outline', 'crop'],
+  ['brush-outline', 'brush'],
+  ['backspace-outline', 'backspace'],
+  ['chatbox-outline', 'chatbox'],
+  ['radio-outline', 'radio'],
+  ['funnel-outline', 'funnel'],
+  ['videocam-off-outline', 'videocam-off'],
+  // The borrowed forms the house nouns replaced — still legitimate raw names
+  // on surfaces that do not want the house drawing.
+  ['cube-outline', 'cube'],
+  ['hammer-outline', 'hammer'],
+  ['trending-up-outline', 'trending-up'],
+  ['trending-down-outline', 'trending-down'],
+  ['pricetags-outline', 'pricetags'],
+  ['stats-chart-outline', 'stats-chart'],
+  ['file-tray-stacked-outline', 'file-tray-stacked'],
+];
+
+/**
+ * Every Ionicons name that participates in the state grammar, keyed by BOTH
+ * members — `heart` and `heart-outline` resolve to the same pair. Derived
+ * from `SemanticIconMap` (single source of truth) plus `EXTRA_ICON_STATE_PAIRS`.
+ * First writer wins where names overlap, so a filled name shared by several
+ * semantic entries keeps its same-metaphor outline partner
+ * (`checkmark-circle` pairs with `checkmark-circle-outline`, never `checkmark`).
+ */
+export const ICON_STATE_PAIRS: Readonly<Record<IoniconsGlyphName, IconStatePair>> = (() => {
+  const pairs: Record<string, IconStatePair> = {};
+  for (const def of Object.values(SemanticIconMap)) {
+    const pair: IconStatePair = { outline: def.outline, filled: def.filled };
+    pairs[def.outline] ??= pair;
+    pairs[def.filled] ??= pair;
+  }
+  for (const [outline, filled] of EXTRA_ICON_STATE_PAIRS) {
+    const pair: IconStatePair = { outline, filled };
+    pairs[outline] ??= pair;
+    pairs[filled] ??= pair;
+  }
+  return Object.freeze(pairs);
+})();
+
+export interface ResolveIconNameOptions {
+  /**
+   * Toggle state: `true` resolves the filled (active) pair member, `false`
+   * the outline (inactive) member. When omitted, semantic registry names
+   * still resolve to their outline slot — the documented resting default —
+   * while raw glyph names pass through untouched, so the hundreds of
+   * filled-at-rest call sites (chevrons, `close`, `play`…) keep their glyph.
+   */
+  active?: boolean;
+}
+
+/**
+ * Resolve an icon name through the state grammar — the public contract behind
+ * `AppIcon`'s `focused`/`variant` props.
+ *
+ * - Semantic names (`'heart'`, `'bookmark'`, `'filter'`…) resolve through the
+ *   registry pair regardless of `active`, exactly as `variant` always has.
+ * - Raw Ionicons names that are pair members (`'heart-outline'`, `'flash'`,
+ *   `'briefcase'`…) resolve to the requested member.
+ * - Raw names with no real partner (`'cloud-offline-outline'`…) return
+ *   unchanged in either state — no filled variant is ever invented.
+ * - House-drawn nouns (`'verified'`, `'box'`…) have no Ionicons pair and
+ *   return unchanged; `AppIcon` routes them to `HOUSE_GLYPHS` first.
+ */
+export function resolveIconName(
+  name: SemanticIconName | IoniconsGlyphName | string,
+  options: ResolveIconNameOptions = {},
+): IoniconsGlyphName {
+  const semanticDef = (SemanticIconMap as Record<string, SemanticIconDef>)[name];
+  if (semanticDef) {
+    return options.active ? semanticDef.filled : semanticDef.outline;
+  }
+  if (options.active === undefined) {
+    return name;
+  }
+  const pair = ICON_STATE_PAIRS[name];
+  if (!pair) {
+    return name;
+  }
+  return options.active ? pair.filled : pair.outline;
 }
 

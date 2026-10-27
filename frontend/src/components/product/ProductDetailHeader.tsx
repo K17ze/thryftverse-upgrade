@@ -5,7 +5,7 @@ import Reanimated, {
   interpolate,
   Extrapolation,
   type SharedValue } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIconButton } from '../common/AppIconButton';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -71,13 +71,12 @@ export function ProductDetailHeader({
       <View style={styles.row}>
         <View style={styles.leftSection}>
           <View style={styles.iconBtn}>
-            <Ionicons
-              name="chevron-back"
-              size={22}
-              color={colors.textPrimary}
+            <AppIconButton
+              name="back"
+              size="standard"
+              color="textPrimary"
               onPress={onBack}
               accessibilityLabel="Go back"
-              accessibilityRole="button"
             />
           </View>
           <View style={styles.titleSection}>
@@ -94,23 +93,22 @@ export function ProductDetailHeader({
 
         <View style={styles.rightSection}>
           <View style={styles.iconBtn}>
-            <Ionicons
-              name="share-outline"
-              size={20}
-              color={colors.textPrimary}
+            <AppIconButton
+              name="share"
+              size="md"
+              color="textPrimary"
               onPress={onShare}
               accessibilityLabel="Share"
-              accessibilityRole="button"
             />
           </View>
           <View style={styles.iconBtn}>
-            <Ionicons
-              name={isFav ? 'heart' : 'heart-outline'}
-              size={20}
-              color={isFav ? colors.dangerText : colors.textPrimary}
+            <AppIconButton
+              name="heart"
+              size="md"
+              color={isFav ? 'dangerText' : 'textPrimary'}
+              selected={isFav}
               onPress={onToggleFav}
               accessibilityLabel={isFav ? 'Remove from wishlist' : 'Add to wishlist'}
-              accessibilityRole="button"
             />
           </View>
         </View>

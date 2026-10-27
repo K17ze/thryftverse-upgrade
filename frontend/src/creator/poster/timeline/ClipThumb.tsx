@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, LayoutChangeEvent } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
@@ -466,7 +466,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         {clip.locked && width > 44 && (
           <View style={clipStyles.badgeRow} accessibilityLabel={t('composer.clipLocked')} accessibilityHint={t('composer.clipLockedHint')}>
             <View style={[clipStyles.badge, { backgroundColor: ScrimChrome.chip }]}>
-              <Ionicons name="lock-closed" size={10} color={colors.scrimTextPrimary} />
+              <AppIcon name="lock-closed" size="micro" color="scrimTextPrimary" decorative />
             </View>
           </View>
         )}
@@ -489,7 +489,7 @@ export const ClipThumb = React.memo(function ClipThumb({
                 accessibilityLabel={t('composer.reversedLabel')}
                 accessibilityHint={t('composer.reversedHint')}
               >
-                <Ionicons name="play-skip-back" size={10} color={colors.scrimTextPrimary} />
+                <AppIcon name="play-skip-back" size="micro" color="scrimTextPrimary" decorative />
               </View>
             )}
             {showFreeze && (
@@ -498,7 +498,7 @@ export const ClipThumb = React.memo(function ClipThumb({
                 accessibilityLabel={t('composer.freezeLabel')}
                 accessibilityHint={t('composer.freezeHint')}
               >
-                <Ionicons name="snow" size={10} color={colors.scrimTextPrimary} />
+                <AppIcon name="snow" size="micro" color="scrimTextPrimary" decorative />
               </View>
             )}
             {showMuted && (
@@ -507,7 +507,7 @@ export const ClipThumb = React.memo(function ClipThumb({
                 accessibilityLabel={t('composer.mutedLabel')}
                 accessibilityHint={t('composer.mutedHint')}
               >
-                <Ionicons name="volume-mute" size={10} color={colors.scrimTextPrimary} />
+                <AppIcon name="volume-mute" size="micro" color="scrimTextPrimary" decorative />
               </View>
             )}
             {showAudioBadge && !showMuted && (
@@ -516,7 +516,7 @@ export const ClipThumb = React.memo(function ClipThumb({
                 accessibilityLabel={t('composer.volumeLabel', { pct: Math.round(clip.volume * 100) })}
                 accessibilityHint={t('composer.volumeHint')}
               >
-                <Ionicons name="volume-medium" size={10} color={colors.scrimTextPrimary} />
+                <AppIcon name="volume-medium" size="micro" color="scrimTextPrimary" decorative />
               </View>
             )}
           </View>
@@ -536,7 +536,7 @@ export const ClipThumb = React.memo(function ClipThumb({
               accessibilityRole="adjustable"
               accessibilityHint={t('composer.slipHint')}
             >
-              <Ionicons name="swap-horizontal" size={14} color={colors.scrimTextPrimary} />
+              <AppIcon name="swap-horizontal" size="xs" color="scrimTextPrimary" decorative />
             </View>
           </GestureDetector>
         )}

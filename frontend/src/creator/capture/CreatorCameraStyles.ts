@@ -352,7 +352,7 @@ export const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     left: '50%',
-    marginLeft: 51,
+    marginLeft: Space.xxl,
     right: 0,
     justifyContent: 'center' },
   // Slide-to-lock pill — floats up-left of the shutter while a hold

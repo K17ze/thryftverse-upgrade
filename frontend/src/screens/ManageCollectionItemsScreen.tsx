@@ -5,8 +5,8 @@ import {
   StyleSheet,
   Pressable,
   ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useBackendData } from '../context/BackendDataContext';
@@ -159,7 +159,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           <CachedImage uri={item.images[0]} style={styles.thumb} contentFit="cover" />
         ) : (
           <View style={styles.thumbEmpty}>
-            <Ionicons name="image-outline" size={18} color={colors.textMuted} />
+            <AppIcon concept="image" size="compact" color="textMuted" decorative />
           </View>
         )}
         <View style={styles.rowBody}>
@@ -178,7 +178,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           accessibilityLabel="Remove from collection"
           accessibilityRole="button"
         >
-          <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
+          <AppIcon concept="delete" size="compact" color="dangerText" decorative />
         </AnimatedPressable>
       </AnimatedPressable>
     );
@@ -198,7 +198,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
             <CachedImage uri={item.images[0]} style={styles.thumb} contentFit="cover" />
           ) : (
             <View style={styles.thumbEmpty}>
-              <Ionicons name="image-outline" size={18} color={colors.textMuted} />
+              <AppIcon concept="image" size="compact" color="textMuted" decorative />
             </View>
           )}
           <View style={styles.rowBody}>
@@ -219,7 +219,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           accessibilityLabel={`Add ${item.title} to collection`}
           accessibilityRole="button"
         >
-          <Ionicons name={isAdding ? 'hourglass-outline' : 'add-circle-outline'} size={20} color={colors.brand} />
+          <AppIcon name={isAdding ? 'hourglass-outline' : 'add-circle-outline'} size="md" color="brand" decorative />
         </AnimatedPressable>
       </View>
     );

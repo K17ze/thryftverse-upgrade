@@ -28,7 +28,7 @@ import {
   ViewStyle,
   TextStyle } from 'react-native';
 import { Motion } from '../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from './common/AppIcon';
 import Reanimated, {
   SlideInDown,
   SlideOutUp } from 'react-native-reanimated';
@@ -60,7 +60,7 @@ import {
 // Types
 // ---------------------------------------------------------------------------
 
-type IconName = keyof typeof Ionicons.glyphMap;
+type IconName = string;
 
 interface CommandSection {
   key: string;
@@ -293,7 +293,7 @@ export function CommandPalette() {
           >
             {/* Search header */}
             <View style={styles.searchHeader}>
-              <Ionicons name="search-outline" size={Control.iconCompact} color={colors.textMuted} />
+              <AppIcon concept="search" size="compact" color="textMuted" decorative />
               <TextInput
                 ref={inputRef}
                 style={styles.searchInput}
@@ -316,7 +316,7 @@ export function CommandPalette() {
                   accessibilityRole="button"
                   accessibilityHint="Removes the current search text"
                 >
-                  <Ionicons name="close-circle" size={Control.iconCompact} color={colors.textMuted} />
+                  <AppIcon name="close-circle" size="compact" color="textMuted" decorative />
                 </Pressable>
               ) : null}
               <Pressable
@@ -327,7 +327,7 @@ export function CommandPalette() {
                 accessibilityHint="Closes the command palette"
                 style={styles.closeBtn}
               >
-                <Ionicons name="close" size={Control.iconCompact} color={colors.textSecondary} />
+                <AppIcon concept="close" size="compact" color="textSecondary" decorative />
               </Pressable>
             </View>
 
@@ -376,7 +376,7 @@ export function CommandPalette() {
                 accessibilityRole="text"
                 accessibilityLabel={`No results for ${debouncedQuery}`}
               >
-                <Ionicons name="search-outline" size={32} color={colors.textMuted} />
+                <AppIcon concept="search" size="hero" color="textMuted" decorative />
                 <Text style={styles.emptyTitle}>No results</Text>
                 <Text style={styles.emptySubtitle}>
                   Try a different search term
@@ -431,11 +431,12 @@ const CommandRow = React.memo(function CommandRow({
       accessibilityLabel={command.label}
       accessibilityHint={command.subtitle ?? command.category}
     >
-      <Ionicons
+      <AppIcon
         name={iconName}
-        size={Control.icon}
-        color={highlighted ? colors.textPrimary : colors.textSecondary}
+        size="standard"
+        color={highlighted ? 'textPrimary' : 'textSecondary'}
         style={styles.rowIcon}
+        decorative
       />
       <View style={styles.rowText}>
         <Text style={styles.rowTitle} numberOfLines={1}>
@@ -450,11 +451,12 @@ const CommandRow = React.memo(function CommandRow({
       {command.shortcut ? (
         <Text style={styles.shortcut}>{command.shortcut}</Text>
       ) : null}
-      <Ionicons
-        name="chevron-forward"
-        size={16}
-        color={colors.textMuted}
+      <AppIcon
+        concept="chevron-right"
+        size="sm"
+        color="textMuted"
         style={styles.chevron}
+        decorative
       />
     </Pressable>
   );

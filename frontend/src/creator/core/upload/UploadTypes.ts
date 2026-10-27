@@ -101,6 +101,76 @@ export type UploadJobStatus =
   | 'failed'
   | 'cancelled';
 
+// ── Pipeline phase model (IG mediapublisher parity) ────────────────────
+
+/**
+ * Pipeline position of a job's current or most recent attempt — the
+ * client-side analog of mediapublisher's serializable `UploadPhase`
+ * (IDLE → TRANSCODING → UPLOADING) extended with its post-transfer share
+ * phase (`SharePhase` POLLING/AWAITING_DISTRIBUTION → 'finalizing',
+ * DONE → 'done').
+ *
+ * Orthogonal to `status`: `status` is the session lifecycle
+ * (`SessionStatus` parity — running/paused/failed/cancelled), `phase` is
+ * where in the prepare → transfer → finalize pipeline the bytes are. A
+ * 'failed' job keeps the phase it died in so the UI can say *where* it
+ * failed; a re-queued job resets to 'idle'. Jobs persisted before the
+ * phase model lack the field — derive a fallback with
+ * `phaseForStatus(job.status)`.
+ */
+export type UploadPhase =
+  /** Waiting to run (queued) or parked (paused). IG `IDLE`. */
+  | 'idle'
+  /** Client-side probe + normalization before any bytes move. IG `TRANSCODING`. */
+  | 'preparing'
+  /** Presign/session-init + byte transfer in flight. IG `UPLOADING`. */
+  | 'transferring'
+  /** Bytes landed; backend verify + publishable poll. IG `SharePhase.POLLING`. */
+  | 'finalizing'
+  /** Completed with a confirmed remote URL. IG `SharePhase.DONE`. */
+  | 'done';
+
+/**
+ * Record of what the prepare phase did to the local media before
+ * transfer — mediapublisher `TranscodeSettings` parity, honestly scoped:
+ * the only client-side normalization performed is EXIF-orientation
+ * bake-in for still images (decode + re-encode through the image
+ * manipulator). Videos are never transcoded client-side — they report
+ * `outcome: 'skipped'` rather than claiming a transcode we cannot do.
+ */
+export type UploadNormalization = {
+  /** The normalization family. Only 'orientation' exists today. */
+  kind: 'orientation';
+  outcome: 'applied' | 'skipped' | 'failed';
+  fromMimeType: string;
+  /** MIME the prepared bytes carry — 'image/jpeg' when applied. */
+  toMimeType?: string;
+  /** Post-normalization geometry when the decoder reported it. */
+  width?: number;
+  height?: number;
+  /** Machine-readable reason for 'skipped'/'failed' outcomes
+   *  ('not_image', 'mime_not_subject', 'data_uri', 'decode_failed',
+   *  'size_unresolved'). */
+  reason?: string;
+};
+
+/**
+ * The normalized local file the transports must read instead of
+ * `localPath`/`mimeType`/`sizeBytes`. Set only when the prepare phase
+ * produced new bytes — a temp file in the platform cache directory whose
+ * existence is re-validated on every attempt (a dead temp file is
+ * re-normalized, never trusted).
+ */
+export type PreparedUploadSource = {
+  uri: string;
+  mimeType: string;
+  sizeBytes: number;
+  /** Extension-corrected file name for the presign contract. */
+  fileName: string;
+  width?: number;
+  height?: number;
+};
+
 /**
  * Typed failure taxonomy for upload jobs — mirrors the recovered
  * `media_processor` error constants (`ABORT_JOB`, `NO_NETWORK_UPLOAD`,
@@ -159,6 +229,18 @@ export type UploadJob = {
   /** Multipart session state. Present only for multipart uploads. */
   session?: UploadSession;
   status: UploadJobStatus;
+  /**
+   * Current pipeline phase — see {@link UploadPhase}. Absent on jobs
+   * persisted before the phase model; fall back with
+   * `phaseForStatus(job.status)`.
+   */
+  phase?: UploadPhase;
+  /** Normalized transfer source produced by the prepare phase. When set,
+   *  transports read these bytes instead of `localPath`. */
+  preparedSource?: PreparedUploadSource;
+  /** What the prepare phase did — read alongside `preparedSource`.
+   *  'skipped'/'failed' mean the original bytes were uploaded verbatim. */
+  normalization?: UploadNormalization;
   /** Completion fraction 0–1 based on actual transmitted bytes. */
   progress: number;
   /** Resolved remote URL once the upload has been finalised. */
@@ -217,6 +299,10 @@ export type UploadEvent =
   | { type: 'jobStarted'; job: UploadJob }
   | { type: 'progress'; progress: UploadProgress }
   | { type: 'jobConfirming'; job: UploadJob }
+  /** The job moved between pipeline phases (idle → preparing →
+   *  transferring → finalizing → done). `job` is the post-transition
+   *  snapshot. */
+  | { type: 'jobPhaseChanged'; job: UploadJob; phase: UploadPhase }
   | { type: 'jobComplete'; job: UploadJob }
   | { type: 'jobFailed'; job: UploadJob; error: string; code: UploadErrorCode }
   | { type: 'jobStalled'; job: UploadJob; error: string }

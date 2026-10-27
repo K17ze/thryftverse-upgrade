@@ -86,6 +86,11 @@ const TextLayerPayloadSchema = z.object({
     radius: z.number().min(0).default(4),
     paddingX: z.number().min(0).default(8),
     paddingY: z.number().min(0).default(4),
+    // Silhouette: absent/'block' = one rounded rect around the text box,
+    // 'highlight' = per-line joined shape (Snap-style caption highlight).
+    // The renderer consumes this (creatorTextRenderer → captionHighlightPath)
+    // — dropping it here degraded authored highlight captions to block.
+    style: z.enum(['block', 'highlight']).optional(),
   }).optional(),
   // Backward compat: legacy backgroundColor string
   backgroundColor: z.string().optional(),
@@ -105,7 +110,12 @@ const TextLayerPayloadSchema = z.object({
   textEffect: z.enum(['none', 'shadow', 'neon', 'outline', 'glow']).optional(),
   // Typography
   fontFamilyId: z.string().optional(),
+  // Explicit authoring width opts into proportional typography (frontend
+  // TextLayerPayloadSchema). Absent on historical layers.
+  fontReferenceWidth: z.number().min(128).max(10000).optional(),
   fontWeight: z.union([z.string(), z.number()]).optional(),
+  fontSize: z.number().min(8).max(200).optional(),
+  bold: z.boolean().optional(),
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
   letterSpacing: z.number().optional(),
@@ -119,6 +129,7 @@ const TextLayerPayloadSchema = z.object({
     durationMs: z.number().min(0),
     delayMs: z.number().min(0).optional(),
   }).optional(),
+  isCaption: z.boolean().optional(),
 }).passthrough();
 
 const MediaLayerPayloadSchema = z.object({
@@ -213,7 +224,10 @@ const DrawLayerPayloadSchema = z.object({
   strokes: z.array(z.object({
     points: z.array(z.object({ x: z.number(), y: z.number() })),
     color: z.string().default('#ffffff'),
-    width: z.number().min(1).max(50).default(4),
+    // Bounds mirror the authoring DrawStrokeSchema (frontend layers.ts):
+    // transformed/emoji strokes legitimately store widths the old 1–50
+    // range rejected outright on save.
+    width: z.number().min(0.05).max(10000).default(4),
     opacity: z.number().min(0).max(1).default(1),
   }).passthrough()),
   width: z.number().min(1).default(1080),

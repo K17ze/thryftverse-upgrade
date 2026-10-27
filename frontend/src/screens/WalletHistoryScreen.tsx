@@ -22,22 +22,23 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { WalletTransactionHistory } from '../components/wallet/WalletTransactionHistory';
 import { haptics } from '../utils/haptics';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WalletHistory'>;
 
 type AssetFilter = 'ALL' | '1ZE' | 'FIAT';
 
-const FILTERS: Array<{ value: AssetFilter; label: string; accessibilityLabel: string }> = [
-  { value: 'ALL', label: 'All', accessibilityLabel: 'Show all activity' },
-  { value: '1ZE', label: '1ZE', accessibilityLabel: 'Show 1ZE activity' },
-  { value: 'FIAT', label: 'Fiat', accessibilityLabel: 'Show fiat activity' },
+const FILTERS: Array<{ value: AssetFilter; labelKey: string; a11yKey: string }> = [
+  { value: 'ALL', labelKey: 'wallet.history.filterAll', a11yKey: 'wallet.history.filterAllA11y' },
+  { value: '1ZE', labelKey: 'wallet.history.filter1ze', a11yKey: 'wallet.history.filter1zeA11y' },
+  { value: 'FIAT', labelKey: 'wallet.history.filterFiat', a11yKey: 'wallet.history.filterFiatA11y' },
 ];
 
 export default function WalletHistoryScreen({ navigation }: Props) {
   useScreenCaptureProtection();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const [assetFilter, setAssetFilter] = React.useState<AssetFilter>('ALL');
 
   const handleBack = React.useCallback(() => {
@@ -52,8 +53,8 @@ export default function WalletHistoryScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Activity"
-          subtitle="Wallet money movement"
+          title={t('wallet.history.title')}
+          subtitle={t('wallet.history.subtitle')}
           onBack={handleBack}
         />
       }
@@ -76,7 +77,7 @@ export default function WalletHistoryScreen({ navigation }: Props) {
                 setAssetFilter(filter.value);
               }}
               accessibilityRole="tab"
-              accessibilityLabel={filter.accessibilityLabel}
+              accessibilityLabel={t(filter.a11yKey)}
               accessibilityState={{ selected }}
             >
               <Text
@@ -86,7 +87,7 @@ export default function WalletHistoryScreen({ navigation }: Props) {
                   selected && { fontFamily: Typography.family.semibold },
                 ]}
               >
-                {filter.label}
+                {t(filter.labelKey)}
               </Text>
             </Pressable>
           );

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { t } from '../../i18n';
 import type { DispatchExtension } from './orderCapabilities';
@@ -40,7 +40,7 @@ export function DispatchExtensionBanner({
     return (
       <View style={[styles.extensionCard, { borderColor: colors.border }]}>
         <View style={styles.extensionHeader}>
-          <Ionicons name="time-outline" size={16} color={colors.textSecondary} aria-hidden={true} />
+          <AppIcon concept="pending" size="sm" color="textSecondary" decorative />
           <View style={styles.extensionHeaderText}>
             <Text style={[styles.extensionTitle, { color: colors.textPrimary }]}>
               {extension.days === 1

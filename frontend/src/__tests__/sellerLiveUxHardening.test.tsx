@@ -23,7 +23,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 
 // ── Service boundary ─────────────────────────────────────────────────────
 const sendStreamChatMessageMock = vi.fn<
-  (id: string, msg: string) => Promise<{ success: boolean; message: null }>
+  (id: string, msg: string) => Promise<{ success: boolean; message: LiveStreamChatMessage | null }>
 >();
 const fetchLiveSessionsMock = vi.fn<() => Promise<{ sessions: unknown[] }>>();
 
@@ -89,8 +89,18 @@ vi.mock('../context/ToastContext', () => ({
 //    i18next t is stable, and screens memoise callbacks on it (a fresh t
 //    per render re-fires effects forever). ──
 const stableT = (key: string) => key;
+// The catalogue exports are named here even though this suite never reads them:
+// the seller lot panel renders a checkout window through the shared time formatter
+// (utils/dateFormat → utils/readerLocale → src/i18n/i18n.ts), and that module
+// builds its locale resources from EN_TRANSLATIONS and the locale patches at
+// import time. An incomplete mock makes the whole suite fail to load.
 vi.mock('../i18n', () => ({
   t: (key: string) => key,
+  EN_TRANSLATIONS: {},
+  ES_TRANSLATION_PATCH: {},
+  FR_TRANSLATION_PATCH: {},
+  DE_TRANSLATION_PATCH: {},
+  maintainedOverridesFor: () => ({}),
 }));
 vi.mock('../i18n/useAppTranslation', () => ({
   useAppTranslation: () => ({ t: stableT }),
@@ -210,7 +220,7 @@ import { LiveStreamSellerScreen } from '../screens/LiveStreamSellerScreen';
 import LiveShoppingHomeScreen from '../screens/LiveShoppingHomeScreen';
 import { LiveChatComposer } from '../components/livestream/LiveChatComposer';
 import { useLiveChatComposer } from '../hooks/livestream/useLiveChatComposer';
-import type { LiveLotAggregate } from '../services/liveShoppingApi';
+import type { LiveLotAggregate, LiveStreamChatMessage } from '../services/liveShoppingApi';
 
 // ── Factories / harnesses ────────────────────────────────────────────────
 function makeLotAggregate(overrides: Partial<LiveLotAggregate> = {}): LiveLotAggregate {
@@ -430,6 +440,89 @@ describe('Host chat composer (H-2)', () => {
       await send();
     });
 
+    expect(toastShow).toHaveBeenCalledWith('toast.couldNotSend', 'error');
+  });
+
+  /** Mounts the real composer hook and hands back its live state. */
+  async function mountComposer(onHeldMessage?: (m: LiveStreamChatMessage) => void) {
+    let hook!: { chatInput: string; setChatInput: (t: string) => void; handleSendChat: () => Promise<void> };
+    function Seeder() {
+      hook = useLiveChatComposer('s1', onHeldMessage);
+      return null;
+    }
+    await act(async () => {
+      TestRenderer.create(<Seeder />);
+    });
+    return {
+      type: async (text: string) => {
+        await act(async () => {
+          hook.setChatInput(text);
+        });
+      },
+      send: async () => {
+        await act(async () => {
+          await hook.handleSendChat();
+        });
+      },
+      get input() {
+        return hook.chatInput;
+      },
+    };
+  }
+
+  it('a message held for review is handed to the owner of the chat list', async () => {
+    // The room never receives a held row, so the send response is the only
+    // path back to the person who wrote it.
+    const held: LiveStreamChatMessage = {
+      id: 'msg-held',
+      streamId: 's1',
+      userId: 'viewer-1',
+      userName: 'viewer-1',
+      message: 'pay by bank transfer',
+      timestamp: '2026-10-24T10:00:00.000Z',
+      type: 'message',
+      moderationState: 'quarantined',
+    };
+    sendStreamChatMessageMock.mockResolvedValue({ success: true, message: held });
+    const onHeldMessage = vi.fn();
+    const composer = await mountComposer(onHeldMessage);
+
+    await composer.type('pay by bank transfer');
+    await composer.send();
+
+    expect(onHeldMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'msg-held', moderationState: 'quarantined' }),
+    );
+    // The row was stored — an error toast here would be the wrong truth.
+    expect(toastShow).not.toHaveBeenCalled();
+  });
+
+  it('an ordinary send is left to the room subscription', async () => {
+    sendStreamChatMessageMock.mockResolvedValue({
+      success: true,
+      message: {
+        id: 'msg-ok', streamId: 's1', userId: 'viewer-1', userName: 'viewer-1',
+        message: 'hello', timestamp: '2026-10-24T10:00:00.000Z', type: 'message',
+      },
+    });
+    const onHeldMessage = vi.fn();
+    const composer = await mountComposer(onHeldMessage);
+
+    await composer.type('hello');
+    await composer.send();
+
+    expect(onHeldMessage).not.toHaveBeenCalled();
+    expect(composer.input).toBe('');
+  });
+
+  it('a send the backend refused puts the typed text back in the composer', async () => {
+    sendStreamChatMessageMock.mockResolvedValue({ success: false, message: null });
+    const composer = await mountComposer();
+
+    await composer.type('pay by bank transfer');
+    await composer.send();
+
+    expect(composer.input).toBe('pay by bank transfer');
     expect(toastShow).toHaveBeenCalledWith('toast.couldNotSend', 'error');
   });
 

@@ -12,6 +12,7 @@ import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -266,7 +267,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
         <Text style={styles.sectionLabel}>YOUR REFERRAL CODE</Text>
         {codeUnavailable ? (
           <View style={styles.statsUnavailableRow}>
-            <Ionicons name="cloud-offline-outline" size={20} color={MUTED} />
+            <AppIcon name="cloud-offline-outline" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
               Referral code unavailable right now. Try again later.
             </Text>
@@ -276,7 +277,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
             <Text style={styles.codeText}>{referralCode ?? '—'}</Text>
             {referralCode ? (
               <AnimatedPressable style={styles.copyBtn} onPress={() => void handleCopyCode()} accessibilityLabel="Copy referral code" accessibilityRole="button">
-                <Ionicons name="copy-outline" size={18} color={ACCENT} />
+                <AppIcon name="copy-outline" size="compact" color={ACCENT} decorative />
                 <Text style={styles.copyText}>Copy</Text>
               </AnimatedPressable>
             ) : null}
@@ -293,7 +294,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
               {inviteLink}
             </Text>
             <AnimatedPressable style={styles.copyBtn} onPress={() => void handleCopyLink()} accessibilityLabel="Copy invite link" accessibilityRole="button">
-              <Ionicons name="copy-outline" size={18} color={ACCENT} />
+              <AppIcon name="copy-outline" size="compact" color={ACCENT} decorative />
               <Text style={styles.copyText}>Copy</Text>
             </AnimatedPressable>
           </View>
@@ -313,7 +314,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
             { icon: 'share-social-outline', label: 'More', color: MUTED, onPress: handleShare, a11y: 'Share invite link' },
           ] as Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; color: string; onPress: () => void; a11y: string }>).map(s => (
             <AnimatedPressable key={s.label} style={styles.shareIconBtn} onPress={s.onPress} accessibilityLabel={s.a11y} accessibilityRole="button" hitSlop={HitSlop.around(24)}>
-              <Ionicons name={s.icon} size={24} color={s.color} />
+              <AppIcon name={s.icon} size="lg" color={s.color} decorative />
               <Text style={styles.shareIconLabel}>{s.label}</Text>
             </AnimatedPressable>
           ))}
@@ -324,19 +325,19 @@ export default function InviteFriendsScreen({ navigation }: Props) {
       {/* Rewards Summary */}
       <View style={styles.flatSection}>
         <View style={styles.rewardsHeader}>
-          <Ionicons name="ribbon-outline" size={18} color={ACCENT} />
+          <AppIcon name="ribbon-outline" size="compact" color={ACCENT} decorative />
           <Text style={styles.rewardsTitle}>Your rewards</Text>
         </View>
         {statsUnavailable ? (
           <View style={styles.statsUnavailableRow}>
-            <Ionicons name="cloud-offline-outline" size={20} color={MUTED} />
+            <AppIcon name="cloud-offline-outline" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
               Stats unavailable right now. Pull down to refresh or try again later.
             </Text>
           </View>
         ) : !hasReferrals ? (
           <View style={styles.statsUnavailableRow}>
-            <Ionicons name="people-outline" size={20} color={MUTED} />
+            <AppIcon concept="people" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
               No referrals yet — share your code to start earning.
             </Text>
@@ -373,11 +374,11 @@ export default function InviteFriendsScreen({ navigation }: Props) {
       {historyUnavailable ? (
         <View style={styles.flatSection}>
           <View style={styles.rewardsHeader}>
-            <Ionicons name="time-outline" size={18} color={ACCENT} />
+            <AppIcon concept="pending" size="compact" color={ACCENT} decorative />
             <Text style={styles.rewardsTitle}>Referral history</Text>
           </View>
           <View style={styles.statsUnavailableRow}>
-            <Ionicons name="cloud-offline-outline" size={20} color={MUTED} />
+            <AppIcon name="cloud-offline-outline" size="md" color={MUTED} decorative />
             <Text style={styles.statsUnavailableText}>
               History unavailable right now. Try again later.
             </Text>
@@ -386,7 +387,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
       ) : referralHistory.length > 0 ? (
         <View style={styles.flatSection}>
           <View style={styles.rewardsHeader}>
-            <Ionicons name="time-outline" size={18} color={ACCENT} />
+            <AppIcon concept="pending" size="compact" color={ACCENT} decorative />
             <Text style={styles.rewardsTitle}>Referral history</Text>
           </View>
           <FlashList
@@ -407,7 +408,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
       {loyaltyTier && (
         <View style={styles.flatSection}>
           <View style={styles.loyaltyHeader}>
-            <Ionicons name={loyaltyTier.icon} size={24} color={loyaltyTier.color} />
+            <AppIcon name={loyaltyTier.icon} size="lg" color={loyaltyTier.color} decorative />
             <View style={styles.loyaltyInfo}>
               <Text style={styles.loyaltyTierName}>{loyaltyTier.name} Member</Text>
               <Text style={styles.loyaltySubtext}>
@@ -436,7 +437,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
           { icon: 'gift-outline', text: 'You both earn Thryftverse credit' },
         ] as Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; text: string }>).map((step, i) => (
           <View key={i} style={[styles.stepRow, i < 3 && styles.stepRowBordered]}>
-            <Ionicons name={step.icon} size={20} color={ACCENT} />
+            <AppIcon name={step.icon} size="md" color={ACCENT} decorative />
             <Text style={styles.stepText}>{step.text}</Text>
           </View>
         ))}

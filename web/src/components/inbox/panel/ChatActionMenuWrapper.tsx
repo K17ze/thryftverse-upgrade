@@ -1,9 +1,11 @@
 import type { Message } from '@/lib/contracts/domain';
+import { DATA_MODE } from '@/lib/api/client';
 import { MessageActionsMenu } from '../MessageBubble';
 import {
   QUICK_REACTIONS,
   forwardableMessage,
 } from '@/lib/hooks/chat-queries';
+import { isOffer } from './ChatStreamUtils';
 import type { ConfirmSheetState } from '../ConfirmSheet';
 
 interface ChatActionMenuWrapperProps {
@@ -31,6 +33,9 @@ interface ChatActionMenuWrapperProps {
   onForward: (m: Message) => void;
   onTogglePin: (m: Message) => void;
   onReport: (m: Message) => void;
+  /** Inline translate — asks the bubble's TranslationRow to run (live
+   *  mode, incoming text messages). */
+  onTranslate: (m: Message) => void;
   onCopyText: (text: string) => void;
   onStartEdit: (m: Message) => void;
   /** "Ask agent about this" — a deployed agent exists or a group manager
@@ -59,6 +64,7 @@ export function ChatActionMenuWrapper({
   onForward,
   onTogglePin,
   onReport,
+  onTranslate,
   onCopyText,
   onStartEdit,
   askAgentable,
@@ -125,6 +131,24 @@ export function ChatActionMenuWrapper({
         menuFailed || !menuMessage.text
           ? undefined
           : () => onCopyText(menuMessage.text as string)
+      }
+      onTranslate={
+        // Live-gated: no translate edge exists off the backend. Incoming
+        // text only — the bubble mounts TranslationRow for the same set,
+        // so the request event always has a listener (the row itself
+        // decides whether to also show its own link). Offer cards and
+        // listing shares render outside MessageBubble — no TranslationRow
+        // exists there, so the menu item would be dead.
+        !menuFailed &&
+        DATA_MODE === 'live' &&
+        !isMine(menuMessage) &&
+        !isSystem(menuMessage) &&
+        Boolean(menuMessage.text) &&
+        !menuMessage.isDeleted &&
+        !isOffer(menuMessage) &&
+        menuMessage.type !== 'listing_share'
+          ? () => onTranslate(menuMessage)
+          : undefined
       }
       onEdit={
         !menuFailed && editable(menuMessage)

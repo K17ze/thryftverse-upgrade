@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, useWindowDimensions, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control, AspectRatio, IconGrammar } from '../../theme/designTokens';
+import { Space, Radius, FontFamily, Control, AspectRatio } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
@@ -86,10 +86,12 @@ export function FlagshipProductCard({
             accessibilityState={{ selected: saved }}
             accessibilityHint={saved ? 'Removes this item from your saved list' : 'Saves this item to your saved list'}
           >
-            <Ionicons
-              name={saved ? 'heart' : 'heart-outline'}
-              size={IconGrammar.standard}
-              color={saved ? colors.dangerText : colors.scrimTextPrimary}
+            <AppIcon
+              concept="heart"
+              variant={saved ? 'filled' : 'outline'}
+              size="standard"
+              color={saved ? 'dangerText' : 'scrimTextPrimary'}
+              decorative
             />
           </Pressable>
         )}
@@ -97,7 +99,7 @@ export function FlagshipProductCard({
         {/* Video indicator — compact, only when media is video */}
         {hasVideo && (
           <View style={styles.videoBadge} accessibilityElementsHidden>
-            <Ionicons name="videocam" size={IconGrammar.badge} color={colors.scrimTextPrimary} />
+            <AppIcon concept="video" variant="filled" size="micro" color="scrimTextPrimary" decorative />
           </View>
         )}
       </View>

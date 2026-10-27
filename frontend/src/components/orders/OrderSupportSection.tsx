@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -36,12 +36,12 @@ export function OrderSupportSection({
           accessibilityRole="button"
           accessibilityLabel={`Open support request: ${openTicket.topicLabel}`}
         >
-          <Ionicons name="help-circle-outline" size={22} color={colors.brand} aria-hidden={true} />
+          <AppIcon name="help" size="standard" color="brand" decorative />
           <View style={styles.supportInfo}>
             <Text style={[styles.supportLabel, themed.supportLabel]}>Support request open</Text>
             <Text style={[styles.supportSub, themed.supportSub]}>{openTicket.topicLabel}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
         </Pressable>
       </View>
     );
@@ -55,11 +55,11 @@ export function OrderSupportSection({
         accessibilityRole="button"
         accessibilityLabel="Get support for this order"
       >
-        <Ionicons name="help-circle-outline" size={22} color={colors.brand} aria-hidden={true} />
+        <AppIcon name="help" size="standard" color="brand" decorative />
         <View style={styles.supportInfo}>
           <Text style={[styles.supportLabel, themed.supportLabel]}>Get support</Text>
         </View>
-        <Ionicons name="chevron-forward" size={16} color={colors.textMuted} aria-hidden={true} />
+        <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
       </Pressable>
     </View>
   );

@@ -40,7 +40,7 @@ function SkeletonBlock({ width, height, radius }: { width: DimensionValue; heigh
 // ── DraftListSkeleton — matches draft row layout (thumbnail + 2 text lines) ──
 export function DraftListSkeleton() {
   return (
-    <View style={{ flex: 1, backgroundColor: undefined }}>
+    <View style={{ flex: 1, paddingHorizontal: Space.md }}>
       {[0, 1, 2, 3, 4].map((i) => (
         <View
           key={i}
@@ -48,12 +48,12 @@ export function DraftListSkeleton() {
             flexDirection: 'row',
             alignItems: 'center',
             gap: Space.md,
-            padding: Space.md,
+            paddingVertical: Space.sm,
             borderBottomWidth: Stroke.hairline,
             borderBottomColor: 'transparent' }}
         >
           {/* Thumbnail rectangle */}
-          <SkeletonBlock width={48} height={48} radius={Radius.md} />
+          <SkeletonBlock width={72} height={88} radius={Radius.md} />
           {/* Two text lines */}
           <View style={{ flex: 1, gap: Space.xs }}>
             <SkeletonBlock width={'60%'} height={TypographyV2.bodyStrong.size + 4} radius={Radius.sm} />
@@ -61,7 +61,6 @@ export function DraftListSkeleton() {
           </View>
           {/* Action icons placeholder */}
           <View style={{ flexDirection: 'row', gap: Space.xs }}>
-            <SkeletonBlock width={Control.hit} height={Control.hit} radius={Radius.sm} />
             <SkeletonBlock width={Control.hit} height={Control.hit} radius={Radius.sm} />
           </View>
         </View>

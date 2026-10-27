@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { FlagshipScreen, FlagshipHeader, FlagshipMetricLine, FlagshipFormSection } from '../flagship';
+import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -68,7 +68,7 @@ export function WithdrawSuccessStep({ successData, onClose }: Props) {
       >
         <View style={{ alignItems: 'center', paddingHorizontal: Space.md }}>
           <View style={styles.successHeaderRow}>
-            <Ionicons name="checkmark-circle" size={24} color={colors.successText} />
+            <AppIcon name="checkmark-circle" size="lg" color="successText" decorative />
             <Text style={[styles.successTitle, { color: colors.textPrimary }]}>
               Withdrawal requested
             </Text>
@@ -90,7 +90,7 @@ export function WithdrawSuccessStep({ successData, onClose }: Props) {
 
         <View>
           <View style={styles.flatNote}>
-            <Ionicons name="time-outline" size={16} color={colors.textMuted} />
+            <AppIcon concept="pending" size="sm" color="textMuted" decorative />
             <Text style={[styles.flatNoteText, { color: colors.textMuted }]}>
               We’ll notify you when your bank confirms the payout. You can track it in your wallet activity.
             </Text>

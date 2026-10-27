@@ -1,7 +1,7 @@
 import React from 'react';
 import type { RefObject } from 'react';
-import { View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, useWindowDimensions } from 'react-native';
+import { AppIcon } from '../../../components/common/AppIcon';
 import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Space } from '../../../theme/designTokens';
@@ -11,6 +11,7 @@ import { ShutterButton } from '../../camera/ShutterButton';
 import type { CameraEffectId } from '../../camera/CameraEffectBar';
 import { CameraLensStrip } from './CameraLensStrip';
 import { styles } from '../CreatorCameraStyles';
+import { bandFor } from '../../shared/creatorBands';
 
 // ── CameraBottomBar ──────────────────────────────────────────────────
 // Bottom controls — gallery (left), shutter (center), lens strip
@@ -83,6 +84,13 @@ export function CameraBottomBar({
   onSelectEffect,
 }: CameraBottomBarProps) {
   const { colors } = useAppTheme();
+  const { height: screenHeight } = useWindowDimensions();
+  const bandOptions = {
+    insetsBottom: insets.bottom,
+    screenSafeArea: { height: screenHeight },
+  };
+  const cameraBand = bandFor('cameraBar', bandOptions);
+  const libraryBand = bandFor('libraryRail', bandOptions);
   // The bar's content box sits between its paddingTop and paddingBottom.
   // The shutter and lens strip are absolute overlays, so they must be
   // bounded to that box — centering them on the full padded bar drops the
@@ -90,7 +98,7 @@ export function CameraBottomBar({
   // pushes its bottom edge into the gesture-nav inset (~13pt above the
   // screen edge on a 34pt inset). Snap 01-launch: shutter and Memories
   // share one midline (bounds centres ≈2011 vs 2006px).
-  const bottomPad = Math.max(insets.bottom, 16) + 16;
+  const bottomPad = cameraBand.paddingBottom ?? 0;
   // Mirrors styles.bottomBar.paddingTop (Space.smPlus).
   const contentTop = Space.smPlus;
   return (
@@ -100,7 +108,7 @@ export function CameraBottomBar({
         lastItem={lastItem}
         recentItems={recentItems}
         showRecentCarousel={showRecentCarousel}
-        carouselBottom={Math.max(insets.bottom, 16) + 112}
+        carouselBottom={libraryBand.offset}
         onGallery={onGallery}
         onLongPress={onGalleryLongPress}
       />
@@ -122,10 +130,11 @@ export function CameraBottomBar({
           accessibilityElementsHidden={true}
           importantForAccessibility="no"
         >
-          <Ionicons
+          <AppIcon
             name={lockHot ? 'lock-closed' : 'lock-open-outline'}
-            size={18}
-            color={colors.scrimTextPrimary}
+            size="compact"
+            color="scrimTextPrimary"
+            decorative
           />
         </View>
       )}

@@ -22,17 +22,28 @@
  *   6. The convert flow shows no fabricated rate validity — the countdown
  *      renders only from the server's `conversion.expiresAt` contract
  *      (wave-4), never a client-invented validity window.
+ *   7. A held sale amount says only what the balances read stated about it:
+ *      `holdReason` and `releaseWindowClosed`, both produced inside the SQL
+ *      statement that listed the money and judged against that statement's own
+ *      clock. No device clock, no inferred order status, no invented cause for a
+ *      reason this build does not know.
  */
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   getLedgerKindMeta,
   humanizeLedgerKind,
   LEDGER_KIND_META,
 } from '../components/wallet/ledgerViewModels';
+import {
+  getSellerEarningsExceptionHeldLabel,
+  getSellerEarningsTruncationNotice,
+  resolveSellerEarningsHoldLine,
+} from '../components/wallet/walletViewModels';
+import { setI18nLocale } from '../i18n/i18n';
 
 const source = (relative: string) =>
   readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
@@ -251,5 +262,130 @@ describe('the withdrawal flow promises no settlement outcome it cannot support',
     expect(successStep).not.toMatch(/toLocaleString\('en-GB'/);
     expect(history).toContain('formatFullDate(item.createdAt)');
     expect(history).not.toMatch(/toLocale(DateString|TimeString|String)\(/);
+  });
+});
+
+// ── Held sale proceeds: what the surface may say about money it cannot release ──
+//
+// The balances read now states, in the statement that lists the money, why each
+// amount is held (`holdReason`, a CASE over the statuses `orders_status_check`
+// admits) and whether its release window has closed (`release_window_closed`,
+// compared against that statement's own NOW(), the same predicate the escrow
+// release sweep uses). The surface's job is to say those facts, and only those.
+// The reference shape is Depop's: `isOnHold` and `onHoldReason` carried on the
+// money objects, a reason produced only when something says the money is on hold,
+// and `z1l.UNKNOWN` when no wire value matches (com/depop/dz5.java:30-64).
+
+const SCREEN = source('../screens/SellerEarningsScreen.tsx');
+const HOLD_VIEW_MODEL = source('../components/wallet/walletViewModels.ts');
+
+describe('a held sale amount says only what the read stated about it', () => {
+  beforeAll(async () => {
+    // The lines quoted here are English lines; the family's coverage of all
+    // thirteen locales is checked in walletStateFamilyWired.test.ts.
+    await setI18nLocale('en');
+  });
+
+  it('an open buyer-protection window quotes the server date, filled', () => {
+    const line = resolveSellerEarningsHoldLine({
+      holdReason: 'protection_window',
+      releaseWindowClosed: false,
+      releaseScheduledAt: '2099-11-02T12:00:00.000Z',
+    });
+    expect(line.text).toContain('Held until');
+    // The real failure mode of an interpolation: the slot marker reaching the reader.
+    expect(line.text).not.toContain('{{');
+    expect(line.text.length).toBeGreaterThan('Held until'.length);
+    expect(line.tone).toBe('neutral');
+  });
+
+  it('a window the authority says has closed is never shown as still held', () => {
+    // The contradiction guard: holdReason still claimed protection_window, the
+    // window flag says otherwise. The weaker claim yields to the one the
+    // authority made about its own clock.
+    const line = resolveSellerEarningsHoldLine({
+      holdReason: 'protection_window',
+      releaseWindowClosed: true,
+      releaseScheduledAt: '2099-11-02T12:00:00.000Z',
+    });
+    expect(line.text).not.toContain('Held until');
+    expect(line.text).toContain('Release window ended');
+  });
+
+  it('a window with no date in it is not promised', () => {
+    const line = resolveSellerEarningsHoldLine({
+      holdReason: 'protection_window',
+      releaseWindowClosed: false,
+      releaseScheduledAt: null,
+    });
+    expect(line.text).not.toContain('Held until');
+    expect(line.text.trim().length).toBeGreaterThan(0);
+    expect(line.tone).toBe('warning');
+  });
+
+  it.each([
+    ['awaiting_delivery', 'neutral'],
+    ['delivery_exception', 'alarm'],
+    ['release_not_scheduled', 'warning'],
+    ['release_due', 'neutral'],
+  ] as const)('%s is said in its own words, at tone %s', (reason, tone) => {
+    const line = resolveSellerEarningsHoldLine({ holdReason: reason });
+    expect(line.tone).toBe(tone);
+    expect(line.text.trim().length).toBeGreaterThan(3);
+    // One reason, one sentence: no branch is allowed to answer with the generic
+    // line while a specific one was stated.
+    expect(line.text).not.toBe('On hold');
+  });
+
+  it('a reason this build does not know lands on the plain hold, naming no cause', () => {
+    // A backend that adds 'dispute_raised' tomorrow is not licence to guess.
+    for (const reason of ['dispute_raised', 'awaiting_payment_setup', '', null, undefined]) {
+      const line = resolveSellerEarningsHoldLine({ holdReason: reason });
+      expect(line.text, String(reason)).toBe('On hold');
+      expect(line.tone).toBe('warning');
+    }
+  });
+
+  it('the held figure has its own label, and the surface never sums it into pending', () => {
+    expect(getSellerEarningsExceptionHeldLabel().trim().length).toBeGreaterThan(5);
+    expect(SCREEN).toContain('getSellerEarningsExceptionHeldLabel()');
+    expect(SCREEN).not.toMatch(/pendingGbp[^)\n]*exceptionHeldGbp/);
+    expect(SCREEN).not.toMatch(/exceptionHeldGbp[^)\n]*\+[^)\n]*pendingGbp/);
+  });
+
+  it('the surface reaches the stated facts instead of judging them itself', () => {
+    expect(SCREEN).toContain('resolveSellerEarningsHoldLine(item)');
+    expect(SCREEN).toContain('{hold.text}');
+    // The judgement it used to make on the phone, and the two statuses the
+    // schema has never admitted (orders_status_check, migration 313).
+    expect(SCREEN).not.toMatch(/Date\.now\(\)/);
+    expect(SCREEN).not.toMatch(/new Date\(item\.releaseScheduledAt\)/);
+    expect(SCREEN).not.toContain("'disputed'");
+    expect(SCREEN).not.toContain("'under_review'");
+    expect(SCREEN).not.toContain('Releasing soon');
+    expect(SCREEN).not.toMatch(/Releases in \$\{/);
+  });
+
+  it('the resolver holds no clock of its own and reads no order status', () => {
+    const body = HOLD_VIEW_MODEL.slice(
+      HOLD_VIEW_MODEL.indexOf('export function resolveSellerEarningsHoldLine'),
+      HOLD_VIEW_MODEL.indexOf('export function getSellerEarningsExceptionHeldLabel'),
+    );
+    expect(body.length).toBeGreaterThan(100);
+    expect(body).not.toMatch(/Date\.now|new Date\(|Date\.parse/);
+    expect(body).not.toContain('orderStatus');
+    // The one authority it uses for a date is the named deadline format the app
+    // already has, and the value it hands it is the server's.
+    expect(body).toContain('formatDeadlineDateTime(facts.releaseScheduledAt)');
+  });
+
+  it('a truncated held list says so, from the counts the read states', () => {
+    const notice = getSellerEarningsTruncationNotice(50, 61);
+    expect(notice).toContain('50');
+    expect(notice).toContain('61');
+    expect(notice).not.toContain('{{');
+    expect(SCREEN).toContain('getSellerEarningsTruncationNotice(shownRows, totalHeldRows)');
+    expect(SCREEN).toContain('pendingOrderCount');
+    expect(SCREEN).toContain('exceptionHeldCount');
   });
 });

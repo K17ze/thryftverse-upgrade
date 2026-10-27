@@ -8,13 +8,18 @@
  *     previously only stamped metadata and dead-lettered.
  *  2. mapRow computes effective status: a 'pending' row past expires_at
  *     must read 'expired' — reads must not claim an overdue offer is
- *     actionable.
+ *     actionable — and it carries the checkout hold an accepted offer owns
+ *     (three nulls when the offer never placed an order).
  *  3. offerStatusFilterClause keeps filtered lists consistent with that
  *     computed status (pending excludes overdue; expired includes them).
- *  4. Source-level guards for the seams that can't be faked cheaply:
+ *  4. executeOfferAcceptance authors the hold deadline from the database clock
+ *     and the same TTL knob POST /orders uses, so one clock sets a window the
+ *     database then measures against itself.
+ *  5. Source-level guards for the seams that can't be faked cheaply:
  *     participant-scoped realtime topics, authorship-aware notification
  *     recipients, Smart Sell expiry/away guards, conversation membership
- *     validation, and the 23505 idempotent-replay race.
+ *     validation, the 23505 idempotent-replay race, and the offers list reads
+ *     carrying liveness, the hold, and their own instant in one statement.
  */
 
 import assert from 'node:assert/strict';
@@ -24,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { executeOfferAcceptance } from '../lib/offerAcceptance.js';
+import { config } from '../config.js';
 import {
   mapRow,
   offerStatusFilterClause,
@@ -59,6 +65,15 @@ function fakeClient(handlers: Array<{ match: string; result: FakeResult }>) {
 
 test('executeOfferAcceptance creates order + reservation + sibling declines + events', async () => {
   const { calls, query } = fakeClient([
+    // The database clock, deliberately a different instant from the host's. The
+    // reservation deadline has to come from this value, not from Date.now():
+    // `expires_at` is judged by Postgres (`status = 'active' AND expires_at <=
+    // NOW()`) and enforced by the pay path, so an app-server-authored deadline
+    // is a second clock setting a window the database measures on its own.
+    {
+      match: 'SELECT NOW()::timestamptz AS now',
+      result: { rows: [{ now: '2020-01-01 00:00:00.000+00' }] },
+    },
     {
       // Sibling sweep returns one SELLER-authored counter — its event must
       // carry offeredByUserId so the drain notifies the seller, not the buyer.
@@ -112,6 +127,20 @@ test('executeOfferAcceptance creates order + reservation + sibling declines + ev
   assert.equal(reservationInsert.params?.[1], 'offer_1');
   assert.equal(reservationInsert.params?.[5], result.orderId);
 
+  // The hold deadline is authored from the database clock the fake returned
+  // (2020-01-01), offset by the one TTL knob POST /orders also uses. A host
+  // `Date.now()` here would land in 2026 and fail this.
+  const expectedExpiry = new Date(
+    Date.parse('2020-01-01T00:00:00.000Z') + config.checkoutReservationTtlSeconds * 1000,
+  ).toISOString();
+  assert.equal(result.reservationExpiresAt, expectedExpiry);
+  assert.equal(reservationInsert.params?.[6], expectedExpiry);
+  assert.equal(
+    orderInsert.params?.[7],
+    expectedExpiry,
+    'the order row and the reservation row must carry the same hold deadline',
+  );
+
   // Offer flipped to accepted with order + reservation linkage.
   assert.ok(
     normalized.some((t) => t.includes("SET status = 'accepted'")),
@@ -158,6 +187,10 @@ function baseRow(overrides: Partial<ListingOfferRow>): ListingOfferRow {
     counter_round: 0,
     status: 'pending',
     expires_at: new Date(Date.now() + 3600_000).toISOString(),
+    // Postgres answers this for every read that maps an offer
+    // (`(status = 'pending' AND expires_at <= NOW())::boolean`); a fixture has
+    // to carry the same answer the row would carry.
+    expired_now: false,
     accepted_at: null,
     declined_at: null,
     expired_at: null,
@@ -173,21 +206,122 @@ function baseRow(overrides: Partial<ListingOfferRow>): ListingOfferRow {
   };
 }
 
-test('mapRow reports an overdue pending offer as expired', () => {
-  const overdue = mapRow(baseRow({
-    expires_at: new Date(Date.now() - 60_000).toISOString(),
-  }));
+test('mapRow reports expiry from the database answer, not from a second clock', () => {
+  const overdue = mapRow(baseRow({ expired_now: true }));
   assert.equal(overdue.status, 'expired');
 
   const live = mapRow(baseRow({}));
   assert.equal(live.status, 'pending');
 
-  // Persisted terminal states are never rewritten by the read path.
-  const accepted = mapRow(baseRow({
-    status: 'accepted',
-    expires_at: new Date(Date.now() - 60_000).toISOString(),
-  }));
+  // The projection is defined over `status = 'pending'` rows only, so a
+  // persisted terminal state can never be rewritten by the read path.
+  const accepted = mapRow(baseRow({ status: 'accepted', expired_now: false }));
   assert.equal(accepted.status, 'accepted');
+
+  // The offers path must not judge liveness against the Node process clock at
+  // all: `NOW()` in the sweep, the list filters and the mutation guards is one
+  // instant, and a host clock ahead of it would expire offers the same request
+  // still returned from a `status=pending` filter.
+  const routes = repoSrc('routes/listingOffers.ts');
+  assert.ok(
+    routes.includes("((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now"),
+    'liveness must be projected by the same statement that reads the offer',
+  );
+  assert.ok(
+    !/Date\.parse\([^)]*expires_at\)[\s\S]{0,40}Date\.now\(\)/.test(routes),
+    'no offer liveness decision may read the host clock',
+  );
+});
+
+// Source-level guard (the convention this file's header documents for seams
+// that are not cheap to fake): an offers list read must carry, in one
+// statement, the offer's own liveness answer, the checkout hold its acceptance
+// created, and the instant both were computed at. Those three are exactly what
+// the app renders and counts down against; split them across statements or
+// across clocks and a second authority is back in charge of what a row means.
+test('offers list reads carry liveness, the checkout hold, and their own instant', () => {
+  const routes = repoSrc('routes/listingOffers.ts');
+  const projection = 'SELECT id, listing_id, buyer_id, seller_id,';
+  const facts = [
+    "((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now",
+    'NOW()::text AS server_now',
+    "(r.status = 'active' AND r.expires_at <= NOW()) AS reservation_expired",
+    'checkout_hold.reservation_expired::boolean AS reservation_expired',
+    'TO_CHAR(checkout_hold.reservation_expires_at AT TIME ZONE',
+  ];
+
+  for (const marker of [
+    'checkout_hold ON TRUE WHERE listing_id = $1',
+    'checkout_hold ON TRUE WHERE (buyer_id = $1 OR seller_id = $1)',
+  ]) {
+    const at = routes.indexOf(marker);
+    assert.ok(at >= 0, `offers list read ${marker} not found`);
+    const start = routes.lastIndexOf(projection, at);
+    assert.ok(start >= 0 && start < at, `${marker} is not served by an offer read`);
+    const statement = routes.slice(start, at + marker.length);
+    for (const fact of facts) {
+      assert.ok(statement.includes(fact), `${marker} is missing ${fact}`);
+    }
+  }
+
+  assert.equal(
+    (routes.match(/serverNow: firstRow \? toIsoUtc\(firstRow\.server_now\) : null/g) ?? []).length,
+    2,
+    'neither offers list response hands the instant back to the app',
+  );
+});
+
+test('mapRow hands clients ISO-8601 timestamps, never Postgres ::text', () => {
+  // The offers reads cast with `::text`, which Postgres renders as
+  // '2026-07-28 12:34:56.789+00'. Hermes parses that as NaN, so the offer
+  // countdown, the chat card and the accepted-offer checkout would each silently
+  // lose the deadline they are built to show. The chat-card path already formats
+  // with TO_CHAR(... AT TIME ZONE 'UTC') and the order read path converts
+  // checkout_expires_at to ISO; offers go through mapRow, so the same guarantee
+  // is asserted here.
+  const pgText = '2026-07-28 12:34:56.789+00';
+  const isoShape = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  const mapped = mapRow(baseRow({ expires_at: pgText, created_at: pgText }));
+  assert.match(mapped.expiresAt, isoShape);
+  assert.match(mapped.createdAt, isoShape);
+  assert.equal(Number.isNaN(Date.parse(mapped.expiresAt)), false);
+  // A value this server cannot parse is passed through, not invented.
+  assert.equal(mapRow(baseRow({ expires_at: 'not a deadline' })).expiresAt, 'not a deadline');
+});
+
+test('mapRow carries the checkout hold an accepted offer owns, and nothing when there is none', () => {
+  // An offer that never placed an order has no hold, and the payload must say
+  // that rather than imply one: "no reservation" and "the reservation is live"
+  // are different facts to a client.
+  const none = mapRow(baseRow({ status: 'accepted' }));
+  assert.equal(none.reservationStatus, null);
+  assert.equal(none.reservationExpiresAt, null);
+  assert.equal(none.reservationExpired, null);
+
+  // The hold deadline arrives through the same cast the offer's own timestamps
+  // do, so it leaves through the same ISO guarantee.
+  const held = mapRow({
+    ...baseRow({ status: 'accepted' }),
+    reservation_status: 'active',
+    reservation_expires_at: '2026-07-28 12:34:56.789+00',
+    reservation_expired: false,
+  });
+  assert.equal(held.reservationStatus, 'active');
+  assert.match(held.reservationExpiresAt!, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  assert.equal(held.reservationExpired, false);
+
+  // A hold the database says has lapsed stays lapsed in the payload. The offer
+  // itself still reads 'accepted' — 'expired_now' only ever applies to pending
+  // rows — so the hold facts are the only thing that tells a reader the deal is
+  // no longer standing.
+  const lapsed = mapRow({
+    ...baseRow({ status: 'accepted' }),
+    reservation_status: 'active',
+    reservation_expires_at: '2026-07-28T12:34:56.789Z',
+    reservation_expired: true,
+  });
+  assert.equal(lapsed.status, 'accepted');
+  assert.equal(lapsed.reservationExpired, true);
 });
 
 test('mapRow defaults offeredByUserId to the buyer on legacy rows', () => {
@@ -280,8 +414,10 @@ test('listing.price_changed invalidates pending offers via offer.cancelled', () 
 test('smart sell evaluate guards expiry and seller-away before binding', () => {
   const smartSell = repoSrc('routes/smartSellPolicy.ts');
   assert.ok(
-    smartSell.includes('Date.parse(offer.expires_at) <= Date.now()'),
-    'expired offers must not be auto-accepted',
+    smartSell.includes("((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now")
+      && smartSell.includes('if (offer.expired_now)'),
+    'expired offers must not be auto-accepted, and the decision must be the database\'s — '
+      + 'automation and the expiry sweep must answer from one clock',
   );
   assert.ok(
     smartSell.includes('fetchSellerAwayState'),

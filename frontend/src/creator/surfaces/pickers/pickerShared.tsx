@@ -3,9 +3,8 @@ import React, {
 import {
   View,
   Text,
-  StyleSheet,
-  useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+  StyleSheet } from 'react-native';
+import { AppIcon } from '../../../components/common/AppIcon';
 import {
   Space,
   Radius,
@@ -22,6 +21,7 @@ import { KeyboardAwareScrollView } from '../../../platform/keyboard/KeyboardProv
 import {
   SheetContainer,
   PressScale } from '../../shared/CreatorAnimations';
+import { useSheetContentWidth } from '../../shared/sheetChrome';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { Motion } from '../../../theme/motionTokens';
 import { withAlpha } from '../../../components/poster/shared/colorUtils';
@@ -35,14 +35,14 @@ import Reanimated, {
 
 export function PickerShell({ title, onClose, children, compact }: { title: string; onClose: () => void; children: React.ReactNode; compact?: boolean }) {
   const { colors } = useAppTheme();
-  const { width: screenWidth } = useWindowDimensions();
-  const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
+  const sheetContentWidth = useSheetContentWidth();
+  const styles = React.useMemo(() => createStyles(colors, sheetContentWidth), [colors, sheetContentWidth]);
   return (
     <SheetContainer visible={true} onClose={onClose} compact={compact}>
       <KeyboardAwareScrollView contentContainerStyle={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ maxHeight: '100%' }}>
         <View style={styles.header}>
           <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}>
-            <Ionicons name="close" size={22} color={colors.textSecondary} aria-hidden={true} />
+            <AppIcon concept="close" size="standard" color="textSecondary" decorative />
           </PressScale>
           <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
           <View style={styles.headerSpacer} />
@@ -133,8 +133,8 @@ export const TEXT_PREVIEW_STAGE_BG = '#0d0d0d';
 export const SHAPE_COLORS = ['#ffffff', '#000000', '#9b0202', '#215634', '#06489A', '#C9A46A', '#E06666', '#7B68EE'];
 // ── Styles ─────────────────────────────────────────────────────────
 
-export function createStyles(colors: ThemeColors, screenWidth: number) {
-  const THUMB_SIZE = Math.floor((screenWidth - Space.md * 2 - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS);
+export function createStyles(colors: ThemeColors, contentWidth: number) {
+  const THUMB_SIZE = Math.floor((contentWidth - Space.md * 2 - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS);
   return StyleSheet.create({
     ...createHeaderStyles(colors),
     ...createSelectionPreviewStyles(colors),

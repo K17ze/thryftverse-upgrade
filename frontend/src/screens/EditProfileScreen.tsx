@@ -14,8 +14,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, Stroke, Control } from '../theme/designTokens';
+import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
@@ -679,7 +679,7 @@ export default function EditProfileScreen() {
               <Text style={styles.fieldLabel}>Gender</Text>
               <Text style={styles.selectableFieldValue}>{gender === 'Custom' ? customGender || 'Custom' : gender}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+            <AppIcon concept="chevron-right" size="md" color="textMuted" decorative />
           </Pressable>
           {gender === 'Custom' && <ProfileEditField label="Your gender" value={customGender} onChangeText={setCustomGender} maxLength={80} editable={!isSaving} returnKeyType="done" />}
 

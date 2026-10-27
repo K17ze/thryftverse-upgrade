@@ -30,7 +30,8 @@ export const es: DeepPartial<Messages> = {
       "bid": "Puja",
       "sell": "Vender",
       "ok": "Aceptar",
-      "confirm": "Confirmar"
+      "confirm": "Confirmar",
+      "verify": "Verificar"
     },
     "states": {
       "loading": "Cargando…",
@@ -72,7 +73,13 @@ export const es: DeepPartial<Messages> = {
     },
     "on": "Activado",
     "off": "Desactivado",
-    "none": "Ninguno"
+    "none": "Ninguno",
+    "accessibility": {
+      "closePicker": "Cerrar selector",
+      "closePickerHint": "Cierra la hoja del selector",
+      "goBack": "Volver",
+      "backHint": "Vuelve a la pantalla anterior"
+    }
   },
   "chrome": {
     "tabs": {

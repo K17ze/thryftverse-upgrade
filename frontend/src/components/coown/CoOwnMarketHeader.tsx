@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, Radius, Typography, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -46,7 +47,7 @@ export function CoOwnMarketHeader({
             hapticFeedback="light"
             activeOpacity={0.62}
           >
-            <Ionicons name="chevron-back" size={Control.icon} color={colors.textPrimary} />
+            <AppIcon concept="back" size="standard" color="textPrimary" decorative />
           </AnimatedPressable>
         ) : (
           <View style={styles.iconBtnPlaceholder} />
@@ -80,7 +81,7 @@ export function CoOwnMarketHeader({
                 activeOpacity={0.62}
               >
                 <View style={isPrimary ? [styles.primaryChrome, { backgroundColor: colors.brand }] : undefined}>
-                  <Ionicons name={action.icon} size={isPrimary ? 19 : Control.icon} color={isPrimary ? colors.background : colors.textPrimary} />
+                  <AppIcon name={action.icon} size={isPrimary ? 19 : 'standard'} color={isPrimary ? 'background' : 'textPrimary'} decorative />
                 </View>
                 {action.badge != null && action.badge > 0 && (
                   <View style={[styles.badge, { backgroundColor: isPrimary ? colors.background : colors.brand, borderColor: colors.background }]}>

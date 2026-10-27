@@ -1,14 +1,15 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
+import { Radius, Space, FontFamily, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { BottomSheet } from '../BottomSheet';
 
 export interface ShippingPickerSheetProps {
   visible: boolean;
@@ -36,25 +37,13 @@ function ShippingPickerSheet({
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
-    >
-      <Pressable
-        style={[styles.shippingSheetBackdrop, { backgroundColor: colors.overlay }]}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={t('shipping.closeOptions')}
-      >
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.55} scrollable={false}>
         <View
-          style={[styles.shippingSheet, { backgroundColor: colors.surfaceElevated, paddingBottom: insets.bottom + Space.md }]}
+          style={[styles.shippingSheet, { paddingBottom: insets.bottom + Space.md }]}
           accessibilityViewIsModal={true}
         >
           {/* Header */}
           <View style={styles.shippingSheetHeader}>
-            <View style={[styles.shippingSheetHandle, { backgroundColor: colors.border }]} />
             <View style={styles.shippingSheetTitleRow}>
               <Text style={[styles.shippingSheetTitle, { color: colors.textPrimary }]}>{t('shipping.title')}</Text>
               <Pressable
@@ -123,31 +112,18 @@ function ShippingPickerSheet({
             {shippingPayer === 'seller' ? t('shipping.sellerPaysHint') : t('shipping.freeShippingHint')}
           </Text>
         </View>
-      </Pressable>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 export default ShippingPickerSheet;
 
 const styles = StyleSheet.create({
-  shippingSheetBackdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'transparent' },
   shippingSheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    paddingTop: Space.xs,
     paddingHorizontal: Space.md },
   shippingSheetHeader: {
     alignItems: 'center',
     paddingBottom: Space.sm },
-  shippingSheetHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    marginBottom: Space.sm },
   shippingSheetTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',

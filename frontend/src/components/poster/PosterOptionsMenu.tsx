@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Control, Space, Radius } from '../../theme/designTokens';
+import { ActionSheet } from '../sheets/ActionSheet';
+import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -46,22 +47,14 @@ function PosterOptionsMenuImpl({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('options.closeMenu')}>
-        <Pressable
-          style={styles.sheet}
-          onPress={(e) => e.stopPropagation()}
-          accessibilityRole="menu"
-          accessibilityLabel={t('options.menuLabel')}
-
-          hitSlop={Control.glyphHitSlop}>
-          <View style={styles.handle} />
-
+    // The shared action sheet owns the scrim, the grab handle, the back press
+    // and the dismissal. This menu describes its rows and their grouping only.
+    <ActionSheet visible={visible} onDismiss={onClose}>
+      <View
+        accessibilityRole="menu"
+        accessibilityLabel={t('options.menuLabel')}
+        onAccessibilityEscape={onClose}
+      >
           <Pressable
             style={styles.item}
             onPress={onCopyLink}
@@ -123,9 +116,8 @@ function PosterOptionsMenuImpl({
               </Pressable>
             </>
           )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+      </View>
+    </ActionSheet>
   );
 }
 
@@ -133,28 +125,14 @@ export const PosterOptionsMenu = React.memo(PosterOptionsMenuImpl);
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: colors.overlay,
-      justifyContent: 'flex-end' },
-    sheet: {
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: Radius.sheet,
-      borderTopRightRadius: Radius.sheet,
-      paddingBottom: Space.lg,
-      paddingTop: Space.sm },
-    handle: {
-      width: Space.xl + Space.sm,
-      height: Space.xxs,
-      borderRadius: Space.xxs,
-      backgroundColor: colors.border,
-      alignSelf: 'center',
-      marginBottom: Space.md },
+    // Rows carry the 48pt control target named by the reference apps
+    // (mtrl_min_touch_target_size). The scrim, grab handle, surface and sheet
+    // radius are the shared host's, so nothing here redraws them.
     item: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.md,
-      minHeight: 48,
+      minHeight: Control.row,
       paddingVertical: Space.smMd,
       paddingHorizontal: Space.lg },
     itemText: {

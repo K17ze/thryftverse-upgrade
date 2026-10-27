@@ -48,7 +48,12 @@ export function PortfolioSummaryCard({
     ? colors.textSecondary : todayChangeGbp > 0 ? colors.coownUp : colors.coownDown;
   const staleMarkCount = summary.staleMarkCount ?? 0;
 
-  const totalValueText = formatAmount(summary.totalValueGbp);
+  // Positions with no mark are excluded from the total — the card must say
+  // so, and when nothing is priced the hero reads '—' rather than a £0.00
+  // that claims the portfolio is worthless.
+  const unpricedCount = summary.unpricedCount ?? 0;
+  const allUnpriced = summary.positionCount > 0 && unpricedCount >= summary.positionCount;
+  const totalValueText = allUnpriced ? '—' : formatAmount(summary.totalValueGbp);
   const todayChangeText = hasTodayChange ? formatAmount(todayChangeGbp) : '';
 
   return (
@@ -85,7 +90,13 @@ export function PortfolioSummaryCard({
         </View>
       ) : null}
 
-      {/* Data-quality note — only when stale marks exist */}
+      {/* Data-quality notes — unpriced exclusions and stale marks. Same
+          muted-text convention as the stale-mark line below. */}
+      {unpricedCount > 0 && (
+        <Text style={[styles.dataQualityText, { color: colors.textSecondary }]}>
+          {unpricedCount} {unpricedCount === 1 ? 'position is' : 'positions are'} unpriced — excluded from totals
+        </Text>
+      )}
       {staleMarkCount > 0 && (
         <Text style={[styles.dataQualityText, { color: colors.textSecondary }]}>
           {staleMarkCount} {staleMarkCount === 1 ? 'position has' : 'positions have'} stale marks ({'>'}24h)

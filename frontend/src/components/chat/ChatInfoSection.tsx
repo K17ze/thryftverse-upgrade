@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -59,10 +60,11 @@ export function ChatInfoRow({
   const content = (
     <View style={[styles.row, !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle }]}>
       <View style={styles.iconTarget} importantForAccessibility="no-hide-descendants">
-        <Ionicons
+        <AppIcon
           name={icon}
-          size={20}
-          color={danger ? colors.dangerText : colors.textSecondary}
+          size="md"
+          color={danger ? 'dangerText' : 'textSecondary'}
+          decorative
         />
       </View>
       <View style={styles.copy}>
@@ -83,7 +85,7 @@ export function ChatInfoRow({
       {trailing ? (
         trailing
       ) : showChevron ? (
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
       ) : null}
     </View>
   );

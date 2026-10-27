@@ -18,7 +18,7 @@ import {
 } from '../../../utils/mediaUploadAsset';
 import { walkMediaReferences, isLocalUri } from '../projectStore/mediaReferenceWalker';
 import { replaceMediaReference } from '../projectStore/mediaReferenceReplacement';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { normalizeImageOrientation } from './mediaNormalization';
 
 interface MediaLayerRef {
   layerId: string;
@@ -31,68 +31,27 @@ function scanDocumentForLocalUris(doc: CreatorDocument) {
     .map((ref) => ({ layerId: ref.layerId, field: ref.field, currentUri: ref.uri }));
 }
 
+/**
+ * Pipeline position for the in-flight media reference — the same grammar
+ * the durable UploadManager exposes (`UploadPhase`): mediapublisher
+ * `UploadPhase`/`SharePhase` parity (`preparing` ≈ TRANSCODING,
+ * `uploading` ≈ UPLOADING, `finalizing` ≈ SharePhase POLLING).
+ */
+export type MediaUploadPipelinePhase = 'preparing' | 'uploading' | 'finalizing';
+
 export interface UploadProgress {
   completed: number;
   total: number;
   currentLayerId: string;
+  /** Real pipeline phase of the in-flight reference. */
+  phase?: MediaUploadPipelinePhase;
 }
 
 const MAX_RETRIES = 2;
 
-// ── HEIC / HEIF / JPEG orientation normalization ────────────────────
-//
-// iOS captures portrait HEIC/HEIF images with an EXIF orientation tag
-// rather than physically rotating the pixels. When these are uploaded
-// raw, backends and CDNs that don't honour EXIF orientation serve them
-// sideways. Re-encoding through expo-image-manipulator decodes the image
-// (applying the EXIF rotation) and writes a clean JPEG with no rotation
-// tag, guaranteeing correct orientation downstream.
-
-const ORIENTATION_NORMALIZE_TYPES = new Set([
-  'image/heic',
-  'image/heif',
-  'image/jpeg',
-  'image/jpg',
-]);
-
-interface NormalizedImage {
-  uri: string;
-  mimeType: string;
-  width: number;
-  height: number;
-}
-
-/**
- * Decode and re-encode an image through expo-image-manipulator to bake in
- * EXIF orientation. Returns the normalized image info, or `null` if
- * normalization was not applicable or failed (in which case the caller
- * proceeds with the original URI).
- */
-async function normalizeOrientationIfNeeded(
-  uri: string,
-  mimeType: string,
-): Promise<NormalizedImage | null> {
-  if (!ORIENTATION_NORMALIZE_TYPES.has(mimeType)) return null;
-  // data: URIs are not supported by expo-image-manipulator's native decoder.
-  if (uri.startsWith('data:')) return null;
-  try {
-    const result = await manipulateAsync(uri, [], {
-      compress: 1,
-      format: SaveFormat.JPEG,
-    });
-    return {
-      uri: result.uri,
-      mimeType: 'image/jpeg',
-      width: result.width,
-      height: result.height,
-    };
-  } catch {
-    // If the manipulator cannot handle the URI scheme or the image is
-    // corrupt, fall back to the original — the upload may still succeed
-    // and the backend can attempt its own orientation handling.
-    return null;
-  }
-}
+// Orientation normalization lives in ./mediaNormalization — shared with
+// the durable UploadManager's prepare phase so both upload stacks bake
+// EXIF orientation identically.
 
 // ── MIME → file extension ────────────────────────────────────────────
 
@@ -168,7 +127,7 @@ async function prepareAndValidateRef(
 
   // 2. Orientation normalization for images (HEIC/HEIF/JPEG).
   if (kind === 'image') {
-    const normalized = await normalizeOrientationIfNeeded(ref.currentUri, originalMime);
+    const normalized = await normalizeImageOrientation(ref.currentUri, originalMime);
     if (normalized) {
       uploadUri = normalized.uri;
       mimeType = normalized.mimeType;
@@ -211,7 +170,8 @@ async function prepareAndValidateRef(
 async function uploadPrepared(
   prepared: PreparedUpload,
   folder: string,
-  signal?: AbortSignal,
+  signal: AbortSignal | undefined,
+  onPhase?: (phase: MediaUploadPipelinePhase) => void,
 ): Promise<UploadedMedia> {
   const { uploadUri, blob, asset } = prepared;
   const presign = await presignUpload(
@@ -221,7 +181,11 @@ async function uploadPrepared(
     blob.size,
     signal,
   );
+  onPhase?.('uploading');
   await uploadToPresignedUrl(presign.url, uploadUri, asset.mimeType, blob, { signal });
+  // Bytes are on the origin; the backend verify + publishable poll is a
+  // distinct phase (SharePhase POLLING parity), not "still uploading".
+  onPhase?.('finalizing');
   return finalizePresignedMedia({
     presign,
     fileName: asset.fileName,
@@ -257,7 +221,9 @@ export async function uploadAllLocalMedia(
   for (let i = 0; i < refs.length; i++) {
     if (signal?.aborted) throw createAbortError();
     const ref = refs[i];
-    onProgress?.({ completed: i, total: refs.length, currentLayerId: ref.layerId });
+    const reportPhase = (phase: MediaUploadPipelinePhase) =>
+      onProgress?.({ completed: i, total: refs.length, currentLayerId: ref.layerId, phase });
+    reportPhase('preparing');
 
     let uploaded: UploadedMedia;
     if (cache.has(ref.currentUri)) {
@@ -270,8 +236,9 @@ export async function uploadAllLocalMedia(
           // Validate + normalize orientation + upload in one pass.
           // Validation errors are not retryable — they will throw on
           // the first attempt and propagate immediately.
+          if (attempt > 0) reportPhase('preparing');
           const prepared = await prepareAndValidateRef(ref, validationOptions ?? {}, signal);
-          uploaded = await uploadPrepared(prepared, folder, signal);
+          uploaded = await uploadPrepared(prepared, folder, signal, reportPhase);
           cache.set(ref.currentUri, uploaded);
           lastError = null;
           break;

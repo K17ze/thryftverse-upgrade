@@ -25,8 +25,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
@@ -181,7 +181,7 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
           </View>
         ) : (
           <View style={[styles.heroPanel, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name="leaf-outline" size={20} color={colors.textSecondary} />
+            <AppIcon name="leaf" size="md" color="textSecondary" decorative />
             <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
               {ts('sustainability.impactEmpty')}
             </Text>
@@ -300,10 +300,11 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
           <Text style={[styles.methodologyLink, { color: colors.textSecondary }]}>
             {ts('sustainability.methodology')}
           </Text>
-          <Ionicons
+          <AppIcon
             name={methodologyOpen ? 'chevron-up-outline' : 'chevron-down-outline'}
-            size={16}
-            color={colors.textSecondary}
+            size="sm"
+            color="textSecondary"
+            decorative
           />
         </Pressable>
         {methodologyOpen && (

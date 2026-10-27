@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -43,7 +44,7 @@ export function ProductFamilyBadge({
       accessibilityRole="text"
     >
       <View style={styles.familyChip}>
-        <Ionicons name={meta.icon} size={compact ? 11 : 13} color={colors.textInverse} />
+        <AppIcon name={meta.icon} size={compact ? 11 : 13} color="textInverse" decorative />
         <Text style={[styles.familyLabel, compact && styles.familyLabelCompact]}>
           {meta.label}
         </Text>

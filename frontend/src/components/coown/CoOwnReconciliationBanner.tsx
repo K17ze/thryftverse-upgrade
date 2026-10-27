@@ -14,7 +14,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -42,7 +42,7 @@ export function CoOwnReconciliationBanner({
 
   return (
     <View style={[styles.container, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
-      <Ionicons name="sync-circle-outline" size={20} color={colors.warningText} />
+      <AppIcon name="sync-circle-outline" size="md" color="warningText" decorative />
       <View style={styles.body}>
         <Text style={[styles.title, { color: colors.warningText }]} numberOfLines={1}>
           Reconciling

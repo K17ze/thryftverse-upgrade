@@ -44,7 +44,6 @@ import {
   returnCaseEvidenceAskOutstanding,
   returnCaseEvidenceRemoveLabel,
   returnCaseShipmentCorrection,
-  withoutReturnCaseEvidenceAttachment,
   RETURN_CASE_CLAIM_WORDS,
   type ReturnCaseClaimBasis,
 } from '../utils/returnCase';
@@ -52,6 +51,7 @@ import {
   RETURN_REQUEST_OPTIONS,
   type ReturnBasis,
   type ReturnCaseEvent,
+  type ReturnCaseEvidenceItem,
   type ReturnCaseStatus,
 } from '../services/returnsApi';
 import { resolveOrderSupportEvidenceAsk } from '../components/support/OrderSupportEvidenceSection';
@@ -1091,6 +1091,27 @@ describe('describeReturnCaseAccount', () => {
       accountReader('seller'),
     );
     expect(added[0].text).toBe('The buyer added evidence to this return');
+
+    // A removal the case did not move. The DELETE route leaves a case where it is on purpose -
+    // taking something back off is not a step backwards on the state table, and it is not a
+    // fresh thing for the seller to decide on - so this line is reached from a state that is
+    // not 'evidence_review' at all. Reading the destination instead of the counts is the defect
+    // this used to have: a buyer who took a photograph off the case they had just opened was
+    // told they had asked for the return again.
+    const unmoved = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'requested',
+        toStatus: 'requested',
+        actorRole: 'buyer',
+        reason: 'Evidence removed from the case',
+        metadata: { addedCount: 0, removedCount: 1, heldCount: 0 },
+      })],
+      accountReader('buyer'),
+    );
+    expect(unmoved[0].text).toBe('You took 1 attachment off this return');
+    expect(unmoved[0].text).not.toMatch(/asked/i);
+    // The route wrote this line too, so it is bookkeeping and nobody's quotation.
+    expect(unmoved[0].detail).toBeNull();
   });
 
   it('names a request for more evidence as the seller asking, not as evidence arriving', () => {
@@ -1234,17 +1255,37 @@ describe('describeReturnCaseAccount', () => {
 
 // ── What a case is about, on the surface being asked to decide it ─────────────
 //
-// `basis`, `description` and `evidence_media_urls` are on every case read. Until
-// this pass no surface showed any of them, so these are the boundaries the wording
-// that changed that is held to: which entitlement is named and when it may be said,
-// whose sentence a statement is, and what an attachment may be called.
+// `basis`, `description` and `evidence` are on every case read. Until this pass no
+// surface showed any of them, so these are the boundaries the wording that changed
+// that is held to: which entitlement is named and when it may be said, whose
+// sentence a statement is, and what an attachment may be called.
+
+/**
+ * The attachments a case's record holds, in the shape the record holds them.
+ *
+ * Each entry carries the id the record issued for it (`return_case_evidence.id`,
+ * backend 381_return_case_evidence_identity.sql), because that is the fact the
+ * surface needs: a case whose evidence is a list of addresses can be described, but
+ * it cannot be acted on. A fixture of addresses could not state the case that
+ * matters here either — the same photograph attached twice is two attachments, and
+ * only the ids say so.
+ */
+function evidenceItems(urls: string[]): ReturnCaseEvidenceItem[] {
+  return urls.map((mediaUrl, index) => ({
+    id: `rcev_fixture_${index + 1}`,
+    mediaUrl,
+    // A recorded time for a row a route wrote. No surface renders it today, and the
+    // resolvers under test here never read it.
+    addedAt: '2026-08-01T10:00:00.000Z',
+  }));
+}
 
 function claimFacts(over: {
   basis?: ReturnBasis;
   status?: ReturnCaseStatus;
   reason?: string;
   description?: string | null;
-  evidenceMediaUrls?: string[];
+  evidence?: string[];
 }) {
   return {
     basis: over.basis ?? 'statutory',
@@ -1253,7 +1294,7 @@ function claimFacts(over: {
     // the default so a fixture has to ask to be given a category.
     reason: over.reason ?? '',
     description: over.description ?? null,
-    evidenceMediaUrls: over.evidenceMediaUrls ?? [],
+    evidence: evidenceItems(over.evidence ?? []),
   };
 }
 
@@ -1366,7 +1407,7 @@ describe('the substance a return case is decided on', () => {
   it('resolves attachments as the record holds them, not as a surface would prefer them', () => {
     const attachments = describeReturnCaseEvidence(
       claimFacts({
-        evidenceMediaUrls: [
+        evidence: [
           'https://cdn.test/seam.jpg',
           '   ',
           '',
@@ -1398,10 +1439,20 @@ describe('the substance a return case is decided on', () => {
     // uses to decide what it is playing, not by what a surface would find convenient.
     expect(attachments.map((item) => item.isVideo)).toEqual([false, true, false]);
 
+    // The identity travels with the entry. Those ids are the ones the fixture — standing
+    // in for `return_case_evidence` — carries; a surface that renumbered them, or keyed a
+    // thing by its address, would have nothing left to hand a removal control when two
+    // attachments share an address, which is exactly the case this record exists to name.
+    expect(attachments.map((item) => item.id)).toEqual([
+      'rcev_fixture_1',
+      'rcev_fixture_4',
+      'rcev_fixture_5',
+    ]);
+
     // The same attachments, named to the reader who added them.
     expect(
       describeReturnCaseEvidence(
-        claimFacts({ evidenceMediaUrls: ['https://cdn.test/seam.jpg'] }),
+        claimFacts({ evidence: ['https://cdn.test/seam.jpg'] }),
         'buyer',
       ).map((item) => item.label),
     ).toEqual(['Evidence attachment 1 of 1 you added to this return']);
@@ -1433,7 +1484,7 @@ describe('the substance a return case is decided on', () => {
 
     expect(
       describeReturnCaseEvidenceRoom(
-        claimFacts({ status: 'evidence_review', evidenceMediaUrls: held(19) }),
+        claimFacts({ status: 'evidence_review', evidence: held(19) }),
         'buyer',
       ),
     ).toEqual({ room: 1, canAdd: true, canEdit: true });
@@ -1445,7 +1496,7 @@ describe('the substance a return case is decided on', () => {
     // what can be removed.
     expect(
       describeReturnCaseEvidenceRoom(
-        claimFacts({ status: 'evidence_review', evidenceMediaUrls: held(20) }),
+        claimFacts({ status: 'evidence_review', evidence: held(20) }),
         'buyer',
       ),
     ).toEqual({ room: 0, canAdd: false, canEdit: true });
@@ -1454,7 +1505,7 @@ describe('the substance a return case is decided on', () => {
     // correct here: the answer is that nothing more fits, never a negative room.
     expect(
       describeReturnCaseEvidenceRoom(
-        claimFacts({ status: 'evidence_review', evidenceMediaUrls: held(23) }),
+        claimFacts({ status: 'evidence_review', evidence: held(23) }),
         'buyer',
       ),
     ).toEqual({ room: 0, canAdd: false, canEdit: true });
@@ -1465,28 +1516,31 @@ describe('the substance a return case is decided on', () => {
     ).toBe(false);
   });
 
-  it('takes one named attachment off the record and leaves the rest where it was', () => {
-    // Written by value, not by position: describeReturnCaseEvidence drops blank entries and
-    // keeps repeats, so the tile a reader pointed at is not reliably the entry at that index
-    // in the stored list. A control that removed the wrong one would be worse than none.
-    expect(withoutReturnCaseEvidenceAttachment(
-      claimFacts({ evidenceMediaUrls: ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'] }),
-      'https://cdn.test/a.jpg',
-    )).toEqual(['https://cdn.test/b.jpg']);
+  it('gives a removal the object it acts on', () => {
+    // The precondition for DELETE /return-cases/:id/evidence/:evidenceId, stated at the layer
+    // that has to honour it: a tile can only hand a removal the record's identity if the case
+    // read carried one and the surface passed it through. Before return_case_evidence existed
+    // the only removal this application had restated the case's whole list minus the first
+    // address match - and on a case holding the same photograph twice that took off whichever
+    // row the scan reached first, not the one the buyer pointed at.
+    const caseFacts = claimFacts({
+      status: 'evidence_review',
+      evidence: ['https://cdn.test/same.jpg', 'https://cdn.test/same.jpg'],
+    });
+    const [first, second] = describeReturnCaseEvidence(caseFacts, 'buyer');
 
-    // The same address twice is two attachments in the record. Taking one off leaves the other,
-    // and says which one remains.
-    expect(withoutReturnCaseEvidenceAttachment(
-      claimFacts({ evidenceMediaUrls: ['https://cdn.test/same.jpg', 'https://cdn.test/same.jpg'] }),
-      'https://cdn.test/same.jpg',
-    )).toEqual(['https://cdn.test/same.jpg']);
+    expect(first.uri).toBe('https://cdn.test/same.jpg');
+    expect(second.uri).toBe('https://cdn.test/same.jpg');
+    // Two attachments, two identities. Nothing here derives one from the address, because the
+    // address is the one thing that cannot tell them apart.
+    expect(first.id).not.toBe(second.id);
+    expect(first.id).toBe(caseFacts.evidence[0].id);
+    expect(second.id).toBe(caseFacts.evidence[1].id);
 
-    // An address the record does not hold is not removed, and nothing else moves: a control
-    // that acted on the wrong attachment would be a mutation nobody asked for.
-    expect(withoutReturnCaseEvidenceAttachment(
-      claimFacts({ evidenceMediaUrls: ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'] }),
-      'https://cdn.test/gone.jpg',
-    )).toEqual(['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg']);
+    // A case that holds attachments can have one taken back off it, and the surface that offers
+    // the control reaches that decision from the same record (§11 - the control appears only
+    // where the record will accept the act).
+    expect(describeReturnCaseEvidenceRoom(caseFacts, 'buyer')?.canEdit).toBe(true);
 
     // The words the control carries name which attachment it acts on, in the same ordinal the
     // attachment itself is named by - "remove" with no object is an instruction nobody can act
@@ -1640,7 +1694,7 @@ describe('the substance a return case is decided on', () => {
     // should have included.
     const short = describeReturnCaseEvidenceShortfall({
       evidenceExpectation: { minimumCount: 2 },
-      evidenceMediaUrls: ['https://cdn.test/damage.jpg'],
+      evidence: evidenceItems(['https://cdn.test/damage.jpg']),
     });
     expect(short?.shortBy).toBe(1);
     expect(short?.attachedCount).toBe(1);
@@ -1651,7 +1705,7 @@ describe('the substance a return case is decided on', () => {
 
     expect(describeReturnCaseEvidenceShortfall({
       evidenceExpectation: { minimumCount: 1 },
-      evidenceMediaUrls: [],
+      evidence: [],
     })?.line).toContain('1 photograph. 0 have been attached');
 
     // A case that holds what its reason asked for has nothing to report about evidence.
@@ -1661,9 +1715,17 @@ describe('the substance a return case is decided on', () => {
     ]) {
       expect(describeReturnCaseEvidenceShortfall({
         evidenceExpectation: { minimumCount: 2 },
-        evidenceMediaUrls: urls,
+        evidence: evidenceItems(urls),
       })).toBeNull();
     }
+
+    // A repeat is a row the record holds, so it counts as one attachment: the buyer sent that
+    // photograph twice, and the shortfall is arithmetic on what the case holds, not on how many
+    // distinct things they thought about.
+    expect(describeReturnCaseEvidenceShortfall({
+      evidenceExpectation: { minimumCount: 2 },
+      evidence: evidenceItems(['https://cdn.test/same.jpg', 'https://cdn.test/same.jpg']),
+    })).toBeNull();
 
     // Null and absent are the same answer to a surface: the reason asks for nothing, the
     // reason is one this client cannot read, or the read predates the field. In none of
@@ -1671,7 +1733,7 @@ describe('the substance a return case is decided on', () => {
     for (const expectation of [null, undefined, { minimumCount: 0 }, { minimumCount: -1 }]) {
       expect(describeReturnCaseEvidenceShortfall({
         evidenceExpectation: expectation,
-        evidenceMediaUrls: [],
+        evidence: [],
       }), JSON.stringify(expectation)).toBeNull();
     }
   });

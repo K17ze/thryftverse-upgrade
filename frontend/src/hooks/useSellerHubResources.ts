@@ -169,7 +169,7 @@ export function useSellerHubResources(): SellerHubResources {
 
   const loadOrders = useCallback(() => {
     if (!userId) return Promise.resolve();
-    return orders.issue(async () => (await listUserOrders(userId, { role: 'seller', limit: 6 })).items);
+    return orders.issue(async () => (await listUserOrders(userId, { role: 'seller', sort: 'work', limit: 6 })).items);
   }, [userId, orders.issue]);
   const loadOwnListings = useCallback(() => {
     if (!userId) return Promise.resolve();

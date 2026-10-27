@@ -17,9 +17,13 @@ import {
   type NotificationEventV2 } from '../../services/notificationsApi';
 
 // ---------------------------------------------------------------------------
-// FinancialNotificationRow — payout / refund events
+// FinancialNotificationRow — payout / refund / co-own financial events
 // ---------------------------------------------------------------------------
-// Covers: payout_processed, refund_completed, order_refunded (financial role).
+// Covers every union member whose registry semanticRole is 'financial':
+// payout_processed, refund_completed, order_refunded, payment_failed,
+// order_verification_refund_initiated, coown_* (buyout accepted, verification
+// demanded/responded, price alert, DRIP receipt). Each type owns a distinct
+// icon metaphor; the wallet default is for unregistered financial events only.
 // Layout: amount icon → type + amount + status → (no trailing thumbnail)
 // ---------------------------------------------------------------------------
 
@@ -37,7 +41,7 @@ export interface FinancialNotificationRowProps {
 
 interface FinancialVisual {
   icon: IoniconsGlyphName;
-  accentKey: 'successText' | 'warningText';
+  accentKey: 'successText' | 'warningText' | 'dangerText' | 'brand';
   typeLabel: string;
 }
 
@@ -45,7 +49,12 @@ interface FinancialVisual {
  *  namespace (plus common), not the legacy flat translation namespace. */
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 
-function resolveFinancialVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): FinancialVisual {
+/**
+ * Per-type icon/accent/label resolution for financial-role events. Exported so
+ * the coverage test can audit every financial union member without rendering.
+ * The default branch is reached only by event types absent from the union.
+ */
+export function resolveFinancialVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): FinancialVisual {
   const label = (key: string) => String(t(`rows.financial.${key}`));
   switch (eventType) {
     case 'payout_processed':
@@ -53,13 +62,26 @@ function resolveFinancialVisual(eventType: NotificationEventV2['eventType'], t: 
     case 'refund_completed':
       return { icon: 'return-down-back-outline', accentKey: 'warningText', typeLabel: label('refund') };
     case 'order_refunded':
-      return { icon: 'return-down-back-outline', accentKey: 'warningText', typeLabel: label('refund') };
+      // Same refund family, distinct stroke — undo arrow rather than the
+      // return arc, so the two refund rows don't collide in a mixed list.
+      return { icon: 'arrow-undo-outline', accentKey: 'warningText', typeLabel: label('refund') };
     case 'order_verification_refund_initiated':
-      return { icon: 'return-down-back-outline', accentKey: 'warningText', typeLabel: label('refundInitiated') };
+      // Refund in flight, not settled — the circled undo reads "reversing".
+      return { icon: 'arrow-undo-circle-outline', accentKey: 'warningText', typeLabel: label('refundInitiated') };
     case 'payment_failed':
-      return { icon: 'card-outline', accentKey: 'warningText', typeLabel: label('paymentFailed') };
+      return { icon: 'card-outline', accentKey: 'dangerText', typeLabel: label('paymentFailed') };
+    case 'coown_buyout_accepted':
+      // Ownership transferred — a key changing hands.
+      return { icon: 'key-outline', accentKey: 'successText', typeLabel: label('buyoutAccepted') };
     case 'coown_verification_demanded':
       return { icon: 'shield-half-outline', accentKey: 'warningText', typeLabel: label('verification') };
+    case 'coown_verification_responded':
+      return { icon: 'shield-checkmark-outline', accentKey: 'successText', typeLabel: label('verificationResponded') };
+    case 'coown_price_alert_triggered':
+      return { icon: 'alarm-outline', accentKey: 'warningText', typeLabel: label('priceAlert') };
+    case 'coown_drip_receipt':
+      // DRIP reinvestment loop — a repeat cycle.
+      return { icon: 'repeat-outline', accentKey: 'successText', typeLabel: label('dripReceipt') };
     default:
       return { icon: 'wallet-outline', accentKey: 'successText', typeLabel: label('transaction') };
   }

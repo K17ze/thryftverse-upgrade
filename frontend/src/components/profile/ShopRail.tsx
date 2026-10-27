@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, GlyphShadow } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -89,12 +89,12 @@ export function ShopRail({ items, onPressItem, onLongPressItem }: ShopRailProps)
                   />
                 ) : (
                   <View style={styles.imagePlaceholder}>
-                    <Ionicons name="shirt-outline" size={24} color={colors.textMuted} />
+                    <AppIcon name="shirt-outline" size="lg" color="textMuted" decorative />
                   </View>
                 )}
                 {item.isPinned ? (
                   <View style={styles.pinnedBadge} pointerEvents="none">
-                    <Ionicons name="pin" size={11} color={colors.scrimTextPrimary} />
+                    <AppIcon name="pin" variant="filled" size="micro" color="scrimTextPrimary" decorative />
                   </View>
                 ) : null}
                 {item.isSold ? (

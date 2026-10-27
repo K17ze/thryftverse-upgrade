@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -16,7 +16,7 @@ export function ProductErrorState({ onRetry, message }: ProductErrorStateProps) 
   const { colors } = useAppTheme();
   return (
     <View style={styles.container}>
-      <Ionicons name="alert-circle-outline" size={56} color={colors.dangerText} />
+      <AppIcon concept="error" size="xxl" color="dangerText" decorative />
       <Text style={[styles.title, { color: colors.textPrimary }]}>Something went wrong</Text>
       <Text style={[styles.message, { color: colors.textMuted }]}>
         {message ?? 'We could not load this listing. Try again.'}

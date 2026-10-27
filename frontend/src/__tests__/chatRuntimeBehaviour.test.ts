@@ -345,17 +345,17 @@ describe('deriveMessageActions — production export', () => {
     expect(hasAction(deriveMessageActions({ ...baseCaps, isOwnMessage: true, canSave: false }), 'save')).toBe(false);
   });
 
-  it('flips the save label to Unsave when isSaved is set', () => {
+  it('flips the save label key to unsave when isSaved is set', () => {
     const unsaved = deriveMessageActions({ ...baseCaps, canSave: true, isSaved: false });
     const saved = deriveMessageActions({ ...baseCaps, canSave: true, isSaved: true });
-    expect(unsaved.find((a) => a.id === 'save')?.label).toBe('Save in chat');
-    expect(saved.find((a) => a.id === 'save')?.label).toBe('Unsave');
+    expect(unsaved.find((a) => a.id === 'save')?.labelKey).toBe('messageActions.save');
+    expect(saved.find((a) => a.id === 'save')?.labelKey).toBe('messageActions.unsave');
   });
 
-  it('deleted tombstones offer only Unsave while the actor has a prior save', () => {
+  it('deleted tombstones offer only unsave while the actor has a prior save', () => {
     const saved = deriveMessageActions({ ...baseCaps, isOwnMessage: false, messageText: 'hello', canSave: true, isSaved: true, isDeletedMessage: true });
     expect(saved.map((a) => a.id)).toEqual(['save']);
-    expect(saved[0]?.label).toBe('Unsave');
+    expect(saved[0]?.labelKey).toBe('messageActions.unsave');
     const notSaved = deriveMessageActions({ ...baseCaps, canSave: true, isSaved: false, isDeletedMessage: true });
     expect(notSaved).toEqual([]);
   });

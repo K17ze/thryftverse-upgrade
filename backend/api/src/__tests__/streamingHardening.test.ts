@@ -683,3 +683,128 @@ describe('host viewer moderation', () => {
     );
   });
 });
+
+// ── Live chat: a held message reads back for its author ──────────────────────
+//
+// A `review` verdict from provider text moderation persists as
+// moderation_state = 'quarantined'. Those rows are deliberately never
+// broadcast (live.chat.message is published for 'visible' only), so the chat
+// list is the author's only path back to their own message. The list used to
+// ask for 'visible' rows only, which made the author's held text vanish with
+// no trace — while the send path's own comment promised it stays visible to
+// the sender.
+//
+// The mock below emulates the projection rather than pattern-matching the SQL:
+// it reads the author id out of the placeholder position the route actually
+// bound. A clause left as `$v`, a placeholder aimed at the limit or the
+// keyset value, or the author rule missing at all all drop the held row and
+// fail these tests.
+
+const HELD_SESSION_ID = 'sess-held-1';
+
+const HELD_CHAT_ROWS = [
+  { id: 'msg-1', session_id: HELD_SESSION_ID, user_id: 'viewer-a', user_name: 'viewer-a', message: 'is the lot still open?', type: 'message', is_seller: false, moderation_state: 'visible', created_at: '2026-10-24T10:00:00.000Z' },
+  { id: 'msg-2', session_id: HELD_SESSION_ID, user_id: 'viewer-a', user_name: 'viewer-a', message: 'pay by bank transfer', type: 'message', is_seller: false, moderation_state: 'quarantined', created_at: '2026-10-24T10:01:00.000Z' },
+  { id: 'msg-3', session_id: HELD_SESSION_ID, user_id: 'viewer-a', user_name: 'viewer-a', message: 'rejected outright', type: 'message', is_seller: false, moderation_state: 'denied', created_at: '2026-10-24T10:02:00.000Z' },
+  { id: 'msg-4', session_id: HELD_SESSION_ID, user_id: 'viewer-b', user_name: 'viewer-b', message: 'pay by bank transfer', type: 'message', is_seller: false, moderation_state: 'quarantined', created_at: '2026-10-24T10:03:00.000Z' },
+];
+
+function createHeldChatMockDb() {
+  const sessionRow = SESSION_ROW({ id: HELD_SESSION_ID, host_user_id: 'host-held' });
+
+  const boundIndex = (sql: string, pattern: RegExp): number | null => {
+    const match = pattern.exec(sql);
+    return match ? Number(match[1]) - 1 : null;
+  };
+
+  const query = async (sql: string, args: unknown[] = []) => {
+    if (sql.includes('FROM live_shopping_sessions')) return { rows: [sessionRow] };
+
+    if (sql.includes('FROM live_shopping_chat_messages m')) {
+      const authorIdx = boundIndex(sql, /m\.user_id = \$(\d)/);
+      const authorId = authorIdx === null ? null : String(args[authorIdx] ?? '');
+      const beforeIdx = boundIndex(sql, /m\.created_at < \$(\d)/);
+      const before = beforeIdx === null ? null : String(args[beforeIdx] ?? '');
+      const limitIdx = boundIndex(sql, /LIMIT \$(\d)/);
+      const limit = limitIdx === null ? 50 : Number(args[limitIdx] ?? 50);
+
+      const rows = HELD_CHAT_ROWS.filter((row) => {
+        if (row.moderation_state === 'visible') return true;
+        // A held row reads back for its author alone. A denied row reads back
+        // for nobody, including its author.
+        return row.moderation_state === 'quarantined'
+          && authorId !== null
+          && row.user_id === authorId;
+      })
+        .filter((row) => (before ? row.created_at < before : true))
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+        .slice(0, Number.isFinite(limit) ? limit : 50);
+
+      return { rows };
+    }
+
+    return { rows: [] };
+  };
+
+  return {
+    query,
+    connect: async () => { throw new Error('not needed for these tests'); },
+  };
+}
+
+describe('held live-chat text reads back for its author only', () => {
+  const chatAs = async (authUser?: { userId: string; role: string }) => {
+    const handlers = setup(createHeldChatMockDb() as unknown as ReturnType<typeof createMockDb>);
+    const res = await invoke(handlers, 'GET /streaming/sessions/:sessionId/chat', {
+      params: { sessionId: HELD_SESSION_ID },
+      query: { limit: '20' },
+      ...(authUser ? { authUser } : {}),
+    });
+    const body = res.result as {
+      messages: Array<{ id: string; moderationState?: string }>;
+    };
+    return { status: res.reply._sentCode, ids: body.messages.map((m) => m.id), messages: body.messages };
+  };
+
+  it('the author sees their own held row and it carries the server verdict', async () => {
+    const asAuthor = await chatAs({ userId: 'viewer-a', role: 'viewer' });
+    assert.equal(asAuthor.status, 200);
+    assert.ok(asAuthor.ids.includes('msg-1'), 'visible rows must still read back');
+    assert.ok(asAuthor.ids.includes('msg-2'), "the author's held row must read back for them");
+    assert.equal(
+      asAuthor.messages.find((m) => m.id === 'msg-2')?.moderationState,
+      'quarantined',
+      'the row must be labelled by the server verdict, not inferred',
+    );
+  });
+
+  it('a held row is never shown to anyone else in the room', async () => {
+    const asOther = await chatAs({ userId: 'viewer-b', role: 'viewer' });
+    assert.ok(asOther.ids.includes('msg-4'), "viewer-b keeps their own held row");
+    assert.ok(!asOther.ids.includes('msg-2'), "viewer-a's held row must not reach viewer-b");
+    assert.ok(asOther.ids.includes('msg-1'));
+  });
+
+  it('a denied row never reads back, not even for its author', async () => {
+    const asAuthor = await chatAs({ userId: 'viewer-a', role: 'viewer' });
+    assert.ok(!asAuthor.ids.includes('msg-3'));
+  });
+
+  it('the keyset page applies the same author rule with its own placeholder', async () => {
+    const handlers = setup(createHeldChatMockDb() as unknown as ReturnType<typeof createMockDb>);
+    const res = await invoke(handlers, 'GET /streaming/sessions/:sessionId/chat', {
+      params: { sessionId: HELD_SESSION_ID },
+      query: { limit: '20', before: '2026-10-24T10:03:00.000Z' },
+      authUser: { userId: 'viewer-a', role: 'viewer' },
+    });
+    const body = res.result as { messages: Array<{ id: string }> };
+    const ids = body.messages.map((m) => m.id);
+    assert.ok(!ids.includes('msg-4'), 'the keyset bound must exclude the newer row');
+    assert.ok(ids.includes('msg-2'), 'the held row must survive pagination');
+  });
+
+  it('an anonymous room sees only visible rows', async () => {
+    const anon = await chatAs();
+    assert.deepEqual(anon.ids, ['msg-1']);
+  });
+});

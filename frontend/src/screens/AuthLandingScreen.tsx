@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { View, Text, StatusBar, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
+import { AppIcon } from '../components/common/AppIcon';
 import { Control } from '../theme/designTokens';
 import { useAppTheme } from '../theme/ThemeContext';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -87,7 +87,7 @@ export default function AuthLandingScreen() {
             accessibilityRole="alert"
             accessibilityLiveRegion="assertive"
           >
-            <Ionicons name="alert-circle-outline" size={18} color={colors.dangerText} />
+            <AppIcon concept="error" size="compact" color="dangerText" decorative />
             <Text style={styles.errorBannerText} maxFontSizeMultiplier={1.3}>{authError}</Text>
             <Pressable
               onPress={() => setAuthError(null)}
@@ -96,7 +96,7 @@ export default function AuthLandingScreen() {
               accessibilityLabel={t('signIn.dismissError')}
               accessibilityHint={t('signIn.dismissErrorHint')}
             >
-              <Ionicons name="close" size={18} color={colors.textMuted} />
+              <AppIcon concept="close" size="compact" color="textMuted" decorative />
             </Pressable>
           </View>
         ) : null}
@@ -113,7 +113,7 @@ export default function AuthLandingScreen() {
           >
             <View style={styles.twoFactorNoticeHeader}>
               <View style={[styles.twoFactorNoticeIcon, { backgroundColor: colors.commerceTrustSubtle }]}>
-                <Ionicons name="lock-closed-outline" size={18} color={colors.commerceTrust} />
+                <AppIcon concept="lock" size="compact" color="commerceTrust" decorative />
               </View>
               <Text style={styles.twoFactorNoticeTitle} maxFontSizeMultiplier={1.3}>
                 {t('twoFactor.title')}
@@ -233,7 +233,7 @@ export default function AuthLandingScreen() {
         <View style={styles.footer}>
           {isOffline ? (
             <View style={styles.offlineNotice} accessibilityLiveRegion="polite">
-              <Ionicons name="cloud-offline-outline" size={14} color={colors.warningText} />
+              <AppIcon name="cloud-offline-outline" size="xs" color="warningText" decorative />
               <Text style={styles.offlineNoticeText} maxFontSizeMultiplier={1.3}>
                 {t('errors.offline')}
               </Text>
@@ -253,7 +253,7 @@ export default function AuthLandingScreen() {
               <ActivityIndicator color={colors.background} size="small" />
             ) : (
               <>
-                <Ionicons name="logo-apple" size={20} color={colors.background} />
+                <AppIcon name="logo-apple" size="md" color="background" decorative />
                 <Text style={styles.appleBtnText} maxFontSizeMultiplier={1.2}>{t('signIn.continueWithApple')}</Text>
               </>
             )}
@@ -273,7 +273,7 @@ export default function AuthLandingScreen() {
                 <ActivityIndicator color={colors.textPrimary} size="small" />
               ) : (
                 <>
-                  <Ionicons name="logo-google" size={18} color={colors.textPrimary} />
+                  <AppIcon name="logo-google" size="compact" color="textPrimary" decorative />
                   <Text style={styles.googleBtnText} maxFontSizeMultiplier={1.2}>{t('signIn.continueWithGoogle')}</Text>
                 </>
               )}
@@ -299,7 +299,7 @@ export default function AuthLandingScreen() {
                 accessibilityLabel={t('signIn.continueWithEmail')}
                 accessibilityHint={t('signIn.signUpHint')}
               >
-                <Ionicons name="mail-outline" size={18} color={colors.textPrimary} />
+                <AppIcon concept="mail" size="compact" color="textPrimary" decorative />
                 <Text style={styles.emailBtnText} maxFontSizeMultiplier={1.2}>
                   {t('signIn.continueWithEmail')}
                 </Text>
@@ -416,7 +416,7 @@ export default function AuthLandingScreen() {
                 <ActivityIndicator size="small" color={colors.textMuted} />
               ) : (
                 <>
-                  <Ionicons name="construct-outline" size={13} color={colors.textMuted} />
+                  <AppIcon name="construct-outline" size={13} color="textMuted" decorative />
                   <Text style={styles.devBypassText} maxFontSizeMultiplier={1.3}>{t('landing.devBypass')}</Text>
                 </>
               )}

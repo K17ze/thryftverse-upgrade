@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
@@ -11,6 +11,7 @@ import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type { HydratedLookTag } from '../look/LookHotspots';
 import { tagToReference } from './tagToReference';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { BottomSheet } from '../BottomSheet';
 
 export interface LookInspectSheetProps {
   /** The tag being inspected — sheet is visible while non-null. */
@@ -33,16 +34,9 @@ function LookInspectSheetImpl({ tag, lookId, formatPrice, onClose, onViewDetails
   const { t } = useAppTranslation('looks');
 
   return (
-    <Modal
-      visible={tag !== null}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable style={styles.inspectBackdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('inspect.closePreview')}>
-        <Pressable
-          style={styles.inspectSheet}
-          onPress={(e) => e.stopPropagation()}
+    <BottomSheet visible={tag !== null} onDismiss={onClose} snapPoint={0.42} scrollable={false}>
+        <View
+          style={styles.inspectContentRoot}
           accessibilityLabel={t('inspect.title')}
         accessibilityRole="button"
         >
@@ -53,7 +47,6 @@ function LookInspectSheetImpl({ tag, lookId, formatPrice, onClose, onViewDetails
             const ref = tagToReference(tag, lookId);
             return (
               <>
-                <View style={styles.inspectHandle} />
                 <View style={styles.inspectContent}>
                   <View style={styles.inspectImgWrap}>
                     {tagImage ? (
@@ -103,9 +96,8 @@ function LookInspectSheetImpl({ tag, lookId, formatPrice, onClose, onViewDetails
               </>
             );
           })()}
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </View>
+    </BottomSheet>
   );
 }
 
@@ -114,24 +106,9 @@ export const LookInspectSheet = React.memo(LookInspectSheetImpl);
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     // ── Inspect sheet ──
-    inspectBackdrop: {
-      flex: 1,
-      backgroundColor: colors.overlay,
-      justifyContent: 'flex-end' },
-    inspectSheet: {
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: Radius.xl,
-      borderTopRightRadius: Radius.xl,
+    inspectContentRoot: {
       paddingBottom: Space.lg,
-      paddingTop: Space.sm,
       paddingHorizontal: Space.md },
-    inspectHandle: {
-      width: Space.xl + Space.sm,
-      height: Space.xxs,
-      borderRadius: Space.xxs,
-      backgroundColor: colors.border,
-      alignSelf: 'center',
-      marginBottom: Space.md },
     inspectContent: {
       flexDirection: 'row',
       gap: Space.md,

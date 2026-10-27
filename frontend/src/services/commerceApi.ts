@@ -194,6 +194,17 @@ export interface CommerceOrder {
   reservationId?: string | null;
   reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
   /**
+   * Whether the hold behind this order has lapsed, answered by the server's
+   * own clock — the database that stores the deadline and reconciles a lapsed
+   * hold through the guarded order cancel. Prefer this over comparing
+   * checkoutExpiresAt against the device clock: a phone whose clock is off
+   * reads a live hold as ended, or an ended one as live, and the pay path
+   * refuses with 410 on the server's answer, not the phone's.
+   * Absent on payloads that predate the field — surfaces fall back to the
+   * device clock rather than assuming either way.
+   */
+  reservationExpired?: boolean | null;
+  /**
    * Server-derived ship-by deadline (ISO 8601). The seller must dispatch by
    * this date or risk cancellation / SLA penalties. Server-computed: the
    * latest accepted dispatch extension wins, otherwise paid_at +
@@ -207,11 +218,19 @@ export interface CommerceOrder {
   inspectionDeadlineAt?: string | null;
   /**
    * Server-computed escrow money projection: the scheduled auto-release and
-   * the actual release timestamp (null until released).
+   * the actual release timestamp (null until released), plus the read's own
+   * judgement about that money — why it has not reached the seller yet and
+   * whether the window the release sweep waits for is still open. Both are
+   * projected inside the statement that loads the order (backend
+   * src/lib/escrowRelease.ts), so the app never decides them against the
+   * phone's clock. Optional because payloads from an older backend carry
+   * neither field; absence is rendered as absence, never as 'not held'.
    */
   moneyProjection?: {
     estimatedReleaseAt: string | null;
     releasedAt: string | null;
+    escrowState?: string | null;
+    releaseWindowClosed?: boolean | null;
   } | null;
   /**
    * Latest pending dispatch extension awaiting buyer response, or null.
@@ -311,10 +330,13 @@ interface CreateOrderResponse {
   ok: true;
   order: CommerceOrder;
   /** POST /orders emits the listing reservation it took out alongside the
-   *  order — the checkout_expires_at TTL the buyer must pay within. */
+   *  order — the checkout_expires_at TTL the buyer must pay within, and the
+   *  database's own answer about that deadline in the transaction that wrote
+   *  it (`expired`, measured by the same statement that inserted the row). */
   checkout?: {
     reservationId?: string;
     expiresAt?: string | null;
+    expired?: boolean | null;
     quoteVersion?: string;
     quoteHash?: string;
   };
@@ -399,6 +421,10 @@ export interface CommerceUserOrder {
    *  status) so a list row can tell an active hold from a released one. */
   reservationId?: string | null;
   reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
+  /** Whether the hold has lapsed — the server's answer, decided by the
+   *  database clock. Same field GET /orders/:id ships; a list row must not
+   *  decide this from the device clock. */
+  reservationExpired?: boolean | null;
   /** Immutable purchased-service snapshot (optional for older orders). */
   fulfilmentSnapshot?: FulfilmentSnapshot | null;
   /** Whether a buyer-authored review exists for this order (server-derived). */
@@ -472,6 +498,9 @@ export interface ListUserOrdersParams {
   year?: number;
   cursor?: string;
   limit?: number;
+  /** 'work' = the seller's dispatch queue (first page only — the server
+   *  rejects cursors on it): paid orders lead by effective ship-by. */
+  sort?: 'recent' | 'work';
 }
 
 export interface ListUserOrdersResult {
@@ -651,12 +680,13 @@ export async function createOrder(input: CreateOrderInput): Promise<CommerceOrde
     body: JSON.stringify(input),
   });
 
-  // Fold the reservation deadline into the order shape — the checkout
-  // block is order metadata, not a separate resource the caller should
-  // have to track.
+  // Fold the reservation deadline and the server's answer about it into the
+  // order shape — the checkout block is order metadata, not a separate
+  // resource the caller should have to track.
   return {
     ...payload.order,
     checkoutExpiresAt: payload.checkout?.expiresAt ?? payload.order.checkoutExpiresAt ?? null,
+    reservationExpired: payload.checkout?.expired ?? payload.order.reservationExpired ?? null,
   };
 }
 
@@ -1007,6 +1037,7 @@ export async function listUserOrders(
   if (params.query) searchParams.set('query', params.query);
   if (params.year) searchParams.set('year', String(params.year));
   if (params.cursor) searchParams.set('cursor', params.cursor);
+  if (params.sort) searchParams.set('sort', params.sort);
   searchParams.set('limit', String(params.limit ?? 20));
 
   const payload = await fetchJson<ListOrdersResponse>(

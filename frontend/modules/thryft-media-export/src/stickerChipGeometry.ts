@@ -25,6 +25,7 @@ export interface ChipTextPayload {
   displayTime?: unknown;
   format?: unknown;
   ctaText?: unknown;
+  url?: unknown;
   [key: string]: unknown;
 }
 
@@ -129,15 +130,25 @@ export const TIME_CHIP = {
 } as const;
 
 /**
- * The link pill: a chain and the call to action the person typed.
+ * The link pill: a chain, the call to action the person typed, and — when the
+ * payload's URL parses — the destination it points at, set small underneath.
  *
- * `LinkLayerContent.tsx:16-22` insets this one wider than the others —
+ * `LinkLayerContent.tsx:32-36` insets this one wider than the others —
  * `paddingHorizontal: Space.md`, `paddingVertical: Space.smMd`, `minWidth: 120`
  * — so the inset belongs to the kind, not to the family. The glyph is
- * `link-outline` at the same metadata size (`:21`), and the text is
+ * `link-outline` at the same metadata size (`:37`), and the first line is
  * `payload.ctaText`, which the document stores
  * (`composition/layers.ts:309-314`, default `Link`, at most 40 characters):
  * the export writes what the person wrote, never a label it chose.
+ *
+ * The second line sits in a column under the call to action with no gap
+ * between the two (`:38-47`): the hostname the component resolves in
+ * `linkChipHost`, drawn at the meta family and the meta size — a style built
+ * from named fields the same way the label above it is, so no tracking rides
+ * along — and dimmed to `opacity: 0.72` (`:43`). The four `host*` fields
+ * carry that line's numbers. `drawLinkLayer` in `stickerChipRenderer.ts` and
+ * the published renderer both still paint the pill one line high; the parity
+ * test records the gap, and these are the numbers it closes with.
  */
 export const LINK_CHIP = {
   ...CHIP_GEOMETRY,
@@ -146,6 +157,11 @@ export const LINK_CHIP = {
   paddingY: 12,
   minWidth: 120,
   glyph: 'link-outline',
+  hostSize: 12,
+  hostLineHeight: 16,
+  hostTracking: 0,
+  hostOpacity: 0.72,
+  hostGap: 0,
 } as const;
 
 /** The text a hashtag pill carries, or null when it carries nothing at all. */
@@ -172,23 +188,68 @@ export function linkChipText(payload: ChipTextPayload): string | null {
 }
 
 /**
- * The time a time pill shows.
- *
- * The same three calls `TimeLayerContent.tsx:13-18` makes, with the same
- * options, on the same engine the preview runs on — a clock drawn from a
- * different formatter would be a different sticker. An unparseable
- * `displayTime` is refused rather than drawn as the word "Invalid Date" the
- * preview would print.
+ * The destination a link pill names under the call to action, resolved the
+ * way `LinkLayerContent.tsx:19-26` resolves it: the payload's URL has to be a
+ * string that parses, and the hostname is what shows. A persisted payload can
+ * predate the picker's normalisation — or arrive from a draft or an import —
+ * so a URL that will not parse hides the line rather than throwing into the
+ * canvas.
  */
-export function timeChipText(payload: ChipTextPayload): string | null {
-  if (typeof payload.displayTime !== 'string' || payload.displayTime.trim() === '') return null;
-  const date = new Date(payload.displayTime);
-  if (Number.isNaN(date.getTime())) return null;
-  const format = payload.format === 'date' || payload.format === 'datetime' ? payload.format : 'time';
-  const text = format === 'time'
+export function linkChipHost(payload: ChipTextPayload): string | null {
+  if (typeof payload.url !== 'string' || payload.url.length === 0) return null;
+  try {
+    return new URL(payload.url).hostname || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The words a chip shows when the field it reads is absent or empty.
+ *
+ * The rule all three renderers follow: the sticker keeps its chrome — the
+ * pill, the glyph, the mark — and the missing text draws as nothing. No
+ * renderer invents a placeholder word, and none prints a formatter's failure
+ * text like "Invalid Date". The export declines the layer entirely, because a
+ * saved frame should not carry a sticker with nothing written on it; the
+ * preview and the published render draw the chrome so the layer stays visible
+ * and selectable where the document is composed.
+ */
+export const EMPTY_CHIP_TEXT = '' as const;
+
+/**
+ * The clock string a time sticker shows, formatted the way the picker's own
+ * preview formats it. Called where the document is authored so the rendered
+ * string can be stored on the payload (`label`) — Snapchat does the same for
+ * its info stickers: the Valdi layer hands the native `InfoStickerView` a
+ * bound view-model rather than a timestamp to format.
+ */
+export function formatTimeChip(date: Date, format: 'time' | 'date' | 'datetime'): string {
+  return format === 'time'
     ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
     : format === 'date'
       ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
       : date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+/**
+ * The time a time pill shows.
+ *
+ * A stored `label` wins: it is the string the author saw when the sticker was
+ * placed, so every renderer draws the same clock whatever its host locale
+ * would have produced. Without one — a document authored before `label`
+ * existed — the same three calls `TimeLayerContent` used to make run here,
+ * with the same options, on the same engine the preview runs on. An
+ * unparseable `displayTime` is refused rather than drawn as the word
+ * "Invalid Date" the preview used to print.
+ */
+export function timeChipText(payload: ChipTextPayload): string | null {
+  const stored = typeof payload.label === 'string' ? payload.label.trim() : '';
+  if (stored.length > 0) return stored;
+  if (typeof payload.displayTime !== 'string' || payload.displayTime.trim() === '') return null;
+  const date = new Date(payload.displayTime);
+  if (Number.isNaN(date.getTime())) return null;
+  const format = payload.format === 'date' || payload.format === 'datetime' ? payload.format : 'time';
+  const text = formatTimeChip(date, format);
   return text.length > 0 ? text : null;
 }

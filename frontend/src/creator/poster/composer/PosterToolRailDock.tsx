@@ -16,11 +16,11 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet, type ViewStyle, type TextStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { IconGrammar, Scrim } from '../../../theme/designTokens';
+import { Scrim } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -102,7 +102,7 @@ export function PosterToolRailDock({
         pointerEvents="none"
       />
       <View style={styles.bottomRailContent}>
-        {/* Frame position label ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â non-interactive; page dots at top
+        {/* Frame position label — non-interactive; page dots at top
             handle navigation. The frame organizer is in the More menu. */}
         {hasMultipleFrames && !selectedLayer && (
           <View style={styles.frameBadgePill}>
@@ -130,7 +130,7 @@ export function PosterToolRailDock({
           scale={0.94}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="paper-plane" size={IconGrammar.standard} color={colors.textInverse} />
+          <AppIcon name="paper-plane" size="standard" color="textInverse" decorative />
         </PressScale>
       </View>
     </Reanimated.View>

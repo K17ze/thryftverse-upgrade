@@ -13,12 +13,45 @@ import {
   FontFamily,
   Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import type { Ionicons } from '@expo/vector-icons';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
+
+/**
+ * The glyph shown in the avatar circle when the actor has no avatar image,
+ * and in the object thumbnail when the object carries no image. Each social
+ * event type owns a distinct metaphor so an avatar-less row still reads as
+ * its event type; the person silhouette marks genuinely unknown types only.
+ * Exported for the row-family coverage test.
+ */
+export function resolveSocialFallbackIcon(eventType: NotificationEventV2['eventType']): keyof typeof Ionicons.glyphMap {
+  switch (eventType) {
+    case 'review_received':
+      return 'star-outline';
+    case 'review_response_received':
+      return 'chatbox-outline';
+    case 'chat_message':
+      return 'chatbubble-outline';
+    case 'new_follower':
+      return 'person-add-outline';
+    case 'follow_received':
+      return 'people-outline';
+    case 'live_started':
+      return 'videocam-outline';
+    case 'new_listing_from_followed_seller':
+      return 'pricetag-outline';
+    default:
+      return 'person-outline';
+  }
+}
 
 // ---------------------------------------------------------------------------
 // SocialNotificationRow — actor-driven engagement events
 // ---------------------------------------------------------------------------
-// Covers: review_received, chat_message, and any social-role event.
+// Covers every union member whose registry semanticRole is 'social':
+// review_received, review_response_received, chat_message, new_follower,
+// follow_received, live_started, new_listing_from_followed_seller.
+// The ACTOR AVATAR always leads — the per-type glyph only fills in when
+// there is no avatar image (or no object image) to show.
 // Layout: actor avatar (with unread ring) → "X liked your item" → object thumbnail
 // ---------------------------------------------------------------------------
 
@@ -75,6 +108,9 @@ export function SocialNotificationRow({
   // Leading: actor avatar (unread state shown via dot in the base).
   // The avatar is its own press target — tapping it opens the actor's
   // profile rather than following the notification's object route.
+  // When no avatar image exists the event-type glyph stands in, so a
+  // live_started row reads "live", a follow row reads "new follower".
+  const fallbackIcon = resolveSocialFallbackIcon(event.eventType);
   const avatar = actor?.avatarUrl ? (
     <CachedImage
       uri={actor.avatarUrl}
@@ -83,7 +119,7 @@ export function SocialNotificationRow({
     />
   ) : (
     <View style={[styles.avatar, styles.avatarFallback]}>
-      <AppIcon name="person" size="md" color="textSecondary" />
+      <AppIcon name={fallbackIcon} size="md" color="textSecondary" />
     </View>
   );
   const leading = onActorPress ? (
@@ -101,11 +137,12 @@ export function SocialNotificationRow({
     <View style={styles.avatarWrap}>{avatar}</View>
   );
 
-  // Trailing: object thumbnail (smaller, secondary)
+  // Trailing: object thumbnail (smaller, secondary) — the same per-type
+  // glyph stands in when the object carries no image.
   const trailing = event.objectRef ? (
     <NotificationThumbnail
       uri={objectImage}
-      fallbackIcon="notifications-outline"
+      fallbackIcon={fallbackIcon}
       size={40}
       colors={colors}
     />
@@ -142,7 +179,7 @@ export function SocialNotificationRow({
  * never fabricate an object, and object-less events (chat, live) never
  * fabricate an "about your item" clause.
  */
-function describeSocialEvent(
+export function describeSocialEvent(
   event: NotificationEventV2,
   actorName: string,
   objectLabel: string | undefined,

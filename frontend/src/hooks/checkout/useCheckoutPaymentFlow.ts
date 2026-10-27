@@ -206,19 +206,35 @@ export function useCheckoutPaymentFlow({
   // response / WALLET_INSUFFICIENT_BALANCE payload. When set it gates the
   // 1ZE rail so a second insufficient attempt can't be submitted.
   const [onezeRequiredIze, setOnezeRequiredIze] = useState<number | null>(null);
-  // The listing reservation TTL the server wrote with this checkout's
-  // order (checkout_expires_at). Only known for orders this session
-  // created — GET /orders/:id does not serialize the deadline, so a
-  // bound-order checkout keeps null (honest absence) until the API emits it.
+  // The listing hold this checkout's order carries. Three facts, all from the
+  // server: the deadline it wrote, the reservation row's status, and the
+  // server's own answer about whether that deadline has passed (computed by the
+  // database that owns the column, and the answer the pay path enforces with
+  // 410 CHECKOUT_RESERVATION_EXPIRED). Both paths that can know it are adopted:
+  // the order this session created (POST /orders returns the reservation it just
+  // wrote, including checkout.expired) and a hydrated bound order (GET
+  // /orders/:id serializes checkoutExpiresAt + reservationStatus +
+  // reservationExpired). A field the payload does not carry stays null — the
+  // notice then falls back to the handset clock rather than an invented answer.
   const [checkoutExpiresAt, setCheckoutExpiresAt] = useState<string | null>(null);
+  const [reservationStatus, setReservationStatus] =
+    useState<'active' | 'converted' | 'expired' | 'cancelled' | null>(null);
+  const [reservationExpired, setReservationExpired] = useState<boolean | null>(null);
 
-  // Forward-compat: if a hydrated bound order ever carries the deadline,
-  // adopt it (and drop it once the order is gone).
   useEffect(() => {
-    if (boundOrder?.checkoutExpiresAt != null) {
-      setCheckoutExpiresAt(boundOrder.checkoutExpiresAt);
+    if (!boundOrder) return;
+    if (boundOrder.checkoutExpiresAt != null) setCheckoutExpiresAt(boundOrder.checkoutExpiresAt);
+    if (boundOrder.reservationStatus !== undefined) {
+      setReservationStatus(boundOrder.reservationStatus ?? null);
     }
-  }, [boundOrder?.checkoutExpiresAt]);
+    if (boundOrder.reservationExpired !== undefined) {
+      setReservationExpired(boundOrder.reservationExpired ?? null);
+    }
+  }, [
+    boundOrder?.checkoutExpiresAt,
+    boundOrder?.reservationStatus,
+    boundOrder?.reservationExpired,
+  ]);
 
   const createdOrderIdRef = useRef<string | null>(null);
   const createdOrderSignatureRef = useRef<string | null>(null);
@@ -729,6 +745,8 @@ export function useCheckoutPaymentFlow({
         createdOrderIdRef.current = orderId;
         createdOrderSignatureRef.current = signature;
         setCheckoutExpiresAt(order.checkoutExpiresAt ?? null);
+        setReservationStatus(order.reservationStatus ?? null);
+        setReservationExpired(order.reservationExpired ?? null);
 
         // The server priced this order from its own truth (current listing
         // price, quote postage, protection fee). If the stored total is
@@ -1495,6 +1513,11 @@ export function useCheckoutPaymentFlow({
      *  (checkout_expires_at / reservation expires_at), or null when the
      *  contract does not surface it — never a client-side guess. */
     checkoutExpiresAt,
+    /** The reservation row's own status, as the backend recorded it. */
+    reservationStatus,
+    /** Whether that hold has lapsed — the backend's answer, measured by the
+     *  database clock. Null only when the payload carries no answer. */
+    reservationExpired,
     handlePay,
     /** The wallet tender (Apple Pay / Google Pay) does not require a saved
      *  card — separate eligibility so the card rail's saved-method gate does

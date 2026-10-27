@@ -18,7 +18,7 @@
  */
 import React, { useCallback } from 'react';
 import { StyleSheet, Pressable } from 'react-native';
-import { Space } from '../../theme/designTokens';
+import { Radius, Space, Stroke } from '../../theme/designTokens';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -69,6 +69,7 @@ export function CreatorToggle({
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
+  const [focused, setFocused] = React.useState(false);
 
   if (__DEV__ && !accessibilityLabel && !label) {
     console.warn('CreatorToggle requires an accessibilityLabel or label prop for screen reader users.');
@@ -109,6 +110,8 @@ export function CreatorToggle({
   return (
     <Pressable
       onPress={handlePress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel ?? label}
@@ -126,6 +129,13 @@ export function CreatorToggle({
         alignItems: 'center',
         justifyContent: 'center',
         opacity: disabled ? 0.4 : 1,
+        ...(focused
+          ? {
+              borderColor: colors.brand,
+              borderWidth: Stroke.emphasis,
+              borderRadius: Radius.md,
+            }
+          : {}),
       }}
     >
       <Reanimated.View

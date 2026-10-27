@@ -18,8 +18,8 @@ import {
   Linking } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, FontFamily, Control, Stroke, IconGrammar } from '../../theme/designTokens';
+import { AppIcon } from '../../components/common/AppIcon';
+import { Space, Radius, FontFamily, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -172,18 +172,19 @@ export function GreenScreenSheet({
             onPress={handleCancel}
             style={styles.closeButton}
           >
-            <Ionicons name="close" size={Control.icon} color={colors.textPrimary} />
+            <AppIcon concept="close" size="standard" color="textPrimary" decorative />
           </PressScale>
         </View>
 
         <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
           {/* Info banner — flat, hairline separator */}
           <View style={[styles.infoBanner, { borderBottomColor: colors.borderSubtle }]}>
-            <Ionicons
-              name="information-circle-outline"
-              size={IconGrammar.standard}
-              color={colors.textSecondary}
+            <AppIcon
+              concept="info"
+              size="standard"
+              color="textSecondary"
               style={styles.infoIcon}
+              decorative
             />
             <Text style={[styles.infoText, { color: colors.textSecondary }]}>
               Saved with your capture

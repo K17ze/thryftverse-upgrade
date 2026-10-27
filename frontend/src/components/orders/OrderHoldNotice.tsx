@@ -11,11 +11,10 @@ import { resolveOrderHoldNotice } from '../../utils/orderDetailLogic';
 import { getReservationNoticeState } from '../checkout/checkoutViewModels';
 import type { CommerceOrder } from '../../services/commerceApi';
 
-// Tick cadence — the notice shows the clock time the hold ends, not a live
-// countdown, so a slow refresh is honest and cheap. The 'held' → 'lapsed'
-// transition can lag by up to this interval; the server remains the
-// authority (the read path reconciles a lapsed 'created' order to
-// cancelled, and checkout rejects expired holds with 410 regardless).
+// Tick cadence — used only for payloads that carry no server answer about the
+// hold (older backends). When the payload does answer, no clock is being
+// polled: the notice shows the clock time the hold ends, not a live countdown,
+// and the liveness decision belongs to the server that owns the deadline.
 const NOTICE_TICK_MS = 15_000;
 
 export interface OrderHoldNoticeProps {
@@ -28,6 +27,10 @@ export interface OrderHoldNoticeProps {
    *  'converted' means the hold became the sale (unreachable on a created
    *  order) and renders nothing. */
   reservationStatus: CommerceOrder['reservationStatus'];
+  /** Server truth about the deadline itself, decided by the database clock in
+   *  the same payload. Null/undefined on older payloads: the device clock is
+   *  consulted as a fallback, never as the authority. */
+  reservationExpired: CommerceOrder['reservationExpired'];
   isBuyer: boolean;
 }
 
@@ -35,32 +38,41 @@ export interface OrderHoldNoticeProps {
  * Checkout-hold deadline on the order surface — the "how long do I have to
  * pay" answer a 'created' order owes the buyer, and the release signal the
  * seller is waiting on. Rendered from the reservation contract GET
- * /orders/:id serializes (checkoutExpiresAt + reservationStatus); absent
- * fields render nothing rather than a guessed deadline.
+ * /orders/:id serializes (checkoutExpiresAt + reservationStatus +
+ * reservationExpired); absent fields render nothing rather than a guessed
+ * deadline.
  */
 function OrderHoldNoticeBase({
   status,
   expiresAt,
   reservationStatus,
+  reservationExpired,
   isBuyer,
 }: OrderHoldNoticeProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
+  const serverAnswered = reservationExpired !== undefined && reservationExpired !== null;
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
+    if (serverAnswered) return;
     const id = setInterval(() => setNowMs(Date.now()), NOTICE_TICK_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [serverAnswered]);
 
-  const clockState = getReservationNoticeState(expiresAt, nowMs);
+  const clockState = serverAnswered ? null : getReservationNoticeState(expiresAt, nowMs);
   const state = resolveOrderHoldNotice(
     status ?? '',
     reservationStatus,
+    reservationExpired,
     clockState
   );
   if (!state) return null;
+  // 'held' needs a deadline to name. The server can report a live hold on an
+  // order that took no reservation TTL; the honest render is nothing, not a
+  // time invented from an absent field.
+  if (state === 'held' && !expiresAt) return null;
 
   const lapsed = state === 'lapsed';
   const message = lapsed

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -59,10 +59,11 @@ export function CategoryEvidence({ groups, embedded = false }: CategoryEvidenceP
               accessibilityState={{ expanded: isExpanded }}
             >
               <Text style={styles.expandableTitle}>{group.title}</Text>
-              <Ionicons
-                name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                size={14}
-                color={colors.textMuted}
+              <AppIcon
+                concept={isExpanded ? 'chevron-up' : 'chevron-down'}
+                size="xs"
+                color="textMuted"
+                decorative
               />
             </Pressable>
             {isExpanded && (

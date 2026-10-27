@@ -28,7 +28,7 @@ import {
   Pressable,
   Text,
   LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   runOnJS,
@@ -47,10 +47,10 @@ import {
   Radius,
   Stroke,
   Control,
+  HitSlop,
   FontFamily,
   LetterSpacing } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { IconGrammar } from '../../../theme/designTokens';
 import { formatTimecode } from '../timeline/TimelineTypes';
 
 export interface KeyframeEditorProps {
@@ -67,6 +67,9 @@ const PROPERTIES: KeyframeProperty[] = ['position', 'scale', 'rotation', 'opacit
 const EASINGS: KeyframeEasing[] = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'spring'];
 const TIMELINE_HEIGHT = 44;
 const DIAMOND_SIZE = 14;
+// Keep the 14pt diamond ink; the direct-manipulation target is
+// 14 + 17 + 17 = 48pt through the gesture hit area.
+const DIAMOND_HIT_SLOP = HitSlop.around(DIAMOND_SIZE);
 
 export function KeyframeEditor({
   layerId,
@@ -170,6 +173,7 @@ export function KeyframeEditor({
   const makeKeyframeGesture = useCallback(
     (kfId: string, startTimeMs: number) => {
       return Gesture.Pan()
+        .hitSlop(DIAMOND_HIT_SLOP)
         .onBegin(() => {
           'worklet';
           const w = trackWidthSV.value;
@@ -289,7 +293,7 @@ export function KeyframeEditor({
               <Pressable
                 key={kf.id}
                 onPress={() => selectKeyframe(kf.id)}
-                hitSlop={Control.hit / 2 - DIAMOND_SIZE / 2}
+                hitSlop={DIAMOND_HIT_SLOP}
                 accessibilityRole="button"
                 accessibilityLabel={`Keyframe at ${kf.timeMs} milliseconds, value ${kf.value}`}
                 accessibilityHint="Selects this keyframe"
@@ -324,7 +328,7 @@ export function KeyframeEditor({
                 accessibilityHint="Lowers the keyframe value by one step"
                 hitSlop={Control.hit / 2}
               >
-                <Ionicons name="remove" size={IconGrammar.metadata} color={colors.textPrimary} />
+                <AppIcon name="remove" variant="filled" size="sm" color="textPrimary" decorative />
               </Pressable>
               <Text style={[styles.valueText, { color: colors.textPrimary }]}>
                 {formatValue(selected.value, activeProperty)}
@@ -339,7 +343,7 @@ export function KeyframeEditor({
                 accessibilityHint="Raises the keyframe value by one step"
                 hitSlop={Control.hit / 2}
               >
-                <Ionicons name="add" size={IconGrammar.metadata} color={colors.textPrimary} />
+                <AppIcon concept="add" size="sm" color="textPrimary" decorative />
               </Pressable>
             </View>
           </View>
@@ -395,7 +399,7 @@ export function KeyframeEditor({
             style={styles.deleteButton}
             hitSlop={Control.hit / 2}
           >
-            <Ionicons name="trash-outline" size={IconGrammar.metadata} color={colors.dangerText} />
+            <AppIcon concept="delete" size="sm" color="dangerText" decorative />
           </Pressable>
         </View>
       )}

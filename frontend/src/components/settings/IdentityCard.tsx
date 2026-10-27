@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { describeSellerStanding } from '../../utils/sellerStanding';
 import { Space, Radius } from '../../theme/designTokens';
@@ -67,12 +67,12 @@ export function IdentityCard({ user, onPress, variant = 'default' }: IdentityCar
           )}
           {user?.isVerified && (
             <View style={[styles.verifiedRow, { backgroundColor: colors.successSubtle }]}>
-              <Ionicons name="checkmark-circle" size={12} color={colors.successText} />
+              <AppIcon name="checkmark-circle" size="micro" color="successText" decorative />
               <Text style={[styles.verifiedLabel, { color: colors.successText }]}>Verified</Text>
             </View>
           )}
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
       </View>
     </AnimatedPressable>
   );

@@ -8,8 +8,8 @@ import {
   Pressable,
   Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../theme/ThemeContext';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -276,7 +276,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
               accessibilityLabel="Mark all saved searches as seen"
               accessibilityRole="button"
             >
-              <Ionicons name="checkmark-done" size={20} color={colors.brand} />
+              <AppIcon name="checkmark-done" size="md" color="brand" decorative />
             </AnimatedPressable>
           ) : undefined
         }
@@ -328,7 +328,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
 
             {totalNewMatches > 0 && (
               <View style={styles.newMatchesBanner}>
-                <Ionicons name="flag" size={16} color={colors.brand} />
+                <AppIcon concept="flag" variant="filled" size="sm" color="brand" decorative />
                 <Text style={styles.newMatchesText}>
                   {totalNewMatches} new {totalNewMatches === 1 ? 'match' : 'matches'} across your saved searches
                 </Text>
@@ -337,7 +337,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
 
             {filteredSearches.length === 0 ? (
               <View style={styles.noNewWrap}>
-                <Ionicons name="checkmark-circle-outline" size={28} color={colors.textMuted} />
+                <AppIcon name="shieldCheck" size="xl" color="textMuted" decorative />
                 <Text style={styles.noNewText}>All caught up — no new matches right now</Text>
               </View>
             ) : filteredSearches.map((search) => {
@@ -352,11 +352,12 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                     accessibilityLabel={`Search for ${search.query}${newCount > 0 ? `, ${newCount} new matches` : ''}`}
                     accessibilityRole="button"
                   >
-                    <Ionicons
+                    <AppIcon
                       name={search.alertsEnabled ? 'flag' : 'bookmark-outline'}
-                      size={20}
-                      color={search.alertsEnabled ? colors.brand : colors.textMuted}
+                      size="md"
+                      color={search.alertsEnabled ? 'brand' : 'textMuted'}
                       style={!search.alertsEnabled && styles.searchIconWrapInactive}
+                      decorative
                     />
                     <View style={styles.searchTextWrap}>
                       <View style={styles.searchQueryRow}>
@@ -384,10 +385,12 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                       accessibilityLabel={search.alertsEnabled ? 'Turn off match alerts' : 'Turn on match alerts'}
                       accessibilityRole="button"
                     >
-                      <Ionicons
-                        name={search.alertsEnabled ? 'flag' : 'flag-outline'}
-                        size={20}
-                        color={search.alertsEnabled ? colors.brand : colors.textMuted}
+                      <AppIcon
+                        concept="flag"
+                        focused={search.alertsEnabled}
+                        size="md"
+                        color={search.alertsEnabled ? 'brand' : 'textMuted'}
+                        decorative
                       />
                     </AnimatedPressable>
                     <AnimatedPressable
@@ -396,7 +399,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                       accessibilityLabel="Remove saved search"
                       accessibilityRole="button"
                     >
-                      <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
+                      <AppIcon concept="delete" size="compact" color="dangerText" decorative />
                     </AnimatedPressable>
                   </View>
                 </View>

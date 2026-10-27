@@ -23,18 +23,50 @@
 //   - POST /lots/:lotId/buy-now hammers an open lot 'sold' to the buyer
 //     and creates the order through the shared sold-lot checkout path
 //     (order insert, live_lot reservation, listing pause, lot events)
+//   - the hold that path creates is authored by the database clock and by
+//     config.checkoutReservationTtlSeconds — the deadline the order row, the
+//     reservation row and the response all carry is one value, from one clock
+//   - the reservation provenance the path writes is a value the schema admits
+//     (checked against the migration's own CHECK list — a 'live_lot' row that
+//     071's constraint rejected rolled the sold transition back invisibly to
+//     every fake database here)
 //   - gates: not-live session, missing lot, terminal/auction-only lot,
 //     elapsed deadline, high-bid overtake, self-purchase, dead listing
-//   - idempotent replay returns the buyer's existing order
+//   - idempotent replay returns the buyer's existing order *and* the hold that
+//     order owns, in the same shape a fresh purchase states; an order with no
+//     reservation states no hold
 //   - the current-lot projection carries buyNowPriceMinor to viewers
 //
 // Uses `node:test` with an ESM load hook that substitutes a capturing stub
 // for lib/realtime and a no-op for lib/orderChatCards — the same pattern
-// as streamingHardening.test.ts / liveLotTiming.test.ts.
+// as streamingHardening.test.ts / liveLotTiming.test.ts. Any path that reaches
+// the shared checkout reads the database clock (`SELECT NOW()::timestamptz`),
+// so the fakes here answer it with a fixed instant.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
+import { config } from '../config.js';
+
+// The reservation provenance the live-lot checkout writes must be a value the
+// schema admits. Migration 071 created listing_checkout_reservations.source with a
+// three-value CHECK while routes/liveLotEngine.ts writes 'live_lot': the 23514
+// check_violation rolled the whole sold transition back against a real database,
+// and no fake database in this file could see it, because a fake never enforces a
+// constraint. Migration 382 admits the value. Reading the admitted list out of the
+// migration and checking it against the statement the route actually issues is
+// what makes the next provenance added on one side alone fail here rather than in
+// production.
+function reservationSourceEnum(): string[] {
+  const migration = readFileSync(
+    new URL('../db/migrations/382_checkout_reservation_live_lot_source.sql', import.meta.url),
+    'utf8',
+  );
+  const applied =
+    migration.split('ADD CONSTRAINT listing_checkout_reservations_source_check').pop() ?? '';
+  return [...applied.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+}
 
 const loaderSource = [
   'export async function load(url, context, nextLoad) {',
@@ -628,6 +660,10 @@ function createBuyNowClient(options: {
   lot: Record<string, unknown> | null;
   listing?: Record<string, unknown> | null;
   orderRow?: Record<string, unknown> | null;
+  /** The hold an existing lot order owns, as the replay read would return it.
+   *  Absent or null means the order owns no reservation row — a different fact
+   *  from "the hold is live", and the response must not invent one. */
+  reservation?: Record<string, unknown> | null;
 }) {
   const queries: { sql: string; args: unknown[] }[] = [];
   const lot = options.lot ? { ...options.lot } : null;
@@ -641,9 +677,22 @@ function createBuyNowClient(options: {
       if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
         return { rows: [] };
       }
+      // The shared checkout authors its hold deadline from the database clock
+      // (lib/auctionClock.ts readDatabaseNow) and refuses to invent one when the
+      // clock cannot be read. A fixed instant is what makes the deadline the
+      // tests assert against the config TTL observable.
+      if (sql.includes('SELECT NOW()::timestamptz AS now')) {
+        return { rows: [{ now: '2026-01-01 00:00:00.000+00' }] };
+      }
       // Buy-now lot lock: SELECT l.*, ... FROM live_lots l ... FOR UPDATE OF l
       if (sql.includes('FROM live_lots l') && sql.includes('FOR UPDATE')) {
-        return { rows: lot ? [{ ...lot }] : [] };
+        if (!lot) return { rows: [] };
+        // Mirror the `(l.closes_at IS NOT NULL AND l.closes_at <= NOW()) AS
+        // due_now` column that lock select now computes on the database clock:
+        // the expired-deadline purchase still 409s, and it 409s for the same
+        // reason the database would give it.
+        const closesAt = lot.closes_at ? Date.parse(String(lot.closes_at)) : null;
+        return { rows: [{ ...lot, due_now: closesAt !== null && closesAt <= Date.now() }] };
       }
       // Buy-now sold transition.
       if (sql.includes('UPDATE live_lots') && sql.includes("status = 'sold'")) {
@@ -680,6 +729,14 @@ function createBuyNowClient(options: {
       if (sql.includes('FROM users')) {
         return { rows: [{ reach_state: 'normal', reach_reason: null, reach_set_at: null }] };
       }
+      // The idempotent-replay read: an existing order together with the hold it
+      // owns, in the single statement the route uses (LOT_ORDER_WITH_HOLD_SQL).
+      // Answered here rather than by the reservation scans below because the two
+      // are read at one instant, which is the point of the statement.
+      if (sql.includes('FROM orders o')) {
+        if (!options.orderRow) return { rows: [] };
+        return { rows: [{ ...options.orderRow, ...(options.reservation ?? {}) }] };
+      }
       // Expired/active reservation scans → none.
       if (sql.includes('FROM listing_checkout_reservations')) {
         if (sql.includes('INSERT')) {
@@ -690,7 +747,7 @@ function createBuyNowClient(options: {
         }
         return { rows: [] };
       }
-      // Order insert + the idempotent-replay order fetch.
+      // Order insert.
       if (sql.includes('INSERT INTO orders')) {
         const orderRow = {
           id: String(args[0]),
@@ -707,9 +764,6 @@ function createBuyNowClient(options: {
         };
         insertedOrders.push(orderRow);
         return { rows: [orderRow] };
-      }
-      if (sql.includes('FROM orders')) {
-        return { rows: options.orderRow ? [options.orderRow] : [] };
       }
       if (sql.includes('UPDATE listing_checkout_reservations')) {
         return { rows: [] };
@@ -800,7 +854,7 @@ describe('POST /streaming/sessions/:sessionId/lots/:lotId/buy-now', () => {
         totalGbp: number;
         status: string;
       };
-      checkout: { reservationId: string; expiresAt: string };
+      checkout: { reservationId: string; reservationStatus: string; expiresAt: string };
     };
     assert.equal(body.ok, true);
     assert.equal(body.idempotent, false);
@@ -814,6 +868,34 @@ describe('POST /streaming/sessions/:sessionId/lots/:lotId/buy-now', () => {
     assert.equal(body.order.subtotalGbp, 90, 'order subtotal is the buy-now price, not the list price');
     assert.equal(body.order.status, 'created');
     assert.ok(body.checkout.reservationId);
+    assert.equal(
+      body.checkout.reservationStatus,
+      'active',
+      'a created hold is stated with the status the reservation row was inserted with',
+    );
+    // The deadline is the instant the fake database was asked at, plus the TTL
+    // every checkout surface shares (config.ts checkoutReservationTtlSeconds).
+    // A deadline authored on the app server's clock would land near the test
+    // runner's date and fail here.
+    const expectedHoldExpiry = new Date(
+      Date.parse('2026-01-01T00:00:00.000Z') + config.checkoutReservationTtlSeconds * 1000,
+    ).toISOString();
+    assert.equal(body.checkout.expiresAt, expectedHoldExpiry);
+    const reservationInsert = engine.queries.find((q) =>
+      q.sql.includes('INSERT INTO listing_checkout_reservations'),
+    );
+    assert.ok(reservationInsert);
+    assert.equal(
+      reservationInsert.args[5],
+      expectedHoldExpiry,
+      'the hold row carries the deadline the response states',
+    );
+    const orderInsert = engine.queries.find((q) => q.sql.includes('INSERT INTO orders'));
+    assert.equal(
+      orderInsert?.args[10],
+      expectedHoldExpiry,
+      'the order row and the reservation row must carry the same hold deadline',
+    );
 
     // Order insert happened inside the transaction with the 'created'
     // status and the lot-settle idempotency key.
@@ -846,6 +928,13 @@ describe('POST /streaming/sessions/:sessionId/lots/:lotId/buy-now', () => {
           q.sql.includes("'live_lot'"),
       ),
       'the listing reservation must be recorded',
+    );
+    // …and the value it writes is one the schema permits: the two halves of the
+    // defect this path carried (code writing a provenance the table rejected).
+    assert.deepEqual(
+      reservationSourceEnum().slice().sort(),
+      ['auction', 'direct', 'live_lot', 'offer'],
+      'listing_checkout_reservations.source must admit the provenance this path writes',
     );
 
     // Realtime fan-out mirrors the close+settle vocabulary — viewers
@@ -1031,6 +1120,15 @@ describe('POST /streaming/sessions/:sessionId/lots/:lotId/buy-now', () => {
         order_id: 'ord_existing',
       }),
       orderRow,
+      // The hold the original purchase created, stated as the replay read would
+      // return it: the status, the ISO deadline, and the database's own
+      // judgement of whether it has lapsed.
+      reservation: {
+        reservation_id: 'lres_existing',
+        reservation_status: 'active',
+        reservation_expires_at: '2026-01-01T00:30:00.000Z',
+        reservation_expired: false,
+      },
     });
     const db = createEngineDbForBuyNow(engine.client, {
       sessionRow: SESSION_ROW({ id: sessionId }),
@@ -1050,11 +1148,75 @@ describe('POST /streaming/sessions/:sessionId/lots/:lotId/buy-now', () => {
       ok: boolean;
       idempotent: boolean;
       order: { id: string };
+      checkout: {
+        reservationId: string;
+        reservationStatus: string;
+        expiresAt: string;
+        expired: boolean;
+      };
     };
     assert.equal(body.ok, true);
     assert.equal(body.idempotent, true);
     assert.equal(body.order.id, 'ord_existing');
     assert.equal(engine.insertedOrders.length, 0, 'replay must not insert a second order');
+    assert.deepEqual(
+      body.checkout,
+      {
+        reservationId: 'lres_existing',
+        reservationStatus: 'active',
+        expiresAt: '2026-01-01T00:30:00.000Z',
+        expired: false,
+      },
+      'a replayed purchase states the hold in the same shape a fresh one does',
+    );
+  });
+
+  it('states no hold for a replayed order that owns no reservation', async () => {
+    const sessionId = 'sess-bn-6';
+    const engine = createBuyNowClient({
+      lot: LIVE_LOT_ROW({
+        session_id: sessionId,
+        status: 'sold',
+        winner_id: 'buyer-1',
+        order_id: 'ord_unheld',
+      }),
+      orderRow: {
+        id: 'ord_unheld',
+        buyer_id: 'buyer-1',
+        seller_id: 'host-1',
+        listing_id: 'listing-1',
+        subtotal_gbp: '90',
+        buyer_protection_fee_gbp: '4.5',
+        postage_fee_gbp: '0',
+        total_gbp: '94.5',
+        status: 'created',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      // No reservation facts: the lateral returns nothing for this order.
+      reservation: null,
+    });
+    const db = createEngineDbForBuyNow(engine.client, {
+      sessionRow: SESSION_ROW({ id: sessionId }),
+    });
+    const handlers = setupEngine(db);
+
+    const { result, reply } = await invoke(
+      handlers,
+      '/streaming/sessions/:sessionId/lots/:lotId/buy-now',
+      {
+        params: { sessionId, lotId: 'lot-1' },
+        authUser: { userId: 'buyer-1', role: 'viewer' },
+      },
+    );
+    assert.equal(reply._sentCode, 200);
+    const body = result as { ok: boolean; idempotent: boolean; checkout?: unknown };
+    assert.equal(body.ok, true);
+    assert.equal(body.idempotent, true);
+    // The order is reported and no hold is invented for it. "No reservation" and
+    // "the reservation is live" are different facts, and a client handed neither
+    // can render either one honestly.
+    assert.equal(body.checkout, undefined);
   });
 });
 

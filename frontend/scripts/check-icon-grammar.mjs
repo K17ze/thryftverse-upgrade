@@ -31,6 +31,18 @@
  *      (sparkles-outline, color-wand-outline, rocket-outline). [warn]
  *   8. shield-context-review  — shield-outline is banned outside
  *      protection-program contexts; flagged for human verification. [info]
+ *   9. raw-icon-color         — color='#hex'/rgb()/hsl()/'white'/'black' on
+ *      AppIcon/AppIconButton/AppGlyph bypasses the role layer: colorRole or a
+ *      theme token key resolves through the theme, a literal does not.
+ *      (Gestalt's CUSTOM(color, justification) demands a written reason for
+ *      exactly this escape hatch.) [warn]
+ *  10. icon-color-role-shadow — colorRole and color set together: the role
+ *      wins and `color` is dead code. [warn]
+ *  11. invalid-icon-color-role — colorRole literal outside the closed role
+ *      set declared in theme/iconTokens.ts (IconColorRoleMap). [warn]
+ *  12. undeclared-icon-intent  — <AppIcon>/<AppGlyph> with none of
+ *      decorative/accessible/accessibilityLabel (and no spread that could
+ *      carry them): the icon's accessibility intent is undeclared. [info]
  *
  * Enforcement: warn-only by default (exit 0) — a large migration backlog
  * exists, matching check-surface-density.mjs semantics. `--strict` exits 1
@@ -232,6 +244,31 @@ const VECTOR_IMPORT =
   /import\s*\{([^}]+)\}\s*from\s*['"](@expo\/vector-icons|react-native-vector-icons)['"]/g;
 const SIZE_NUMERIC = /\bsize\s*=\s*\{?\s*(\d+(?:\.\d+)?)\s*\}?/;
 const NAME_PROP = /\b(name|icon|glyph|concept)\s*=\s*['"]([^'"]+)['"]/g;
+// color='…' / color="…" / color={'…'} — a literal only; `color={expr}` cannot
+// be judged statically and is skipped. `\bcolor` does not match `colorRole`
+// or `indicatorColor` (no boundary before 'R'/'C').
+const COLOR_LITERAL = /\bcolor\s*=\s*(?:\{\s*)?['"`]([^'"`]+)['"`]/;
+const ANY_COLOR_PROP = /\bcolor\s*=\s*[\{'"]/;
+const COLOR_ROLE_ANY = /\bcolorRole\s*=/;
+const COLOR_ROLE_LITERAL = /\bcolorRole\s*=\s*['"]([^'"]+)['"]/;
+// Raw literal colors: hex, rgb()/hsl() functions, and the two bare names that
+// are always a scrim or a debug hack — theme keys are camelCase and can never
+// collide with these.
+const RAW_COLOR_VALUE =
+  /^(#[0-9a-f]{3,8}|white|black|rgba?\(.*|hsla?\(.*)$/i;
+// The closed role set — mirrors IconColorRoleMap in theme/iconTokens.ts.
+// Keeping the list here is deliberate: a literal `colorRole='…'` typo should
+// fail loudly at the audit, not silently at runtime.
+const ICON_COLOR_ROLES = new Set([
+  'default', 'subtle', 'disabled', 'inverse', 'brand', 'danger', 'warning',
+  'success', 'info', 'recommendation', 'verified', 'scrim', 'scrimMuted',
+]);
+// Primitives whose color prop honours the role/token contract.
+const COLOR_ROLE_ELEMENTS = new Set(['AppIcon', 'AppIconButton', 'AppGlyph']);
+// Primitives expected to declare accessibility intent themselves.
+const A11Y_INTENT_PROP = /\b(?:decorative|accessible|accessibilityLabel)\s*=/;
+const SPREAD_PROP = /\{\s*\.\.\./;
+const A11Y_INTENT_ELEMENTS = new Set(['AppIcon', 'AppGlyph']);
 
 function lineOf(src, index) {
   return src.slice(0, index).split('\n').length;
@@ -275,12 +312,22 @@ function checkFile(filePath) {
     NAME_PROP.lastIndex = 0;
     let nm;
     while ((nm = NAME_PROP.exec(tag)) !== null) names.push(nm[2]);
+    const colorLiteral = tag.match(COLOR_LITERAL);
+    const colorRoleLiteral = tag.match(COLOR_ROLE_LITERAL);
     usages.push({
       element,
       family: ELEMENT_FAMILY.get(element),
       line: lineOf(src, m.index),
       size: sizeMatch ? parseFloat(sizeMatch[1]) : undefined,
       names,
+      hasColor: ANY_COLOR_PROP.test(tag),
+      rawColor:
+        colorLiteral && RAW_COLOR_VALUE.test(colorLiteral[1].trim())
+          ? colorLiteral[1].trim()
+          : undefined,
+      hasColorRole: COLOR_ROLE_ANY.test(tag),
+      colorRole: colorRoleLiteral ? colorRoleLiteral[1] : undefined,
+      declaresA11yIntent: A11Y_INTENT_PROP.test(tag) || SPREAD_PROP.test(tag),
     });
   }
 
@@ -366,6 +413,44 @@ function checkFile(filePath) {
     // Numeric literal inside a declared band but not on a token value
     // (e.g. 15, 18, 21) — tolerated: the band grammar allows it, though a
     // token is preferred. Not flagged to keep signal-to-noise sane.
+  }
+
+  // Rules 9–11: color discipline — the role layer now exists, so raw literals
+  // and dead `color` props are audit findings, not neutral choices.
+  for (const u of usages) {
+    if (!COLOR_ROLE_ELEMENTS.has(u.element)) continue;
+    if (u.hasColorRole && u.hasColor) {
+      violations.push({
+        level: 'warn',
+        rule: 'icon-color-role-shadow',
+        line: u.line,
+        message: `<${u.element}> sets both colorRole and color — colorRole wins; drop the dead color prop`,
+      });
+    }
+    if (u.colorRole !== undefined && !ICON_COLOR_ROLES.has(u.colorRole)) {
+      violations.push({
+        level: 'warn',
+        rule: 'invalid-icon-color-role',
+        line: u.line,
+        message: `<${u.element}> colorRole='${u.colorRole}' is not in the closed role set (IconColorRoleMap in theme/iconTokens.ts)`,
+      });
+    }
+    if (u.rawColor && !u.hasColorRole) {
+      violations.push({
+        level: 'warn',
+        rule: 'raw-icon-color',
+        line: u.line,
+        message: `<${u.element}> color='${u.rawColor}' bypasses the role layer — use colorRole='…' or a theme token key`,
+      });
+    }
+    if (A11Y_INTENT_ELEMENTS.has(u.element) && !u.declaresA11yIntent) {
+      violations.push({
+        level: 'info',
+        rule: 'undeclared-icon-intent',
+        line: u.line,
+        message: `<${u.element}> declares no accessibility intent — add decorative inside labelled controls, or accessibilityLabel when the icon carries meaning`,
+      });
+    }
   }
 
   // Rule 7: banned metaphor glyphs — hard bans fire on any quoted literal

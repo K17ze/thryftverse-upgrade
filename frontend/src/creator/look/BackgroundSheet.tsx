@@ -26,8 +26,7 @@ import {
   Text,
   ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../theme/designTokens';
+import { AppIcon } from '../../components/common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -323,7 +322,7 @@ export function BackgroundSheet({
           accessibilityLabel="Close background picker"
           accessibilityHint="Discards changes and closes the background picker"
         >
-          <Ionicons name="close" size={IconGrammar.standard} color={colors.textPrimary} />
+          <AppIcon concept="close" size="standard" color="textPrimary" decorative />
         </PressScale>
       </View>
 

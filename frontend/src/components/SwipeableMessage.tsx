@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { AppIcon } from './common/AppIcon';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -177,10 +177,11 @@ export function SwipeableMessage({
           ]}
         >
           <Reanimated.View style={[styles.actionBadge, actionIndicatorStyle]}>
-            <Ionicons
+            <AppIcon
               name={isMe ? 'ellipsis-horizontal' : 'arrow-undo'}
-              size={18}
-              color={isMe ? colors.textSecondary : colors.brand}
+              size="compact"
+              color={isMe ? 'textSecondary' : 'brand'}
+              decorative
             />
           </Reanimated.View>
         </View>

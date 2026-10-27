@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SellerPolicyDisclosure } from '../commerce/detail/SellerPolicyDisclosure';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Space } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface CheckoutSellerPoliciesProps {
@@ -31,7 +32,7 @@ export function CheckoutSellerPolicies({ snapshot, reviewing = true }: CheckoutS
 }
 
 const styles = StyleSheet.create({
-  container: { paddingVertical: 8 },
-  provenance: { paddingTop: 8, fontFamily: TypographyV2.meta.fontFamily,
+  container: { paddingVertical: Space.sm },
+  provenance: { paddingTop: Space.sm, fontFamily: TypographyV2.meta.fontFamily,
     fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight },
 });

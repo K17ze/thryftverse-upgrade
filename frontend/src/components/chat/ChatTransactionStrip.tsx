@@ -24,6 +24,7 @@ import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useStore } from '../../store/useStore';
+import { AppIcon } from '../common/AppIcon';
 import { listUserOrders, type CommerceUserOrder } from '../../services/commerceApi';
 import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, needsAction, resolveCapabilities, type OrderAction } from '../orders/orderCapabilities';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -193,13 +194,13 @@ export function ChatTransactionStrip({ listingId }: ChatTransactionStripProps) {
       </View>
       {cta && (
         <View style={[styles.ctaBtn, { borderColor: colors.brand }]}>
-          <Ionicons name={cta.icon} size={14} color={colors.brand} />
+          <AppIcon name={cta.icon} size="xs" color="brand" decorative />
           <Text style={[styles.ctaText, { color: colors.brand }]} numberOfLines={1}>
             {cta.label}
           </Text>
         </View>
       )}
-      <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+      <AppIcon concept="chevron-right" size="xs" color="textMuted" decorative />
     </Pressable>
   );
 }

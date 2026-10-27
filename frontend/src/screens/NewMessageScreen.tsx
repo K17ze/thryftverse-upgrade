@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
@@ -358,10 +358,11 @@ export default function NewMessageScreen({ navigation, route }: Props) {
           <Caption color={colors.textMuted}>{t('newMessage.noConversationYetSub')}</Caption>
         )}
       </View>
-      <Ionicons
+      <AppIcon
         name={item.isExisting ? 'chevron-forward' : 'bag-handle-outline'}
-        size={18}
-        color={colors.textMuted}
+        size="compact"
+        color="textMuted"
+        decorative
       />
     </AnimatedPressable>
   );
@@ -395,13 +396,13 @@ export default function NewMessageScreen({ navigation, route }: Props) {
             accessibilityRole="button"
           >
             <View style={styles.quickActionIcon}>
-              <Ionicons name="people-outline" size={20} color={colors.brand} />
+              <AppIcon concept="people" size="md" color="brand" decorative />
             </View>
             <View style={styles.quickActionBody}>
               <BodyEmphasis numberOfLines={1}>{t('newMessage.startGroup')}</BodyEmphasis>
               <Caption color={colors.textMuted} numberOfLines={1}>{t('newMessage.startGroupSub')}</Caption>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
           </AnimatedPressable>
 
           {/* Join group by invite link */}
@@ -416,7 +417,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
             accessibilityRole="button"
           >
             <View style={styles.quickActionIcon}>
-              <Ionicons name="link-outline" size={20} color={colors.brand} />
+              <AppIcon name="link" size="md" color="brand" decorative />
             </View>
             <View style={styles.quickActionBody}>
               <BodyEmphasis numberOfLines={1}>{t('newMessage.joinByLink')}</BodyEmphasis>
@@ -425,7 +426,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
             {isJoiningGroup ? (
               <ActivityIndicator size="small" color={colors.brand} />
             ) : (
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             )}
           </AnimatedPressable>
 
@@ -441,7 +442,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
             accessibilityRole="button"
           >
             <View style={styles.quickActionIcon}>
-              <Ionicons name="chatbubbles-outline" size={20} color={colors.brand} />
+              <AppIcon name="chatbubbles-outline" size="md" color="brand" decorative />
             </View>
             <View style={styles.quickActionBody}>
               <BodyEmphasis numberOfLines={1}>{t('newMessage.aiAssistant')}</BodyEmphasis>
@@ -450,7 +451,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
             {isStartingAgentChat ? (
               <ActivityIndicator size="small" color={colors.brand} />
             ) : (
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             )}
           </AnimatedPressable>
 
@@ -466,7 +467,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
               accessibilityRole="button"
             >
               <View style={styles.quickActionIcon}>
-                <Ionicons name="mail-unread-outline" size={20} color={colors.textSecondary} />
+                <AppIcon name="mailUnread" size="md" color="textSecondary" decorative />
               </View>
               <View style={styles.quickActionBody}>
                 <BodyEmphasis numberOfLines={1}>{t('newMessage.requests')}</BodyEmphasis>
@@ -475,7 +476,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
               <View style={styles.quickActionBadge}>
                 <Text style={styles.quickActionBadgeText}>{messageRequests.length}</Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             </AnimatedPressable>
           )}
         </View>

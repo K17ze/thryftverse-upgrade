@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -80,19 +80,19 @@ export function PaymentStateBanner({
       case 'payment_succeeded':
         return {
           accentColor: colors.successText,
-          icon: <Ionicons name="checkmark-circle" size={16} color={colors.successText} aria-hidden={true} />,
+          icon: <AppIcon name="checkmark-circle" size="sm" color="successText" decorative />,
           showDot: false,
         };
       case 'payment_failed':
         return {
           accentColor: colors.dangerText,
-          icon: <Ionicons name="alert-circle" size={16} color={colors.dangerText} aria-hidden={true} />,
+          icon: <AppIcon name="alert-circle" size="sm" color="dangerText" decorative />,
           showDot: false,
         };
       case 'payment_pending':
         return {
           accentColor: colors.textMuted,
-          icon: <Ionicons name="time-outline" size={16} color={colors.textMuted} aria-hidden={true} />,
+          icon: <AppIcon concept="pending" size="sm" color="textMuted" decorative />,
           showDot: false,
         };
       case 'unknown_outcome':
@@ -103,7 +103,7 @@ export function PaymentStateBanner({
         // motion competing for attention (audit F11/F15).
         return {
           accentColor: colors.warningText,
-          icon: <Ionicons name="sync-outline" size={16} color={colors.warningText} aria-hidden={true} />,
+          icon: <AppIcon name="sync-outline" size="sm" color="warningText" decorative />,
           showDot: false,
         };
       default:

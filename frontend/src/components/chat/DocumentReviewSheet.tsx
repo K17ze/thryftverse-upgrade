@@ -9,10 +9,10 @@ import {
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -88,13 +88,13 @@ export function DocumentReviewSheet({
             accessibilityLabel={t('attachments.cancelAttachment')}
             accessibilityRole="button"
           >
-            <Ionicons name="close" size={24} color={colors.textPrimary} />
+            <AppIcon concept="close" size="lg" color="textPrimary" decorative />
           </Pressable>
         </View>
 
         <View style={[styles.fileWrap, { backgroundColor: colors.surfaceAlt }]}>
           <View style={[styles.fileIconWrap, { backgroundColor: colors.brandSubtle }]}>
-            <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={32} color={colors.brand} />
+            <AppIcon name={icon} size="hero" color="brand" decorative />
           </View>
           <View style={styles.fileInfo}>
             <Text style={[styles.fileName, { color: colors.textPrimary }]} numberOfLines={2}>
@@ -126,7 +126,7 @@ export function DocumentReviewSheet({
             accessibilityLabel={t('attachments.sendAttachment')}
             accessibilityRole="button"
           >
-            <Ionicons name="send" size={18} color={colors.textInverse} />
+            <AppIcon concept="send" variant="filled" size="compact" color="textInverse" decorative />
           </Pressable>
         </View>
       </Reanimated.View>

@@ -18,8 +18,11 @@ import { readPayloadNumber, type NotificationEventV2 } from '../../services/noti
 // ---------------------------------------------------------------------------
 // CommerceNotificationRow — order lifecycle events
 // ---------------------------------------------------------------------------
-// Covers: order_created, order_paid, order_dispatched, order_in_transit,
-// order_out_for_delivery, order_delivered, order_cancelled, order_refunded.
+// Covers every union member whose registry semanticRole is 'commerce':
+// order_* lifecycle + parcel/verification events, offer_*, dispatch_extension_*,
+// smart_sell_decision, support_case_opened, price_drop, saved_search_match.
+// Each event type owns a distinct icon metaphor; the default (receipt) is
+// reserved for genuinely unregistered commerce-role events only.
 // Layout: order status icon → status text + object label + lifecycle
 // progress → object thumbnail.
 //
@@ -53,7 +56,13 @@ interface CommerceVisual {
  *  namespace (plus common), not the legacy flat translation namespace. */
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 
-function resolveCommerceVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): CommerceVisual {
+/**
+ * Per-type icon/accent/label resolution for commerce-role events. Exported so
+ * the coverage test can audit every commerce union member without rendering.
+ * The default branch is reached only by event types absent from the union
+ * (server drift) — every registered type owns a distinct metaphor.
+ */
+export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): CommerceVisual {
   const label = (key: string) => String(t(`rows.commerce.${key}`));
   switch (eventType) {
     case 'order_created':
@@ -67,47 +76,56 @@ function resolveCommerceVisual(eventType: NotificationEventV2['eventType'], t: A
     case 'order_out_for_delivery':
       return { icon: 'bicycle-outline', accentKey: 'warningText', statusLabel: label('outForDelivery') };
     case 'order_delivered':
-      return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: label('delivered') };
+      // Double-check = completed handoff; distinct from offer_accepted's single check.
+      return { icon: 'checkmark-done-circle-outline', accentKey: 'successText', statusLabel: label('delivered') };
     case 'order_cancelled':
       return { icon: 'close-circle-outline', accentKey: 'dangerText', statusLabel: label('cancelled') };
     case 'order_refunded':
+      // Defensive: the registry files order_refunded under 'financial' — this
+      // case only fires if a wire semanticRole overrides the mirror.
       return { icon: 'cash-outline', accentKey: 'warningText', statusLabel: label('refunded') };
     case 'order_dispatch_sla_breach':
       return { icon: 'alert-circle-outline', accentKey: 'dangerText', statusLabel: label('dispatchOverdue') };
+    case 'order_delivery_failed':
+      return { icon: 'warning-outline', accentKey: 'dangerText', statusLabel: label('deliveryFailed') };
+    case 'order_parcel_lost':
+      return { icon: 'cube-outline', accentKey: 'dangerText', statusLabel: label('parcelLost') };
+    case 'order_parcel_damaged':
+      return { icon: 'bandage-outline', accentKey: 'dangerText', statusLabel: label('parcelDamaged') };
     case 'price_drop':
       return { icon: 'trending-down-outline', accentKey: 'successText', statusLabel: label('priceDrop') };
     case 'saved_search_match':
       return { icon: 'search-outline', accentKey: 'brand', statusLabel: label('savedSearchMatch') };
     case 'offer_created':
-      return { icon: 'pricetag-outline', accentKey: 'brand', statusLabel: label('newOffer') };
+      return { icon: 'offer', accentKey: 'brand', statusLabel: label('newOffer') };
     case 'offer_countered':
-      return { icon: 'swap-horizontal-outline', accentKey: 'warningText', statusLabel: label('counterOffer') };
+      return { icon: 'trade', accentKey: 'warningText', statusLabel: label('counterOffer') };
     case 'offer_accepted':
       return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: label('offerAccepted') };
     case 'offer_declined':
-      return { icon: 'close-circle-outline', accentKey: 'dangerText', statusLabel: label('offerDeclined') };
+      return { icon: 'thumbs-down-outline', accentKey: 'dangerText', statusLabel: label('offerDeclined') };
     case 'offer_expired':
-      return { icon: 'time-outline', accentKey: 'warningText', statusLabel: label('offerExpired') };
+      return { icon: 'hourglass-outline', accentKey: 'warningText', statusLabel: label('offerExpired') };
     case 'offer_cancelled':
-      return { icon: 'close-circle-outline', accentKey: 'warningText', statusLabel: label('offerCancelled') };
+      return { icon: 'ban-outline', accentKey: 'warningText', statusLabel: label('offerCancelled') };
+    case 'smart_sell_decision':
+      // Automation acted for the seller — spark, not a manual-offer tag.
+      return { icon: 'sparkles-outline', accentKey: 'brand', statusLabel: label('smartSell') };
+    case 'support_case_opened':
+      // A buyer opened an INR case on the order — life-ring, action owed.
+      return { icon: 'help-buoy-outline', accentKey: 'warningText', statusLabel: label('caseOpened') };
     case 'dispatch_extension_proposed':
-      return { icon: 'time-outline', accentKey: 'warningText', statusLabel: label('extensionRequested') };
+      return { icon: 'timer-outline', accentKey: 'warningText', statusLabel: label('extensionRequested') };
     case 'dispatch_extension_responded':
-      return { icon: 'time-outline', accentKey: 'brand', statusLabel: label('extensionUpdate') };
+      return { icon: 'calendar-clear-outline', accentKey: 'brand', statusLabel: label('extensionUpdate') };
     case 'order_verification_verdict':
       return { icon: 'shield-checkmark-outline', accentKey: 'brand', statusLabel: label('verificationResult') };
     case 'order_verification_decision_required':
       return { icon: 'shield-half-outline', accentKey: 'warningText', statusLabel: label('reviewVerification') };
     case 'order_verification_sla_breached':
       return { icon: 'time-outline', accentKey: 'warningText', statusLabel: label('verificationDelayed') };
-    case 'order_delivery_failed':
-      return { icon: 'alert-circle-outline', accentKey: 'dangerText', statusLabel: label('deliveryFailed') };
-    case 'order_parcel_lost':
-      return { icon: 'alert-circle-outline', accentKey: 'dangerText', statusLabel: label('parcelLost') };
-    case 'order_parcel_damaged':
-      return { icon: 'alert-circle-outline', accentKey: 'dangerText', statusLabel: label('parcelDamaged') };
     default:
-      return { icon: 'bag-outline', accentKey: 'brand', statusLabel: label('orderUpdate') };
+      return { icon: 'receipt-outline', accentKey: 'brand', statusLabel: label('orderUpdate') };
   }
 }
 

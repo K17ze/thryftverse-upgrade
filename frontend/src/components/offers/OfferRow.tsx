@@ -10,6 +10,9 @@ import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { formatTime } from '../../utils/dateFormat';
+import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
+import { getReservationNoticeState } from '../checkout/checkoutViewModels';
 import type { ListingOffer, ListingOfferStatus } from '../../services/listingOffersApi';
 import { isLikerOffer, offerAuthorId } from './offerChains';
 
@@ -18,16 +21,156 @@ type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 export type OfferRowAction = 'accept' | 'counter' | 'decline' | 'cancel';
 
 /**
- * Effective display status. The backend expires offers lazily on write/read
- * of specific resources, so a `pending` row whose `expiresAt` has already
- * passed must render as expired — and must not offer actions the server
- * would reject with 410.
+ * A countdown, and what a countdown is allowed to mean.
+ *
+ * The server states liveness: every offer read projects the database's own
+ * answer about each row, so `offer.status` is already the authority at the
+ * instant it says (`serverNow` on the list response carries that instant). A
+ * handset clock is only allowed to draw the remaining time.
+ *
+ * When a countdown runs past the deadline while the server still called the row
+ * pending, that is not a verdict this client is entitled to keep: the surface
+ * re-reads. Until the answer arrives the row renders the terminal state, and
+ * `outranTheServer` says out loud why.
  */
-export function effectiveOfferStatus(offer: ListingOffer, nowMs: number): ListingOfferStatus {
-  if (offer.status === 'pending' && Date.parse(offer.expiresAt) <= nowMs) {
-    return 'expired';
+export interface OfferCountdown {
+  /** Status exactly as the server stated it. */
+  serverStatus: ListingOfferStatus;
+  /** What this row may render right now. */
+  displayStatus: ListingOfferStatus;
+  /** Milliseconds of deadline left; 0 when nothing is counting. */
+  msRemaining: number;
+  /** True while there is a real countdown left to draw. */
+  isCounting: boolean;
+  /** True when the countdown outran the server's answer: re-read this row. */
+  outranTheServer: boolean;
+}
+
+export function resolveOfferCountdown(
+  offer: ListingOffer,
+  serverNowMs: number,
+): OfferCountdown {
+  const serverStatus = offer.status;
+  const deadlineMs = Date.parse(offer.expiresAt);
+  const remaining = Number.isFinite(deadlineMs) ? deadlineMs - serverNowMs : Number.NaN;
+  const isPending = serverStatus === 'pending';
+  const pastDeadline = isPending && Number.isFinite(remaining) && remaining <= 0;
+
+  return {
+    serverStatus,
+    displayStatus: pastDeadline ? 'expired' : serverStatus,
+    msRemaining: isPending && Number.isFinite(remaining) && remaining > 0 ? remaining : 0,
+    isCounting: isPending && Number.isFinite(remaining) && remaining > 0,
+    outranTheServer: pastDeadline,
+  };
+}
+
+/**
+ * Display status for one row. Kept as a named helper because several surfaces
+ * and the ordering rules only want the rendered status; it is the presentation
+ * half of `resolveOfferCountdown` and nothing more.
+ */
+export function effectiveOfferStatus(offer: ListingOffer, serverNowMs: number): ListingOfferStatus {
+  return resolveOfferCountdown(offer, serverNowMs).displayStatus;
+}
+
+/**
+ * The checkout hold an accepted offer owns, and how long the row's answer about
+ * it stays trustworthy.
+ *
+ * An accepted offer is only a deal while its checkout hold stands. The server
+ * already says so on the row — `reservationStatus`, `reservationExpiresAt` and
+ * `reservationExpired` come from the same statement that read the offer
+ * (`backend/api/src/routes/listingOffers.ts`, the `checkout_hold` lateral),
+ * judged by the same clock the pay path enforces (410
+ * CHECKOUT_RESERVATION_EXPIRED). Reading them any other way is the second-clock
+ * defect again: a device that decided the hold was live would offer a
+ * continuation the API refuses, and a device that decided it had lapsed would
+ * write off money the buyer still has time to pay.
+ *
+ * So this defers exactly as the order surfaces do — `resolveHoldLiveness` takes
+ * the server's answer first and consults the device only for a payload that
+ * carries no answer at all. `answerExpiresAtMs` is the honest self-report: the
+ * instant at which a stated-live hold stops being evidence, which is when this
+ * surface should ask again rather than keep rendering the old answer.
+ */
+export interface OfferHold {
+  /** 'held' | 'lapsed', or null when this offer owns no hold to describe. */
+  state: 'held' | 'lapsed' | null;
+  /** The deadline the authority named, exactly as it sent it. */
+  expiresAt: string | null;
+  /** Epoch ms at which a live hold's answer goes stale; null when nothing here
+   *  is timing out. */
+  answerExpiresAtMs: number | null;
+}
+
+export function resolveOfferHold(offer: ListingOffer, serverNowMs: number): OfferHold {
+  const serverAnswered = offer.reservationExpired !== null && offer.reservationExpired !== undefined;
+  // Only a payload with no server answer falls back to the device clock, and
+  // then only as a display approximation — the same rule OrderHoldNotice runs.
+  const clockState = serverAnswered
+    ? null
+    : getReservationNoticeState(offer.reservationExpiresAt, serverNowMs);
+  const state = resolveHoldLiveness(offer.reservationStatus, offer.reservationExpired, clockState);
+  const expiresMs = state === null ? Number.NaN : Date.parse(offer.reservationExpiresAt ?? '');
+
+  return {
+    state,
+    expiresAt: offer.reservationExpiresAt,
+    answerExpiresAtMs: state === 'held' && Number.isFinite(expiresMs) ? expiresMs : null,
+  };
+}
+
+/**
+ * True when this row's server answer has run out: the offer deadline it called
+ * pending has passed, or the hold it said was live has reached the instant it
+ * named. Nothing here re-judges the row. The answer is stale, so the surface
+ * goes back and asks — the rule the reference app runs for its own expired
+ * tickers.
+ */
+export function offerAnswerIsStale(offer: ListingOffer, nowMs: number): boolean {
+  if (resolveOfferCountdown(offer, nowMs).outranTheServer) return true;
+  const { answerExpiresAtMs } = resolveOfferHold(offer, nowMs);
+  return answerExpiresAtMs !== null && answerExpiresAtMs <= nowMs;
+}
+
+/**
+ * The interval a list-wide ticker should wait, or null when nothing on screen
+ * still has an answer that will expire.
+ *
+ * Two kinds of answer expire: an offer deadline the server called pending, and
+ * a checkout hold the server called live. Both are the same kind of knowledge —
+ * true at the instant the server stated it, and stale at a moment the server
+ * already named — so both drive the same bounded timer.
+ *
+ * Reference evidence (eBay "My Offers", read from the decompiled extract): each
+ * card runs one ticker keyed on the row's own end timestamp, and the resolution
+ * follows the time left — one second only inside the last hour, one minute
+ * inside a day, and no ticker at all once the deadline has passed
+ * (`MyEbayItemCardEndDateUpdaterKt.java:84`, `CountdownTimerConfig.java:35-46`).
+ * Here the copy is minute-, hour- and day-granular (`formatOfferTimeLeft`), so
+ * the resolutions below are the finest that can change a word on screen; a
+ * sub-minute tick would re-render identical text.
+ */
+const TICK_NEAR_MS = 15_000;
+const TICK_WITHIN_DAY_MS = 60_000;
+const TICK_FAR_MS = 15 * 60_000;
+
+export function nextOfferTickMs(offers: ListingOffer[], serverNowMs: number): number | null {
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const offer of offers) {
+    const countdown = resolveOfferCountdown(offer, serverNowMs);
+    if (countdown.isCounting) nearest = Math.min(nearest, countdown.msRemaining);
+    const { answerExpiresAtMs } = resolveOfferHold(offer, serverNowMs);
+    if (answerExpiresAtMs !== null) nearest = Math.min(nearest, answerExpiresAtMs - serverNowMs);
   }
-  return offer.status;
+  // A list of finished offers and settled holds gets no timer at all: a
+  // heartbeat that can only re-render 'Expired' is a subscription leak with a
+  // clock attached.
+  if (!Number.isFinite(nearest)) return null;
+  if (nearest <= 60 * 60_000) return TICK_NEAR_MS;
+  if (nearest <= 24 * 60 * 60_000) return TICK_WITHIN_DAY_MS;
+  return TICK_FAR_MS;
 }
 
 /**
@@ -42,6 +185,12 @@ export function effectiveOfferStatus(offer: ListingOffer, nowMs: number): Listin
  *     check is `seller_id === actor`).
  *   - Either participant can counter, but only when the pending offer was
  *     made by the OTHER party.
+ *
+ * A row whose countdown outran the server's stamp gets no actions either — not
+ * because this client decided the offer expired, but because the server would
+ * answer that tap 410. The screen re-reads such a row; until the answer lands
+ * this is the honest thing to show, and `resolveOfferCountdown` is what says
+ * so.
  */
 export function resolveOfferActions(
   offer: ListingOffer,
@@ -139,7 +288,9 @@ export interface OfferRowProps {
    * Null when the row opens the negotiation.
    */
   chainSummary?: string | null;
-  /** Shared clock from the parent screen so all rows tick together. */
+  /** Server-anchored clock (see `serverNow` on the offers list response) so
+   *  every row in the list counts down from the same instant the backend
+   *  evaluated them at. */
   nowMs: number;
   /** True while a mutation for this offer is in flight. */
   isActing: boolean;
@@ -170,17 +321,24 @@ export function OfferRow({
 }: OfferRowProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
+  // Hold copy comes from the `commerce` bundle on purpose: it is the same words
+  // the order detail and checkout surfaces already use for the same deadline, so
+  // one fact does not grow a fourth wording across three screens.
+  const { t: tCommerce } = useAppTranslation('commerce');
   const { formatFromFiat } = useFormattedPrice();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const status = effectiveOfferStatus(offer, nowMs);
+  const countdown = resolveOfferCountdown(offer, nowMs);
+  const status = countdown.displayStatus;
   const tone = statusTone(status, colors);
   const statusWord = t(offerStatusCopyKey(status));
   const actions = resolveOfferActions(offer, currentUserId, nowMs);
   const ownMove = offerAuthorId(offer) === currentUserId;
   const amount = formatFromFiat(offer.offerPriceGbp, 'GBP', { displayMode: 'fiat' });
   const authorLabel = ownMove ? t('offers:role.you') : counterpartyLabel;
-  const timeLeft = status === 'pending' ? formatOfferTimeLeft(offer.expiresAt, nowMs, t) : null;
+  const timeLeft = countdown.isCounting
+    ? formatOfferTimeLeft(offer.expiresAt, nowMs, t)
+    : null;
   const awaitingMyResponse = !ownMove;
 
   const metaParts: string[] = [authorLabel];
@@ -189,7 +347,24 @@ export function OfferRow({
   if (status === 'accepted' && offer.orderId) metaParts.push(t('offers:row.orderPlaced'));
   if (isLikerOffer(offer)) metaParts.push(t('offers:row.privateOffer'));
 
-  const a11y = `${listingTitle ?? t('offers:row.listingFallback')} — ${direction === 'received' ? t('offers:row.from') : t('offers:row.to')} ${counterpartyLabel}, offer ${amount}, ${statusWord}, ${metaParts.join(', ')}${timeLeft ? `, ${timeLeft}` : ''}`;
+  // "Accepted" is only a deal while the checkout hold stands, and the server
+  // says on this row whether it does. The words are the ones the order and
+  // checkout surfaces already use for the same fact (`commerce:order.hold*`) —
+  // one fact, one wording, so a buyer is not told three different things about
+  // the same deadline. A row with no reservation renders nothing here.
+  const hold = resolveOfferHold(offer, nowMs);
+  const holdMessage = status !== 'accepted' || hold.state === null
+    ? null
+    : hold.state === 'lapsed'
+      ? tCommerce(direction === 'received' ? 'order.holdSellerLapsed' : 'order.holdBuyerLapsed')
+      : hold.expiresAt
+        ? tCommerce(direction === 'received' ? 'order.holdSellerUntil' : 'order.holdBuyerUntil', {
+            time: formatTime(hold.expiresAt),
+          })
+        : null;
+  const holdLapsed = hold.state === 'lapsed';
+
+  const a11y = `${listingTitle ?? t('offers:row.listingFallback')} — ${direction === 'received' ? t('offers:row.from') : t('offers:row.to')} ${counterpartyLabel}, offer ${amount}, ${statusWord}, ${metaParts.join(', ')}${timeLeft ? `, ${timeLeft}` : ''}${holdMessage ? `, ${holdMessage}` : ''}`;
 
   return (
     <View style={styles.row}>
@@ -227,6 +402,28 @@ export function OfferRow({
             <Text style={styles.history} numberOfLines={1}>
               {`${t('offers:row.historyLabel')} ${chainSummary}`}
             </Text>
+          ) : null}
+          {holdMessage ? (
+            <View
+              style={styles.holdLine}
+              accessible
+              accessibilityLiveRegion="polite"
+              accessibilityLabel={holdMessage}
+            >
+              <AppIcon
+                name="clock"
+                size="micro"
+                color={holdLapsed ? 'warningText' : 'textMuted'}
+                accessible={false}
+              />
+              <Text
+                style={[styles.holdText, { color: holdLapsed ? colors.warningText : colors.textMuted }]}
+                numberOfLines={2}
+                maxFontSizeMultiplier={2}
+              >
+                {holdMessage}
+              </Text>
+            </View>
           ) : null}
         </View>
         <View style={styles.trailing}>
@@ -289,7 +486,7 @@ function statusTone(
     case 'cancelled':
       return { color: colors.textMuted, icon: 'remove-circle-outline' };
     case 'countered':
-      return { color: colors.brand, icon: 'swap-horizontal-outline' };
+      return { color: colors.brand, icon: 'trade' };
     case 'pending':
     default:
       return { color: colors.textSecondary, icon: 'hourglass-outline' };
@@ -363,6 +560,22 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textMuted,
+      fontVariant: ['tabular-nums'],
+    },
+    // Same shape as OrderHoldNotice: an icon that is not announced on its own,
+    // and text that stays legible at large system text.
+    holdLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs,
+      marginTop: Space.xxs,
+    },
+    holdText: {
+      flex: 1,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
       fontVariant: ['tabular-nums'],
     },
     trailing: {

@@ -84,7 +84,7 @@ export function usePortfolioActions() {
     if (p.sellableUnits > 0) {
       actions.push({
         label: 'Sell units',
-        icon: 'swap-horizontal-outline',
+        icon: 'trade',
         onPress: () => navigation.navigate('Trade', { assetId: p.assetId, side: 'sell' }),
         variant: 'secondary',
       });

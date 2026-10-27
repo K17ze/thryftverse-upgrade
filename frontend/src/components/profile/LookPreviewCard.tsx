@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Typography, Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -87,11 +87,11 @@ export function LookPreviewCard({
         {/* Action bar */}
         <View style={styles.actionBar}>
           <AnimatedPressable style={styles.actionItem} onPress={onLike} {...PressPresets.iconButton} accessibilityRole="button" accessibilityLabel={`Like ${title}`} accessibilityHint="Likes this look">
-            <Ionicons name={saved ? 'heart' : 'heart-outline'} size={18} color={saved ? colors.dangerText : colors.textSecondary} />
+            <AppIcon concept="heart" variant={saved ? 'filled' : 'outline'} size="compact" color={saved ? 'dangerText' : 'textSecondary'} decorative />
             <Text style={styles.actionText}>{likes}</Text>
           </AnimatedPressable>
           <AnimatedPressable style={styles.actionItem} onPress={onSave} {...PressPresets.iconButton} accessibilityRole="button" accessibilityLabel={saved ? `Unsave ${title}` : `Save ${title}`} accessibilityHint="Saves this look to your closet">
-            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color={saved ? colors.textPrimary : colors.textSecondary} />
+            <AppIcon concept="bookmark" variant={saved ? 'filled' : 'outline'} size="compact" color={saved ? 'textPrimary' : 'textSecondary'} decorative />
             <Text style={styles.actionText}>{saved ? 'Saved' : 'Save'}</Text>
           </AnimatedPressable>
         </View>

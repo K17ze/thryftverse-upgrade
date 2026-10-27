@@ -12,12 +12,12 @@ import Reanimated, {
   Easing,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Motion } from '../theme/motionTokens';
 import { isVideoUri } from '../utils/media';
 import type { ListingMediaDerivative } from '../contracts/listingMedia';
 import { ImageEmptyGraphic } from './ImageEmptyGraphic';
+import { AppIcon } from './common/AppIcon';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Radius, Stroke} from '../theme/designTokens';
 
@@ -33,7 +33,7 @@ interface CachedImageProps {
   isVisible?: boolean;
   cacheBuster?: string;
   emptyLabel?: string;
-  emptyIcon?: keyof typeof Ionicons.glyphMap;
+  emptyIcon?: string;
   onError?: () => void;
   onLoad?: (event: { source: { width: number; height: number } }) => void;
   /**
@@ -485,7 +485,7 @@ function CachedImageComponent({
       {isVideoSource && showPlayBadge && !shouldPlay && (
         <View pointerEvents="none" style={styles.playBadge}>
           <View style={[styles.playBadgeCircle, { backgroundColor: colors.overlay }]}>
-            <Ionicons name="play" size={14} color={colors.surfaceElevated} />
+            <AppIcon concept="play" variant="filled" size="xs" color={colors.surfaceElevated} decorative />
           </View>
         </View>
       )}

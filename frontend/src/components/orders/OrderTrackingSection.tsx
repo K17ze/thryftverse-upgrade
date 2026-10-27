@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { PackageContents } from './PackageContents';
 import { EtaBanner } from './EtaBanner';
@@ -87,7 +87,7 @@ export function OrderTrackingSection({
           carrier-reported delay; only the timeline shows carrier facts. */}
       {isStaleTracking ? (
         <View style={[styles.staleBanner, themed.staleBanner]}>
-          <Ionicons name="time-outline" size={16} color={colors.warningText} aria-hidden={true} />
+          <AppIcon concept="pending" size="sm" color="warningText" decorative />
           <Text style={[styles.staleText, themed.staleText]}>
             {t('orderDetail.tracking.staleWarning')}
           </Text>

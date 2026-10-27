@@ -9,9 +9,9 @@ import Reanimated, {
   Easing,
   type SharedValue,
 } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { useHaptic } from '../hooks/useHaptic';
 import { AnimatedPressable } from './AnimatedPressable';
+import { AppIcon } from './common/AppIcon';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Motion } from '../theme/motionTokens';
@@ -168,10 +168,12 @@ export function AnimatedHeart({
         {particles.map((particle) => (
           <HeartParticle key={particle.id} particle={particle} progress={burstProgress} color={resolvedActiveColor} />
         ))}
-        <Ionicons
-          name={isActive ? 'heart' : 'heart-outline'}
+        <AppIcon
+          concept="heart"
+          variant={isActive ? 'filled' : 'outline'}
           size={size}
           color={isActive ? resolvedActiveColor : resolvedInactiveColor}
+          decorative
         />
       </Reanimated.View>
     </AnimatedPressable>

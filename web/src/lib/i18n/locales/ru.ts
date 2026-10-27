@@ -30,7 +30,8 @@ export const ru: DeepPartial<Messages> = {
       "bid": "Ставка",
       "sell": "Продать",
       "ok": "ОК",
-      "confirm": "Подтвердить"
+      "confirm": "Подтвердить",
+      "verify": "Подтвердить"
     },
     "states": {
       "loading": "Загрузка...",
@@ -72,7 +73,13 @@ export const ru: DeepPartial<Messages> = {
     },
     "on": "Вкл",
     "off": "Выкл",
-    "none": "Нет"
+    "none": "Нет",
+    "accessibility": {
+      "closePicker": "Закрыть выбор",
+      "closePickerHint": "Закрыть панель выбора",
+      "goBack": "Назад",
+      "backHint": "Возвращает к предыдущему экрану"
+    }
   },
   "chrome": {
     "tabs": {

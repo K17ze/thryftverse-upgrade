@@ -26,9 +26,8 @@ import {
   Pressable,
   type LayoutChangeEvent,
   type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Space, Radius, FontFamily, FontSize, Control, Stroke } from '../../theme/designTokens';
-import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -209,10 +208,11 @@ export function CameraEffectBar({
                   disabled && styles.tileDisabled,
                 ]}
               >
-                <Ionicons
-                  name={effect.icon as React.ComponentProps<typeof Ionicons>['name']}
-                  size={IconGrammar.standard}
-                  color={selected ? colors.brand : colors.textSecondary}
+                <AppIcon
+                  name={effect.icon}
+                  size="standard"
+                  color={selected ? 'brand' : 'textSecondary'}
+                  decorative
                 />
               </View>
               {/* Selected-only label — Snap carousel shows the name under

@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
 import { PressScale } from '../../shared/CreatorAnimations';
@@ -35,7 +34,7 @@ export function LookRecoveryBanner({
           last saved project or dismiss the prompt. */}
       {hasPendingRecovery && (
         <View style={[styles.recoveryBanner, { borderLeftColor: colors.brand, backgroundColor: colors.surfaceAlt }]}>
-          <Ionicons name="alert-circle-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+          <AppIcon name="alert" size="standard" color="textPrimary" decorative />
           <Text style={[styles.recoveryText, { color: colors.textPrimary }]}>Recover draft?</Text>
           <PressScale
             onPress={() => { void recoverCrashedProject(); }}
@@ -53,7 +52,7 @@ export function LookRecoveryBanner({
             accessibilityHint="Discards the recovery offer"
             accessibilityRole="button"
           >
-            <Ionicons name="close" size={IconGrammar.metadata} color={colors.textSecondary} />
+            <AppIcon concept="close" size="sm" color="textSecondary" decorative />
           </PressScale>
         </View>
       )}

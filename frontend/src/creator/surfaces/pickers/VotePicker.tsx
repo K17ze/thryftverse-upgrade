@@ -8,8 +8,8 @@ import {
   ScrollView,
   TextInput,
   useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Typography, IconGrammar, Space } from '../../../theme/designTokens';
+import { Typography, Space } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -77,7 +77,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
   }, [question, options, timerMs, canSave, onAddLayer, onClose, haptic]);
 
   return (
-    <PickerShell title="Add Style Vote" onClose={onClose} compact>
+    <PickerShell title="Add Style Poll" onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         {/* Live preview — mini vote sticker */}
         <View style={styles.votePreviewWrap}>
@@ -106,7 +106,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
           </View>
           {timerMs && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs, marginTop: Space.sm, alignSelf: 'center' }}>
-              <Ionicons name="timer-outline" size={IconGrammar.badge} color={colors.textSecondary} aria-hidden={true} />
+              <AppIcon name="timer-outline" size="micro" color="textSecondary" decorative />
               <Text style={{ fontFamily: Typography.family.medium, fontSize: TypographyV2.meta.size, color: colors.textSecondary }}>
                 {timerMs >= 86400000 ? `${Math.floor(timerMs / 86400000)}d` : timerMs >= 3600000 ? `${Math.floor(timerMs / 3600000)}h` : `${Math.floor(timerMs / 60000)}m`}
               </Text>
@@ -122,7 +122,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
           onChangeText={setQuestion}
           maxLength={100}
           autoFocus
-          accessibilityLabel="Vote question"
+          accessibilityLabel="Poll question"
           accessibilityHint="Type the poll question"
         />
         {options.map((opt, i) => (
@@ -132,7 +132,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
               {options.length > 2 && (
                 <Pressable onPress={() => removeOption(i)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel={`Remove option ${i + 1}`}
                 accessibilityHint="Removes this option" accessibilityRole="button">
-                  <Ionicons name="close-circle" size={IconGrammar.standard} color={colors.dangerText} aria-hidden={true} />
+                  <AppIcon name="close-circle" size="standard" color="dangerText" decorative />
                 </Pressable>
               )}
             </View>
@@ -143,7 +143,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
               value={opt}
               onChangeText={(v) => updateOption(i, v)}
               maxLength={50}
-              accessibilityLabel={`Vote option ${i + 1}`}
+              accessibilityLabel={`Poll option ${i + 1}`}
               accessibilityHint="Type the option text"
             />
           </View>
@@ -157,7 +157,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
             accessibilityRole="button"
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="add-circle-outline" size={IconGrammar.standard} color={colors.brand} aria-hidden={true} />
+            <AppIcon name="add-circle-outline" size="standard" color="brand" decorative />
             <Text style={styles.addOptionBtnText}>Add Option ({options.length}/4)</Text>
           </Pressable>
         )}
@@ -188,9 +188,9 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
             );
           })}
         </ScrollView>
-        <Pressable onPress={handleAdd} style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]} disabled={!canSave} accessibilityLabel="Add vote"
+        <Pressable onPress={handleAdd} style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]} disabled={!canSave} accessibilityLabel="Add poll"
         accessibilityHint="Adds the poll to the canvas" accessibilityRole="button" accessibilityState={{ disabled: !canSave }} hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}>
-          <Text style={styles.saveBtnText}>Add Vote</Text>
+          <Text style={styles.saveBtnText}>Add Poll</Text>
         </Pressable>
       </View>
     </PickerShell>

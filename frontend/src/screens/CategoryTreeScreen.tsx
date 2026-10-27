@@ -8,8 +8,8 @@ import { View,
   StatusBar } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useToast } from '../context/ToastContext';
 import { useTaxonomy } from '../context/TaxonomyContext';
@@ -64,7 +64,7 @@ export default function CategoryTreeScreen() {
               accessibilityRole="button"
               accessibilityLabel="Back"
             >
-              <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+              <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
             </AnimatedPressable>
             <Text style={styles.editorialTitle} accessibilityRole="header">
               {isRoot ? 'Categories' : categoryPrefix}
@@ -98,7 +98,7 @@ export default function CategoryTreeScreen() {
                 accessibilityRole="button"
               >
                 <Text style={styles.errorCtaText}>Browse marketplace</Text>
-                <Ionicons name="arrow-forward" size={20} color={colors.background} />
+                <AppIcon concept="forward" variant="filled" size="md" color="background" decorative />
               </AnimatedPressable>
             </View>
           )}
@@ -113,7 +113,7 @@ export default function CategoryTreeScreen() {
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
         <View style={styles.editorialHeader}>
           <AnimatedPressable style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+            <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" />
           </AnimatedPressable>
           <Text style={styles.editorialTitle}>Category unavailable</Text>
         </View>
@@ -127,7 +127,7 @@ export default function CategoryTreeScreen() {
             activeOpacity={0.92}
           >
             <Text style={styles.errorCtaText}>Browse marketplace</Text>
-            <Ionicons name="arrow-forward" size={20} color={colors.background} />
+            <AppIcon concept="forward" variant="filled" size="md" color="background" decorative />
           </AnimatedPressable>
         </View>
       </SafeAreaView>
@@ -142,7 +142,7 @@ export default function CategoryTreeScreen() {
         {/* Editorial header */}
         <View style={styles.editorialHeader}>
           <AnimatedPressable style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+            <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" />
           </AnimatedPressable>
           <Text style={styles.editorialTitle}>{categoryPrefix}</Text>
         </View>
@@ -155,7 +155,7 @@ export default function CategoryTreeScreen() {
             activeOpacity={0.92}
           >
             <Text style={styles.viewAllText}>View All {categoryPrefix}</Text>
-            <Ionicons name="arrow-forward" size={20} color={colors.background} />
+            <AppIcon concept="forward" variant="filled" size="md" color="background" decorative />
           </AnimatedPressable>
         </View>
 

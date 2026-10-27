@@ -45,12 +45,18 @@ export function highlightModeFor(payload: TextPayload): HighlightMode {
  * Resolve the preview and commit appearance from the same canonical payload.
  * Existing modes retain authored geometry and color alpha; choosing a new
  * mode writes its standard appearance and drops the legacy background mirror.
+ *
+ * `fillOverride` recolors the text; `boxColor` recolors the caption box. They
+ * are orthogonal axes, the way Snap's caption carousel keeps the color action
+ * independent of the style action — a color picked while a box is active
+ * paints the box, and the text fill is untouched.
  */
 export function resolveInlineTextAppearance(
   payload: TextPayload,
   mode: HighlightMode,
   fallbackTextColor: string,
   fillOverride?: TextPayload['fill'],
+  boxColor?: TextPayload['fill'],
 ): InlineTextAppearance {
   const textColorFor = (fill: TextPayload['fill'], legacyTextColor: string | undefined) =>
     fill ? toHexString(fill) : legacyTextColor ?? fallbackTextColor;
@@ -78,5 +84,15 @@ export function resolveInlineTextAppearance(
       textColor: mode === 'semi' ? '#ffffff' : '#121212',
     };
   }
-  return fillOverride ? { ...appearance, fill: fillOverride, textColor: toHexString(fillOverride) } : appearance;
+  if (fillOverride) {
+    appearance = { ...appearance, fill: fillOverride, textColor: toHexString(fillOverride) };
+  }
+  if (boxColor && mode !== 'none') {
+    appearance = { ...appearance,
+      background: appearance.background ? { ...appearance.background, color: boxColor } : appearance.background,
+      // A legacy backgroundColor layer keeps its field — the hex mirror takes
+      // the chosen color so older renderers follow the box too.
+      backgroundColor: toHexString(boxColor) };
+  }
+  return appearance;
 }

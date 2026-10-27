@@ -7,7 +7,6 @@ import {
   type AccessibilityActionEvent,
   type PanResponderGestureState,
   type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -20,8 +19,9 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Motion } from '../theme/motionTokens';
 import { useMotionConfig } from '../hooks/useMotionConfig';
-import { Space, FontFamily, Control } from '../theme/designTokens';
+import { Space, FontFamily } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { AppIcon } from './common/AppIcon';
 
 /**
  * A single swipe action revealed behind a SwipeableRow.
@@ -373,7 +373,7 @@ export function SwipeableRow({
           pointerEvents="none"
         >
           <View style={styles.actionContent}>
-            <Ionicons name={leftAction.icon as keyof typeof Ionicons.glyphMap} size={Control.icon} color={colors.textInverse} />
+            <AppIcon name={leftAction.icon} size="standard" color="textInverse" decorative />
             <Text style={styles.actionLabel} numberOfLines={1}>
               {leftAction.label}
             </Text>
@@ -391,7 +391,7 @@ export function SwipeableRow({
           pointerEvents="none"
         >
           <View style={styles.actionContent}>
-            <Ionicons name={rightAction.icon as keyof typeof Ionicons.glyphMap} size={Control.icon} color={colors.textInverse} />
+            <AppIcon name={rightAction.icon} size="standard" color="textInverse" decorative />
             <Text style={styles.actionLabel} numberOfLines={1}>
               {rightAction.label}
             </Text>

@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { AppInput } from '../ui/AppInput';
 import type { ClosetSortOption } from '../../domain/closet';
 import { closetStyles, useClosetThemedStyles } from './closetStyles';
@@ -44,11 +44,11 @@ export function ClosetToolbar({
         value={searchQuery}
         onChangeText={onSearchChange}
         placeholder={placeholder}
-        prefix={<Ionicons name="search" size={18} color={colors.textMuted} />}
+        prefix={<AppIcon concept="search" size="compact" color="textMuted" decorative />}
         suffix={
           searchQuery.length > 0 ? (
             <AnimatedPressable onPress={() => onSearchChange('')} accessibilityLabel="Clear search">
-              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+              <AppIcon name="close-circle" size="compact" color="textMuted" decorative />
             </AnimatedPressable>
           ) : null
         }
@@ -62,7 +62,7 @@ export function ClosetToolbar({
             accessibilityLabel={`Sort by ${sortBy}`}
             accessibilityRole="button"
           >
-            <Ionicons name="swap-vertical" size={20} color={colors.textPrimary} />
+            <AppIcon name="swap-vertical" size="md" color="textPrimary" decorative />
           </AnimatedPressable>
           <AnimatedPressable
             style={closetStyles.closetToolbarBtn}
@@ -70,7 +70,7 @@ export function ClosetToolbar({
             accessibilityLabel={showFilters ? 'Close filters' : 'Open filters'}
             accessibilityRole="button"
           >
-            <Ionicons name="options-outline" size={20} color={colors.textPrimary} />
+            <AppIcon concept="filter" size="md" color="textPrimary" decorative />
             {brandFilterActive ? (
               <View style={[closetStyles.closetToolbarBadge, t.closetToolbarBadge]}>
                 <Text style={[closetStyles.closetToolbarBadgeText, t.closetToolbarBadgeText]}>1</Text>

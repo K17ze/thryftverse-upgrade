@@ -96,6 +96,11 @@ test("GET /orders/:orderId serializes the reservation contract", () => {
     getOrderSection.includes("reservationStatus: row.reservation_status"),
     "the payload must carry reservationStatus",
   );
+  assert.ok(
+    getOrderSection.includes("reservationExpired: row.reservation_expired"),
+    "the payload must carry the server's answer about the hold deadline — a " +
+      "surface must not re-derive it from the device clock",
+  );
 });
 
 // ── GET /orders/:orderId — read-time reconcile ─────────────────────────────
@@ -114,12 +119,19 @@ test("GET /orders/:orderId reconciles a lapsed hold through the shared guarded c
     "only a live 'created' order is reconciled",
   );
   assert.ok(
-    getOrderSection.includes("Date.parse(checkoutExpiry) <= Date.now()"),
-    "the reconcile must be expiry-gated",
+    getOrderSection.includes("AS reservation_expired"),
+    "the detail query must project the database's own answer about the hold " +
+      "(checkoutHoldLapsedSql) — the same clock the new-checkout reconcile and " +
+      "the reservation sweep decide under",
   );
   assert.ok(
-    getOrderSection.includes("row.reservation_status !== 'active'"),
-    "a non-active reservation binding a 'created' order is reconciled too",
+    getOrderSection.includes("&& row.reservation_expired"),
+    "a lapsed hold or a non-active reservation binding a 'created' order is reconciled",
+  );
+  assert.ok(
+    !getOrderSection.includes("Date.parse(checkoutExpiry) <= Date.now()"),
+    "the read path must not decide the hold from this process's clock — that is " +
+      "what let it and the SQL-side reclaim disagree about the same order",
   );
   // A provider-owned in-flight intent still shields the order.
   assert.ok(
@@ -156,7 +168,8 @@ test("read-time reconcile keeps the mutation side-effect contract", () => {
   // response reflects the cancel, not the pre-transaction snapshot.
   assert.ok(
     getOrderSection.includes("row.status = refreshedRow.status")
-      && getOrderSection.includes("row.reservation_status = refreshedRow.reservation_status"),
+      && getOrderSection.includes("row.reservation_status = refreshedRow.reservation_status")
+      && getOrderSection.includes("row.reservation_expired = refreshedRow.reservation_expired"),
     "the response must re-read the fields the reconcile can move",
   );
 });
@@ -182,6 +195,34 @@ test("payment-intent payload mismatch returns the bound orderId", () => {
   assert.ok(
     window.includes("orderId: existing.rows[0].order_id"),
     "the payment mismatch 409 must hand back the intent's bound order",
+  );
+});
+
+test("POST /orders measures the hold it writes by the clock that enforces it", () => {
+  assert.ok(
+    !postOrdersSection.includes("new Date(Date.now() +"),
+    "the checkout hold's deadline must not be stamped from the Node process clock",
+  );
+  assert.ok(
+    postOrdersSection.includes("readDatabaseNow(client)"),
+    "the hold's deadline must come from the database clock, inside the transaction that writes it",
+  );
+  assert.ok(
+    postOrdersSection.includes("config.checkoutReservationTtlSeconds"),
+    "the hold's TTL must be the configured policy value, not a literal inside the handler",
+  );
+  const writeIdx = postOrdersSection.indexOf("INSERT INTO listing_checkout_reservations");
+  assert.ok(writeIdx > -1, "POST /orders must take the listing reservation");
+  const writeWindow = postOrdersSection.slice(writeIdx, writeIdx + 700);
+  assert.ok(
+    writeWindow.includes(
+      "RETURNING (expires_at IS NOT NULL AND expires_at <= NOW())::boolean AS expired",
+    ),
+    "the reservation write must read back the database's own answer about the hold it just wrote",
+  );
+  assert.ok(
+    postOrdersSection.includes("expired: reservationExpired"),
+    "the create-order payload must carry that answer so the checkout surface does not decide from the handset clock",
   );
 });
 
@@ -257,13 +298,80 @@ test("GET /users/:userId/orders serializes the reservation contract", () => {
 });
 
 // ── Reservation status vocabulary ───────────────────────────────────────────
-
 test("serialized reservationStatus matches the table's status vocabulary", () => {
   const migration067 = repoSrc("db/migrations/067_backend_workflow_closure.sql");
   for (const status of ["active", "converted", "expired", "cancelled"]) {
     assert.ok(
       migration067.includes(`'${status}'`),
       `listing_checkout_reservations.status must allow '${status}'`,
+    );
+  }
+});
+
+// ── GET /orders/:orderId — escrow money facts ────────────────────────────────
+//
+// The buyer's order detail is the other surface that answers "what is happening
+// to my money". Before this contract the read stated the scheduled release and
+// the release itself but no judgement, so EscrowBanner and InspectionBanner each
+// compared the stated instant against the phone's clock and picked a sentence
+// from the order status — one device was told "auto-releases in 2 days", another
+// was shown nothing, and neither answer was the answer the release sweep acts on.
+// The read now projects the shared definition (src/lib/escrowRelease.ts) with the
+// row, which is the same definition the seller's balances read and the sweep use.
+
+test("GET /orders/:orderId projects the escrow state with the order row", () => {
+  assert.ok(
+    getOrderSection.includes("${escrowReleaseStateSql({ orderAlias: 'o' })} AS escrow_state"),
+    "the detail query must project the shared escrow judgement, not a local reading of it",
+  );
+  assert.ok(
+    getOrderSection.includes(
+      "${escrowReleaseWindowClosedSql({ orderAlias: 'o' })} AS release_window_closed",
+    ),
+    "the detail query must project the release sweep's own window test on its own clock",
+  );
+  assert.ok(
+    getOrderSection.includes("escrow_state: string;") && getOrderSection.includes("release_window_closed: boolean;"),
+    "the row type must declare both projections so the response cannot invent them",
+  );
+  assert.equal(
+    (getOrderSection.match(/escrow_release_scheduled_at <= NOW\(\)/g) ?? []).length,
+    0,
+    "the detail read may not write the window predicate out again — lib/escrowRelease.ts is the definition",
+  );
+});
+
+test("GET /orders/:orderId surfaces both facts on moneyProjection, unchanged", () => {
+  assert.ok(
+    getOrderSection.includes("escrowState: row.escrow_state"),
+    "the stated rung reaches the client as the stated rung",
+  );
+  assert.ok(
+    getOrderSection.includes("releaseWindowClosed: row.release_window_closed === true"),
+    "a server boolean decides, and absence stays absence",
+  );
+  // The instant fields stay exactly as they were: the new fields add a judgement,
+  // they do not replace the deadlines older clients read.
+  assert.ok(
+    getOrderSection.includes("estimatedReleaseAt: row.escrow_release_scheduled_at")
+      && getOrderSection.includes("releasedAt: row.escrow_released_at"),
+    "estimatedReleaseAt and releasedAt remain on the contract",
+  );
+
+  // The vocabulary the read can emit is the vocabulary the lib generates, and
+  // nothing else: no surface may invent a sixth reason.
+  const lib = repoSrc("lib/escrowRelease.ts");
+  for (const rung of [
+    "THEN 'awaiting_delivery'",
+    "THEN 'delivery_exception'",
+    "THEN 'unknown'",
+    "THEN 'release_not_scheduled'",
+    "THEN 'protection_window'",
+    "ELSE 'release_due'",
+  ]) {
+    assert.ok(
+      lib.includes(rung),
+      `the shared judgement must define ${rung} for this read to state it`,
     );
   }
 });

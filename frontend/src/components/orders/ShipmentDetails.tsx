@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -56,7 +56,7 @@ export function ShipmentDetails({
             accessibilityLabel={`Copy tracking number ${order.trackingNumber}`}
           >
             <Text style={[styles.detailValueLink, themed.detailValueLink]}>{order.trackingNumber}</Text>
-            <Ionicons name="copy-outline" size={16} color={colors.brand} aria-hidden={true} />
+            <AppIcon name="copy-outline" size="sm" color="brand" decorative />
           </Pressable>
         </View>
       ) : null}
@@ -68,7 +68,7 @@ export function ShipmentDetails({
           accessibilityLabel="Track on carrier website"
         >
           <Text style={[styles.textLink, themed.detailValueLink]}>Track on carrier site</Text>
-          <Ionicons name="open-outline" size={14} color={colors.brand} aria-hidden={true} />
+          <AppIcon name="open-outline" size="xs" color="brand" decorative />
         </Pressable>
       ) : null}
       {shipmentLastUpdated ? (
@@ -87,7 +87,7 @@ export function ShipmentDetails({
           accessibilityRole="button"
           accessibilityLabel="Open shipping label"
         >
-          <Ionicons name="open-outline" size={16} color={colors.brand} aria-hidden={true} />
+          <AppIcon name="open-outline" size="sm" color="brand" decorative />
           <Text style={[styles.shippingLabelBtnText, themed.shippingLabelBtnText]}>Open shipping label</Text>
         </Pressable>
       ) : null}

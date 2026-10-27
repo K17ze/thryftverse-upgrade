@@ -6,6 +6,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface BaseProps {
@@ -30,7 +31,7 @@ function StateIconButton({ onPress, icon, label, hint }: { onPress: () => void; 
       accessibilityRole="button"
       hitSlop={HitSlop.around(22)}
     >
-      <Ionicons name={icon} size={22} color={colors.textPrimary} />
+      <AppIcon name={icon} size="standard" color="textPrimary" decorative />
     </AnimatedPressable>
   );
 }
@@ -62,7 +63,7 @@ export function ProfileErrorState({ onRetry, onBack }: BaseProps & { onRetry: ()
         accessibilityRole="button"
         accessibilityLabel={t('states.retryProfileA11y')}
       >
-        <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
+        <AppIcon name="cloud-offline-outline" size="xxl" color="textMuted" decorative />
         <Text style={styles.stateText}>{t('states.errorTitle')}</Text>
         <Text style={styles.stateSubtext}>{t('states.tapToRetry')}</Text>
       </Pressable>
@@ -91,7 +92,7 @@ export function ProfileUnavailableState({ onBack }: BaseProps & { onBack: () => 
         />
       </View>
       <View style={styles.stateContainer}>
-        <Ionicons name="person-outline" size={40} color={colors.textMuted} />
+        <AppIcon concept="person" size="xxl" color="textMuted" decorative />
         <Text style={styles.stateText}>{t('states.unavailableTitle')}</Text>
         <Text style={styles.stateSubtext}>{t('states.unavailableBody')}</Text>
       </View>
@@ -125,7 +126,7 @@ export function ProfileBlockedState({ onBack, onShare }: BaseProps & { onBack: (
         />
       </View>
       <View style={styles.stateContainer}>
-        <Ionicons name="eye-off-outline" size={40} color={colors.textMuted} />
+        <AppIcon name="eyeOff" size="xxl" color="textMuted" decorative />
         <Text style={styles.stateText}>{t('states.blockedTitle')}</Text>
         <Text style={styles.stateSubtext}>{t('states.blockedBody')}</Text>
       </View>

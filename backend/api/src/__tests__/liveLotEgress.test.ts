@@ -144,6 +144,13 @@ function fakeDb(state: FakeState) {
     const head = text.trim().toUpperCase();
     if (head === "BEGIN" || head === "COMMIT" || head === "ROLLBACK") return empty();
 
+    // The open-lot route asks the database for its own instant before it builds
+    // or validates a deadline (readDatabaseNow, lib/auctionClock.ts). The fake
+    // answers that the way Postgres does.
+    if (text.includes("SELECT NOW()::timestamptz AS now")) {
+      return rows([{ now: new Date() }]) as QueryResult<T>;
+    }
+
     if (text.includes("FROM live_shopping_sessions") && text.includes("WHERE id = $1")) {
       const session = state.sessions.get((params as string[])[0]);
       return (session ? rows([session]) : empty()) as QueryResult<T>;

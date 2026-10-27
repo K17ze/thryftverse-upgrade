@@ -216,7 +216,7 @@ export function ItemDetailSheets({
             accessibilityLabel="Close costs, delivery and protection"
             accessibilityRole="button"
           >
-            <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" />
+            <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" decorative />
           </AnimatedPressable>
         </View>
         <View style={styles.purchaseSheetBody}>
@@ -309,7 +309,7 @@ export function ItemDetailSheets({
             accessibilityLabel="Close questions and answers"
             accessibilityRole="button"
           >
-            <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" />
+            <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" decorative />
           </AnimatedPressable>
         </View>
         <ListingQA
@@ -345,7 +345,7 @@ export function ItemDetailSheets({
             accessibilityLabel={`Search image for ${displayTitle}`}
             accessibilityHint="Opens visual search seeded with this item's photo"
           >
-            <AppIcon name="images-outline" size={IconSize.md} color="textPrimary" />
+            <AppIcon name="images-outline" size={IconSize.md} color="textPrimary" decorative />
             <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Search image</Text>
           </AnimatedPressable>
         ) : null}
@@ -360,7 +360,7 @@ export function ItemDetailSheets({
           accessibilityRole="button"
           accessibilityLabel="Share listing"
         >
-          <AppIcon name="share-outline" size={IconSize.md} color="textPrimary" />
+          <AppIcon name="share-outline" size={IconSize.md} color="textPrimary" decorative />
           <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Share listing</Text>
         </AnimatedPressable>
         <AnimatedPressable
@@ -375,7 +375,7 @@ export function ItemDetailSheets({
           accessibilityState={{ selected: isFav }}
           accessibilityLabel={isFav ? 'Remove from Saved' : 'Add to Saved'}
         >
-          <AppIcon name="heart" focused={isFav} size={IconSize.md} color={isFav ? 'dangerText' : 'textPrimary'} />
+          <AppIcon name="heart" focused={isFav} size={IconSize.md} color={isFav ? 'dangerText' : 'textPrimary'} decorative />
           <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {isFav ? 'Remove from Saved' : 'Add to Saved'}
           </Text>
@@ -391,7 +391,7 @@ export function ItemDetailSheets({
           accessibilityRole="button"
           accessibilityLabel="Report this listing"
         >
-          <AppIcon name="flag-outline" size={IconSize.md} color="textSecondary" />
+          <AppIcon name="flag-outline" size={IconSize.md} color="textSecondary" decorative />
           <Text style={[styles.overflowRowText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Report listing</Text>
         </AnimatedPressable>
       </BottomSheet>
@@ -427,7 +427,7 @@ export function ItemDetailSheets({
               accessibilityLabel="Close condition definition"
               accessibilityRole="button"
             >
-              <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" />
+              <AppIcon name="close" size={IconGrammar.standard} color="textSecondary" decorative />
             </AnimatedPressable>
           </View>
           <View style={styles.conditionSheetBody}>
@@ -460,11 +460,13 @@ export function ItemDetailSheets({
                 accessibilityLabel="View all item photos"
                 accessibilityRole="button"
               >
-                <AppIcon name="images-outline" size={Control.iconCompact} color="brand" />
+                {/* Labelled control — both glyphs are decorative; the trailing
+                    affordance rides the named detail-row size (IconSize.compact). */}
+                <AppIcon name="images-outline" size={Control.iconCompact} color="brand" decorative />
                 <Text style={[styles.conditionEvidenceJumpText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   View all photos
                 </Text>
-                <AppIcon name="chevron-forward" size={IconSize.sm} color="brand" />
+                <AppIcon name="chevron-forward" size={IconSize.compact} color="brand" decorative />
               </AnimatedPressable>
             ) : null}
           </View>

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Control, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -74,7 +74,7 @@ export function IssueCategorySelector({
                   <Text style={[styles.issueRowLabel, themed.rowLabel]}>{category.label}</Text>
                   <Text style={[styles.issueRowDesc, themed.rowDesc]} numberOfLines={2}>{category.description}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} aria-hidden={true} />
+                <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
               </Pressable>
             ))}
             <Text style={[styles.issueContextHeader, themed.contextHeader]}>{t('orderDetail.issueSelector.otherHeader')}</Text>
@@ -93,7 +93,7 @@ export function IssueCategorySelector({
               <Text style={[styles.issueRowLabel, themed.rowLabel]}>{category.label}</Text>
               <Text style={[styles.issueRowDesc, themed.rowDesc]} numberOfLines={2}>{category.description}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} aria-hidden={true} />
+            <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
           </Pressable>
         ))}
         <Pressable

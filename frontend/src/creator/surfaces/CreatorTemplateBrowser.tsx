@@ -6,14 +6,13 @@ import {
   Pressable,
   ScrollView,
   FlatList,
-  useWindowDimensions,
   TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { Space, Radius, Typography, Control, Stroke } from '../../theme/designTokens';
+import { AppIcon } from '../../components/common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { IconGrammar } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
+import { useSheetContentWidth } from '../../theme/sheetChrome';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import {
   getTemplatesByCategory,
@@ -115,7 +114,10 @@ export function CreatorTemplateBrowser({
   hasExistingWork }: CreatorTemplateBrowserProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
-  const { width: screenWidth } = useWindowDimensions();
+  // The featured cards are sheet content: they must be measured against the
+  // sheet's capped frame, not the raw window, or a wide window lays out cards
+  // wider than the 640pt sheet they are inside.
+  const screenWidth = useSheetContentWidth();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -243,7 +245,7 @@ export function CreatorTemplateBrowser({
               mode="preview"
             />
             <View style={styles.featuredBadge}>
-              <Ionicons name="star" size={IconGrammar.badge} color={colors.textPrimary} />
+              <AppIcon concept="star" variant="filled" size="micro" color="textPrimary" decorative />
               <Text style={styles.featuredBadgeText}>Featured</Text>
             </View>
           </View>
@@ -299,14 +301,14 @@ export function CreatorTemplateBrowser({
           accessibilityLabel="Close templates"
           accessibilityHint="Closes the template browser"
         >
-          <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
+          <AppIcon concept="close" size="standard" color="textSecondary" decorative />
         </PressScale>
       </View>
 
       {/* Search bar */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={IconGrammar.metadata} color={colors.textMuted} />
+          <AppIcon concept="search" size="sm" color="textMuted" decorative />
           <TextInput
             ref={searchInputRef}
             value={searchQuery}
@@ -326,7 +328,7 @@ export function CreatorTemplateBrowser({
               accessibilityRole="button"
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name="close-circle" size={IconGrammar.metadata} color={colors.textMuted} />
+              <AppIcon name="close-circle" size="sm" color="textMuted" decorative />
             </Pressable>
           )}
         </View>
@@ -406,8 +408,10 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     fontSize: TypographyV2.sectionTitle.size,
     color: colors.textPrimary },
   closeBtn: {
-    width: Control.hit,
-    height: Control.hit,
+    // Grow the drawn close box to the preferred 48pt target; this header has
+    // no compact chrome band that needs to remain at 36pt.
+    width: Control.row,
+    height: Control.row,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: Radius.sm },

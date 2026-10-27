@@ -5,12 +5,12 @@ import {
   StyleSheet,
   useWindowDimensions,
   Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, AvatarSize, ProfileLayout, Scrim } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { UploadProgressRing, useLingeringActive } from '../flagship/FlagshipProfileMedia';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Motion } from '../../theme/motionTokens';
@@ -79,7 +79,7 @@ export function EditProfilePreview({
         ) : (
           <View style={[styles.coverImage, styles.coverFallback, { width: SCREEN_W }]}>
             <View style={styles.coverFallbackInner}>
-              <Ionicons name="image-outline" size={20} color={colors.textMuted} />
+              <AppIcon concept="image" size="md" color="textMuted" decorative />
               <Text style={styles.coverFallbackText}>Add a cover photo</Text>
             </View>
           </View>
@@ -114,9 +114,9 @@ export function EditProfilePreview({
               size={28}
             />
           ) : hasCoverError ? (
-            <Ionicons name="alert-circle" size={18} color={colors.dangerText} />
+            <AppIcon concept="error" variant="filled" size="compact" color="dangerText" decorative />
           ) : (
-            <Ionicons name="camera" size={18} color={coverUri ? colors.textInverse : colors.textSecondary} />
+            <AppIcon concept="camera" variant="filled" size="compact" color={coverUri ? 'textInverse' : 'textSecondary'} decorative />
           )}
         </Pressable>
       </View>
@@ -133,7 +133,7 @@ export function EditProfilePreview({
             />
           ) : (
             <View style={[styles.avatarImage, styles.avatarFallback]}>
-              <Ionicons name="person" size={26} color={colors.textMuted} />
+              <AppIcon concept="person" variant="filled" size="xl" color="textMuted" decorative />
             </View>
           )}
 
@@ -153,9 +153,9 @@ export function EditProfilePreview({
                 size={20}
               />
             ) : hasAvatarError ? (
-              <Ionicons name="alert-circle" size={13} color={colors.dangerText} />
+              <AppIcon concept="error" variant="filled" size={13} color="dangerText" decorative />
             ) : (
-              <Ionicons name="camera" size={13} color={colors.textInverse} />
+              <AppIcon concept="camera" variant="filled" size={13} color="textInverse" decorative />
             )}
           </Pressable>
         </View>

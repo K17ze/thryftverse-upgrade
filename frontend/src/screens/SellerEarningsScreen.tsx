@@ -7,6 +7,17 @@
  *
  * Financial truth is preserved verbatim from the previous inline wallet card:
  * `getSellerWalletBalances` remains the single source of seller money.
+ *
+ * What each held amount says about itself also comes from that read. The
+ * balances statement now projects `holdReason` and `releaseWindowClosed` beside
+ * the money it lists, judged against its own clock — the clock the escrow release
+ * sweep judges with — and `resolveSellerEarningsHoldLine` renders those two facts
+ * as one line. This surface no longer decides from an order status, no longer
+ * subtracts a server deadline from the phone's own clock, and no longer has a
+ * sentence for a state the order schema cannot produce. Money held by a failed
+ * delivery is shown as its own figure, because it is neither withdrawable nor
+ * part of the pending release schedule; the two totals are never added together
+ * here.
  */
 import React from 'react';
 import {
@@ -17,8 +28,8 @@ import {
   RefreshControl,
   Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -30,6 +41,10 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { CoOwnStateCanvas, CoOwnWalletBreakdownSkeleton } from '../components/coown';
 import { getSellerWalletBalances, type SellerWalletBalanceItem } from '../services/walletApi';
+import {
+  getSellerEarningsExceptionHeldLabel,
+  getSellerEarningsTruncationNotice,
+  resolveSellerEarningsHoldLine } from '../components/wallet/walletViewModels';
 import { parseApiError } from '../lib/apiClient';
 import { haptics } from '../utils/haptics';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
@@ -43,6 +58,12 @@ interface SellerBalances {
   availableGbp: number;
   pendingGbp: number;
   heldInReserveGbp: number;
+  /** Money held by a failed delivery. Stated as its own figure by the read;
+   *  this surface never folds it into pendingGbp. */
+  exceptionHeldGbp: number;
+  exceptionHeldCount: number;
+  /** True count behind the capped breakdown. */
+  pendingOrderCount: number;
   pendingBreakdown: SellerWalletBalanceItem[];
 }
 
@@ -76,6 +97,9 @@ export default function SellerEarningsScreen({ navigation }: Props) {
           availableGbp: sellerWallet.balances.availableGbp,
           pendingGbp: sellerWallet.balances.pendingGbp,
           heldInReserveGbp: sellerWallet.balances.heldInReserveGbp,
+          exceptionHeldGbp: sellerWallet.balances.exceptionHeldGbp,
+          exceptionHeldCount: sellerWallet.exceptionHeldCount,
+          pendingOrderCount: sellerWallet.pendingOrderCount,
           pendingBreakdown: sellerWallet.pendingBreakdown });
       })
       .catch((err) => {
@@ -122,7 +146,18 @@ export default function SellerEarningsScreen({ navigation }: Props) {
   const scrollBottomPadding = Math.max(insets.bottom, Space.md) + DockConstants.dualActionHeight;
   const hasEarnings =
     balances !== null &&
-    (balances.pendingGbp > 0 || balances.availableGbp > 0 || balances.heldInReserveGbp > 0);
+    (balances.pendingGbp > 0 || balances.availableGbp > 0 || balances.heldInReserveGbp > 0 ||
+      balances.exceptionHeldGbp > 0);
+
+  // The breakdown is a capped page (LIMIT 50) and the read states the true
+  // counts beside it, which is why a seller with 60 held amounts is not shown
+  // 50 of them as if that were the whole story. The total is the sum of the two
+  // figures the backend states — never a count of what this page happens to hold.
+  const shownRows = balances?.pendingBreakdown.length ?? 0;
+  const totalHeldRows = (balances?.pendingOrderCount ?? 0) + (balances?.exceptionHeldCount ?? 0);
+  const truncationNotice = shownRows > 0 && totalHeldRows > shownRows
+    ? getSellerEarningsTruncationNotice(shownRows, totalHeldRows)
+    : null;
 
   return (
     <FlagshipScreen
@@ -174,7 +209,7 @@ export default function SellerEarningsScreen({ navigation }: Props) {
                 <Text style={[styles.withdrawRowText, { color: colors.brand }]}>
                   Withdraw
                 </Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.brand} />
+                <AppIcon concept="chevron-right" size="sm" color="brand" decorative />
               </Pressable>
             )}
           </View>
@@ -199,6 +234,20 @@ export default function SellerEarningsScreen({ navigation }: Props) {
                 </Text>
               </View>
             )}
+            {/* Held by a delivery exception: neither available (no ledger credit
+                exists yet) nor part of the pending release schedule (the order is
+                not at paid/shipped/delivered). It was invisible here before — the
+                read that lists held amounts dropped exactly those orders. */}
+            {(balances?.exceptionHeldGbp ?? 0) > 0 && (
+              <View style={[styles.balanceRow, { borderBottomColor: colors.warningBorder }]}>
+                <Text style={[styles.balanceLabel, { color: colors.warningText }]}>
+                  {getSellerEarningsExceptionHeldLabel()}
+                </Text>
+                <Text style={[styles.balanceValue, { color: colors.textPrimary }]}>
+                  {formatFromFiat(balances!.exceptionHeldGbp, 'GBP', { displayMode: 'fiat' })}
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* ── Per-order release schedule ── */}
@@ -216,19 +265,20 @@ export default function SellerEarningsScreen({ navigation }: Props) {
             ) : (
               <View style={styles.scheduleList}>
                 {balances!.pendingBreakdown.map((item) => {
-                  const releaseIn = item.releaseScheduledAt
-                    ? Math.max(
-                        0,
-                        Math.ceil(
-                          (new Date(item.releaseScheduledAt).getTime() - Date.now()) /
-                            (1000 * 60 * 60 * 24)
-                        )
-                      )
-                    : null;
-                  const isException = item.orderStatus === 'cancelled' || item.orderStatus === 'refunded' || item.orderStatus === 'returned' || item.orderStatus === 'delivery_failed';
-                  const isDisputed = item.orderStatus === 'disputed' || item.orderStatus === 'under_review';
+                  /* One line per held amount, and it says what the read stated:
+                     holdReason and releaseWindowClosed, both produced inside the
+                     same statement that listed the money and judged against that
+                     statement's clock — the clock the escrow release sweep judges
+                     with too. Nothing here compares a date to the phone's clock,
+                     and nothing here infers a reason from an order status. */
+                  const hold = resolveSellerEarningsHoldLine(item);
+                  const tone = hold.tone === 'alarm'
+                    ? { border: colors.dangerBorder, meta: colors.dangerText, amount: colors.dangerText }
+                    : hold.tone === 'warning'
+                      ? { border: colors.warningBorder, meta: colors.warningText, amount: colors.textPrimary }
+                      : { border: colors.border, meta: colors.textMuted, amount: colors.textPrimary };
                   return (
-                    <View key={item.orderId} style={[styles.scheduleItem, { borderTopColor: isException ? colors.dangerBorder : isDisputed ? colors.warningBorder : colors.border }]}>
+                    <View key={item.orderId} style={[styles.scheduleItem, { borderTopColor: tone.border }]}>
                       <View style={styles.scheduleItemInfo}>
                         <Text
                           style={[styles.scheduleItemTitle, { color: colors.textPrimary }]}
@@ -236,24 +286,21 @@ export default function SellerEarningsScreen({ navigation }: Props) {
                         >
                           {item.listingTitle ?? 'Order'}
                         </Text>
-                        <Text style={[styles.scheduleItemMeta, { color: isException ? colors.dangerText : isDisputed ? colors.warningText : colors.textMuted }]}>
-                          {isException
-                            ? 'Exception — funds on hold pending resolution'
-                            : isDisputed
-                              ? 'Under review — release paused during dispute'
-                              : item.orderStatus === 'delivered'
-                                ? releaseIn !== null && releaseIn > 0
-                                  ? `Releases in ${releaseIn}d`
-                                  : 'Releasing soon'
-                                : `Awaiting ${item.orderStatus === 'shipped' || item.orderStatus === 'in transit' || item.orderStatus === 'out for delivery' ? 'delivery' : 'shipment'}`}
+                        <Text style={[styles.scheduleItemMeta, { color: tone.meta }]}>
+                          {hold.text}
                         </Text>
                       </View>
-                      <Text style={[styles.scheduleItemAmount, { color: isException ? colors.dangerText : colors.textPrimary }]}>
+                      <Text style={[styles.scheduleItemAmount, { color: tone.amount }]}>
                         {formatFromFiat(item.amountGbp, 'GBP', { displayMode: 'fiat' })}
                       </Text>
                     </View>
                   );
                 })}
+                {truncationNotice ? (
+                  <Text style={[styles.scheduleTruncationNotice, { color: colors.textMuted }]}>
+                    {truncationNotice}
+                  </Text>
+                ) : null}
               </View>
             )}
           </View>
@@ -356,5 +403,13 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.priceList.lineHeight,
     fontFamily: TypographyV2.priceList.fontFamily,
     letterSpacing: TypographyV2.priceList.letterSpacing,
-    fontVariant: ['tabular-nums'] } });
+    fontVariant: ['tabular-nums'] },
+  // Sits below the list it describes. It is a count of what is not on screen, so
+  // it is typeset as metadata, not as another row the reader might add up.
+  scheduleTruncationNotice: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    paddingTop: Space.sm } });
 

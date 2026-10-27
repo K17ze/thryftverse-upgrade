@@ -13,7 +13,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, Elevation } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -100,7 +100,7 @@ export function SustainabilityBadge({
         accessibilityLabel={`Estimated sustainability grade ${score.grade}`}
         accessibilityRole="text"
       >
-        <Ionicons name="leaf" size={11} color={meta.onFill} />
+        <AppIcon name="leaf" variant="filled" size="micro" color={meta.onFill} decorative />
         <Text style={[styles.compactLabel, { color: meta.onFill }]}>
           {score.grade}
         </Text>
@@ -117,7 +117,7 @@ export function SustainabilityBadge({
     >
       <View style={styles.detailedHeader}>
         <View style={[styles.gradeChipLarge, { backgroundColor: meta.fill }]}>
-          <Ionicons name="leaf" size={14} color={meta.onFill} />
+          <AppIcon name="leaf" variant="filled" size="xs" color={meta.onFill} decorative />
           <Text style={[styles.gradeChipLabel, { color: meta.onFill }]}>
             {score.grade}
           </Text>
@@ -145,10 +145,11 @@ export function SustainabilityBadge({
               style={[styles.factorRow, { borderBottomColor: colors.borderSubtle }]}
             >
               <View style={styles.factorLabelWrap}>
-                <Ionicons
+                <AppIcon
                   name={factor.positive ? 'checkmark-circle' : 'ellipse-outline'}
                   size={15}
-                  color={factor.positive ? colors.successText : colors.textMuted}
+                  color={factor.positive ? 'successText' : 'textMuted'}
+                  decorative
                 />
                 <Text style={[styles.factorLabel, { color: colors.textPrimary }]}>
                   {factor.label}
@@ -168,7 +169,7 @@ export function SustainabilityBadge({
       {/* CO2 + water savings — two stat cells (water only if > 0). */}
       <View style={[styles.statRow, { borderTopColor: colors.borderSubtle }]}>
         <View style={styles.statCell}>
-          <Ionicons name="cloud-outline" size={16} color={colors.successText} />
+          <AppIcon name="cloud-outline" size="sm" color="successText" decorative />
           <Text style={[styles.statValue, { color: colors.textPrimary }]}>
             ~{score.co2SavedKg} kg
           </Text>
@@ -180,7 +181,7 @@ export function SustainabilityBadge({
           <>
             <View style={[styles.statDivider, { backgroundColor: colors.borderSubtle }]} />
             <View style={styles.statCell}>
-              <Ionicons name="water-outline" size={16} color={colors.successText} />
+              <AppIcon name="water-outline" size="sm" color="successText" decorative />
               <Text style={[styles.statValue, { color: colors.textPrimary }]}>
                 ~{score.waterSavedL.toLocaleString('en-GB')} L
               </Text>

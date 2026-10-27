@@ -1866,6 +1866,74 @@ describe('buildStickerLayerSvg — remaining sticker chrome', () => {
   });
 });
 
+describe('buildStickerLayerSvg — a sticker with nothing written on it', () => {
+  /* The rule the document renderers share: chrome stays, the missing text is
+   * nothing - no placeholder words, no formatter failure text, no 'undefined'.
+   * The burn-in export declines the same payload by layer kind. */
+
+  it('an empty hashtag draws the mark alone, not the word tag', () => {
+    const svg = stickerSvg('hashtag', { tag: '' });
+    expect(svg).toMatch(/<text[^>]*>#<\/text>/);
+    expect(svg).not.toContain('>tag<');
+    expect(svg).not.toContain('undefined');
+  });
+
+  it('an empty location draws the pin alone, not the word Location', () => {
+    const svg = stickerSvg('location', { placeName: '' });
+    expect(svg).toContain('<path');           // pin glyph
+    expect(svg).not.toContain('>Location<');
+    expect(svg).not.toContain('undefined');
+  });
+
+  it('an empty link call to action draws the chain alone', () => {
+    const svg = stickerSvg('link', { url: 'https://example.com', ctaText: '' });
+    expect(svg).toContain('stroke-linecap="round"');   // the chain glyph's strokes
+    expect(svg).not.toContain('>Link<');
+    expect(svg).not.toContain('undefined');
+  });
+
+  it('an unparseable time draws the clock alone, never the words Invalid Date', () => {
+    const svg = stickerSvg('time', { displayTime: 'not-a-time', format: 'time' });
+    expect(svg).toContain('<circle');         // clock glyph
+    expect(svg).not.toContain('Invalid');
+  });
+
+  it('a stored label is drawn verbatim, whatever the host locale', () => {
+    const svg = stickerSvg('time', { displayTime: '2026-10-24T09:41:00.000Z', format: 'time', label: '9:41 AM' });
+    expect(svg).toContain('>9:41 AM<');
+  });
+
+  it('a vote sticker with no question draws no invented title', () => {
+    const svg = stickerSvg('vote', {
+      question: '',
+      options: [{ id: 'a', label: 'Tea' }, { id: 'b', label: 'Coffee' }],
+    });
+    expect(svg).toContain('Tea');
+    expect(svg).not.toMatch(/>(Vote|Poll)</);
+    expect(svg).not.toContain('undefined');
+  });
+
+  it('a quiz, a question card, a countdown, a music tile, a product card and a mention draw no invented words', () => {
+    expect(stickerSvg('quiz', { question: '', options: [{ id: 'a', label: 'Paris' }, { id: 'b', label: 'Rome' }] }))
+      .not.toContain('>Quiz<');
+    expect(stickerSvg('question', { prompt: '', placeholder: 'Type something...' })).not.toContain('Ask me');
+    expect(stickerSvg('countdown', { label: '', endDateTime: new Date(Date.now() + 60000).toISOString() }))
+      .not.toContain('>Countdown<');
+    expect(stickerSvg('music', { trackName: '', artistName: 'The Sets' })).not.toContain('>Track<');
+    const product = stickerSvg('product', { listingId: 'l_1', snapshotTitle: '', snapshotPriceGbp: 85 });
+    expect(product).toContain('£85');
+    expect(product).not.toContain('>Listing<');
+    expect(stickerSvg('mention', { username: '' })).toMatch(/<text[^>]*>@<\/text>/);
+  });
+
+  it('a weather sticker with no temperature draws the condition alone, never "° " or "NaN°"', () => {
+    const svg = stickerSvg('weather', { condition: 'Rainy', locationName: '' });
+    expect(svg).toContain('>Rainy<');
+    expect(svg).not.toContain('NaN');
+    expect(svg).not.toMatch(/°[^0-9]*Rainy/);
+  });
+});
+
 // ---------------------------------------------------------------------------
 //
 // The listing sticker. `ProductLayerContent.tsx` paints one of three shapes

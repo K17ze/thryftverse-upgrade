@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Pressable, StyleSheet, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { NavigationContainerRefContext } from '@react-navigation/native';
 import type { NavigationState } from '@react-navigation/routers';
@@ -12,6 +11,7 @@ import { isOnboardingComplete } from '../screens/OnboardingScreen';
 import { isAgeVerified } from '../screens/AgeVerificationScreen';
 import { InAppNotificationCenter } from '../components/notifications/InAppNotificationCenter';
 import { CommandPalette } from '../components/CommandPalette';
+import { AppIcon } from '../components/common/AppIcon';
 import {
   registerRecentScreen,
   useCommandPaletteStore,
@@ -302,6 +302,11 @@ export default function AppNavigator() {
       <Stack.Screen name="DistributionHistory" getComponent={() => require('../screens/DistributionHistoryScreen').default} />
       <Stack.Screen name="CoOwnOnboarding" getComponent={() => require('../screens/SyndicateOnboardingScreen').default} options={modalScreenOptions} />
 
+      {/* ── Co-Own / Syndicate ── (group-buy pools) */}
+      <Stack.Screen name="SyndicatePools" getComponent={() => require('../screens/SyndicatePoolsScreen').default} />
+      <Stack.Screen name="SyndicatePoolDetail" getComponent={() => require('../screens/SyndicatePoolDetailScreen').default} />
+      <Stack.Screen name="CreateSyndicatePool" getComponent={() => require('../screens/CreateSyndicatePoolScreen').default} options={modalScreenOptions} />
+
       {/* ── Chat & Messaging ── */}
       <Stack.Screen name="Chat" getComponent={withScreenErrorBoundary(() => require('../screens/ChatScreen').default, 'Chat')} />
       <Stack.Screen name="Inbox" getComponent={withScreenErrorBoundary(() => require('../screens/InboxScreen').default, 'Inbox')} />
@@ -541,7 +546,7 @@ function CommandPaletteTrigger() {
       accessibilityLabel="Open command palette"
       accessibilityHint="Opens the global command palette"
     >
-      <Ionicons name="terminal-outline" size={22} color={colors.surface} />
+      <AppIcon name="terminal-outline" size="standard" color="surface" decorative />
     </Pressable>
   );
 }

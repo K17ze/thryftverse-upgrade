@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { PublicProfileUser, PublicProfileStorefrontSummary } from '../../services/profileApi';
 import type { SellerTrustSummary } from '../../platform/product';
@@ -74,7 +74,7 @@ export function UserProfileListStates({
         accessibilityRole="button"
         accessibilityLabel={t('states.retryContentA11y')}
       >
-        <Ionicons name="cloud-offline-outline" size={32} color={MUTED} />
+        <AppIcon name="cloud-offline" size="hero" color="textMuted" decorative />
         <Text style={[styles.listStateTitle, { color: TEXT }]}>
           {activeTab === 'Listings'
             ? t('states.loadErrorListings')
@@ -100,7 +100,7 @@ export function UserProfileListStates({
     };
     if (activeTab === 'Listings' && searchQuery) {
       return <View style={styles.listState} accessibilityLiveRegion="polite">
-        <Ionicons name="search-outline" size={32} color={MUTED} />
+        <AppIcon concept="search" size="hero" color="textMuted" decorative />
         <Text style={[styles.listStateTitle, { color: TEXT }]}>{t('shop.noMatches')}</Text>
         <Text style={[styles.listStateSub, { color: MUTED }]}>{t('shop.noMatchesFor', { query: searchQuery })}</Text>
         <AnimatedPressable onPress={onClearSearch} accessibilityRole="button" accessibilityLabel={t('shop.clear')} accessibilityHint={t('shop.clearHint')} style={styles.clearSearch}>
@@ -111,7 +111,7 @@ export function UserProfileListStates({
     if (activeTab === 'Listings') {
       return (
         <View style={styles.listState}>
-          <Ionicons name="shirt-outline" size={32} color={MUTED} />
+          <AppIcon name="shirt" size="hero" color="textMuted" decorative />
           <Text style={[styles.listStateTitle, { color: TEXT }]}>
             {shopSegment === 'forsale'
               ? t('states.emptyForSaleTitle', emptyParams)
@@ -124,7 +124,7 @@ export function UserProfileListStates({
     if (activeTab === 'Looks') {
       return (
         <View style={styles.listState}>
-          <Ionicons name="images-outline" size={32} color={MUTED} />
+          <AppIcon concept="gallery" size="hero" color="textMuted" decorative />
           <Text style={[styles.listStateTitle, { color: TEXT }]}>{t('states.emptyLooksTitle', emptyParams)}</Text>
           {emptyBody('states.emptyLooksBody')}
         </View>
@@ -132,7 +132,7 @@ export function UserProfileListStates({
     }
     return (
       <View style={styles.listState}>
-        <Ionicons name="chatbubble-ellipses-outline" size={32} color={MUTED} />
+        <AppIcon name="chatbubble-ellipses" size="hero" color="textMuted" decorative />
         <Text style={[styles.listStateTitle, { color: TEXT }]}>{t('states.emptyReviewsTitle', emptyParams)}</Text>
         {emptyBody('states.emptyReviewsBody')}
       </View>
@@ -142,8 +142,8 @@ export function UserProfileListStates({
 }
 
 const styles = StyleSheet.create({
-  loadingGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
-  clearSearch: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  loadingGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.xxs },
+  clearSearch: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Space.md },
   listState: { alignItems: 'center', justifyContent: 'center', paddingVertical: Space.xl, paddingHorizontal: Space.md, gap: Space.sm },
   listStateTitle: { fontSize: TypographyV2.bodyStrong.size, fontFamily: FontFamily.semibold },
   listStateSub: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.regular, textAlign: 'center' },

@@ -4,18 +4,21 @@
  * chevrons in reorder mode. Extracted verbatim from
  * CreatorLayersSheet.tsx.
  */
-import React, { useEffect, useMemo } from 'react';
-import { View, Text } from 'react-native';
+import React, { useCallback, useEffect, useMemo } from 'react';
+import { View, Text, type ScrollView } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
+  useFrameCallback,
+  scrollTo,
+  type AnimatedRef,
   useAnimatedStyle,
   withTiming,
   runOnJS,
   type SharedValue } from 'react-native-reanimated';
-import { IconGrammar, HitSlop } from '../../../theme/designTokens';
+import { HitSlop } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { SwipeableRow } from '../../../components/SwipeableRow';
@@ -36,6 +39,10 @@ interface LayerRowProps {
   dragEnabled: boolean;
   rowLayouts: SharedValue<Record<string, LayerRowLayout>>;
   stackDrag: SharedValue<LayerStackDrag | null>;
+  scrollRef: AnimatedRef<ScrollView>;
+  scrollOffset: SharedValue<number>;
+  viewportHeight: SharedValue<number>;
+  contentHeight: SharedValue<number>;
   isSelected: boolean;
   isDragging: boolean;
   reorderMode: boolean;
@@ -62,6 +69,10 @@ export function LayerRow({
   dragEnabled,
   rowLayouts,
   stackDrag,
+  scrollRef,
+  scrollOffset,
+  viewportHeight,
+  contentHeight,
   isSelected,
   isDragging,
   reorderMode,
@@ -82,6 +93,43 @@ export function LayerRow({
   const dragRows = useSharedValue<LayerRowLayout[]>([]);
   const dragCenter = useSharedValue(0);
   const dragging = useSharedValue(false);
+  const startScroll = useSharedValue(0);
+  const translation = useSharedValue(0);
+  const updateDrag = useCallback((movement: number) => {
+    'worklet';
+    const rows = dragRows.value;
+    const first = rows[0], last = rows[rows.length - 1];
+    if (!first || !last) return;
+    dragY.value = Math.max(first.y + first.height / 2 - dragCenter.value,
+      Math.min(last.y + last.height / 2 - dragCenter.value, movement));
+    const center = dragCenter.value + dragY.value;
+    let target = index, closest = Number.POSITIVE_INFINITY;
+    for (const row of rows) {
+      const distance = Math.abs(row.y + row.height / 2 - center);
+      if (distance < closest) { closest = distance; target = row.index; }
+    }
+    const currentDrag = stackDrag.value;
+    if (currentDrag && currentDrag.toIndex !== target) stackDrag.value = { ...currentDrag, toIndex: target };
+  }, [dragRows, dragY, dragCenter, index, stackDrag]);
+  const edgeScrollFrame = useFrameCallback(frame => {
+    if (!dragging.value || stackDrag.value?.id !== layer.id || viewportHeight.value <= 0) return;
+    // Pointer position stays in viewport coordinates as the content scrolls.
+    const pointer = dragCenter.value - startScroll.value + translation.value;
+    const edge = Math.min(56, viewportHeight.value / 4);
+    const velocity = pointer < edge ? -Math.min(1, (edge - pointer) / edge)
+      : pointer > viewportHeight.value - edge ? Math.min(1, (pointer - viewportHeight.value + edge) / edge) : 0;
+    if (velocity === 0) return;
+    const next = Math.max(0, Math.min(Math.max(0, contentHeight.value - viewportHeight.value),
+      scrollOffset.value + velocity * 360 * Math.min(frame.timeSincePreviousFrame ?? 16, 32) / 1000));
+    if (next === scrollOffset.value) return;
+    scrollOffset.value = next;
+    scrollTo(scrollRef, 0, next, false);
+    updateDrag(translation.value + next - startScroll.value);
+  }, false);
+  useEffect(() => {
+    edgeScrollFrame.setActive(isDragging && dragEnabled);
+    return () => edgeScrollFrame.setActive(false);
+  }, [edgeScrollFrame, isDragging, dragEnabled]);
   const layerId = layer.id;
   const layoutKey = `${pageId}:${layerId}`;
   const canMove = dragEnabled && !layer.locked && total > 1;
@@ -99,25 +147,16 @@ export function LayerRow({
       if (!current || rows.length !== total) return;
       dragRows.value = rows;
       dragCenter.value = current.y + current.height / 2;
+      startScroll.value = scrollOffset.value;
+      translation.value = 0;
       dragging.value = true;
       stackDrag.value = { id: layerId, fromIndex: index, toIndex: index, height: current.height };
       runOnJS(onDragStart)(layerId);
     })
     .onUpdate(event => {
       if (!dragging.value) return;
-      const rows = dragRows.value;
-      const first = rows[0], last = rows[rows.length - 1];
-      if (!first || !last) return;
-      dragY.value = Math.max(first.y + first.height / 2 - dragCenter.value,
-        Math.min(last.y + last.height / 2 - dragCenter.value, event.translationY));
-      const center = dragCenter.value + dragY.value;
-      let target = index, closest = Number.POSITIVE_INFINITY;
-      for (const row of rows) {
-        const distance = Math.abs(row.y + row.height / 2 - center);
-        if (distance < closest) { closest = distance; target = row.index; }
-      }
-      const currentDrag = stackDrag.value;
-      if (currentDrag && currentDrag.toIndex !== target) stackDrag.value = { ...currentDrag, toIndex: target };
+      translation.value = event.translationY;
+      updateDrag(event.translationY + scrollOffset.value - startScroll.value);
     })
     .onEnd((_event, success) => {
       if (!success || !dragging.value) return;
@@ -129,7 +168,7 @@ export function LayerRow({
       if (stackDrag.value?.id === layerId) stackDrag.value = null;
       if (dragging.value) runOnJS(onDragFinish)();
       dragging.value = false;
-    }), [canMove, layerId, layoutKey, pageId, index, total, rowLayouts, stackDrag, dragRows, dragCenter, dragging, dragY, onDragStart, onDragFinish, onDrop]);
+    }), [canMove, layerId, layoutKey, pageId, index, total, rowLayouts, stackDrag, dragRows, dragCenter, dragging, dragY, startScroll, scrollOffset, translation, updateDrag, onDragStart, onDragFinish, onDrop]);
   const rowAnimatedStyle = useAnimatedStyle(() => {
     const active = stackDrag.value;
     let offset = 0;
@@ -178,16 +217,16 @@ export function LayerRow({
           {thumbSource ? (
             <ExpoImage source={thumbSource} style={styles.thumbnailImage} contentFit="cover" cachePolicy="memory-disk" recyclingKey={thumbSource.uri} enforceEarlyResizing />
           ) : (
-            <Ionicons name={LAYER_ICONS[layer.type]} size={IconGrammar.standard} color={layer.hidden ? colors.textMuted : getLayerAccentColor(layer.type)} />
+            <AppIcon name={LAYER_ICONS[layer.type]} size="standard" color={layer.hidden ? 'textMuted' : getLayerAccentColor(layer.type)} decorative />
           )}
           {layer.type === 'media' && layer.payload.mediaType === 'video' && (
             <View style={[styles.videoBadge, { backgroundColor: colors.overlay }]}>
-              <Ionicons name="play" size={IconGrammar.badge} color={colors.textInverse} />
+              <AppIcon concept="play" variant="filled" size="micro" color="textInverse" decorative />
             </View>
           )}
           {layer.locked && (
             <View style={[styles.lockBadge, { backgroundColor: colors.surfaceElevated }]}>
-              <Ionicons name="lock-closed" size={IconGrammar.badge} color={colors.warningText} />
+              <AppIcon concept="lock" variant="filled" size="micro" color="warningText" decorative />
             </View>
           )}
         </Reanimated.View>
@@ -212,7 +251,7 @@ export function LayerRow({
               accessibilityRole="button"
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name="chevron-up" size={IconGrammar.standard} color={layer.locked || index === 0 ? colors.textMuted : colors.brand} />
+              <AppIcon concept="chevron-up" size="standard" color={layer.locked || index === 0 ? 'textMuted' : 'brand'} decorative />
             </PressScale>
             <PressScale
               onPress={() => onReorder(layer.id, 'backward')}
@@ -224,7 +263,7 @@ export function LayerRow({
               accessibilityRole="button"
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name="chevron-down" size={IconGrammar.standard} color={layer.locked || index === total - 1 ? colors.textMuted : colors.brand} />
+              <AppIcon concept="chevron-down" size="standard" color={layer.locked || index === total - 1 ? 'textMuted' : 'brand'} decorative />
             </PressScale>
           </>
         ) : (
@@ -237,7 +276,7 @@ export function LayerRow({
               accessibilityRole="button"
               hitSlop={HitSlop.around(24)}
             >
-              <Ionicons name={layer.hidden ? 'eye-off-outline' : 'eye-outline'} size={24} color={colors.textSecondary} />
+              <AppIcon name={layer.hidden ? 'eye-off-outline' : 'eye-outline'} size="lg" color="textSecondary" decorative />
             </PressScale>
             <PressScale
               onPress={() => onOverflow(layer)}
@@ -247,7 +286,7 @@ export function LayerRow({
               accessibilityRole="button"
               hitSlop={HitSlop.around(20)}
             >
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
+              <AppIcon name="ellipsis-horizontal" size="md" color="textMuted" decorative />
             </PressScale>
           </>
         )}
@@ -258,7 +297,7 @@ export function LayerRow({
               accessibilityState={{ disabled: !canMove }}
               accessibilityLabel={`Reorder ${getLayerDisplayName(layer)}`}
               accessibilityHint="Hold and drag, or activate to show move controls">
-              <Ionicons name="reorder-three-outline" size={IconGrammar.standard} color={colors.textMuted} />
+              <AppIcon name="reorder-three-outline" size="standard" color="textMuted" decorative />
             </PressScale>
           </Reanimated.View>
         </GestureDetector>

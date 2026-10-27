@@ -1,12 +1,12 @@
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { SlideInDown } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { AppIcon } from '../../components/common/AppIcon';
 import { useUpdateCheck } from './useUpdateCheck';
 import { Sentry } from '../monitoring/sentry';
 
@@ -54,7 +54,7 @@ export function UpdateManager(): React.ReactElement | null {
       accessibilityLabel="A new version is available"
     >
       <View style={styles.content}>
-        <Ionicons name="arrow-down-circle-outline" size={20} color={colors.brand} style={styles.icon} />
+        <AppIcon name="arrow-down-circle-outline" size="md" color="brand" style={styles.icon} decorative />
         <Text style={styles.message} numberOfLines={1}>
           A new version is available
         </Text>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Image, type StyleProp, type ViewStyle } from 'react-native';
 import type { AnimatedStyle } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { GreenScreenSettings } from '../../camera/GreenScreenSheet';
@@ -52,13 +52,13 @@ export function CameraStatusRegion({
           </Text>
           {isMutedRecording && (
             <View style={styles.mutedIndicator}>
-              <Ionicons name="mic-off" size={10} color={colors.scrimTextPrimary} />
+              <AppIcon name="mic-off" size="micro" color="scrimTextPrimary" accessibilityLabel="Microphone muted" />
             </View>
           )}
         </View>
       ) : handsFreeMode && handsFreeCountdown === null ? (
         <View style={[styles.statusPill, { backgroundColor: colors.mediaOverlayScrim }]}>
-          <Ionicons name="hand-right-outline" size={12} color={colors.scrimTextSecondary} />
+          <AppIcon name="hand-right-outline" size="micro" color="scrimTextSecondary" decorative />
           <Text style={[styles.statusPillText, { color: colors.scrimTextPrimary }]}>Hands-free</Text>
         </View>
       ) : greenScreenSettings && !showGreenScreenSheet ? (

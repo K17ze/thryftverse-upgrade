@@ -59,6 +59,13 @@ test('accepted listing offers atomically create a protected checkout order and r
     async query(sql: string) {
       const normalized = sql.replace(/\s+/g, ' ').trim();
       statements.push(normalized);
+      // The hold deadline is authored from the database clock
+      // (`readDatabaseNow`), and the service refuses to invent one when the
+      // clock cannot be read. A fake that does not answer this query never
+      // reaches the transition the test is about.
+      if (normalized.startsWith('SELECT NOW()::timestamptz AS now')) {
+        return { rowCount: 1, rows: [{ now: new Date().toISOString() }] };
+      }
       if (normalized.includes('SELECT seller_id, buyer_id, listing_id')) {
         return {
           rowCount: 1,
@@ -114,6 +121,12 @@ test('accepted listing offers atomically create a protected checkout order and r
   assert.equal(result.checkout.subtotalGbp, 80);
   assert.equal(result.checkout.platformChargeGbp, 4.7);
   assert.equal(result.checkout.totalGbp, 84.7);
+  // The hold deadline the app is handed must be a timestamp it can parse, and it
+  // must sit ahead of the instant the accept happened — a deadline a client
+  // cannot read is a hold the buyer cannot act on.
+  assert.match(result.checkout.expiresAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  assert.ok(Date.parse(result.checkout.expiresAt) > Date.now() - 60_000);
+  assert.equal(result.checkout.reservationStatus, 'active');
   assert.ok(statements.some((sql) => sql.startsWith('INSERT INTO orders')));
   assert.ok(statements.some((sql) => sql.startsWith('INSERT INTO listing_checkout_reservations')));
   assert.ok(statements.some((sql) => sql.startsWith('INSERT INTO domain_outbox')));
@@ -134,6 +147,11 @@ function buildOfferAcceptClient(offerRow: Record<string, unknown>) {
     async query(sql: string) {
       const normalized = sql.replace(/\s+/g, ' ').trim();
       statements.push(normalized);
+      // Same reason as above: the accept transition takes its hold deadline from
+      // the database clock rather than from the app server's.
+      if (normalized.startsWith('SELECT NOW()::timestamptz AS now')) {
+        return { rowCount: 1, rows: [{ now: new Date().toISOString() }] };
+      }
       if (normalized.includes('FROM listing_offers') && normalized.includes('FOR UPDATE')) {
         return { rowCount: 1, rows: [offerRow] };
       }
@@ -343,8 +361,11 @@ test('counter-offer derives the next round and participant roles from the locked
           }],
         };
       }
-      if (normalized.startsWith('SELECT status, price_gbp::text FROM listings')) {
-        return { rowCount: 1, rows: [{ status: 'active', price_gbp: '100.00' }] };
+      // Same reason as the create path's lock read: the counter route carries
+      // the offer-floor column since the floor feature landed, and a fake keyed
+      // on the older list answers nothing.
+      if (normalized.startsWith('SELECT status, price_gbp::text')) {
+        return { rowCount: 1, rows: [{ status: 'active', price_gbp: '100.00', min_offer_pct: 0 }] };
       }
       if (normalized.startsWith('INSERT INTO listing_offers')) {
         return {
@@ -425,10 +446,21 @@ test('creating a listing offer emits a durable offer.created domain event', asyn
         domainEventParams.push(params ?? []);
         return { rowCount: 1, rows: [{ id: 'evt_offer_created' }] };
       }
-      if (normalized.startsWith('SELECT id, seller_id, price_gbp::text, status FROM listings')) {
+      // Match the statement the route actually issues. The seller offer-floor /
+      // opt-out feature carries min_offer_pct and accepts_offers in this lock
+      // read; a fake keyed on the older column list answers nothing, and the
+      // route is left with no listing row to act on and answers 404.
+      if (normalized.startsWith('SELECT id, seller_id, price_gbp::text, status')) {
         return {
           rowCount: 1,
-          rows: [{ id: 'listing_1', seller_id: 'seller_1', price_gbp: '100.00', status: 'active' }],
+          rows: [{
+            id: 'listing_1',
+            seller_id: 'seller_1',
+            price_gbp: '100.00',
+            status: 'active',
+            min_offer_pct: 0,
+            accepts_offers: true,
+          }],
         };
       }
       // The create path verifies a client-supplied conversationId is a real

@@ -27,7 +27,8 @@ import {
   Text,
   StyleSheet,
   ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import {
   Space,
   Radius,
@@ -208,14 +209,14 @@ export function CaptureToolsSheet({
             accessibilityLabel={t('camera.toolsClose')}
             accessibilityHint={t('camera.toolsCloseHint')}
           >
-            <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
+            <AppIcon concept="close" size="standard" color="textSecondary" decorative />
           </PressScale>
         </View>
 
         {/* ── Timer ───────────────────────────────────────────────── */}
         <View style={styles.section}>
           <View style={styles.rowLabelWrap}>
-            <Ionicons name="timer-outline" size={ROW_ICON_SIZE} color={colors.textSecondary} />
+            <AppIcon name="timer-outline" size="standard" color="textSecondary" decorative />
             <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t('camera.toolsTimer')}</Text>
           </View>
           <View style={styles.chipRow}>
@@ -285,7 +286,7 @@ export function CaptureToolsSheet({
           <View style={styles.effectSection}>
             <View style={styles.effectHeader}>
               <View style={styles.rowLabelWrap}>
-                <Ionicons name="color-filter-outline" size={ROW_ICON_SIZE} color={colors.textSecondary} />
+                <CreatorGlyph name="filter" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
                 <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t('camera.toolsEffects')}</Text>
               </View>
               <Text style={[styles.effectValue, { color: activeEffect === 'none' ? colors.textMuted : colors.brand }]}>
@@ -317,7 +318,7 @@ export function CaptureToolsSheet({
         {showSpeed && (
           <View style={styles.section}>
             <View style={styles.rowLabelWrap}>
-              <Ionicons name="speedometer-outline" size={ROW_ICON_SIZE} color={colors.textSecondary} />
+              <CreatorGlyph name="speed-curve" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
               <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t('camera.toolsSpeed')}</Text>
             </View>
             <View style={styles.segmentWrap}>
@@ -400,10 +401,11 @@ function ToggleRow({
       disabled={disabled}
     >
       <View style={styles.rowLabelWrap}>
-        <Ionicons
-          name={icon as React.ComponentProps<typeof Ionicons>['name']}
-          size={ROW_ICON_SIZE}
-          color={active ? colors.brand : colors.textSecondary}
+        <AppIcon
+          name={icon}
+          size="standard"
+          color={active ? 'brand' : 'textSecondary'}
+          decorative
         />
         <View style={styles.rowTextWrap}>
           <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{label}</Text>
@@ -466,10 +468,11 @@ function NavRow({
       disabled={disabled}
     >
       <View style={styles.rowLabelWrap}>
-        <Ionicons
-          name={icon as React.ComponentProps<typeof Ionicons>['name']}
-          size={ROW_ICON_SIZE}
-          color={active ? colors.brand : colors.textSecondary}
+        <AppIcon
+          name={icon}
+          size="standard"
+          color={active ? 'brand' : 'textSecondary'}
+          decorative
         />
         <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{label}</Text>
       </View>
@@ -477,7 +480,7 @@ function NavRow({
         <Text style={[styles.navValue, { color: colors.textSecondary }]} numberOfLines={1}>
           {value}
         </Text>
-        <Ionicons name="chevron-forward" size={IconGrammar.metadata} color={colors.textMuted} />
+        <AppIcon concept="forward" size="sm" color="textMuted" decorative />
       </View>
     </PressScale>
   );

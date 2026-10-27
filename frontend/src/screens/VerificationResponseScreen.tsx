@@ -9,6 +9,7 @@ import {
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Control, LetterSpacing, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -233,7 +234,7 @@ export default function VerificationResponseScreen() {
       <FlagshipScreen header={<FlagshipHeader title="Respond to Verification" onBack={() => navigation.goBack()} />}>
         <View style={styles.respondedContainer}>
           <View style={[styles.respondedIcon, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name="checkmark-circle" size={48} color={colors.successText} />
+            <AppIcon concept="success" variant="filled" size="display" color="successText" decorative />
           </View>
           <Text style={[styles.respondedTitle, { color: colors.textPrimary }]}>
             Evidence submitted
@@ -279,7 +280,7 @@ export default function VerificationResponseScreen() {
       <FlagshipScreen header={<FlagshipHeader title="Respond to Verification" onBack={() => navigation.goBack()} />}>
         <View style={styles.respondedContainer}>
           <View style={[styles.respondedIcon, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name={statusIcon} size={48} color={colors.textMuted} />
+            <AppIcon name={statusIcon} size="display" color="textMuted" decorative />
           </View>
           <Text style={[styles.respondedTitle, { color: colors.textPrimary }]}>
             {statusLabel}
@@ -321,10 +322,11 @@ export default function VerificationResponseScreen() {
           <View style={[styles.demandCard, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
             <View style={styles.demandTypeRow}>
               <View style={[styles.demandTypeIcon, { backgroundColor: colors.surfaceAlt }]}>
-                <Ionicons
-                  name={demand.demandType === 'inspection' ? 'eye-outline' : 'document-text-outline'}
-                  size={20}
-                  color={colors.brand}
+                <AppIcon
+                  name={demand.demandType === 'inspection' ? 'eye' : 'document'}
+                  size="md"
+                  color="brand"
+                  decorative
                 />
               </View>
               <View style={styles.demandTypeInfo}>
@@ -340,10 +342,11 @@ export default function VerificationResponseScreen() {
             {/* Deadline badge */}
             <View style={[styles.deadlineBadge, {
               backgroundColor: isOverdue ? colors.dangerSubtle : colors.surfaceAlt }]}>
-              <Ionicons
-                name={isOverdue ? 'warning-outline' : 'time-outline'}
-                size={14}
-                color={isOverdue ? colors.dangerText : colors.textMuted}
+              <AppIcon
+                concept={isOverdue ? 'warning' : 'pending'}
+                size="xs"
+                color={isOverdue ? 'dangerText' : 'textMuted'}
+                decorative
               />
               <Text style={[styles.deadlineBadgeText, {
                 color: isOverdue ? colors.dangerText : colors.textSecondary }]}>
@@ -390,7 +393,7 @@ export default function VerificationResponseScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Remove photo ${index + 1}`}
                   >
-                    <Ionicons name="close-circle" size={22} color={colors.dangerText} />
+                    <AppIcon concept="close" variant="filled" size="standard" color="dangerText" decorative />
                   </Pressable>
                 </View>
               ))}
@@ -408,7 +411,7 @@ export default function VerificationResponseScreen() {
               accessibilityRole="button"
               accessibilityLabel="Take a photo with camera"
             >
-              <Ionicons name="camera-outline" size={22} color={colors.brand} />
+              <AppIcon concept="camera" size="standard" color="brand" decorative />
               <Text style={[styles.uploadBtnText, { color: colors.textPrimary }]}>
                 Camera
               </Text>
@@ -426,7 +429,7 @@ export default function VerificationResponseScreen() {
               {isUploading ? (
                 <ActivityIndicator size="small" color={colors.brand} />
               ) : (
-                <Ionicons name="images-outline" size={22} color={colors.brand} />
+                <AppIcon concept="gallery" size="standard" color="brand" decorative />
               )}
               <Text style={[styles.uploadBtnText, { color: colors.textPrimary }]}>
                 Gallery
@@ -463,7 +466,7 @@ export default function VerificationResponseScreen() {
         {/* Liability warning */}
         <View>
           <View style={[styles.warningBox, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
-            <Ionicons name="lock-closed-outline" size={18} color={colors.warningText} />
+            <AppIcon concept="lock" size="compact" color="warningText" decorative />
             <Text style={[styles.warningText, { color: colors.textSecondary }]}>
               Your personal liability guarantee is active. Failure to provide satisfactory evidence may trigger recourse proceedings.
             </Text>

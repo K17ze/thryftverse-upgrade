@@ -201,7 +201,7 @@ describe('useSellerHubResources — per-resource request epochs (R7)', () => {
     await act(async () => {
       pA = latest.loadOrders();
     });
-    expect(mocks.listUserOrders).toHaveBeenLastCalledWith('user-a', { role: 'seller', limit: 6 });
+    expect(mocks.listUserOrders).toHaveBeenLastCalledWith('user-a', { role: 'seller', sort: 'work', limit: 6 });
 
     // Account switch: the identity effect clears A's data and retires every
     // in-flight stamp A issued.
@@ -218,7 +218,7 @@ describe('useSellerHubResources — per-resource request epochs (R7)', () => {
     await act(async () => {
       pB = latest.loadOrders();
     });
-    expect(mocks.listUserOrders).toHaveBeenLastCalledWith('user-b', { role: 'seller', limit: 6 });
+    expect(mocks.listUserOrders).toHaveBeenLastCalledWith('user-b', { role: 'seller', sort: 'work', limit: 6 });
 
     const bOrders = orderPage(['b-1']);
     await act(async () => {
@@ -262,7 +262,7 @@ describe('useSellerHubResources — per-resource request epochs (R7)', () => {
       pB = latest.loadAll();
     });
     // B's load re-issues the rails under B's identity too.
-    expect(mocks.listUserOrders).toHaveBeenLastCalledWith('user-b', { role: 'seller', limit: 6 });
+    expect(mocks.listUserOrders).toHaveBeenLastCalledWith('user-b', { role: 'seller', sort: 'work', limit: 6 });
 
     const ovB = overviewOf('ov-b');
     await act(async () => {

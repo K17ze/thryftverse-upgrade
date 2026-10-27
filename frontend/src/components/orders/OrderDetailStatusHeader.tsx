@@ -23,6 +23,7 @@ interface OrderDetailStatusHeaderProps {
   orderStatus?: string;
   checkoutExpiresAt?: string | null;
   reservationStatus?: CommerceOrder['reservationStatus'];
+  reservationExpired?: CommerceOrder['reservationExpired'];
   isBuyer?: boolean;
 }
 
@@ -44,6 +45,7 @@ export function OrderDetailStatusHeader({
   orderStatus,
   checkoutExpiresAt,
   reservationStatus,
+  reservationExpired,
   isBuyer = false }: OrderDetailStatusHeaderProps) {
   const { colors } = useAppTheme();
   const themed = useMemo(() => createOrderDetailThemedStyles(colors), [colors]);
@@ -73,6 +75,7 @@ export function OrderDetailStatusHeader({
         status={orderStatus}
         expiresAt={checkoutExpiresAt}
         reservationStatus={reservationStatus}
+        reservationExpired={reservationExpired}
         isBuyer={isBuyer}
       />
 

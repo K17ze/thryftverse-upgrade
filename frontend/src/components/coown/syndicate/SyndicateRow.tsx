@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Control, Space } from '../../../theme/designTokens';
@@ -72,7 +72,7 @@ export function SyndicateRow({
           {sharePct != null ? ` · Your share ${formatRatePercent(sharePct / 100, 1)}` : ''}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+      <AppIcon concept="forward" size="sm" color="textMuted" decorative />
     </Pressable>
   );
 }

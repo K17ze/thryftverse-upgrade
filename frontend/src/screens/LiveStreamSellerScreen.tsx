@@ -140,6 +140,7 @@ export function LiveStreamSellerScreen() {
         liveSeconds={broadcast.liveSeconds}
         messages={broadcast.messages}
         pinnedMessage={broadcast.pinnedMessage}
+        onHeldMessage={broadcast.adoptHeldMessage}
         likeCount={broadcast.likeCount}
         sessionReconnecting={broadcast.reconnecting}
         lotPanel={

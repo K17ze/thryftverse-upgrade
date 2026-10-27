@@ -905,11 +905,60 @@
       "unsettledSaleProceeds": "अनसेटल्ड बिक्री आय",
       "withdrawable": "निकालने योग्य",
       "sellerEarnings": "विक्रेता आय",
+      "earnings": {
+        "awaitingDelivery": "डिलीवरी की प्रतीक्षा",
+        "heldUntil": "{{date}} तक रोकी हुई",
+        "releaseDue": "रोक की अवधि पूरी — विक्रेता को भुगतान की प्रक्रिया चल रही है",
+        "releaseNotScheduled": "डिलीवरी की पुष्टि — भुगतान अभी निर्धारित नहीं",
+        "deliveryException": "अपवाद — समाधान तक राशि रोकी हुई",
+        "onHold": "रोकी हुई",
+        "exceptionHeld": "रोकी हुई — डिलीवरी अपवाद",
+        "showingOfTotal": "कुल {{total}} में से {{shown}} दिखाए जा रहे"
+      },
       "safeguarded": "सुरक्षित",
       "safeguardingPending": "सुरक्षा लंबित",
       "evidence": "साक्ष्य",
       "terms": "शर्तें",
-      "activity": "गतिविधि"
+      "activity": "गतिविधि",
+      "history": {
+        "errorTitle": "इतिहास लोड नहीं हो सका",
+        "errorSubtitle": "अपना कनेक्शन जांचें और फिर कोशिश करें।",
+        "retry": "फिर कोशिश करें",
+        "emptyTitle": "अभी कोई लेन-देन नहीं",
+        "emptySubtitle": "ट्रेडिंग शुरू करते ही आपके 1ZE और फ़िएट लेन-देन यहां दिखेंगे।",
+        "loadMoreRetry": "और लोड नहीं हो सके · फिर कोशिश करें",
+        "loadMoreRetryA11y": "और गतिविधि लोड करने की फिर कोशिश करें",
+        "loadingMore": "और लोड हो रहा है…",
+        "rowA11y": "{{label}} • {{direction}} {{amount}} • {{time}}",
+        "title": "गतिविधि",
+        "subtitle": "वॉलेट में पैसे की हलचल",
+        "filterAll": "सभी",
+        "filter1ze": "1ZE",
+        "filterFiat": "फ़िएट",
+        "filterAllA11y": "सारी गतिविधि दिखाएँ",
+        "filter1zeA11y": "1ZE गतिविधि दिखाएँ",
+        "filterFiatA11y": "फ़िएट गतिविधि दिखाएँ"
+      },
+      "direction": {
+        "credit": "जमा",
+        "debit": "निकासी"
+      },
+      "txDetail": {
+        "status": {
+          "posted": "पोस्ट हुआ"
+        },
+        "date": "तारीख़",
+        "type": "प्रकार",
+        "asset": "एसेट",
+        "amount": "राशि",
+        "balanceAfter": "बाद का बैलेंस",
+        "reference": "संदर्भ",
+        "related": "संबंधित",
+        "fee": "शुल्क",
+        "anchor": "एंकर मूल्य (INR)",
+        "rate": "सोने का भाव (INR/ग्रा)",
+        "copy": "{{value}} कॉपी करें"
+      }
     },
     "order": {
       "title": "ऑर्डर",
@@ -922,6 +971,14 @@
       "statusRefunded": "रिफंड हुआ",
       "holdBuyerUntil": "आइटम {{time}} तक होल्ड है — इस ऑर्डर को बनाए रखने के लिए उससे पहले भुगतान करें",
       "holdBuyerLapsed": "इस आइटम पर आपकी होल्ड समाप्त हो गई है — यह अन्य खरीदारों के लिए जारी हो सकता है",
+      "escrowTitle": "भुगतान एस्क्रो में रखा गया है",
+      "escrowAwaitingDelivery": "भुगतान की पुष्टि हो गई है। डिलीवरी की पुष्टि के बाद विक्रेता को भुगतान होता है।",
+      "escrowSellerHoldsUntilDelivery": "डिलीवरी की पुष्टि के बाद आपको भुगतान मिलेगा।",
+      "escrowConfirmToRelease": "डिलीवरी की पुष्टि हो गई है। विक्रेता को राशि जारी करने के लिए प्राप्ति की पुष्टि करें।",
+      "escrowWindowUntil": "आप {{date}} तक समस्या दर्ज कर सकते हैं। उसके बाद राशि विक्रेता को दी जाती है।",
+      "escrowWindowClosed": "समस्या दर्ज करने की अवधि समाप्त हो गई है। विक्रेता को भुगतान प्रक्रिया में है।",
+      "escrowHeldUnspecified": "आपका भुगतान इस ऑर्डर के समाधान तक होल्ड में है।",
+      "escrowReleasedToSeller": "इस ऑर्डर की राशि विक्रेता को जारी कर दी गई है।",
       "holdSellerUntil": "खरीदार के लिए {{time}} तक आरक्षित",
       "holdSellerLapsed": "खरीदार की होल्ड समाप्त हो गई है — यह ऑर्डर रद्द हो सकता है",
       "receipt": {
@@ -947,7 +1004,116 @@
         "buyNowBelowBid": "“अभी खरीदें” मूल्य प्रारंभिक बोली से अधिक होना चाहिए।",
         "live": "नीलामी अब लाइव है।",
         "scheduled": "नीलामी सफलतापूर्वक निर्धारित हुई।",
-        "launchFailed": "नीलामी शुरू नहीं हो सकी। फिर कोशिश करें।"
+        "launchFailed": "नीलामी शुरू नहीं हो सकी। फिर कोशिश करें।",
+        "reserveAboveBuyNow": "रिज़र्व मूल्य “अभी खरीदें” मूल्य के बराबर या उससे कम होना चाहिए।",
+        "scheduledStart": "{{date}} को {{time}} बजे शुरू",
+        "launchCta": "लाइव नीलामी शुरू करें",
+        "scheduleCta": "नीलामी शेड्यूल करें",
+        "launchingCta": "शुरू हो रही है…",
+        "schedulingCta": "शेड्यूल हो रही है…",
+        "resultLiveTitle": "नीलामी लाइव है",
+        "resultScheduledTitle": "आपकी नीलामी शेड्यूल हो गई",
+        "enterLiveRoom": "लाइव नीलामी रूम में जाएं",
+        "viewAuction": "नीलामी देखें",
+        "instantDropInsight": "इंस्टेंट ड्रॉप — आपका पीस अभी लाइव रनवे पर दिखेगा।",
+        "scheduledDropInsight": "शेड्यूल्ड ड्रॉप उलटी गिनती शुरू होने से पहले नज़र रखने वाले कलेक्टरों को सूचित करते हैं।",
+        "headerTitle": "नीलामी ड्रॉप लॉन्च करें",
+        "headerSubtitle": "आर्काइवल लाइव स्टूडियो",
+        "phaseTiming": "ड्रॉप और समय",
+        "phaseEconomics": "इकोनॉमिक्स और बोली सीढ़ी",
+        "selectionEyebrow": "आर्काइवल चयन",
+        "selectionHeading": "ड्रॉप के लिए निर्धारित पीस",
+        "noPieceSelected": "कोई पीस नहीं चुना गया",
+        "catalogValuation": "कैटलॉग मूल्यांकन",
+        "switchPiece": "पीस बदलें ({{count}} उपलब्ध)",
+        "scheduleEyebrow": "ड्रॉप शेड्यूल",
+        "scheduleHeading": "लॉन्च समय विंडो",
+        "durationEyebrow": "समय सीमा",
+        "durationHeading": "ड्रॉप अवधि",
+        "window": {
+          "m0": "अभी लाइव ड्रॉप",
+          "m30": "30 मिनट में",
+          "m60": "1 घंटे में",
+          "m180": "3 घंटों में"
+        },
+        "windowBadge": {
+          "m0": "इंस्टेंट",
+          "m30": "टीज़र",
+          "m60": "प्राइमटाइम",
+          "m180": "पीक ट्रैफ़िक"
+        },
+        "duration": {
+          "h3": "3घं ब्लिट्ज़",
+          "h6": "6घं प्राइम",
+          "h12": "12घं शाम",
+          "h24": "24घं पूरा दिन",
+          "h72": "3दिन आर्काइव"
+        },
+        "durationSub": {
+          "h3": "उच्च तीव्रता",
+          "h6": "मानक विंडो",
+          "h12": "कई टाइमज़ोन",
+          "h24": "अधिकतम पहुंच",
+          "h72": "कलेक्टर पीस"
+        },
+        "liveNow": "अभी लाइव",
+        "liveImmediately": "तुरंत लाइव",
+        "editTiming": "समय बदलें",
+        "startsInMinutes": "{{minutes}} मिनट में शुरू",
+        "durationFallback": "{{hours}} घं",
+        "floorEyebrow": "शुरुआती फ़्लोर",
+        "floorHeading": "ओपनिंग हैमर बोली",
+        "startingBidA11y": "प्रारंभिक बोली",
+        "equivalentTo": "{{amount}} के बराबर",
+        "quickPresets": "त्वरित प्रीसेट:",
+        "presetFloor50": "50% फ़्लोर",
+        "presetValue70": "70% वैल्यू",
+        "presetRetail90": "90% रीटेल के करीब",
+        "minBidStep": "न्यूनतम बोली चरण",
+        "minBidStepHint": "हर नई बोली को पिछली बोली से कम से कम इतनी अधिक होनी चाहिए।",
+        "minBidStepA11y": "न्यूनतम बोली चरण",
+        "invalidIncrement": "मान्य बोली चरण दर्ज करें।",
+        "incrementTooLarge": "बोली चरण बहुत बड़ा है।",
+        "reserveEyebrow": "सुरक्षा संरक्षण",
+        "confidentialPill": "गोपनीय",
+        "reserveHeading": "रिज़र्व मूल्य (वैकल्पिक)",
+        "reserveDesc": "बोलीदाताओं से छिपा रहता है। अगर बोली आपके रिज़र्व तक नहीं पहुंचती, तो आप बेचने के लिए बाध्य नहीं हैं।",
+        "reserveA11y": "रिज़र्व मूल्य",
+        "reservePlaceholder": "0.00 (बिना रिज़र्व के लिए खाली छोड़ें)",
+        "protectedAt": "{{amount}} पर सुरक्षित",
+        "setReserve": "रिज़र्व सेट करें:",
+        "presetReserve20": "शुरुआत से +20% ऊपर",
+        "presetReserveRetail": "कैटलॉग मूल्य",
+        "clearReserve": "हटाएं",
+        "buyNowEyebrow": "इंस्टेंट अनलॉक",
+        "buyNowHeading": "“अभी खरीदें” विकल्प",
+        "buyNowTitle": "इंस्टेंट चेकआउट चालू करें",
+        "buyNowDesc": "कोई निर्णायक खरीदार नीलामी समाप्त कर तुरंत खरीद सकता है।",
+        "buyNowA11y": "“अभी खरीदें” मूल्य",
+        "instantBuyoutAt": "{{amount}} पर तुरंत खरीद",
+        "invalidBuyNow": "मान्य “अभी खरीदें” मूल्य दर्ज करें।",
+        "settlementHeading": "नीलामी प्रोटोकॉल गारंटी",
+        "protocolFeeLabel": "प्रोटोकॉल शुल्क",
+        "protocolFeeValue": "सफल बिक्री पर 3%",
+        "escrowLabel": "एस्क्रो रिलीज़",
+        "escrowValue": "डिलीवरी की पुष्टि पर जारी",
+        "antiSnipingLabel": "एंटी-स्नाइपिंग सुरक्षा",
+        "antiSnipingValue": "आख़िरी 5 मिनट की बोलियों पर +5 मिनट",
+        "continueCta": "ड्रॉप इकोनॉमिक्स सेट करें →",
+        "continueA11y": "इकोनॉमिक्स पर जाएं",
+        "backToTiming": "समय",
+        "launchA11y": "नीलामी ड्रॉप लॉन्च करें",
+        "resultOpeningBid": "ओपनिंग बोली",
+        "resultReserve": "रिज़र्व (गोपनीय)",
+        "resultBuyNow": "“अभी खरीदें” सीलिंग",
+        "returnToStudio": "सेलर स्टूडियो पर लौटें",
+        "picker": {
+          "title": "एक पीस चुनें",
+          "search": "अपने आइटम खोजें",
+          "noMatches": "आपकी खोज से कोई आइटम नहीं मिला",
+          "empty": "कोई आइटम उपलब्ध नहीं है",
+          "rowA11y": "{{title}} चुनें"
+        }
       }
     }
   },
@@ -2089,6 +2255,89 @@
       "processing": "प्रोसेस हो रहा है",
       "loadError": "यह छवि लोड नहीं हो सकी।",
       "retry": "फिर कोशिश करें"
+    },
+    "capture": {
+      "reviewRetake": "फिर से लें",
+      "reviewRetakeLabel": "फ़ोटो फिर से लें",
+      "reviewRetakeHint": "कैप्चर हटाकर कैमरे पर वापस लौटता है",
+      "reviewUse": "उपयोग करें",
+      "reviewUseHint": "इस कैप्चर के साथ एडिटर खोलता है",
+      "reviewSearch": "खोजें",
+      "reviewSearchHint": "कैप्चर की गई फ़ोटो से विज़ुअल खोज शुरू करता है",
+      "reviewSave": "सहेजें",
+      "reviewSaveHint": "इस कैप्चर को आपके कैमरा रोल में सहेजता है",
+      "reviewSaved": "सहेजा गया",
+      "reviewSaveDone": "कैमरा रोल में सहेजा गया",
+      "reviewSavePermission": "सहेजने के लिए फ़ोटो एक्सेस दें",
+      "reviewSaveError": "यह कैप्चर सहेजा नहीं जा सका",
+      "reviewSend": "भेजें",
+      "reviewSendHint": "इस कैप्चर के साथ पब्लिश शीट खोलता है",
+      "reviewCaptionHint": "कैप्शन जोड़ने के लिए टैप करें",
+      "reviewCaptionHintA11y": "कैप्शन टूल तैयार रखकर एडिटर खोलता है",
+      "railFlip": "कैमरा पलटें",
+      "railFlipHint": "सामने और पीछे के कैमरे के बीच बदलता है",
+      "railFlash": "फ़्लैश {{state}}",
+      "railFlashHint": "फ़्लैश को बंद, चालू और ऑटो के बीच बदलता है",
+      "flashOff": "बंद",
+      "flashOn": "चालू",
+      "flashAuto": "ऑटो",
+      "railMore": "और",
+      "railMoreHint": "टाइमर, ग्रिड, हैंड्स-फ़्री, स्पीड, ग्रीन स्क्रीन और मल्टी-कैप्चर टूल खोलता है",
+      "countdownPhoto": "फ़ोटो",
+      "countdownVideo": "वीडियो",
+      "countdownA11y": "{{seconds}} सेकंड में {{action}}",
+      "stagingFrame": "फ़्रेम {{index}} / {{count}}",
+      "stagingSelectHint": "इस फ़्रेम को चुनता है",
+      "stagingDeselectHint": "इस फ़्रेम का चयन हटाता है",
+      "stagingRemove": "फ़्रेम {{index}} हटाएँ",
+      "stagingRemoveHint": "इस कैप्चर को बैच से हटाता है",
+      "stagingDone": "पूर्ण ({{count}})",
+      "stagingDoneA11y": "पूर्ण, {{count}} कैप्चर चुने गए",
+      "stagingDoneHint": "मल्टी-कैप्चर पूरा करता है और सभी कैप्चर के साथ एडिटर खोलता है"
+    },
+    "text": {
+      "emphasis": "ज़ोर",
+      "spacing": "स्पेसिंग",
+      "tracking": "ट्रैकिंग",
+      "trackingSlider": "ट्रैकिंग स्लाइडर",
+      "lineHeight": "लाइन ऊँचाई",
+      "lineHeightSlider": "लाइन ऊँचाई स्लाइडर",
+      "bold": "बोल्ड टेक्स्ट",
+      "italic": "इटैलिक टेक्स्ट",
+      "underline": "रेखांकित टेक्स्ट",
+      "emphasisHint": "{{name}} पर ज़ोर टॉगल करता है",
+      "emphasisUnavailable": "{{name}} इस टाइपफ़ेस में उपलब्ध नहीं है",
+      "colorTargetText": "टेक्स्ट",
+      "colorTargetBox": "बॉक्स",
+      "colorTargetHint": "चुने गए रंग से {{target}} को रंगता है",
+      "colorTargetA11y": "{{target}} का रंग",
+      "colorScopeCaptionBox": "कैप्शन बॉक्स"
+    },
+    "upload": {
+      "phase": {
+        "preparing": "मीडिया तैयार हो रहा है…",
+        "transferring": "अपलोड हो रहा है…",
+        "finalizing": "अंतिम चरण हो रहा है…",
+        "done": "अपलोड पूरा हुआ"
+      },
+      "failedAtPhase": {
+        "preparing": "मीडिया तैयार करते समय विफल",
+        "transferring": "अपलोड करते समय विफल",
+        "finalizing": "अंतिम चरण में विफल"
+      },
+      "normalization": {
+        "applied": "अपलोड के लिए मीडिया ऑप्टिमाइज़ किया गया",
+        "skipped": "जैसा कैप्चर किया गया वैसा अपलोड किया गया"
+      }
+    },
+    "drafts": {
+      "quarantinedBadge": "रिकवरी आवश्यक",
+      "quarantinedHint": "यह ड्राफ़्ट क्षतिग्रस्त हो सकता है; इसे आगामी अपडेट में ठीक किया जा सकता है",
+      "resumeError": {
+        "quarantined": "यह ड्राफ़्ट नहीं खोला जा सकता। इसे आगामी अपडेट में ठीक किया जा सकता है।",
+        "pendingDeletion": "यह ड्राफ़्ट हटाया जा रहा है और अभी नहीं खोला जा सकता।"
+      },
+      "resumeRepaired": "कुछ सामग्री हटाकर ड्राफ़्ट खोला गया"
     }
   },
   "auth": {
@@ -2236,5 +2485,55 @@
       "deniedBody": "यह ऐप केवल 18 वर्ष या उससे अधिक आयु के लोगों के लिए उपलब्ध है।",
       "close": "ऐप बंद करें",
       "iosCloseHint": "ऐप बंद करने के लिए स्क्रीन के निचले हिस्से से ऊपर की ओर स्वाइप करें।"
+  },
+  "pulseFeed": {
+    "filter": {
+      "all": "सभी",
+      "auction_live": "लाइव नीलामियां",
+      "fresh_drop": "नए ड्रॉप",
+      "price_drop": "प्राइस ड्रॉप",
+      "emptyTitle": "अभी यहां कुछ नहीं है",
+      "emptySubtitle": "अभी इस तरह का कोई आइटम नहीं है।"
+    },
+    "type": {
+      "auction_live": "लाइव नीलामी",
+      "fresh_drop": "नया ड्रॉप",
+      "price_drop": "प्राइस ड्रॉप",
+      "sold": "बिक गया"
+    }
+  },
+  "notifications": {
+    "rows": {
+      "commerce": {
+        "smartSell": "Smart Sell अपडेट",
+        "caseOpened": "केस खोला गया"
+      },
+      "auction": {
+        "secondChance": "दूसरा मौका",
+        "newBid": "नई बोली",
+        "cancelled": "नीलामी रद्द",
+        "reserveNotMet": "रिज़र्व मूल्य नहीं पहुंचा",
+        "awaitingPayment": "भुगतान बाकी",
+        "paymentExpired": "भुगतान की समय सीमा समाप्त",
+        "sold": "बिक गया"
+      },
+      "financial": {
+        "buyoutAccepted": "बायआउट स्वीकार",
+        "verificationResponded": "सत्यापन का उत्तर",
+        "priceAlert": "प्राइस अलर्ट",
+        "dripReceipt": "वितरण रसीद"
+      },
+      "system": {
+        "reviewModerated": "समीक्षा मॉडरेट की गई",
+        "publicationSuccess": "निर्धारित पोस्ट प्रकाशित",
+        "publicationBlocked": "निर्धारित पोस्ट अवरोधित",
+        "publicationFailed": "निर्धारित पोस्ट विफल",
+        "operatorReply": "सहायता ने उत्तर दिया",
+        "infoRequested": "सहायता को जानकारी चाहिए",
+        "caseResolved": "केस हल हुआ",
+        "opsAlert": "सेवा अलर्ट",
+        "safetyOutcome": "सुरक्षा समीक्षा पूर्ण"
+      }
+    }
   }
 }

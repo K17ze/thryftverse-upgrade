@@ -61,8 +61,14 @@ vi.mock('../hooks/useReducedMotion', () => ({
 
 vi.mock('react-native-reanimated', () => {
   const React = require('react');
+  const easing = () => () => 0;
   return {
     FadeIn: { duration: () => ({}) },
+    Easing: {
+      ease: easing(), linear: easing(), quad: easing(), cubic: easing(), poly: easing, bounce: easing,
+      in: easing, out: easing, inOut: easing, bezier: easing, sin: easing(), circle: easing(),
+      exp: easing(), elastic: easing, back: easing,
+    },
     default: {
       View: React.forwardRef((props: any, ref: any) =>
         React.createElement('ReanimatedView', { ref, ...props })

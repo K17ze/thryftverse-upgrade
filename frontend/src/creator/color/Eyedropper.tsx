@@ -68,7 +68,8 @@ import {
   ScrollView,
   ActivityIndicator,
   ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import { Space, Radius, Typography, Stroke, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconGrammar } from '../../theme/designTokens';
@@ -144,7 +145,7 @@ export function Eyedropper({
         accessibilityHint="Extracts dominant colors from your media to pick from"
         accessibilityRole="button"
       >
-        <Ionicons name="eyedrop-outline" size={IconGrammar.standard} color={colors.textSecondary} />
+        <CreatorGlyph name="eyedropper" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
       </PressScale>
     );
   }
@@ -160,7 +161,7 @@ export function Eyedropper({
           accessibilityHint="Closes without picking a color"
           accessibilityRole="button"
         >
-          <Ionicons name="close" size={IconGrammar.metadata} color={colors.textSecondary} />
+          <AppIcon concept="close" size="sm" color="textSecondary" decorative />
         </Pressable>
       </View>
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, Control, PressScale } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -77,11 +77,12 @@ export function CommerceStateCanvas({
           backgroundColor: colors.background },
       ]}
     >
-      <Ionicons
+      <AppIcon
         name={iconName}
-        size={32}
-        color={colors.textMuted}
+        size="hero"
+        color="textMuted"
         style={styles.icon}
+        decorative
       />
 
       <Text style={[styles.title, { color: colors.textPrimary }]}>

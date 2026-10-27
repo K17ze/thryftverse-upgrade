@@ -6,8 +6,8 @@
  */
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, FlatList } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -79,7 +79,7 @@ export function MentionSuggestionPicker({
                 accessibilityLabel={`Mention everyone (${memberCount} members)`}
               >
                 <View style={[styles.avatar, styles.allAvatar]}>
-                  <Ionicons name="people" size={16} color={colors.textInverse} />
+                  <AppIcon concept="people" variant="filled" size="sm" color="textInverse" decorative />
                 </View>
                 <View style={styles.textWrap}>
                   <Text style={styles.name}>Everyone</Text>

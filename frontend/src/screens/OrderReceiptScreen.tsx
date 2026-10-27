@@ -24,7 +24,8 @@ import { getOrder, type CommerceOrder } from '../services/commerceApi';
 import { CachedImage } from '../components/CachedImage';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, getStatusColor } from '../components/orders/orderCapabilities';
-import { resolveReceiptNextSteps, type ReceiptNextStep } from '../utils/orderDetailLogic';
+import { resolveOrderHoldNotice, resolveReceiptNextSteps, type ReceiptNextStep } from '../utils/orderDetailLogic';
+import { getReservationNoticeState } from '../components/checkout/checkoutViewModels';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { haptics } from '../utils/haptics';
@@ -435,14 +436,19 @@ export default function OrderReceiptScreen() {
               <ReceiptRow label="Paid" value={formatReceiptDate(order.paidAt)} />
             ) : null}
             {/* The checkout-hold deadline is a fact of an unpaid order —
-                shown only while the hold is live; a lapsed or released
-                reservation must not present a stale "pay by" promise. */}
-            {normalisedStatus === 'created'
-              && order.checkoutExpiresAt
-              && order.reservationStatus !== 'expired'
-              && order.reservationStatus !== 'cancelled'
-              && order.reservationStatus !== 'converted'
-              && Date.parse(order.checkoutExpiresAt) > Date.now() ? (
+                shown only while the hold is live. Whether it is live is the
+                server's answer (reservationExpired, decided by the database
+                clock that owns the deadline), not this device's clock: a
+                receipt must not promise "pay by" on an order the API will
+                refuse, and must not drop the line on an order the server still
+                holds. resolveOrderHoldNotice is the same rule the order detail
+                header and the ledger rows resolve with. */}
+            {order.checkoutExpiresAt && resolveOrderHoldNotice(
+              normalisedStatus,
+              order.reservationStatus,
+              order.reservationExpired,
+              getReservationNoticeState(order.checkoutExpiresAt, Date.now()),
+            ) === 'held' ? (
                 <ReceiptRow label={t('order.receipt.payBy')} value={formatReceiptDate(order.checkoutExpiresAt)} />
               ) : null}
             <ReceiptRow label={counterpartyRole} value={`@${counterpartyName}`} />

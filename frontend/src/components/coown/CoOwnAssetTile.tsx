@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -80,7 +80,7 @@ export function CoOwnAssetTile({
                 <CachedImage uri={imageUri} style={styles.marketImage} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
               ) : (
                 <View style={[styles.marketImage, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
-                  <Ionicons name="image-outline" size={16} color={colors.textMuted} />
+                  <AppIcon concept="image" size="sm" color="textMuted" decorative />
                 </View>
               )}
             </View>
@@ -163,7 +163,7 @@ export function CoOwnAssetTile({
             <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
-              <Ionicons name="image-outline" size={28} color={colors.textMuted} />
+              <AppIcon concept="image" size="xl" color="textMuted" decorative />
               <Text style={[styles.imageFallbackText, { color: colors.textMuted }]}>No photo yet</Text>
             </View>
           )}

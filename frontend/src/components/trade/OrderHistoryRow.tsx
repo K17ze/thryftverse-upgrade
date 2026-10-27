@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Control, FontFamily } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -144,10 +146,13 @@ export function OrderHistoryRow({
   return (
     <View style={styles.container}>
       <View style={styles.iconWrap}>
-        <Ionicons
-          name={resolveSideIcon(side)}
-          size={20}
-          color={resolveSideColor(side, colors)}
+        {/* Buy/sell direction status disc — the shared status-chip grammar;
+            the side colour (coownUp/coownDown) is the accent, so the disc
+            tints itself from the same semantic hue the glyph carries. */}
+        <StatusIconChip
+          icon={resolveSideIcon(side)}
+          accentColor={resolveSideColor(side, colors)}
+          size="md"
         />
       </View>
 
@@ -197,10 +202,11 @@ export function OrderHistoryRow({
               accessibilityState={{ expanded: isReceiptOpen }}
             >
               <Meta style={styles.receiptToggleLabel}>Receipt</Meta>
-              <Ionicons
+              <AppIcon
                 name={isReceiptOpen ? 'chevron-up' : 'chevron-down'}
                 size={13}
-                color={colors.textMuted}
+                color="textMuted"
+                decorative
               />
             </Pressable>
 
@@ -247,7 +253,7 @@ export function OrderHistoryRow({
                   accessibilityLabel={`View asset ${assetTitle}`}
                 >
                   <Meta style={styles.receiptAssetLinkText}>View asset</Meta>
-                  <Ionicons name="chevron-forward" size={12} color={colors.textSecondary} />
+                  <AppIcon concept="chevron-right" size="micro" color="textSecondary" decorative />
                 </Pressable>
               </View>
             ) : null}
@@ -268,10 +274,11 @@ export function OrderHistoryRow({
                 : `Cancel ${side} order for ${assetTitle}`
             }
           >
-            <Ionicons
+            <AppIcon
               name={cancelFailed ? 'alert-circle-outline' : 'close-circle-outline'}
               size={15}
-              color={cancelFailed ? colors.dangerText : colors.textSecondary}
+              color={cancelFailed ? 'dangerText' : 'textSecondary'}
+              decorative
             />
             <Meta style={[styles.cancelText, cancelFailed && { color: colors.dangerText }]}>
               {cancelFailed
@@ -297,7 +304,7 @@ export function OrderHistoryRow({
                 <CachedImage uri={issuerAvatar} style={styles.issuerAvatar} containerStyle={styles.issuerAvatarWrap} contentFit="cover" />
               ) : (
                 <View style={styles.issuerAvatarPlaceholder}>
-                  <Ionicons name="person-outline" size={12} color={colors.textMuted} />
+                  <AppIcon concept="person" size="micro" color="textMuted" decorative />
                 </View>
               )}
               <Meta style={styles.issuerText} numberOfLines={1}>@{issuerHandle}</Meta>
@@ -312,7 +319,7 @@ export function OrderHistoryRow({
                 accessibilityLabel={canMessageIssuer ? `Message @${issuerHandle}` : 'Issuer is you'}
                 accessibilityHint={canMessageIssuer ? 'Opens chat with issuer' : 'Messaging yourself is disabled'}
               >
-                <Ionicons name={canMessageIssuer ? 'chatbubble-ellipses-outline' : 'checkmark'} size={12} color={colors.textPrimary} />
+                <AppIcon name={canMessageIssuer ? 'chatbubble-ellipses-outline' : 'checkmark'} size="micro" color="textPrimary" decorative />
               </AnimatedPressable>
             )}
           </View>

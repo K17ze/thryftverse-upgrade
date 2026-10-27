@@ -15,7 +15,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, HitSlop, PressScale, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -254,12 +254,11 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
               <Text style={[styles.linkText, { color: colors.brand }]} maxFontSizeMultiplier={2}>
                 Full risk disclosure
               </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={14}
-                color={colors.brand}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
+              <AppIcon
+                concept="forward"
+                size="xs"
+                color="brand"
+                decorative
               />
             </Pressable>
           ) : null}
@@ -279,12 +278,11 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
                 accessibilityRole="link"
                 accessibilityLabel={doc.accessibilityLabel}
               >
-                <Ionicons
-                  name="document-text-outline"
-                  size={12}
-                  color={colors.brand}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
+                <AppIcon
+                  name="document"
+                  size="micro"
+                  color="brand"
+                  decorative
                 />
                 <Text style={[styles.docChipText, { color: colors.brand }]} numberOfLines={1} maxFontSizeMultiplier={2}>
                   {doc.label}

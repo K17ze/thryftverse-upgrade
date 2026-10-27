@@ -111,6 +111,14 @@ export function SettingsExperienceSection({
         subtitle={ts('rows.sustainabilitySubtitle')}
         onPress={() => navigation.navigate('SustainabilityPreferences')}
       />
+      {/* Poster archive — the user's saved poster library lives in
+          settings, not the profile utility rail (posters, not "stories"). */}
+      <SettingsRow
+        icon="albums-outline"
+        title={ts('rows.posterArchive')}
+        subtitle={ts('rows.posterArchiveSubtitle')}
+        onPress={() => navigation.navigate('PosterArchive')}
+      />
       <SettingsRow
         icon="accessibility"
         title={ts('rows.accessibility')}

@@ -15,22 +15,27 @@ export interface CoOwnPositionVM {
   unitsOwned: number;
   totalUnits: number;
   ownershipPct: number;
-  unitPriceGbp: number;
-  unitPriceStable: number;
+  /** GBP unit price at the position mark basis. Null when the asset has no
+   * mark at all (mark basis 'none') — an unpriced position is NOT £0.00. */
+  unitPriceGbp: number | null;
+  unitPriceStable: number | null;
   settlementMode: 'ONEZE';
-  currentValueGbp: number;
+  /** Current value — the same figure as markedValueGbp. Null when unpriced. */
+  currentValueGbp: number | null;
   /** Marked value at the shared position-mark basis (last settled trade
    * when one exists, otherwise the reference price) — the SAME basis the
-   * asset detail hero uses, so the two surfaces can never disagree (F06). */
-  markedValueGbp: number;
+   * asset detail hero uses, so the two surfaces can never disagree (F06).
+   * Null when the position has no mark — render "—"/"Unpriced", never £0.00. */
+  markedValueGbp: number | null;
   /** Mark provenance — source, price, age, staleness. Feeds the
    * position card's inspectable mark row (F26).
    * U38: A reference price is NOT a bid/ask midpoint — use 'reference'
    * so the UI never implies a calculated mid. Freshness is null (unknown)
-   * when the reference price carries no timestamp. */
+   * when the reference price carries no timestamp.
+   * `price` is null when markBasis is 'none' — there is no mark at all. */
   mark?: {
     source: 'last' | 'reference';
-    price: number;
+    price: number | null;
     ageSeconds: number | null;
     isStale: boolean;
   };
@@ -39,8 +44,11 @@ export interface CoOwnPositionVM {
   saleDepthUnits: number;
   saleProceedsAsOf?: string;
   avgEntryPriceGbp: number;
-  realizedPnlGbp: number;
-  unrealizedPnlGbp: number;
+  /** Realised P&L from the projection/holding — null when the backend does
+   * not report it. Null is unknown, not £0.00: render "—" or omit. */
+  realizedPnlGbp: number | null;
+  /** Unrealised P&L — null when the position has no mark to value against. */
+  unrealizedPnlGbp: number | null;
   availableUnits: number;
   sellableUnits: number;
   isOpen: boolean;
@@ -64,11 +72,20 @@ export interface CoOwnPositionVM {
 }
 
 export interface CoOwnPortfolioSummary {
+  /** Sum of marked values across PRICED positions only — unpriced
+   * positions are excluded (their value is unknown, not £0). */
   totalValueGbp: number;
   totalUnits: number;
-  totalUnrealizedGbp: number;
-  totalRealizedGbp: number;
+  /** Sum of unrealised P&L across positions that report it — null when no
+   * position carries an unrealised figure (nothing priced / not reported). */
+  totalUnrealizedGbp: number | null;
+  /** Sum of realised P&L across positions that report it — null when the
+   * backend reports realised for no position (unknown, not £0.00). */
+  totalRealizedGbp: number | null;
   positionCount: number;
+  /** Positions excluded from the value/P&L totals because they carry no
+   * mark — surfaces should say the totals exclude them. */
+  unpricedCount?: number;
   // Phase 3: distributions + today's change + data quality
   totalDistributionsGbp?: number;
   todayChangeGbp?: number;
@@ -98,10 +115,52 @@ export interface CoOwnPortfolioResult {
 const EMPTY_SUMMARY: CoOwnPortfolioSummary = {
   totalValueGbp: 0,
   totalUnits: 0,
-  totalUnrealizedGbp: 0,
-  totalRealizedGbp: 0,
+  totalUnrealizedGbp: null,
+  totalRealizedGbp: null,
   positionCount: 0,
 };
+
+/**
+ * Shared summary builder — both adapters (projection + legacy) must total
+ * identically. Unpriced positions (no mark) are excluded from value and
+ * P&L totals and counted in `unpricedCount`; a null P&L field is never
+ * coerced into the sums — a total is null when no position reports it.
+ */
+function buildPortfolioSummary(positions: CoOwnPositionVM[]): CoOwnPortfolioSummary {
+  let totalValueGbp = 0;
+  let totalUnits = 0;
+  let totalUnrealizedGbp = 0;
+  let totalRealizedGbp = 0;
+  let hasUnrealized = false;
+  let hasRealized = false;
+  let unpricedCount = 0;
+
+  for (const p of positions) {
+    totalUnits += p.unitsOwned;
+    if (p.markedValueGbp != null) {
+      totalValueGbp += p.markedValueGbp;
+    } else {
+      unpricedCount += 1;
+    }
+    if (p.unrealizedPnlGbp != null) {
+      totalUnrealizedGbp += p.unrealizedPnlGbp;
+      hasUnrealized = true;
+    }
+    if (p.realizedPnlGbp != null) {
+      totalRealizedGbp += p.realizedPnlGbp;
+      hasRealized = true;
+    }
+  }
+
+  return {
+    totalValueGbp,
+    totalUnits,
+    totalUnrealizedGbp: hasUnrealized ? totalUnrealizedGbp : null,
+    totalRealizedGbp: hasRealized ? totalRealizedGbp : null,
+    positionCount: positions.length,
+    unpricedCount,
+  };
+}
 
 // ── Backend portfolio projection (bounded single query) ──
 // The backend now exposes `GET /co-own/portfolio` which returns every
@@ -127,6 +186,9 @@ interface CoOwnPortfolioProjectionHolding {
   marketValueGbp: number | null;
   costBasisGbp: number;
   unrealisedPnlGbp: number | null;
+  /** Realised P&L for this holding — camelCase contract field.
+   *  number | null: null means the backend does not know it (never 0). */
+  realizedPnlGbp?: number | null;
   marketStatus: string;
   offeringStatus: string;
   bestBidGbp: number | null;
@@ -160,12 +222,14 @@ function mapMarkSource(basis: CoOwnPortfolioMarkBasis): 'last' | 'reference' {
  *
  * Unlike the legacy N+1 adapter, this performs a single network round-trip.
  * Fields the projection does not expose (asset total supply, listing link,
- * issuer id, realised P&L, stable unit price) are populated with honest
+ * issuer id, stable unit price) are populated with honest
  * defaults so the VM contract is preserved without fabricating data:
  *   - `ownershipPct` is 0 because the projection does not expose asset total
  *     supply — never imply a percentage we cannot compute.
- *   - `realizedPnlGbp` is 0 (the projection reports unrealised only).
  *   - `listingId` / `issuerId` are empty strings (unknown, not fabricated).
+ * Unpriced positions (markBasis 'none') keep null mark/value/P&L all the way
+ * through — a missing mark is rendered as "—"/"Unpriced" downstream, never
+ * coerced to £0.00 or folded into totals.
  *
  * Throws when the endpoint is unreachable or returns a non-OK payload so the
  * caller can fall back to the legacy adapter.
@@ -191,15 +255,23 @@ export async function fetchCoOwnPortfolioProjection(userId: string): Promise<CoO
     const sellableUnits = Math.max(0, Math.min(h.sellableUnits, unitsOwned));
     const reservedUnits = Math.max(0, unitsOwned - sellableUnits);
 
-    const markPrice = h.unitPriceGbp ?? 0;
+    // Money integrity (audit P0): a null projection mark stays null through
+    // the VM. `?? 0` used to turn "no mark" into £0.00 and unrealised P&L
+    // into −cost basis — the row then claimed a −100% loss that never
+    // happened and the summary folded a fake £0 into the portfolio total.
+    const markPrice = h.unitPriceGbp ?? null;
     const markSource = mapMarkSource(h.markBasis);
     const markAgeSeconds = h.markAgeSeconds ?? null;
-    const markIsStale = markAgeSeconds != null && markAgeSeconds > 24 * 60 * 60;
+    const markIsStale = markPrice != null && markAgeSeconds != null && markAgeSeconds > 24 * 60 * 60;
 
-    const markedValueGbp = h.marketValueGbp ?? unitsOwned * markPrice;
+    const markedValueGbp = h.marketValueGbp ?? (markPrice != null ? unitsOwned * markPrice : null);
     const currentValueGbp = markedValueGbp;
     const avgEntryPriceGbp = unitsOwned > 0 ? h.costBasisGbp / unitsOwned : 0;
-    const unrealizedPnlGbp = h.unrealisedPnlGbp ?? (markPrice - avgEntryPriceGbp) * unitsOwned;
+    const unrealizedPnlGbp =
+      h.unrealisedPnlGbp ?? (markPrice != null ? (markPrice - avgEntryPriceGbp) * unitsOwned : null);
+    // Realised P&L rides the same payload (number | null). Null = the
+    // backend does not report it — never fabricated to 0.
+    const realizedPnlGbp = h.realizedPnlGbp ?? null;
 
     // U39: sale proceeds must only count sellable units, never reserved.
     const effectiveSaleDepth = Math.max(0, Math.min(h.bidDepthUnits, sellableUnits));
@@ -243,7 +315,7 @@ export async function fetchCoOwnPortfolioProjection(userId: string): Promise<CoO
       estimatedSaleProceedsGbp: effectiveSaleProceeds,
       saleDepthUnits: effectiveSaleDepth,
       avgEntryPriceGbp,
-      realizedPnlGbp: 0,
+      realizedPnlGbp,
       unrealizedPnlGbp,
       availableUnits: sellableUnits,
       sellableUnits: isOpen ? sellableUnits : 0,
@@ -262,13 +334,7 @@ export async function fetchCoOwnPortfolioProjection(userId: string): Promise<CoO
     });
   }
 
-  const summary: CoOwnPortfolioSummary = {
-    totalValueGbp: positions.reduce((sum, p) => sum + p.currentValueGbp, 0),
-    totalUnits: positions.reduce((sum, p) => sum + p.unitsOwned, 0),
-    totalUnrealizedGbp: positions.reduce((sum, p) => sum + p.unrealizedPnlGbp, 0),
-    totalRealizedGbp: positions.reduce((sum, p) => sum + p.realizedPnlGbp, 0),
-    positionCount: positions.length,
-  };
+  const summary = buildPortfolioSummary(positions);
 
   const partial = payload.partial === true;
   return {
@@ -462,13 +528,7 @@ async function fetchCoOwnPortfolioPositionsLegacy(
     });
   }
 
-  const summary: CoOwnPortfolioSummary = {
-    totalValueGbp: positions.reduce((sum, p) => sum + p.currentValueGbp, 0),
-    totalUnits: positions.reduce((sum, p) => sum + p.unitsOwned, 0),
-    totalUnrealizedGbp: positions.reduce((sum, p) => sum + p.unrealizedPnlGbp, 0),
-    totalRealizedGbp: positions.reduce((sum, p) => sum + p.realizedPnlGbp, 0),
-    positionCount: positions.length,
-  };
+  const summary = buildPortfolioSummary(positions);
 
   const partial = failedAssetIds.length > 0;
   return { positions, summary, holdingsCount: holdings.length, ...(partial ? { partial, failedAssetIds } : {}) };

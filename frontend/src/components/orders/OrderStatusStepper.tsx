@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Space, Radius, Typography, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { formatShortDateTime } from '../../utils/dateFormat';
@@ -63,7 +64,7 @@ export function OrderStatusStepper({
     return (
       <View style={[styles.container, styles.failureContainer]}>
         <View style={[styles.stageIconWrap, styles.failureIconWrap]}>
-          <Ionicons name="close-circle" size={20} color={colors.dangerText} />
+          <AppIcon name="closeCircle" variant="filled" size="md" color="dangerText" decorative />
         </View>
         <Text style={[styles.failureLabel, { color: colors.dangerText }]}>{failureLabel}</Text>
       </View>
@@ -93,7 +94,7 @@ export function OrderStatusStepper({
                   isCurrent && styles.stageIconWrapActive,
                 ]}
               >
-                <Ionicons name={config.icon} size={16} color={iconColor} />
+                <AppIcon name={config.icon} size="sm" color={iconColor} decorative />
               </View>
               <Text
                 style={[

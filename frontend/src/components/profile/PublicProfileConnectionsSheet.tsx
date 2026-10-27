@@ -8,9 +8,9 @@ import {
   useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 // FlashList v2 measures actual item heights — no estimatedItemSize needed.
-import { Ionicons } from '@expo/vector-icons';
 import { NativeSheet } from '../../platform/native';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -235,16 +235,17 @@ export function PublicProfileConnectionsSheet({
             accessibilityRole="button"
             accessibilityLabel="Retry loading connections"
           >
-            <Ionicons name="cloud-offline-outline" size={32} color={colors.textMuted} />
+            <AppIcon name="cloud-offline-outline" size="hero" color="textMuted" decorative />
             <Text style={styles.stateTitle}>Couldn't load {segment === 'followers' ? 'followers' : 'following'}</Text>
             <Text style={styles.stateSub}>Tap to retry</Text>
           </Pressable>
         ) : items.length === 0 ? (
           <View style={styles.stateWrap}>
-            <Ionicons
+            <AppIcon
               name={segment === 'followers' ? 'people-outline' : 'person-add-outline'}
-              size={32}
-              color={colors.textMuted}
+              size="hero"
+              color="textMuted"
+              decorative
             />
             <Text style={styles.stateTitle}>
               {segment === 'followers' ? 'No followers yet' : 'Not following anyone'}

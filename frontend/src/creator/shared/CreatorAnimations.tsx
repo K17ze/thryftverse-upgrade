@@ -12,8 +12,8 @@
  *   - no bounce, no continuous pulsing (except empty-state icon)
  *   - reduced-motion fallback: instant
  */
-import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Pressable, PressableProps, ViewStyle, useWindowDimensions, Text } from 'react-native';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { BackHandler, View, StyleSheet, Pressable, PressableProps, ViewStyle, useWindowDimensions, Text } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
@@ -25,10 +25,11 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { SheetChrome, sheetFrameFor } from './sheetChrome';
 
 // ── PressScale ─────────────────────────────────────────────────────
 // Wraps a Pressable with spring-based scale-on-press feedback.
@@ -94,8 +95,13 @@ export function PressScale({
 
 // ── SheetContainer ─────────────────────────────────────────────────
 // Animated bottom sheet with:
-//   - 24px top corner radius (Radius.xxl)
-//   - 36x5 grabber handle in a 44pt accessible target
+//   - 24px top corner radius (SheetChrome.radius / named Radius.sheet role)
+//   - 32x4 grabber handle inside a 48pt grab band (the band is layout and the
+//     pan anchor, not a control — see the Name/Role/Value note in the render),
+//     with 20pt below before content
+//   - 60pt title header band (48pt Done control + 6pt inset) with a
+//     64pt-wide, 48pt-tall Done control
+//   - full-bleed through 640pt, then centred with equal side insets
 //   - slide-up entrance (220ms ease-out, no spring bounce)
 //   - velocity-aware swipe-to-dismiss (off-screen target = window height)
 //   - backdrop fade (180ms)
@@ -136,7 +142,8 @@ export function SheetContainer({
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const sheetFrame = sheetFrameFor(windowWidth);
   // The off-screen target is the live window height — never a hardcoded
   // constant — so entrance/exit fully clear the viewport on any device
   // (a hardcoded 1000 leaves a >1000px sheet peeking, and overruns on
@@ -187,7 +194,48 @@ export function SheetContainer({
   // the sheet fully exits regardless of its own height. Reduced motion:
   // instant dismiss on any downward swipe.
   const DISMISS_VELOCITY = 500;
-  const offScreenTarget = windowHeight;
+
+  // One owner for "this sheet is closing", reached from three places: a
+  // downward swipe past the threshold, a tap on the backdrop, and the Android
+  // back button. The completion is carried by the animation callback rather
+  // than a hard-coded timer, so onClose can never fire before the sheet has
+  // actually left the viewport (this used to be a 280ms setTimeout beside a
+  // Motion.duration.slow animation — two numbers that could drift apart).
+  const dismissSheet = useCallback(() => {
+    if (isDismissingSV.value) return;
+    isDismissingSV.value = true;
+    if (reduceMotion) {
+      translateY.value = windowHeight;
+      backdropOpacity.value = 0;
+      onClose();
+      return;
+    }
+    translateY.value = withTiming(
+      windowHeight,
+      { duration: Motion.duration.slow, easing: Easing.in(Easing.ease) },
+      // runOnJS, not a direct call: this completion runs on Reanimated's UI
+      // runtime, and `onClose` is a React callback that sets state on the JS
+      // thread. Calling it from here leaves the sheet visually gone but still
+      // logically open.
+      (finished) => { if (finished) runOnJS(onClose)(); },
+    );
+    backdropOpacity.value = withTiming(0, { duration: Motion.duration.normal });
+  }, [isDismissingSV, onClose, reduceMotion, translateY, windowHeight, backdropOpacity]);
+
+  // Android back must dismiss the sheet the way a swipe does. Without this the
+  // press falls through to the navigator, which has nothing to pop while a
+  // sheet is open — the exact shape of "The action 'GO_BACK' was not handled
+  // by any navigator" in the runtime log. BackHandler runs handlers in reverse
+  // registration order, so a sheet mounted after its screen owns the back
+  // press for as long as it is open, and releases it when it closes.
+  useEffect(() => {
+    if (!visible || typeof BackHandler?.addEventListener !== 'function') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      dismissSheet();
+      return true;
+    });
+    return () => { subscription.remove(); };
+  }, [visible, dismissSheet]);
 
   const panGesture = Gesture.Pan()
     .activeOffsetY(10)
@@ -201,27 +249,14 @@ export function SheetContainer({
       // The threshold reads the measured sheet height live on the UI
       // thread — a render-time capture could be stale by a frame.
       const dismissThreshold = Math.max(100, sheetHeightSV.value * 0.25);
-      const shouldDismiss = e.translationY > dismissThreshold || e.velocityY > DISMISS_VELOCITY;
-      if (shouldDismiss) {
-        isDismissingSV.value = true;
-        if (reduceMotion) {
-          translateY.value = offScreenTarget;
-          backdropOpacity.value = 0;
-          runOnJS(onClose)();
-        } else {
-          translateY.value = withTiming(offScreenTarget, { duration: Motion.duration.slow, easing: Easing.in(Easing.ease) });
-          backdropOpacity.value = withTiming(0, { duration: Motion.duration.normal });
-          // Fire onClose after the dismiss animation completes.
-          setTimeout(() => {
-            runOnJS(onClose)();
-          }, 280);
-        }
-      } else {
-        // Settle back to rest — 200ms ease-out, no spring overshoot.
-        translateY.value = reduceMotion
-          ? withTiming(0, { duration: Motion.duration.instant })
-          : withTiming(0, { duration: Motion.duration.normal, easing: Motion.easing.entrance });
+      if (e.translationY > dismissThreshold || e.velocityY > DISMISS_VELOCITY) {
+        runOnJS(dismissSheet)();
+        return;
       }
+      // Settle back to rest — 200ms ease-out, no spring overshoot.
+      translateY.value = reduceMotion
+        ? withTiming(0, { duration: Motion.duration.instant })
+        : withTiming(0, { duration: Motion.duration.normal, easing: Motion.easing.entrance });
     });
 
   const sheetStyle = useAnimatedStyle(() => ({
@@ -239,8 +274,8 @@ export function SheetContainer({
       {/* Backdrop — dimming scrim (skipped in compact mode so the canvas
           stays visible and interactive while browsing). */}
       {!compact && (
-        <Reanimated.View style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel="Close sheet" accessibilityHint="Dismisses the sheet" accessibilityRole="button" />
+        <Reanimated.View accessibilityElementsHidden={!visible} style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={dismissSheet} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel="Close sheet" accessibilityHint="Dismisses the sheet" accessibilityRole="button" />
         </Reanimated.View>
       )}
 
@@ -249,11 +284,15 @@ export function SheetContainer({
           per AGENTS.md §4, glass effects are an AI tell on content chrome. */}
       <GestureDetector gesture={panGesture}>
         <Reanimated.View
+          accessibilityViewIsModal={visible}
           style={[
             sheetStyles.sheet,
             {
-              borderTopLeftRadius: Radius.xxl,
-              borderTopRightRadius: Radius.xxl,
+              width: sheetFrame.width,
+              left: sheetFrame.left,
+              right: sheetFrame.right,
+              borderTopLeftRadius: SheetChrome.radius,
+              borderTopRightRadius: SheetChrome.radius,
               maxHeight: `${effectiveMaxHeight * 100}%`,
               paddingBottom: Math.max(insets.bottom, Space.lg),
               overflow: 'hidden',
@@ -268,12 +307,18 @@ export function SheetContainer({
           {/* 1pt top hairline — gives the solid sheet edge definition */}
           <View style={[sheetStyles.hairlineTop, { backgroundColor: colors.border }]} />
           {/* Grabber handle — primary gesture anchor (whole sheet is pannable).
-              Wrapped in a 44pt accessible target per AGENTS.md §4. */}
+              Wrapped in the 48pt touch band owned by SheetChrome. */}
+          {/* The grab band is a drawing and a gesture anchor, not a control.
+              It carries no role: an `adjustable` element with no value, no
+              action and no onAccessibilityAction advertises a function that
+              does not exist (WCAG 4.1.2 Name, Role, Value). Dismissal is
+              already named three ways — the labelled backdrop button, the
+              Done control when the sheet has a title, and the Android back
+              button — plus the pan gesture itself. */}
           <View
             style={sheetStyles.handleContainer}
-            accessibilityRole="adjustable"
-            accessibilityLabel="Drag down to close"
-            accessibilityHint="Drag downward to dismiss this sheet"
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
           >
             <View style={[sheetStyles.handle, { backgroundColor: colors.textMuted }]} />
           </View>
@@ -281,9 +326,12 @@ export function SheetContainer({
               caller that passes the `title` prop). */}
           {title && (
             <View style={[sheetStyles.header, { borderBottomColor: colors.border }]}>
-              <Text style={[sheetStyles.title, { color: colors.textPrimary }]}>{title}</Text>
+              {/* A header role is how Android/iOS announce the panel's name when
+                  focus enters the sheet — with accessibilityViewIsModal above,
+                  that becomes the first thing a screen reader says. */}
+              <Text accessibilityRole="header" style={[sheetStyles.title, { color: colors.textPrimary }]}>{title}</Text>
               <PressScale
-                onPress={onClose}
+                onPress={dismissSheet}
                 style={sheetStyles.doneBtn}
                 accessibilityLabel="Done"
                 accessibilityHint={doneHint}
@@ -308,8 +356,6 @@ const sheetStyles = StyleSheet.create({
   sheet: {
     position: 'absolute',
     bottom: 0,
-    left: 0,
-    right: 0,
     paddingTop: Space.xs,
   },
   hairlineTop: {
@@ -322,14 +368,14 @@ const sheetStyles = StyleSheet.create({
   handleContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 44,
-    minHeight: 44,
-    paddingVertical: Space.xs,
+    minWidth: SheetChrome.touchTarget.row,
+    height: SheetChrome.handle.touchHeight,
+    marginBottom: SheetChrome.handle.bottomPadding,
   },
   handle: {
-    width: 36,
-    height: 5,
-    borderRadius: Radius.full,
+    width: SheetChrome.grabber.width,
+    height: SheetChrome.grabber.height,
+    borderRadius: SheetChrome.grabber.borderRadius,
     opacity: 0.3,
   },
   header: {
@@ -337,7 +383,11 @@ const sheetStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm,
+    // 6, not 8: the band's own minimum is 60 (the height the references name),
+    // and its tallest child is the 48pt Done control. 48 + 6 + 6 = 60 draws
+    // the named band; with 8 the same sheet drew 64 while claiming 60.
+    paddingVertical: Space.xsSm,
+    minHeight: SheetChrome.header.minHeight,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   title: {
@@ -345,8 +395,8 @@ const sheetStyles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
   },
   doneBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: SheetChrome.done.minWidth,
+    minHeight: SheetChrome.done.minHeight,
     justifyContent: 'center',
     alignItems: 'flex-end',
   },

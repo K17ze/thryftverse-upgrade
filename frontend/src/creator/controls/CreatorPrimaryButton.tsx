@@ -20,7 +20,6 @@
  */
 import React, { useCallback } from 'react';
 import { StyleSheet, Pressable, ActivityIndicator, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -28,7 +27,8 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
-import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Radius, Space, PressScale } from '../../theme/designTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { FontFamily } from '../../theme/designTokens';
@@ -112,7 +112,6 @@ export function CreatorPrimaryButton({
 
   const isDisabled = disabled || loading;
   const labelColor = colors.textInverse;
-  const iconColor = labelColor;
 
   return (
     <Pressable
@@ -141,12 +140,13 @@ export function CreatorPrimaryButton({
             {(icon || glyph) && (
               <View style={styles.iconWrap}>
                 {glyph ? (
-                  <CreatorGlyph name={glyph} size={ICON_SIZE} color={iconColor} />
+                  <CreatorGlyph name={glyph} size={ICON_SIZE} colorRole="inverse" strokeWidth={IONICONS_MATCH_STROKE} />
                 ) : icon ? (
-                  <Ionicons
-                    name={icon as React.ComponentProps<typeof Ionicons>['name']}
+                  <AppIcon
+                    name={icon}
                     size={ICON_SIZE}
-                    color={iconColor}
+                    colorRole="inverse"
+                    decorative
                   />
                 ) : null}
               </View>

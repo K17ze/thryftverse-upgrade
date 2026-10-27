@@ -8,8 +8,8 @@ import {
   ScrollView,
   TextInput,
   useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { HitSlop, IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -90,7 +90,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
             <View key={i} style={[styles.quizPreviewOption, correctIdx === i && styles.quizPreviewOptionCorrect]}>
               <Text style={styles.quizPreviewOptionText} numberOfLines={1}>{opt.trim()}</Text>
               {correctIdx === i && (
-                <Ionicons name="checkmark-circle" size={IconGrammar.metadata} color={colors.successText} aria-hidden={true} />
+                <AppIcon name="checkmark-circle" size="sm" color="successText" decorative />
               )}
             </View>
           ))}
@@ -123,7 +123,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
               // quizCorrectDot draws a 28pt box; derive the remainder up to 48.
               hitSlop={HitSlop.around(28)}
             >
-              {correctIdx === i && <Ionicons name="checkmark" size={IconGrammar.metadata} color={colors.scrimTextPrimary} aria-hidden={true} />}
+              {correctIdx === i && <AppIcon concept="check" size="sm" color="scrimTextPrimary" decorative />}
             </Pressable>
             <TextInput
               style={[styles.textInput, { flex: 1, minHeight: 44 }]}
@@ -148,7 +148,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
                 accessibilityRole="button"
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
-                <Ionicons name="close-circle" size={IconGrammar.standard} color={colors.dangerText} aria-hidden={true} />
+                <AppIcon name="close-circle" size="standard" color="dangerText" decorative />
               </Pressable>
             )}
           </View>
@@ -162,7 +162,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
             accessibilityRole="button"
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="add-circle-outline" size={IconGrammar.standard} color={colors.brand} aria-hidden={true} />
+            <AppIcon name="add-circle-outline" size="standard" color="brand" decorative />
             <Text style={styles.quizAddOptionText}>Add Option</Text>
           </Pressable>
         )}

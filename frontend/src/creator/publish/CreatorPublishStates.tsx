@@ -1,8 +1,9 @@
 import React, { useMemo, useEffect } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
-import { IconGrammar, Space } from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { PressScale } from '../shared/CreatorAnimations';
 import type { useHaptic } from '../../hooks/useHaptic';
@@ -131,7 +132,7 @@ export function ErrorStateView({
 
   return (
     <Reanimated.View style={[localStyles.centerState, animatedStyle]}>
-      <Ionicons name="alert-circle-outline" size={24} color={colors.dangerText} aria-hidden={true} />
+      <AppIcon name="alert" size="lg" color="dangerText" decorative />
       <Text style={localStyles.errorTitle}>{t('publish.errorTitle')}</Text>
       <Text style={localStyles.errorDetail}>{humanizePublishError(errorMessage, t('publish.genericError'))}</Text>
       <PressScale
@@ -196,7 +197,7 @@ export function SuccessView({
   return (
     <Reanimated.View style={[localStyles.centerState, contentStyle]}>
       <Reanimated.View style={[localStyles.successCircle, iconStyle]}>
-        <Ionicons name="checkmark" size={IconGrammar.hero} color={colors.successText} aria-hidden={true} />
+        <AppIcon concept="check" size="xl" color="successText" decorative />
       </Reanimated.View>
       <Text style={localStyles.successTitle}>{t('publish.sharedTitle')}</Text>
       <PressScale
@@ -276,7 +277,7 @@ export function UnknownOutcomeView({
       accessibilityLiveRegion="polite"
     >
       <View style={localStyles.unknownCircle}>
-        <Ionicons name="help" size={IconGrammar.hero} color={colors.warningText} aria-hidden={true} />
+        <AppIcon name="help" variant="filled" size="xl" color="warningText" decorative />
       </View>
       <Text style={localStyles.centerStateTitle}>{t('publish.resultUnknown')}</Text>
       <Text style={localStyles.centerStateText}>
@@ -295,7 +296,7 @@ export function UnknownOutcomeView({
         scale={0.97}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
-        <Ionicons name="refresh-outline" size={IconGrammar.metadata} color={colors.textInverse} style={{ marginRight: Space.sm }} aria-hidden={true} />
+        <AppIcon name="refresh-outline" size="sm" color="textInverse" style={{ marginRight: Space.sm }} decorative />
         <Text style={localStyles.retryBtnText}>{isChecking ? t('publish.checking') : checkLabelText}</Text>
       </PressScale>
     </Reanimated.View>
@@ -332,7 +333,7 @@ export function ConflictStateView({
   return (
     <Reanimated.View style={[localStyles.centerState, animatedStyle]}>
       <View style={localStyles.errorCircle}>
-        <Ionicons name="sync-outline" size={IconGrammar.hero} color={colors.warningText} aria-hidden={true} />
+        <AppIcon name="sync-outline" size="xl" color="warningText" decorative />
       </View>
       <Text style={localStyles.centerStateTitle}>{t('publish.conflictTitle')}</Text>
       <Text style={localStyles.centerStateText}>
@@ -402,7 +403,7 @@ export function ScheduleFailedView({
   return (
     <Reanimated.View style={[localStyles.centerState, animatedStyle]}>
       <View style={localStyles.errorCircle}>
-        <Ionicons name="time-outline" size={IconGrammar.hero} color={colors.dangerText} aria-hidden={true} />
+        <AppIcon name="time-outline" size="xl" color="dangerText" decorative />
       </View>
       <Text style={localStyles.centerStateTitle}>{t('publish.scheduleFailedTitle')}</Text>
       <Text style={localStyles.centerStateText}>
@@ -504,7 +505,7 @@ export function ConfirmationView({
 
   return (
     <Reanimated.View style={[styles.centerState, contentStyle]}>
-      <Ionicons name={icon} size={IconGrammar.hero} color={iconColor} aria-hidden={true} />
+      <AppIcon name={icon} size="xl" color={iconColor} decorative />
       <Text style={styles.successTitle}>{title}</Text>
       <Text style={styles.centerStateText}>{body}</Text>
       <View style={styles.successBtnGroup}>

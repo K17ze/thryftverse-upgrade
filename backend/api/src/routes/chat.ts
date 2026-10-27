@@ -2425,7 +2425,7 @@ app.get('/chat/conversations/:conversationId/messages', async (request) => {
              m.body_ciphertext, m.key_version,
              m.metadata, m.created_at::text, m.client_message_id,
              m.reply_to_message_id, m.deleted_for_everyone_at,
-             m.edit_version, m.edited_at::text
+             m.edit_version, m.edited_at::text, m.moderation_state
       FROM chat_messages m
       WHERE m.conversation_id = $1
         AND m.deleted_for_everyone_at IS NULL
@@ -3438,6 +3438,11 @@ app.post('/chat/conversations/:conversationId/messages', {
       replyToMessageId: payload.replyToMessageId ?? undefined,
       scamWarning: scamScan.severity === 'medium' || undefined,
       poll: createdPoll ?? undefined,
+      // The row was just persisted as quarantined and is filtered out of
+      // every other participant's read path. The send response must carry the
+      // same verdict the list route carries, or the sender sees a delivered
+      // message that no one else ever receives.
+      moderationState: ownerDecision === 'quarantine' ? 'quarantined' as const : undefined,
     },
   };
 });
@@ -4226,39 +4231,37 @@ app.post('/chat/conversations/:conversationId/report', async (request, reply) =>
     conversationId: z.string().min(2).max(120),
   });
   const bodySchema = z.object({
-    // The shared report catalogue (native reportLogic.ts + web
-    // ReportSheet — 12 keys) is wider than this route's canonical
-    // buckets. Aliases fold the extra reasons into the canonical reason
-    // rather than 400ing a real report.
+    // The shared report catalogue (native reportLogic.ts + web ReportSheet)
+    // speaks the safety reason taxonomy directly. Those codes are accepted
+    // unchanged: severity_class, is_illegal_content and the minor-safety flag
+    // are read from safety_reason_codes by the intake path, so a hate-speech
+    // report stays a severity-3 illegal-content report and a minor-safety
+    // report stays an emergency case involving a minor. Collapsing them into a
+    // generic bucket before intake flattened all of that to severity 1.
+    // The three chat-era aliases stay accepted for clients that still send
+    // them; the intake map folds them onto the same codes.
     reason: z
       .string()
       .trim()
       .min(2)
       .max(60)
-      .transform(
-        (v) =>
-          (
-            {
-              scam: 'scam_fraud',
-              counterfeit: 'scam_fraud',
-              off_platform: 'off_platform_payment',
-              hate_speech: 'inappropriate_content',
-              prohibited: 'inappropriate_content',
-              misinformation: 'inappropriate_content',
-              privacy: 'inappropriate_content',
-              minor_safety: 'inappropriate_content',
-            } as Record<string, string>
-          )[v] ?? v,
-      )
       .pipe(
         z.enum([
           'spam',
           'harassment',
+          'hate_speech',
+          'counterfeit',
+          'prohibited',
+          'off_platform',
+          'scam',
+          'misinformation',
+          'privacy',
+          'impersonation',
+          'minor_safety',
+          'other',
           'scam_fraud',
           'inappropriate_content',
           'off_platform_payment',
-          'impersonation',
-          'other',
         ]),
       ),
     details: z.string().trim().max(2000).optional(),

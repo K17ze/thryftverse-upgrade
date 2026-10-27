@@ -31,8 +31,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
@@ -170,7 +170,7 @@ export default function AIPreferencesScreen({ navigation }: Props) {
         accessibilityRole="header"
         accessibilityLabel={ts('aiPreferences.deviceNoticeA11y')}
       >
-        <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+        <AppIcon concept="info" size="sm" color="textSecondary" decorative />
         <Text style={styles.demoBannerText}>
           {ts('aiPreferences.deviceNotice')}
         </Text>
@@ -287,7 +287,7 @@ export default function AIPreferencesScreen({ navigation }: Props) {
       {/* ── Data usage — inline explanation ── */}
         <View style={styles.dataUsageBlock}>
           <View style={styles.dataUsageHeader}>
-            <Ionicons name="server-outline" size={18} color={colors.textSecondary} />
+            <AppIcon name="server-outline" size="compact" color="textSecondary" decorative />
             <Text style={[styles.dataUsageTitle, { color: colors.textPrimary }]}>{ts('aiPreferences.dataUsageTitle')}</Text>
           </View>
           <Text style={[styles.dataUsageBody, { color: colors.textSecondary }]}>

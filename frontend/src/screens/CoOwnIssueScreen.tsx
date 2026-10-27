@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Space, Radius, DockConstants, Stroke } from '../theme/designTokens';
@@ -144,7 +144,7 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
           /* ── Confirmation view with case reference ── */
           <View style={styles.confirmation}>
             <View style={[styles.confirmationIcon, { backgroundColor: colors.success }]}>
-              <Ionicons name="checkmark" size={28} color={colors.surface} />
+              <AppIcon concept="check" size="xl" color="surface" decorative />
             </View>
             <Text style={[styles.confirmationTitle, { color: colors.textPrimary }]}>
               Case submitted
@@ -157,7 +157,7 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
             </Text>
             {assetId && (
               <View style={[styles.assetContext, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Ionicons name="bag-handle-outline" size={16} color={colors.textMuted} />
+                <AppIcon concept="cart" size="sm" color="textMuted" decorative />
                 <Text style={[styles.assetContextLabel, { color: colors.textMuted }]}>Item:</Text>
                 <Text style={[styles.assetContextText, { color: colors.textPrimary }]} numberOfLines={1}>
                   {assetTitle ?? 'Item unavailable'}
@@ -170,7 +170,7 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
             {/* Asset context — show title, not UUID */}
             {assetId && (
               <View style={[styles.assetContext, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Ionicons name="bag-handle-outline" size={16} color={colors.textMuted} />
+                <AppIcon concept="cart" size="sm" color="textMuted" decorative />
                 <Text style={[styles.assetContextLabel, { color: colors.textMuted }]}>Item:</Text>
                 <Text style={[styles.assetContextText, { color: colors.textPrimary }]} numberOfLines={1}>
                   {assetTitle ?? (isAssetTitleLoading ? 'Loading…' : 'Item unavailable')}
@@ -201,7 +201,7 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
                       accessibilityLabel={cat.label}
                       accessibilityState={{ selected: active }}
                     >
-                      <Ionicons name={cat.icon} size={22} color={active ? colors.brand : colors.textSecondary} />
+                      <AppIcon name={cat.icon} size="standard" color={active ? 'brand' : 'textSecondary'} decorative />
                       <Text style={[styles.categoryLabel, { color: active ? colors.brand : colors.textPrimary }]}>
                         {cat.label}
                       </Text>
@@ -240,7 +240,7 @@ export default function CoOwnIssueScreen({ navigation, route }: Props) {
             <View style={styles.note}>
               <View style={[styles.noteCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <View style={styles.noteIconWrap}>
-                  <Ionicons name="information-circle" size={16} color={colors.textSecondary} />
+                  <AppIcon concept="info" variant="filled" size="sm" color="textSecondary" decorative />
                 </View>
                 <View style={styles.noteTextWrap}>
                   <Text style={[styles.noteTitle, { color: colors.textPrimary }]}>

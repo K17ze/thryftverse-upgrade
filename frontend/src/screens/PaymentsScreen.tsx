@@ -6,6 +6,7 @@ import {
   Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -290,7 +291,7 @@ export default function PaymentsScreen({ navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel={t('payments.a11y.addPaymentMethod')}
             >
-              <Ionicons name="add" size={22} color={colors.brand} aria-hidden={true} />
+              <AppIcon concept="add" size="standard" color="brand" decorative />
             </AnimatedPressable>
           }
         />
@@ -346,7 +347,7 @@ export default function PaymentsScreen({ navigation }: Props) {
               checkout' message next to the card number field is more
               effective than security badges in the footer." */}
           <View style={[styles.inlineTrustRow, { borderColor: colors.border }]}>
-            <Ionicons name="lock-closed-outline" size={14} color={colors.successText} aria-hidden={true} />
+            <AppIcon concept="lock" size="xs" color="successText" decorative />
             <Text style={[styles.inlineTrustText, { color: colors.textSecondary }]}>
               {t('payments.trust.inline')}
             </Text>
@@ -419,7 +420,7 @@ export default function PaymentsScreen({ navigation }: Props) {
           {allowCards ? (
             <AppButton
               title={t('payments.cards.addNew')}
-              icon={<Ionicons name="add" size={18} color={colors.textPrimary} aria-hidden={true} />}
+              icon={<AppIcon concept="add" size="compact" color="textPrimary" decorative />}
               style={styles.addBtn}
               variant="secondary"
               size="sm"

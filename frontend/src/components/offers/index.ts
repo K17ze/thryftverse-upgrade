@@ -1,12 +1,22 @@
 export {
   OfferRow,
   effectiveOfferStatus,
+  resolveOfferCountdown,
+  resolveOfferHold,
+  offerAnswerIsStale,
+  nextOfferTickMs,
   resolveOfferActions,
   offerActionCopyKey,
   offerStatusCopyKey,
   formatOfferTimeLeft,
 } from './OfferRow';
-export type { OfferRowAction, OfferRowProps, OfferStatusCopyKey } from './OfferRow';
+export type {
+  OfferCountdown,
+  OfferHold,
+  OfferRowAction,
+  OfferRowProps,
+  OfferStatusCopyKey,
+} from './OfferRow';
 export {
   negotiationKey,
   negotiationRows,

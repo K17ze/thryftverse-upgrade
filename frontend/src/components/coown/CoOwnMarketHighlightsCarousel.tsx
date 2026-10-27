@@ -9,8 +9,8 @@ import {
   View,
 } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -155,10 +155,12 @@ export function CoOwnMarketHighlightsCarousel({
             <Text style={styles.localReference} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} maxFontSizeMultiplier={1.25}>{item.localReferenceLabel}</Text>
             {item.dayMoveLabel ? (
               <View style={styles.moveGroup}>
-                <Ionicons
+                <AppIcon
                   name={item.dayMoveDirection === 'up' ? 'arrow-up' : item.dayMoveDirection === 'down' ? 'arrow-down' : 'remove'}
-                  size={11}
+                  variant="filled"
+                  size="micro"
                   color={moveColor}
+                  decorative
                 />
                 <Text style={[styles.moveText, { color: moveColor }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{item.dayMoveLabel}</Text>
               </View>
@@ -173,7 +175,7 @@ export function CoOwnMarketHighlightsCarousel({
             </View>
             <View style={styles.marketAction}>
               <Text style={styles.marketActionText} maxFontSizeMultiplier={1.25}>View market</Text>
-              <Ionicons name="arrow-forward" size={14} color={colors.scrimTextPrimary} />
+              <AppIcon concept="forward" variant="filled" size="xs" color="scrimTextPrimary" decorative />
             </View>
           </View>
           {item.liquidityLabel ? <Text style={styles.liquidity} numberOfLines={1} maxFontSizeMultiplier={1.2}>{item.liquidityLabel}</Text> : null}
@@ -314,7 +316,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   moveGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: Space.xxs,
     flexShrink: 0,
   },
   moveText: {

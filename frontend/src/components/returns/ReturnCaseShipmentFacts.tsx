@@ -29,7 +29,7 @@
 
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, FontFamily, HitSlop, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -84,9 +84,9 @@ export function ReturnCaseShipmentFacts({
           hitSlop={HitSlop.around(10)}
           style={({ pressed }) => [styles.labelRow, pressed && styles.labelPressed]}
         >
-          <Ionicons name="pricetag-outline" size={16} color={colors.brand} aria-hidden={true} />
+          <AppIcon concept="tag" size="sm" color="brand" decorative />
           <Text style={styles.labelText}>Return shipping label</Text>
-          <Ionicons name="open-outline" size={14} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon name="open-outline" size="xs" color="textMuted" decorative />
         </Pressable>
       ) : null}
     </View>

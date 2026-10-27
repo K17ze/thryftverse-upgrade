@@ -57,6 +57,9 @@ export interface OrderViewModel {
    */
   checkoutExpiresAt?: string | null;
   reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
+  /** Whether the hold has lapsed — the server's answer, from the database
+   *  clock. A list row must not decide this from the device clock. */
+  reservationExpired?: boolean | null;
   /** Server-derived open return case: who it waits on, its status, and the
    *  seller's response deadline. Absent or null when there is none. */
   returnCaseAwaiting?: ReturnCaseAwaiting;
@@ -247,6 +250,7 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
           status={order.status}
           expiresAt={order.checkoutExpiresAt}
           reservationStatus={order.reservationStatus}
+          reservationExpired={order.reservationExpired}
         />
 
         {/* Open resolution — a protection claim, return, or dispute is in
@@ -291,8 +295,10 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
   );
 }
 
-// Same cadence as OrderHoldNotice on the detail surface — the line shows
-// the clock time the hold ends, not a live countdown.
+// Same cadence as OrderHoldNotice on the detail surface, and used the same
+// way: only for payloads that carry no server answer about the hold. The line
+// shows the clock time the hold ends, not a live countdown, so when the server
+// has answered there is no clock to poll.
 const HOLD_TICK_MS = 15_000;
 
 /**
@@ -300,28 +306,38 @@ const HOLD_TICK_MS = 15_000;
  * still holds the item (resolveOrderHoldNotice → 'held'). When the fields
  * are absent (older payloads, no reservation) or the hold has converted or
  * lapsed, the row renders nothing rather than a guessed deadline.
+ *
+ * Liveness comes from the backend's `reservationExpired` — the database clock
+ * that owns the deadline and that POST /payments/intents enforces — so a row
+ * cannot read "Pay by 14:32" on a phone whose clock is slow and offer Pay on
+ * an order the API will refuse, or drop the line on a phone whose clock is
+ * fast while the hold is still open.
  */
 function HoldDeadlineLine({
   status,
   expiresAt,
   reservationStatus,
+  reservationExpired,
 }: {
   status: string;
   expiresAt: string | null | undefined;
   reservationStatus: OrderViewModel['reservationStatus'];
+  reservationExpired: OrderViewModel['reservationExpired'];
 }) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
+  const serverAnswered = reservationExpired !== undefined && reservationExpired !== null;
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
+    if (serverAnswered) return;
     const id = setInterval(() => setNowMs(Date.now()), HOLD_TICK_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [serverAnswered]);
 
-  const clockState = getReservationNoticeState(expiresAt, nowMs);
-  const state = resolveOrderHoldNotice(status, reservationStatus, clockState);
+  const clockState = serverAnswered ? null : getReservationNoticeState(expiresAt, nowMs);
+  const state = resolveOrderHoldNotice(status, reservationStatus, reservationExpired, clockState);
   if (state !== 'held' || !expiresAt) return null;
 
   return (

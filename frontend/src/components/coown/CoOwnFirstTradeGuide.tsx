@@ -1,11 +1,12 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppButton } from '../ui/AppButton';
 import { haptics } from '../../utils/haptics';
+import { BottomSheet } from '../BottomSheet';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -17,7 +18,7 @@ export interface CoOwnFirstTradeGuideProps {
 }
 
 interface GuideStep {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: React.ComponentProps<typeof AppIcon>['name'];
   title: string;
   body: string;
   keyTakeaway?: string;
@@ -39,7 +40,7 @@ const GUIDE_STEPS: GuideStep[] = [
     keyTakeaway: 'Review the maximum reservation before submitting',
   },
   {
-    icon: 'swap-horizontal-outline',
+    icon: 'trade',
     title: 'How selling works',
     body: 'Only settled, unreserved units can be offered for sale. A limit order fills only when compatible demand is available, so an exit can take time or may not fill at your chosen price.',
     keyTakeaway: 'An exit is not guaranteed',
@@ -111,22 +112,14 @@ export function CoOwnFirstTradeGuide({
   }, [visible]);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: colors.background }]}>
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.85} scrollable={false}>
+        <View style={styles.content}>
 
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={[styles.headerIcon, { backgroundColor: colors.brandSubtle }]}>
-                <Ionicons name="school-outline" size={18} color={colors.brand} />
+                <AppIcon name="school-outline" size="compact" color="brand" decorative />
               </View>
               <View>
                 <Text style={[styles.title, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.25}>Before your first order</Text>
@@ -168,7 +161,7 @@ export function CoOwnFirstTradeGuide({
           >
             <View style={[styles.stepCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={styles.stepIconWrap}>
-                <Ionicons name={step.icon} size={32} color={stepIconColor} />
+                <AppIcon name={step.icon} size="hero" color={stepIconColor} decorative />
               </View>
               <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>{step.title}</Text>
               <Text style={[styles.stepBody, { color: colors.textSecondary }]}>
@@ -177,7 +170,7 @@ export function CoOwnFirstTradeGuide({
 
               {step.keyTakeaway && (
                 <View style={[styles.takeawayBox, { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder }]}>
-                  <Ionicons name="bulb-outline" size={14} color={colors.brand} />
+                  <AppIcon concept="sparkle" size="xs" color="brand" decorative />
                   <Text style={[styles.takeawayText, { color: colors.textPrimary }]}>
                     {step.keyTakeaway}
                   </Text>
@@ -190,7 +183,7 @@ export function CoOwnFirstTradeGuide({
                   <Text style={[styles.recapTitle, { color: colors.textPrimary }]}>Quick recap</Text>
                   {GUIDE_STEPS.filter((s) => s.keyTakeaway).map((s, i) => (
                     <View key={i} style={styles.recapRow}>
-                      <Ionicons name="checkmark-circle-outline" size={13} color={colors.brand} />
+                      <AppIcon name="shieldCheck" size={13} color="brand" decorative />
                       <Text style={[styles.recapItem, { color: colors.textSecondary }]}>
                         {s.keyTakeaway}
                       </Text>
@@ -218,7 +211,7 @@ export function CoOwnFirstTradeGuide({
               accessibilityRole="button"
               accessibilityLabel={currentStep === 0 ? 'Close guide' : 'Previous step'}
             >
-              <Ionicons name="arrow-back" size={16} color={colors.textSecondary} />
+              <AppIcon concept="back" variant="filled" size="sm" color="textSecondary" decorative />
               <Text style={[styles.backBtnText, { color: colors.textSecondary }]}>
                 {currentStep === 0 ? 'Close' : 'Back'}
               </Text>
@@ -229,7 +222,7 @@ export function CoOwnFirstTradeGuide({
                 {onContinueToTrade && (
                   <AppButton
                     title="Start trading"
-                    icon={<Ionicons name="arrow-forward" size={16} color={colors.textInverse} />}
+                    icon={<AppIcon concept="forward" variant="filled" size="sm" color="textInverse" decorative />}
                     variant="primary"
                     size="md"
                     onPress={handleContinueToTrade}
@@ -249,7 +242,7 @@ export function CoOwnFirstTradeGuide({
             ) : (
               <AppButton
                 title="Next"
-                icon={<Ionicons name="arrow-forward" size={16} color={colors.textInverse} />}
+                icon={<AppIcon concept="forward" variant="filled" size="sm" color="textInverse" decorative />}
                 variant="primary"
                 size="md"
                 onPress={handleNext}
@@ -258,31 +251,15 @@ export function CoOwnFirstTradeGuide({
             )}
           </View>
         </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+  content: {
     paddingBottom: Space.xl,
-    maxHeight: '85%',
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.sm,
-    alignSelf: 'center',
-    marginTop: Space.sm,
-    marginBottom: Space.xs,
   },
   header: {
     flexDirection: 'row',

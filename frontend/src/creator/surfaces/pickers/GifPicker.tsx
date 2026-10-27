@@ -15,8 +15,7 @@ import { Image } from 'expo-image';
 import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -198,7 +197,7 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
         })}
       </ScrollView>
       <View style={styles.searchRow}>
-        <Ionicons name="search" size={IconGrammar.metadata} color={colors.textMuted} style={styles.searchIcon} aria-hidden={true} />
+        <AppIcon concept="search" variant="filled" size="sm" color="textMuted" style={styles.searchIcon} decorative />
         <TextInput
           style={styles.searchInput}
           placeholder="Search GIFs..."

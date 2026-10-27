@@ -10,6 +10,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { AppIcon } from '../components/common/AppIcon';
 import { Space, Radius, LetterSpacing, Stroke, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
@@ -135,7 +136,7 @@ export default function SellerVerificationScreen() {
               />
             ) : (
               <View style={[styles.assetThumb, { backgroundColor: colors.surfaceAlt }]}>
-                <Ionicons name="image-outline" size={18} color={colors.textMuted} />
+                <AppIcon concept="image" size="compact" color="textMuted" decorative />
               </View>
             )}
             <View style={styles.assetInfo}>
@@ -146,7 +147,7 @@ export default function SellerVerificationScreen() {
                 {DEMAND_TYPE_LABELS[demand.demandType] ?? demand.demandType}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
           </View>
 
           {/* Status row */}
@@ -156,10 +157,11 @@ export default function SellerVerificationScreen() {
               accessibilityRole="text"
               accessibilityLabel={`Verification status: ${isOverdue ? 'Overdue' : demand.status}`}
             >
-              <Ionicons
+              <AppIcon
                 name={statusIcon}
-                size={14}
-                color={isOverdue ? colors.dangerText : statusColor}
+                size="xs"
+                color={isOverdue ? 'dangerText' : statusColor}
+                decorative
               />
               <Text
                 style={[
@@ -200,10 +202,11 @@ export default function SellerVerificationScreen() {
           {/* Action prompt for pending demands */}
           {demand.status === 'pending' && (
             <View style={[styles.actionPrompt, { backgroundColor: colors.surfaceAlt }]}>
-              <Ionicons
+              <AppIcon
                 name={isOverdue ? 'warning-outline' : 'arrow-forward-circle-outline'}
-                size={16}
-                color={isOverdue ? colors.dangerText : colors.brand}
+                size="sm"
+                color={isOverdue ? 'dangerText' : 'brand'}
+                decorative
               />
               <Text
                 style={[

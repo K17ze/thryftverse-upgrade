@@ -72,11 +72,10 @@ export function ReturnCaseCard({
             {' · '}
             {returnCase.reasonLabel}
           </p>
-          {(returnCase.evidenceMediaUrls?.length ?? 0) > 0 ? (
+          {(returnCase.evidence?.length ?? 0) > 0 ? (
             <p className="mt-0.5 flex items-center gap-1 text-caption text-text-muted">
               <Icon name="images" size={12} className="shrink-0" />
-              {returnCase.evidenceMediaUrls!.length} photo
-              {returnCase.evidenceMediaUrls!.length === 1 ? '' : 's'} attached
+              {returnCase.evidence!.length} attachment{returnCase.evidence!.length === 1 ? '' : 's'} from the buyer
             </p>
           ) : null}
           {status === 'appealed' && returnCase.appealedAt ? (

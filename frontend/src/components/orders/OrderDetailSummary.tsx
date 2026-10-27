@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
@@ -48,13 +48,13 @@ export function OrderDetailSummary({
         <Text style={styles.price}>{priceLabel}</Text>
         {!listingAvailable ? (
           <View style={styles.unavailableRow}>
-            <Ionicons name="information-circle-outline" size={14} color={colors.textMuted} />
+            <AppIcon concept="info" size="xs" color="textMuted" decorative />
             <Text style={styles.unavailableText}>Listing no longer available</Text>
           </View>
         ) : null}
       </View>
       {onPress && listingAvailable ? (
-        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        <AppIcon concept="chevron-right" size="md" color="textMuted" decorative />
       ) : null}
     </Pressable>
   );

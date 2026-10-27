@@ -6,8 +6,8 @@ import {
   useWindowDimensions,
   Pressable,
   ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
@@ -53,7 +53,7 @@ export function ProfileLooksGrid({
   if (error && looks.length === 0) {
     return (
       <View style={styles.stateWrap}>
-        <Ionicons name="cloud-offline-outline" size={32} color={colors.textMuted} />
+        <AppIcon name="cloud-offline-outline" size="hero" color="textMuted" decorative />
         <Text style={styles.stateTitle}>Looks could not be loaded</Text>
         <Pressable
           style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.6 }]}
@@ -70,7 +70,7 @@ export function ProfileLooksGrid({
   if (looks.length === 0 && !error) {
     return (
       <View style={styles.stateWrap}>
-        <Ionicons name="camera-outline" size={32} color={colors.textMuted} />
+        <AppIcon concept="camera" size="hero" color="textMuted" decorative />
         <Text style={styles.stateTitle}>No Looks yet</Text>
         {isSelfProfile ? (
           <>
@@ -124,11 +124,11 @@ export function ProfileLooksGrid({
             ) : null}
             <View style={styles.tileMeta}>
               <View style={styles.metaItem}>
-                <Ionicons name="bag-handle-outline" size={12} color={colors.textMuted} />
+                <AppIcon concept="cart" size="micro" color="textMuted" decorative />
                 <Text style={styles.metaText}>{look.tags.length}</Text>
               </View>
               <View style={styles.metaItem}>
-                <Ionicons name="heart-outline" size={12} color={colors.textMuted} />
+                <AppIcon concept="heart" size="micro" color="textMuted" decorative />
                 <Text style={styles.metaText}>{look.likeCount}</Text>
               </View>
             </View>

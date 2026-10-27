@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control } from '../../theme/designTokens';
@@ -115,7 +115,7 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
     <View style={skeletonStyles.container}>
       <View style={skeletonStyles.header}>
         <View style={{ width: Control.hit, height: Control.hit, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="close" size={22} color={colors.textPrimary} aria-hidden={true} />
+          <AppIcon concept="close" size="standard" color="textPrimary" decorative />
         </View>
         <Text style={skeletonStyles.headerTitle}>Checkout</Text>
         <View style={skeletonStyles.headerSpacer} />

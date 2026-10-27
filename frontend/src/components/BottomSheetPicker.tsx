@@ -6,8 +6,9 @@ import Reanimated, {
   runOnJS,
   withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Ionicons } from '@expo/vector-icons';
-import { Radius, Space, Elevation } from '../theme/designTokens';
+import { Space, Elevation, Radius } from '../theme/designTokens';
+import { SheetChrome, sheetContentWidthFor, sheetFrameFor } from '../theme/sheetChrome';
+import { AppIcon } from './common/AppIcon';
 import { Motion } from '../theme/motionTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from './AnimatedPressable';
@@ -37,7 +38,9 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('common');
   const { height, width } = useWindowDimensions();
-  const styles = React.useMemo(() => createStyles(colors, width, height), [colors, width, height]);
+  const sheetFrame = sheetFrameFor(width);
+  const sheetContentWidth = sheetContentWidthFor(width);
+  const styles = React.useMemo(() => createStyles(colors, sheetContentWidth, height), [colors, sheetContentWidth, height]);
   const [searchQuery, setSearchQuery] = useState('');
   const [shouldRender, setShouldRender] = useState(visible);
   const translateY = useSharedValue(height);
@@ -120,7 +123,11 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
       <GestureDetector gesture={gesture}>
         <Reanimated.View
           ref={sheetContentRef}
-          style={[styles.sheet, sheetStyle]}
+          style={[styles.sheet, {
+            width: sheetFrame.width,
+            left: sheetFrame.left,
+            right: sheetFrame.right,
+          }, sheetStyle]}
           accessibilityViewIsModal
         >
           <View style={styles.handleContainer}>
@@ -133,7 +140,7 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
 
           {searchable && (
             <View style={styles.searchContainer}>
-              <Ionicons name="search" size={20} color={colors.textMuted} />
+              <AppIcon concept="search" size="md" color="textMuted" decorative />
               <TextInput
                 style={styles.searchInput}
                 placeholder={t('searchPlaceholder')}
@@ -167,7 +174,7 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
                       <Text style={styles.optionDescription}>{description}</Text>
                     ) : null}
                   </View>
-                  {selectedValue === opt && <Ionicons name="checkmark-circle" size={24} color={colors.brand} aria-hidden={true} />}
+                  {selectedValue === opt && <AppIcon name="checkmark-circle" size="lg" color="brand" decorative />}
                 </AnimatedPressable>
                 );
               })
@@ -179,27 +186,26 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
   );
 }
 
-const createStyles = (colors: ThemeColors, width: number, height: number) => StyleSheet.create({
+const createStyles = (colors: ThemeColors, contentWidth: number, height: number) => StyleSheet.create({
   sheet: {
     position: 'absolute',
     bottom: 0,
-    width: width,
     height: height,
     backgroundColor: colors.surfaceElevated,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+    borderTopLeftRadius: SheetChrome.radius,
+    borderTopRightRadius: SheetChrome.radius,
     ...Elevation.modal },
-  handleContainer: { alignItems: 'center', paddingTop: Space.smPlus, paddingBottom: Space.sm },
+  handleContainer: { alignItems: 'center', justifyContent: 'center', minWidth: SheetChrome.touchTarget.row, height: SheetChrome.handle.touchHeight, marginBottom: SheetChrome.handle.bottomPadding },
   handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
+    width: SheetChrome.grabber.width,
+    height: SheetChrome.grabber.height,
+    borderRadius: SheetChrome.grabber.borderRadius,
     // The grabber is hairline chrome on an opaque sheet. In light mode a
     // 0.2 black over the sheet composites to the palette's border value, so
     // one token answers both themes instead of a per-theme blend.
     backgroundColor: colors.border,
   },
-  header: { alignItems: 'center', marginBottom: Space.smMd },
+  header: { alignItems: 'center', minHeight: SheetChrome.header.minHeight, marginBottom: Space.smMd },
   headerTitle: { fontSize: TypographyV2.priceList.size, fontFamily: TypographyV2.priceList.fontFamily, color: colors.textPrimary, letterSpacing: 0.08 },
 
   searchContainer: {
@@ -219,7 +225,7 @@ const createStyles = (colors: ThemeColors, width: number, height: number) => Sty
   searchInput: { flex: 1, marginLeft: Space.smPlus, color: colors.textPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, letterSpacing: 0.08 },
 
   scrollList: { flex: 1 },
-  scrollContent: { paddingHorizontal: Space.lg, paddingBottom: 100 },
+  scrollContent: { width: contentWidth, paddingHorizontal: Space.lg, paddingBottom: 100 },
 
   optionRow: {
     flexDirection: 'row',

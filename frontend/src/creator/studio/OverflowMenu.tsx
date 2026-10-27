@@ -16,7 +16,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { PressScale } from '../shared/CreatorAnimations';
-import { CreatorGlyph, type CreatorGlyphName } from '../controls/CreatorGlyph';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../controls/CreatorGlyph';
 
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -74,7 +74,7 @@ export const OverflowItem = React.memo(function OverflowItem({
       hitSlop={12}
     >
       {glyph ? (
-        <CreatorGlyph name={glyph} size={IconSize.lg} color={contentColor} />
+        <CreatorGlyph name={glyph} size={IconSize.lg} color={contentColor} strokeWidth={IONICONS_MATCH_STROKE} />
       ) : (
         <AppIcon name={icon} size={IconSize.lg} color={contentColor} opticalCenter={true} accessible={false} />
       )}

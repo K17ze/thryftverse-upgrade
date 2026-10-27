@@ -19,8 +19,8 @@ import {
   ActivityIndicator,
   ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -741,7 +741,7 @@ function ArtifactDetail({
               {actionPending ? (
                 <ActivityIndicator size="small" color={colors.textMuted} />
               ) : (
-                <Ionicons name="chevron-forward" size={Control.iconCompact} color={colors.textMuted} />
+                <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
               )}
             </AnimatedPressable>
           ))}
@@ -778,7 +778,7 @@ function BackButton({
       accessibilityLabel={t('modelRegistry.a11y.back')}
       style={backHitStyle}
     >
-      <Ionicons name="chevron-back" size={Control.icon} color={colors.textPrimary} />
+      <AppIcon concept="back" size="standard" color="textPrimary" decorative />
     </AnimatedPressable>
   );
 }

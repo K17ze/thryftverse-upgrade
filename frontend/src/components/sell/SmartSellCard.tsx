@@ -6,7 +6,7 @@ import {
   StyleSheet,
   Pressable,
   Switch,
-  Modal } from 'react-native';
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -31,6 +31,7 @@ import {
   fetchSmartSellDecisions } from '../../services/smartSellApi';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { BottomSheet } from '../BottomSheet';
 
 export interface SmartSellCardProps {
   /** Listing id the policy applies to. Omitted in preview contexts without a policy yet. */
@@ -295,30 +296,16 @@ function SmartSellSheet({
   );
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
-    >
-      <Pressable
-        style={styles.overlay}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel="Close Smart Sell settings"
-        accessibilityHint="Dismiss the sheet and return to the listing"
-      >
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.85}>
         <View
           style={[
-            styles.sheet,
+            styles.content,
             {
-              backgroundColor: colors.background,
               paddingBottom: insets.bottom + Space.md,
-              borderTopColor: colors.border },
+            },
           ]}
           accessibilityViewIsModal={true}
         >
-        <View style={[styles.handle, { backgroundColor: colors.border }]} />
 
         {/* Title */}
         <Text style={[styles.title, { color: colors.textPrimary }]}>
@@ -619,8 +606,7 @@ function SmartSellSheet({
           <Text style={styles.doneBtnText}>Done</Text>
         </Pressable>
         </View>
-      </Pressable>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -662,23 +648,8 @@ function createStyles() {
 
 function createSheetStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    overlay: {
-      ...StyleSheet.absoluteFill,
-      backgroundColor: colors.overlay,
-      justifyContent: 'flex-end' },
-    sheet: {
-      borderTopLeftRadius: Radius.xl,
-      borderTopRightRadius: Radius.xl,
-      paddingTop: Space.sm,
-      paddingHorizontal: Space.md,
-      borderTopWidth: Stroke.hairline,
-      maxHeight: '85%' },
-    handle: {
-      width: Space.xxl + Space.sm,
-      height: Stroke.standard * 3,
-      borderRadius: Radius.sm,
-      alignSelf: 'center',
-      marginBottom: Space.md },
+    content: {
+      paddingHorizontal: Space.md },
     title: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: TypographyV2.sectionTitle.fontFamily,

@@ -4,10 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, Stroke, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../common/AppIcon';
 import { AppInput } from '../ui/AppInput';
 import { haptics } from '../../utils/haptics';
 import type { ReturnCase, ReturnCaseStatus, ReturnRemedy } from '../../services/returnsApi';
-import { RETURN_WITHDRAWAL_OPTIONS, type ReturnCaseEvidenceMode, type ReturnWithdrawalReason } from '../../services/returnsApi';
+import { RETURN_WITHDRAWAL_OPTIONS, type ReturnWithdrawalReason } from '../../services/returnsApi';
 // The states a return is still its buyer's own to end come from the same owner that
 // now words the account of a closed case, so the control that offers the ending and
 // the record of one cannot disagree: RETURN_CASE_WITHDRAWABLE_STATUSES is the client
@@ -45,13 +46,19 @@ export type ReturnCaseAction =
    *  while the item is still with the buyer; the server answers 409 with its own
    *  wording otherwise, and that wording is what the caller shows. */
   | { type: 'withdraw'; reason: ReturnWithdrawalReason; note?: string }
-  /** Buyer evidence — POST /return-cases/:id/evidence. The server only accepts verified
-   *  upload URLs while the case is in 'requested'/'evidence_review', and refuses a list that
-   *  takes the case past the attachments one case holds (RETURN_CASE_EVIDENCE_LIMIT).
-   *  'append' adds to what the case holds. 'replace' restates the list the case should now
-   *  hold, which is the only way an attachment comes back off a return; omitting mode means
-   *  append, which is what every caller that existed before it meant. */
-  | { type: 'evidence'; urls: string[]; mode?: ReturnCaseEvidenceMode }
+  /** Buyer evidence — POST /return-cases/:id/evidence, which appends. The server only
+   *  accepts verified upload URLs while the case is in 'requested'/'evidence_review', and
+   *  refuses an append that takes the case past the attachments one case holds
+   *  (RETURN_CASE_EVIDENCE_LIMIT). A request that asked to restate the case's whole set
+   *  could not say which attachment it meant, so the route no longer offers one: taking
+   *  one back is its own action, below. */
+  | { type: 'evidence'; urls: string[] }
+  /** Buyer takes one attachment off their own case —
+   *  DELETE /return-cases/:id/evidence/:evidenceId. The id is the one the case's record
+   *  gave that attachment, read from the tile this action was reached from, so the
+   *  sentence "remove this photograph" is something the record can act on. Same window and
+   *  same reader as an append; the case's state is deliberately not moved by it. */
+  | { type: 'evidence-remove'; evidenceId: string }
   /** Seller asks for more evidence before deciding — POST /return-cases/:id/evidence-request.
    *  The note is what the seller needs, and the route requires it: an ask that does not say what
    *  would answer it leaves the buyer guessing at what to send. Legal only while the case is at
@@ -257,7 +264,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
       accessibilityHint={hint}
       accessibilityState={{ busy: isSubmitting }}
     >
-      <Ionicons name={icon} size={18} color={danger ? colors.dangerText : colors.brand} aria-hidden={true} />
+      <AppIcon name={icon} size="compact" color={danger ? 'dangerText' : 'brand'} decorative />
       <Text style={[styles.actionText, { color: danger ? colors.dangerText : colors.brand }]}>{label}</Text>
     </Pressable>
   );

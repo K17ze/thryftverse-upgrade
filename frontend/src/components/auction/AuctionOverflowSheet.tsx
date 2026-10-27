@@ -59,7 +59,8 @@ export function AuctionOverflowSheet({
         accessibilityState={{ selected: isWatched }}
       >
         <AppIcon
-          name={isWatched ? 'eye' : 'eye-outline'}
+          name="eye"
+          focused={isWatched}
           size={IconSize.md}
           color={isWatched ? colors.brand : colors.textPrimary}
         />
@@ -90,7 +91,8 @@ export function AuctionOverflowSheet({
         accessibilityState={{ selected: isSavedToCollection }}
       >
         <AppIcon
-          name={isSavedToCollection ? 'bookmark' : 'bookmark-outline'}
+          name="bookmark"
+          focused={isSavedToCollection}
           size={IconSize.md}
           color={isSavedToCollection ? colors.brand : colors.textPrimary}
         />
@@ -109,7 +111,8 @@ export function AuctionOverflowSheet({
         accessibilityState={{ selected: isLiked }}
       >
         <AppIcon
-          name={isLiked ? 'heart' : 'heart-outline'}
+          name="heart"
+          focused={isLiked}
           size={IconSize.md}
           color={isLiked ? colors.dangerText : colors.textPrimary}
         />

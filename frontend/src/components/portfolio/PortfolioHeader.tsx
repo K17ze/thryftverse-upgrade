@@ -1,6 +1,6 @@
 import React from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { FlagshipHeader } from '../flagship';
 
@@ -30,7 +30,7 @@ export function PortfolioHeader({ onBack, onOpenActivity }: PortfolioHeaderProps
           accessibilityLabel="Activity"
           accessibilityHint="View order history"
         >
-          <Ionicons name="receipt-outline" size={22} color={colors.textPrimary} />
+          <AppIcon concept="receipt" size="standard" color="textPrimary" decorative />
         </AnimatedPressable>
       }
     />

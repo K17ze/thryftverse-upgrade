@@ -1,4 +1,4 @@
-﻿import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { CheckoutSellerPolicies } from '../components/checkout/CheckoutSellerPolicies';
 import {
   View,
@@ -205,6 +205,8 @@ export default function CheckoutScreen() {
     paymentIssue,
     onezeRequiredIze,
     checkoutExpiresAt,
+    reservationStatus,
+    reservationExpired,
     handlePay: payForCheckout,
     platformPayEligible,
     handlePlatformPay: payWithPlatformWallet,
@@ -939,12 +941,16 @@ export default function CheckoutScreen() {
         ) : null}
 
         {/* 6b. Listing-hold deadline — the server holds the item for the
-            reservation TTL written with this order (checkout_expires_at).
-            Shown verbatim from the order payload; absent data renders
-            nothing — a guessed countdown is worse than none. */}
-        {checkoutExpiresAt ? (
-          <CheckoutReservationNotice expiresAt={checkoutExpiresAt} />
-        ) : null}
+            reservation TTL written with this order, measured from the database
+            clock that also enforces it. Rendered from the payload's own answer
+            (expiresAt + reservation status + the backend's expired flag); the
+            notice renders nothing when none of them exists — a guessed
+            countdown is worse than none. */}
+        <CheckoutReservationNotice
+          expiresAt={checkoutExpiresAt}
+          reservationStatus={reservationStatus}
+          reservationExpired={reservationExpired}
+        />
 
         {/* 7. Transaction feedback — canonical PaymentStateBanner (audit P0) */}
         {stage !== 'idle' ? (

@@ -14,8 +14,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Share, Pressable, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Ionicons } from '@expo/vector-icons';
 import { Control, Radius, Space } from '../theme/designTokens';
+import { AppIcon } from './common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import { BottomSheet } from './BottomSheet';
@@ -28,7 +28,7 @@ import { track } from '../analytics';
 interface ShareOption {
   id: string;
   label: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: string;
   action: () => void;
 }
 
@@ -134,7 +134,7 @@ export function ShareSheet({ visible, onDismiss, url, title = 'Check this out', 
               <CachedImage uri={imageUri} style={styles.previewImage} contentFit="cover" />
             ) : (
               <View style={styles.previewIconFallback}>
-                <Ionicons name="image-outline" size={24} color={colors.textMuted} />
+                <AppIcon name="image-outline" size="lg" color="textMuted" decorative />
               </View>
             )}
           </View>
@@ -162,7 +162,7 @@ export function ShareSheet({ visible, onDismiss, url, title = 'Check this out', 
               accessibilityRole="button"
             >
               <View style={styles.optionIconWrap}>
-                <Ionicons name={option.icon} size={24} color={colors.textPrimary} />
+                <AppIcon name={option.icon} size="lg" color="textPrimary" decorative />
               </View>
               <Text style={[styles.optionLabel, { color: colors.textSecondary }]}>
                 {option.label}

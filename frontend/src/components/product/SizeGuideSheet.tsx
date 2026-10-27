@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { AppIcon } from '../common/AppIcon';
 import { Control, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { resolveSizeGuide, resolveListedGuideSize, type FootwearChartChoice } from '../../domain/sizeGuide';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 
 import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
+import { BottomSheet } from '../BottomSheet';
 
 // ── Component ────────────────────────────────────────────────────────────────
 
@@ -33,20 +34,11 @@ export function SizeGuideSheet({
   const listedSize = useMemo(() => resolveListedGuideSize(guide, currentSize), [guide, currentSize]);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close size guide">
-        <Pressable
-          style={[styles.sheet, { backgroundColor: colors.background }]}
-          onPress={(e) => e.stopPropagation()}
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.75} scrollable={false}>
+        <View
+          style={styles.content}
         accessibilityRole="button"
         >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
-
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <Text style={[styles.title, { color: colors.textPrimary }]}>
@@ -152,7 +144,7 @@ export function SizeGuideSheet({
 
                 {/* How to measure tip */}
                 <View style={[styles.measureTipRow, { borderTopColor: colors.borderSubtle }]}>
-                  <Ionicons name="resize-outline" size={16} color={colors.brand} />
+                  <AppIcon name="resize-outline" size="sm" color="brand" decorative />
                   <Text style={[styles.measureTipText, { color: colors.textSecondary }]}>
                     {guide.measurementTip}
                   </Text>
@@ -167,7 +159,7 @@ export function SizeGuideSheet({
                 ) : null}
                 {/* Footer note */}
                 <View style={styles.footerNote}>
-                  <Ionicons name="information-circle-outline" size={14} color={colors.textMuted} />
+                  <AppIcon concept="info" size="xs" color="textMuted" decorative />
                   <Text style={[styles.footerText, { color: colors.textMuted }]}>
                     Standard retail references. Always check the item description for specific measurements.
                   </Text>
@@ -177,7 +169,7 @@ export function SizeGuideSheet({
           ) : (
             <View style={styles.emptyState}>
               <View style={[styles.emptyIconWrap, { backgroundColor: colors.surface }]}>
-                <Ionicons name="resize-outline" size={32} color={colors.textMuted} />
+                <AppIcon name="resize-outline" size="hero" color="textMuted" decorative />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
                 No size guide available
@@ -187,9 +179,8 @@ export function SizeGuideSheet({
               </Text>
             </View>
           )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </View>
+    </BottomSheet>
   );
 }
 
@@ -198,22 +189,9 @@ export { resolveSizeGuide };
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chartChoices: { flexDirection: 'row', gap: Space.lg, marginBottom: Space.sm },
   chartChoice: { minHeight: Control.row, justifyContent: 'center', borderBottomWidth: 2 },
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: colors.overlay },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+  content: {
     paddingBottom: Space.xl,
-    maxHeight: '75%' },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    alignSelf: 'center',
-    marginTop: Space.sm,
-    marginBottom: Space.xs },
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

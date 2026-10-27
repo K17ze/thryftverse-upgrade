@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { formatRatePercent, ratePercentSpoken } from '../../utils/currency';
 import type { CoOwnPositionVM } from '../../services/coOwnPortfolio';
@@ -37,6 +37,9 @@ function directionFor(ratio: number, colors: { coownUp: string; coownDown: strin
 function returnRatio(position: CoOwnPositionVM): number | null {
   const basis = position.avgEntryPriceGbp * position.unitsOwned;
   if (!(basis > 0)) return null;
+  // Null unrealised P&L means the position is unpriced — the return is
+  // unknown, not zero; the row renders '—' via describeRate.
+  if (position.unrealizedPnlGbp == null) return null;
   const ratio = position.unrealizedPnlGbp / basis;
   return Number.isFinite(ratio) ? ratio : null;
 }
@@ -83,7 +86,7 @@ export function PortfolioPerformersCard({ performers, onPositionPress }: Portfol
             accessibilityRole="button"
             accessibilityLabel={`Highest return: ${performers.best!.title}, ${rate.spokenRate}`}
           >
-            <Ionicons name={rate.icon} size={14} color={rate.color} />
+            <AppIcon name={rate.icon} size="xs" color={rate.color} decorative />
             <Text style={[styles.insightLabel, { color: colors.textMuted }]} numberOfLines={1}>
               Highest return
             </Text>
@@ -103,7 +106,7 @@ export function PortfolioPerformersCard({ performers, onPositionPress }: Portfol
             accessibilityRole="button"
             accessibilityLabel={`Lowest return: ${performers.worst!.title}, ${rate.spokenRate}`}
           >
-            <Ionicons name={rate.icon} size={14} color={rate.color} />
+            <AppIcon name={rate.icon} size="xs" color={rate.color} decorative />
             <Text style={[styles.insightLabel, { color: colors.textMuted }]} numberOfLines={1}>
               Lowest return
             </Text>

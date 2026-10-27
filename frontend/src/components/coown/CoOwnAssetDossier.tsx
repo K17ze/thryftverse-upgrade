@@ -12,6 +12,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -105,7 +106,7 @@ function SectionHeader({
 }) {
   return (
     <View style={styles.sectionHeader}>
-      <Ionicons name={icon} size={15} color={colors.textMuted} />
+      <AppIcon name={icon} size={15} color="textMuted" decorative />
       <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{title}</Text>
       {badge && (
         <View style={[styles.badge, { backgroundColor: colors.warningSubtle }]}>
@@ -146,7 +147,7 @@ function InfoRow({
           <Text style={[styles.infoValue, { color: valueColor ?? colors.textPrimary }]} numberOfLines={1}>
             {value}
           </Text>
-          <Ionicons name="open-outline" size={11} color={colors.textMuted} />
+          <AppIcon name="open-outline" size="micro" color="textMuted" decorative />
         </View>
       </Pressable>
     );

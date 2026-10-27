@@ -44,10 +44,8 @@ import {
   ScrollView,
   useWindowDimensions,
   ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Space, Radius, Stroke, Control } from '../../theme/designTokens';
-import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { PressScale } from '../shared/CreatorAnimations';
@@ -86,6 +84,14 @@ export interface CreatorColorPickerProps {
   onCommit: (color: CreatorColor) => void;
   /** Display mode: 'compact' row or 'expanded' panel */
   mode?: 'compact' | 'expanded';
+  /**
+   * Controlled inline expansion. The Look colour sheet uses this so the
+   * sheet host, rather than the picker, owns the open/closed decision.
+   * When omitted, compact callers retain their existing inline behaviour.
+   */
+  expanded?: boolean;
+  /** Called when an uncontrolled compact picker requests expansion changes. */
+  onExpandedChange?: (expanded: boolean) => void;
   /** Recent colors from useCreatorColorHistory */
   recents?: RecentColor[];
   /** Project palette derived from the composition document */
@@ -108,6 +114,8 @@ export function CreatorColorPicker({
   onChange,
   onCommit,
   mode = 'compact',
+  expanded,
+  onExpandedChange,
   recents = [],
   projectPalette = [],
   mediaUris = [],
@@ -122,7 +130,15 @@ export function CreatorColorPicker({
   const SLIDER_WIDTH = SV_PLANE_SIZE;
   const styles = usePickerStyles(colors);
 
-  const [isExpanded, setIsExpanded] = useState(mode === 'expanded');
+  const [uncontrolledExpanded, setUncontrolledExpanded] = useState(mode === 'expanded');
+  const isExpansionControlled = expanded !== undefined;
+  const isExpanded = expanded ?? uncontrolledExpanded;
+  const setExpanded = useCallback((next: boolean) => {
+    if (!isExpansionControlled) {
+      setUncontrolledExpanded(next);
+    }
+    onExpandedChange?.(next);
+  }, [isExpansionControlled, onExpandedChange]);
   const [hsv, setHsv] = useState<HSV>(() => rgbToHsv(color));
 
   // Sync HSV when color changes externally (e.g. from recents, HEX, or project palette)
@@ -215,13 +231,13 @@ export function CreatorColorPicker({
 
   if (!isExpanded) {
     return (
-      <GestureHandlerRootView style={[styles.compactContainer, style]}>
+      <View style={[styles.compactContainer, style]}>
         {/* Color well + expand button */}
         <View style={styles.compactRow}>
           <PressScale
             onPress={() => {
               haptic.selection();
-              setIsExpanded(true);
+              setExpanded(true);
             }}
             style={[
               styles.colorWell,
@@ -249,14 +265,14 @@ export function CreatorColorPicker({
           <PressScale
             onPress={() => {
               haptic.selection();
-              setIsExpanded(true);
+              setExpanded(true);
             }}
             style={styles.expandBtn}
             accessibilityLabel="Expand color picker"
             accessibilityHint="Shows the expanded color picker"
             accessibilityRole="button"
           >
-            <Ionicons name="chevron-down-outline" size={IconGrammar.standard} color={colors.textSecondary} />
+            <AppIcon name="chevron-down-outline" size="standard" color="textSecondary" decorative />
           </PressScale>
         </View>
 
@@ -275,14 +291,14 @@ export function CreatorColorPicker({
             onPick={handlePickColor}
           />
         )}
-      </GestureHandlerRootView>
+      </View>
     );
   }
 
   // ── Expanded mode ──────────────────────────────────────────────────
 
   return (
-    <GestureHandlerRootView style={[styles.expandedContainer, style]}>
+    <View style={[styles.expandedContainer, style]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -352,21 +368,24 @@ export function CreatorColorPicker({
           />
         )}
 
-        {/* Collapse button */}
-        <PressScale
-          onPress={() => {
-            haptic.selection();
-            setIsExpanded(false);
-          }}
-          style={styles.collapseBtn}
-          accessibilityLabel="Collapse color picker"
-          accessibilityHint="Hides the expanded color picker"
-          accessibilityRole="button"
-        >
-          <Ionicons name="chevron-up-outline" size={IconGrammar.standard} color={colors.textSecondary} />
-        </PressScale>
+        {/* Inline callers can collapse the picker. A controlled host supplies
+            its own labelled surface close control instead. */}
+        {!isExpansionControlled && (
+          <PressScale
+            onPress={() => {
+              haptic.selection();
+              setExpanded(false);
+            }}
+            style={styles.collapseBtn}
+            accessibilityLabel="Collapse color picker"
+            accessibilityHint="Hides the expanded color picker"
+            accessibilityRole="button"
+          >
+            <AppIcon name="chevron-up-outline" size="standard" color="textSecondary" decorative />
+          </PressScale>
+        )}
       </ScrollView>
-    </GestureHandlerRootView>
+    </View>
   );
 }
 

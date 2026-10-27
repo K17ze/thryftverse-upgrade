@@ -4,11 +4,32 @@ import { Platform } from 'react-native';
 import type { CreatorDocument } from './composition';
 import { documentHasUserEdits, migrateDocument, parseCreatorDocument, safeValidateDocument } from './composition';
 import { RecoveryWriteQueue } from '../recovery/recoveryWriteQueue';
+import {
+  PENDING_DELETION_ELIGIBILITY,
+  resolveDraftResumeEligibility,
+  type DraftPayloadState,
+  type DraftResumeEligibility,
+} from '../recovery/draftEligibility';
+import { sortDraftsByRecency } from './draftOrdering';
 import { createStableId } from '../../../utils/createStableId';
 
 const DRAFT_PREFIX = 'creator_draft_';
 const DRAFT_INDEX_KEY = 'creator_draft_index';
 const FOLDERS_KEY = '@thryftverse/creator/folders';
+const REMOVAL_PREFIX = 'creator_draft_removal_';
+export const DRAFT_UNDO_WINDOW_MS = 5000;
+interface DraftRemoval { token: string; expiresAt: number }
+const removalTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function scheduleRemoval(id: string, removal: DraftRemoval) {
+  const previous = removalTimers.get(id);
+  if (previous) clearTimeout(previous);
+  removalTimers.set(id, setTimeout(() => {
+    removalTimers.delete(id);
+    // Keep the marker on failure: the next list load retries cleanup.
+    void CreatorDraftService.deleteDraft(id, removal.token).catch(() => {});
+  }, Math.max(0, removal.expiresAt - Date.now())));
+}
 
 // The recovery-model writer is module-scoped so a deferred write
 // survives across save calls: when the journal file is temporarily
@@ -54,8 +75,50 @@ export interface DraftMeta {
   type: 'look' | 'poster';
   title: string;
   updatedAt: string;
+  /**
+   * ISO stamp of the last editor open (`resumeDraft`). Drives the
+   * last-opened list ordering; absent on drafts indexed before the
+   * stamp existed — they rank by `updatedAt` exactly as before.
+   */
+  lastOpenedAt?: string;
+  /**
+   * ISO stamp set when the stored payload proved unrecoverable on read
+   * (quarantine). The list badges the row instead of presenting a dead
+   * card; the payload itself is never moved or deleted. Cleared by any
+   * later successful parse (self-heal) or save.
+   */
+  quarantinedAt?: string;
+  /** Machine-readable quarantine cause (`DraftResumeReason`). */
+  quarantineReason?: string;
   thumbnailUri?: string;
   folderId?: string;
+}
+
+/** Outcome of an eligibility read on a stored draft (`evaluateDraftEligibility`). */
+export interface DraftEligibilityResult extends DraftResumeEligibility {
+  /** Quarantine stamp applied (or already present) when the draft is quarantined. */
+  quarantinedAt?: string;
+}
+
+/**
+ * Typed resume result (`resumeDraft`) — Snap's
+ * `SpotlightDraftsResumeLauncher.resume(draftId, payload): Promise`
+ * parity: resume resolves a verdict instead of conflating missing and
+ * corrupt behind `null`.
+ */
+export interface DraftResumeResult extends DraftResumeEligibility {
+  /** Present for `ready`/`repaired`; a repaired document is a lossy salvage. */
+  document?: CreatorDocument;
+  droppedLayerCount: number;
+  droppedPageCount: number;
+}
+
+/** What `readStoredDraft` found for a draft id, with the salvaged doc if any. */
+interface StoredDraft {
+  state: DraftPayloadState;
+  document?: CreatorDocument;
+  droppedLayerCount: number;
+  droppedPageCount: number;
 }
 
 export interface Folder {
@@ -71,6 +134,9 @@ export class CreatorDraftService {
     if (!safeValidateDocument(snapshot).success) throw new Error('Invalid draft document');
     if (!/^[A-Za-z0-9_-]+$/.test(snapshot.id)) throw new Error('Invalid draft ID');
     return mutate(async () => {
+      if (await AsyncStorage.getItem(`${REMOVAL_PREFIX}${snapshot.id}`)) {
+        throw new Error('Draft is pending deletion');
+      }
       const queue = await getRecoveryWriteQueue();
       // The journal entry doubles as the recovery model
       // (snap_editor_recovery): `lastEditTime` feeds the 24h expiry and
@@ -131,27 +197,95 @@ export class CreatorDraftService {
   }
 
   static async loadDraft(id: string): Promise<CreatorDocument | null> {
+    const stored = await this.readStoredDraft(id);
+    return stored.document ?? null;
+  }
+
+  /**
+   * Read the stored payload for a draft and report what was found —
+   * the shared read path behind `loadDraft`, `resumeDraft`, and
+   * `evaluateDraftEligibility`.
+   *
+   * Source order (unchanged from the original `loadDraft`): the
+   * filesystem project package first on native (primary → `.bak`
+   * checkpoint inside ProjectStore), then the AsyncStorage JSON slot
+   * (the only path on web, and the compatibility slot on native).
+   *
+   * `state` distinguishes absence from corruption: `absent` means no
+   * payload existed anywhere; `unreadable`/`failed` mean durable bytes
+   * exist but no document could be built — the quarantine trigger.
+   */
+  private static async readStoredDraft(id: string): Promise<StoredDraft> {
     await mutationTail;
     if (Platform.OS !== 'web') {
       const { ProjectStore } = await import('./ProjectStore');
-      const project = await new ProjectStore().loadProject(id);
+      const store = new ProjectStore();
+      const project = await store.loadProject(id);
       if (project) {
         // validateProject already migrated and (if necessary) salvaged the
         // composition; re-parse defensively for callers that bypassed it.
         const result = parseCreatorDocument(project.composition);
-        return result.document ?? null;
+        return {
+          state: result.document ? result.status : 'failed',
+          document: result.document,
+          droppedLayerCount: result.droppedLayerCount,
+          droppedPageCount: result.droppedPageCount,
+        };
       }
+      // `loadProject` null conflates "no package" with "package exists
+      // but primary and checkpoint both failed". Corrupt project files
+      // still fall through to the AsyncStorage slot — a readable legacy
+      // copy can rescue the draft — but they decide the state when the
+      // slot is absent or equally unreadable.
+      const { File } = await import('expo-file-system');
+      const projectCorrupt =
+        new File(store.getProjectJsonPath(id)).exists ||
+        new File(store.getProjectBakPath(id)).exists;
+      const key = `${DRAFT_PREFIX}${id}`;
+      const raw = await AsyncStorage.getItem(key);
+      if (!raw) {
+        return {
+          state: projectCorrupt ? 'unreadable' : 'absent',
+          droppedLayerCount: 0,
+          droppedPageCount: 0,
+        };
+      }
+      const legacy = await this.parseLegacyDraft(key, raw);
+      if (legacy.document || !projectCorrupt) return legacy;
+      return {
+        state: 'unreadable',
+        droppedLayerCount: legacy.droppedLayerCount,
+        droppedPageCount: legacy.droppedPageCount,
+      };
     }
     const key = `${DRAFT_PREFIX}${id}`;
     const raw = await AsyncStorage.getItem(key);
-    if (!raw) return null;
+    if (!raw) return { state: 'absent', droppedLayerCount: 0, droppedPageCount: 0 };
+    return this.parseLegacyDraft(key, raw);
+  }
+
+  /**
+   * Parse the AsyncStorage JSON slot. `failed` = decodable JSON that no
+   * document could be salvaged from; `unreadable` = the bytes did not
+   * decode at all. The lossless-migration rewrite is kept: it is a
+   * best-effort repair whose failure must not hide a readable draft
+   * (previously a setItem throw collapsed to `null`, which would now
+   * mislabel the draft as corrupt).
+   */
+  private static async parseLegacyDraft(key: string, raw: string): Promise<StoredDraft> {
     try {
       const parsed = JSON.parse(raw) as unknown;
       // Parse before migrating: a malformed canvas (e.g. missing object)
       // would make migrateDocument throw, and a single corrupt layer
       // should cost that layer — not the whole draft.
       const result = parseCreatorDocument(parsed);
-      if (!result.document) return null;
+      if (!result.document) {
+        return {
+          state: 'failed',
+          droppedLayerCount: result.droppedLayerCount,
+          droppedPageCount: result.droppedPageCount,
+        };
+      }
       // Apply migrations (e.g. legacy 16:9 Poster ratio → 9:16)
       const migrated = migrateDocument(result.document);
       // If migration changed the document, persist the corrected version —
@@ -162,16 +296,146 @@ export class CreatorDraftService {
         result.status === 'success' &&
         JSON.stringify(migrated) !== JSON.stringify(parsed)
       ) {
-        await AsyncStorage.setItem(key, JSON.stringify(migrated));
+        await AsyncStorage.setItem(key, JSON.stringify(migrated)).catch(() => {});
       }
-      return migrated;
+      return {
+        state: result.status,
+        document: migrated,
+        droppedLayerCount: result.droppedLayerCount,
+        droppedPageCount: result.droppedPageCount,
+      };
     } catch {
-      return null;
+      return { state: 'unreadable', droppedLayerCount: 0, droppedPageCount: 0 };
     }
   }
 
-  static async deleteDraft(id: string): Promise<void> {
+  /**
+   * Read-only eligibility probe for the draft list: resolves the resume
+   * verdict without opening the editor. When the payload is
+   * unrecoverable the index entry is durably flagged `quarantinedAt`
+   * (bytes preserved for a repair pass or a newer build); when a flagged
+   * payload parses again the flag is cleared — quarantine self-heals.
+   *
+   * Snap parity: `SpotlightDraftsEligibility` gates which drafts may be
+   * presented/resumed; this is the verdict, evaluated without side
+   * effects on the open path.
+   */
+  static async evaluateDraftEligibility(id: string): Promise<DraftEligibilityResult> {
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) return resolveDraftResumeEligibility('absent');
+    const stored = await this.readStoredDraft(id);
+    const eligibility = resolveDraftResumeEligibility(stored.state);
+    if (eligibility.status === 'quarantined') {
+      const stamp = new Date().toISOString();
+      const meta = await this.updateDraftMeta(id, existing =>
+        existing.quarantinedAt
+          ? existing
+          : { ...existing, quarantinedAt: stamp, quarantineReason: eligibility.reason });
+      return { ...eligibility, quarantinedAt: meta?.quarantinedAt ?? stamp };
+    }
+    // A readable payload sheds any stale quarantine marker.
+    await this.updateDraftMeta(id, existing =>
+      existing.quarantinedAt
+        ? { ...existing, quarantinedAt: undefined, quarantineReason: undefined }
+        : existing);
+    return eligibility;
+  }
+
+  /**
+   * Resume a draft for editing — `SpotlightDraftsResumeLauncher.resume`
+   * parity. Unlike `loadDraft` (the preview path), resume:
+   *  - refuses drafts pending deletion (they are already leaving);
+   *  - returns a typed verdict — missing, quarantined, repaired, ready;
+   *  - durably flags unrecoverable payloads in the index (quarantine)
+   *    instead of letting the editor open onto `null` and crash or
+   *    silently land on an empty document;
+   *  - stamps `lastOpenedAt` on a successful open so the list orders by
+   *    last-opened recency.
+   *
+   * The stored bytes are never moved or deleted by this path.
+   */
+  static async resumeDraft(id: string): Promise<DraftResumeResult> {
+    await mutationTail;
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) {
+      return {
+        ...resolveDraftResumeEligibility('absent'),
+        droppedLayerCount: 0,
+        droppedPageCount: 0,
+      };
+    }
+    if (await AsyncStorage.getItem(`${REMOVAL_PREFIX}${id}`)) {
+      return {
+        ...PENDING_DELETION_ELIGIBILITY,
+        droppedLayerCount: 0,
+        droppedPageCount: 0,
+      };
+    }
+    const stored = await this.readStoredDraft(id);
+    const eligibility = resolveDraftResumeEligibility(stored.state);
+    if (eligibility.status === 'quarantined') {
+      const stamp = new Date().toISOString();
+      await this.updateDraftMeta(id, existing =>
+        existing.quarantinedAt
+          ? existing
+          : { ...existing, quarantinedAt: stamp, quarantineReason: eligibility.reason });
+    } else if (stored.document) {
+      // The open stamp doubles as the self-heal: a draft that parses
+      // again sheds its quarantine marker and floats to the top of the
+      // last-opened ordering.
+      const openedAt = new Date().toISOString();
+      await this.updateDraftMeta(id, existing => ({
+        ...existing,
+        lastOpenedAt: openedAt,
+        quarantinedAt: undefined,
+        quarantineReason: undefined,
+      }));
+    }
+    return {
+      ...eligibility,
+      document: stored.document,
+      droppedLayerCount: stored.droppedLayerCount,
+      droppedPageCount: stored.droppedPageCount,
+    };
+  }
+
+  /** Hide durably while retaining every owned asset for the undo window. */
+  static async removeDraftWithUndo(id: string): Promise<string> {
     return mutate(async () => {
+      const raw = await AsyncStorage.getItem(DRAFT_INDEX_KEY);
+      const items: DraftMeta[] = raw ? JSON.parse(raw) : [];
+      if (!items.some(item => item.id === id)) throw new Error('Draft not found');
+      const removal: DraftRemoval = { token: createStableId('removal'), expiresAt: Date.now() + DRAFT_UNDO_WINDOW_MS };
+      await AsyncStorage.setItem(`${REMOVAL_PREFIX}${id}`, JSON.stringify(removal));
+      scheduleRemoval(id, removal);
+      return removal.token;
+    });
+  }
+
+  static async undoDraftRemoval(id: string, token: string): Promise<boolean> {
+    return mutate(async () => {
+      const raw = await AsyncStorage.getItem(`${REMOVAL_PREFIX}${id}`);
+      if (!raw) return false;
+      const removal = JSON.parse(raw) as DraftRemoval;
+      if (removal.token !== token || removal.expiresAt <= Date.now()) return false;
+      await AsyncStorage.removeItem(`${REMOVAL_PREFIX}${id}`);
+      const timer = removalTimers.get(id);
+      if (timer) clearTimeout(timer);
+      removalTimers.delete(id);
+      return true;
+    });
+  }
+
+  static async deleteDraft(id: string, removalToken?: string): Promise<void> {
+    return mutate(async () => {
+      if (removalToken) {
+        const raw = await AsyncStorage.getItem(`${REMOVAL_PREFIX}${id}`);
+        if (!raw) return;
+        const removal = JSON.parse(raw) as DraftRemoval;
+        if (removal.token !== removalToken) return;
+        if (removal.expiresAt > Date.now()) {
+          scheduleRemoval(id, removal);
+          return;
+        }
+      }
       if (Platform.OS !== 'web') {
         const { ProjectStore } = await import('./ProjectStore');
         await new ProjectStore().deleteProject(id);
@@ -179,6 +443,10 @@ export class CreatorDraftService {
       const key = `${DRAFT_PREFIX}${id}`;
       await AsyncStorage.removeItem(key);
       await this.removeFromDraftIndex(id);
+      await AsyncStorage.removeItem(`${REMOVAL_PREFIX}${id}`);
+      const timer = removalTimers.get(id);
+      if (timer) clearTimeout(timer);
+      removalTimers.delete(id);
       if (Platform.OS !== 'web') {
         // A recovery-model write queued for retry must not resurrect a
         // draft the user just deleted.
@@ -207,12 +475,19 @@ export class CreatorDraftService {
   static async listDrafts(): Promise<DraftMeta[]> {
     const raw = await AsyncStorage.getItem(DRAFT_INDEX_KEY);
     if (!raw) return [];
-    try {
-      const items = JSON.parse(raw) as DraftMeta[];
-      return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    } catch {
-      return [];
-    }
+    const items = JSON.parse(raw) as DraftMeta[];
+    const visible = await Promise.all(items.map(async item => {
+      const marker = await AsyncStorage.getItem(`${REMOVAL_PREFIX}${item.id}`);
+      if (!marker) return item;
+      scheduleRemoval(item.id, JSON.parse(marker) as DraftRemoval);
+      return null;
+    }));
+    // Last-opened ordering (Snap Spotlight drafts parity): a draft is
+    // ranked by its most recent touch — `lastOpenedAt` when a resume
+    // stamped it, `updatedAt` otherwise.
+    return sortDraftsByRecency(
+      visible.filter((item): item is DraftMeta => item !== null),
+    );
   }
 
   private static async updateDraftIndex(doc: CreatorDocument): Promise<void> {
@@ -230,6 +505,10 @@ export class CreatorDraftService {
       updatedAt: doc.updatedAt,
       // Preserve existing folder assignment when re-saving a draft
       folderId: existingIdx >= 0 ? items[existingIdx].folderId : undefined,
+      // Preserve the resume stamp — a re-save is not an open. Quarantine
+      // flags are intentionally NOT carried forward: this save validated
+      // the document, so the slot is healthy again.
+      lastOpenedAt: existingIdx >= 0 ? items[existingIdx].lastOpenedAt : undefined,
       // Set thumbnail from the document's first media layer. Preserve
       // the existing thumbnail if the new document has no media (e.g.
       // a text-only poster saved over a media draft).
@@ -251,6 +530,30 @@ export class CreatorDraftService {
     await AsyncStorage.setItem(DRAFT_INDEX_KEY, JSON.stringify(filtered));
   }
 
+  /**
+   * Merge a patch into one index entry under the mutation barrier.
+   * Returning the same object from `update` skips the write (idempotent
+   * flag sets stay cheap). Resolves the merged entry, or `null` when the
+   * draft is not indexed.
+   */
+  private static async updateDraftMeta(
+    id: string,
+    update: (meta: DraftMeta) => DraftMeta,
+  ): Promise<DraftMeta | null> {
+    return mutate(async () => {
+      const raw = await AsyncStorage.getItem(DRAFT_INDEX_KEY);
+      if (!raw) return null;
+      const items: DraftMeta[] = JSON.parse(raw);
+      const idx = items.findIndex((i) => i.id === id);
+      if (idx < 0) return null;
+      const next = update(items[idx]);
+      if (next === items[idx]) return next;
+      items[idx] = next;
+      await AsyncStorage.setItem(DRAFT_INDEX_KEY, JSON.stringify(items));
+      return next;
+    });
+  }
+
   // ── Folders ────────────────────────────────────────────────────────
   // Folders are stored under `@thryftverse/creator/folders` as a JSON
   // array of Folder records. Drafts reference a folder via `folderId`
@@ -260,19 +563,15 @@ export class CreatorDraftService {
   static async getFolders(): Promise<Folder[]> {
     const raw = await AsyncStorage.getItem(FOLDERS_KEY);
     if (!raw) return [];
-    try {
-      const folders = JSON.parse(raw) as Folder[];
-      // Hydrate draft counts from the current draft index
-      const drafts = await this.listDrafts();
-      return folders
-        .map((f) => ({
-          ...f,
-          draftCount: drafts.filter((d) => d.folderId === f.id).length,
-        }))
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    } catch {
-      return [];
-    }
+    const folders = JSON.parse(raw) as Folder[];
+    // Hydrate draft counts from the current draft index
+    const drafts = await this.listDrafts();
+    return folders
+      .map((f) => ({
+        ...f,
+        draftCount: drafts.filter((d) => d.folderId === f.id).length,
+      }))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   static async createFolder(name: string): Promise<Folder> {

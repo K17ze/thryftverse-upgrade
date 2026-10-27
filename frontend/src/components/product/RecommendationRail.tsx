@@ -6,7 +6,7 @@ import {
   Pressable,
   useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Typography, Space, Radius, AspectRatio, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -184,7 +184,7 @@ export function RecommendationRail({
           >
             <View style={styles.seeAllRow}>
               <Text style={styles.seeAll}>See all</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size="xs" color="textMuted" decorative />
             </View>
           </Pressable>
         ) : null}
@@ -192,10 +192,11 @@ export function RecommendationRail({
 
       {section.reason ? (
         <View style={styles.reasonRow}>
-          <Ionicons
-            name={section.personalised ? 'person-outline' : 'bag-handle-outline'}
-            size={12}
-            color={colors.textMuted}
+          <AppIcon
+            concept={section.personalised ? 'person' : 'cart'}
+            size="micro"
+            color="textMuted"
+            decorative
           />
           <Text style={styles.reasonText}>{section.reason}</Text>
         </View>

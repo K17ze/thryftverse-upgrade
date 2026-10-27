@@ -2,7 +2,6 @@ import React from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { View, StyleSheet, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { Space, Control, Stroke, HitSlop } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
@@ -80,7 +79,7 @@ export function CommerceIdentityBlock({
           <Text style={[styles.priceDetailsText, { color: colors.textSecondary }]}>{secondaryLine}</Text>
           <AppIcon
             name="chevron-forward"
-            size={IconSize.sm}
+            size={IconSize.compact}
             color={colors.textMuted}
             decorative
           />

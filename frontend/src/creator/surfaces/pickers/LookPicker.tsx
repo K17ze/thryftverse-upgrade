@@ -14,8 +14,7 @@ import {
 import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { fetchLooksFromApi } from '../../../services/looksApi';
 import { createStableId } from '../../../utils/createStableId';
@@ -92,7 +91,7 @@ export const LookPicker = React.memo(function LookPicker({ onClose, onAddLayer }
   const renderLookItem = useCallback<ListRenderItem<{ id: string; caption: string; mediaUrl: string; posterUrl: string | null; mediaType?: string; creatorId: string }>>(({ item }) => (
     <Pressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={`Select look ${item.caption}`}
     accessibilityHint="Adds this look to the canvas" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-      <View style={styles.resultAvatar}><Ionicons name="shirt-outline" size={IconGrammar.metadata} color={colors.textSecondary} aria-hidden={true} /></View>
+      <View style={styles.resultAvatar}><AppIcon name="shirt-outline" size="sm" color="textSecondary" decorative /></View>
       <View style={styles.resultInfo}>
         <Text style={styles.resultName} numberOfLines={2}>{item.caption}</Text>
       </View>
@@ -102,7 +101,7 @@ export const LookPicker = React.memo(function LookPicker({ onClose, onAddLayer }
   return (
     <PickerShell title="Add Look" onClose={onClose} compact>
       <View style={styles.searchRow}>
-        <Ionicons name="search" size={IconGrammar.metadata} color={colors.textMuted} style={styles.searchIcon} aria-hidden={true} />
+        <AppIcon concept="search" variant="filled" size="sm" color="textMuted" style={styles.searchIcon} decorative />
         <TextInput
           style={styles.searchInput}
           placeholder="Search looks..."

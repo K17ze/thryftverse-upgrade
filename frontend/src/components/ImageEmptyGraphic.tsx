@@ -1,14 +1,14 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { AppIcon } from './common/AppIcon';
 import { Typography, Radius, Space, Stroke} from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 interface Props {
   label?: string;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: string;
   width?: number;
   height?: number;
   style?: object;
@@ -82,10 +82,11 @@ export function ImageEmptyGraphic({
       {/* Center content */}
       <View style={styles.center}>
         <View style={styles.iconRing}>
-          <Ionicons
+          <AppIcon
             name={icon}
-            size={22}
-            color={colors.textMuted}
+            size="standard"
+            color="textMuted"
+            decorative
           />
         </View>
         {label ? (

@@ -10,11 +10,21 @@ export { UploadJobStore } from './UploadJobStore';
 export { UploadManager, classifyUploadError } from './UploadManager';
 export { MultipartUploader } from './MultipartUploader';
 export { detectMimeType, deriveFileName } from './MimeDetector';
+export { phaseForStatus, isRetryablePhaseFailure } from './UploadPhase';
+export {
+  normalizeImageOrientation,
+  normalizeUploadSource,
+  preparedSourceUsable,
+  ORIENTATION_NORMALIZE_MIME_TYPES,
+} from './mediaNormalization';
 export { useUploadManager, getSharedManager, resumeCreatorUploads, reconcileCreatorUploads, ensureReconciledOnStartup } from './useUploadManager';
 export type {
   UploadJob,
   UploadJobStatus,
   UploadErrorCode,
+  UploadPhase,
+  UploadNormalization,
+  PreparedUploadSource,
   UploadPart,
   UploadSession,
   UploadProgress,

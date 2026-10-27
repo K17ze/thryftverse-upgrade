@@ -13,7 +13,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -99,10 +99,11 @@ export function CoOwnWalletBreakdown({
               accessibilityHint="Toggles privacy for your wallet balance"
               style={styles.eyeToggle}
             >
-              <Ionicons
-                name={balanceHidden ? 'eye-off-outline' : 'eye-outline'}
-                size={18}
-                color={colors.textSecondary}
+              <AppIcon
+                name={balanceHidden ? 'eyeOff' : 'eye'}
+                size="compact"
+                color="textSecondary"
+                decorative
               />
             </Pressable>
           )}
@@ -125,7 +126,7 @@ export function CoOwnWalletBreakdown({
         )}
         {localFiatLabel && !balanceHidden && (
           <View style={styles.localFiatRow}>
-            <Ionicons name="cash-outline" size={12} color={colors.textMuted} />
+            <AppIcon concept="payout" size="micro" color="textMuted" decorative />
             <Text style={[styles.localFiatText, { color: colors.textMuted }]} numberOfLines={1} accessibilityLabel={`${localFiatLabel}${localFiatSource ? ` · ${localFiatSource}` : ''}`}>
               {localFiatLabel}
               {localFiatSource ? ` · ${localFiatSource}` : ''}
@@ -142,7 +143,7 @@ export function CoOwnWalletBreakdown({
           </Text>
           {safeguardingPartner && (
             <View style={[styles.safeguardChip, { backgroundColor: colors.brandSubtle }]}>
-              <Ionicons name="lock-closed-outline" size={11} color={colors.brand} />
+              <AppIcon concept="lock" size="micro" color="brand" decorative />
               <Text style={[styles.safeguardChipText, { color: colors.brand }]} numberOfLines={1}>
                 Safeguarded at {safeguardingPartner}
               </Text>
@@ -230,7 +231,7 @@ export function CoOwnWalletBreakdown({
       {/* ── Withdrawable ── */}
       <View style={[styles.withdrawableRow, { borderColor: colors.border }]}>
         <View style={styles.withdrawableLeft}>
-          <Ionicons name="arrow-down-circle-outline" size={15} color={colors.textSecondary} />
+          <AppIcon name="withdraw" size={15} color="textSecondary" decorative />
           <Text style={[styles.withdrawableLabel, { color: colors.textSecondary }]}>
             Withdrawable
           </Text>
@@ -388,7 +389,7 @@ const styles = StyleSheet.create({
   },
   balanceLabelCol: {
     flex: 1,
-    gap: 1,
+    gap: Space.xxs,
   },
   balanceLabel: {
     fontSize: TypographyV2.body.size,

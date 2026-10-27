@@ -17,7 +17,7 @@ import Reanimated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useHaptic } from '../../../hooks/useHaptic';
 import {
@@ -26,7 +26,7 @@ import {
   FontFamily,
   Control,
   Stroke as StrokeToken,
-  IconGrammar } from '../../../theme/designTokens';
+} from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion, REDUCED_SPRING } from '../../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
@@ -205,13 +205,18 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
       </View>
 
       <View style={styles.sizeRow}>
-        <Ionicons
-          name="resize-outline"
-          size={IconGrammar.metadata}
-          color={colors.textSecondary}
+        <View
+          accessible
           accessibilityLabel="Spacing"
           accessibilityHint="Marks the stamp spacing slider below"
-        />
+        >
+          <AppIcon
+            name="resize-outline"
+            size="sm"
+            color="textSecondary"
+            decorative
+          />
+        </View>
         <CreatorSlider
           value={emojiBrush.spacing}
           min={EMOJI_MIN_SPACING}

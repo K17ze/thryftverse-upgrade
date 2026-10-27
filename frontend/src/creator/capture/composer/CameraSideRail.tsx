@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import { HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -54,7 +54,7 @@ export function CameraSideRail({ insets, onFlip, flash, onCycleFlash, onOpenTool
         accessibilityHint={t('capture.railFlipHint')}
         accessibilityRole="button"
       >
-        <Ionicons name="camera-reverse-outline" size={20} color={colors.scrimTextPrimary} />
+        <AppIcon name="camera-reverse-outline" size="md" color="scrimTextPrimary" decorative />
       </Pressable>
       <Pressable
         style={({ pressed }) => [
@@ -68,10 +68,11 @@ export function CameraSideRail({ insets, onFlip, flash, onCycleFlash, onOpenTool
         accessibilityHint={t('capture.railFlashHint')}
         accessibilityRole="button"
       >
-        <Ionicons
+        <AppIcon
           name={flash === 'off' ? 'flash-off' : flash === 'auto' ? 'flash-outline' : 'flash'}
-          size={20}
-          color={flash === 'off' ? colors.scrimTextPrimary : colors.brand}
+          size="md"
+          color={flash === 'off' ? 'scrimTextPrimary' : 'brand'}
+          decorative
         />
       </Pressable>
       <Pressable
@@ -82,7 +83,7 @@ export function CameraSideRail({ insets, onFlip, flash, onCycleFlash, onOpenTool
         accessibilityHint={t('capture.railMoreHint')}
         accessibilityRole="button"
       >
-        <Ionicons name="ellipsis-vertical" size={20} color={colors.scrimTextPrimary} />
+        <AppIcon name="ellipsis-vertical" size="md" color="scrimTextPrimary" decorative />
       </Pressable>
     </View>
   );

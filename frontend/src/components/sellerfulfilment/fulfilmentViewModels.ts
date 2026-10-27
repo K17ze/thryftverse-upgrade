@@ -1,5 +1,7 @@
 import type { CommerceOrder } from '../../services/commerceApi';
 import type { DispatchExtension, FulfilmentSnapshot } from '../orders/orderCapabilities';
+import { namespaceT } from '../../i18n/i18n';
+import { resolveEscrowReleaseState } from '../../utils/orderDetailLogic';
 
 /**
  * Pure view-model derivations for SellerFulfilmentScreen.
@@ -79,9 +81,22 @@ export function getPendingExtension(order: CommerceOrder | null): DispatchExtens
 }
 
 /**
- * Escrow footnote: quiet, single line, only when the server provides an
- * evidenced estimatedReleaseAt. No invented countdown, no decorative
- * panel, no "safely held" narrative.
+ * Escrow footnote on the seller's fulfilment panel: one quiet line, shown only
+ * while this order's money is stated as still held. No invented countdown, no
+ * decorative panel, no "safely held" narrative.
+ *
+ * The line comes from the same resolver the buyer's banners use, over the facts
+ * GET /orders/:orderId projects in the statement that loads the order
+ * (resolveEscrowReleaseState; backend src/lib/escrowRelease.ts). It used to count
+ * `estimatedReleaseAt` against the device clock — which, on this route, meant it
+ * never rendered at all: `escrow_release_scheduled_at` is written when the parcel
+ * is delivered (index.ts:6424), and the only statuses this panel calls held are
+ * paid and shipped, so `estimatedReleaseAt` was null whenever the footnote was
+ * asked for. A seller shipping an order had no stated answer about when their
+ * money arrives, and the code that looked like an answer was dead.
+ *
+ * A read that states nothing still renders the generic line rather than nothing:
+ * the seller is owed a true sentence about held money, not a device measurement.
  */
 export function buildEscrowFootnote(
   normalisedStatus: string,
@@ -93,10 +108,15 @@ export function buildEscrowFootnote(
     normalisedStatus === 'in transit' ||
     normalisedStatus === 'out for delivery';
   if (!isHeld) return null;
-  const releaseAt = order.moneyProjection?.estimatedReleaseAt;
-  const releaseTime = releaseAt ? new Date(releaseAt).getTime() : null;
-  if (!releaseTime || Number.isNaN(releaseTime)) return null;
-  const daysLeft = Math.ceil((releaseTime - Date.now()) / (24 * 60 * 60 * 1000));
-  if (daysLeft == null || daysLeft <= 0) return null;
-  return `Funds held in escrow · Auto-releases in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`;
+  const state = resolveEscrowReleaseState(order.moneyProjection);
+  if (state === null) return null;
+  const translate = namespaceT('commerce');
+  switch (state) {
+    case 'awaiting_delivery':
+      return translate('order.escrowSellerHoldsUntilDelivery');
+    case 'window_closed':
+      return translate('order.escrowWindowClosed');
+    default:
+      return translate('order.escrowHeldUnspecified');
+  }
 }

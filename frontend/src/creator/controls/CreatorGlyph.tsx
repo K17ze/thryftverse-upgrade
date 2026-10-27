@@ -28,7 +28,9 @@
  */
 import React from 'react';
 import { Svg, G } from 'react-native-svg';
-import type { GlyphRenderProps } from './glyphs/glyphShared';
+import { IONICONS_MATCH_STROKE, type GlyphRenderProps } from './glyphs/glyphShared';
+import { useAppTheme } from '../../theme/ThemeContext';
+import { IconColorRoleMap, type IconColorRole } from '../../theme/iconTokens';
 import {
   TrimGlyph,
   SplitGlyph,
@@ -40,6 +42,8 @@ import {
   WaveformGlyph,
   ReverseGlyph,
   FreezeFrameGlyph,
+  TimelineGlyph,
+  TransitionGlyph,
   FadeInGlyph,
   FadeOutGlyph,
 } from './glyphs/editingGlyphs';
@@ -77,6 +81,7 @@ import {
   DrawingGlyph,
   StickerGlyph,
   AudioGlyph,
+  AudioMutedGlyph,
   MusicGlyph,
   VoiceoverGlyph,
   UndoGlyph,
@@ -101,6 +106,8 @@ export type CreatorGlyphName =
   | 'waveform'
   | 'reverse'
   | 'freeze-frame'
+  | 'timeline'
+  | 'transition'
   | 'fade-in'
   | 'fade-out'
   // Layer / arrangement
@@ -137,6 +144,7 @@ export type CreatorGlyphName =
   | 'sticker'
   // Audio
   | 'audio'
+  | 'audio-muted'
   | 'music'
   | 'voiceover'
   // History
@@ -150,10 +158,24 @@ export interface CreatorGlyphProps {
   size?: number;
   /** Stroke / fill color. */
   color?: string;
+  /** Semantic color role used when no explicit color escape hatch is supplied. */
+  colorRole?: IconColorRole;
   /** When true, renders the filled/selected variant where meaningful. */
   selected?: boolean;
-  /** Optional accessibility label for screen readers. */
+  /**
+   * Stroke weight in 24-grid units (default 1.9 — the house weight).
+   * Pass `IONICONS_MATCH_STROKE` (1.5) on surfaces that co-render Ionicons
+   * so the two families render at one optical weight.
+   */
+  strokeWidth?: number;
+  /**
+   * Optional accessibility label for screen readers. When omitted the glyph
+   * is treated as decorative and hidden from accessibility services — the
+   * control it sits inside owns the accessible name.
+   */
   accessibilityLabel?: string;
+  /** Optional accessibility hint describing what the glyph conveys. */
+  accessibilityHint?: string;
   /** Test ID for testing. */
   testID?: string;
 }
@@ -161,6 +183,10 @@ export interface CreatorGlyphProps {
 // ── Constants ────────────────────────────────────────────────────────
 
 const VIEWBOX = 24;
+
+/** Re-exported so surfaces can match Ionicons optical weight without
+ *  reaching into the glyph grammar internals. See glyphShared.ts. */
+export { IONICONS_MATCH_STROKE };
 
 // ── Glyph registry ───────────────────────────────────────────────────
 
@@ -175,6 +201,8 @@ const GLYPH_REGISTRY: Record<CreatorGlyphName, (props: GlyphRenderProps) => Reac
   waveform: WaveformGlyph,
   reverse: ReverseGlyph,
   'freeze-frame': FreezeFrameGlyph,
+  timeline: TimelineGlyph,
+  transition: TransitionGlyph,
   'fade-in': FadeInGlyph,
   'fade-out': FadeOutGlyph,
   layers: LayersGlyph,
@@ -204,6 +232,7 @@ const GLYPH_REGISTRY: Record<CreatorGlyphName, (props: GlyphRenderProps) => Reac
   drawing: DrawingGlyph,
   sticker: StickerGlyph,
   audio: AudioGlyph,
+  'audio-muted': AudioMutedGlyph,
   music: MusicGlyph,
   voiceover: VoiceoverGlyph,
   undo: UndoGlyph,
@@ -226,9 +255,57 @@ const GLYPH_REGISTRY: Record<CreatorGlyphName, (props: GlyphRenderProps) => Reac
 export function CreatorGlyph({
   name,
   size = 24,
-  color = '#000000',
+  color,
+  colorRole = 'default',
   selected = false,
+  strokeWidth,
   accessibilityLabel,
+  accessibilityHint,
+  testID,
+}: CreatorGlyphProps): React.ReactElement {
+  if (color !== undefined) {
+    return (
+      <CreatorGlyphSvg
+        name={name}
+        size={size}
+        color={color}
+        selected={selected}
+        strokeWidth={strokeWidth}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        testID={testID}
+      />
+    );
+  }
+
+  return (
+    <ThemedCreatorGlyph
+      name={name}
+      size={size}
+      colorRole={colorRole}
+      selected={selected}
+      strokeWidth={strokeWidth}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      testID={testID}
+    />
+  );
+}
+
+function ThemedCreatorGlyph(props: CreatorGlyphProps): React.ReactElement {
+  const { colors } = useAppTheme();
+  const color = colors[IconColorRoleMap[props.colorRole ?? 'default']];
+  return <CreatorGlyphSvg {...props} color={color} />;
+}
+
+function CreatorGlyphSvg({
+  name,
+  size = 24,
+  color = 'currentColor',
+  selected = false,
+  strokeWidth,
+  accessibilityLabel,
+  accessibilityHint,
   testID,
 }: CreatorGlyphProps): React.ReactElement {
   const GlyphRenderer = GLYPH_REGISTRY[name];
@@ -239,20 +316,28 @@ export function CreatorGlyph({
     return <Svg width={size} height={size} viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`} />;
   }
 
+  // A glyph without a label is decorative — the control it sits inside owns
+  // the accessible name. `accessible={false}` alone still leaves the node
+  // reachable to Android's accessibility tree, so the pair is spelled out
+  // (same discipline as AppIcon's decorative path).
+  const isAccessible = Boolean(accessibilityLabel);
+
   return (
     <Svg
       width={size}
       height={size}
       viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}
       fill="none"
-      accessible={Boolean(accessibilityLabel)}
+      accessible={isAccessible}
       accessibilityLabel={accessibilityLabel}
-      accessibilityHint="Conveys information visually"
-      accessibilityRole={accessibilityLabel ? 'image' : undefined}
+      accessibilityHint={accessibilityHint}
+      accessibilityRole={isAccessible ? 'image' : undefined}
+      accessibilityElementsHidden={!isAccessible}
+      importantForAccessibility={isAccessible ? 'yes' : 'no-hide-descendants'}
       testID={testID}
     >
       <G color={color}>
-        <GlyphRenderer selected={selected} />
+        <GlyphRenderer selected={selected} strokeWidth={strokeWidth} />
       </G>
     </Svg>
   );

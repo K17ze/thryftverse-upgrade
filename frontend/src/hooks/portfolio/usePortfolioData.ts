@@ -7,8 +7,8 @@ import { fetchCoOwnPortfolioPositions, type CoOwnPositionVM, type CoOwnPortfolio
 import { parseApiError } from '../../lib/apiClient';
 
 const EMPTY_SUMMARY: CoOwnPortfolioSummary = {
-  totalValueGbp: 0, totalUnits: 0, totalUnrealizedGbp: 0,
-  totalRealizedGbp: 0, positionCount: 0,
+  totalValueGbp: 0, totalUnits: 0, totalUnrealizedGbp: null,
+  totalRealizedGbp: null, positionCount: 0,
 };
 
 /**

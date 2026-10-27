@@ -16,7 +16,6 @@ import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
 import { SaveToCollectionModal } from '../components/closet/SaveToCollectionModal';
 import { useDynamicAlgorithmSignals } from '../hooks/useDynamicAlgorithmSignals';
 import {
-  useBrowseGridDensity,
   useBrowseSortMenu,
   useBrowseBackendListings,
   useBrowseListings,
@@ -29,7 +28,6 @@ import {
   BrowseSignalRail,
   BrowseSortMenu,
   BrowseActiveFilterBadges,
-  BrowseExploreEntries,
   BrowseResults,
   createBrowseStyles } from '../components/browse';
 
@@ -60,8 +58,10 @@ export default function BrowseScreen() {
   const { savePickerItemId, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
   const { listings, isSyncing, lastError, refreshListings, hasMore, isLoadingMore, loadMoreListings } = useBackendData();
 
-  // Grid density preference (AsyncStorage-backed)
-  const { gridDensity, handleGridDensityChange } = useBrowseGridDensity();
+  // One density only — compact packs more product per page; the density
+  // toggle was removed from the header (the hook stays for the stored
+  // pref read but its value is no longer user-switchable here).
+  const gridDensity = 'compact' as const;
 
   // Context-scoped filters: this surface owns the `browse:<category>` bucket.
   // Activation runs on focus — back-navigation from a pushed screen (or a
@@ -131,38 +131,41 @@ export default function BrowseScreen() {
         title={title}
         displayCount={displayCount}
         backendLoading={backendLoading}
-        gridDensity={gridDensity}
-        onToggleGridDensity={handleGridDensityChange}
       />
 
       <BrowseResults
         scrollRef={scrollRef}
         listHeaderComponent={<>
-          {/* The features this tab exists for, reachable from its front surface. */}
-          <BrowseExploreEntries styles={styles} colors={colors} />
+          {/* Filter/sort/signal chrome is search-scoped: it renders once a
+              query is active (route-seeded, typed, or filters applied),
+              not on the idle Explore landing. */}
+          {Boolean(searchQuery?.trim() || browseFilters.query.trim() || hasActiveFilters) ? (
+            <>
+              <BrowseFilterBar
+                styles={styles}
+                colors={colors}
+                categoryId={categoryId}
+                subcategoryId={subcategoryId}
+                title={title}
+                browseFilters={browseFilters}
+                hasActiveFilters={hasActiveFilters}
+                sortMenuOpen={sortMenuOpen}
+                onToggleSortMenu={() => setSortMenuOpen((v) => !v)}
+                saveSearchLabel={saveSearchLabel}
+                isCurrentSaved={isCurrentSaved}
+                onSaveSearch={handleSaveSearch}
+                updateBrowseFilters={updateBrowseFilters}
+              />
 
-          <BrowseFilterBar
-            styles={styles}
-            colors={colors}
-            categoryId={categoryId}
-            subcategoryId={subcategoryId}
-            title={title}
-            browseFilters={browseFilters}
-            hasActiveFilters={hasActiveFilters}
-            sortMenuOpen={sortMenuOpen}
-            onToggleSortMenu={() => setSortMenuOpen((v) => !v)}
-            saveSearchLabel={saveSearchLabel}
-            isCurrentSaved={isCurrentSaved}
-            onSaveSearch={handleSaveSearch}
-            updateBrowseFilters={updateBrowseFilters}
-          />
+              <BrowseSignalRail
+                styles={styles}
+                signals={browseSignals}
+                activeSignal={activeBrowseSignal}
+                onSelectSignal={selectBrowseSignal}
+              />
+            </>
+          ) : null}
 
-          <BrowseSignalRail
-            styles={styles}
-            signals={browseSignals}
-            activeSignal={activeBrowseSignal}
-            onSelectSignal={selectBrowseSignal}
-          />
           {sortMenuOpen ? (
             <BrowseSortMenu styles={styles} colors={colors} categoryId={categoryId}
               searchQuery={searchQuery} activeSort={browseFilters.sort} onSelect={handleSortSelect} />

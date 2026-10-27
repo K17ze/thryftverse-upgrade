@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useRef, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../core/projectStore/composition';
 import { createEmptyDocument } from '../core/projectStore/composition';
 import { useHistoryStack } from '../core/projectStore/useHistoryStack';
@@ -145,6 +145,7 @@ export interface CreatorContextValue {
     mediaUri: string;
     mediaType?: 'image' | 'video';
     contentFit?: 'cover' | 'contain' | 'fill';
+    videoDurationMs?: number | null;
   }) => void;
   autoArrangeLook: (layout?: 'hero' | 'pair' | 'dominant' | 'collage') => void;
 
@@ -255,7 +256,9 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     setDocumentState(doc);
     setSelectedLayerId(null);
     setSelectedLayerIds([]);
-    setActivePageIndex(0);
+    // A draft resumes on the page it saved; anything else opens at page 1.
+    const savedPage = doc.metadata?.activePageIndex ?? 0;
+    setActivePageIndex(Math.min(Math.max(savedPage, 0), Math.max(doc.pages.length - 1, 0)));
     setIsDirty(false);
     lastSavedDocRef.current = JSON.stringify(doc);
   }, [resetHistory, setSelectedLayerId, setSelectedLayerIds]);
@@ -367,6 +370,15 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     updateMetadataLive,
     updateCanvas,
   } = useDocumentOps({ setDocumentState, pushHistory, setIsDirty });
+
+  // Persist the focused page into draft metadata — session state like
+  // playheadMs, so a reopened draft resumes on the page the user left.
+  // No-history write, and skipped when it matches what was restored so a
+  // draft open doesn't dirty itself.
+  useEffect(() => {
+    if (documentRef.current.metadata?.activePageIndex === activePageIndex) return;
+    updateMetadataLive({ activePageIndex });
+  }, [activePageIndex, updateMetadataLive]);
 
   const {
     addLayer,

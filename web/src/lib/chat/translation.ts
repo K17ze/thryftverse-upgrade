@@ -92,6 +92,21 @@ export function getCachedTranslation(
 }
 
 /**
+ * Window event the message context menu uses to ask a bubble's
+ * TranslationRow to run — the menu lives outside the bubble tree, so the
+ * request travels by message id (same grammar as SESSION_EXPIRED_EVENT).
+ */
+export const TRANSLATE_REQUEST_EVENT = 'thryftverse:translate-request';
+
+/** Ask the bubble for `messageId` to run its inline translation. */
+export function requestMessageTranslation(messageId: string): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent<string>(TRANSLATE_REQUEST_EVENT, { detail: messageId }),
+  );
+}
+
+/**
  * Translate a message to the target locale — cache-first, in-flight
  * deduped, throws on failure so the UI can show the honest retry state.
  */

@@ -20,6 +20,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
+  ScrollView,
   Text,
   StyleSheet,
   TextInput,
@@ -127,7 +128,12 @@ export function AccessibilityMoveSheet({
 
   return (
     <SheetContainer visible={visible} onClose={onClose} maxHeight={0.8}>
-      <View style={{ paddingBottom: Math.max(insets.bottom, Space.md) }}>
+      <ScrollView
+        style={{ flexShrink: 1 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, Space.md) }}
+        keyboardShouldPersistTaps="handled"
+      >
+      <View>
         {/* ── Header ── */}
         <View style={styles.header}>
           <PressScale
@@ -349,6 +355,7 @@ export function AccessibilityMoveSheet({
           </View>
         )}
       </View>
+      </ScrollView>
     </SheetContainer>
   );
 }

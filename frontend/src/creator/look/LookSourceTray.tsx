@@ -6,6 +6,7 @@ import {
   Pressable,
   Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -395,12 +396,12 @@ export function LookSourceTray({
           accessibilityHint="Toggles the source tray visibility"
           accessibilityRole="button"
         >
-          <Ionicons name="bag-outline" size={24} color={colors.textSecondary} />
+          <AppIcon concept="bag" size="lg" color="textSecondary" decorative />
           <Text style={[styles.peekLabel, { color: colors.textPrimary }]}>
             Items
           </Text>
           <Reanimated.View style={chevronAnimStyle}>
-            <Ionicons name="chevron-up" size={24} color={colors.textSecondary} />
+            <AppIcon name="chevron-up" size="lg" color="textSecondary" decorative />
           </Reanimated.View>
         </Pressable>
 

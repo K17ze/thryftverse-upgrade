@@ -35,6 +35,7 @@ import type { CreatorTemplate } from '../../studio/templates';
 import type { LayoutId } from '../layout/layoutTypes';
 import type { LookEditorState } from '../lookEditorState';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { SheetContainer } from '../../shared/CreatorAnimations';
 
 // ── Sheets host (presentational) ────────────────────────────────────
 // Extracted from LookComposerScreen — pure relocation, no changes.
@@ -89,6 +90,7 @@ export function LookSheetHost({
   cutoutPreviewTarget,
   setCutoutPreviewTarget,
   showTextColorPicker,
+  setShowTextColorPicker,
   colorRecents,
   commitRecentColor,
   haptic,
@@ -137,6 +139,9 @@ export function LookSheetHost({
   cutoutPreviewTarget: CreatorLayer | null;
   setCutoutPreviewTarget: React.Dispatch<React.SetStateAction<CreatorLayer | null>>;
   showTextColorPicker: boolean;
+  /** Required: the hosted colour surface has a Done control, and a hosted
+   *  surface without its owner's setter has a close control that does nothing. */
+  setShowTextColorPicker: (show: boolean) => void;
   colorRecents: React.ComponentProps<typeof CreatorColorPicker>['recents'];
   commitRecentColor: NonNullable<React.ComponentProps<typeof CreatorColorPicker>['onCommitRecent']>;
   haptic: ReturnType<typeof useHaptic>;
@@ -343,37 +348,47 @@ export function LookSheetHost({
         />
       )}
       {/* ── Text color picker sheet ────────────────────────────────── */}
-      {showTextColorPicker && selectedLayer && selectedLayer.type === 'text' && (
-        <CreatorColorPicker
-          color={selectedLayer.payload.fill ?? fromHexString(selectedLayer.payload.textColor ?? '#ffffff') ?? { space: 'srgb', r: 1, g: 1, b: 1, a: 1 }}
-          onChange={(c: CreatorColor) => {
-            updateLayer(selectedLayer.id, {
-              type: 'text',
-              payload: {
-                ...selectedLayer.payload,
-                fill: c,
-                textColor: toHexString(c),
-              },
-            }, 'Change text color');
-          }}
-          onCommit={(c: CreatorColor) => {
-            updateLayer(selectedLayer.id, {
-              type: 'text',
-              payload: {
-                ...selectedLayer.payload,
-                fill: c,
-                textColor: toHexString(c),
-              },
-            }, 'Change text color');
-            commitRecentColor(c);
-            haptic.light();
-          }}
-          mode="expanded"
-          recents={colorRecents}
-          onCommitRecent={commitRecentColor}
-          accessibilityLabel="Text color picker"
-          accessibilityHint="Choose the text color"
-        />
+      {selectedLayer && selectedLayer.type === 'text' && (
+        <SheetContainer
+          visible={showTextColorPicker}
+          onClose={() => setShowTextColorPicker?.(false)}
+          maxHeight={0.85}
+          title="Text Color"
+          doneHint="Closes the color picker"
+        >
+          <CreatorColorPicker
+            color={selectedLayer.payload.fill ?? fromHexString(selectedLayer.payload.textColor ?? '#ffffff') ?? { space: 'srgb', r: 1, g: 1, b: 1, a: 1 }}
+            onChange={(c: CreatorColor) => {
+              updateLayer(selectedLayer.id, {
+                type: 'text',
+                payload: {
+                  ...selectedLayer.payload,
+                  fill: c,
+                  textColor: toHexString(c),
+                },
+              }, 'Change text color');
+            }}
+            onCommit={(c: CreatorColor) => {
+              updateLayer(selectedLayer.id, {
+                type: 'text',
+                payload: {
+                  ...selectedLayer.payload,
+                  fill: c,
+                  textColor: toHexString(c),
+                },
+              }, 'Change text color');
+              commitRecentColor(c);
+              haptic.light();
+            }}
+            mode="expanded"
+            expanded={true}
+            recents={colorRecents}
+            onCommitRecent={commitRecentColor}
+            accessibilityLabel="Text color picker"
+            accessibilityHint="Choose the text color"
+            style={{ flexShrink: 1 }}
+          />
+        </SheetContainer>
       )}
       <CreatorAssetPicker
         visible={pickerMode !== null}
@@ -390,7 +405,11 @@ export function LookSheetHost({
               swapLookAsset(editingLayer.id, {
                 mediaUri: layer.payload.mediaUri,
                 mediaType: layer.payload.mediaType,
-                contentFit: layer.payload.contentFit });
+                contentFit: layer.payload.contentFit,
+                // A picker layer may carry `null` for "no duration"; the swap
+                // contract's optional field is `undefined`, so normalise here
+                // rather than widening the store's media contract.
+                videoDurationMs: layer.payload.videoDurationMs ?? undefined });
             } else if (editingLayer.type === 'product' && layer.type === 'product') {
               // Link/change item — update the product layer in place
               updateLayer(editingLayer.id, layer, 'Change item');

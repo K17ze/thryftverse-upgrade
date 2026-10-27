@@ -165,21 +165,18 @@ export const FilterSheet = memo(function FilterSheet({
 
         {/* ── Price range: presets + current label ── */}
         <Text style={styles.filterSectionLabel}>Price</Text>
-        <View style={styles.filterPricePresets}>
+        <View style={styles.filterSortRows}>
           <Pressable
-            style={({ pressed }) => [
-              styles.filterPriceChip,
-              draftBrowse.priceMin == null && draftBrowse.priceMax == null && styles.filterPriceChipActive,
-              pressed && styles.filterOptionPressed,
-            ]}
+            style={({ pressed }) => [styles.filterSortRow, pressed && styles.filterOptionPressed]}
             onPress={clearPrice}
-            accessibilityRole="button"
+            accessibilityRole="radio"
             accessibilityLabel="Any price"
-            accessibilityState={{ selected: draftBrowse.priceMin == null && draftBrowse.priceMax == null }}
+            accessibilityState={{ checked: draftBrowse.priceMin == null && draftBrowse.priceMax == null }}
           >
-            <Text style={[styles.filterPriceChipText, draftBrowse.priceMin == null && draftBrowse.priceMax == null && styles.filterPriceChipTextActive]}>
-              Any
-            </Text>
+            <Text style={styles.filterSortRowText}>Any price</Text>
+            {draftBrowse.priceMin == null && draftBrowse.priceMax == null && (
+              <AppIcon name="checkmark" size={IconSize.sm} color="textPrimary" accessible={false} />
+            )}
           </Pressable>
           {PRICE_PRESETS.map((preset) => {
             const selected = draftBrowse.priceMin === preset.min && draftBrowse.priceMax === preset.max;
@@ -194,24 +191,26 @@ export const FilterSheet = memo(function FilterSheet({
             return (
               <Pressable
                 key={presetLabel}
-                    style={({ pressed }) => [
-                  styles.filterPriceChip,
-                  selected && styles.filterPriceChipActive,
+                style={({ pressed }) => [
+                  styles.filterSortRow,
                   pressed && styles.filterOptionPressed,
                 ]}
                 onPress={() => applyPricePreset(preset)}
-                accessibilityRole="button"
+                accessibilityRole="radio"
                 accessibilityLabel={presetLabel}
                 accessibilityState={{ selected, checked: selected }}
               >
-                <Text style={[styles.filterPriceChipText, selected && styles.filterPriceChipTextActive]}>
+                <Text style={[styles.filterSortRowText, selected && styles.filterSortRowTextActive]}>
                   {presetLabel}
                 </Text>
+                {selected && <AppIcon name="checkmark" size={IconSize.sm} color="textPrimary" accessible={false} />}
               </Pressable>
             );
           })}
         </View>
-        <Text style={styles.filterPriceCurrent}>{priceLabel}</Text>
+        {(draftBrowse.priceMin != null || draftBrowse.priceMax != null)
+          && !PRICE_PRESETS.some(preset => preset.min === draftBrowse.priceMin && preset.max === draftBrowse.priceMax)
+          && <Text style={styles.filterPriceCurrent}>Current range: {priceLabel}</Text>}
 
         {/* ── Categories: hierarchical checkmarked rows ── */}
         {categoryOptions.length > 0 && (
@@ -221,7 +220,7 @@ export const FilterSheet = memo(function FilterSheet({
               {categoryOptions.map((cat) => {
                 const selected = draftBrowse.categories.includes(cat);
                 const displayLabel = categoryLabels?.[cat] ?? cat;
-                const count = categoryCounts?.[cat];
+                const count = facetsLoading ? undefined : categoryCounts?.[cat];
                 return (
                   <Pressable
                     key={cat}
@@ -292,6 +291,8 @@ function createStyles(colors: ThemeColors) {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle },
     filterSortRowText: {
+      flex: 1,
+      marginRight: Space.sm,
       fontSize: TypographyV2.body.size,
       color: colors.textPrimary,
       fontFamily: TypographyV2.body.fontFamily },
@@ -300,28 +301,6 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary },
 
     // ── Price presets ──
-    filterPricePresets: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: Space.sm },
-    filterPriceChip: {
-      minHeight: 44,
-      justifyContent: 'center',
-      paddingVertical: Space.sm,
-      paddingHorizontal: Space.md,
-      borderRadius: Radius.md,
-      backgroundColor: colors.surface,
-      borderWidth: Stroke.hairline,
-      borderColor: colors.border },
-    filterPriceChipActive: {
-      backgroundColor: colors.brand,
-      borderColor: colors.brand },
-    filterPriceChipText: {
-      fontSize: TypographyV2.meta.size,
-      color: colors.textPrimary,
-      fontFamily: TypographyV2.meta.fontFamily },
-    filterPriceChipTextActive: {
-      color: colors.textInverse },
     filterPriceCurrent: {
       fontSize: TypographyV2.meta.size,
       color: colors.textMuted,
@@ -341,6 +320,7 @@ function createStyles(colors: ThemeColors) {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle },
     filterCategoryRowText: {
+      flexShrink: 1,
       fontSize: TypographyV2.body.size,
       color: colors.textPrimary,
       fontFamily: TypographyV2.body.fontFamily },

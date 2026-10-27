@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { Radius, Elevation } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -24,7 +24,7 @@ export function DecorativeLayerContent({ layer, width, height }: { layer: Extrac
         accessibilityRole="image"
         accessibilityHint="Adds a decorative accent to the canvas"
       >
-        <Ionicons name={payload.icon as never} size={iconSize} color={fillColor} />
+        <AppIcon name={payload.icon} variant="filled" size={iconSize} color={fillColor} decorative />
       </View>
     );
   }
@@ -77,23 +77,24 @@ export function DecorativeLayerContent({ layer, width, height }: { layer: Extrac
       // glyph again here would double the angle.
       return (
         <View style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', opacity: payload.opacity }}>
-          <Ionicons
+          <AppIcon
             name="arrow-up"
             size={iconSize}
             color={fillColor}
+            decorative
           />
         </View>
       );
     case 'star':
       return (
         <View style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', opacity: payload.opacity, ...subtleShadow }} accessibilityLabel="Decorative star shape" accessibilityRole="image" accessibilityHint="Adds a decorative accent to the canvas">
-          <Ionicons name="star" size={iconSize} color={fillColor} />
+          <AppIcon name="star" variant="filled" size={iconSize} color={fillColor} decorative />
         </View>
       );
     case 'heart':
       return (
         <View style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', opacity: payload.opacity, ...subtleShadow }} accessibilityLabel="Decorative heart shape" accessibilityRole="image" accessibilityHint="Adds a decorative accent to the canvas">
-          <Ionicons name="heart" size={iconSize} color={fillColor} />
+          <AppIcon name="heart" variant="filled" size={iconSize} color={fillColor} decorative />
         </View>
       );
     case 'triangle':
@@ -115,7 +116,7 @@ export function DecorativeLayerContent({ layer, width, height }: { layer: Extrac
     case 'hexagon':
       return (
         <View style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', opacity: payload.opacity, ...subtleShadow }}>
-          <Ionicons name="stop" size={iconSize} color={fillColor} style={{ transform: [{ rotate: '45deg' }] }} />
+          <AppIcon name="stop" variant="filled" size={iconSize} color={fillColor} glyphStyle={{ transform: [{ rotate: '45deg' }] }} decorative />
         </View>
       );
     default:

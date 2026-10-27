@@ -40,7 +40,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
-import { Space } from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
@@ -53,7 +53,7 @@ const THUMB_SIZE = 16;
 const THUMB_PRESS_SCALE = 14 / 16;
 const NEUTRAL_TICK_WIDTH = 2;
 const NEUTRAL_TICK_HEIGHT = 16;
-const MIN_TOUCH_TARGET = 44;
+const MIN_TOUCH_TARGET = Control.row;
 const HAPTIC_DEBOUNCE_MS = 80;
 const PRESS_DURATION_MS = Motion.duration.touch;
 
@@ -147,6 +147,7 @@ export function CreatorSlider({
   const lastEmittedSV = useSharedValue(value);
 
   const [width, setWidth] = React.useState(0);
+  const [focused, setFocused] = React.useState(false);
   const RANGE = max - min;
 
   const neutralRatio = RANGE > 0 ? (neutralValue - min) / RANGE : 0;
@@ -359,9 +360,21 @@ export function CreatorSlider({
       )}
 
       <GestureDetector gesture={composedGesture}>
+        {/* This is a gesture-backed adjustable View, not a native Slider; the
+            accessible track is therefore the honest keyboard/screen-reader
+            focus surface. */}
         <View
-          style={styles.trackContainer}
+          style={[
+            styles.trackContainer,
+            focused && {
+              borderColor: colors.brand,
+              borderWidth: Stroke.emphasis,
+              borderRadius: Radius.sm,
+            },
+          ]}
           onLayout={handleLayout}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           accessible
           accessibilityRole={'adjustable' as AccessibilityRole}
           accessibilityState={{ disabled }}

@@ -13,7 +13,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, ExchangeLayout, FontFamily, Radius, Space } from '../../theme/designTokens';
@@ -222,7 +222,7 @@ export function CoOwnOrderBook({
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Order book</Text>
           {isCallAuction && (
             <View style={[styles.auctionBadge, { backgroundColor: colors.warningSubtle }]}>
-              <Ionicons name="time-outline" size={11} color={colors.warningText} />
+              <AppIcon concept="pending" size="micro" color="warningText" decorative />
               <Text style={[styles.auctionBadgeText, { color: colors.warningText }]}>Call auction</Text>
             </View>
           )}
@@ -230,7 +230,7 @@ export function CoOwnOrderBook({
       ) : isCallAuction ? (
         <View style={styles.headerRow}>
           <View style={[styles.auctionBadge, { backgroundColor: colors.warningSubtle }]}>
-            <Ionicons name="time-outline" size={11} color={colors.warningText} />
+            <AppIcon concept="pending" size="micro" color="warningText" decorative />
             <Text style={[styles.auctionBadgeText, { color: colors.warningText }]}>Call auction</Text>
           </View>
         </View>

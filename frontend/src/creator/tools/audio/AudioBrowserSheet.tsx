@@ -24,7 +24,7 @@ import {
   ScrollView,
   LayoutAnimation,
   TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import {
   Space,
   Radius,
@@ -33,7 +33,6 @@ import {
   Control,
   Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { IconGrammar } from '../../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls/CreatorSlider';
@@ -213,7 +212,7 @@ export function AudioBrowserSheet({
             accessibilityLabel="Close audio browser"
             accessibilityHint="Closes the audio selection sheet"
           >
-            <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
+            <AppIcon concept="close" size="standard" color="textSecondary" decorative />
           </PressScale>
           <Text style={[styles.title, { color: colors.textPrimary }]}>Music</Text>
           <PressScale
@@ -445,7 +444,7 @@ function LibraryTabBody({ colors }: LibraryTabBodyProps) {
   return (
     <View>
       <View style={[styles.searchBar, { backgroundColor: colors.surfaceAlt }]}>
-        <Ionicons name="search" size={IconGrammar.metadata} color={colors.textMuted} style={styles.searchIcon} />
+        <AppIcon name="search" variant="filled" size="sm" color="textMuted" style={styles.searchIcon} decorative />
         <TextInput
           style={[styles.searchInput, { color: colors.textPrimary }]}
           placeholder="Search"
@@ -589,10 +588,12 @@ function PreviewButton({ colors, disabled, haptic, reducedMotion }: PreviewButto
       accessibilityRole="button"
       accessibilityState={{ disabled }}
     >
-      <Ionicons
+      <AppIcon
         name={playing ? 'pause' : 'play'}
-        size={IconGrammar.metadata}
-        color={disabled ? colors.textMuted : colors.brand}
+        variant="filled"
+        size="sm"
+        color={disabled ? 'textMuted' : 'brand'}
+        decorative
       />
       <Text
         style={[

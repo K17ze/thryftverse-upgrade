@@ -89,10 +89,17 @@ function buildOfferCreateClient(usersReachState: string | null) {
       if (normalized.startsWith('UPDATE listing_offers SET status = \'expired\'')) {
         return { rowCount: 0, rows: [] };
       }
-      if (normalized.startsWith('SELECT id, seller_id, price_gbp::text, status FROM listings')) {
+      if (normalized.startsWith('SELECT id, seller_id, price_gbp::text, status, min_offer_pct, accepts_offers FROM listings')) {
         return {
           rowCount: 1,
-          rows: [{ id: 'listing_1', seller_id: 'seller_1', price_gbp: '100.00', status: 'active' }],
+          rows: [{
+            id: 'listing_1',
+            seller_id: 'seller_1',
+            price_gbp: '100.00',
+            status: 'active',
+            min_offer_pct: 20,
+            accepts_offers: true,
+          }],
         };
       }
       // fetchSellerAwayState

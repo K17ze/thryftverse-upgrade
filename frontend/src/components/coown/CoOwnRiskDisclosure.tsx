@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -72,7 +72,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
   return (
     <View style={styles.root}>
       <View style={styles.headerRow}>
-        <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+        <AppIcon concept="info" size="sm" color="textSecondary" decorative />
         <Text style={[styles.title, { color: colors.textPrimary }]}>
           {resolvedRisks.length} key risks
         </Text>
@@ -98,10 +98,11 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
           <Text style={[styles.expandText, { color: colors.textSecondary }]}>
             {expanded ? 'Show fewer' : `View all risks`}
           </Text>
-          <Ionicons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={14}
-            color={colors.textSecondary}
+          <AppIcon
+            concept={expanded ? 'chevron-up' : 'chevron-down'}
+            size="xs"
+            color="textSecondary"
+            decorative
           />
         </Pressable>
       )}
@@ -114,7 +115,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
           accessibilityLabel="Report an issue with this Co-Own asset"
           hitSlop={HitSlop.around(14)}
         >
-          <Ionicons name="flag-outline" size={14} color={colors.textSecondary} />
+          <AppIcon concept="flag" size="xs" color="textSecondary" decorative />
           <Text style={[styles.reportText, { color: colors.textSecondary }]}>Report an issue</Text>
         </Pressable>
       ) : null}
@@ -125,12 +126,12 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
       {onAcknowledge ? (
         acknowledged ? (
           <View style={styles.acknowledgedRow}>
-            <Ionicons
-              name="checkmark-circle"
-              size={14}
-              color={colors.successText}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
+            <AppIcon
+              concept="check"
+              variant="filled"
+              size="xs"
+              color="successText"
+              decorative
             />
             <Text style={[styles.acknowledgedText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
               Risk disclosure acknowledged

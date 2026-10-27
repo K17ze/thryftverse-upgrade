@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { runOnJS, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { FontFamily } from '../../../theme/designTokens';
+import { FontFamily, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -29,10 +29,9 @@ import { beginTimelineGesture, endTimelineGesture } from './TimelineGestureRegis
 const RULER_HEIGHT = 20;
 const TICK_LINE_HEIGHT = 6;
 const MIN_TICK_SPACING_PX = 36; // avoid label overlap
-// Extend the touch band below the ruler into the top of the clip track so
-// the scrub strip meets the 44pt target (20 + 24) without covering the
-// clip row's interactive area.
-const SCRUB_HIT_BOTTOM = 24;
+// Extend the touch band below the ruler into the top of the clip track. The
+// ruler ink stays 20pt; its 28pt bottom hit band makes 20 + 28 = 48pt.
+const SCRUB_HIT_BOTTOM = HitSlop.target - RULER_HEIGHT;
 
 export interface TimelineRulerProps {
   totalDurationMs: number;

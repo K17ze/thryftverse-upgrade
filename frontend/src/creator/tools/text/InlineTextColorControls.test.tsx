@@ -3,6 +3,9 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../../../constants/colors';
 import type { CreatorColor } from '../../color/ColorTypes';
+// Real i18n — the controls read 'creator.text.*' strings for the color
+// target pills, so a missing key fails here.
+import '../../../i18n/i18n';
 import { InlineTextColorControls } from './InlineTextColorControls';
 
 vi.mock('../../../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));

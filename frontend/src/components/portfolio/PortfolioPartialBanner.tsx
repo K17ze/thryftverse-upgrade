@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { portfolioScreenStyles as styles } from './portfolioScreenStyles';
@@ -35,7 +35,7 @@ export function PortfolioPartialBanner({
   const { colors } = useAppTheme();
   return (
     <View style={[styles.partialBanner, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
-      <Ionicons name="alert-circle-outline" size={16} color={colors.warningText} />
+      <AppIcon concept="error" size="sm" color="warningText" decorative />
       <View style={localStyles.body}>
         <Text style={[styles.partialBannerText, { color: colors.textSecondary }]}>
           Some positions are unavailable. Totals may be incomplete.

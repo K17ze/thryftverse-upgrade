@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { jsExportImage, type ExportIntentRequest } from '../../../../modules/thryft-media-export/src';
 import { collectImageResources, loadImageResources } from '../../../../modules/thryft-media-export/src/imageResources';
 import { writeImageArtifact } from '../../../../modules/thryft-media-export/src/writeImageArtifact';
 import { gradientEndpoints } from '../../../../modules/thryft-media-export/src/backgroundGeometry';
+import { drawingPaintPasses, traceDrawingPath } from '../../../../modules/thryft-media-export/src/drawingGeometry';
+
+const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
 
 const state = vi.hoisted(() => ({
   files: new Map<string, Uint8Array>(),
@@ -205,6 +210,26 @@ describe('offscreen image export contract', () => {
       { x: points.end.x * 1080, y: points.end.y * 1350 }, ['#000', '#fff'], [0, 1], 'clamp');
   });
 
+  it('the published frame still computes its own gradient axis — pinned until it shares this one', () => {
+    /* `gradientEndpoints` mirrors its endpoints through the canvas centre and stretches the axis
+     * past the shorter edge, so the default 90° wash is vertical. `compositionRenderer.ts` anchors
+     * one end at the top-left *corner* and pushes the other a half-box along the angle — at 90°
+     * that is the direction (0.5, 1.0), a wash tilted ~26.6° off vertical, and it agrees with the
+     * shared formula only along the 45° diagonal. Fixing it is the backend's change; these
+     * assertions state both formulas so the difference is visible rather than guessed at. */
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    expect(server).toContain('const x2 = (Math.cos(rad) * 0.5 + 0.5) * 100;');
+    expect(server).toContain('x1="0%" y1="0%"');
+    const shared = gradientEndpoints(1080, 1350, 90);
+    expect(shared.start.x).toBeCloseTo(0.5, 6);
+    expect(shared.end.x).toBeCloseTo(0.5, 6);          // vertical: x holds at the centre
+    const rad = (90 * Math.PI) / 180;
+    const publishedDir = { x: Math.cos(rad) * 0.5 + 0.5, y: Math.sin(rad) * 0.5 + 0.5 }; // from the corner (0,0)
+    const sharedDir = { x: shared.end.x - shared.start.x, y: shared.end.y - shared.start.y };
+    // Not parallel: (0.5, 1.0) against (0, 1) leaves a nonzero cross product.
+    expect(Math.abs(publishedDir.x * sharedDir.y - publishedDir.y * sharedDir.x)).toBeGreaterThan(0.01);
+  });
+
   it('cleans up a truncated filesystem write and retains an incomplete progress state', async () => {
     state.truncateWrite = true;
     const progress = vi.fn();
@@ -354,5 +379,91 @@ describe('offscreen image export contract', () => {
     await expect(writeImageArtifact(new Uint8Array(), 'image.png')).rejects.toThrow('empty image');
     await expect(writeImageArtifact(new Uint8Array([1]), '../outside.png')).rejects.toThrow('filename');
     expect(state.files.size).toBe(0);
+  });
+});
+
+/* A brush stroke is painted three times: live on the UI thread (`LiveStrokePath`), replayed on the
+ * canvas (`StrokePath`, also what `DrawLayerContent` composes), and exported (`drawingRenderer.ts`).
+ * The export reads the shared table `drawingPaintPasses`; the preview writes the same table out
+ * twice as literal JSX. Three copies of one table agree today - this block is what fails when one
+ * of them stops agreeing. */
+describe('a stroke is painted with the same passes on every surface', () => {
+  const preview = read('../../tools/drawing/drawingSkia.tsx');
+  const renderer = read('../../../../modules/thryft-media-export/src/drawingRenderer.ts');
+
+  it('the export reads the shared table and the preview states it, pass for pass', () => {
+    expect(renderer).toContain('drawingPaintPasses(stroke.tool, stroke.opacity)');
+    expect(drawingPaintPasses('pen', 0.5)).toEqual([{ width: 1, alpha: 0.5, blend: 'srcOver' }]);
+    expect(drawingPaintPasses('marker', 1)).toEqual([{ width: 1.25, alpha: 0.6, blend: 'srcOver' }]);
+    expect(drawingPaintPasses('highlighter', 1)).toEqual([{ width: 1.8, alpha: 0.3, blend: 'multiply' }]);
+    expect(drawingPaintPasses('neon', 1)).toEqual([
+      { width: 3, alpha: 0.15, blend: 'plus' },
+      { width: 2, alpha: 0.3, blend: 'plus' },
+      { width: 1, alpha: 1, blend: 'srcOver' },
+    ]);
+    // An eraser ignores the author's opacity - it always clears at full strength.
+    expect(drawingPaintPasses('eraser', 0.4)).toEqual([{ width: 2, alpha: 1, blend: 'dstOut' }]);
+
+    // Each tuple above appears as literal JSX in the preview's two copies of the
+    // table - the committed stroke and the live one - so the counts are two.
+    for (const [variable, paint] of [['stroke', 'StrokePath'], ['meta', 'LiveStrokePath']] as const) {
+      expect(preview, paint).toContain(`strokeWidth={${variable}.size * 2}`);
+      expect(preview, paint).toContain(`strokeWidth={${variable}.size * 3}`);
+      expect(preview, paint).toContain(`strokeWidth={${variable}.size * 1.8}`);
+      expect(preview, paint).toContain(`strokeWidth={${variable}.size * 1.25}`);
+    }
+    expect(preview.match(/blendMode="dstOut"/g)).toHaveLength(2);
+    expect(preview.match(/blendMode="multiply"/g)).toHaveLength(2);
+    // Neon is three passes - two additive and the core - under a group that adds again.
+    expect(preview.match(/blendMode="plus"/g)).toHaveLength(6);
+    expect(preview.match(/opacity=\{0\.15 \* userOpacity\}/g)).toHaveLength(2);
+    // `0.3 * userOpacity` is the highlighter's whole pass *and* neon's middle one.
+    expect(preview.match(/opacity=\{0\.3 \* userOpacity\}/g)).toHaveLength(4);
+    expect(preview.match(/opacity=\{0\.6 \* userOpacity\}/g)).toHaveLength(2);
+  });
+
+  it('the caps and joins the passes are stroked with are the same on both sides', () => {
+    // A highlighter is butt-capped so its chisel edge reads flat; everything
+    // else is round, and every join is round.
+    expect(renderer).toContain("stroke.tool === 'highlighter' ? StrokeCap.Butt : StrokeCap.Round");
+    expect(renderer).toContain('setStrokeJoin(StrokeJoin.Round)');
+    expect(preview.match(/strokeCap="butt"/g)).toHaveLength(2);
+    expect(preview.match(/strokeCap="round"/g)).toHaveLength(12);
+    expect(preview.match(/strokeJoin="round"/g)).toHaveLength(14);
+  });
+
+  it('the path both sides smooth is one function, and a tap is a tap on every surface', () => {
+    // `traceDrawingPath` is imported, not re-stated: `smoothPathToSkia` calls it and the export
+    // calls it. The one-point lineTo is what makes a single tap visible on all three surfaces.
+    expect(preview).toContain("from '../../../../modules/thryft-media-export/src/drawingGeometry'");
+    expect(preview).toContain('traceDrawingPath(path, points, tension)');
+    expect(renderer).toContain('traceDrawingPath(path, points)');
+    const traced: string[] = [];
+    const writer = {
+      moveTo: (x: number, y: number) => traced.push(`M${x},${y}`),
+      lineTo: (x: number, y: number) => traced.push(`L${x},${y}`),
+      cubicTo: (x1: number, y1: number, x2: number, y2: number, x: number, y: number) =>
+        traced.push(`C${x1},${y1} ${x2},${y2} ${x},${y}`),
+    };
+    traceDrawingPath(writer, [{ x: 0.5, y: 0.5 }]);
+    expect(traced).toEqual(['M0.5,0.5', 'L0.501,0.501']);
+    traceDrawingPath(writer, []);
+    traced.length = 0;
+    expect(traced).toEqual([]);
+  });
+
+  it('an emoji stroke stamps by the same walk on every surface', () => {
+    // Authoring, replay and export all call `layoutEmojiStamps` - there is no second
+    // implementation to drift - and every surface seeds a stroke by its index in the stack,
+    // so the seeded jitter lands identically. These assertions pin the contract, not a copy.
+    const workspace = read('../../tools/drawing/DrawingWorkspace.tsx');
+    const layerContent = read('../../studio/layers/DrawLayerContent.tsx');
+    expect(workspace).toContain('seed={i}');                            // committed strokes
+    expect(workspace).toContain('seed={strokes.length}');               // the live one is the next index
+    expect(read('../../tools/drawing/EmojiStroke.tsx')).toContain('layoutEmojiStamps(points, spacing, jitter, size, seed, rotation)');
+    expect(layerContent).toContain('seed={index}');
+    expect(layerContent).toContain('stroke.emojiRotation ?? 15');
+    expect(renderer).toContain('layoutEmojiStamps(points, (stroke.emojiSpacing ?? 24) * scale');
+    expect(renderer).toContain('stroke.emojiRotation ?? 15');
   });
 });

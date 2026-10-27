@@ -5,7 +5,8 @@
  */
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { IconGrammar } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
@@ -40,10 +41,11 @@ export function CutoutToolControls({
         accessibilityHint="Shows the cutout preview"
         accessibilityRole="button"
       >
-        <Ionicons
-          name="eye-outline"
-          size={IconGrammar.standard}
-          color={!hasEffectivePaths ? colors.textMuted : (previewCrop ? colors.brand : colors.textPrimary)}
+        <AppIcon
+          concept="eye"
+          size="standard"
+          color={!hasEffectivePaths ? 'textMuted' : (previewCrop ? 'brand' : 'textPrimary')}
+          decorative
         />
         <Text style={[styles.toolLabel, { color: !hasEffectivePaths ? colors.textMuted : (previewCrop ? colors.brand : colors.textSecondary) }]}>
           Preview
@@ -58,10 +60,11 @@ export function CutoutToolControls({
         accessibilityHint="Reverts the last trace"
         accessibilityRole="button"
       >
-        <Ionicons
-          name="arrow-undo-outline"
+        <CreatorGlyph
+          name="undo"
           size={IconGrammar.standard}
           color={!hasPaths ? colors.textMuted : colors.textPrimary}
+          strokeWidth={IONICONS_MATCH_STROKE}
         />
         <Text style={[styles.toolLabel, { color: !hasPaths ? colors.textMuted : colors.textSecondary }]}>
           Undo
@@ -75,10 +78,11 @@ export function CutoutToolControls({
         accessibilityHint="Removes all traces"
         accessibilityRole="button"
       >
-        <Ionicons
-          name="trash-outline"
-          size={IconGrammar.standard}
-          color={!hasPaths ? colors.textMuted : colors.textPrimary}
+        <AppIcon
+          concept="delete"
+          size="standard"
+          color={!hasPaths ? 'textMuted' : 'textPrimary'}
+          decorative
         />
         <Text style={[styles.toolLabel, { color: !hasPaths ? colors.textMuted : colors.textSecondary }]}>
           Clear

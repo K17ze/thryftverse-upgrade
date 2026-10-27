@@ -18,7 +18,8 @@
 import React from 'react';
 import { Svg, Path, G } from 'react-native-svg';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { IconColorRoleMap, type IconColorRole } from '../../theme/iconTokens';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -27,10 +28,26 @@ export interface AppGlyphProps {
   name: AppGlyphName;
   /** Glyph size in points (default 24). */
   size?: number;
-  /** Stroke color, applied as currentColor to every path. */
+  /** Stroke color, applied as currentColor to every path. A theme color key
+   *  ('textPrimary', 'brand', 'danger', ...) resolves through the theme; any
+   *  other string is passed through as a raw color. Defaults to the theme's
+   *  primary ink. */
   color?: string;
+  /** Semantic color role — the Gestalt `zx1.p` model shared with `AppIcon`.
+   *  When set, this wins over `color`; setting both is dead code the
+   *  icon-grammar audit flags. */
+  colorRole?: IconColorRole;
   /** Optional container style. */
   style?: StyleProp<ViewStyle>;
+  /**
+   * The glyph carries no meaning of its own — the control it sits inside owns
+   * the label. Mirrors `AppIcon.decorative`: hides the drawing from
+   * accessibility services unless it also carries a label.
+   */
+  decorative?: boolean;
+  /** Standalone-accessible override — defaults to true when
+   *  `accessibilityLabel` is set. */
+  accessible?: boolean;
   /** Optional accessibility label for screen readers. */
   accessibilityLabel?: string;
   /** Test ID for testing. */
@@ -123,12 +140,19 @@ export function AppGlyph({
   name,
   size = 24,
   color: colorProp,
+  colorRole,
   style,
+  decorative,
+  accessible,
   accessibilityLabel,
   testID,
 }: AppGlyphProps): React.ReactElement {
   const { colors } = useAppTheme();
-  const color = colorProp ?? colors.textPrimary;
+  const color = colorRole
+    ? (colors[IconColorRoleMap[colorRole]] as string)
+    : typeof colorProp === 'string' && colorProp in colors
+      ? (colors[colorProp as keyof ThemeColors] as string)
+      : (colorProp ?? colors.textPrimary);
   const paths: ReadonlyArray<string> = APP_GLYPH_REGISTRY[name];
 
   if (!paths || paths.length === 0) {
@@ -138,6 +162,9 @@ export function AppGlyph({
     return <Svg width={size} height={size} viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`} />;
   }
 
+  const isAccessible = accessible ?? Boolean(accessibilityLabel);
+  const hidden = Boolean(decorative) && !isAccessible;
+
   return (
     <Svg
       width={size}
@@ -145,9 +172,11 @@ export function AppGlyph({
       viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}
       fill="none"
       style={style}
-      accessible={Boolean(accessibilityLabel)}
+      accessible={isAccessible}
       accessibilityLabel={accessibilityLabel}
-      accessibilityRole={accessibilityLabel ? 'image' : undefined}
+      accessibilityRole={isAccessible ? 'image' : undefined}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       testID={testID}
     >
       <G color={color}>

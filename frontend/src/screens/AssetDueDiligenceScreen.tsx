@@ -11,6 +11,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -488,7 +489,7 @@ export default function AssetDueDiligenceScreen() {
                   accessibilityRole={doc.isLink && doc.url ? 'link' : undefined}
                   accessibilityLabel={doc.isLink && doc.url ? `Open ${doc.title}` : doc.title}
                 >
-                  <Ionicons name={doc.icon as React.ComponentProps<typeof Ionicons>['name']} size={18} color={colors.textMuted} />
+                  <AppIcon name={doc.icon as React.ComponentProps<typeof Ionicons>['name']} size="compact" color="textMuted" decorative />
                   <View style={styles.documentInfo}>
                     <Text style={[styles.documentTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                       {doc.title}
@@ -500,7 +501,7 @@ export default function AssetDueDiligenceScreen() {
                     ) : null}
                   </View>
                   {doc.isLink && doc.url ? (
-                    <Ionicons name="open-outline" size={14} color={colors.brand} />
+                    <AppIcon name="open-outline" size="xs" color="brand" decorative />
                   ) : null}
                 </Pressable>
               ))}
@@ -865,7 +866,7 @@ export default function AssetDueDiligenceScreen() {
               accessibilityLabel="View escrow terms"
             >
               <Text style={[styles.linkText, { color: colors.brand }]}>View escrow terms</Text>
-              <Ionicons name="open-outline" size={14} color={colors.brand} />
+              <AppIcon name="open-outline" size="xs" color="brand" decorative />
             </Pressable>
           )}
           {asset.safeguarded && asset.safeguardingEvidenceUrl && (
@@ -882,7 +883,7 @@ export default function AssetDueDiligenceScreen() {
               accessibilityLabel="View safeguarding evidence"
             >
               <Text style={[styles.linkText, { color: colors.brand }]}>View safeguarding evidence</Text>
-              <Ionicons name="open-outline" size={14} color={colors.brand} />
+              <AppIcon name="open-outline" size="xs" color="brand" decorative />
             </Pressable>
           )}
         </CommerceDetailSection>
@@ -1002,7 +1003,7 @@ export default function AssetDueDiligenceScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back to asset"
         >
-          <Ionicons name="arrow-back" size={18} color={colors.brand} />
+          <AppIcon concept="back" variant="filled" size="compact" color="brand" decorative />
           <Text style={[styles.backDockLabel, { color: colors.brand }]}>
             Back to asset
           </Text>

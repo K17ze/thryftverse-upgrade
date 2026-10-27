@@ -4,10 +4,11 @@ import { BottomSheet } from '../BottomSheet';
 /**
  * ActionSheet — short choices, system-like, content-sized.
  *
- * Minimal shadow, no blur backdrop, small radius (12px). Used for action
+ * Minimal shadow, no blur backdrop, canonical sheet radius. Used for action
  * menus, pickers, and confirmations where the user makes a quick selection
  * and dismisses. The material is deliberately restrained so the choices
- * themselves dominate, not the chrome.
+ * themselves dominate, not the chrome; the shared BottomSheet owns all sheet
+ * geometry.
  */
 export interface ActionSheetProps {
   visible: boolean;
@@ -29,7 +30,6 @@ export function ActionSheet({
       onDismiss={onDismiss}
       snapPoint={snapPoint}
       variant="system"
-      topRadius={12}
     >
       {children}
     </BottomSheet>

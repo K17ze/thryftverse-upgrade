@@ -5,8 +5,8 @@
 
 import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, Text, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../theme/ThemeContext';
+import { AppIcon } from './common/AppIcon';
 import { Motion } from '../theme/motionTokens';
 import { AnimatedPressable } from './AnimatedPressable';
 import { CachedImage } from './CachedImage';
@@ -240,11 +240,11 @@ function ProductCardBase({
             existing stack icon. Only one indicator ever shows. */}
         {hasVideo ? (
           <View style={styles.videoIndicator}>
-            <Ionicons name="play" size={16} color={colors.scrimTextPrimary} />
+            <AppIcon concept="play" variant="filled" size="sm" color="scrimTextPrimary" decorative />
           </View>
         ) : hasMultiple ? (
           <View style={styles.mediaBadge}>
-            <Ionicons name="images" size={13} color={colors.scrimTextPrimary} />
+            <AppIcon concept="gallery" variant="filled" size={13} color="scrimTextPrimary" decorative />
           </View>
         ) : null}
 
@@ -264,11 +264,13 @@ function ProductCardBase({
               disabled={savePending}
               accessibilityState={{ selected: isSaved, busy: savePending, disabled: savePending }}
             >
-              {savePending ? <ActivityIndicator size="small" color={colors.scrimTextPrimary} /> : <Ionicons
-                name={isSaved ? 'bookmark' : 'bookmark-outline'}
-                size={20}
-                color={isSaved ? colors.brand : colors.scrimTextPrimary}
-                style={styles.actionGlyph}
+              {savePending ? <ActivityIndicator size="small" color={colors.scrimTextPrimary} /> : <AppIcon
+                concept="bookmark"
+                variant={isSaved ? 'filled' : 'outline'}
+                size="md"
+                color={isSaved ? 'brand' : 'scrimTextPrimary'}
+                glyphStyle={styles.actionGlyph}
+                decorative
               />}
             </AnimatedPressable>
           ) : null}
@@ -332,15 +334,15 @@ function ProductCardBase({
                 // Premium compact seller placeholder — keeps alignment and
                 // avoids awkward whitespace when avatar is missing.
                 <View style={styles.sellerAvatarPlaceholder}>
-                  <Ionicons name="person" size={14} color={colors.textMuted} />
+                  <AppIcon concept="person" variant="filled" size="xs" color="textMuted" decorative />
                 </View>
               )}
               <Text style={styles.sellerName} numberOfLines={1}>@{sellerUsername}</Text>
               {sellerVerified ? (
-                <Ionicons
+                <AppIcon
                   name="checkmark-circle-outline"
-                  size={11}
-                  color={colors.successText}
+                  size="micro"
+                  color="successText"
                   style={styles.sellerVerifiedIcon}
                   accessibilityLabel="Verified seller"
                 />
@@ -742,7 +744,7 @@ function ProductDiscoveryTileBase({
           // missing-media state is a plain tonal cell, and the media
           // frame + radius already carry the shape.
           <View style={[StyleSheet.absoluteFill, tileStyles.mediaEmpty]}>
-            <Ionicons name="shirt-outline" size={18} color={colors.textMuted} />
+            <AppIcon name="shirt-outline" size="compact" color="textMuted" decorative />
           </View>
         )}
         {conditionBadge ? (
@@ -762,11 +764,13 @@ function ProductDiscoveryTileBase({
               : 'Toggles this product in your saved items'}
             accessibilityState={{ selected: !!isSaved }}
           >
-            <Ionicons
-              name={isSaved ? 'bookmark' : 'bookmark-outline'}
-              size={22}
-              color={isSaved ? colors.brand : colors.scrimTextPrimary}
-              style={[tileStyles.saveGlyph, { textShadowColor: colors.shadow }]}
+            <AppIcon
+              concept="bookmark"
+              variant={isSaved ? 'filled' : 'outline'}
+              size="standard"
+              color={isSaved ? 'brand' : 'scrimTextPrimary'}
+              glyphStyle={[tileStyles.saveGlyph, { textShadowColor: colors.shadow }]}
+              decorative
             />
           </Pressable>
         ) : null}

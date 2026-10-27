@@ -30,7 +30,8 @@ export const tr: DeepPartial<Messages> = {
       "bid": "Teklif ver",
       "sell": "Sat",
       "ok": "Tamam",
-      "confirm": "Onayla"
+      "confirm": "Onayla",
+      "verify": "Doğrula"
     },
     "states": {
       "loading": "Yükleniyor...",
@@ -72,7 +73,13 @@ export const tr: DeepPartial<Messages> = {
     },
     "on": "Açık",
     "off": "Kapalı",
-    "none": "Yok"
+    "none": "Yok",
+    "accessibility": {
+      "closePicker": "Seçiciyi kapat",
+      "closePickerHint": "Seçici sayfasını kapat",
+      "goBack": "Geri git",
+      "backHint": "Önceki ekrana döner"
+    }
   },
   "chrome": {
     "tabs": {

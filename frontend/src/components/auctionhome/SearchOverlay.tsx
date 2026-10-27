@@ -7,13 +7,13 @@ import {
   StyleSheet,
   RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, LetterSpacing, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { EmptyState } from '../EmptyState';
 import { AuctionSkeletons } from '../auction';
 import { AuctionGridItem } from './AuctionGridItem';
@@ -96,7 +96,7 @@ export function SearchOverlay({
           accessibilityLabel="Close search"
           scaleValue={0.95}
         >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+          <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
         </AnimatedPressable>
         <TextInput
           value={query}
@@ -115,7 +115,7 @@ export function SearchOverlay({
             accessibilityLabel="Clear search"
             scaleValue={0.95}
           >
-            <Ionicons name="close-circle" size={20} color={colors.textMuted} />
+            <AppIcon name="closeCircle" variant="filled" size="md" color="textMuted" decorative />
           </AnimatedPressable>
         )}
       </View>
@@ -190,7 +190,7 @@ export function SearchOverlay({
                     scaleValue={0.97}
                     hapticFeedback="light"
                   >
-                    <Ionicons name="time-outline" size={13} color={colors.textMuted} />
+                    <AppIcon concept="pending" size={13} color="textMuted" decorative />
                     <Text style={styles.searchIdleChipText} numberOfLines={1}>{term}</Text>
                   </AnimatedPressable>
                 ))}
@@ -213,7 +213,7 @@ export function SearchOverlay({
                     scaleValue={0.97}
                     hapticFeedback="light"
                   >
-                    <Ionicons name="bag-handle-outline" size={13} color={colors.textMuted} />
+                    <AppIcon name="bag-handle-outline" size={13} color="textMuted" decorative />
                     <Text style={styles.searchIdleChipText} numberOfLines={1}>{world.displayName}</Text>
                   </AnimatedPressable>
                 ))}

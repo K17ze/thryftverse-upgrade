@@ -6,9 +6,8 @@
  */
 import React from 'react';
 import { View, Text, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import type { SharedValue } from 'react-native-reanimated';
-import { IconGrammar } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import { GlassSheet } from '../../surfaces/GlassSheet';
@@ -112,11 +111,11 @@ export function EffectsSheets({
               accessibilityHint={t('effects.styleEntryHint')}
               scale={0.97}
             >
-              <Ionicons name="bulb-outline" size={IconGrammar.metadata} color={colors.textPrimary} />
+              <AppIcon name="sparkles" size="sm" color="textPrimary" decorative />
               <Text style={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}>
                 {t('effects.styleEntry')}
               </Text>
-              <Ionicons name="chevron-forward" size={IconGrammar.metadata} color={colors.textMuted} />
+              <AppIcon concept="forward" size="sm" color="textMuted" decorative />
             </PressScale>
             <View style={styles.effectsAdjustWrap}>
               <View style={styles.effectsAutoRow}>

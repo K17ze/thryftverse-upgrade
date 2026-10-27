@@ -1,12 +1,12 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, Linking, type StyleProp, type TextStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import type { SellerTrustSummary, VerificationTier } from '../../platform/product';
 import { VERIFICATION_TIERS } from '../../platform/product';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import {  Space, Typography, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { formatCompactCount, formatFullCount } from '../../utils/numberFormat';
 
@@ -145,19 +145,14 @@ export function MyProfileIdentityHero({
   location,
   website,
   memberSince,
-  listingCount = 0,
   sellerTrust,
   followerCount = 0,
   followingCount = 0,
-  rating = null,
-  reviewCount = 0,
   responseTimeLabel,
   followCountsStatus = 'loaded',
   onEditProfile,
-  onPressListings,
   onPressFollowers,
-  onPressFollowing,
-  onPressRating }: MyProfileIdentityHeroProps) {
+  onPressFollowing }: MyProfileIdentityHeroProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
@@ -194,7 +189,7 @@ export function MyProfileIdentityHero({
           />
         ) : (
           <View style={[styles.avatar, styles.avatarMonogram]}>
-            <Ionicons name="person-outline" size={32} color={colors.textMuted} />
+            <AppIcon concept="person" size="hero" color="textMuted" decorative />
           </View>
         )}
       </View>
@@ -211,16 +206,13 @@ export function MyProfileIdentityHero({
                 {displayName}
               </Text>
               {verificationTier ? (
-                <Ionicons
-                  name={
-                    VERIFICATION_TIERS[verificationTier]
-                      .icon as keyof typeof Ionicons.glyphMap
-                  }
+                <AppIcon
+                  name={VERIFICATION_TIERS[verificationTier].icon}
                   size={17}
                   color={
                     VERIFICATION_TIERS[verificationTier].color === 'brand'
-                      ? colors.brand
-                      : colors.successText
+                      ? 'brand'
+                      : 'successText'
                   }
                   accessibilityLabel={VERIFICATION_TIERS[verificationTier].label}
                 />
@@ -236,7 +228,7 @@ export function MyProfileIdentityHero({
                 accessibilityLabel="Edit profile and storefront"
                 accessibilityRole="button"
               >
-                <Ionicons name="create-outline" size={20} color={colors.textSecondary} />
+                <AppIcon concept="edit" size="md" color="textSecondary" decorative />
               </AnimatedPressable>
             </View>
             <Text style={styles.username} numberOfLines={1}>
@@ -245,19 +237,10 @@ export function MyProfileIdentityHero({
           </View>
         </View>
 
-        {/* ── Stats — one inline run, Depop grammar: the shop is the
-            product, so "for sale" leads and routes to the listings tab;
-            social counts follow; the rating seam routes to the reviews
-            tab. Every stat is a real count with a real destination. */}
+        {/* ── Stats — social counts only: followers + following. The
+            "for sale" count and the rating seam were removed on request;
+            every remaining stat is a real count with a real destination. */}
         <View style={styles.statsLine}>
-          <StatLink
-            value={formatCompactCount(listingCount)}
-            word="for sale"
-            styles={styles}
-            onPress={onPressListings}
-            a11yLabel={`${formatFullCount(listingCount)} for sale — view shop`}
-          />
-          <Text style={styles.statDot} accessible={false}>·</Text>
           <StatLink
             value={countsUnknown ? '—' : formatCompactCount(followerCount)}
             word="followers"
@@ -273,22 +256,6 @@ export function MyProfileIdentityHero({
             onPress={onPressFollowing}
             a11yLabel={countsUnknown ? 'Following count loading' : `${formatFullCount(followingCount)} following`}
           />
-          {rating != null && rating > 0 ? (
-            <>
-              <Text style={styles.statDot} accessible={false}>·</Text>
-              <StatLink
-                value={`★ ${rating.toFixed(1)}`}
-                word={reviewCount > 0 ? `(${formatCompactCount(reviewCount)})` : ''}
-                styles={styles}
-                onPress={onPressRating}
-                a11yLabel={
-                  reviewCount > 0
-                    ? `Rated ${rating.toFixed(1)} from ${formatFullCount(reviewCount)} reviews — view reviews`
-                    : `Rated ${rating.toFixed(1)}`
-                }
-              />
-            </>
-          ) : null}
         </View>
 
         {bio ? <BioText bio={bio} style={styles.bio} linkStyle={styles.bioLink} seeMoreStyle={styles.bioSeeMore} /> : null}

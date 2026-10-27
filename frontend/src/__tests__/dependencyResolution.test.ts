@@ -26,6 +26,8 @@ const harnessProvides = [
   '@expo/vector-icons',
   'react-native-svg',
   'react-native-gesture-handler',
+  'react-native-keyboard-controller',
+  '@callstack/liquid-glass',
   '@react-navigation/native',
   '@react-navigation/native-stack',
   '@react-navigation/bottom-tabs',
@@ -47,6 +49,10 @@ const appCodeThatMustBeReachable = [
   '../components/coown/asset-detail/CoOwnDossierRibbon',
   '../components/agents/AgentStudioAgentsSection',
   '../hooks/useAgentStudioResources',
+  // The shared sheet hosts: every surface that presents a bottom sheet renders
+  // through these, so a suite that asserts on a sheet must be able to load them.
+  '../components/BottomSheet',
+  '../components/sheets/ActionSheet',
 ];
 
 describe('test harness dependency boundary', () => {

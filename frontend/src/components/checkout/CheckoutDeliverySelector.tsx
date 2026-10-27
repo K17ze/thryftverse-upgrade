@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { BottomSheet } from '../BottomSheet';
+import { AppIcon } from '../common/AppIcon';
 import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -46,7 +46,7 @@ export function CheckoutDeliverySelector({
         <Text style={styles.title}>{t('deliverySelector.title')}</Text>
         <Pressable onPress={onDismiss} style={({ pressed }) => [styles.close, pressed && styles.rowPressed]} hitSlop={4}
           accessibilityRole="button" accessibilityLabel={t('deliverySelector.close')}>
-          <Ionicons name="close" size={22} color={colors.textPrimary} accessible={false} />
+          <AppIcon concept="close" size="standard" color="textPrimary" decorative />
         </Pressable>
       </View>
 
@@ -76,11 +76,11 @@ export function CheckoutDeliverySelector({
               accessibilityLabel={`${quote.label}, ${priceLabel}, ${meta}`}
               accessibilityHint={t('deliverySelector.choose')}
             >
-              <Ionicons
+              <AppIcon
                 name={isSelected ? 'checkmark-circle' : 'radio-button-off'}
-                size={22}
-                color={isSelected ? colors.brand : colors.textMuted}
-                accessible={false}
+                size="standard"
+                color={isSelected ? 'brand' : 'textMuted'}
+                decorative
               />
               <View style={styles.rowInfo}>
                 <Text style={styles.optionLabel} maxFontSizeMultiplier={2}>{quote.label}</Text>

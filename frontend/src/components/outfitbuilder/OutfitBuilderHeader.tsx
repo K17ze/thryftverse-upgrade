@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { T } from '../ui/Text';
 
 export interface OutfitBuilderHeaderProps {
@@ -25,7 +25,7 @@ function OutfitBuilderHeaderImpl({ onClose, onClear }: OutfitBuilderHeaderProps)
         accessibilityLabel="Close outfit builder"
         hapticFeedback="light"
       >
-        <Ionicons name="close" size={28} color={colors.textPrimary} />
+        <AppIcon concept="close" size="xl" color="textPrimary" decorative />
       </AnimatedPressable>
       <T.Headline style={styles.headerTitle}>Outfit Builder</T.Headline>
       <AnimatedPressable
@@ -36,7 +36,7 @@ function OutfitBuilderHeaderImpl({ onClose, onClear }: OutfitBuilderHeaderProps)
         accessibilityLabel="Clear outfit"
         hapticFeedback="light"
       >
-        <Ionicons name="trash-outline" size={22} color={colors.dangerText} />
+        <AppIcon concept="delete" size="standard" color="dangerText" decorative />
       </AnimatedPressable>
     </View>
   );

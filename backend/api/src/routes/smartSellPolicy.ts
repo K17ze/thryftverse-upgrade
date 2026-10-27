@@ -608,12 +608,16 @@ export const registerSmartSellPolicyRoutes = ({
         counter_round: number;
         status: string;
         expires_at: string;
+        /** Postgres's own answer about this offer's liveness, projected by the
+         *  same locked SELECT — see the guard below. */
+        expired_now: boolean;
         offered_by_user_id: string | null;
         conversation_id: string | null;
       }>(
         `SELECT id, listing_id, seller_id, buyer_id,
                 offer_price_gbp::text, original_price_gbp::text,
                 counter_round, status, expires_at::text, offered_by_user_id,
+                ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
                 conversation_id
          FROM listing_offers
          WHERE id = $1
@@ -642,8 +646,12 @@ export const registerSmartSellPolicyRoutes = ({
 
       // An overdue offer must never be auto-accepted — the expiry sweep owns
       // that transition. Without this guard a decision delayed past
-      // expires_at could still bind the seller.
-      if (Date.parse(offer.expires_at) <= Date.now()) {
+      // expires_at could still bind the seller. The judgement is Postgres's:
+      // `expired_now` is projected by this same locked SELECT, so automation
+      // and the offer sweep answer with one clock. A host clock ahead of the
+      // database would have auto-accepted an offer its own sweep had already
+      // released, or refused one it still considered live.
+      if (offer.expired_now) {
         await client.query('ROLLBACK');
         return { ok: true, skipped: true, reason: 'Offer expired' };
       }

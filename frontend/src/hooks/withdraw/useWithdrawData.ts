@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getSellerWalletBalances,
   listPayoutAccounts,
@@ -27,6 +27,13 @@ export function useWithdrawData({ userId }: UseWithdrawDataOptions) {
   const [countryCapabilities, setCountryCapabilities] = useState<UserCountryCapabilities | null>(null);
   const [withdrawals, setWithdrawals] = useState<PayoutRequestPayload[]>([]);
   const [withdrawalsLoadState, setWithdrawalsLoadState] = useState<WithdrawalsLoadState>('idle');
+  // Keyset continuation for the history list: the endpoint hands back an
+  // opaque nextCursor (null = exhausted). Backends that predate the
+  // contract omit it — the list then holds exactly one page and the
+  // "earlier withdrawals" affordance never appears.
+  const [withdrawalsNextCursor, setWithdrawalsNextCursor] = useState<string | null>(null);
+  const [withdrawalsLoadingMore, setWithdrawalsLoadingMore] = useState(false);
+  const withdrawalsPageInFlight = useRef(false);
 
   useEffect(() => {
     let isCancelled = false;
@@ -127,18 +134,47 @@ export function useWithdrawData({ userId }: UseWithdrawDataOptions) {
   const loadWithdrawals = useCallback(async (loadUserId: string) => {
     setWithdrawalsLoadState('loading');
     try {
-      const items = await listPayoutRequests(loadUserId, { limit: 10 });
+      const page = await listPayoutRequests(loadUserId, { limit: 10 });
       // Most-recent first — backend may already order these, but enforce
       // a stable client-side order so the surface is predictable.
-      const sorted = [...items].sort(
+      const sorted = [...page.items].sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
       setWithdrawals(sorted);
+      setWithdrawalsNextCursor(page.nextCursor);
       setWithdrawalsLoadState('loaded');
     } catch {
       setWithdrawalsLoadState('error');
     }
   }, []);
+
+  /**
+   * Bounded continuation — appends the next page of older withdrawals.
+   * Dedupes by payout id and keeps newest-first order.
+   */
+  const loadMoreWithdrawals = useCallback(async (loadUserId: string) => {
+    if (!withdrawalsNextCursor || withdrawalsLoadingMore || withdrawalsPageInFlight.current) return;
+    withdrawalsPageInFlight.current = true;
+    setWithdrawalsLoadingMore(true);
+    try {
+      const page = await listPayoutRequests(loadUserId, { limit: 10, cursor: withdrawalsNextCursor });
+      setWithdrawals((previous) => {
+        const seen = new Set(previous.map((w) => w.id));
+        const fresh = page.items.filter((w) => !seen.has(w.id));
+        return [...previous, ...fresh].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+      });
+      setWithdrawalsNextCursor(page.nextCursor);
+    } catch {
+      // Failed page loads leave the loaded history intact; the caller's
+      // retry affordance re-invokes this with the same cursor.
+      setWithdrawalsLoadState('loaded');
+    } finally {
+      withdrawalsPageInFlight.current = false;
+      setWithdrawalsLoadingMore(false);
+    }
+  }, [withdrawalsNextCursor, withdrawalsLoadingMore]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -146,6 +182,7 @@ export function useWithdrawData({ userId }: UseWithdrawDataOptions) {
     const hydrateWithdrawals = async () => {
       if (!userId) {
         setWithdrawals([]);
+        setWithdrawalsNextCursor(null);
         setWithdrawalsLoadState('idle');
         return;
       }
@@ -173,5 +210,8 @@ export function useWithdrawData({ userId }: UseWithdrawDataOptions) {
     withdrawals,
     withdrawalsLoadState,
     loadWithdrawals,
+    withdrawalsHasMore: withdrawalsNextCursor != null,
+    withdrawalsLoadingMore,
+    loadMoreWithdrawals,
   };
 }

@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 
 import * as Clipboard from "expo-clipboard";
 
 import { useToast } from "../../context/ToastContext";
+import { useAppTranslation } from "../../i18n/useAppTranslation";
 
 import {
   ChatActionSheet,
@@ -13,11 +14,13 @@ import { MessageContextMenu } from "./MessageContextMenu";
 import { ForwardSheet } from "./ForwardSheet";
 import { ScrollToBottomFAB } from "./ScrollToBottomFAB";
 import { ConfirmationSheet } from "../ConfirmationSheet";
+import { ChatReportReasonSheet } from "../report/ChatReportReasonSheet";
 import {
   forwardMessageToConversation,
   isForwardableMessage } from "./forwardMessage";
 
 import { reportConversationOnApi } from "../../services/chatApi";
+import type { ChatReportReason } from "../../utils/reportLogic";
 
 import { type Message } from "../../hooks/chat";
 import type { ConversationConfirmationRequest } from "../../hooks/chat/useConversationMessages";
@@ -127,6 +130,7 @@ export function ChatSheets({
   confirmation,
   onClearConfirmation }: ChatSheetsProps) {
   const { show } = useToast();
+  const { t } = useAppTranslation('report');
 
   // P2-03: Edit affordance mirrors the backend window — sender-only, text
   // messages, not deleted, within 15 minutes of the send timestamp.
@@ -163,6 +167,27 @@ export function ChatSheets({
   // ── Forward sheet state ──
   const [forwardSheetVisible, setForwardSheetVisible] = useState(false);
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
+
+  // ── Report reason state ──
+  // A report is only actionable if it carries the reason the reporter chose:
+  // the safety pipeline reads severity, legality and SLA from that code, so a
+  // message reported as 'other' is filed as a severity-1 terms complaint no
+  // matter what was said. The reason sheet is the confirmation.
+  const [reportTarget, setReportTarget] = useState<Message | null>(null);
+
+  const submitMessageReport = useCallback((reason: ChatReportReason) => {
+    const message = reportTarget;
+    setReportTarget(null);
+    if (!message) return;
+    const reportKey = `rpt_${conversationId}_${message.id}`;
+    reportConversationOnApi(conversationId, reason, undefined, message.id, reportKey)
+      .then(() => {
+        show("Report submitted. Thank you.", "success");
+      })
+      .catch(() => {
+        show("Failed to submit report. Please try again.", "error");
+      });
+  }, [conversationId, reportTarget, show]);
 
   // Forward is only honest for payloads we can re-send faithfully —
   // offers, polls, documents and commerce cards have no cross-thread
@@ -269,15 +294,9 @@ export function ChatSheets({
               }
               break;
             case "report": {
-              const reportMessageId = selectedMessage.id;
-              const reportKey = `rpt_${conversationId}_${reportMessageId}`;
-              reportConversationOnApi(conversationId, 'other', undefined, reportMessageId, reportKey)
-                .then(() => {
-                  show("Report submitted. Thank you.", "success");
-                })
-                .catch(() => {
-                  show("Failed to submit report. Please try again.", "error");
-                });
+              // Choose the reason first — filing 'other' here hid the harm from
+              // the safety pipeline whatever the message said.
+              setReportTarget(selectedMessage);
               break;
             }
             case "askAgent": {
@@ -363,6 +382,13 @@ export function ChatSheets({
             : undefined
         }
         variant={confirmation?.variant ?? "danger"}
+      />
+
+      <ChatReportReasonSheet
+        visible={reportTarget !== null}
+        title={t('header.reportMessage')}
+        onChoose={submitMessageReport}
+        onDismiss={() => setReportTarget(null)}
       />
     </>
   );

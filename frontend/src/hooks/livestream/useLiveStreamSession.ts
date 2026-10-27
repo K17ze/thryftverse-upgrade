@@ -7,6 +7,9 @@
  * - Stream, current lot, viewer count, chat history + live messages
  * - Seller identity resolution (contract name, else public profile fetch)
  * - Realtime subscriptions: chat, viewer count, bids, lot changes, stream end
+ * - Checkout-hold currency: a lot's stated reservation deadline is carried from
+ *   lot.order_created, and one bounded wake at the instant that answer stops
+ *   being evidence re-reads the authoritative current lot
  * - Transport recovery: `reconnecting` flag from client state, canonical
  *   snapshot refetch when the transport emits a resnapshot signal for the
  *   session topic (gap too large to replay)
@@ -34,9 +37,14 @@ import {
   subscribeToPinnedMessage,
   fetchStreamChatSnapshot,
   liveSessionTopic,
+  fetchCurrentLot,
   type ViewerModerationEventPayload } from '../../services/liveShoppingApi';
 import { useRealtimeSafe } from '../../platform/realtime';
 import { track } from '../../analytics';
+// The hold deadline is read through the same guard the offers and live-lot
+// services use — a deadline parsed differently in two places is two deadlines.
+import { readHoldDeadline } from '../../services/listingOffersApi';
+import { useStatedHoldReread } from './useStatedHoldReread';
 import type { ConnectionState, SellerIdentity } from './types';
 
 export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
@@ -249,6 +257,18 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
             if (winnerId !== undefined) next.winnerId = winnerId;
             const orderId = dto?.orderId ?? (raw.orderId as string | null | undefined);
             if (orderId) next.orderId = orderId;
+            // The order link and the hold arrive together: routes/liveLotEngine.ts
+            // emits lot.order_created with payload { lotId, orderId, reservationId,
+            // expiresAt }, so a payload carrying a reservation id is the signature
+            // of that event. The event states a deadline and nothing else — not
+            // the reservation's status, not whether it has lapsed — so this merge
+            // keeps the deadline and invents no state around it. A payload naming
+            // no deadline clears the value instead of leaving the previous lot's
+            // window on screen; the status question is answered by the projection
+            // read armed below, which this surface arranges for itself.
+            if (typeof raw.reservationId === 'string' && raw.reservationId) {
+              next.reservationExpiresAt = readHoldDeadline(raw.expiresAt);
+            }
             if (snapshot?.title) next.title = snapshot.title;
             if (snapshot?.imageUrl) next.imageUri = snapshot.imageUrl;
             if (typeof raw.closesAt === 'string' || raw.closesAt === null) {
@@ -379,6 +399,25 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
     };
   }, [sessionId, viewerUserId, reconnectCount, realtimeClient]);
 
+  /** The one bounded wake for a stated hold answer lives in useStatedHoldReread,
+   *  which the host's lot panel calls too — one rule, one implementation, both
+   *  sides of the same transaction (§7), and the reference shape behind it
+   *  (itemcard/MyEbayItemCardEndDateUpdaterKt.java:84 keyed on the server's own
+   *  value, CountdownTimerConfig.java:35-46 refusing to tick at all past a bound)
+   *  is documented there. What is specific to this surface is the pair of
+   *  arguments: `fetchCurrentLot` is the authoritative projection read — it
+   *  restates the hold's status, its deadline and the database's own lapsed
+   *  judgement — and the adoption guard, which is that a wake may not overwrite
+   *  an answer newer than the one it was armed for. */
+  useStatedHoldReread({
+    hold: currentLot,
+    reread: () => fetchCurrentLot(sessionId),
+    adopt: (latest) => {
+      const armedFor = currentLot?.reservationExpiresAt;
+      setCurrentLot((prev) => (prev?.reservationExpiresAt === armedFor ? latest : prev));
+    },
+  });
+
   const retry = useCallback(() => {
     // Invalidate any in-flight resnapshot — its writes belong to the
     // session state this retry is about to discard.
@@ -396,11 +435,21 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
     setReconnectCount((n) => n + 1);
   }, []);
 
+  /** Adopt a row the server confirmed for this viewer but deliberately did
+   *  not broadcast: a live-chat message held for review reaches its author
+   *  through the send response, never through the room subscription. It is a
+   *  stored row with a real id, not an optimistic guess. */
+  const adoptHeldMessage = useCallback((message: LiveStreamChatMessage) => {
+    setMessages((prev) =>
+      prev.some((m) => m.id === message.id) ? prev : [...prev.slice(-80), message]);
+  }, []);
+
   return {
     connectionState,
     stream,
     messages,
     pinnedMessage,
+    adoptHeldMessage,
     viewerCount,
     likeCount,
     /** Applies the server's confirmed like total — the live.like

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -23,7 +24,7 @@ export function ProductPolicySheet({ title, body, icon }: ProductPolicySheetProp
     <View style={styles.container}>
       {icon ? (
         <View style={styles.iconRow}>
-          <Ionicons name={icon} size={20} color={colors.textSecondary} />
+          <AppIcon name={icon} size="md" color="textSecondary" decorative />
         </View>
       ) : null}
       <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>

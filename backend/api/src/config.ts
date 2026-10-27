@@ -469,6 +469,26 @@ export const config = {
     process.env.SELLER_RISK_TIER_HIGH_RESERVE_PCT,
     15
   ),
+  // ── Checkout hold (listing_checkout_reservations, migration 067) ─────────
+  /**
+   * How long a direct-checkout listing hold stays live. The value is added to
+   * the database clock at the instant the reservation row is written, because
+   * everything that reads the deadline evaluates it against `NOW()` - the
+   * new-checkout reconcile (`status = 'active' AND expires_at <= NOW()`), the
+   * reservation sweep (routes/listingOffers.ts), the bundle-evidence
+   * predicates (lib/orderPricing.ts:263, :533) and the pay path. It used to be
+   * a `Date.now() + 30 * 60_000` literal inside POST /orders, which let an API
+   * host whose clock runs ahead of the database create an order whose hold was
+   * already expired - the app showing "Item held until 14:32" on an order the
+   * first pay attempt answers 410 CHECKOUT_RESERVATION_EXPIRED for.
+   */
+  checkoutReservationTtlSeconds: asIntegerInRange(
+    'CHECKOUT_RESERVATION_TTL_SECONDS',
+    process.env.CHECKOUT_RESERVATION_TTL_SECONDS,
+    30 * 60,
+    60,
+    24 * 60 * 60
+  ),
   // ── Order verification (O3 — verification_records, migration 355) ──────
   /**
    * Server-owned auto-include threshold for checkout verification —

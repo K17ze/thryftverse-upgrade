@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import {
   SellerBadgeType,
@@ -22,10 +22,12 @@ function BadgeChip({ badge, size = 'md', colors, styles }: BadgeChipProps) {
   const isSm = size === 'sm';
   return (
     <View style={styles.chip}>
-      <Ionicons
-        name={badge.icon as keyof typeof Ionicons.glyphMap}
+      <AppIcon
+        name={badge.icon}
+        variant="filled"
         size={isSm ? 11 : 13}
-        color={colors.brand}
+        color="brand"
+        decorative
       />
       <Text style={[styles.chipText, isSm && styles.chipTextSm]} numberOfLines={1}>
         {badge.label}

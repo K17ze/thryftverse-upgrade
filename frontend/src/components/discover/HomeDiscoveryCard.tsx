@@ -9,7 +9,7 @@ import {
   Pressable,
   ActivityIndicator,
   type TextStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { SharedTransitionView } from '../SharedTransitionView';
@@ -165,7 +165,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                 />
               ) : (
                 <View style={styles.mediaPlaceholder}>
-                  <Ionicons name="image-outline" size={24} color={colors.textMuted} accessible={false} />
+                  <AppIcon concept="image" size="lg" color="textMuted" decorative />
                   <Text style={styles.mediaPlaceholderText}>Photo unavailable</Text>
                 </View>
               )}
@@ -184,11 +184,13 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
             accessibilityHint="Long press to organize in a collection"
           >
             {savePending ? <ActivityIndicator size="small" color={colors.scrimTextPrimary} /> : (
-            <Ionicons
-              name={saved ? 'bookmark' : 'bookmark-outline'}
-              size={22}
-              color={colors.scrimTextPrimary}
-              style={styles.saveGlyph}
+            <AppIcon
+              concept="save"
+              focused={saved}
+              size="standard"
+              color="scrimTextPrimary"
+              glyphStyle={styles.saveGlyph}
+              decorative
             />
             )}
           </Pressable>
@@ -224,7 +226,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
               </View>
               {likesLabel && (
                 <View style={styles.likesRow} pointerEvents="none">
-                  <Ionicons name="heart" size={10} color={colors.textMuted} />
+                  <AppIcon concept="heart" variant="filled" size="micro" color="textMuted" decorative />
                   <Text style={styles.likesText} numberOfLines={1}>
                     {likesLabel}
                   </Text>

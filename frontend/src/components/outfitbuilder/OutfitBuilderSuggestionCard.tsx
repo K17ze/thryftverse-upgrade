@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Stroke, Typography } from '../../theme/designTokens';
 import { getSlotLabel } from '../../services/styleGraph';
+import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
 import { T } from '../ui/Text';
 import type { CompletionSuggestion } from './outfitBuilderViewModels';
@@ -22,7 +22,7 @@ function OutfitBuilderSuggestionCardImpl({
   return (
     <View style={[styles.aiCard, { marginHorizontal: Space.md, marginBottom: Space.md }]}>
       <View style={styles.aiRow}>
-        <Ionicons name="bulb-outline" size={18} color={colors.brand} />
+        <AppIcon name="bulb" size="compact" color="brand" decorative />
         <T.Caption color={colors.brand} style={{ fontFamily: Typography.family.bold }}>
           Style suggestion
         </T.Caption>
@@ -35,7 +35,7 @@ function OutfitBuilderSuggestionCardImpl({
         variant="secondary"
         size="sm"
         onPress={onApply}
-        icon={<Ionicons name="add-circle-outline" size={16} color={colors.brand} />}
+        icon={<AppIcon name="add-circle" size="sm" color="brand" decorative />}
       />
     </View>
   );

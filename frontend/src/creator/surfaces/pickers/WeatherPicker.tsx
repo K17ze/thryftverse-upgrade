@@ -7,8 +7,7 @@ import {
   Pressable,
   TextInput,
   useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -79,7 +78,7 @@ export const WeatherPicker = React.memo(function WeatherPicker({ onClose, onAddL
           </View>
           {locationName.trim().length > 0 && (
             <View style={styles.weatherPreviewLocation}>
-              <Ionicons name="location-outline" size={IconGrammar.badge} color={colors.scrimTextSecondary} aria-hidden={true} />
+              <AppIcon name="location-outline" size="micro" color="scrimTextSecondary" decorative />
               <Text style={styles.weatherPreviewLocationText} numberOfLines={1}>{locationName.trim()}</Text>
             </View>
           )}
@@ -125,7 +124,7 @@ export const WeatherPicker = React.memo(function WeatherPicker({ onClose, onAddL
         </View>
         <Text style={styles.inputCardLabel}>Location</Text>
         <View style={styles.inputCard}>
-          <Ionicons name="location-outline" size={IconGrammar.metadata} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon name="location-outline" size="sm" color="textMuted" decorative />
           <TextInput
             style={styles.inputCardText}
             placeholder="London, UK"

@@ -106,9 +106,11 @@ export function SustainabilityImpact({ listingId }: SustainabilityImpactProps) {
         <Text style={[styles.disclosureLabel, { color: colors.textSecondary }]}>
           Methodology
         </Text>
+        {/* Disclosure caret — IconSize.compact is the named affordance size on
+            a detail row, same as every sibling disclosure on this surface. */}
         <AppIcon
           name={expanded ? 'chevron-up' : 'chevron-down'}
-          size={IconSize.xs}
+          size={IconSize.compact}
           color={colors.textSecondary}
           decorative
         />

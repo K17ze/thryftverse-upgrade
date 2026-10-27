@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   Pressable } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useToast } from '../context/ToastContext';
 import { Space, Radius, Stroke, HitSlop } from '../theme/designTokens';
@@ -233,7 +232,7 @@ export default function WriteReviewScreen() {
     return (
       <FlagshipScreen header={<FlagshipHeader title="Review" onBack={() => navigation.goBack()} />}>
         <View style={styles.blockedState}>
-          <AppIcon name="alert-circle-outline" focused={false} size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
+          <AppIcon name="alert-circle-outline" size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
           <Text style={styles.blockedTitle}>Couldn’t load this order</Text>
           <Text style={styles.blockedSub}>Check your connection and try again.</Text>
         </View>
@@ -245,7 +244,7 @@ export default function WriteReviewScreen() {
     return (
       <FlagshipScreen header={<FlagshipHeader title="Review" onBack={() => navigation.goBack()} />}>
         <View style={styles.blockedState}>
-          <AppIcon name="time-outline" focused={false} size={IconSize.xl} color="textMuted" opticalCenter={false} accessible={false} />
+          <AppIcon name="time-outline" size={IconSize.xl} color="textMuted" opticalCenter={false} accessible={false} />
           <Text style={styles.blockedTitle}>Not reviewable yet</Text>
           <Text style={styles.blockedSub}>
             You can review this purchase once the order has been delivered.

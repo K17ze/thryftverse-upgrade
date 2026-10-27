@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -23,7 +23,7 @@ function CheckoutHeaderBase({ onClose, closeAccessibilityLabel }: Props) {
         accessibilityRole="button"
         accessibilityLabel={closeAccessibilityLabel}
       >
-        <Ionicons name="close" size={22} color={colors.textPrimary} importantForAccessibility="no" />
+        <AppIcon concept="close" size="standard" color="textPrimary" decorative />
       </Pressable>
       <Text style={styles.headerTitle} maxFontSizeMultiplier={2} accessibilityRole="header">Checkout</Text>
       <View style={styles.headerSpacer} />

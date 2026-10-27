@@ -468,26 +468,148 @@ export function buildTimelineEntries(
 // --- Checkout-hold notice resolution ---
 
 /**
- * Decides what the order hold notice says, from server truth plus the
- * clock-derived reservation state. Returns null when no notice should
- * render.
+ * The hold-liveness rule on its own, for a surface that renders a checkout hold
+ * without an order-status context (the checkout screen). `resolveOrderHoldNotice`
+ * below is this same rule behind the unpaid-order gate, so the two surfaces
+ * answer from one implementation rather than two readings of one column.
  *
- * - Only an unpaid ('created') order can have a live hold.
  * - 'converted' means the hold became the sale — nothing to show.
- * - 'expired'/'cancelled' are server-released holds: they read as lapsed
- *   even if the clock hasn't caught the deadline yet.
+ * - 'expired'/'cancelled' are server-released holds: they read as lapsed even
+ *   if no clock has caught the deadline yet.
+ * - `reservationExpired` is the server's own answer to "has this hold's deadline
+ *   passed", computed by the database that stores the column and enforced by the
+ *   pay path (410 CHECKOUT_RESERVATION_EXPIRED). It decides: the same instant
+ *   asked of the server and of the device can give different answers, and only
+ *   one of them is the answer the API acts on. A device reading a lapsed hold as
+ *   live offers Pay on an order the server will refuse; a device reading a live
+ *   hold as lapsed tells the buyer their chance has gone while it is open.
+ * - `clockState` is the fallback for payloads that carry no server answer
+ *   (older backends): the device's reading of the same deadline, used as a
+ *   display approximation and never as truth about the hold.
  */
-export function resolveOrderHoldNotice(
-  normalisedStatus: string,
+export function resolveHoldLiveness(
   reservationStatus: 'active' | 'converted' | 'expired' | 'cancelled' | null | undefined,
-  clockState: 'held' | 'lapsed' | null | undefined
+  reservationExpired: boolean | null | undefined,
+  clockState: 'held' | 'lapsed' | null | undefined,
 ): 'held' | 'lapsed' | null {
-  if (normaliseOrderStatus(normalisedStatus) !== 'created') return null;
   if (reservationStatus === 'converted') return null;
   if (reservationStatus === 'expired' || reservationStatus === 'cancelled') {
     return 'lapsed';
   }
+  if (reservationExpired === true) return 'lapsed';
+  if (reservationExpired === false) return 'held';
   return clockState ?? null;
+}
+
+/**
+ * Decides what the order hold notice says. Returns null when no notice should
+ * render.
+ *
+ * - Only an unpaid ('created') order can have a live hold.
+ * - Beyond that gate this is `resolveHoldLiveness`, unchanged.
+ */
+export function resolveOrderHoldNotice(
+  normalisedStatus: string,
+  reservationStatus: 'active' | 'converted' | 'expired' | 'cancelled' | null | undefined,
+  reservationExpired: boolean | null | undefined,
+  clockState: 'held' | 'lapsed' | null | undefined,
+): 'held' | 'lapsed' | null {
+  if (normaliseOrderStatus(normalisedStatus) !== 'created') return null;
+  return resolveHoldLiveness(reservationStatus, reservationExpired, clockState);
+}
+
+// --- Escrow release facts on the order surface ---
+
+/**
+ * The set of things this app is allowed to say about money that is still held
+ * for the seller. Both order surfaces render from this set: `EscrowBanner` for a
+ * paid or shipped order, `InspectionBanner` for a delivered one.
+ *
+ * The facts come from GET /orders/:orderId, which projects them in the same
+ * statement that loads the order (backend src/lib/escrowRelease.ts) — the same
+ * definition the seller's earnings read projects and the same window test the
+ * escrow release sweep acts on. Before that, both banners compared the stated
+ * instant against the phone's clock and drew their own conclusions from the
+ * order status, so the same order could be "released in 2 days" to one device
+ * and past its window to another, and the sentence that appeared was chosen by
+ * `normalisedStatus` rather than by anything about the money.
+ *
+ * - 'awaiting_delivery': paid or shipped. The release requires a *delivered*
+ *  order (the sweep pays out on `status = 'delivered'`), which is why the old
+ *  wording "funds are held until the seller dispatches" was wrong: dispatch is
+ *  not the condition money moves on.
+ * - 'confirm_to_release': delivered with no scheduled release stated. Buyer
+ *  confirmation is the path that releases it, and no date may be named.
+ * - 'protection_window': delivered, window still open, and the stated instant is
+ *  the moment the surface may name.
+ * - 'window_closed': the window the sweep waits for has ended. This outranks a
+ *  stated 'protection_window' reason, because it is the stronger claim — it names
+ *  what happens next.
+ * - 'unspecified': the read stated nothing, or stated something this app does
+ *  not know. A generic line, never an invented cause. A delivery that failed is
+ *  'unspecified' here on purpose: its explanation belongs to the parcel-failure
+ *  surface, not to a banner about money.
+ *
+ * Money already released is `null`: nothing to say, and the timeline already
+ * carries the date. Absence is never coerced to 'not held' — an unstated hold is
+ * still a hold the buyer was told about.
+ */
+export type EscrowReleaseState =
+  | 'awaiting_delivery'
+  | 'confirm_to_release'
+  | 'protection_window'
+  | 'window_closed'
+  | 'unspecified';
+
+export interface EscrowReleaseFacts {
+  /** moneyProjection.escrowState — the backend rung, passed through unchanged. */
+  escrowState?: string | null;
+  /** moneyProjection.releaseWindowClosed — the release sweep's window test. */
+  releaseWindowClosed?: boolean | null;
+  /** moneyProjection.releasedAt — stated release means the money is with the seller. */
+  releasedAt?: string | null;
+}
+
+/**
+ * Decides which of those statements the read actually supports. Returns null when
+ * nothing should render. The server's answer wins wherever it exists; the rung
+ * vocabulary is not re-derived here, and an unrecognised value lands on the
+ * generic line.
+ */
+export function resolveEscrowReleaseState(
+  facts: EscrowReleaseFacts | null | undefined,
+): EscrowReleaseState | null {
+  const releasedAt = typeof facts?.releasedAt === 'string' && facts.releasedAt.trim() !== ''
+    ? facts.releasedAt
+    : null;
+  const stated = typeof facts?.escrowState === 'string' ? facts.escrowState.trim() : '';
+  if (releasedAt !== null || stated === 'released') return null;
+  if (facts?.releaseWindowClosed === true) return 'window_closed';
+  switch (stated) {
+    case 'awaiting_delivery':
+      return 'awaiting_delivery';
+    case 'release_not_scheduled':
+      return 'confirm_to_release';
+    case 'protection_window':
+      return 'protection_window';
+    default:
+      return 'unspecified';
+  }
+}
+
+/**
+ * A 'protection_window' line only names a date the read stated. Without
+ * `estimatedReleaseAt` there is no deadline to promise, and the honest render is
+ * the generic line rather than a date invented from `delivered_at`.
+ */
+export function escrowProtectionWindowDate(
+  state: EscrowReleaseState | null,
+  estimatedReleaseAt: string | null | undefined,
+): string | null {
+  if (state !== 'protection_window') return null;
+  if (typeof estimatedReleaseAt !== 'string' || estimatedReleaseAt.trim() === '') return null;
+  if (Number.isNaN(new Date(estimatedReleaseAt).getTime())) return null;
+  return estimatedReleaseAt;
 }
 
 // --- Receipt "what happens next" ---

@@ -8,6 +8,7 @@ import {
   BID_RETRACTION_RECENT_BID_MS,
   evaluateBidRetractionWindow,
 } from '../lib/auctionProxyBidding.js';
+import { resolveCanonicalLifecycle } from '../lib/auctionClock.js';
 
 // ── GET /auctions/:auctionId/bid-terms ──────────────────────────────────
 //
@@ -30,8 +31,6 @@ import {
 // inside the auction row lock. Auth is optional — anonymous viewers get
 // the auction-level terms with viewer: null.
 
-type Lifecycle = 'cancelled' | 'settled' | 'ended' | 'live' | 'upcoming';
-
 export type AuctionReserveStatus = 'not_set' | 'met' | 'not_met';
 
 /**
@@ -52,25 +51,12 @@ export function resolveAuctionReserveStatus(input: {
   return input.currentBidGbp >= input.reservePriceGbp ? 'met' : 'not_met';
 }
 
-// Local mirror of the canonical lifecycle precedence in index.ts
-// (cancelled > settled > winner > ends_at > starts_at > live). Copied
-// rather than imported to avoid an index↔routes module cycle.
-function resolveLifecycle(input: {
-  cancelledAt: string | null;
-  settledAt: string | null;
-  winnerBidderId: string | null;
-  startsAt: string;
-  endsAt: string;
-  now?: Date;
-}): Lifecycle {
-  const now = (input.now ?? new Date()).getTime();
-  if (input.cancelledAt) return 'cancelled';
-  if (input.settledAt) return 'settled';
-  if (input.winnerBidderId) return 'ended';
-  if (new Date(input.endsAt).getTime() <= now) return 'ended';
-  if (new Date(input.startsAt).getTime() > now) return 'upcoming';
-  return 'live';
-}
+// The lifecycle rule is imported from lib/auctionClock.ts. This file used to
+// carry its own copy - "copied rather than imported to avoid an index<->routes
+// module cycle", as the note here said. The cycle was real; the cost was a
+// second implementation of one marketplace rule that nothing was obliged to keep
+// honest, and it defaulted to the process clock. Under lib/ this route and
+// index.ts read the same precedence under the same clock.
 
 async function optionalAuthUser(request: FastifyRequest): Promise<AuthenticatedUser | null> {
   const header = request.headers.authorization;
@@ -119,6 +105,8 @@ export const registerAuctionBidTermsRoutes = ({
       anti_sniping_extension_seconds: number | null;
       anti_sniping_max_extensions: number | null;
       extension_count: number | null;
+      /** The database's own instant for this read - see the SELECT below. */
+      db_now: string;
     }>(
       `SELECT id, seller_id, starts_at::text, ends_at::text, status,
               current_bid_gbp::text, min_increment_gbp::text, bid_count,
@@ -126,7 +114,12 @@ export const registerAuctionBidTermsRoutes = ({
               winner_bidder_id,
               anti_sniping_enabled, anti_sniping_window_seconds,
               anti_sniping_extension_seconds, anti_sniping_max_extensions,
-              extension_count
+              extension_count,
+              -- The clock this read thinks in, carried on the same statement
+              -- that read the lot: every lifecycle, window and 'can this bid be
+              -- retracted' answer below is measured under it, not under this
+              -- Node process's clock (lib/auctionClock.ts).
+              NOW()::text AS db_now
        FROM auctions
        WHERE id = $1
        LIMIT 1`,
@@ -139,13 +132,18 @@ export const registerAuctionBidTermsRoutes = ({
       return { ok: false, error: 'Auction not found' };
     }
 
-    const lifecycle = resolveLifecycle({
+    const lifecycle = resolveCanonicalLifecycle({
       cancelledAt: auction.cancelled_at,
       settledAt: auction.settled_at,
       winnerBidderId: auction.winner_bidder_id,
       startsAt: auction.starts_at,
       endsAt: auction.ends_at,
-    });
+      // The same instant this statement read the lot under. An advisory read
+      // that answers "is this live / can this bid be withdrawn" from a host
+      // clock while the write routes answer from Postgres's is how a bidder was
+      // offered a Retract row and then refused (lib/auctionClock.ts).
+      now: new Date(auction.db_now),
+    }).lifecycle;
     const currentBidGbp = Number(auction.current_bid_gbp);
     const minIncrementGbp = Number(auction.min_increment_gbp) || 0.01;
     const reservePriceGbp =
@@ -225,6 +223,8 @@ export const registerAuctionBidTermsRoutes = ({
         const window = evaluateBidRetractionWindow({
           endsAt: auction.ends_at,
           bidCreatedAt: oldestManual.rows[0]?.created_at ?? new Date(0),
+          // Same instant the lot was read under, as above.
+          now: new Date(auction.db_now),
         });
         viewerTerms = {
           participant: true,

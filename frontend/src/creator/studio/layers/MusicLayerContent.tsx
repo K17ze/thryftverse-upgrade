@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
-import { Radius, Elevation, IconGrammar, Space } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { Radius, Elevation, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -49,7 +49,7 @@ export function MusicLayerContent({ layer }: { layer: Extract<CreatorLayer, { ty
           backgroundColor: 'rgba(201,164,106,0.2)',
           justifyContent: 'center',
           alignItems: 'center' }}>
-          <Ionicons name="musical-notes" size={IconGrammar.metadata} color="rgba(201,164,106,0.8)" aria-hidden={true} />
+          <AppIcon name="musical-notes" size="sm" color="rgba(201,164,106,0.8)" decorative />
         </View>
       )}
       <View style={{ flex: 1, gap: Space.xxs }}>
@@ -69,7 +69,7 @@ export function MusicLayerContent({ layer }: { layer: Extract<CreatorLayer, { ty
         backgroundColor: colors.scrimTextTertiary,
         justifyContent: 'center',
         alignItems: 'center' }}>
-        <Ionicons name="play" size={IconGrammar.badge} color={colors.scrimTextPrimary} aria-hidden={true} />
+        <AppIcon name="play" variant="filled" size="micro" color="scrimTextPrimary" decorative />
       </View>
     </View>
   );

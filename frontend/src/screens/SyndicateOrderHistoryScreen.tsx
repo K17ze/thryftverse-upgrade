@@ -1,8 +1,8 @@
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, RefreshControl, Animated } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, useFocusEffect, type RouteProp } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
@@ -646,7 +646,7 @@ export default function CoOwnOrderHistoryScreen() {
             accessibilityRole="button"
             accessibilityLabel="Retry loading more orders"
           >
-            <Ionicons name="refresh-outline" size={15} color={colors.textSecondary} />
+            <AppIcon concept="refresh" size={15} color="textSecondary" decorative />
             <Text style={[styles.footerRetryText, { color: colors.textSecondary }]} numberOfLines={1}>
               Couldn’t load more — retry
             </Text>
@@ -725,11 +725,11 @@ export default function CoOwnOrderHistoryScreen() {
           accessibilityLabel={`Time period, ${DATE_FILTERS.find((filter) => filter.value === dateFilter)?.label ?? 'All time'}`}
           accessibilityState={{ expanded: isPeriodPickerVisible }}
         >
-          <Ionicons name="calendar-clear-outline" size={16} color={colors.textSecondary} />
+          <AppIcon name="calendar-clear-outline" size="sm" color="textSecondary" decorative />
           <Text style={[styles.periodButtonText, { color: colors.textSecondary }]} numberOfLines={1}>
             {DATE_FILTERS.find((filter) => filter.value === dateFilter)?.label ?? 'All time'}
           </Text>
-          <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
+          <AppIcon concept="chevron-down" size="xs" color="textMuted" decorative />
         </AnimatedPressable>
       </View>
 

@@ -2,9 +2,8 @@ import React, { useMemo } from "react";
 
 import { View, Text, StyleSheet } from "react-native";
 
-import { Ionicons } from "@expo/vector-icons";
-
 import { useAppTheme } from "../../theme/ThemeContext";
+import { AppIcon } from "../common/AppIcon";
 import { TypographyV2 } from "../../theme/typography.v2";
 
 import { type ChatSafetyWarning } from "../../utils/chatSafetyWarnings";
@@ -43,7 +42,7 @@ export function ChatSafetyBanner({ warning }: ChatSafetyBannerProps) {
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
     >
-      <Ionicons
+      <AppIcon
         name={
           warning.level === "danger"
             ? "warning"
@@ -51,14 +50,16 @@ export function ChatSafetyBanner({ warning }: ChatSafetyBannerProps) {
               ? "alert-circle-outline"
               : "lock-closed-outline"
         }
-        size={14}
+        variant="filled"
+        size="xs"
         color={
           warning.level === "danger"
-            ? colors.dangerText
+            ? 'dangerText'
             : warning.level === "caution"
-              ? colors.warningText
-              : colors.textMuted
+              ? 'warningText'
+              : 'textMuted'
         }
+        decorative
       />
       <Text
         style={[

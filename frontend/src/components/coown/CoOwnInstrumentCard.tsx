@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -114,10 +114,12 @@ export const CoOwnInstrumentCard = React.memo(function CoOwnInstrumentCard({
         hapticFeedback="light"
         disabled={isPending}
       >
-        <Ionicons
-          name={isWatched ? 'bookmark' : 'bookmark-outline'}
-          size={22}
+        <AppIcon
+          name="bookmark"
+          focused={isWatched}
+          size="standard"
           color={watchIconColor}
+          decorative
         />
       </AnimatedPressable>
       </View>
@@ -208,7 +210,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   moveGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: Space.xxs,
     flexShrink: 0,
   },
   moveText: {

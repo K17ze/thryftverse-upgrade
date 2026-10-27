@@ -54,17 +54,23 @@ export function computeTotalCostBasis(positions: CoOwnPositionVM[]): number {
   return positions.reduce((sum, p) => sum + p.avgEntryPriceGbp * p.unitsOwned, 0);
 }
 
-/** Allocation bars — only when real positions exist. */
+/** Allocation bars — only when real positions exist. Positions with no
+ *  mark contribute nothing: an unpriced position is not a £0 share, it is
+ *  excluded from the breakdown exactly as it is excluded from the total. */
 export function computeAllocationBars(
   positions: CoOwnPositionVM[],
   totalValueGbp: number,
 ): AllocationBar[] {
   if (positions.length === 0 || totalValueGbp <= 0) return [];
-  return positions.map((p) => ({
-    id: p.assetId,
-    ratio: (p.unitsOwned * p.unitPriceGbp) / totalValueGbp,
-    title: p.title,
-  }));
+  return positions.flatMap((p) =>
+    p.markedValueGbp == null
+      ? []
+      : [{
+          id: p.assetId,
+          ratio: p.markedValueGbp / totalValueGbp,
+          title: p.title,
+        }],
+  );
 }
 
 /**
@@ -79,8 +85,8 @@ export function computeIssuerBands(
   if (positions.length === 0 || totalValueGbp <= 0) return [];
   const byIssuer = new Map<string, number>();
   for (const p of positions) {
-    const value = p.unitsOwned * p.unitPriceGbp;
-    byIssuer.set(p.issuerId, (byIssuer.get(p.issuerId) ?? 0) + value);
+    if (p.markedValueGbp == null) continue; // unpriced — excluded like the total
+    byIssuer.set(p.issuerId, (byIssuer.get(p.issuerId) ?? 0) + p.markedValueGbp);
   }
   const sorted = [...byIssuer.entries()].sort((a, b) => b[1] - a[1]);
   const ORDINALS = ['Top', '2nd', '3rd', '4th', '5th'];
@@ -105,9 +111,9 @@ export function computeClassBars(
   if (positions.length === 0 || totalValueGbp <= 0) return [];
   const byClass = new Map<string, number>();
   for (const p of positions) {
+    if (p.markedValueGbp == null) continue; // unpriced — excluded like the total
     const cls = p.category ?? 'Other';
-    const value = p.unitsOwned * p.unitPriceGbp;
-    byClass.set(cls, (byClass.get(cls) ?? 0) + value);
+    byClass.set(cls, (byClass.get(cls) ?? 0) + p.markedValueGbp);
   }
   return [...byClass.entries()]
     .sort((a, b) => b[1] - a[1])
@@ -118,12 +124,17 @@ export function computeClassBars(
     }));
 }
 
-/** Best / worst performer — derived from unrealized P&L percentage. */
+/** Best / worst performer — derived from unrealized P&L percentage.
+ *  Positions with no mark (unrealizedPnlGbp null) have no measurable
+ *  return — they are excluded, never ranked on a fabricated −100%. */
 export function computePerformers(positions: CoOwnPositionVM[]): PortfolioPerformers {
   if (positions.length === 0) return { best: null, worst: null };
-  const withPct = positions
-    .filter((p) => p.avgEntryPriceGbp > 0)
-    .map((p) => ({ p, pct: p.unrealizedPnlGbp / (p.avgEntryPriceGbp * p.unitsOwned) }));
+  const withPct: { p: CoOwnPositionVM; pct: number }[] = [];
+  for (const p of positions) {
+    const basis = p.avgEntryPriceGbp * p.unitsOwned;
+    if (!(p.avgEntryPriceGbp > 0) || !(basis > 0) || p.unrealizedPnlGbp == null) continue;
+    withPct.push({ p, pct: p.unrealizedPnlGbp / basis });
+  }
   if (withPct.length === 0) return { best: null, worst: null };
   const sorted = [...withPct].sort((a, b) => b.pct - a.pct);
   return {

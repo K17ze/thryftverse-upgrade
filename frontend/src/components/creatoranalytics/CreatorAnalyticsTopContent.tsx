@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
@@ -76,10 +76,11 @@ function ContentRankingRow({
           />
         ) : (
           <View style={[styles.thumb, styles.thumbFallback]}>
-            <Ionicons
+            <AppIcon
               name={item.contentType === 'look' ? 'shirt-outline' : 'image-outline'}
-              size={18}
-              color={colors.textMuted}
+              size="compact"
+              color="textMuted"
+              decorative
             />
           </View>
         )}

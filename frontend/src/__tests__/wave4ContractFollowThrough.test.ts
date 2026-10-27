@@ -12,6 +12,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  *  4. /wallet/convert-1ze-to-fiat — conversion.observedAt / expiresAt /
  *     validForSeconds driving a real countdown.
  *  5. GET /users/me — server `locale` winning over the on-device choice.
+ *  6. POST /chat/conversations/:id/messages — the held-message verdict the
+ *     send response and the list serializer both emit.
  */
 
 vi.mock('../lib/apiClient', () => ({
@@ -24,6 +26,7 @@ import {
   fetchConversationMediaFromApi,
   fetchConversationsFromApi,
   fetchConversationFromApi,
+  sendConversationMessageOnApi,
 } from '../services/chatApi';
 import { resolveLanguageOptionFromLocale } from '../preferences/settingsPreferences';
 import {
@@ -165,26 +168,43 @@ describe('conversation mediaCount contract', () => {
   });
 });
 
-describe('order list "Pay by" gating (resolveOrderHoldNotice + reservation clock)', () => {
+describe('order list "Pay by" gating (resolveOrderHoldNotice + the server hold answer)', () => {
   const activeReservation = 'active' as const;
   const futureExpiry = new Date(Date.now() + 30 * 60_000).toISOString();
 
   it('surfaces a live hold only on unpaid orders with a standing reservation', () => {
     const clock = getReservationNoticeState(futureExpiry, Date.now());
-    expect(resolveOrderHoldNotice('created', activeReservation, clock)).toBe('held');
+    // The list payload answers the deadline question itself (reservationExpired,
+    // computed by the database that owns listing_checkout_reservations.expires_at).
+    expect(resolveOrderHoldNotice('created', activeReservation, false, clock)).toBe('held');
     // Paid orders never carry the line even if a stale reservation row exists.
-    expect(resolveOrderHoldNotice('paid', activeReservation, clock)).toBeNull();
+    expect(resolveOrderHoldNotice('paid', activeReservation, false, clock)).toBeNull();
     // A converted hold is the sale — nothing to pay by.
-    expect(resolveOrderHoldNotice('created', 'converted', clock)).toBeNull();
+    expect(resolveOrderHoldNotice('created', 'converted', false, clock)).toBeNull();
     // Server-released holds read as lapsed, never as live.
-    expect(resolveOrderHoldNotice('created', 'expired', clock)).toBe('lapsed');
+    expect(resolveOrderHoldNotice('created', 'expired', false, clock)).toBe('lapsed');
   });
 
-  it('a hold past its server deadline is not live', () => {
+  it('the server answer decides liveness over the device clock, in both directions', () => {
+    const liveClock = getReservationNoticeState(futureExpiry, Date.now());
+    expect(liveClock).toBe('held');
+    // A phone whose clock runs behind the server's must not offer "Pay by" on
+    // an order POST /payments/intents answers with 410 CHECKOUT_RESERVATION_EXPIRED.
+    expect(resolveOrderHoldNotice('created', activeReservation, true, liveClock)).toBe('lapsed');
+
+    const past = new Date(Date.now() - 60_000).toISOString();
+    const fastClock = getReservationNoticeState(past, Date.now());
+    expect(fastClock).toBe('lapsed');
+    // A phone whose clock runs ahead must not drop the line on a hold the
+    // server still honours.
+    expect(resolveOrderHoldNotice('created', activeReservation, false, fastClock)).toBe('held');
+  });
+
+  it('a hold past its server deadline is not live (payloads with no server answer fall back to the clock)', () => {
     const past = new Date(Date.now() - 60_000).toISOString();
     const clock = getReservationNoticeState(past, Date.now());
     expect(clock).toBe('lapsed');
-    expect(resolveOrderHoldNotice('created', 'active', clock)).toBe('lapsed');
+    expect(resolveOrderHoldNotice('created', activeReservation, null, clock)).toBe('lapsed');
   });
 });
 
@@ -220,5 +240,45 @@ describe('resolveLanguageOptionFromLocale (server locale → settings option)', 
     expect(resolveLanguageOptionFromLocale(undefined)).toBeNull();
     expect(resolveLanguageOptionFromLocale('')).toBeNull();
     expect(resolveLanguageOptionFromLocale('xx')).toBeNull();
+  });
+});
+
+describe('chat message held for review (send response contract)', () => {
+  beforeEach(() => {
+    fetchJsonMock.mockReset();
+  });
+
+  const sendPayload = (extra: Record<string, unknown> = {}) => ({
+    ok: true,
+    messageState: 'quarantined',
+    message: {
+      id: 'msg-1',
+      senderType: 'user',
+      senderUserId: 'me',
+      senderBotId: null,
+      body: 'will post after the weekend',
+      metadata: {},
+      createdAt: '2026-10-24T10:00:00Z',
+      ...extra,
+    },
+  });
+
+  // The row is stored and stays visible to its author; every other
+  // participant's read path filters it out. Without the verdict on the row the
+  // sender's own bubble reads as delivered and no one else ever sees it.
+  it('carries the server verdict onto the message the sender keeps', async () => {
+    fetchJsonMock.mockResolvedValueOnce(sendPayload({ moderationState: 'quarantined' }));
+    const message = await sendConversationMessageOnApi(
+      'conv-1', 'will post after the weekend', undefined, 'cmsg-1', undefined, 'me',
+    );
+    expect(message.moderationState).toBe('quarantined');
+  });
+
+  it('leaves the verdict absent when the server does not emit it', async () => {
+    fetchJsonMock.mockResolvedValueOnce(sendPayload());
+    const message = await sendConversationMessageOnApi(
+      'conv-1', 'will post after the weekend', undefined, 'cmsg-1', undefined, 'me',
+    );
+    expect(message.moderationState).toBeUndefined();
   });
 });

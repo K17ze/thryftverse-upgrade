@@ -15,6 +15,7 @@ import {
   type StyleProp,
   type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, { type SharedValue, type AnimatedStyle } from 'react-native-reanimated';
 import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
@@ -94,10 +95,11 @@ export function TrayExpandedContent({
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
             >
-              <Ionicons
+              <AppIcon
                 name={tab.icon}
-                size={24}
-                color={isActive ? colors.brand : colors.textSecondary}
+                size="lg"
+                color={isActive ? 'brand' : 'textSecondary'}
+                decorative
               />
               <Text
                 style={[
@@ -119,7 +121,7 @@ export function TrayExpandedContent({
       {/* Search input (only on search tab) */}
       {activeTab === 'search' && (
         <View style={[styles.searchRow, { borderBottomColor: colors.border }]}>
-          <Ionicons name="search-outline" size={IconGrammar.metadata} color={colors.textMuted} />
+          <AppIcon concept="search" size="sm" color="textMuted" decorative />
           <TextInput
             style={[styles.searchInput, { color: colors.textPrimary }]}
             placeholder="Search products..."
@@ -138,7 +140,7 @@ export function TrayExpandedContent({
               accessibilityHint="Clears the search text"
               accessibilityRole="button"
             >
-              <Ionicons name="close-circle" size={IconGrammar.metadata} color={colors.textMuted} />
+              <AppIcon name="close-circle" size="sm" color="textMuted" decorative />
             </Pressable>
           )}
         </View>

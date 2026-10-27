@@ -15,7 +15,7 @@ import {
   ScrollView,
   Text,
   View } from 'react-native';
-import { CreatorGlyph } from '../../controls/CreatorGlyph';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { Control, HitSlop, IconGrammar } from '../../../theme/designTokens';
 import { IconSize } from '../../../theme/iconTokens';
@@ -79,7 +79,7 @@ export function AlignmentTabBar({
               }
             }}
           >
-            <CreatorGlyph name={a.glyph} size={IconGrammar.metadata} color={isActive ? colors.brand : colors.textSecondary} selected={isActive} />
+            <CreatorGlyph name={a.glyph} size={IconGrammar.metadata} color={isActive ? colors.brand : colors.textSecondary} selected={isActive} strokeWidth={IONICONS_MATCH_STROKE} />
           </Pressable>
         );
       })}

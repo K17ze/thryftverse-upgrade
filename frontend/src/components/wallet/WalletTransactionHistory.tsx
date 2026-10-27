@@ -6,9 +6,9 @@ import {
   Pressable,
   RefreshControl } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
+import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, IconGrammar } from '../../theme/designTokens';
+import { Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi';
 import { formatRelativeTime, formatDayLabel } from '../../utils/dateFormat';
@@ -18,6 +18,9 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { EmptyState } from '../EmptyState';
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { OfflineBanner } from '../OfflineBanner';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useHaptic } from '../../hooks/useHaptic';
+import { WalletLedgerDetailSheet } from './WalletLedgerDetailSheet';
 
 interface WalletTransactionHistoryProps {
   /** Optional filter — 'ALL' shows everything, '1ZE' or 'FIAT' filters by asset */
@@ -70,30 +73,76 @@ export function WalletTransactionHistory({
   const currentUser = useStore((state) => state.currentUser);
   const { formatFromFiat } = useFormattedPrice();
   const { isOffline } = useConnectivity();
+  const { t } = useAppTranslation('commerce');
+  const haptic = useHaptic();
+  const [selectedItem, setSelectedItem] = useState<WalletLedgerItem | null>(null);
 
   const [items, setItems] = useState<WalletLedgerItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // Keyset pagination (same pattern as MarketLedgerScreen): the endpoint
+  // hands back an opaque `nextCursor` (null = exhausted); pages append
+  // deduped by id so a refresh that lands mid-scroll never duplicates rows.
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [pageError, setPageError] = useState(false);
+  const requestEpoch = React.useRef(0);
+  const pageInFlight = React.useRef(false);
 
   const fetchLedger = useCallback(async (showLoading: boolean) => {
     if (!currentUser?.id) return;
+    const epoch = ++requestEpoch.current;
     if (showLoading) setIsLoading(true);
     setIsError(false);
+    setPageError(false);
 
     try {
       const response = await getWalletLedger(currentUser.id, { asset: assetFilter, limit });
+      if (epoch !== requestEpoch.current) return;
       setItems(response.items);
+      setNextCursor(response.nextCursor ?? null);
+      setHasMore(response.nextCursor != null);
     } catch {
+      if (epoch !== requestEpoch.current) return;
       setIsError(true);
     } finally {
-      setIsLoading(false);
-      setRefreshing(false);
+      if (epoch === requestEpoch.current) {
+        setIsLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [currentUser?.id, assetFilter, limit]);
 
+  const loadMore = useCallback(async () => {
+    if (!currentUser?.id || !hasMore || !nextCursor || isLoadingMore || isLoading || refreshing || pageInFlight.current) return;
+    const epoch = requestEpoch.current;
+    pageInFlight.current = true;
+    setIsLoadingMore(true);
+    try {
+      const response = await getWalletLedger(currentUser.id, { asset: assetFilter, limit, cursor: nextCursor });
+      if (epoch !== requestEpoch.current) return;
+      setItems((previous) => {
+        // Dedupe by id — ledger ids are unique; keyset order is preserved
+        // by append (pages arrive in id DESC order from the endpoint).
+        const seen = new Set(previous.map((item) => item.id));
+        const fresh = response.items.filter((item) => !seen.has(item.id));
+        return [...previous, ...fresh];
+      });
+      setNextCursor(response.nextCursor ?? null);
+      setHasMore(response.nextCursor != null);
+    } catch {
+      if (epoch === requestEpoch.current) setPageError(true);
+    } finally {
+      pageInFlight.current = false;
+      if (epoch === requestEpoch.current) setIsLoadingMore(false);
+    }
+  }, [currentUser?.id, assetFilter, limit, hasMore, nextCursor, isLoadingMore, isLoading, refreshing]);
+
   useEffect(() => {
     void fetchLedger(true);
+    return () => { requestEpoch.current += 1; };
   }, [fetchLedger]);
 
   const handleRefresh = useCallback(() => {
@@ -117,9 +166,28 @@ export function WalletTransactionHistory({
     const iconColor = isPositive ? colors.successText : kindInfo.direction === 'neutral' ? colors.brand : colors.textSecondary;
     const amountColor = isPositive ? colors.successText : colors.textPrimary;
 
+    // Depop evidence (TransactionItemView.setValueContentDescription): when
+    // the value is negative the row announces "negative", not just the glyph.
+    // Ours names the direction explicitly: "credit of"/"debit of" + amount.
+    const directionWord = isPositive ? t('wallet.direction.credit') : t('wallet.direction.debit');
+
     return (
-      <View style={styles.txRow} accessibilityRole="text" accessibilityLabel={`${kindInfo.label}, ${amountText}, ${formatRelativeTime(item.createdAt)}`}>
-        <Ionicons name={kindInfo.icon as keyof typeof Ionicons.glyphMap} size={IconGrammar.metadata} color={iconColor} />
+      <Pressable
+        style={styles.txRow}
+        accessibilityRole="button"
+        accessibilityLabel={t('wallet.history.rowA11y', {
+          label: kindInfo.label,
+          direction: directionWord,
+          amount: amountText,
+          time: formatRelativeTime(item.createdAt) })}
+        onPress={() => {
+          haptic.selection();
+          setSelectedItem(item);
+        }}
+      >
+        {/* Direction/category status disc — the shared status-chip grammar
+            the skeleton row below already silhouettes. */}
+        <StatusIconChip icon={kindInfo.icon} accentColor={iconColor} size="sm" />
         <View style={styles.txContent}>
           <Text style={styles.txLabel} numberOfLines={1}>{kindInfo.label}</Text>
           <Text style={styles.txTime}>{formatRelativeTime(item.createdAt)}</Text>
@@ -127,9 +195,9 @@ export function WalletTransactionHistory({
         <Text style={[styles.txAmount, { color: amountColor }]}>
           {amountText}
         </Text>
-      </View>
+      </Pressable>
     );
-  }, [colors, styles, formatFromFiat]);
+  }, [colors, styles, formatFromFiat, t, haptic]);
 
   const renderSectionHeader = useCallback(({ sectionTitle }: { sectionTitle: string }) => (
     <View style={styles.sectionHeader}>
@@ -176,9 +244,9 @@ export function WalletTransactionHistory({
         <OfflineBanner />
         <EmptyState
           icon="cloud-offline-outline"
-          title="Couldn't load history"
-          subtitle="Check your connection and try again."
-          ctaLabel="Try Again"
+          title={t('wallet.history.errorTitle')}
+          subtitle={t('wallet.history.errorSubtitle')}
+          ctaLabel={t('wallet.history.retry')}
           onCtaPress={() => void fetchLedger(true)}
         />
       </View>
@@ -189,8 +257,8 @@ export function WalletTransactionHistory({
     return (
       <EmptyState
         icon="receipt-outline"
-        title="No transactions yet"
-        subtitle="Your 1ZE and fiat transactions will appear here once you start trading."
+        title={t('wallet.history.emptyTitle')}
+        subtitle={t('wallet.history.emptySubtitle')}
         density="compact"
       />
     );
@@ -213,7 +281,24 @@ export function WalletTransactionHistory({
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
+        onEndReached={() => { if (!pageError) void loadMore(); }}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={
+          pageError ? (
+            <Pressable
+              onPress={() => { setPageError(false); void loadMore(); }}
+              accessibilityRole="button"
+              accessibilityLabel={t('wallet.history.loadMoreRetryA11y')}
+              style={{ minHeight: 48, padding: Space.md }}
+            >
+              <Text style={{ color: colors.textPrimary }}>{t('wallet.history.loadMoreRetry')}</Text>
+            </Pressable>
+          ) : isLoadingMore ? (
+            <Text style={{ color: colors.textMuted, padding: Space.md }}>{t('wallet.history.loadingMore')}</Text>
+          ) : null
+        }
       />
+      <WalletLedgerDetailSheet item={selectedItem} onClose={() => setSelectedItem(null)} />
     </View>
   );
 }
@@ -274,15 +359,22 @@ function createStyles(colors: ThemeColors) {
     separator: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.borderSubtle,
-      marginLeft: 52 },
+      // Starts where the row's status disc ends: the row's own `paddingHorizontal:
+      // Space.md` plus the disc `StatusIconChip` draws at `Space.xlXxl` (40).
+      // This was a literal 52, which is on no published spacing step and left a
+      // 4pt gap into the disc it was clearing. Not device-checked: no Android
+      // device is connected in this environment.
+      marginLeft: Space.md + Space.xlXxl },
     skeletonRow: {
       flexDirection: 'row',
       alignItems: 'center',
       paddingVertical: Space.sm + 2,
       gap: Space.sm + 2 },
     skeletonIcon: {
-      width: 36,
-      height: 36,
+      // Matches the StatusIconChip disc (Space.xlXxl = 40pt Radius.full) the
+      // loaded row renders — the skeleton keeps the final silhouette.
+      width: Space.xlXxl,
+      height: Space.xlXxl,
       borderRadius: Radius.full },
     skeletonContent: {
       flex: 1,

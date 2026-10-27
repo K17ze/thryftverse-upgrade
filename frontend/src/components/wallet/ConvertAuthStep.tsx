@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 
 import { AppButton } from '../ui/AppButton';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -28,7 +28,7 @@ export function ConvertAuthStep({
     <View
       style={styles.centeredStep}
     >
-      <Ionicons name="lock-closed-outline" size={48} color={colors.textPrimary} style={styles.stepIcon} />
+      <AppIcon concept="lock" size="display" color="textPrimary" style={styles.stepIcon} decorative />
       <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>
         Authenticate to continue
       </Text>

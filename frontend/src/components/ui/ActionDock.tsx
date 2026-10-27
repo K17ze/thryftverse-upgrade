@@ -30,7 +30,6 @@ import {
   ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, { SlideInDown } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import {
@@ -43,6 +42,7 @@ import {
 import { TypographyV2 } from '../../theme/typography.v2';
 import { LiquidGlassBackdrop } from '../LiquidGlassBackdrop';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useReducedTransparency } from '../../hooks/useReducedMotion';
 
@@ -66,8 +66,8 @@ export interface ActionDockPrimaryAction {
 }
 
 export interface ActionDockSecondaryAction {
-  /** Icon glyph (Ionicons). Mutually exclusive with `label`. */
-  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  /** Icon glyph (Ionicons name / semantic name). Mutually exclusive with `label`. */
+  icon?: string;
   /** Text label. Mutually exclusive with `icon`. */
   label?: string;
   onPress: () => void;
@@ -158,10 +158,11 @@ export function ActionDock({
                 testID={action.testID}
               >
                 {action.icon ? (
-                  <Ionicons
+                  <AppIcon
                     name={action.icon}
-                    size={Control.icon}
-                    color={action.disabled ? colors.textMuted : colors.textPrimary}
+                    size="standard"
+                    color={action.disabled ? 'textMuted' : 'textPrimary'}
+                    decorative
                   />
                 ) : action.label ? (
                   <Text

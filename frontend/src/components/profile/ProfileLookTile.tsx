@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { SharedTransitionView } from '../SharedTransitionView';
 import { Radius, Space } from '../../theme/designTokens';
@@ -64,7 +64,7 @@ const ProfileLookTile = React.memo(function ProfileLookTile({
             tagged indicator only when no video. One visual signal. */}
         {isVideo ? (
           <View style={styles.videoGlyph}>
-            <Ionicons name="play" size={10} color={colors.textPrimary} style={{ marginLeft: Space.xxs }} />
+            <AppIcon concept="play" variant="filled" size="micro" color="textPrimary" style={{ marginLeft: Space.xxs }} decorative />
           </View>
         ) : hasTags ? (
           <View style={styles.tagGlyph} />

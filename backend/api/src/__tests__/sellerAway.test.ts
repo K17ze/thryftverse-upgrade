@@ -9,7 +9,7 @@ import { isEffectivelyAway, fetchSellerAwayState } from '../lib/sellerAway.js';
 import { registerListingOfferRoutes } from '../routes/listingOffers.js';
 import { registerUserRoutes } from '../routes/users.js';
 import { registerSellerHubRoutes, returnCaseWindowBoundsDuringAway } from '../routes/sellerHub.js';
-import { registerReturnRoutes, RETURN_REQUEST_REASONS, SELLER_RESPONSE_WINDOW_MS, describeEvidenceChange, returnCaseAwaitingPartySql, returnCaseEvidenceAskOpenSql, returnCaseOpenSql, returnCaseOwesBuyerWorkSql } from '../routes/returns.js';
+import { registerReturnRoutes, RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES, RETURN_REQUEST_REASONS, SELLER_RESPONSE_WINDOW_MS, describeReturnCaseNotice, returnCaseAwaitingPartySql, returnCaseEvidenceAskOpenSql, returnCaseOpenSql, returnCaseOwesBuyerWorkSql } from '../routes/returns.js';
 
 /**
  * Holiday mode is a hard pause — the product tells buyers "listings are
@@ -83,10 +83,17 @@ function buildOfferClient(usersRow: Record<string, unknown> | null) {
     async query(sql: string) {
       const normalized = sql.replace(/\s+/g, ' ').trim();
       statements.push(normalized);
-      if (normalized.startsWith('SELECT id, seller_id, price_gbp::text, status FROM listings')) {
+      if (normalized.startsWith('SELECT id, seller_id, price_gbp::text, status, min_offer_pct, accepts_offers FROM listings')) {
         return {
           rowCount: 1,
-          rows: [{ id: 'listing_1', seller_id: 'seller_1', price_gbp: '100.00', status: 'active' }],
+          rows: [{
+            id: 'listing_1',
+            seller_id: 'seller_1',
+            price_gbp: '100.00',
+            status: 'active',
+            min_offer_pct: 20,
+            accepts_offers: true,
+          }],
         };
       }
       if (normalized.startsWith('SELECT holiday_mode, holiday_mode_until::text, away_message FROM users')) {
@@ -1316,12 +1323,52 @@ type CaseSellerState =
       holidayModeUntil: string | null;
     };
 
+/**
+ * The case fixture's attachments, held the way the record holds them: one row each,
+ * with an id, an address, a position and a time it is dated from
+ * (`return_case_evidence`, 381_return_case_evidence_identity.sql). A test that wants a
+ * case holding attachments asks for their addresses and gets rows in that order — the
+ * same shape the migration's backfill gave the addresses the old column held, including
+ * `added_at` attributed to the case's own creation time, because nothing here records a
+ * per-attachment moment either.
+ */
+type SeededAttachment = {
+  id: string;
+  return_case_id: string;
+  media_url: string;
+  added_at: string;
+  ordinal: number;
+};
+
+/**
+ * The id this file's fixtures give the attachment they seed at a given position, and the
+ * name tests use for it. A test names an attachment this way rather than inventing an id,
+ * because the id belongs to the row (381_return_case_evidence_identity.sql) and is what the
+ * case read would have answered with for an attachment backfilled out of the old column.
+ */
+const seededAttachmentId = (position: number) => `rcev_seed_${position + 1}`;
+
+/**
+ * What a case fixture is asked for: any column of the case row, plus the two things
+ * only the attachment table can express — the addresses it holds, and an attachment
+ * belonging to another case (the only way to test that a removal acts on the case it
+ * was addressed to).
+ */
+type ReturnCaseFixture = {
+  evidence?: string[];
+  foreignEvidence?: { id: string; mediaUrl: string };
+} & Record<string, unknown>;
+
 function buildReturnCaseDb(
   seller: CaseSellerState,
   stalledAt: Date,
-  over: Record<string, unknown> = {},
+  over: ReturnCaseFixture = {},
 ) {
+  const { evidence: seededEvidence, foreignEvidence, ...columnOverrides } = over;
   const statements: string[] = [];
+  // Parameters are recorded alongside every statement: which attachment a removal acted on, and
+  // which position an append gave a new one, are facts that exist only in what was bound.
+  const paramSets: unknown[][] = [];
   const row: Record<string, unknown> = {
     id: 'rc_1',
     order_id: 'order_1',
@@ -1331,7 +1378,6 @@ function buildReturnCaseDb(
     status: 'requested',
     reason: 'Not as described',
     description: null,
-    evidence_media_urls: [],
     return_window_deadline: null,
     return_carrier: null,
     return_tracking_number: null,
@@ -1355,18 +1401,92 @@ function buildReturnCaseDb(
     row.seller_holiday_mode_until = seller.holidayModeUntil;
   }
   // One row serves the reads and the mutations: a test that wants the case at a
-  // different state, or already holding attachments, asks for it here rather than
-  // growing a second fixture that the two would disagree with.
-  Object.assign(row, over);
+  // different state asks for it here rather than growing a second fixture that the
+  // two would disagree with.
+  Object.assign(row, columnOverrides);
+
+  // The attachments are rows, not a column (381_return_case_evidence_identity.sql), so the
+  // fixture answers them from a table the route statements can actually run against: a
+  // seeded address becomes a row with the id, position and creation-attributed date the
+  // backfill gave the addresses the old column held.
+  const attachmentRows: SeededAttachment[] = (seededEvidence ?? []).map((media_url, ordinal) => ({
+    id: seededAttachmentId(ordinal),
+    return_case_id: String(row.id),
+    media_url,
+    added_at: stalledAt.toISOString(),
+    ordinal,
+  }));
+  if (foreignEvidence) {
+    attachmentRows.push({
+      id: foreignEvidence.id,
+      return_case_id: 'rc_other_case',
+      media_url: foreignEvidence.mediaUrl,
+      added_at: stalledAt.toISOString(),
+      ordinal: 0,
+    });
+  }
+  // What one case's read sees: its own rows, in the position order the record lists them in
+  // (returnCaseEvidenceItemsSql, routes/returns.ts). An attachment belonging to another case
+  // is not visible here and is not this case's to take off.
+  const attachmentsOf = (caseId: unknown): SeededAttachment[] =>
+    attachmentRows
+      .filter((attachment) => attachment.return_case_id === caseId)
+      .sort((left, right) => left.ordinal - right.ordinal);
+
   const client = {
-    async query(sql: string) {
+    async query(sql: string, params: unknown[] = []) {
       const normalized = sql.replace(/\s+/g, ' ').trim();
       statements.push(normalized);
+      paramSets.push(params);
       if (normalized.includes('FROM return_case_events')) {
         return { rowCount: 0, rows: [] };
       }
+      // The position an append continues from. Answering it from the rows rather than their
+      // count is what makes a test of "the tiles that stay stay put" possible at all.
+      if (normalized.startsWith('SELECT COALESCE(MAX(ordinal), -1)')) {
+        const maxOrdinal = attachmentsOf(row.id).reduce((highest, a) => Math.max(highest, a.ordinal), -1);
+        return { rowCount: 1, rows: [{ max_ordinal: maxOrdinal }] };
+      }
+      if (normalized.startsWith('INSERT INTO return_case_evidence')) {
+        const [id, returnCaseId, mediaUrl, ordinal] = params as [string, string, string, number];
+        // UNIQUE (return_case_id, ordinal) — no two attachments share a position on one case
+        // (381_return_case_evidence_identity.sql). Continuing from the count of what a case
+        // holds instead of from the highest position it holds collides here the moment one has
+        // been taken back off, which is exactly the error this guard exists to raise.
+        const clash = attachmentRows.find(
+          (attachment) => attachment.return_case_id === returnCaseId && attachment.ordinal === ordinal,
+        );
+        if (clash) {
+          throw new Error(
+            `duplicate key value violates unique constraint "return_case_evidence_return_case_id_ordinal_key": position ${ordinal} on ${returnCaseId} is held by ${clash.id}`,
+          );
+        }
+        attachmentRows.push({ id, return_case_id: returnCaseId, media_url: mediaUrl, added_at: new Date().toISOString(), ordinal });
+        return { rowCount: 1, rows: [] };
+      }
+      // id AND return_case_id, the shape the route writes: an id this case does not hold
+      // removes nothing, whoever it belongs to.
+      if (normalized.startsWith('DELETE FROM return_case_evidence')) {
+        const [id, returnCaseId] = params as [string, string];
+        const index = attachmentRows.findIndex(
+          (attachment) => attachment.id === id && attachment.return_case_id === returnCaseId,
+        );
+        if (index === -1) return { rowCount: 0, rows: [] };
+        attachmentRows.splice(index, 1);
+        return { rowCount: 1, rows: [] };
+      }
       if (normalized.includes('FROM return_cases')) {
-        return { rowCount: 1, rows: [row] };
+        return {
+          rowCount: 1,
+          rows: [{
+            ...row,
+            evidence_items: attachmentsOf(row.id).map(({ id, media_url, added_at }) => ({
+              id,
+              media_url,
+              added_at,
+            })),
+          }],
+        };
       }
       // appendDomainEvent reads back the row it wrote (lib/domainOutbox.ts,
       // RETURNING id), so a harness that lets a route write has to answer it.
@@ -1380,6 +1500,7 @@ function buildReturnCaseDb(
   return {
     db: { async connect() { return client; } } as unknown as Pool,
     statements,
+    paramSets,
   };
 }
 
@@ -1395,7 +1516,7 @@ function registerReturnCaseReads(app: FastifyInstance, db: Pool) {
 async function readOrderReturnCase(
   seller: CaseSellerState,
   stalledAt: Date,
-  over: Record<string, unknown> = {},
+  over: ReturnCaseFixture = {},
 ) {
   const { app, handlers } = createRouteHarness();
   const built = buildReturnCaseDb(seller, stalledAt, over);
@@ -1575,10 +1696,18 @@ test('the order case read answers the case with consequences, not merely the new
 // cases waiting on them come first, then open cases, then settled ones. Where it
 // is not, the read declines to invent a side and says nothing about waiting.
 
+/**
+ * A row as the list read projects it. `evidence_items` is in the shape
+ * `returnCaseEvidenceItemsSql` returns it — the same projection the single-case read
+ * runs — because the list serialises a case through the same function
+ * (`serializeReturnCase`), and asking this fixture for attachments by address is how a test
+ * checks the two agree.
+ */
 function buildReturnCaseListRow(
   stalledAt: Date,
-  overrides: Record<string, unknown> = {},
+  overrides: { evidence?: string[] } & Record<string, unknown> = {},
 ): Record<string, unknown> {
+  const { evidence: seededEvidence, ...columns } = overrides;
   return {
     id: 'rc_1',
     order_id: 'order_1',
@@ -1588,7 +1717,11 @@ function buildReturnCaseListRow(
     status: 'requested',
     reason: 'not_as_described',
     description: null,
-    evidence_media_urls: [],
+    evidence_items: (seededEvidence ?? []).map((media_url, ordinal) => ({
+      id: `rcev_seed_${ordinal + 1}`,
+      media_url,
+      added_at: stalledAt.toISOString(),
+    })),
     return_window_deadline: null,
     return_carrier: null,
     return_tracking_number: null,
@@ -1618,7 +1751,7 @@ function buildReturnCaseListRow(
     evidence_ask_open: false,
     seller_holiday_mode: true,
     seller_holiday_mode_until: new Date(Date.now() + 40 * 3_600_000).toISOString(),
-    ...overrides,
+    ...columns,
   };
 }
 
@@ -1866,65 +1999,150 @@ test('the returns list answers its own continuation instead of leaving the reade
 // has new evidence to read"); these read the statements the route issues, because
 // whether a fact reaches a record is decided there.
 
-async function changeReturnEvidence(
-  status: string,
-  existingEvidence: string[],
-  evidenceMediaUrls: string[],
-  over: Record<string, unknown> = {},
-  mode?: 'append' | 'replace',
+/**
+ * A fixture with the return routes registered on it, so one test can read a case and then
+ * take the act that read offered. This is the shape the surfaces actually have: a removal is
+ * addressed to the id the read answered with, so the two halves of it cannot be built from
+ * two different fixtures.
+ *
+ * The statement counts are functions rather than values because the point of them is what a
+ * route wrote *after* the act the test asked for.
+ */
+function openReturnCaseSurface(
+  fixture: ReturnCaseFixture,
+  actorId = 'buyer_1',
 ) {
   const { app, handlers } = createRouteHarness();
-  const built = buildReturnCaseDb({ resolveSeller: false }, new Date(), {
-    status,
-    evidence_media_urls: existingEvidence,
-    ...over,
+  const built = buildReturnCaseDb({ resolveSeller: false }, new Date(), fixture);
+  registerReturnRoutes({
+    app,
+    db: built.db,
+    resolveAuthenticatedUserId: () => actorId,
+    ensureUserExists: async () => {},
   });
-  registerReturnCaseReads(app, built.db);
-  const handler = handlers.get('POST /return-cases/:returnCaseId/evidence');
-  assert.ok(handler, 'the evidence route must be registered');
-  const reply = createReply();
-  const result = await handler(
-    {
-      params: { returnCaseId: 'rc_1' },
-      body: mode ? { evidenceMediaUrls, mode } : { evidenceMediaUrls },
-    },
-    reply,
-  );
-  const accountLines = built.statements.filter((sql) =>
-    sql.startsWith('INSERT INTO return_case_events'),
-  );
-  const outboxEvents = built.statements.filter((sql) =>
-    sql.startsWith('INSERT INTO domain_outbox'),
-  );
-  return { result, reply, accountLines, outboxEvents };
+  const call = async (route: string, request: Record<string, unknown>) => {
+    const handler = handlers.get(route);
+    assert.ok(handler, `${route} must be registered`);
+    const reply = createReply();
+    let result: any = null;
+    let error: unknown = null;
+    try {
+      result = await handler(request, reply);
+    } catch (caught) {
+      // A contract refusal throws before the case is opened, and a test that reads what a
+      // route wrote has to be able to tell that apart from a refusal the record answers.
+      error = caught;
+    }
+    return { result, error, reply };
+  };
+  const startedWith = (prefix: string) => built.statements.filter((sql) => sql.startsWith(prefix));
+  return {
+    built,
+    statements: built.statements,
+    paramSets: built.paramSets,
+    readCase: () => call('GET /orders/:orderId/return-case', { params: { orderId: 'order_1' } }),
+    appendEvidence: (evidenceMediaUrls: string[]) => call(
+      'POST /return-cases/:returnCaseId/evidence',
+      { params: { returnCaseId: 'rc_1' }, body: { evidenceMediaUrls } },
+    ),
+    removeEvidence: (evidenceId: string) => call(
+      'DELETE /return-cases/:returnCaseId/evidence/:evidenceId',
+      { params: { returnCaseId: 'rc_1', evidenceId } },
+    ),
+    /** The statements that would change the attachments the record holds. */
+    attachmentWrites: () => [
+      ...startedWith('INSERT INTO return_case_evidence'),
+      ...startedWith('DELETE FROM return_case_evidence'),
+    ],
+    caseUpdates: () => startedWith('UPDATE return_cases'),
+    accountLines: () => startedWith('INSERT INTO return_case_events'),
+    outboxEvents: () => startedWith('INSERT INTO domain_outbox'),
+    /** The counts each evidence route writes for the case's account and for the notice policy
+     *  to resolve a delivery from (recordTransition, routes/returns.ts): metadata is what was
+     *  bound last, and it is the only place those numbers exist. */
+    accountMetadata: () => built.statements.flatMap((sql, index) =>
+      sql.startsWith('INSERT INTO return_case_events')
+        ? [JSON.parse(String((built.paramSets[index] ?? []).at(-1) ?? '{}')) as Record<string, unknown>]
+        : [],
+    ),
+  };
+}
+
+async function runEvidenceRoute(
+  act: 'append' | 'remove',
+  status: string,
+  held: string[],
+  argument: string[] | string,
+  over: ReturnCaseFixture = {},
+) {
+  const surface = openReturnCaseSurface({ status, evidence: held, ...over });
+  const outcome = act === 'append'
+    ? await surface.appendEvidence(argument as string[])
+    : await surface.removeEvidence(argument as string);
+  return {
+    ...outcome,
+    statements: surface.statements,
+    paramSets: surface.paramSets,
+    attachmentWrites: surface.attachmentWrites(),
+    caseUpdates: surface.caseUpdates(),
+    accountLines: surface.accountLines(),
+    outboxEvents: surface.outboxEvents(),
+    accountMetadata: surface.accountMetadata(),
+  };
+}
+
+async function appendReturnEvidence(
+  status: string,
+  held: string[],
+  evidenceMediaUrls: string[],
+  over: ReturnCaseFixture = {},
+) {
+  return runEvidenceRoute('append', status, held, evidenceMediaUrls, over);
+}
+
+async function removeReturnEvidence(
+  status: string,
+  held: string[],
+  evidenceId: string,
+  over: ReturnCaseFixture = {},
+) {
+  return runEvidenceRoute('remove', status, held, evidenceId, over);
 }
 
 test('a first upload writes one account line and one notice, not a pair of each', async () => {
-  const { result, accountLines, outboxEvents } = await changeReturnEvidence(
+  const { result, attachmentWrites, accountLines, outboxEvents } = await appendReturnEvidence(
     'requested',
     [],
     ['https://cdn.test/seam.jpg'],
   );
   assert.equal(result.ok, true);
   assert.equal(result.status, 'evidence_review');
-  assert.deepEqual(result.evidenceMediaUrls, ['https://cdn.test/seam.jpg']);
+  assert.deepEqual(result.evidence.map((item: { mediaUrl: string }) => item.mediaUrl), ['https://cdn.test/seam.jpg']);
+  // The answer names the attachment it wrote with the id its row carries. Every removal
+  // control on every surface is addressed to that id, so an append that answered with
+  // addresses alone would leave the new attachment un-removable until the next read.
+  assert.match(result.evidence[0].id, /^rcev_/);
+  assert.equal(attachmentWrites.length, 1);
   assert.equal(accountLines.length, 1);
   assert.equal(outboxEvents.length, 1);
 });
 
 test('an upload at evidence_review is recorded too, so the seller is not deciding on evidence nobody wrote down', async () => {
-  const { result, accountLines, outboxEvents } = await changeReturnEvidence(
+  const { result, accountLines, outboxEvents } = await appendReturnEvidence(
     'evidence_review',
     ['https://cdn.test/first.jpg'],
     ['https://cdn.test/second.jpg', 'https://cdn.test/lining.mp4'],
   );
   assert.equal(result.ok, true);
   assert.equal(result.status, 'evidence_review');
-  assert.deepEqual(result.evidenceMediaUrls, [
+  assert.deepEqual(result.evidence.map((item: { mediaUrl: string }) => item.mediaUrl), [
     'https://cdn.test/first.jpg',
     'https://cdn.test/second.jpg',
     'https://cdn.test/lining.mp4',
   ]);
+  // Each attachment the case holds now has its own identity, which is what lets a surface put
+  // a removal control on all three instead of one control over the list.
+  assert.equal(new Set(result.evidence.map((item: { id: string }) => item.id)).size, 3);
 
   // The state is the same and the case is not: two attachments have arrived. A
   // record of a case is a record of what was done to it, and this is the only
@@ -1933,101 +2151,18 @@ test('an upload at evidence_review is recorded too, so the seller is not decidin
   assert.equal(outboxEvents.length, 1);
 });
 
-test('a seller is not offered the buyer\'s upload: the append stays the buyer\'s act', async () => {
-  const { app, handlers } = createRouteHarness();
-  const built = buildReturnCaseDb({ resolveSeller: false }, new Date(), {
-    status: 'evidence_review',
-    evidence_media_urls: [],
-  });
-  registerReturnRoutes({
-    app,
-    db: built.db,
-    resolveAuthenticatedUserId: () => 'seller_1',
-    ensureUserExists: async () => {},
-  });
-  const handler = handlers.get('POST /return-cases/:returnCaseId/evidence');
-  assert.ok(handler);
-  const reply = createReply();
-  const result = await handler(
-    { params: { returnCaseId: 'rc_1' }, body: { evidenceMediaUrls: ['https://cdn.test/x.jpg'] } },
-    reply,
-  );
-  assert.equal(reply.statusCode, 403);
-  assert.equal(result.ok, false);
-  assert.equal(result.error, 'Only the buyer can upload evidence');
-  // A refusal records nothing: the seller did not add anything, and an account of a
-  // case is not allowed to contain a thing that did not happen.
-  assert.equal(
-    built.statements.filter((sql) => sql.startsWith('INSERT INTO return_case_events')).length,
-    0,
-  );
-});
-
-// ── The same route, restating the list: an attachment comes back off a return ──
-//
-// A buyer who attached the wrong photograph had no way to take it back. This route wrote
-// evidence into the record in one direction only, so a case kept whatever was first sent and a
-// seller decided on it. The reference treats a case's evidence as editable wherever the case is
-// still the buyer's to change: its photo cell carries an identity of its own
-// (aftersales.rtn.wiremodel.ReturnPhotoCellComponent.getUniqueId(): java.lang.String,
-// ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76) and its cell state
-// holds a removal in flight beside the action it offers
-// (aftersales.common.ui.compose.photo.PhotoCellUxState field _removeLoadingState, method
-// updateRemoveLoadingState(boolean), ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5).
-// These read the statements the route issues, because whether a change reaches the record is
-// decided there.
-
-test('a replace takes an attachment off a case and records that it did', async () => {
-  const { result, reply, accountLines, outboxEvents } = await changeReturnEvidence(
-    'evidence_review',
-    ['https://cdn.test/first.jpg', 'https://cdn.test/wrong.jpg'],
-    ['https://cdn.test/first.jpg'],
-    {},
-    'replace',
-  );
-  assert.equal(reply.statusCode, 200);
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.evidenceMediaUrls, ['https://cdn.test/first.jpg']);
-  // Taking evidence back is not a step backwards on the state table. The seller has already
-  // been asked, so the case stays where it is - with less in it, which the account line and
-  // the shortfall a client reads from evidenceExpectation both say.
-  assert.equal(result.status, 'evidence_review');
-  assert.equal(accountLines.length, 1);
-  assert.equal(outboxEvents.length, 1);
-});
-
-test('a replace that names nothing leaves the case holding nothing, and records the removal', async () => {
-  const { result, reply, accountLines } = await changeReturnEvidence(
+test('an append that names nothing is refused before the case is opened', async () => {
+  const { error, statements, attachmentWrites } = await appendReturnEvidence(
     'requested',
-    ['https://cdn.test/only.jpg'],
+    ['https://cdn.test/keep.jpg'],
     [],
-    {},
-    'replace',
   );
-  assert.equal(reply.statusCode, 200);
-  assert.deepEqual(result.evidenceMediaUrls, []);
-  // A case holding no evidence is a state this record has to be able to hold - it is what the
-  // shortfall line exists to describe - and a request that takes the last attachment off is
-  // something that happened to the case.
-  assert.equal(result.status, 'requested');
-  assert.equal(accountLines.length, 1);
-});
-
-test('a replace that changed nothing leaves the record alone', async () => {
-  const { result, reply, accountLines, outboxEvents } = await changeReturnEvidence(
-    'evidence_review',
-    ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'],
-    ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'],
-    {},
-    'replace',
-  );
-  assert.equal(reply.statusCode, 200);
-  assert.equal(result.ok, true);
-  assert.equal(result.status, 'evidence_review');
-  // The account of a case is the story of what was done to it. A restatement that changed
-  // nothing was not done to it, and a line for it would push the real ones down the list.
-  assert.equal(accountLines.length, 0);
-  assert.equal(outboxEvents.length, 0);
+  // Taking an attachment back is a different route now (DELETE, below), so an empty list has
+  // no meaning left here, and a record should not be opened to be told nothing.
+  assert.ok(error);
+  assert.match(String((error as { issues?: { message: string }[] }).issues?.[0]?.message ?? ''), /at least one attachment/);
+  assert.equal(statements.length, 0, 'a request the contract refuses leaves no trace on the case it was made against');
+  assert.equal(attachmentWrites.length, 0);
 });
 
 test('the attachments a case holds is a ceiling on the record, not on one request', async () => {
@@ -2035,7 +2170,7 @@ test('the attachments a case holds is a ceiling on the record, not on one reques
     { length: 20 },
     (_unused, index) => `https://cdn.test/attachment-${index}.jpg`,
   );
-  const { result, reply, accountLines } = await changeReturnEvidence(
+  const { result, reply, accountLines, attachmentWrites } = await appendReturnEvidence(
     'evidence_review',
     full,
     ['https://cdn.test/one-more.jpg'],
@@ -2047,46 +2182,274 @@ test('the attachments a case holds is a ceiling on the record, not on one reques
   assert.equal(result.ok, false);
   assert.match(String(result.error ?? ''), /at most 20/);
   assert.equal(accountLines.length, 0);
+  assert.equal(attachmentWrites.length, 0);
+});
+
+test('a seller is not offered the buyer\'s upload: the append stays the buyer\'s act', async () => {
+  const surface = openReturnCaseSurface({ status: 'evidence_review' }, 'seller_1');
+  const { result, reply } = await surface.appendEvidence(['https://cdn.test/x.jpg']);
+  assert.equal(reply.statusCode, 403);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'Only the buyer can upload evidence');
+  // A refusal records nothing: the seller did not add anything, and an account of a
+  // case is not allowed to contain a thing that did not happen.
+  assert.equal(surface.accountLines().length, 0);
+  assert.equal(surface.attachmentWrites().length, 0);
+});
+
+// ── DELETE /return-cases/:id/evidence/:id — an attachment comes back off the record ──
+//
+// A buyer who attached the wrong photograph can now say which one they meant, and the record
+// can act on that sentence. Until 381_return_case_evidence_identity.sql a case's evidence was
+// a text[], which made the only available verb "restate the whole list minus the first address
+// match" (withoutReturnCaseEvidenceAttachment, the app's ReturnCaseActionSheet) — the
+// workaround a missing identity forces, and only half right: the same address held twice
+// describes two attachments, and a match by value removes whichever one a scan reaches first.
+// The reference never had that problem. eBay's return photo cell has an identity of its own
+// (aftersales.rtn.wiremodel.ReturnPhotoCellComponent.getUniqueId(): java.lang.String,
+// ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76) and its cell state
+// holds a removal in flight beside the action it offers
+// (aftersales.common.ui.compose.photo.PhotoCellUxState field _removeLoadingState, method
+// updateRemoveLoadingState(boolean), ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5).
+// These read the statements the route issues, because whether a change reaches the record is
+// decided there.
+
+test('an attachment comes off a case by the id the record gave it, and the account says so', async () => {
+  const surface = openReturnCaseSurface({
+    status: 'evidence_review',
+    evidence: ['https://cdn.test/first.jpg', 'https://cdn.test/wrong.jpg'],
+  });
+  // The id used here is the one the case read answered with, which is the only way it could
+  // reach a reader: the app's tile shows an attachment, and a removal is addressed to it.
+  const read = await surface.readCase();
+  const held = read.result.returnCase.evidence as { id: string; mediaUrl: string }[];
+  assert.deepEqual(held.map((item) => item.mediaUrl), [
+    'https://cdn.test/first.jpg',
+    'https://cdn.test/wrong.jpg',
+  ]);
+
+  const { result, reply } = await surface.removeEvidence(held[1].id);
+  assert.equal(reply.statusCode, 200);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.evidence.map((item: { mediaUrl: string }) => item.mediaUrl), [
+    'https://cdn.test/first.jpg',
+  ]);
+  // The attachment that stayed keeps its own identity rather than being renumbered into a new
+  // one, so a control a reader already has is still pointing at the thing it was drawn for.
+  assert.equal(result.evidence[0].id, held[0].id);
+
+  // Taking evidence back is not a step backwards on the state table. The seller has already
+  // been asked, so the case stays where it is - with less in it, which the account line and
+  // the shortfall every read carries both say.
+  assert.equal(result.status, 'evidence_review');
+  assert.equal(surface.accountLines().length, 1);
+  assert.equal(surface.outboxEvents().length, 1);
+  assert.deepEqual(surface.accountMetadata()[0], {
+    addedCount: 0,
+    removedCount: 1,
+    heldCount: 1,
+    evidenceAdded: 0,
+    evidenceRemoved: 1,
+  });
+});
+
+test('a removal does not move the case or restart the window it is held to', async () => {
+  const surface = openReturnCaseSurface({
+    status: 'evidence_review',
+    evidence: ['https://cdn.test/one.jpg', 'https://cdn.test/two.jpg'],
+  });
+  const before = await surface.readCase();
+  const { result } = await surface.removeEvidence(
+    (before.result.returnCase.evidence as { id: string }[])[0].id,
+  );
+  assert.equal(result.status, 'evidence_review');
+  // The case row is not written to at all. `updated_at` and the status both stay where they
+  // were, so a buyer cannot delay their own step-in date by taking a photograph back, and a
+  // seller gets no fresh material with which to buy time. The append route does the opposite,
+  // because new evidence is a new thing to decide on.
+  assert.deepEqual(surface.caseUpdates(), []);
+  const after = await surface.readCase();
+  assert.equal(after.result.returnCase.updatedAt, before.result.returnCase.updatedAt);
+  assert.equal(after.result.returnCase.stepInEligibleAt, before.result.returnCase.stepInEligibleAt);
+});
+
+test('the same photograph attached twice is two attachments, and the removal takes the one it was sent', async () => {
+  const surface = openReturnCaseSurface({
+    status: 'evidence_review',
+    evidence: ['https://cdn.test/same.jpg', 'https://cdn.test/same.jpg'],
+  });
+  const read = await surface.readCase();
+  const held = read.result.returnCase.evidence as { id: string; mediaUrl: string }[];
+  // Two rows, two ids, one address. This is the state the match-by-value workaround could not
+  // answer: it removed whichever copy a scan reached first, whichever one the buyer meant.
+  assert.equal(held.length, 2);
+  assert.notEqual(held[0].id, held[1].id);
+  assert.equal(held[0].mediaUrl, held[1].mediaUrl);
+
+  const { result } = await surface.removeEvidence(held[1].id);
+  // The one the reader did not point at is the one left in front of the seller.
+  assert.deepEqual(result.evidence.map((item: { id: string }) => item.id), [held[0].id]);
+  assert.deepEqual(result.evidence.map((item: { mediaUrl: string }) => item.mediaUrl), [
+    'https://cdn.test/same.jpg',
+  ]);
+  assert.equal(surface.accountMetadata()[0].heldCount, 1);
+});
+
+test('the tiles that stay stay put: a removal leaves the positions the record already held', async () => {
+  const surface = openReturnCaseSurface({
+    status: 'evidence_review',
+    evidence: [
+      'https://cdn.test/one.jpg',
+      'https://cdn.test/two.jpg',
+      'https://cdn.test/three.jpg',
+    ],
+  });
+  const read = await surface.readCase();
+  const held = read.result.returnCase.evidence as { id: string }[];
+  await surface.removeEvidence(held[1].id);
+
+  const appended = await surface.appendEvidence(['https://cdn.test/four.jpg']);
+  assert.equal(appended.reply.statusCode, 200);
+  assert.deepEqual(appended.result.evidence.map((item: { mediaUrl: string }) => item.mediaUrl), [
+    'https://cdn.test/one.jpg',
+    'https://cdn.test/three.jpg',
+    'https://cdn.test/four.jpg',
+  ]);
+  // The new attachment took the position after the highest one the case holds (3), not the one
+  // its count would suggest (2). The insert below either lands there or collides on
+  // UNIQUE (return_case_id, ordinal) and throws, which is what continuing from a count would do.
+  const insertIndex = surface.statements.findIndex((sql) => sql.startsWith('INSERT INTO return_case_evidence'));
+  assert.ok(insertIndex >= 0);
+  assert.equal(surface.paramSets[insertIndex]?.[3], 3);
+});
+
+test('a removal answers with what the case is now short of, in the state it stayed in', async () => {
+  const { result, reply, caseUpdates, accountLines } = await removeReturnEvidence(
+    'requested',
+    ['https://cdn.test/only.jpg'],
+    seededAttachmentId(0),
+    { reason: 'damaged' },
+  );
+  assert.equal(reply.statusCode, 200);
+  // A case holding nothing is a state this record has to be able to hold — it is what the
+  // shortfall line exists to describe — and the reader who just took the last attachment off is
+  // exactly the one entitled to be told what that leaves the case short of.
+  assert.deepEqual(result.evidence, []);
+  assert.deepEqual(result.evidenceExpectation, { minimumCount: 2 });
+  assert.equal(result.status, 'requested');
+  assert.deepEqual(caseUpdates, []);
+  assert.equal(accountLines.length, 1);
+});
+
+test('a removal the buyer is not the one who took is refused, and records nothing', async () => {
+  const surface = openReturnCaseSurface(
+    { status: 'evidence_review', evidence: ['https://cdn.test/buyers.jpg'] },
+    'seller_1',
+  );
+  const { result, reply } = await surface.removeEvidence(seededAttachmentId(0));
+  assert.equal(reply.statusCode, 403);
+  assert.equal(result.error, 'Only the buyer can change evidence on this case');
+  assert.equal(surface.accountLines().length, 0);
+  // A seller cannot un-attach the buyer's photographs. They can ask for more of them, which is
+  // the seller's verb on this case and is a different route (below).
+  assert.equal(surface.attachmentWrites().length, 0);
+});
+
+test('an id this case does not hold is refused, and the attachments it does hold are untouched', async () => {
+  const surface = openReturnCaseSurface({
+    status: 'evidence_review',
+    evidence: ['https://cdn.test/keep.jpg'],
+  });
+  const { result, reply } = await surface.removeEvidence('rcev_not_on_this_case');
+  assert.equal(reply.statusCode, 404);
+  assert.equal(result.error, 'No attachment with that id is on this case');
+  assert.equal(surface.accountLines().length, 0);
+  assert.equal(surface.outboxEvents().length, 0);
+  const after = await surface.readCase();
+  assert.deepEqual(after.result.returnCase.evidence.map((item: { mediaUrl: string }) => item.mediaUrl), [
+    'https://cdn.test/keep.jpg',
+  ]);
+});
+
+test("another case's attachment is not this case's to take back off", async () => {
+  const surface = openReturnCaseSurface({
+    status: 'evidence_review',
+    evidence: ['https://cdn.test/this-case.jpg'],
+    foreignEvidence: { id: 'rcev_other_case', mediaUrl: 'https://cdn.test/other-case.jpg' },
+  });
+  // The id exists. It belongs to a different case, which is the whole reason the removal is
+  // addressed by id AND case, and why the read never showed that attachment in the first place.
+  const read = await surface.readCase();
+  assert.deepEqual(
+    (read.result.returnCase.evidence as { mediaUrl: string }[]).map((item) => item.mediaUrl),
+    ['https://cdn.test/this-case.jpg'],
+  );
+
+  const { result, reply } = await surface.removeEvidence('rcev_other_case');
+  assert.equal(reply.statusCode, 404);
+  assert.equal(result.error, 'No attachment with that id is on this case');
+  assert.equal(surface.accountLines().length, 0);
 });
 
 test('a case the record will not accept an edit in refuses a removal as it refuses an addition', async () => {
-  const { result, reply, accountLines } = await changeReturnEvidence(
+  const added = await appendReturnEvidence(
     'approved',
     ['https://cdn.test/keep.jpg'],
-    [],
-    {},
-    'replace',
+    ['https://cdn.test/late.jpg'],
   );
-  assert.equal(reply.statusCode, 409);
-  assert.equal(result.ok, false);
-  assert.equal(result.error, "Cannot change evidence from status 'approved'");
-  assert.equal(accountLines.length, 0);
+  assert.equal(added.reply.statusCode, 409);
+  assert.equal(added.result.error, "Cannot change evidence from status 'approved'");
+  assert.equal(added.accountLines.length, 0);
+  assert.equal(added.attachmentWrites.length, 0);
+
+  const removed = await removeReturnEvidence(
+    'approved',
+    ['https://cdn.test/keep.jpg'],
+    seededAttachmentId(0),
+  );
+  assert.equal(removed.reply.statusCode, 409);
+  assert.equal(removed.result.error, "Cannot change evidence from status 'approved'");
+  assert.equal(removed.accountLines.length, 0);
+  assert.equal(removed.attachmentWrites.length, 0);
+  // Evidence belongs to a case whose facts are still open to change (RETURN_CASE_EVIDENCE_
+  // ACCEPTING_STATUSES), and both verbs refuse outside it with the same sentence. What a seller
+  // decided on stays what they decided on, in either direction.
 });
 
-test('the difference between two attachment lists counts a swap as a change, not as nothing', () => {
-  // Whether the seller is told anything at all is decided by these two numbers, so what they
-  // count has to be what actually happened. A buyer who swaps a photograph of the packaging for
-  // a photograph of the damage sends exactly as many attachments as they had.
-  assert.deepEqual(
-    describeEvidenceChange(
-      ['https://cdn.test/packaging.jpg'],
-      ['https://cdn.test/damage.jpg'],
-    ),
-    { added: 1, removed: 1 },
-  );
-  // The same address twice on one case is two attachments in the record, and taking one off is
-  // taking one off.
-  assert.deepEqual(
-    describeEvidenceChange(
-      ['https://cdn.test/same.jpg', 'https://cdn.test/same.jpg'],
-      ['https://cdn.test/same.jpg'],
-    ),
-    { added: 0, removed: 1 },
-  );
-  assert.deepEqual(
-    describeEvidenceChange(['https://cdn.test/a.jpg'], ['https://cdn.test/a.jpg']),
-    { added: 0, removed: 0 },
-  );
+test('a removal is told to the seller as the change it was, whichever open state it happened in', () => {
+  // The notice is resolved from the counts recordTransition wrote (the account metadata the
+  // tests above read), so this is the other half of the same pair: what the seller is told.
+  // A removal does not move the case, so the state carried by the event is whichever one the
+  // case was already in - and 'requested' is where a policy written per-state would re-announce
+  // a return the seller was told about the day it opened instead of naming the photograph that
+  // just came off it.
+  for (const status of RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES) {
+    const notice = describeReturnCaseNotice({
+      fromStatus: status,
+      toStatus: status,
+      actorRole: 'buyer',
+      evidenceChange: { added: 0, removed: 1 },
+    });
+    assert.equal(notice?.audience, 'seller', `${status}: the seller is deciding on what the record holds`);
+    assert.equal(notice?.title, 'Return evidence changed');
+    assert.match(notice!.body, /removed 1 attachment/);
+    assert.equal(notice?.requiresAction, true, `${status}: the decision still waits on them`);
+  }
+
+  // An append is still an append: there the move onto evidence_review is the news, and the
+  // copy names what arrived.
+  const added = describeReturnCaseNotice({
+    fromStatus: 'requested',
+    toStatus: 'evidence_review',
+    actorRole: 'buyer',
+    evidenceChange: { added: 2, removed: 0 },
+  });
+  assert.equal(added?.title, 'New return evidence');
+
+  // And a case newly opened is still told as one. Nothing here changed what the other
+  // branches say.
+  const opened = describeReturnCaseNotice({ fromStatus: null, toStatus: 'requested', actorRole: 'buyer' });
+  assert.equal(opened?.title, 'Return requested');
 });
 
 // ── POST /return-cases/:id/evidence-request — the other party's verb on the same state ──
@@ -2133,8 +2496,11 @@ async function askReturnCaseEvidence(
     statements: built.statements,
     accountLines: built.statements.filter((sql) => sql.startsWith('INSERT INTO return_case_events')),
     outboxEvents: built.statements.filter((sql) => sql.startsWith('INSERT INTO domain_outbox')),
+    /** Statements that would change the attachments the case holds (return_case_evidence,
+     *  migration 381). An ask asks for evidence; it does not add or remove any. */
     evidenceWrites: built.statements.filter(
-      (sql) => sql.startsWith('UPDATE return_cases') && sql.includes('evidence_media_urls'),
+      (sql) => sql.startsWith('INSERT INTO return_case_evidence')
+        || sql.startsWith('DELETE FROM return_case_evidence'),
     ),
   };
 }
@@ -2450,21 +2816,23 @@ test('a case opened short of what its reason asks for is told so by the record i
 });
 
 test('the evidence append answers with what the case still needs, not only with what it now holds', async () => {
-  const short = await changeReturnEvidence(
+  const short = await appendReturnEvidence(
     'requested',
     ['https://cdn.test/tear.jpg', 'https://cdn.test/tag.jpg'],
     ['https://cdn.test/sleeve.jpg'],
     { reason: 'wrong_item' },
   );
   assert.equal(short.reply.statusCode, 200);
-  assert.equal(short.result.evidenceMediaUrls.length, 3);
+  assert.equal(short.result.evidence.length, 3);
   // A case holding three attachments and a reason that asks for two is not short of anything,
-  // and the response says so with the same number every other read of this case carries.
+  // and the response says so with the same number every other read of this case carries. The
+  // removal route states the same number after taking one back off — see the removal tests
+  // above, where a case left short of a damaged-item requirement is told so.
   assert.deepEqual(short.result.evidenceExpectation, { minimumCount: 2 });
 
   // A dispute the buyer is entitled to open without a photograph of the item stays that way
   // after an upload: the response states no requirement it did not state before.
-  const nothingRequired = await changeReturnEvidence(
+  const nothingRequired = await appendReturnEvidence(
     'requested',
     [],
     ['https://cdn.test/size-label.jpg'],

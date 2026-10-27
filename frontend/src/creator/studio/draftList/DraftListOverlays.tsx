@@ -6,18 +6,48 @@
  */
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withSpring,
   type SharedValue } from 'react-native-reanimated';
-import { Space, Radius, Typography, IconGrammar } from '../../../theme/designTokens';
+import { Space, Radius, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
 import type { DraftMeta } from '../../core/projectStore/drafts';
+import { ActionSheet } from '../../../components/sheets/ActionSheet';
+
+export function DraftActionSheet({ draft, colors, duplicating, onDismiss, onOpen, onDuplicate, onDelete }: {
+  draft: DraftMeta | null;
+  colors: ThemeColors;
+  duplicating: boolean;
+  onDismiss: () => void;
+  onOpen: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  if (!draft) return null;
+  return (
+    <ActionSheet visible onDismiss={onDismiss}>
+      <View style={{ paddingHorizontal: Space.md }}>
+        <Text style={{ color: colors.textPrimary, fontFamily: Typography.family.semibold, fontSize: TypographyV2.itemTitle.size, marginBottom: Space.sm }} numberOfLines={2}>{draft.title}</Text>
+        {[
+          { label: 'Continue editing', onPress: onOpen, destructive: false },
+          { label: duplicating ? 'Duplicating…' : 'Duplicate', onPress: onDuplicate, destructive: false },
+          { label: 'Delete draft', onPress: onDelete, destructive: true },
+        ].map(action => (
+          <Pressable key={action.label} onPress={action.onPress} disabled={duplicating} accessibilityState={{ disabled: duplicating, busy: duplicating && action.onPress === onDuplicate }} accessibilityRole="button" accessibilityLabel={action.label}
+            style={({ pressed }) => ({ minHeight: 52, justifyContent: 'center', paddingVertical: Space.sm, marginTop: action.destructive ? Space.sm : 0, opacity: pressed || duplicating ? 0.6 : 1 })}>
+            <Text style={{ color: action.destructive ? colors.dangerText : colors.textPrimary, fontFamily: Typography.family.medium, fontSize: TypographyV2.body.size }}>{action.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </ActionSheet>
+  );
+}
 
 interface UndoToastProps {
   visible: boolean;
@@ -75,7 +105,7 @@ export function UndoToast({
             color: colors.textPrimary }}
           numberOfLines={1}
         >
-          Draft deleted
+          Draft removed
         </Text>
         <Text
           style={{
@@ -119,7 +149,7 @@ export function UndoToast({
         accessibilityRole="button"
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
-        <Ionicons name="close" size={IconGrammar.metadata} color={colors.textSecondary} />
+        <AppIcon concept="close" size="sm" color="textSecondary" decorative />
       </Pressable>
     </Reanimated.View>
   );

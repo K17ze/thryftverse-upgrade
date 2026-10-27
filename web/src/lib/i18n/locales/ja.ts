@@ -30,7 +30,8 @@ export const ja: DeepPartial<Messages> = {
       "bid": "入札",
       "sell": "出品",
       "ok": "OK",
-      "confirm": "確認"
+      "confirm": "確認",
+      "verify": "確認"
     },
     "states": {
       "loading": "読み込み中...",
@@ -72,7 +73,13 @@ export const ja: DeepPartial<Messages> = {
     },
     "on": "オン",
     "off": "オフ",
-    "none": "なし"
+    "none": "なし",
+    "accessibility": {
+      "closePicker": "ピッカーを閉じる",
+      "closePickerHint": "ピッカーシートを閉じる",
+      "goBack": "戻る",
+      "backHint": "前の画面に戻ります"
+    }
   },
   "chrome": {
     "tabs": {

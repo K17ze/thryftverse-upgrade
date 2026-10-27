@@ -1,11 +1,11 @@
 /**
  * HouseGlyphs — the nouns this product owns, drawn here instead of borrowed.
  *
- * The port of `web/src/components/ui/HouseGlyphs.tsx`. Same seven nouns, same
+ * The port of `web/src/components/ui/HouseGlyphs.tsx`. Same nouns, same
  * 24×24 grid, same path data, same stroke and caps. Two platforms drawing the
  * same object two different ways is its own kind of generic.
  *
- * Why these seven, on this side of the app. The mobile registry
+ * Why these, on this side of the app. The mobile registry
  * (`theme/iconTokens.ts`) maps these names to these borrowed glyphs:
  *
  *   box        → 'cube-outline' / 'cube'            an isometric cube: a shape, not a parcel
@@ -21,12 +21,21 @@
  * the trust marks — the places where a picture is supposed to say "this is what
  * this is about", and a borrowed picture says "this is some data".
  *
+ * Task I4 added the verbs the reference apps draw bespoke marks for
+ * (`ic_refresh_thrift`/`ic_resell_circular` on Depop; `deposit`/`withdraw`/
+ * `convert`/`sendReceive` in the Coinbase glyph fonts) where audited call
+ * sites rendered weak generics: `trade` for the co-own exchange/counter
+ * surfaces that borrowed `swap-horizontal`, and `deposit`/`withdraw` for the
+ * wallet funding row where "Add money" was a plain plus and "Withdraw" a
+ * down-arrow that reads as money coming in.
+ *
  * The universal ideas stay borrowed. `forward`, `info`, `warning`, `close`,
  * `lock`, `check` are drawn by every app in the world and drawn well by this
  * family; inventing house versions of them would make the system generic in a
  * new way. Only nouns that name something this product actually has are drawn
- * here. The census that kept the list to seven is in
- * `web/scripts/icon-surface-census.mjs`.
+ * here. The census that kept the original list to seven is in
+ * `web/scripts/icon-surface-census.mjs`; the audit that added the three
+ * verbs is `.flagship/icon-milestone/task-I4-report.md`.
  *
  * On stroke. This layer uses 1.6 on the 24 grid, matching the web house layer
  * and NOT `IconStroke.standard` (1.75). That is deliberate: the point of a house
@@ -67,6 +76,20 @@ export interface HouseGlyphProps {
    *  mark. */
   knockout?: string;
   style?: StyleProp<ViewStyle>;
+  /**
+   * The glyph carries no meaning of its own — the control it sits inside owns
+   * the label. Mirrors `AppIcon.decorative`: hides the drawing from
+   * accessibility services unless it also carries a label (an explicit label
+   * always wins). Before this prop existed, `decorative` passed to `AppIcon`
+   * was silently dropped on the house path — a gap in the
+   * importantForAccessibility parity this layer is meant to honour.
+   */
+  decorative?: boolean;
+  /**
+   * Standalone-accessible override. Mirrors `AppIcon.accessible`: defaults to
+   * true when `accessibilityLabel` is set.
+   */
+  accessible?: boolean;
   accessibilityLabel?: string;
   testID?: string;
 }
@@ -103,7 +126,7 @@ const auction: Drawn = {
   ],
   filled: [
     <Rect key="head" x={5.5} y={3.5} width={9.5} height={4.5} rx={1} />,
-    <Path key="stem" d="M10.5 8v5.5" />,
+    <Path key="stem" d="M10.5 8v5.5" fill="none" />,
     <Rect key="block" x={3} y={13.5} width={14} height={3.5} rx={1} />,
   ],
 };
@@ -157,7 +180,7 @@ const trending: Drawn = {
     <Circle key="marker" cx={19.6} cy={11.5} r={1.9} fill={MARKER} stroke="none" />,
   ],
   filled: [
-    <Path key="line" d="M2.8 15.4 7.4 10.2 11.2 13.1 15.8 7.4 18.6 10.4" strokeWidth={DETAIL_STROKE} />,
+    <Path key="line" d="M2.8 15.4 7.4 10.2 11.2 13.1 15.8 7.4 18.6 10.4" fill="none" strokeWidth={DETAIL_STROKE} />,
     <Circle key="marker" cx={19.6} cy={11.5} r={2.1} fill={MARKER} stroke="none" />,
   ],
 };
@@ -213,7 +236,83 @@ const verified: Drawn = {
   ],
   filled: [
     <Path key="seal" d="M12 2.6 19.4 6.9v9.4L12 20.6l-7.4-4.3V6.9z" />,
-    <Path key="mark" d="m8.4 11.3 2.7 2.8 4.5-5.5" fill="none" stroke={KNOCKOUT} />,
+    <Path key="mark" d="m8.4 11.3 2.7 2.8 4.5-5.5" fill="none" strokeWidth={DETAIL_STROKE} stroke={KNOCKOUT} />,
+  ],
+};
+
+/* ------------------------------------------------------------------ trade */
+/* Two arrows chasing each other around an implied circle — the exchange the
+ * co-own market runs on: units out, 1ZE in.
+ *
+ * Depop owns this metaphor with the circular-arrow family
+ * (`ic_refresh_thrift`, `ic_resell_circular`) rather than a crossed pair of
+ * straight arrows; Coinbase's `convert`/`crossTrade` cover the same ground
+ * for currency. The Ionicons `swap-horizontal` the trade surfaces borrowed
+ * is the platform's "switch two things" glyph — it also serves sort menus
+ * and flip controls elsewhere in this app, so on a trade row it read as a
+ * setting, not a market. The arcs are drawn clockwise, each head landing in
+ * the gap the other arc leaves, so the pair reads as one motion rather than
+ * two arrows pointing past each other. */
+const trade: Drawn = {
+  outline: [
+    /* The arcs are cubics, not `a` arcs: the charter's conservative arc
+     * bound (endpoint box + 2×radius must stay on-grid) forbids an arc of
+     * this radius anywhere near the edge, and the cubic control points
+     * carry the same circle inside the frame. */
+    <Path key="chase-high" d="M5.7 9C6.8 6.6 9.3 5 12 5C14.7 5 17.2 6.6 18.3 9" />,
+    <Path key="head-high" d="M18.3 6.4 18.3 9l-2-1.6" fill="none" />,
+    <Path key="chase-low" d="M18.3 15C17.2 17.4 14.7 19 12 19C9.3 19 6.8 17.4 5.7 15" />,
+    <Path key="head-low" d="M5.7 17.6 5.7 15l2-1.6" fill="none" />,
+  ],
+  filled: [
+    /* A line-figure noun (the trending grammar): the same four strokes at
+     * detail weight — an open path must never rely on the implicit-close
+     * fill, so nothing here inks. */
+    <Path key="chase-high" d="M5.7 9C6.8 6.6 9.3 5 12 5C14.7 5 17.2 6.6 18.3 9" fill="none" strokeWidth={DETAIL_STROKE} />,
+    <Path key="head-high" d="M18.3 6.4 18.3 9l-2-1.6" fill="none" strokeWidth={DETAIL_STROKE} />,
+    <Path key="chase-low" d="M18.3 15C17.2 17.4 14.7 19 12 19C9.3 19 6.8 17.4 5.7 15" fill="none" strokeWidth={DETAIL_STROKE} />,
+    <Path key="head-low" d="M5.7 17.6 5.7 15l2-1.6" fill="none" strokeWidth={DETAIL_STROKE} />,
+  ],
+};
+
+/* ------------------------------------------- deposit & withdraw geometry */
+/* The funding pair shares one tray: the wallet is the same object whether
+ * money is going in or out, so the container path lives in one const rather
+ * than being pasted into two glyphs — one literal, one owner, which is also
+ * how the geometry contract sees it. The verbs differ only in the arrow's
+ * direction and reach. */
+const FUNDS_TRAY =
+  'M4.5 15.5v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3.5';
+
+/* ---------------------------------------------------------------- deposit */
+/* Money into the wallet: an open tray with the arrow landing inside its
+ * mouth. The generic `add-circle` it replaces said "add a thing"; the
+ * tray says the thing arrives somewhere — which is the distinction a
+ * funding button exists to make. */
+const deposit: Drawn = {
+  outline: [
+    <Path key="tray" d={FUNDS_TRAY} />,
+    <Path key="arrow" d="M12 3.5V16.2M9.2 13.4l2.8 2.8 2.8-2.8" />,
+  ],
+  filled: [
+    <Path key="tray" d={FUNDS_TRAY} fill="none" strokeWidth={DETAIL_STROKE} />,
+    <Path key="arrow" d="M12 3.5V16.2M9.2 13.4l2.8 2.8 2.8-2.8" fill="none" strokeWidth={DETAIL_STROKE} />,
+  ],
+};
+
+/* --------------------------------------------------------------- withdraw */
+/* Money out of the same wallet: the arrow rises out of the tray and clears
+ * it. The `arrow-down-circle` it replaces pointed at the wallet, which is
+ * the direction money travels when it *arrives* — an outflow drawn as an
+ * inflow. */
+const withdraw: Drawn = {
+  outline: [
+    <Path key="tray" d={FUNDS_TRAY} />,
+    <Path key="arrow" d="M12 19V5.5M9.2 8.3l2.8-2.8 2.8 2.8" />,
+  ],
+  filled: [
+    <Path key="tray" d={FUNDS_TRAY} fill="none" strokeWidth={DETAIL_STROKE} />,
+    <Path key="arrow" d="M12 19V5.5M9.2 8.3l2.8-2.8 2.8 2.8" fill="none" strokeWidth={DETAIL_STROKE} />,
   ],
 };
 
@@ -271,6 +370,12 @@ function frame(
   props: HouseGlyphProps,
 ) {
   const size = props.size ?? 24;
+  // The same accessibility contract `AppIcon` applies to the borrowed family:
+  // a label or an explicit `accessible` makes the drawing an image; an
+  // explicit `decorative` without a label hides it outright; anything else is
+  // left to the platform's default (AUTO, per the Gestalt state record).
+  const isAccessible = props.accessible ?? Boolean(props.accessibilityLabel);
+  const hidden = Boolean(props.decorative) && !isAccessible;
   return (
     <Svg
       width={size}
@@ -282,9 +387,11 @@ function frame(
       strokeLinecap="butt"
       strokeLinejoin="miter"
       style={props.style}
-      accessible={Boolean(props.accessibilityLabel)}
+      accessible={isAccessible}
       accessibilityLabel={props.accessibilityLabel}
-      accessibilityRole={props.accessibilityLabel ? 'image' : undefined}
+      accessibilityRole={isAccessible ? 'image' : undefined}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       testID={props.testID ?? `house-glyph-${name}`}
     >
       <G>
@@ -321,6 +428,9 @@ export const HOUSE_GLYPHS = {
   analytics: pair('analytics', analytics),
   verified: pair('verified', verified),
   inventory: pair('inventory', inventory),
+  trade: pair('trade', trade),
+  deposit: pair('deposit', deposit),
+  withdraw: pair('withdraw', withdraw),
 } satisfies Record<HouseGlyphName, HouseGlyphPair>;
 
 const DRAWN_NAMES = new Set<string>(Object.keys(HOUSE_GLYPHS));
@@ -332,7 +442,10 @@ export type HouseGlyphName =
   | 'trending'
   | 'analytics'
   | 'verified'
-  | 'inventory';
+  | 'inventory'
+  | 'trade'
+  | 'deposit'
+  | 'withdraw';
 
 /** The question `AppIcon` asks: is this noun one this product drew? */
 export function isHouseGlyphName(value: unknown): value is HouseGlyphName {

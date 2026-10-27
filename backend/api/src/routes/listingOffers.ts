@@ -131,9 +131,74 @@ export type ListingOfferRow = {
   order_id?: string | null;
   created_at: string;
   updated_at: string;
+  /**
+   * Postgres's own answer about this row's liveness, projected by every read
+   * that maps a listing offer:
+   * `((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now`.
+   * `expires_at` is compared by Postgres everywhere - the inline expiry sweep
+   * (`WHERE status = 'pending' AND expires_at <= NOW()`), the list filters
+   * (`offerStatusFilterClause`), the checkout-reservation sweep - and inside a
+   * transaction `NOW()` is that transaction's single instant. This column is
+   * how a read path gets the same answer the sweep and the filters acted on,
+   * instead of re-deriving it against the Node process clock.
+   */
+  expired_now: boolean;
 };
 
-export function mapRow(row: ListingOfferRow) {
+/**
+ * The checkout hold an accepted offer created, projected by the offers list
+ * reads in the same statement as the offer itself:
+ *
+ * ```
+ * LEFT JOIN LATERAL (
+ *   SELECT r.status AS reservation_status,
+ *          r.expires_at AS reservation_expires_at,
+ *          (r.status = 'active' AND r.expires_at <= NOW()) AS reservation_expired
+ *   FROM listing_checkout_reservations r
+ *   WHERE r.offer_id = listing_offers.id
+ * ) checkout_hold ON TRUE
+ * ```
+ *
+ * `listing_checkout_reservations.offer_id` is `NOT NULL UNIQUE`
+ * (db/migrations/067_backend_workflow_closure.sql:6), so one offer owns at most
+ * one hold and the join cannot duplicate a listing-offer row. All three are
+ * null when the offer never placed an order: a pending offer has no hold, and
+ * "no hold" is a different fact from "the hold is live", which is why
+ * `reservation_expired` is deliberately three-valued instead of a comfortable
+ * false. Liveness is judged by Postgres against the same `NOW()` that produced
+ * `expired_now`, never by a second clock.
+ */
+type ListingReservationFacts = {
+  reservation_status: string | null;
+  reservation_expires_at: string | null;
+  reservation_expired: boolean | null;
+};
+
+/** An offers-list row: the offer, Postgres's answer about its liveness, the
+ *  instant that answer was computed at, and the checkout hold it owns. */
+type ListedOfferRow = ListingOfferRow &
+  { server_now: string } &
+  Partial<ListingReservationFacts>;
+
+/**
+ * Timestamps leave this file as ISO-8601. Postgres `::text` renders
+ * '2026-07-28 12:34:56.789+00', which is not an ISO-8601 string and hands any
+ * client that passes it to `Date.parse` a NaN — the chat-card path already
+ * formats it as `TO_CHAR(o.expires_at AT TIME ZONE 'UTC', ...)` and the order
+ * read path converts `checkout_expires_at` to ISO before responding, both
+ * because of that. Every offer response is built by `mapRow`, so the
+ * conversion belongs here. A value this server cannot parse is passed through
+ * unchanged rather than invented.
+ */
+function toIsoUtc(value: string): string;
+function toIsoUtc(value: string | null): string | null;
+function toIsoUtc(value: string | null): string | null {
+  if (value === null) return null;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? value : new Date(parsed).toISOString();
+}
+
+export function mapRow(row: ListingOfferRow & Partial<ListingReservationFacts>) {
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -142,19 +207,20 @@ export function mapRow(row: ListingOfferRow) {
     offerPriceGbp: Number(row.offer_price_gbp),
     originalPriceGbp: Number(row.original_price_gbp),
     counterRound: row.counter_round,
-    // Read-path lazy expiry: a `pending` row past expires_at reports
-    // 'expired' even before a mutation sweeps it — the API must not claim
-    // an expired offer is still actionable. The durable flip stays owned by
+    // Read-path lazy expiry: a `pending` row past its deadline reports
+    // 'expired' even before a mutation sweeps it — the API must not claim an
+    // expired offer is actionable. The durable flip stays owned by
     // expireOverdueOffers (which emits the domain event); this is computed
-    // status only.
-    status: row.status === 'pending' && Date.parse(row.expires_at) <= Date.now()
-      ? 'expired'
-      : row.status,
-    expiresAt: row.expires_at,
-    acceptedAt: row.accepted_at,
-    declinedAt: row.declined_at,
-    expiredAt: row.expired_at,
-    cancelledAt: row.cancelled_at,
+    // status only, and it is the database's computation: `expired_now` is
+    // projected by the same statement that read the row, so the status a
+    // client sees and the rows a `status=pending` filter returns are decided
+    // by one clock.
+    status: row.expired_now ? 'expired' : row.status,
+    expiresAt: toIsoUtc(row.expires_at),
+    acceptedAt: toIsoUtc(row.accepted_at),
+    declinedAt: toIsoUtc(row.declined_at),
+    expiredAt: toIsoUtc(row.expired_at),
+    cancelledAt: toIsoUtc(row.cancelled_at),
     conversationId: row.conversation_id,
     parentOfferId: row.parent_offer_id,
     metadata: row.metadata,
@@ -162,8 +228,16 @@ export function mapRow(row: ListingOfferRow) {
     // The order an accepted offer is bound to — lets the Offers surface
     // deep-link straight to OrderDetail instead of the negotiation thread.
     orderId: row.order_id ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    // The checkout hold this accepted offer owns, stated by the database in the
+    // same statement that read the offer. Null on every offer that never placed
+    // an order, which is what a pending or declined offer is. `status:
+    // 'accepted'` on a row whose hold has lapsed is not a deal any more, and a
+    // client cannot see that from the offer's own fields.
+    reservationStatus: row.reservation_status ?? null,
+    reservationExpiresAt: toIsoUtc(row.reservation_expires_at ?? null),
+    reservationExpired: row.reservation_expired ?? null,
+    createdAt: toIsoUtc(row.created_at),
+    updatedAt: toIsoUtc(row.updated_at),
   };
 }
 
@@ -222,10 +296,14 @@ export function offerStatusFilterClause(
 /**
  * Sub-millisecond-race fallback for the mutation routes: expireOverdueOffers
  * sweeps in bulk at transaction start, but an offer can cross expires_at
- * between that sweep and its row read. Flips this row + appends the durable
- * event (deduped by `offer.expired:{id}`); the caller then answers 410.
+ * between that sweep and its row read. Whether it did is answered by Postgres -
+ * `expired_now` is projected by the same SELECT that read the row under
+ * FOR UPDATE, so the guard, the sweep and the list filters all act on one
+ * `NOW()` instead of the guard re-deriving the answer from the Node process
+ * clock. This performs the durable flip and appends the event (deduped by
+ * `offer.expired:{id}`) for the row the database has just released.
  */
-async function expireOfferInTransaction(
+async function expireOfferNowInTransaction(
   client: { query: Pool['query'] },
   offer: {
     listing_id: string;
@@ -305,6 +383,7 @@ type OfferReplayRow = ListingOfferRow & { request_hash: string | null };
 const OFFER_REPLAY_SELECT = `SELECT id, listing_id, buyer_id, seller_id,
        offer_price_gbp::text, original_price_gbp::text,
        counter_round, status, expires_at::text,
+       ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
        accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
        conversation_id, parent_offer_id, metadata, offered_by_user_id,
        request_hash, created_at::text, updated_at::text
@@ -575,8 +654,14 @@ export const registerListingOfferRoutes = ({
       }
 
       const offerId = `offer_${crypto.randomUUID()}`;
-      const expiresAt = new Date(Date.now() + payload.expiryHours * 3600_000).toISOString();
 
+      // The deadline is computed by Postgres, from the same instant the row is
+      // written and the same clock every reader compares it against
+      // (expireOverdueOffers, offerStatusFilterClause, the accept guards).
+      // `payload.expiryHours` is already schema-bounded (MIN_OFFER_HOURS..
+      // MAX_OFFER_HOURS), so the client chooses a duration and the database
+      // anchors it - previously the anchor was this process's clock, which let
+      // a host ahead of the database create an offer that was born expired.
       const result = await client.query<ListingOfferRow>(
         `INSERT INTO listing_offers (
            id, listing_id, buyer_id, seller_id,
@@ -585,10 +670,11 @@ export const registerListingOfferRoutes = ({
            conversation_id, parent_offer_id, metadata,
            offered_by_user_id, idempotency_key, request_hash
          )
-         VALUES ($1, $2, $3, $4, $5, $6, 0, 'pending', $7, $8, NULL, $9::jsonb, $3, $10, $11)
+         VALUES ($1, $2, $3, $4, $5, $6, 0, 'pending', NOW() + (CAST($7 AS integer) * INTERVAL '1 hour'), $8, NULL, $9::jsonb, $3, $10, $11)
          RETURNING id, listing_id, buyer_id, seller_id,
                    offer_price_gbp::text, original_price_gbp::text,
                    counter_round, status, expires_at::text,
+                   ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
                    accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
                    conversation_id, parent_offer_id, metadata, offered_by_user_id,
                    created_at::text, updated_at::text`,
@@ -599,7 +685,7 @@ export const registerListingOfferRoutes = ({
           listing.seller_id,
           payload.offerPriceGbp,
           originalPriceGbp,
-          expiresAt,
+          payload.expiryHours,
           payload.conversationId ?? null,
           JSON.stringify({
             ...(payload.metadata ?? {}),
@@ -624,7 +710,10 @@ export const registerListingOfferRoutes = ({
           buyerId: actorUserId,
           sellerId: listing.seller_id,
           amountGbp: payload.offerPriceGbp,
-          expiresAt,
+          // The deadline as the database wrote it (expires_at::text renders
+          // Postgres format — normalise to ISO-8601 so the event does not
+          // dead-letter).
+          expiresAt: new Date(result.rows[0].expires_at).toISOString(),
           counterRound: 0,
           conversationId: payload.conversationId ?? null,
           // Extra keys are stripped by the drain's non-strict payload
@@ -727,6 +816,7 @@ export const registerListingOfferRoutes = ({
         `SELECT id, listing_id, buyer_id, seller_id,
                 offer_price_gbp::text, original_price_gbp::text,
                 counter_round, status, expires_at::text,
+                ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
                 accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
                 conversation_id, parent_offer_id, metadata, offered_by_user_id,
                 created_at::text, updated_at::text
@@ -762,8 +852,12 @@ export const registerListingOfferRoutes = ({
         reply.code(409);
         return { ok: false, error: `A ${parent.status} offer cannot be countered` };
       }
-      if (Date.parse(parent.expires_at) <= Date.now()) {
-        await expireOfferInTransaction(client, parent, offerId, request.id);
+      // Postgres answers whether the offer being countered is past its deadline
+      // — `expired_now` is projected by the locked SELECT that read this row, so
+      // the guard and the inline sweep act on one `NOW()` instead of the guard
+      // re-deriving the answer from the host clock.
+      if (parent.expired_now) {
+        await expireOfferNowInTransaction(client, parent, offerId, request.id);
         await client.query('COMMIT');
         reply.code(410);
         return { ok: false, error: 'Offer has expired' };
@@ -887,13 +981,14 @@ export const registerListingOfferRoutes = ({
 
       const nextOfferId = `offer_${crypto.randomUUID()}`;
       const nextRound = parent.counter_round + 1;
-      const expiresAt = new Date(Date.now() + payload.expiryHours * 3600_000).toISOString();
       await client.query(
         `UPDATE listing_offers
          SET status = 'countered', updated_at = NOW()
          WHERE id = $1 AND status = 'pending'`,
         [offerId],
       );
+      // The countered offer's deadline is anchored by Postgres, not by this
+      // process — see the offer-creation route.
       const inserted = await client.query<ListingOfferRow>(
         `INSERT INTO listing_offers (
            id, listing_id, buyer_id, seller_id,
@@ -902,10 +997,11 @@ export const registerListingOfferRoutes = ({
            conversation_id, parent_offer_id, metadata,
            offered_by_user_id, idempotency_key, request_hash
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $14::jsonb, $11, $12, $13)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', NOW() + (CAST($8 AS integer) * INTERVAL '1 hour'), $9, $10, $14::jsonb, $11, $12, $13)
          RETURNING id, listing_id, buyer_id, seller_id,
                    offer_price_gbp::text, original_price_gbp::text,
                    counter_round, status, expires_at::text,
+                   ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
                    accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
                    conversation_id, parent_offer_id, metadata, offered_by_user_id,
                    created_at::text, updated_at::text`,
@@ -917,7 +1013,7 @@ export const registerListingOfferRoutes = ({
           payload.offerPriceGbp,
           parent.original_price_gbp,
           nextRound,
-          expiresAt,
+          payload.expiryHours,
           payload.conversationId ?? parent.conversation_id,
           offerId,
           actorUserId,
@@ -943,7 +1039,8 @@ export const registerListingOfferRoutes = ({
           offeredByUserId: actorUserId,
           counterRound: nextRound,
           offerPriceGbp: payload.offerPriceGbp,
-          expiresAt,
+          // The deadline as the database wrote it (normalised to ISO-8601).
+          expiresAt: new Date(inserted.rows[0].expires_at).toISOString(),
           conversationId: inserted.rows[0].conversation_id,
           message: payload.message ?? null,
         },
@@ -1082,14 +1179,27 @@ export const registerListingOfferRoutes = ({
     params.push(limit);
     const limitClause = `LIMIT $${params.length}`;
 
-    const result = await db.query<ListingOfferRow>(
+    const result = await db.query<ListedOfferRow>(
       `SELECT id, listing_id, buyer_id, seller_id,
               offer_price_gbp::text, original_price_gbp::text,
               counter_round, status, expires_at::text,
+              ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
+              NOW()::text AS server_now,
+              checkout_hold.reservation_status,
+              TO_CHAR(checkout_hold.reservation_expires_at AT TIME ZONE 'UTC',
+                      'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS reservation_expires_at,
+              checkout_hold.reservation_expired::boolean AS reservation_expired,
               accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
               conversation_id, parent_offer_id, metadata, offered_by_user_id,
               created_at::text, updated_at::text
        FROM listing_offers
+       LEFT JOIN LATERAL (
+         SELECT r.status AS reservation_status,
+                r.expires_at AS reservation_expires_at,
+                (r.status = 'active' AND r.expires_at <= NOW()) AS reservation_expired
+         FROM listing_checkout_reservations r
+         WHERE r.offer_id = listing_offers.id
+       ) checkout_hold ON TRUE
        WHERE listing_id = $1
          ${buyerClause}
          ${statusClause}
@@ -1098,7 +1208,17 @@ export const registerListingOfferRoutes = ({
       params,
     );
 
-    return { ok: true, offers: result.rows.map(mapRow) };
+    // One statement, one instant: `expired_now`, `reservation_expired` and
+    // `server_now` are all Postgres's own answers computed at the same
+    // `NOW()`, which is what makes them safe to render next to each other and
+    // safe for the app to count down against. An empty list has nothing to
+    // time, so it carries no stamp.
+    const [firstRow] = result.rows;
+    return {
+      ok: true,
+      offers: result.rows.map(mapRow),
+      serverNow: firstRow ? toIsoUtc(firstRow.server_now) : null,
+    };
   });
 
   app.get('/users/me/offers', async (request) => {
@@ -1110,14 +1230,27 @@ export const registerListingOfferRoutes = ({
     params.push(limit);
     const limitClause = `LIMIT $${params.length}`;
 
-    const result = await db.query<ListingOfferRow>(
+    const result = await db.query<ListedOfferRow>(
       `SELECT id, listing_id, buyer_id, seller_id,
               offer_price_gbp::text, original_price_gbp::text,
               counter_round, status, expires_at::text,
+              ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
+              NOW()::text AS server_now,
+              checkout_hold.reservation_status,
+              TO_CHAR(checkout_hold.reservation_expires_at AT TIME ZONE 'UTC',
+                      'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS reservation_expires_at,
+              checkout_hold.reservation_expired::boolean AS reservation_expired,
               accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
               conversation_id, parent_offer_id, metadata, offered_by_user_id,
               created_at::text, updated_at::text
        FROM listing_offers
+       LEFT JOIN LATERAL (
+         SELECT r.status AS reservation_status,
+                r.expires_at AS reservation_expires_at,
+                (r.status = 'active' AND r.expires_at <= NOW()) AS reservation_expired
+         FROM listing_checkout_reservations r
+         WHERE r.offer_id = listing_offers.id
+       ) checkout_hold ON TRUE
        WHERE (buyer_id = $1 OR seller_id = $1)
          ${statusClause}
        ORDER BY updated_at DESC
@@ -1125,7 +1258,14 @@ export const registerListingOfferRoutes = ({
       params,
     );
 
-    return { ok: true, offers: result.rows.map(mapRow) };
+    // See the note on the per-listing read: this is the instant every
+    // `expired_now` and `reservation_expired` in this response was computed at.
+    const [firstRow] = result.rows;
+    return {
+      ok: true,
+      offers: result.rows.map(mapRow),
+      serverNow: firstRow ? toIsoUtc(firstRow.server_now) : null,
+    };
   });
 
   // ── Unknown-outcome reconciliation ────────────────────────────────
@@ -1148,6 +1288,7 @@ export const registerListingOfferRoutes = ({
       `SELECT id, listing_id, buyer_id, seller_id,
               offer_price_gbp::text, original_price_gbp::text,
               counter_round, status, expires_at::text,
+              ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
               accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
               conversation_id, parent_offer_id, metadata, offered_by_user_id,
               created_at::text, updated_at::text
@@ -1182,6 +1323,9 @@ export const registerListingOfferRoutes = ({
         offer_price_gbp: string;
         status: string;
         expires_at: string;
+        /** Projected by this same locked SELECT — the guard reads the
+         *  database's answer, not a second reading of the deadline. */
+        expired_now: boolean;
         order_id: string | null;
         reservation_id: string | null;
         conversation_id: string | null;
@@ -1189,6 +1333,7 @@ export const registerListingOfferRoutes = ({
       }>(
         `SELECT seller_id, buyer_id, listing_id, offer_price_gbp::text,
                 status, expires_at::text, order_id, reservation_id, conversation_id,
+                ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
                 offered_by_user_id
          FROM listing_offers WHERE id = $1 FOR UPDATE`,
         [offerId],
@@ -1209,7 +1354,14 @@ export const registerListingOfferRoutes = ({
           status: string;
           expires_at: string;
         }>(
-          `SELECT status, expires_at::text
+          // The same ISO guarantee every offer timestamp carries. `::text`
+          // renders '2026-07-28 12:34:56.789+00', and this field is handed
+          // straight to the app as `checkout.expiresAt` — a replayed accept
+          // would otherwise deliver a different format from a fresh one for the
+          // same field, and a client parsing it would get NaN.
+          `SELECT status,
+                  TO_CHAR(expires_at AT TIME ZONE 'UTC',
+                          'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS expires_at
            FROM listing_checkout_reservations
            WHERE id = $1
            LIMIT 1`,
@@ -1309,8 +1461,13 @@ export const registerListingOfferRoutes = ({
         reply.code(409);
         return { ok: false, error: `A ${offer.status} offer cannot be accepted` };
       }
-      if (Date.parse(offer.expires_at) <= Date.now()) {
-        await expireOfferInTransaction(client, offer, offerId, request.id);
+      // Postgres answers whether this offer is past its deadline: `expired_now`
+      // comes from the same locked SELECT that read the row, so this guard, the
+      // inline sweep and the list filters all act on one `NOW()`. A host clock
+      // ahead of the database could otherwise flip an offer that this same
+      // request's own `status=pending` filter still returned.
+      if (offer.expired_now) {
+        await expireOfferNowInTransaction(client, offer, offerId, request.id);
         await client.query('COMMIT');
         reply.code(410);
         return { ok: false, error: 'Offer has expired' };
@@ -1457,10 +1614,14 @@ export const registerListingOfferRoutes = ({
         conversation_id: string | null;
         status: string;
         expires_at: string;
+        /** Projected by this same locked SELECT — the guard reads the
+         *  database's answer, not a second reading of the deadline. */
+        expired_now: boolean;
         offered_by_user_id: string | null;
       }>(
         `SELECT seller_id, buyer_id, listing_id, offer_price_gbp::text,
-                conversation_id, status, expires_at::text, offered_by_user_id
+                conversation_id, status, expires_at::text, offered_by_user_id,
+                ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now
          FROM listing_offers WHERE id = $1 FOR UPDATE`,
         [offerId],
       );
@@ -1486,8 +1647,13 @@ export const registerListingOfferRoutes = ({
         reply.code(409);
         return { ok: false, error: `A ${offer.status} offer cannot be declined` };
       }
-      if (Date.parse(offer.expires_at) <= Date.now()) {
-        await expireOfferInTransaction(client, offer, offerId, request.id);
+      // Postgres answers whether this offer is past its deadline: `expired_now`
+      // comes from the same locked SELECT that read the row, so this guard, the
+      // inline sweep and the list filters all act on one `NOW()`. A host clock
+      // ahead of the database could otherwise flip an offer that this same
+      // request's own `status=pending` filter still returned.
+      if (offer.expired_now) {
+        await expireOfferNowInTransaction(client, offer, offerId, request.id);
         await client.query('COMMIT');
         reply.code(410);
         return { ok: false, error: 'Offer has expired' };
@@ -1556,10 +1722,14 @@ export const registerListingOfferRoutes = ({
         conversation_id: string | null;
         status: string;
         expires_at: string;
+        /** Projected by this same locked SELECT — the guard reads the
+         *  database's answer, not a second reading of the deadline. */
+        expired_now: boolean;
         offered_by_user_id: string | null;
       }>(
         `SELECT buyer_id, seller_id, listing_id, offer_price_gbp::text,
-                conversation_id, status, expires_at::text, offered_by_user_id
+                conversation_id, status, expires_at::text, offered_by_user_id,
+                ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now
          FROM listing_offers WHERE id = $1 FOR UPDATE`,
         [offerId],
       );
@@ -1585,8 +1755,13 @@ export const registerListingOfferRoutes = ({
         reply.code(409);
         return { ok: false, error: `A ${offer.status} offer cannot be cancelled` };
       }
-      if (Date.parse(offer.expires_at) <= Date.now()) {
-        await expireOfferInTransaction(client, offer, offerId, request.id);
+      // Postgres answers whether this offer is past its deadline: `expired_now`
+      // comes from the same locked SELECT that read the row, so this guard, the
+      // inline sweep and the list filters all act on one `NOW()`. A host clock
+      // ahead of the database could otherwise flip an offer that this same
+      // request's own `status=pending` filter still returned.
+      if (offer.expired_now) {
+        await expireOfferNowInTransaction(client, offer, offerId, request.id);
         await client.query('COMMIT');
         reply.code(410);
         return { ok: false, error: 'Offer has expired' };
@@ -1822,7 +1997,10 @@ export const registerListingOfferRoutes = ({
         };
       }
 
-      const expiresAt = new Date(Date.now() + payload.expiryHours * 3600_000).toISOString();
+      // Every offer in this batch is anchored by Postgres: inside this
+      // transaction NOW() is one instant, so all likers in one fan-out get the
+      // identical deadline instead of one that drifts by a few milliseconds per
+      // iteration of the host clock.
       const offerMetadata = {
         source: 'offer_to_likers',
         offerBatchKey: batchKey,
@@ -1844,11 +2022,12 @@ export const registerListingOfferRoutes = ({
              conversation_id, parent_offer_id, metadata,
              offered_by_user_id, idempotency_key, request_hash
            )
-           VALUES ($1, $2, $3, $4, $5, $6, 0, 'pending', $7, NULL, NULL, $8::jsonb, $4, $9, $10)
+           VALUES ($1, $2, $3, $4, $5, $6, 0, 'pending', NOW() + (CAST($7 AS integer) * INTERVAL '1 hour'), NULL, NULL, $8::jsonb, $4, $9, $10)
            ON CONFLICT DO NOTHING
            RETURNING id, listing_id, buyer_id, seller_id,
                      offer_price_gbp::text, original_price_gbp::text,
                      counter_round, status, expires_at::text,
+                     ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
                      accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
                      conversation_id, parent_offer_id, metadata, offered_by_user_id,
                      created_at::text, updated_at::text`,
@@ -1859,7 +2038,7 @@ export const registerListingOfferRoutes = ({
             actorUserId,
             offerPriceGbp,
             originalPriceGbp,
-            expiresAt,
+            payload.expiryHours,
             JSON.stringify(offerMetadata),
             `${batchKey}:${liker.user_id}`,
             requestHash,
@@ -1889,7 +2068,8 @@ export const registerListingOfferRoutes = ({
             sellerId: actorUserId,
             offeredByUserId: actorUserId,
             amountGbp: offerPriceGbp,
-            expiresAt,
+            // The deadline as the database wrote it (normalised to ISO-8601).
+            expiresAt: new Date(inserted.rows[0].expires_at).toISOString(),
             counterRound: 0,
             conversationId: null,
             source: 'offer_to_likers',

@@ -17,8 +17,8 @@ import {
   Text,
   Pressable,
   ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Control, IconGrammar, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { AppIcon } from '../../components/common/AppIcon';
+import { Control, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import {
@@ -264,10 +264,11 @@ export function NumericColorFields({
         accessibilityState={{ expanded: showAdvanced }}
         hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
       >
-        <Ionicons
+        <AppIcon
           name={showAdvanced ? 'chevron-up-outline' : 'chevron-down-outline'}
-          size={IconGrammar.metadata}
-          color={colors.textSecondary}
+          size="sm"
+          color="textSecondary"
+          decorative
         />
         <Text style={styles.advancedLabel}>Advanced</Text>
       </Pressable>
@@ -329,7 +330,7 @@ function useNumericStyles(colors: ThemeColors) {
           alignItems: 'center',
           gap: Space.xs,
           paddingVertical: Space.xs,
-          minHeight: 36 },
+          minHeight: Control.hit },
         advancedLabel: {
           fontFamily: Typography.family.medium,
           fontSize: TypographyV2.meta.size,

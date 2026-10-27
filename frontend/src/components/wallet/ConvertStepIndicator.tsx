@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Typography } from '../../theme/designTokens';
@@ -40,7 +40,7 @@ export function ConvertStepIndicator({ step }: Props) {
                 ]}
               >
                 {isComplete ? (
-                  <Ionicons name="checkmark" size={14} color={colors.textInverse} />
+                  <AppIcon concept="check" size="xs" color="textInverse" decorative />
                 ) : (
                   <Text
                     style={[

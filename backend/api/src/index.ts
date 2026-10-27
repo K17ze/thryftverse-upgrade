@@ -119,6 +119,7 @@ import {
   claimWalletIdempotencyKey,
   completeWalletIdempotencyClaim,
   computeOnezeToFiatConversionQuote,
+  computeSpendableFiatMinor,
   computeSpendableOnezeUnits,
   findWalletIzeOperationByPaymentIntentId,
   hashWalletIdempotencyPayload,
@@ -357,6 +358,12 @@ import {
   foldDueAuctionPreBids,
 } from './lib/auctionPreBids.js';
 import {
+  readDatabaseNow,
+  resolveCanonicalLifecycle,
+  resolveAntiSnipeExtension,
+} from './lib/auctionClock.js';
+import { escrowReleaseStateSql, escrowReleaseWindowClosedSql } from './lib/escrowRelease.js';
+import {
   processCatalogImportDiscovery,
   processCatalogImportHydration,
   processCatalogImportMedia,
@@ -430,6 +437,7 @@ import { registerBotsRoutes } from './routes/bots.js';
 import { registerChatRoutes } from './routes/chat.js';
 import { registerCoOwnRoutes } from './routes/coOwn.js';
 import coOwnDepthRoutes from './routes/coOwnDepth.js';
+import { registerCoOwnSyndicateRoutes } from './routes/coOwnSyndicates.js';
 import { registerV2Routes } from './routes/v2.js';
 import { registerSellerRoutes } from './routes/sellers.js';
 import { registerStorefrontRoutes } from './routes/storefronts.js';
@@ -517,6 +525,7 @@ import {
 import type { SellerRiskTier } from './lib/sellerRiskTiering.js';
 import {
   cancelOrderOnReservationExpiry,
+  checkoutHoldLapsedSql,
   compensateTerminalCommercePayment,
   flagOrphanedCommercePayment,
   hasInFlightPaymentIntent,
@@ -1211,68 +1220,20 @@ function calculateWalletTopupFeeBreakdown(grossFiatAmount: number): {
 
 // â”€â”€ Canonical auction lifecycle resolver â”€â”€
 // Precedence: cancelled_at > settled_at > winner terminal (Buy Now) > scheduled end > scheduled start > live
+//
+// The rule itself moved to lib/auctionClock.ts. Two reasons, both load-bearing:
+//
+// 1. It could not be shared from here. routes/auctionBidTerms.ts:55 carried a
+//    second copy with the note "copied rather than imported to avoid an
+//    index<->routes module cycle", and four test files carry their own mirrors.
+//    In lib/ every producer of an auction decision can import the one rule.
+// 2. `now` is now a required argument. It used to be optional with a
+//    `?? new Date()` default, and no call site in this file ever supplied it -
+//    so every auction decision in this service ran on the Node process clock
+//    while every query in this same file decides liveness with the database's
+//    (`a.ends_at > NOW()`). Making the clock required makes the compiler ask
+//    each call site which clock it is deciding under.
 
-export type CanonicalLifecycle =
-  | 'cancelled'
-  | 'settled'
-  | 'ended'
-  | 'live'
-  | 'upcoming';
-
-export type TerminalReason =
-  | 'cancelled'
-  | 'settled'
-  | 'buy_now'
-  | 'scheduled_end'
-  | null;
-
-export interface CanonicalLifecycleInput {
-  cancelledAt: string | null;
-  settledAt: string | null;
-  winnerBidderId: string | null;
-  startsAt: string | Date;
-  endsAt: string | Date;
-  now?: Date;
-}
-
-export interface CanonicalLifecycleResult {
-  lifecycle: CanonicalLifecycle;
-  terminalReason: TerminalReason;
-}
-
-export function resolveCanonicalLifecycle(input: CanonicalLifecycleInput): CanonicalLifecycleResult {
-  const now = (input.now ?? new Date()).getTime();
-  const startsAt = new Date(input.startsAt).getTime();
-  const endsAt = new Date(input.endsAt).getTime();
-
-  // 1. Cancelled â€” highest precedence, overrides everything
-  if (input.cancelledAt) {
-    return { lifecycle: 'cancelled', terminalReason: 'cancelled' };
-  }
-
-  // 2. Settled â€” explicit settlement overrides date-based status
-  if (input.settledAt) {
-    return { lifecycle: 'settled', terminalReason: 'settled' };
-  }
-
-  // 3. Winner set (Buy Now terminal) â€” auction is ended regardless of dates
-  if (input.winnerBidderId) {
-    return { lifecycle: 'ended', terminalReason: 'buy_now' };
-  }
-
-  // 4. Scheduled end time passed
-  if (endsAt <= now) {
-    return { lifecycle: 'ended', terminalReason: 'scheduled_end' };
-  }
-
-  // 5. Not yet started
-  if (startsAt > now) {
-    return { lifecycle: 'upcoming', terminalReason: null };
-  }
-
-  // 6. Live
-  return { lifecycle: 'live', terminalReason: null };
-}
 
 // â”€â”€ Atomic idempotency claims â”€â”€
 
@@ -1355,22 +1316,13 @@ async function storeIdempotencyResponse(
   );
 }
 
-// Legacy alias for backward compatibility in non-auction contexts
-function resolveAuctionStatus(startsAt: Date, endsAt: Date): 'upcoming' | 'live' | 'ended' {
-  const now = Date.now();
-  const start = startsAt.getTime();
-  const end = endsAt.getTime();
-
-  if (end <= now) {
-    return 'ended';
-  }
-
-  if (start <= now && end > now) {
-    return 'live';
-  }
-
-  return 'upcoming';
-}
+// resolveAuctionStatus is gone. It was a fourth copy of the auction liveness
+// rule ("legacy alias for backward compatibility") with no cancelled / settled /
+// Buy Now precedence at all and its own `Date.now()`, and its only caller left
+// was POST /auctions. That caller stamps `auctions.status`, which the board then
+// filters on while the rails filter on NOW(): a lot this host believed was
+// 'upcoming' while Postgres already considered it 'live' landed in neither
+// listing. One rule, in lib/auctionClock.ts, under one clock.
 
 function parseQueryBoolean(value: unknown, fallback = false): boolean {
   if (typeof value === 'boolean') {
@@ -1607,6 +1559,13 @@ function isPublicRoute(method: string, path: string) {
   }
 
   if (method === 'GET' && (path === '/co-own/assets' || path.startsWith('/co-own/assets/'))) {
+    return true;
+  }
+
+  // Syndicate pools are a discovery surface like the asset catalogue —
+  // guests browse open pools and their public activity; auth is enforced
+  // at the point of funding (contributions/withdrawals are POSTs).
+  if (method === 'GET' && (path === '/co-own/syndicates' || /^\/co-own\/syndicates\/[^/]+(\/executions)?$/.test(path))) {
     return true;
   }
 
@@ -8255,6 +8214,9 @@ async function verifyReplayedOrderPayable(
     checkout_expires_at: string | null;
     reservation_status: string | null;
     reservation_expires_at: string | null;
+    /** The database's own answer to "is this hold no longer live" — the same
+     *  clock the reservation-reconcile and the offer sweeps decide under. */
+    reservation_expired: boolean;
   }>(
     `SELECT
        o.status,
@@ -8265,7 +8227,8 @@ async function verifyReplayedOrderPayable(
        o.postage_model,
        o.checkout_expires_at::text,
        reservation.status AS reservation_status,
-       reservation.expires_at::text AS reservation_expires_at
+       reservation.expires_at::text AS reservation_expires_at,
+       ${checkoutHoldLapsedSql({ orderAlias: 'o', reservationAlias: 'reservation' })} AS reservation_expired
      FROM orders o
      LEFT JOIN listing_checkout_reservations reservation
        ON reservation.order_id = o.id
@@ -8302,11 +8265,14 @@ async function verifyReplayedOrderPayable(
       error: 'This seller is currently restricted — this order cannot be paid',
     };
   }
-  const checkoutExpiry = orderRow.reservation_expires_at ?? orderRow.checkout_expires_at;
-  if (
-    checkoutExpiry
-    && (orderRow.reservation_status !== 'active' || Date.parse(checkoutExpiry) <= Date.now())
-  ) {
+  // "Is the hold still live" is answered by the database that owns the deadline
+  // columns, in the statement that loaded the order — not by this process's
+  // clock. The new-checkout path already decides the same question in SQL
+  // (`status = 'active' AND expires_at <= NOW()`); asked from here with
+  // Date.now(), the two paths could disagree about the same order by the offset
+  // between this host and the database, and the disagreement was decided by
+  // which route the buyer happened to hit first (lib/commerceCheckoutLifecycle.ts).
+  if (orderRow.reservation_expired) {
     // A lapsed TTL no longer means unpayable on its own: while a payment
     // attempt is in flight the order is shielded from every expiry-cancel
     // path and the 'active' reservation still settles past its display
@@ -14417,10 +14383,13 @@ app.post('/ops/escrow/release-sweep', async (request, reply) => {
       `
         SELECT id, seller_id, subtotal_gbp::text, listing_id
         FROM orders
-        WHERE escrow_release_scheduled_at IS NOT NULL
-          AND escrow_released_at IS NULL
-          AND escrow_release_scheduled_at <= NOW()
+        -- "The hold has ended" is defined once, in lib/escrowRelease.ts, and this is its home: the
+        -- window test below is the one both money reads project when they tell a seller or a buyer
+        -- why their money has not moved. Written here rather than mirrored there, so a surface
+        -- cannot describe a window this sweep is about to act on in different words.
+        WHERE escrow_released_at IS NULL
           AND status = 'delivered'
+          AND ${escrowReleaseWindowClosedSql({ orderAlias: 'orders' })}
         ORDER BY escrow_release_scheduled_at ASC
         LIMIT $1
         FOR UPDATE SKIP LOCKED
@@ -15394,6 +15363,24 @@ registerCoOwnRoutes({
   redis,
   fraudShadowService,
   ipReputationProvider,
+});
+
+// Co-Own syndicates (pooled group buys) — schema in migration 383/384;
+// contributions debit into a row-derived 1ZE escrow, the organizer-run
+// /execute route settles the primary-pool fill and refunds leftovers.
+registerCoOwnSyndicateRoutes({
+  app,
+  db,
+  resolveAuthenticatedUserId,
+  ensureUserExists,
+  createApiError,
+  getApiError,
+  createRuntimeId,
+  toJsonString,
+  roundTo,
+  ledgerTablesAvailable,
+  ensureLedgerAccount,
+  appendLedgerEntry,
 });
 
 // Co-Own market depth & trade tape (public read endpoints).
@@ -21609,7 +21596,12 @@ app.post('/wallets/:userId/snapshot', async (request, reply) => {
 // â”€â”€ Seller wallet: pending vs available balance â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Returns the seller's pending balance (escrow not yet released) and
 // available balance (released, ready for payout), with a per-order
-// breakdown of pending items and their scheduled release times.
+// breakdown of pending items and their scheduled release times. Each
+// breakdown row also states WHY its money is held (holdReason, from the
+// closed projection below) and whether the release window has closed
+// (releaseWindowClosed), both judged by this statement's clock -- the same
+// clock the release sweep judges with. Amounts held by a failed delivery are
+// reported as their own total, never folded into the pending figure.
 app.get('/users/:userId/wallet/balances', async (request, reply) => {
   const paramsSchema = z.object({ userId: z.string().min(2) });
   const { userId } = paramsSchema.parse(request.params);
@@ -21651,6 +21643,8 @@ app.get('/users/:userId/wallet/balances', async (request, reply) => {
     delivered_at: string | null;
     escrow_release_scheduled_at: string | null;
     escrow_released_at: string | null;
+    hold_reason: string;
+    release_window_closed: boolean;
   }>(
     `
       SELECT
@@ -21660,11 +21654,28 @@ app.get('/users/:userId/wallet/balances', async (request, reply) => {
         o.status,
         o.delivered_at::text,
         o.escrow_release_scheduled_at::text,
-        o.escrow_released_at::text
+        o.escrow_released_at::text,
+        -- Why this money is not available, stated by the same authority that
+        -- releases it. lib/escrowRelease.ts is the single definition of these
+        -- rungs and of the window test, and it is shared with
+        -- GET /orders/:orderId so the seller's list and the buyer's order detail
+        -- answer from one rule. The window half is this statement's own NOW() --
+        -- the collapsed form of the predicate the release sweep uses, so this
+        -- read and the worker agree about what "due" means. A row this read
+        -- cannot place yields 'unknown' rather than an invented reason, and is
+        -- passed through unchanged: the display layer fails it closed.
+        ${escrowReleaseStateSql({ orderAlias: 'o' })} AS hold_reason,
+        ${escrowReleaseWindowClosedSql({ orderAlias: 'o' })} AS release_window_closed
       FROM orders o
       LEFT JOIN listings l ON l.id = o.listing_id
       WHERE o.seller_id = $1
-        AND o.status IN ('paid', 'shipped', 'delivered')
+        -- delivery_failed is admitted to the BREAKDOWN only: its escrow is held
+        -- and the parcel may still recover (migration 313), so the seller must
+        -- see it. It is NOT part of pendingGbp -- that total keeps its exact
+        -- paid/shipped/delivered predicate, and the held-by-exception amount is
+        -- stated by its own aggregate below. Two categories, two totals, never
+        -- summed together by the client.
+        AND o.status IN ('paid', 'shipped', 'delivered', 'delivery_failed')
         AND o.escrow_released_at IS NULL
         AND NOT EXISTS (
           SELECT 1 FROM ledger_entries le
@@ -21679,10 +21690,67 @@ app.get('/users/:userId/wallet/balances', async (request, reply) => {
     [userId]
   );
 
-  const pendingGbp = pendingOrders.rows.reduce(
-    (sum, row) => sum + Number(row.subtotal_gbp),
-    0
+  // pendingGbp must cover EVERY pending order, not just the LIMIT 50 rows
+  // returned for the breakdown — a seller with >50 pending orders would
+  // otherwise see an understated figure. Same WHERE predicate as the
+  // breakdown query, unbounded aggregate (mirrors the availableGbp /
+  // heldInReserveGbp SUM shape). The listings join is unnecessary for the
+  // sum and cannot change the row count anyway (l.id is the PK).
+  const pendingAggregate = await db.query<{
+    pending_gbp: string;
+    pending_count: number;
+  }>(
+    `
+      SELECT
+        COALESCE(SUM(o.subtotal_gbp), 0)::text AS pending_gbp,
+        COUNT(*)::int AS pending_count
+      FROM orders o
+      WHERE o.seller_id = $1
+        AND o.status IN ('paid', 'shipped', 'delivered')
+        AND o.escrow_released_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM ledger_entries le
+          WHERE le.source_id = o.id
+            AND le.line_type = 'seller_payable_release'
+            AND le.direction = 'credit'
+        )
+    `,
+    [userId]
   );
+
+  const pendingGbp = Number(pendingAggregate.rows[0]?.pending_gbp ?? '0');
+  const pendingOrderCount = Number(pendingAggregate.rows[0]?.pending_count ?? 0);
+
+  // Held by delivery exception: the same money that is neither available (no
+  // seller_payable credit exists yet) nor part of the pending release schedule
+  // (its order is not at paid/shipped/delivered). Today the seller sees this
+  // amount nowhere at all -- migration 313 records that a failed parcel leaves
+  // the order 'with escrow held', and this read dropped it. Stated here as its
+  // own total, with the identical exclusion predicate so an order that was
+  // already credited cannot be counted in both figures.
+  const exceptionAggregate = await db.query<{
+    exception_held_gbp: string;
+    exception_count: number;
+  }>(
+    `
+      SELECT
+        COALESCE(SUM(o.subtotal_gbp), 0)::text AS exception_held_gbp,
+        COUNT(*)::int AS exception_count
+      FROM orders o
+      WHERE o.seller_id = $1
+        AND o.status = 'delivery_failed'
+        AND o.escrow_released_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM ledger_entries le
+          WHERE le.source_id = o.id
+            AND le.line_type = 'seller_payable_release'
+            AND le.direction = 'credit'
+        )
+    `,
+    [userId]
+  );
+  const exceptionHeldGbp = Number(exceptionAggregate.rows[0]?.exception_held_gbp ?? '0');
+  const exceptionHeldCount = Number(exceptionAggregate.rows[0]?.exception_count ?? 0);
 
   // Reserve holds: amounts held in rolling reserve, not yet released.
   const reserveResult = await db.query<{ held_gbp: string }>(
@@ -21701,7 +21769,12 @@ app.get('/users/:userId/wallet/balances', async (request, reply) => {
       availableGbp: roundTo(Math.max(0, availableGbp), 2),
       pendingGbp: roundTo(pendingGbp, 2),
       heldInReserveGbp: roundTo(heldInReserveGbp, 2),
+      exceptionHeldGbp: roundTo(exceptionHeldGbp, 2),
     },
+    // True total of pending orders — the breakdown below is capped at 50
+    // rows, so the client needs this to render "50 of N" honestly.
+    pendingOrderCount,
+    exceptionHeldCount,
     pendingBreakdown: pendingOrders.rows.map((row) => ({
       orderId: row.id,
       listingTitle: row.listing_title,
@@ -21709,6 +21782,11 @@ app.get('/users/:userId/wallet/balances', async (request, reply) => {
       orderStatus: row.status,
       deliveredAt: row.delivered_at,
       releaseScheduledAt: row.escrow_release_scheduled_at,
+      // Passed through exactly as the projection stated it. The display layer
+      // fails an unrecognised value closed to a generic hold line; this read
+      // does not rewrite what the authority said.
+      holdReason: row.hold_reason,
+      releaseWindowClosed: row.release_window_closed === true,
     })),
   };
 });
@@ -24393,15 +24471,29 @@ app.post('/wallet/buy-1ze', async (request, reply) => {
       });
     }
 
-    // Validate fiat balance
+    // Validate fiat balance against the SAME pocket the debit below hits.
+    // applyWalletLedgerDelta resolves wallet_currency_balances[fiatCurrency]
+    // — wallets.fiat_balance_minor is only the legacy single-currency
+    // mirror of the wallet's OWN fiat_currency, so checking it here read a
+    // different account in different units whenever payload.fiatCurrency
+    // differed (e.g. a USD buy against a GBP wallet passed the check on
+    // GBP funds, then debited — or failed — the USD pocket).
+    // computeSpendableFiatMinor reproduces the debit path's lazy-seed
+    // semantics (unseeded pocket for the legacy currency reads the mirror;
+    // any other currency reads 0), so check and debit see one balance.
     const wallet = await ensureWallet(client, actorUserId, fiatCurrency);
-    const currentFiatBalance = Number(wallet.fiat_balance_minor);
+    const fiatFunds = await computeSpendableFiatMinor(client, {
+      walletId: wallet.id,
+      currency: fiatCurrency,
+    });
+    const currentFiatBalance = fiatFunds.spendableMinor;
 
     if (currentFiatBalance < fiatAmountMinor) {
       // Must throw — returning here leaks the open transaction (and the wallet
       // row lock) back to the pool because the catch owns ROLLBACK.
       throw createApiError('INSUFFICIENT_FIAT_BALANCE', 'Insufficient fiat balance to buy 1ze', {
         code: 'INSUFFICIENT_FIAT_BALANCE',
+        currency: fiatCurrency,
         currentBalanceMinor: currentFiatBalance,
         requestedAmountMinor: fiatAmountMinor,
       });
@@ -26005,10 +26097,14 @@ app.get('/wallet/1ze/:userId/ledger', async (request, reply) => {
   const querySchema = z.object({
     asset: z.enum(['ALL', '1ZE', 'FIAT']).default('ALL'),
     limit: z.coerce.number().int().min(1).max(300).default(100),
+    // Keyset cursor: opaque string carrying the wallet_ledger.id (BIGSERIAL)
+    // of the last row from the previous page. Absent = first page; the
+    // response emits nextCursor = null when the ledger is exhausted.
+    cursor: z.string().regex(/^\d+$/).optional(),
   });
 
   const { userId } = paramsSchema.parse(request.params);
-  const { asset, limit } = querySchema.parse(request.query);
+  const { asset, limit, cursor } = querySchema.parse(request.query);
   resolveAuthenticatedUserId(request, userId);
 
   if (!(await onezeArchitectureTablesAvailable(db))) {
@@ -26044,17 +26140,27 @@ app.get('/wallet/1ze/:userId/ledger', async (request, reply) => {
         FROM wallet_ledger
         WHERE wallet_id = $1
           AND ($2 = 'ALL' OR asset = $2)
+          AND ($4::bigint IS NULL OR id < $4::bigint)
         ORDER BY id DESC
         LIMIT $3
       `,
-      [wallet.id, asset, limit]
+      // limit + 1 row is the hasMore probe — id is the BIGSERIAL PK so
+      // `id < cursor` is a strict keyset bound with no skip semantics.
+      [wallet.id, asset, limit + 1, cursor ?? null]
     );
+
+    const hasMore = result.rows.length > limit;
+    const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+    const lastRow = pageRows[pageRows.length - 1];
+    const nextCursor = hasMore && lastRow ? String(lastRow.id) : null;
 
     await client.query('COMMIT');
     return {
       ok: true,
       wallet: toWalletPayload(wallet),
-      items: result.rows.map((row) => toWalletLedgerPayload(row, wallet.fiat_currency)),
+      items: pageRows.map((row) => toWalletLedgerPayload(row, wallet.fiat_currency)),
+      hasMore,
+      nextCursor,
     };
   } catch (error) {
     await client.query('ROLLBACK');
@@ -28288,11 +28394,23 @@ app.get('/users/:userId/payout-requests', async (request, reply) => {
   const paramsSchema = z.object({ userId: z.string().min(2) });
   const querySchema = z.object({
     limit: z.coerce.number().int().min(1).max(200).default(60),
+    // Keyset cursor pair — same contract as /users/:userId/market-history:
+    // both absent = first page; both required together thereafter.
+    cursorTs: z.string().datetime().optional(),
+    cursorId: z.string().min(1).optional(),
   });
 
   const { userId } = paramsSchema.parse(request.params);
   resolveAuthenticatedUserId(request, userId);
-  const { limit } = querySchema.parse(request.query);
+  const { limit, cursorTs, cursorId } = querySchema.parse(request.query);
+
+  if ((cursorTs && !cursorId) || (!cursorTs && cursorId)) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: 'cursorTs and cursorId must be provided together',
+    };
+  }
 
   if (!(await paymentTablesAvailable(db))) {
     reply.code(503);
@@ -28301,6 +28419,8 @@ app.get('/users/:userId/payout-requests', async (request, reply) => {
       error: 'Payment settlement tables are unavailable. Run migrations first.',
     };
   }
+
+  const fetchLimit = limit + 1;
 
   const result = await db.query<PayoutRequestRow>(
     `
@@ -28323,15 +28443,29 @@ app.get('/users/:userId/payout-requests', async (request, reply) => {
         updated_at
       FROM payout_requests
       WHERE user_id = $1
-      ORDER BY created_at DESC
+        AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::text))
+      ORDER BY created_at DESC, id DESC
       LIMIT $2
     `,
-    [userId, limit]
+    [userId, fetchLimit, cursorTs ?? null, cursorId ?? null]
   );
+
+  const hasMore = result.rows.length > limit;
+  const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+
+  const lastRow = pageRows[pageRows.length - 1];
+  const nextCursor = hasMore && lastRow
+    ? {
+        cursorTs: new Date(lastRow.created_at).toISOString(),
+        cursorId: lastRow.id,
+      }
+    : null;
 
   return {
     ok: true,
-    items: result.rows.map((row) => toPayoutRequestPayload(row)),
+    items: pageRows.map((row) => toPayoutRequestPayload(row)),
+    hasMore,
+    nextCursor,
   };
 });
 
@@ -30671,6 +30805,8 @@ app.post('/payments/intents', async (request, reply) => {
         checkout_expires_at: string | null;
         reservation_status: string | null;
         reservation_expires_at: string | null;
+        /** Database-decided hold liveness — see checkoutHoldLapsedSql. */
+        reservation_expired: boolean;
         // W26-B: the persisted discount + the money lines needed to reprice
         // the order if bundle evidence no longer holds at charge time.
         subtotal_gbp: number | string;
@@ -30698,7 +30834,8 @@ app.post('/payments/intents', async (request, reply) => {
             o.bundle_discount_gbp,
             o.buyer_protection_fee_gbp,
             reservation.status AS reservation_status,
-            reservation.expires_at::text AS reservation_expires_at
+            reservation.expires_at::text AS reservation_expires_at,
+            ${checkoutHoldLapsedSql({ orderAlias: 'o', reservationAlias: 'reservation' })} AS reservation_expired
           FROM orders o
           LEFT JOIN listing_checkout_reservations reservation
             ON reservation.order_id = o.id
@@ -30761,15 +30898,13 @@ app.post('/payments/intents', async (request, reply) => {
         };
       }
 
+      // The held/lapsed decision is the database's, taken under the same
+      // FOR UPDATE lock that loaded the order (reservation_expired, computed in
+      // the SELECT above). checkoutExpiry remains only as the deadline this
+      // path reports in the commerce card it emits.
       const checkoutExpiry = orderRow.reservation_expires_at
         ?? orderRow.checkout_expires_at;
-      if (
-        checkoutExpiry
-        && (
-          orderRow.reservation_status !== 'active'
-          || Date.parse(checkoutExpiry) <= Date.now()
-        )
-      ) {
+      if (orderRow.reservation_expired) {
         const cancelOutcome = await cancelOrderOnReservationExpiry(client, orderRow.id);
         if (cancelOutcome === 'blocked_in_flight') {
           // The reservation TTL lapsed but a payment attempt is still in
@@ -34746,12 +34881,23 @@ app.post('/orders', async (request, reply) => {
     // silently replay the discounted write.
     bundleListingIds: [...new Set(payload.bundleListingIds ?? [])].sort(),
   });
-  const checkoutExpiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
   const quoteVersion = COMMERCE_CHECKOUT_QUOTE_VERSION;
   const client = await db.connect();
 
   try {
     await client.query('BEGIN');
+    // The hold's deadline is measured from the clock that will enforce it.
+    // `orders.checkout_expires_at` and `listing_checkout_reservations.expires_at`
+    // are evaluated by Postgres everywhere else (the reconcile, the sweep, the
+    // bundle-evidence predicates, the pay gate), so stamping them from this
+    // process's clock made the created order's hold live to one statement and
+    // lapsed to another - and on a host clock ahead of the database, born
+    // already expired. Inside this transaction NOW() is the transaction's own
+    // instant (lib/auctionClock.ts, PostgreSQL §9.9.5), which is exactly the
+    // instant the reservation row is written under.
+    const checkoutExpiresAt = new Date(
+      (await readDatabaseNow(client)).getTime() + config.checkoutReservationTtlSeconds * 1000,
+    ).toISOString();
     await ensureUserExists(actorUserId);
 
     if (payload.idempotencyKey) {
@@ -35215,12 +35361,13 @@ app.post('/orders', async (request, reply) => {
       [shippingQuote.id, orderId]
     );
 
-    await client.query(
+    const reservationWrite = await client.query<{ expired: boolean }>(
       `INSERT INTO listing_checkout_reservations (
          id, offer_id, listing_id, buyer_id, seller_id,
          order_id, source, status, expires_at
        )
-       VALUES ($1, NULL, $2, $3, $4, $5, 'direct', 'active', $6)`,
+       VALUES ($1, NULL, $2, $3, $4, $5, 'direct', 'active', $6)
+       RETURNING (expires_at IS NOT NULL AND expires_at <= NOW())::boolean AS expired`,
       [
         reservationId,
         listing.id,
@@ -35230,6 +35377,11 @@ app.post('/orders', async (request, reply) => {
         checkoutExpiresAt,
       ]
     );
+    // The same answer every reader of this column gets, taken from the same
+    // transaction that wrote it: the app's checkout notice renders this instead
+    // of deciding from the handset clock, so a hold the database considers
+    // released cannot be shown to the buyer as open.
+    const reservationExpired = reservationWrite.rows[0]?.expired === true;
     await client.query(
       `UPDATE listings
        SET status = 'paused', pause_source = 'checkout_reservation', updated_at = NOW()
@@ -35422,6 +35574,7 @@ app.post('/orders', async (request, reply) => {
       checkout: {
         reservationId,
         expiresAt: checkoutExpiresAt,
+        expired: reservationExpired,
         quoteVersion,
         quoteHash,
       },
@@ -35482,6 +35635,9 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       status: string;
       payment_intent_id: string | null;
       checkout_expires_at: string | null;
+      /** Database-decided hold liveness for the order column (no reservation
+       *  join in this statement — the same question, the same clock). */
+      reservation_expired: boolean;
       verification_requested: boolean | null;
       // W26-B: the applied discount + the snapshot's validated bundle set —
       // both needed to reprice the order through the shared pricing path.
@@ -35491,6 +35647,7 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       `SELECT
          id, buyer_id, seller_id, listing_id, subtotal_gbp,
          status, payment_intent_id, checkout_expires_at::text,
+         ${checkoutHoldLapsedSql({ orderAlias: 'orders', reservationAlias: null })} AS reservation_expired,
          verification_requested, bundle_discount_gbp, quote_snapshot
        FROM orders
        WHERE id = $1
@@ -35536,10 +35693,12 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       }
       releasedIntentRefs.push(...release.releasedIntents);
     }
-    if (
-      order.checkout_expires_at
-      && Date.parse(order.checkout_expires_at) <= Date.now()
-    ) {
+    // The lapsed-hold decision is the database's (reservation_expired, computed
+    // in the locked SELECT above) — the same clock the reservation-reconcile
+    // and the expiry sweeps use, so this path cannot release an order that
+    // another statement still considers held, or hold one the database has
+    // already released.
+    if (order.reservation_expired) {
       const cancelOutcome = await cancelOrderOnReservationExpiry(client, orderId);
       if (cancelOutcome === 'blocked_in_flight') {
         // A payment attempt is in flight — the reservation-expiry cancel
@@ -36634,6 +36793,13 @@ app.get('/orders/:orderId', async (request, reply) => {
     reservation_id: string | null;
     reservation_status: string | null;
     reservation_expires_at: string | null;
+    /** Database-decided hold liveness — see checkoutHoldLapsedSql. */
+    reservation_expired: boolean;
+    /** Database-decided escrow state — see lib/escrowRelease.ts. */
+    escrow_state: string;
+    /** Database-decided escrow release window: the release sweep's own window test,
+     *  evaluated by this statement. */
+    release_window_closed: boolean;
   }>(
     `
       SELECT
@@ -36664,6 +36830,13 @@ app.get('/orders/:orderId', async (request, reply) => {
         o.delivered_at::text,
         o.escrow_release_scheduled_at::text,
         o.escrow_released_at::text,
+        -- The buyer's half of the same judgement the seller's earnings read
+        -- states: why the money has not reached the seller, and whether the
+        -- window the sweep waits for is still open, both decided by this
+        -- statement on its own clock (lib/escrowRelease.ts -- one definition,
+        -- shared by both reads).
+        ${escrowReleaseStateSql({ orderAlias: 'o' })} AS escrow_state,
+        ${escrowReleaseWindowClosedSql({ orderAlias: 'o' })} AS release_window_closed,
         o.created_at::text,
         o.updated_at::text,
         bu.username AS buyer_username,
@@ -36680,6 +36853,7 @@ app.get('/orders/:orderId', async (request, reply) => {
         reservation.id AS reservation_id,
         reservation.status AS reservation_status,
         reservation.expires_at::text AS reservation_expires_at,
+        ${checkoutHoldLapsedSql({ orderAlias: 'o', reservationAlias: 'reservation' })} AS reservation_expired,
         (
           EXISTS (
             SELECT 1 FROM support_tickets st
@@ -36726,11 +36900,7 @@ app.get('/orders/:orderId', async (request, reply) => {
   const checkoutExpiry = row.reservation_expires_at ?? row.checkout_expires_at;
   if (
     row.status === 'created'
-    && checkoutExpiry
-    && (
-      row.reservation_status !== 'active'
-      || Date.parse(checkoutExpiry) <= Date.now()
-    )
+    && row.reservation_expired
   ) {
     const client = await db.connect();
     let cancelOutcome: ReservationExpiryCancelOutcome = 'already_terminal';
@@ -36813,10 +36983,12 @@ app.get('/orders/:orderId', async (request, reply) => {
         status: string;
         reservation_status: string | null;
         reservation_expires_at: string | null;
+        reservation_expired: boolean;
       }>(
         `SELECT o.status,
                 reservation.status AS reservation_status,
-                reservation.expires_at::text AS reservation_expires_at
+                reservation.expires_at::text AS reservation_expires_at,
+                ${checkoutHoldLapsedSql({ orderAlias: 'o', reservationAlias: 'reservation' })} AS reservation_expired
          FROM orders o
          LEFT JOIN listing_checkout_reservations reservation
            ON reservation.order_id = o.id
@@ -36829,6 +37001,7 @@ app.get('/orders/:orderId', async (request, reply) => {
         row.status = refreshedRow.status;
         row.reservation_status = refreshedRow.reservation_status;
         row.reservation_expires_at = refreshedRow.reservation_expires_at;
+        row.reservation_expired = refreshedRow.reservation_expired;
       }
     }
   }
@@ -37035,6 +37208,12 @@ app.get('/orders/:orderId', async (request, reply) => {
       checkoutExpiresAt: checkoutExpiresAtIso,
       reservationId: row.reservation_id,
       reservationStatus: row.reservation_status,
+      // Server truth about the hold deadline, decided by the database clock in
+      // the query above. The client must not re-derive it from the device
+      // clock: this endpoint has already reconciled a lapsed hold through the
+      // guarded cancel, and the list rows carry the same field, so one answer
+      // serves both surfaces.
+      reservationExpired: row.reservation_expired,
       shippedAt: row.shipped_at,
       deliveredAt: row.delivered_at,
       paidAt: row.paid_at,
@@ -37063,6 +37242,12 @@ app.get('/orders/:orderId', async (request, reply) => {
       moneyProjection: {
         estimatedReleaseAt: row.escrow_release_scheduled_at,
         releasedAt: row.escrow_released_at,
+        // The read's own answer to "what is happening to my money": projected with the row above,
+        // instead of being re-derived on the phone from `estimatedReleaseAt` and `Date.now()`.
+        // `releaseWindowClosed` is the release sweep's window test, so the buyer is told the same
+        // thing the worker is about to act on. Both passed through unchanged.
+        escrowState: row.escrow_state,
+        releaseWindowClosed: row.release_window_closed === true,
       },
       buyer: row.buyer_username ? { id: row.buyer_id, username: row.buyer_username, avatar: row.buyer_avatar ?? null } : null,
       seller: row.seller_username ? { id: row.seller_id, username: row.seller_username, avatar: row.seller_avatar ?? null } : null,
@@ -37070,7 +37255,7 @@ app.get('/orders/:orderId', async (request, reply) => {
   };
 });
 
-app.get('/users/:userId/orders', async (request) => {
+app.get('/users/:userId/orders', async (request, reply) => {
   const paramsSchema = z.object({ userId: z.string().min(2) });
   const querySchema = z.object({
     role: z.enum(['buyer', 'seller', 'all']).default('all'),
@@ -37081,6 +37266,11 @@ app.get('/users/:userId/orders', async (request) => {
     createdBefore: z.string().datetime().optional(),
     cursor: z.string().optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
+    // 'work' is the seller's dispatch queue: paid orders lead by their
+    // effective ship-by, then other in-flight orders, then settled history.
+    // The (created_at, id) cursor cannot paginate a non-created_at ordering,
+    // so the contract is first-page-only and rejects a cursor explicitly.
+    sort: z.enum(['recent', 'work']).default('recent'),
   });
 
   const { userId } = paramsSchema.parse(request.params);
@@ -37094,7 +37284,19 @@ app.get('/users/:userId/orders', async (request) => {
     createdBefore,
     cursor,
     limit,
+    sort,
   } = querySchema.parse(request.query);
+
+  if (sort === 'work') {
+    if (role !== 'seller') {
+      reply.code(400);
+      return { ok: false, error: 'sort=work is only valid for role=seller' };
+    }
+    if (cursor || createdBefore) {
+      reply.code(400);
+      return { ok: false, error: 'sort=work does not support cursor pagination' };
+    }
+  }
 
   // Build WHERE conditions dynamically
   const conditions: string[] = [];
@@ -37255,6 +37457,25 @@ app.get('/users/:userId/orders', async (request) => {
        ) ext ON TRUE`
     : '';
 
+  // sort=work — the seller's dispatch queue. Dispatchable statuses lead,
+  // earliest effective ship-by first (extension-folded, the same precedence
+  // the row projection applies); deadline-less dispatch work and other
+  // in-flight orders follow by recency, settled history last.
+  const workOrderClause = `
+    ORDER BY
+      CASE
+        WHEN LOWER(o.status) IN ('paid', 'processing', 'preparing') THEN 0
+        WHEN LOWER(o.status) IN ('delivered', 'completed', 'cancelled', 'refunded', 'returned') THEN 2
+        ELSE 1
+      END ASC,
+      CASE
+        WHEN LOWER(o.status) IN ('paid', 'processing', 'preparing') AND srs.dispatch_sla_days IS NOT NULL
+          THEN COALESCE(${extensionsAvailable ? 'ext.proposed_ship_by' : 'NULL'},
+                        COALESCE(o.paid_at, o.created_at) + (srs.dispatch_sla_days || ' days')::interval)
+      END ASC NULLS LAST,
+      o.created_at DESC,
+      o.id DESC`;
+
   // Use LEFT JOIN on listings so deleted listings don't break history
   const result = await db.query<{
     id: string;
@@ -37293,6 +37514,8 @@ app.get('/users/:userId/orders', async (request) => {
     reservation_id: string | null;
     reservation_status: string | null;
     reservation_expires_at: string | null;
+    /** Database-decided hold liveness — see checkoutHoldLapsedSql. */
+    reservation_expired: boolean;
     return_case_id: string | null;
     return_case_status: string | null;
     return_case_awaiting: string | null;
@@ -37333,6 +37556,7 @@ app.get('/users/:userId/orders', async (request) => {
         reservation.id AS reservation_id,
         reservation.status AS reservation_status,
         reservation.expires_at::text AS reservation_expires_at,
+        ${checkoutHoldLapsedSql({ orderAlias: 'o', reservationAlias: 'reservation' })} AS reservation_expired,
         sq.quote_hash AS shipping_quote_hash,
         sq.carrier_id AS quote_carrier_id,
         sq.carrier_label AS quote_carrier_label,
@@ -37386,7 +37610,7 @@ app.get('/users/:userId/orders', async (request) => {
       ) open_case ON TRUE
       ${extensionJoin}
       WHERE ${whereClause}
-      ORDER BY o.created_at DESC, o.id DESC
+      ${sort === 'work' ? workOrderClause : 'ORDER BY o.created_at DESC, o.id DESC'}
       LIMIT $${paramIdx}
     `,
     [...params, limit + 1]
@@ -37490,6 +37714,10 @@ app.get('/users/:userId/orders', async (request) => {
         checkoutExpiresAt,
         reservationId: row.reservation_id,
         reservationStatus: row.reservation_status,
+        // Same field the detail endpoint ships: the list row states whether the
+        // hold has lapsed from the database's own answer, so a row is not
+        // "Pay by 14:32" on one phone and bare on another with a wrong clock.
+        reservationExpired: row.reservation_expired,
         trackingNumber: row.tracking_number,
         shippingProvider: row.shipping_provider,
         shippedAt: row.shipped_at,
@@ -39073,9 +39301,11 @@ app.get('/auctions/home', async (request, reply) => {
   await optionalAuthenticate(request, '/auctions/home');
   const viewerUserId = request.authUser?.userId ?? null;
 
-  const now = new Date();
-  const nowIso = now.toISOString();
-  const nowMs = now.getTime();
+  // The rails below slice the book with the database clock
+  // (`a.starts_at <= NOW() AND a.ends_at > NOW()`), and the mapper under them
+  // classifies those same rows. Reading `new Date()` here would classify a
+  // rails-fresh row against a second clock - see lib/auctionClock.ts. The clock
+  // this route thinks in arrives with the batch it already runs.
 
   // â”€â”€ Fetch all auctions with viewer state in a single query â”€â”€
   // Parameterised: viewer ID passed as $1 to every authenticated query.
@@ -39124,7 +39354,7 @@ app.get('/auctions/home', async (request, reply) => {
   // (sellerRes) and the viewer's own watchlist stay unfiltered: reach
   // restricts distribution to others, not the owner's view of their stock.
   const reachExclusion = reachExcludedSql('u');
-  const [liveRes, upcomingRes, endedRes, sellerRes, watchlistRes, categoryRes, upcomingCategoryRes, categoryCountsRes, sellerCountsRes] = await Promise.all([
+  const [liveRes, upcomingRes, endedRes, sellerRes, watchlistRes, categoryRes, upcomingCategoryRes, categoryCountsRes, sellerCountsRes, clockNow] = await Promise.all([
     db.query(baseSelect + ` AND a.starts_at <= NOW() AND a.ends_at > NOW() ${reachExclusion} ORDER BY a.ends_at ASC LIMIT 30`, viewerParams),
     db.query(baseSelect + ` AND a.starts_at > NOW() ${reachExclusion} ORDER BY a.starts_at ASC LIMIT 20`, viewerParams),
     db.query(baseSelect + ` AND a.ends_at <= NOW() ${reachExclusion} ORDER BY a.ends_at DESC LIMIT 20`, viewerParams),
@@ -39162,7 +39392,15 @@ app.get('/auctions/home', async (request, reply) => {
           [viewerUserId],
         )
       : Promise.resolve({ rows: [] as { live_count: string | number; scheduled_count: string | number; completed_count: string | number }[] }),
+    // The instant the rails above sliced at. Every one of them filters on
+    // NOW(); this is the same NOW() they saw, asked in the same batch so it
+    // costs no extra round trip (lib/auctionClock.ts).
+    readDatabaseNow(db),
   ]);
+
+  const now = clockNow;
+  const nowIso = now.toISOString();
+  const nowMs = now.getTime();
 
   // â”€â”€ Row mapper (shared with /auctions list endpoint) â”€â”€
   function mapRow(row: any) {
@@ -39172,6 +39410,7 @@ app.get('/auctions/home', async (request, reply) => {
       winnerBidderId: row.auction_winner_id,
       startsAt: row.starts_at,
       endsAt: row.ends_at,
+      now,
     });
     const currentBid = Number(row.current_bid_gbp);
     const minIncrement = Number(row.min_increment_gbp) || 0.01;
@@ -39526,7 +39765,10 @@ app.get('/auctions/facets', async (request) => {
         watching: Number(statusResult.rows[0]?.watching ?? 0),
       },
     },
-    serverNow: new Date().toISOString(),
+    // The board this configures is stamped from the database clock; a facet
+    // payload stamped from this process is the same split this module exists to
+    // remove (lib/auctionClock.ts).
+    serverNow: (await readDatabaseNow(db)).toISOString(),
   };
 });
 
@@ -39620,7 +39862,10 @@ app.get('/auctions', async (request, reply) => {
     whereConditions.push(`a.current_bid_gbp <= $${paramIdx}`);
   }
 
-  const now = new Date();
+  // The WHERE clauses below slice with NOW() and the mapper under them
+  // classifies the rows those clauses returned. One clock, and it is the
+  // database's (lib/auctionClock.ts).
+  const now = await readDatabaseNow(db);
   const nowIso = now.toISOString();
 
   if (status === 'live') {
@@ -39788,6 +40033,7 @@ app.get('/auctions', async (request, reply) => {
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: row.cancelled_at,
       settledAt: row.settled_at,
+      now,
       winnerBidderId: row.auction_winner_id,
       startsAt: row.starts_at,
       endsAt: row.ends_at,
@@ -39990,7 +40236,25 @@ app.post('/auctions', async (request, reply) => {
     return { ok: false, error: 'Auction timing is invalid' };
   }
 
-  const status = resolveAuctionStatus(startsAt, endsAt);
+  // Which status a new lot is created with decides which rail it appears in, and
+  // every rail filters with NOW(). Ask the same clock (lib/auctionClock.ts).
+  const auctionNow = await readDatabaseNow(db);
+  const lifecycle = resolveCanonicalLifecycle({
+    cancelledAt: null,
+    settledAt: null,
+    winnerBidderId: null,
+    startsAt,
+    endsAt,
+    now: auctionNow,
+  }).lifecycle;
+  if (lifecycle === 'cancelled' || lifecycle === 'settled') {
+    // Not reachable: this row has no cancelled_at, settled_at or winner, and
+    // those are the only inputs those two answers come from. Named rather than
+    // coerced so the narrowing below is explicit.
+    reply.code(500);
+    return { ok: false, error: 'Auction creation reached a terminal state it cannot have.' };
+  }
+  const status = lifecycle;
   const auctionId = `a_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
   const startingBidGbp = roundTo(payload.startingBidGbp, 2);
   const buyNowPriceGbp =
@@ -40405,12 +40669,23 @@ app.post('/auctions/:auctionId/bids', {
       return { ok: false, error: 'This auction has already been won via Buy Now.', code: 'AUCTION_ALREADY_WON' };
     }
 
+    // One clock for the rest of this transaction. In PostgreSQL every NOW()
+    // inside a transaction is that transaction's single instant, so this is the
+    // same value the `FOR UPDATE` lock above holds the row under and the
+    // `updated_at = NOW()` below writes - and the same clock the rails that
+    // listed this lot filtered with. Reading `Date.now()` here instead decided
+    // "is this auction still open" and "is this bid inside the extension
+    // window" against a host clock the deadline does not belong to
+    // (lib/auctionClock.ts).
+    const auctionNow = await readDatabaseNow(client);
+
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: auction.cancelled_at,
       settledAt: auction.settled_at,
       winnerBidderId: auction.winner_bidder_id,
       startsAt: auction.starts_at,
       endsAt: auction.ends_at,
+      now: auctionNow,
     });
 
     if (canonical.lifecycle === 'upcoming') {
@@ -40659,38 +40934,33 @@ app.post('/auctions/:auctionId/bids', {
     const nextBidCount = auction.bid_count + preBidFold.rowsWritten + proxyPlan.rows.length;
     const resolvedCurrentBidGbp = proxyPlan.currentBidGbp;
 
-    // Anti-sniping — a bid landing inside the configured window extends
-    // the close by the configured step, bounded by max_extensions. The
-    // auction row is locked FOR UPDATE, so ends_at/extension_count read
-    // above are transaction-consistent.
-    const antiSnipingWindow = auction.anti_sniping_enabled
-      ? Number(auction.anti_sniping_window_seconds ?? 0)
-      : 0;
-    const antiSnipingExtension = Number(auction.anti_sniping_extension_seconds ?? 0);
-    const maxExtensions = Number(auction.anti_sniping_max_extensions ?? 0);
-    const extensionCount = Number(auction.extension_count ?? 0);
-    const msRemaining = new Date(auction.ends_at).getTime() - Date.now();
-    // The extension is strictly in-window: the canonical 'ended' gate
-    // above reads its own `now`, so a bid that slips past ends_at
-    // between that check and this one must still not extend the close.
-    const closeExtended =
-      antiSnipingWindow > 0 &&
-      antiSnipingExtension > 0 &&
-      msRemaining > 0 &&
-      msRemaining <= antiSnipingWindow * 1000 &&
-      extensionCount < maxExtensions;
-    const extendedEndsAt = closeExtended
-      ? new Date(
-          new Date(auction.ends_at).getTime() + antiSnipingExtension * 1000,
-        ).toISOString()
-      : null;
+    // Anti-sniping (extended bidding) — the rule now lives in
+    // lib/auctionClock.ts:resolveAntiSnipeExtension, and it is decided under
+    // `auctionNow`: the same transaction instant the `FOR UPDATE` lock above
+    // holds this lot under, bounded by the per-lot max_extensions the seller
+    // configured. Using `Date.now()` here asked "is this bid inside the five
+    // minute window" of this host's clock while `a.ends_at > NOW()` in the rails
+    // that listed the lot asked the same question of Postgres - two separately
+    // disciplined machines, one deadline. The auction row is locked FOR UPDATE,
+    // so ends_at/extension_count read above are transaction-consistent.
+    const extension = resolveAntiSnipeExtension({
+      enabled: auction.anti_sniping_enabled,
+      windowSeconds: auction.anti_sniping_window_seconds,
+      extensionSeconds: auction.anti_sniping_extension_seconds,
+      maxExtensions: auction.anti_sniping_max_extensions,
+      extensionCount: auction.extension_count,
+      endsAt: auction.ends_at,
+      now: auctionNow,
+    });
+    const closeExtended = extension.applies;
+    const extendedEndsAt = extension.newEndsAt;
     // Wire echo — the extension this bid actually applied (once per bid:
-    // the row lock serialises, the cap bound is checked above, and a
+    // the row lock serialises, the cap bound is checked inside the rule, and a
     // rejected bid rolls back before reaching here). A capped or
     // out-of-window bid reports extendedBySeconds: null so clients can
     // never mistake a plain bid for an extension.
-    const extendedBySeconds = closeExtended ? antiSnipingExtension : null;
-    const nextExtensionCount = extensionCount + (closeExtended ? 1 : 0);
+    const extendedBySeconds = extension.extendedBySeconds;
+    const nextExtensionCount = extension.extensionCount;
 
     await client.query(
       `
@@ -41046,13 +41316,17 @@ async function runAuctionBidRetraction(input: {
     }
 
     // Retraction only applies to a live auction — same canonical
-    // lifecycle resolution the bid route uses (terminal states first).
+    // lifecycle resolution the bid route uses (terminal states first), under the
+    // same clock, because the retract window below is measured against `ends_at`
+    // too (lib/auctionClock.ts).
+    const auctionNow = await readDatabaseNow(client);
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: auction.cancelled_at,
       settledAt: auction.settled_at,
       winnerBidderId: auction.winner_bidder_id,
       startsAt: auction.starts_at,
       endsAt: auction.ends_at,
+      now: auctionNow,
     });
     if (canonical.lifecycle !== 'live') {
       await client.query('ROLLBACK');
@@ -41096,6 +41370,9 @@ async function runAuctionBidRetraction(input: {
         // 60-minute freshness check inside the close window while
         // remaining harmless with ≥12h left.
         bidCreatedAt: participationStartedAt ?? new Date(0),
+        // Measured under the same instant as the liveness gate above, so the
+        // answer this route gives is the answer its own UPDATE enforces.
+        now: auctionNow,
       });
       if (window === 'window_closed') {
         await client.query('ROLLBACK');
@@ -41583,12 +41860,17 @@ app.post('/auctions/:auctionId/prebids', {
       return { ok: false, error: 'Auction not found' };
     }
 
+    // The clock this transaction decides under - the same instant its row lock
+    // holds the lot under (lib/auctionClock.ts).
+    const auctionNow = await readDatabaseNow(client);
+
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: auction.cancelled_at,
       settledAt: auction.settled_at,
       winnerBidderId: auction.winner_bidder_id,
       startsAt: auction.starts_at,
       endsAt: auction.ends_at,
+      now: auctionNow,
     });
 
     const amountGbp = roundTo(payload.amountGbp, 2);
@@ -41897,12 +42179,17 @@ app.delete('/auctions/:auctionId/prebids/mine', async (request, reply) => {
       return { ok: false, error: 'Auction not found' };
     }
 
+    // The clock this transaction decides under - the same instant its row lock
+    // holds the lot under (lib/auctionClock.ts).
+    const auctionNow = await readDatabaseNow(client);
+
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: auction.cancelled_at,
       settledAt: auction.settled_at,
       winnerBidderId: auction.winner_bidder_id,
       startsAt: auction.starts_at,
       endsAt: auction.ends_at,
+      now: auctionNow,
     });
 
     const rows = await client.query<{ id: number; folded: boolean }>(
@@ -42019,7 +42306,9 @@ app.get('/auctions/:auctionId/prebids', async (request, reply) => {
     ok: true,
     preBidCount: Number(countResult.rows[0]?.count ?? 0),
     viewerPreBid,
-    serverNow: new Date().toISOString(),
+    // A pre-bid screen is entirely about a future opening time; its `serverNow`
+    // must be the clock that opening time is stored against (lib/auctionClock.ts).
+    serverNow: (await readDatabaseNow(db)).toISOString(),
   };
 });
 
@@ -42124,12 +42413,18 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
       return { ok: false, error: 'This auction has already been won.', code: 'AUCTION_ALREADY_WON' };
     }
 
+    // Buy Now is the one action that ends an auction outright, so its gate
+    // cannot be decided under a different clock from the one `ends_at` belongs
+    // to (lib/auctionClock.ts).
+    const auctionNow = await readDatabaseNow(client);
+
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: auction.cancelled_at,
       settledAt: auction.settled_at,
       winnerBidderId: auction.winner_bidder_id,
       startsAt: auction.starts_at,
       endsAt: auction.ends_at,
+      now: auctionNow,
     });
 
     if (canonical.lifecycle === 'upcoming') {
@@ -42686,12 +42981,20 @@ app.get('/auctions/:auctionId', async (request, reply) => {
 
   const startsAt = new Date(row.starts_at);
   const endsAt = new Date(row.ends_at);
+  // This payload is where the app's whole clock discipline is anchored:
+  // useAuctionDetail.ts hands `serverNow` below to useServerClock, and every
+  // countdown, "closing soon" marker and bid CTA gate on the detail screen is
+  // derived from it. It has to be the clock that owns `ends_at` - the one the
+  // sweep closes the lot with and the rails listed it under - or the app counts
+  // down to a deadline its own server disagrees with (lib/auctionClock.ts).
+  const now = await readDatabaseNow(db);
   const canonical = resolveCanonicalLifecycle({
     cancelledAt: row.cancelled_at,
     settledAt: row.settled_at,
     winnerBidderId: row.winner_bidder_id,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
+    now,
   });
   const computedStatus = canonical.lifecycle;
   const currentBid = Number(row.current_bid_gbp);
@@ -42901,7 +43204,7 @@ app.get('/auctions/:auctionId', async (request, reply) => {
           ? b.retracted_reason
           : null,
     })),
-    serverNow: new Date().toISOString(),
+    serverNow: now.toISOString(),
   };
 });
 
@@ -43019,6 +43322,11 @@ app.get('/auctions/watchlist', async (request, reply) => {
     params
   );
 
+  // Classified under the same clock the watchlist rows were selected under -
+  // the rails above filter on NOW(), and a lot they call live must not be
+  // mapped as ended by this host's clock (lib/auctionClock.ts).
+  const now = await readDatabaseNow(db);
+
   const hasMore = result.rows.length > limit;
   const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
@@ -43026,6 +43334,7 @@ app.get('/auctions/watchlist', async (request, reply) => {
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: row.cancelled_at,
       settledAt: row.settled_at,
+      now,
       winnerBidderId: row.winner_bidder_id,
       startsAt: row.starts_at,
       endsAt: row.ends_at,
@@ -43255,6 +43564,11 @@ app.get('/users/me/auction-bids', async (request, reply) => {
     params
   );
 
+  // The board this feeds stamps its countdown from `serverNow`, and the
+  // live/ended/awaiting-payment split below is the same classification the
+  // auction rails make: one clock, the database's (lib/auctionClock.ts).
+  const now = await readDatabaseNow(db);
+
   const hasMore = result.rows.length > limit;
   const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
@@ -43262,6 +43576,7 @@ app.get('/users/me/auction-bids', async (request, reply) => {
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: row.cancelled_at,
       settledAt: row.settled_at,
+      now,
       winnerBidderId: row.winner_bidder_id,
       startsAt: row.starts_at,
       endsAt: row.ends_at,

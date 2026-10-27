@@ -2,7 +2,6 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
 import { Control } from '../../theme/designTokens';
@@ -28,7 +27,8 @@ export function NotificationHeaderActions({
   onOpenPreferences,
   onMarkAllRead,
 }: NotificationHeaderActionsProps) {
-  const { colors } = useAppTheme();
+  // No theme hook needed — every icon resolves its own theme colour inside
+  // AppIcon via token keys ('brand', 'textSecondary', 'textPrimary').
   const { t } = useAppTranslation('notifications');
   return (
     <View style={styles.headerActions}>
@@ -40,9 +40,15 @@ export function NotificationHeaderActions({
         hapticFeedback="light"
       >
         <AppIcon
-          name={activeFilter !== 'all' ? 'filter' : 'filter-outline'}
+          name="filter"
           size="md"
           color={activeFilter !== 'all' ? 'brand' : 'textSecondary'}
+          // Filled when a filter is active (outline/filled = inactive/active
+          // grammar). `focused` resolves the semantic pair's filled variant;
+          // naming 'filter' vs 'filter-outline' by hand never did — both
+          // strings resolved to the same outline glyph.
+          focused={activeFilter !== 'all'}
+          decorative
         />
       </AnimatedPressable>
       <AnimatedPressable
@@ -52,7 +58,7 @@ export function NotificationHeaderActions({
         accessibilityRole="button"
         hapticFeedback="light"
       >
-        <AppIcon name="settings-outline" size="md" color="textSecondary" />
+        <AppIcon name="settings-outline" size="md" color="textSecondary" decorative />
       </AnimatedPressable>
       {unreadCount > 0 ? (
         <AnimatedPressable
@@ -62,7 +68,7 @@ export function NotificationHeaderActions({
           accessibilityLabel={t('header.markAllReadA11y', { count: unreadCount })}
           hapticFeedback="light"
         >
-          <AppIcon name="checkmark-done-outline" size={Control.icon} color="textPrimary" />
+          <AppIcon name="checkmark-done-outline" size="standard" color="textPrimary" decorative />
         </AnimatedPressable>
       ) : null}
     </View>

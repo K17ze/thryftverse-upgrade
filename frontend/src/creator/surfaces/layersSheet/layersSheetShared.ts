@@ -52,7 +52,7 @@ export function getLayerDisplayName(layer: CreatorLayer): string {
     case 'look':
       return layer.payload.snapshotCaption?.slice(0, 30) || 'Look';
     case 'vote':
-      return layer.payload.question.slice(0, 30) || 'Vote';
+      return layer.payload.question.slice(0, 30) || 'Poll';
     case 'quiz':
       return layer.payload.question.slice(0, 30) || 'Quiz';
     case 'question':

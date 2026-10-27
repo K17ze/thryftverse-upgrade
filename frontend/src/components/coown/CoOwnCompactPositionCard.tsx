@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -114,7 +114,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
 
       {attentionLabel ? (
         <View style={styles.attentionRow}>
-          <Ionicons name="alert-circle-outline" size={13} color={colors.warningText} />
+          <AppIcon concept="error" size={13} color="warningText" decorative />
           <Text style={[styles.attentionText, { color: colors.warningText }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{attentionLabel}</Text>
         </View>
       ) : null}
@@ -123,10 +123,12 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
         <View style={styles.performanceWrap}>
           {hasGainLoss ? (
             <View style={styles.performanceRow}>
-              <Ionicons
+              <AppIcon
                 name={gainDirection === 'up' ? 'arrow-up' : gainDirection === 'down' ? 'arrow-down' : 'remove'}
-                size={12}
+            variant="filled"
+                size="micro"
                 color={gainColor}
+                decorative
               />
               <Text style={[styles.performanceText, { color: gainColor }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>
                 {gainLossLabel} · {gainLossPct! > 0 ? '+' : ''}{gainLossPct!.toFixed(2)}%
@@ -141,7 +143,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
         </View>
         <View style={styles.viewAffordance}>
           <Text style={[styles.viewText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.25}>View position</Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+          <AppIcon concept="forward" size="xs" color="textMuted" decorative />
         </View>
       </View>
     </AnimatedPressable>

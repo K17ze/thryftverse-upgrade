@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, Platform, ActivityIndicator, Pressable } from 'react-native';
-import { Space, FontFamily } from '../../../theme/designTokens';
+import { Control, Space, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -338,7 +338,7 @@ const waveStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 44,
+    minHeight: Control.row,
     flex: 1,
   },
   errorText: {
@@ -349,7 +349,7 @@ const waveStyles = StyleSheet.create({
   },
   errorRetry: {
     minWidth: 44,
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: Space.xs,

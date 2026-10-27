@@ -6,7 +6,7 @@ import {
   LayoutChangeEvent,
   ActivityIndicator } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
-import { Elevation, HitSlop } from '../../../theme/designTokens';
+import { Control, Elevation, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
@@ -248,7 +248,13 @@ export function LookCanvasStage({
             <Text style={[styles.sourceLookErrorText, { color: colors.dangerText }]}>{draftError}</Text>
             {onRetryDraft && (
               <Pressable onPress={onRetryDraft}
-                style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+                style={({ pressed }) => ({
+                  // This text action is a full-width banner control, so grow
+                  // its drawn row rather than borrowing space with hitSlop.
+                  minHeight: Control.row,
+                  justifyContent: 'center',
+                  opacity: pressed ? 0.7 : 1,
+                })}
                 accessibilityRole="button" accessibilityLabel="Retry loading draft"
                 accessibilityHint="Attempts to reopen the saved draft">
                 <Text style={[styles.sourceLookErrorRetry, { color: colors.dangerText }]}>Retry</Text>

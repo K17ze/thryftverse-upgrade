@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 
 export interface OutfitBuilderUndoRedoBarProps {
   canUndo: boolean;
@@ -36,7 +36,7 @@ function OutfitBuilderUndoRedoBarImpl({
         accessibilityHint="Reverts the outfit to its previous state"
         hapticFeedback="light"
       >
-        <Ionicons name="arrow-undo" size={18} color={canUndo ? colors.textPrimary : colors.textMuted} />
+        <AppIcon name="arrow-undo" size="compact" color={canUndo ? 'textPrimary' : 'textMuted'} decorative />
         <Text style={[styles.undoRedoLabel, !canUndo && styles.undoRedoLabelDisabled]}>Undo</Text>
       </AnimatedPressable>
       <AnimatedPressable
@@ -50,7 +50,7 @@ function OutfitBuilderUndoRedoBarImpl({
         hapticFeedback="light"
       >
         <Text style={[styles.undoRedoLabel, !canRedo && styles.undoRedoLabelDisabled]}>Redo</Text>
-        <Ionicons name="arrow-redo" size={18} color={canRedo ? colors.textPrimary : colors.textMuted} />
+        <AppIcon name="arrow-redo" size="compact" color={canRedo ? 'textPrimary' : 'textMuted'} decorative />
       </AnimatedPressable>
     </View>
   );

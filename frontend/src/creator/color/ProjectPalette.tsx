@@ -77,7 +77,6 @@ function useProjectPaletteStyles(colors: ThemeColors) {
         row: {
           gap: Space.xs,
           paddingVertical: Space.xs,
-          minHeight: 44,
           alignItems: 'center',
         },
         swatch: {

@@ -41,6 +41,7 @@ import Reanimated, {
   Easing } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../common/AppIcon';
 import { Space, Radius, Stroke, Elevation} from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -221,7 +222,7 @@ export function ContextMenu({
                     accessibilityLabel={action.label}
                     accessibilityRole="button"
                   >
-                    {action.icon && <Ionicons name={action.icon} size={22} color={color} />}
+                    {action.icon && <AppIcon name={action.icon} size="standard" color={color} decorative />}
                     <Text
                       style={[
                         styles.actionLabel,

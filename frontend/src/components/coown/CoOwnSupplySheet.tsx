@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { AppIcon } from '../common/AppIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSheet } from '../BottomSheet';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnOwnershipPanel } from './CoOwnOwnershipPanel';
 import type { CoOwnSettlementMode, CoOwnSupplyBuckets } from './CoOwnOwnershipPanel';
@@ -47,25 +48,8 @@ export function CoOwnSupplySheet({
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      accessibilityViewIsModal
-    >
-      <View style={styles.backdrop}>
-        <Pressable style={styles.backdropPress} onPress={onClose} accessibilityLabel="Close supply structure" />
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.background,
-              paddingBottom: Math.max(insets.bottom, Space.md),
-            },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.85} scrollable={false}>
+        <View style={[styles.content, { paddingBottom: Math.max(insets.bottom, Space.md) }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>
               Supply structure
@@ -77,7 +61,7 @@ export function CoOwnSupplySheet({
               accessibilityRole="button"
               style={styles.closeBtn}
             >
-              <Ionicons name="close" size={22} color={colors.textSecondary} />
+              <AppIcon concept="close" size="standard" color="textSecondary" decorative />
             </Pressable>
           </View>
           <ScrollView
@@ -88,30 +72,13 @@ export function CoOwnSupplySheet({
             <CoOwnOwnershipPanel {...panelProps} />
           </ScrollView>
         </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdropPress: {
-    flex: 1,
-  },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    maxHeight: '85%',
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.sm,
-    alignSelf: 'center',
-    marginTop: Space.sm,
+  content: {
+    paddingHorizontal: Space.md,
   },
   header: {
     flexDirection: 'row',

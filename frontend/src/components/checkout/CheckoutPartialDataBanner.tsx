@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Space, FontFamily, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -23,7 +24,7 @@ function CheckoutPartialDataBannerBase({ icon, message, actionLabel, onAction }:
 
   return (
     <View style={styles.banner}>
-      <Ionicons name={icon} size={16} color={colors.warningText} importantForAccessibility="no" />
+      <AppIcon name={icon} size="sm" color="warningText" decorative />
       <Text style={styles.message} numberOfLines={3} maxFontSizeMultiplier={2}>
         {message}
       </Text>

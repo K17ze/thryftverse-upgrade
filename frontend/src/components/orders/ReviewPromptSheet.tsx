@@ -1,13 +1,14 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Control, Space, Radius } from '../../theme/designTokens';
+import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
 import { CachedImage } from '../CachedImage';
 import { haptics } from '../../utils/haptics';
+import { BottomSheet } from '../BottomSheet';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -60,26 +61,13 @@ export function ReviewPromptSheet({
     : null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable
-        style={styles.backdrop}
-        onPress={onClose}
-        accessibilityLabel="Close review prompt"
-        accessibilityRole="button"
-      
-        hitSlop={Control.glyphHitSlop}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()} accessibilityRole="button">
-          <View style={styles.handle} />
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.7}>
+        <View style={styles.content}>
 
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerIcon}>
-              <Ionicons name="star-outline" size={20} color={colors.brand} />
+              <AppIcon concept="star" size="md" color="brand" decorative />
             </View>
             <Text style={styles.title}>How was your order?</Text>
             <Text style={styles.subtitle}>
@@ -99,7 +87,7 @@ export function ReviewPromptSheet({
                 />
               ) : (
                 <View style={[styles.itemImage, styles.itemImageFallback]}>
-                  <Ionicons name="shirt-outline" size={18} color={colors.textMuted} />
+                  <AppIcon name="shirt-outline" size="compact" color="textMuted" decorative />
                 </View>
               )}
               <Text style={styles.itemTitle} numberOfLines={2}>{itemTitle ?? 'Your item'}</Text>
@@ -118,10 +106,12 @@ export function ReviewPromptSheet({
                 accessibilityRole="button"
                 accessibilityLabel={`${star} star${star > 1 ? 's' : ''}`}
               >
-                <Ionicons
-                  name={selectedRating >= star ? 'star' : 'star-outline'}
-                  size={36}
-                  color={selectedRating >= star ? colors.brand : colors.textMuted}
+                <AppIcon
+                  concept="star"
+                  variant={selectedRating >= star ? 'filled' : 'outline'}
+                  size="hero"
+                  color={selectedRating >= star ? 'brand' : 'textMuted'}
+                  decorative
                 />
               </AnimatedPressable>
             ))}
@@ -135,7 +125,7 @@ export function ReviewPromptSheet({
           <View style={styles.actions}>
             <AppButton
               title="Write a review"
-              icon={<Ionicons name="create-outline" size={16} color={colors.textInverse} />}
+              icon={<AppIcon concept="edit" size="sm" color="textInverse" decorative />}
               variant="primary"
               size="md"
               onPress={handleWriteReview}
@@ -151,32 +141,17 @@ export function ReviewPromptSheet({
               <Text style={styles.skipText}>Maybe later</Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </View>
+    </BottomSheet>
   );
 }
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: colors.overlay },
-  sheet: {
-    backgroundColor: colors.background,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    paddingBottom: Space.xl },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.sm,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginTop: Space.sm,
-    marginBottom: Space.md },
+  content: {
+    paddingBottom: Space.xl,
+  },
   header: {
     alignItems: 'center',
     paddingHorizontal: Space.md,

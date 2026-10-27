@@ -6,14 +6,14 @@ import {
   Text,
   Pressable,
   useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
 import { stickerInkFor } from './stickerInk';
+import { formatTimeChip } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
 
 // ── Time Picker ───────────────────────────────────────────────────
 
@@ -29,16 +29,17 @@ export const TimePicker = React.memo(function TimePicker({ onClose, onAddLayer, 
 
   const [format, setFormat] = useState<'time' | 'date' | 'datetime'>(existingPayload?.format ?? 'time');
   const now = new Date();
-  const previewStr = format === 'time'
-    ? now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-    : format === 'date'
-    ? now.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    : now.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const previewStr = formatTimeChip(now, format);
 
   const handleAdd = useCallback(() => {
+    const stamp = new Date();
     const payload: TimePayload = {
-      displayTime: new Date().toISOString(),
+      displayTime: stamp.toISOString(),
       format,
+      // The clock string is stored with the sticker: the pill that previews
+      // below is the pill the published frame draws, whatever locale each
+      // renderer happens to run in.
+      label: formatTimeChip(stamp, format),
       // The time pill carries no ground of its own, so the component paints it
       // with the theme surface - and a fixed `#ffffff` on that surface is
       // 1.09:1 in the light theme. The ink comes from the surface it will sit on.
@@ -61,7 +62,7 @@ export const TimePicker = React.memo(function TimePicker({ onClose, onAddLayer, 
     <PickerShell title={isEditing ? 'Edit Time' : 'Add Time'} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={styles.stickerPreviewPill}>
-          <Ionicons name="time-outline" size={IconGrammar.metadata} color={colors.scrimTextPrimary} aria-hidden={true} />
+          <AppIcon name="time-outline" size="sm" color="scrimTextPrimary" decorative />
           <Text style={styles.stickerPreviewPillText}>{previewStr}</Text>
         </View>
         <Text style={styles.pickerSectionLabel}>Format</Text>
@@ -81,7 +82,7 @@ export const TimePicker = React.memo(function TimePicker({ onClose, onAddLayer, 
               accessibilityState={{ selected: format === f.key }}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name={f.icon} size={IconGrammar.standard} color={format === f.key ? colors.brand : colors.textSecondary} aria-hidden={true} />
+              <AppIcon name={f.icon} size="standard" color={format === f.key ? 'brand' : 'textSecondary'} decorative />
             </Pressable>
           ))}
         </View>

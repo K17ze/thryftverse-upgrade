@@ -905,11 +905,60 @@
       "unsettledSaleProceeds": "Hesaplanmamış satış gelirleri",
       "withdrawable": "Çekilebilir",
       "sellerEarnings": "Satıcı kazançları",
+      "earnings": {
+        "awaitingDelivery": "Teslimat bekleniyor",
+        "heldUntil": "{{date}} tarihine kadar bekletiliyor",
+        "releaseDue": "Bekletme süresi doldu — aktarım uygulanıyor",
+        "releaseNotScheduled": "Teslimat onaylandı — aktarım henüz planlanmadı",
+        "deliveryException": "İstisna — fonlar çözüm bekliyor",
+        "onHold": "Bekletiliyor",
+        "exceptionHeld": "Bekletiliyor — teslimat istisnası",
+        "showingOfTotal": "{{total}} kayıttan {{shown}} gösteriliyor"
+      },
       "safeguarded": "Koruma altında",
       "safeguardingPending": "Koruma bekleniyor",
       "evidence": "Kanıt",
       "terms": "Şartlar",
-      "activity": "Etkinlik"
+      "activity": "Etkinlik",
+      "history": {
+        "errorTitle": "Geçmiş yüklenemedi",
+        "errorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+        "retry": "Tekrar dene",
+        "emptyTitle": "Henüz işlem yok",
+        "emptySubtitle": "Alım satıma başladığınızda 1ZE ve itibari para işlemleriniz burada görünecek.",
+        "loadMoreRetry": "Daha fazlası yüklenemedi · Tekrar dene",
+        "loadMoreRetryA11y": "Daha fazla etkinlik yüklemeyi tekrar dene",
+        "loadingMore": "Daha fazlası yükleniyor…",
+        "rowA11y": "{{label}}, {{direction}} {{amount}}, {{time}}",
+        "title": "Etkinlik",
+        "subtitle": "Cüzdan para hareketleri",
+        "filterAll": "Tümü",
+        "filter1ze": "1ZE",
+        "filterFiat": "İtibari para",
+        "filterAllA11y": "Tüm etkinliği göster",
+        "filter1zeA11y": "1ZE etkinliğini göster",
+        "filterFiatA11y": "İtibari para etkinliğini göster"
+      },
+      "direction": {
+        "credit": "alacak",
+        "debit": "borç"
+      },
+      "txDetail": {
+        "status": {
+          "posted": "İşlendi"
+        },
+        "date": "Tarih",
+        "type": "Tür",
+        "asset": "Varlık",
+        "amount": "Tutar",
+        "balanceAfter": "Sonraki bakiye",
+        "reference": "Referans",
+        "related": "İlgili",
+        "fee": "Ücret",
+        "anchor": "Referans değer (INR)",
+        "rate": "Altın kuru (INR/g)",
+        "copy": "{{value}} kopyala"
+      }
     },
     "order": {
       "title": "Sipariş",
@@ -922,6 +971,14 @@
       "statusRefunded": "Geri ödendi",
       "holdBuyerUntil": "Ürün {{time}} tarihine kadar ayrıldı — bu siparişi korumak için o zamana kadar ödeyin",
       "holdBuyerLapsed": "Bu ürün için ayırma süreniz doldu — diğer alıcılara açılabilir",
+      "escrowTitle": "Ödeme emanet hesapta bekletiliyor",
+      "escrowAwaitingDelivery": "Ödeme onaylandı. Satıcı, teslimat onaylandığında ödeme alır.",
+      "escrowSellerHoldsUntilDelivery": "Teslimat onaylandığında ödemeniz yapılır.",
+      "escrowConfirmToRelease": "Teslimat onaylandı. Satıcıya ödemenin aktarılması için alımı onaylayın.",
+      "escrowWindowUntil": "{{date}} tarihine kadar sorun bildirebilirsiniz. Sonrasında ödeme satıcıya aktarılır.",
+      "escrowWindowClosed": "Sorun bildirme süresi doldu. Satıcıya ödeme işlem sırada.",
+      "escrowHeldUnspecified": "Bu sipariş sonuçlanana kadar ödemeniz bekletiliyor.",
+      "escrowReleasedToSeller": "Bu siparişin ödemesi satıcıya aktarıldı.",
       "holdSellerUntil": "Alıcı için {{time}} tarihine kadar ayrıldı",
       "holdSellerLapsed": "Alıcının ayırma süresi doldu — bu sipariş iptal edilebilir",
       "receipt": {
@@ -947,7 +1004,116 @@
         "buyNowBelowBid": "«Hemen al» fiyatı, başlangıç teklifinden yüksek olmalıdır.",
         "live": "Açık artırma artık canlı.",
         "scheduled": "Açık artırma başarıyla planlandı.",
-        "launchFailed": "Açık artırma başlatılamadı. Lütfen tekrar deneyin."
+        "launchFailed": "Açık artırma başlatılamadı. Lütfen tekrar deneyin.",
+        "reserveAboveBuyNow": "Taban fiyat, «Hemen al» fiyatından yüksek olamaz.",
+        "scheduledStart": "{{date}} {{time}}'de başlar",
+        "launchCta": "Canlı açık artırmayı başlat",
+        "scheduleCta": "Açık artırmayı planla",
+        "launchingCta": "Başlatılıyor…",
+        "schedulingCta": "Planlanıyor…",
+        "resultLiveTitle": "Açık artırma canlı",
+        "resultScheduledTitle": "Açık artırmanız planlandı",
+        "enterLiveRoom": "Canlı açık artırma odasına gir",
+        "viewAuction": "Açık artırmayı görüntüle",
+        "instantDropInsight": "Anında drop — parçanız şimdi canlı podyumda görünür.",
+        "scheduledDropInsight": "Planlanan drop'lar, geri sayım başlamadan önce parçayı izleyen koleksiyonerlere bildirim gönderir.",
+        "headerTitle": "Açık artırma drop'u başlat",
+        "headerSubtitle": "Arşiv Canlı Stüdyosu",
+        "phaseTiming": "Drop ve zamanlama",
+        "phaseEconomics": "Ekonomi ve basamaklar",
+        "selectionEyebrow": "Arşiv seçimi",
+        "selectionHeading": "Drop için planlanan parça",
+        "noPieceSelected": "Parça seçilmedi",
+        "catalogValuation": "Katalog değerlemesi",
+        "switchPiece": "Parça değiştir ({{count}} mevcut)",
+        "scheduleEyebrow": "Drop takvimi",
+        "scheduleHeading": "Başlatma zaman aralığı",
+        "durationEyebrow": "Süre sınırı",
+        "durationHeading": "Drop süresi",
+        "window": {
+          "m0": "Şimdi canlı drop",
+          "m30": "30 dakika içinde",
+          "m60": "1 saat içinde",
+          "m180": "3 saat içinde"
+        },
+        "windowBadge": {
+          "m0": "Anında",
+          "m30": "Tanıtım",
+          "m60": "Altın saat",
+          "m180": "Trafik zirvesi"
+        },
+        "duration": {
+          "h3": "3 saat Blitz",
+          "h6": "6 saat Prime",
+          "h12": "12 saat Akşam",
+          "h24": "24 saat Tam gün",
+          "h72": "3 gün Arşiv"
+        },
+        "durationSub": {
+          "h3": "Yüksek yoğunluk",
+          "h6": "Standart aralık",
+          "h12": "Saat dilimleri arası",
+          "h24": "Maksimum erişim",
+          "h72": "Koleksiyoner parçası"
+        },
+        "liveNow": "Şimdi canlı",
+        "liveImmediately": "Hemen canlı",
+        "editTiming": "Zamanlamayı düzenle",
+        "startsInMinutes": "{{minutes}} dk içinde başlar",
+        "durationFallback": "{{hours}} sa",
+        "floorEyebrow": "Başlangıç tabanı",
+        "floorHeading": "Açılış teklifi",
+        "startingBidA11y": "Başlangıç teklifi",
+        "equivalentTo": "{{amount}} tutarına eşdeğer",
+        "quickPresets": "Hızlı hazır ayarlar:",
+        "presetFloor50": "%50 taban",
+        "presetValue70": "%70 değer",
+        "presetRetail90": "%90 perakendeye yakın",
+        "minBidStep": "Minimum teklif adımı",
+        "minBidStepHint": "Her yeni teklif, bir öncekini en az bu tutarla geçmelidir.",
+        "minBidStepA11y": "Minimum teklif adımı",
+        "invalidIncrement": "Geçerli bir teklif adımı girin.",
+        "incrementTooLarge": "Teklif adımı çok büyük.",
+        "reserveEyebrow": "Koruma güvencesi",
+        "confidentialPill": "Gizli",
+        "reserveHeading": "Taban fiyat (isteğe bağlı)",
+        "reserveDesc": "Teklif verenlerden gizlenir. Teklifler taban fiyatınıza ulaşmazsa satma zorunluluğunuz yoktur.",
+        "reserveA11y": "Taban fiyat",
+        "reservePlaceholder": "0,00 (taban fiyat istemiyorsanız boş bırakın)",
+        "protectedAt": "{{amount}} ile korunuyor",
+        "setReserve": "Taban fiyat belirle:",
+        "presetReserve20": "Başlangıcın %20 üzeri",
+        "presetReserveRetail": "Katalog fiyatı",
+        "clearReserve": "Temizle",
+        "buyNowEyebrow": "Anında kilit açma",
+        "buyNowHeading": "«Hemen al» seçeneği",
+        "buyNowTitle": "Anında ödemeyi etkinleştir",
+        "buyNowDesc": "Kararlı bir alıcının açık artırmayı sonlandırıp anında satın almasını sağlar.",
+        "buyNowA11y": "«Hemen al» fiyatı",
+        "instantBuyoutAt": "{{amount}} ile anında satın alma",
+        "invalidBuyNow": "Geçerli bir «Hemen al» fiyatı girin.",
+        "settlementHeading": "Açık artırma protokolü güvencesi",
+        "protocolFeeLabel": "Protokol ücreti",
+        "protocolFeeValue": "Başarılı satışta %3",
+        "escrowLabel": "Emanet serbest bırakma",
+        "escrowValue": "Teslimat onaylandığında serbest bırakılır",
+        "antiSnipingLabel": "Son saniye teklifi koruması",
+        "antiSnipingValue": "Son 5 dakikadaki tekliflerde +5 dk",
+        "continueCta": "Drop ekonomisini yapılandır →",
+        "continueA11y": "Ekonomi adımına geç",
+        "backToTiming": "Zamanlama",
+        "launchA11y": "Açık artırma drop'unu başlat",
+        "resultOpeningBid": "Açılış teklifi",
+        "resultReserve": "Taban fiyat (gizli)",
+        "resultBuyNow": "«Hemen al» tavanı",
+        "returnToStudio": "Satıcı stüdyosuna dön",
+        "picker": {
+          "title": "Bir parça seçin",
+          "search": "İlanlarınızda arayın",
+          "noMatches": "Aramanızla eşleşen ilan yok",
+          "empty": "Kullanılabilecek ilan yok",
+          "rowA11y": "{{title}} seç"
+        }
       }
     }
   },
@@ -2089,6 +2255,89 @@
       "processing": "İşleniyor",
       "loadError": "Bu görüntü yüklenemedi.",
       "retry": "Yeniden dene"
+    },
+    "capture": {
+      "reviewRetake": "Yeniden çek",
+      "reviewRetakeLabel": "Fotoğrafı yeniden çek",
+      "reviewRetakeHint": "Çekimi siler ve kameraya döner",
+      "reviewUse": "Kullan",
+      "reviewUseHint": "Bu çekimle düzenleyiciyi açar",
+      "reviewSearch": "Ara",
+      "reviewSearchHint": "Çekilen fotoğrafla görsel arama başlatır",
+      "reviewSave": "Kaydet",
+      "reviewSaveHint": "Bu çekimi film rulonuza kaydeder",
+      "reviewSaved": "Kaydedildi",
+      "reviewSaveDone": "Film rulosuna kaydedildi",
+      "reviewSavePermission": "Kaydetmek için fotoğraf erişimine izin verin",
+      "reviewSaveError": "Bu çekim kaydedilemedi",
+      "reviewSend": "Gönder",
+      "reviewSendHint": "Bu çekimle yayınlama sayfasını açar",
+      "reviewCaptionHint": "Açıklama eklemek için dokunun",
+      "reviewCaptionHintA11y": "Düzenleyiciyi açıklama aracı hazır şekilde açar",
+      "railFlip": "Kamerayı çevir",
+      "railFlipHint": "Ön ve arka kamera arasında geçiş yapar",
+      "railFlash": "Flaş {{state}}",
+      "railFlashHint": "Flaşı kapalı, açık ve otomatik arasında değiştirir",
+      "flashOff": "kapalı",
+      "flashOn": "açık",
+      "flashAuto": "otomatik",
+      "railMore": "Daha fazla",
+      "railMoreHint": "Zamanlayıcı, ızgara, eller serbest, hız, yeşil ekran ve çoklu çekim araçlarını açar",
+      "countdownPhoto": "Fotoğraf",
+      "countdownVideo": "Video",
+      "countdownA11y": "{{seconds}} saniye içinde {{action}}",
+      "stagingFrame": "Kare {{index}} / {{count}}",
+      "stagingSelectHint": "Bu kareyi seçer",
+      "stagingDeselectHint": "Bu karenin seçimini kaldırır",
+      "stagingRemove": "{{index}}. kareyi kaldır",
+      "stagingRemoveHint": "Bu çekimi seriden kaldırır",
+      "stagingDone": "Bitti ({{count}})",
+      "stagingDoneA11y": "Bitti, {{count}} çekim seçildi",
+      "stagingDoneHint": "Çoklu çekimi bitirir ve tüm çekimlerle düzenleyiciyi açar"
+    },
+    "text": {
+      "emphasis": "Vurgu",
+      "spacing": "Aralık",
+      "tracking": "İzleme",
+      "trackingSlider": "İzleme kaydırıcısı",
+      "lineHeight": "Satır yüksekliği",
+      "lineHeightSlider": "Satır yüksekliği kaydırıcısı",
+      "bold": "Kalın metin",
+      "italic": "İtalik metin",
+      "underline": "Altı çizili metin",
+      "emphasisHint": "{{name}} vurgusunu açar veya kapatır",
+      "emphasisUnavailable": "{{name}} bu yazı tipinde kullanılamıyor",
+      "colorTargetText": "Metin",
+      "colorTargetBox": "Kutu",
+      "colorTargetHint": "Seçilen rengi {{target}} öğesine uygular",
+      "colorTargetA11y": "Renk {{target}}",
+      "colorScopeCaptionBox": "Açıklama kutusu"
+    },
+    "upload": {
+      "phase": {
+        "preparing": "Medya hazırlanıyor…",
+        "transferring": "Yükleniyor…",
+        "finalizing": "Tamamlanıyor…",
+        "done": "Yükleme tamamlandı"
+      },
+      "failedAtPhase": {
+        "preparing": "Medya hazırlanırken hata oluştu",
+        "transferring": "Yüklenirken hata oluştu",
+        "finalizing": "Tamamlanırken hata oluştu"
+      },
+      "normalization": {
+        "applied": "Medya yükleme için optimize edildi",
+        "skipped": "Çekildiği haliyle yüklendi"
+      }
+    },
+    "drafts": {
+      "quarantinedBadge": "Kurtarma gerekiyor",
+      "quarantinedHint": "Bu taslak hasarlı olabilir; gelecekteki bir güncellemeyle kurtarılabilir",
+      "resumeError": {
+        "quarantined": "Bu taslak açılamıyor. Gelecekteki bir güncellemeyle kurtarılabilir.",
+        "pendingDeletion": "Bu taslak siliniyor ve şu anda açılamıyor."
+      },
+      "resumeRepaired": "Taslak, bazı içerikler kaldırılarak açıldı"
     }
   },
   "auth": {
@@ -2236,5 +2485,55 @@
       "deniedBody": "Bu uygulama yalnızca 18 yaş ve üzeri kişiler için kullanılabilir.",
       "close": "Uygulamayı kapat",
       "iosCloseHint": "Uygulamayı kapatmak için ekranın altından yukarı kaydırın."
+  },
+  "pulseFeed": {
+    "filter": {
+      "all": "Tümü",
+      "auction_live": "Canlı açık artırmalar",
+      "fresh_drop": "Yeni drop'lar",
+      "price_drop": "İndirimler",
+      "emptyTitle": "Burada henüz bir şey yok",
+      "emptySubtitle": "Şu anda bu türde öğe yok."
+    },
+    "type": {
+      "auction_live": "Canlı açık artırma",
+      "fresh_drop": "Yeni drop",
+      "price_drop": "İndirim",
+      "sold": "Satıldı"
+    }
+  },
+  "notifications": {
+    "rows": {
+      "commerce": {
+        "smartSell": "Smart Sell güncellemesi",
+        "caseOpened": "Talep açıldı"
+      },
+      "auction": {
+        "secondChance": "İkinci şans",
+        "newBid": "Yeni teklif",
+        "cancelled": "Açık artırma iptal edildi",
+        "reserveNotMet": "Taban fiyata ulaşılmadı",
+        "awaitingPayment": "Ödeme bekleniyor",
+        "paymentExpired": "Ödeme süresi doldu",
+        "sold": "Satıldı"
+      },
+      "financial": {
+        "buyoutAccepted": "Satın alma kabul edildi",
+        "verificationResponded": "Doğrulama yanıtı",
+        "priceAlert": "Fiyat uyarısı",
+        "dripReceipt": "Dağıtım makbuzu"
+      },
+      "system": {
+        "reviewModerated": "Değerlendirme denetlendi",
+        "publicationSuccess": "Zamanlanmış gönderi yayınlandı",
+        "publicationBlocked": "Zamanlanmış gönderi engellendi",
+        "publicationFailed": "Zamanlanmış gönderi başarısız",
+        "operatorReply": "Destek yanıtladı",
+        "infoRequested": "Destek bilgi istiyor",
+        "caseResolved": "Talep çözüldü",
+        "opsAlert": "Hizmet uyarısı",
+        "safetyOutcome": "Güvenlik incelemesi tamamlandı"
+      }
+    }
   }
 }

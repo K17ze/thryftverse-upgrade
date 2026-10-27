@@ -2,13 +2,14 @@ import React from 'react';
 import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, FontFamily, Space } from '../../theme/designTokens';
+import { FontFamily, Space } from '../../theme/designTokens';
+import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /**
  * FormSheet — keyboard-aware, stable title/action, no decorative blur.
  *
- * Standard radius (16px), subtle shadow. A pinned title bar with optional
+ * Standard sheet radius, subtle shadow. A pinned title bar with optional
  * left/right actions stays stable above the scrolling content so the user
  * always knows what they are editing and how to escape. Used for forms,
  * editors, and settings panels.
@@ -116,15 +117,16 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      // The bar carries controls, so it declares the row box (48) - the
-      // action buttons inside already do; a title-only bar takes the same.
-      minHeight: Control.row,
+      // The title band uses the measured `bottom_sheet_header_cell_height`
+      // (60dp), replacing the former 48pt title bar. Its action slots use the
+      // measured `m3_btn_dialog_btn_min_width` (64dp) and the 48pt action box.
+      minHeight: SheetChrome.header.minHeight,
       marginBottom: Space.sm },
     actionSlot: {
-      minWidth: 64,
+      minWidth: SheetChrome.done.minWidth,
       alignItems: 'flex-start' },
     actionButton: {
-      minHeight: Control.row,
+      minHeight: SheetChrome.done.minHeight,
       justifyContent: 'center',
       paddingHorizontal: Space.xs },
     actionText: {

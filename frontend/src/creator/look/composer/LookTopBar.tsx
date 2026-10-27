@@ -2,7 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { IconGrammar, Scrim } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -113,7 +114,7 @@ export function LookTopBar({
                     accessibilityHint={t('composer.selectAllHint')}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="checkmark-done-outline" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                    <AppIcon name="checkmark-done-outline" size="standard" color="scrimTextPrimary" decorative />
                   </PressScale>
                 </View>
               </>
@@ -139,7 +140,7 @@ export function LookTopBar({
                     accessibilityHint={t('composer.moreOptionsHint')}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="ellipsis-horizontal" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                    <AppIcon concept="more" size="standard" color="scrimTextPrimary" decorative />
                   </PressScale>
                 </View>
               </>
@@ -153,7 +154,7 @@ export function LookTopBar({
                     accessibilityHint={t('composer.closeEditorHint')}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="close" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                    <AppIcon concept="close" size="standard" color="scrimTextPrimary" decorative />
                   </PressScale>
                   {isDirty && (
                     <View style={[styles.unsavedDot, { backgroundColor: colors.scrimTextPrimary }]} />
@@ -171,7 +172,7 @@ export function LookTopBar({
                     accessibilityState={{ disabled: !canUndo }}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="arrow-undo" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                    <CreatorGlyph name="undo" size={IconGrammar.standard} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
                   </PressScale>
                   <PressScale
                     onPress={handleRedo}
@@ -183,7 +184,7 @@ export function LookTopBar({
                     accessibilityState={{ disabled: !canRedo }}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="arrow-redo" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                    <CreatorGlyph name="redo" size={IconGrammar.standard} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
                   </PressScale>
                 </View>
 
@@ -196,7 +197,7 @@ export function LookTopBar({
                       accessibilityHint={t('composer.instantCutHint')}
                       hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     >
-                      <Ionicons name="flash-outline" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                      <AppIcon name="flash-outline" size="standard" color="scrimTextPrimary" decorative />
                     </PressScale>
                   ) : null}
                   <PressScale

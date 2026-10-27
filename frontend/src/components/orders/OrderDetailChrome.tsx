@@ -7,7 +7,7 @@ import {
   Pressable,
   ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, HitSlop } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
@@ -84,7 +84,7 @@ export function OrderDetailHeaderActions({
         {isRefreshing ? (
           <ActivityIndicator size="small" color={colors.textPrimary} />
         ) : (
-          <Ionicons name="refresh-outline" size={22} color={colors.textPrimary} aria-hidden={true} />
+          <AppIcon concept="refresh" size="standard" color="textPrimary" decorative />
         )}
       </Pressable>
       <Pressable
@@ -94,7 +94,7 @@ export function OrderDetailHeaderActions({
         accessibilityRole="button"
         accessibilityLabel="More options"
       >
-        <Ionicons name="ellipsis-horizontal" size={22} color={colors.textPrimary} aria-hidden={true} />
+        <AppIcon concept="more" size="standard" color="textPrimary" decorative />
       </Pressable>
     </View>
   );
@@ -111,7 +111,7 @@ export function OrderDetailLoadError({ onRetry }: OrderDetailLoadErrorProps) {
 
   return (
     <View style={styles.errorContainer}>
-      <Ionicons name="cloud-offline-outline" size={28} color={colors.textMuted} aria-hidden={true} />
+      <AppIcon name="cloud-offline-outline" size="xl" color="textMuted" decorative />
       <Text style={[styles.errorTitle, themed.errorTitle]}>Order could not be loaded</Text>
       <Text style={[styles.errorBody, themed.errorBody]}>Check your connection and try again.</Text>
       <Pressable
@@ -133,7 +133,7 @@ export function OrderDetailNotFound() {
 
   return (
     <View style={styles.errorContainer}>
-      <Ionicons name="document-outline" size={28} color={colors.textMuted} aria-hidden={true} />
+      <AppIcon name="document-outline" size="xl" color="textMuted" decorative />
       <Text style={[styles.errorTitle, themed.errorTitle]}>Order not found</Text>
     </View>
   );

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { BottomSheet } from '../BottomSheet';
+import { AppIcon } from '../common/AppIcon';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -62,16 +62,19 @@ export function CheckoutPaymentSelector({
                   ) : method.type === 'google_pay' ? (
                     <Text style={styles.walletIconText}>Google Pay</Text>
                   ) : method.type === 'bank_account' ? (
-                    <Ionicons
+                    <AppIcon
                       name="business"
-                      size={18}
-                      color={isSelected ? colors.brand : colors.textSecondary}
+                      size="compact"
+                      color={isSelected ? 'brand' : 'textSecondary'}
+                      decorative
                     />
                   ) : (
-                    <Ionicons
+                    <AppIcon
                       name="card"
-                      size={18}
-                      color={isSelected ? colors.brand : colors.textSecondary}
+                      variant="filled"
+                      size="compact"
+                      color={isSelected ? 'brand' : 'textSecondary'}
+                      decorative
                     />
                   )}
                 </View>
@@ -92,9 +95,9 @@ export function CheckoutPaymentSelector({
               {isSelecting && isSelected ? (
                 <ActivityIndicator size="small" color={colors.brand} />
               ) : isSelected ? (
-                <Ionicons name="checkmark-circle" size={22} color={colors.brand} />
+                <AppIcon name="checkmark-circle" size="standard" color="brand" decorative />
               ) : (
-                <Ionicons name="radio-button-off" size={22} color={colors.textMuted} />
+                <AppIcon name="radio-button-off" size="standard" color="textMuted" decorative />
               )}
             </Pressable>
           );
@@ -110,17 +113,17 @@ export function CheckoutPaymentSelector({
             accessibilityLabel="Add a new card"
           >
             <View style={styles.addCardIconWrap}>
-              <Ionicons name="add-circle-outline" size={18} color={colors.brand} />
+              <AppIcon name="add-circle-outline" size="compact" color="brand" decorative />
             </View>
             <Text style={styles.addCardText}>Add new card</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
           </Pressable>
         )}
       </ScrollView>
 
       {/* Secure payment trust indicator */}
       <View style={styles.trustFooter}>
-        <Ionicons name="lock-closed-outline" size={12} color={colors.textMuted} />
+        <AppIcon concept="lock" size="micro" color="textMuted" decorative />
         <Text style={styles.trustText}>Card details are collected securely</Text>
       </View>
     </BottomSheet>

@@ -16,6 +16,12 @@ import TestRenderer, { act } from 'react-test-renderer';
  *     that 409s)
  *   - out-of-order / replayed events can never regress price or status
  *   - LiveSellerLotPanel renders the running bid + honest outcome copy
+ *
+ * Extended in the live-lot checkout-hold arc (rounds 48-49): the hold a
+ * settlement created is stated on the host's lot card, a settlement that placed
+ * no order states nothing, and the host's surface makes exactly one bounded
+ * re-read at the instant its stated hold answer stops being evidence — adopting
+ * only the hold facts, never the bid telemetry it observed itself.
  */
 
 // ── Service boundary — liveShoppingApi ──────────────────────────────────
@@ -39,6 +45,9 @@ const likeHandlers: Array<(p: { sessionId?: string; totalLikes: number }) => voi
 const pinnedHandlers: Array<(m: unknown) => void> = [];
 
 const fetchSessionLotsMock = vi.fn<(id: string) => Promise<{ lots: unknown[] }>>();
+// Drives useSellerLotControls' settle path: the hold a settlement states, and the
+// absence of one, are both things a host's lot card has to get right.
+const settleLotMock = vi.fn<(sessionId: string, lotId: string) => Promise<unknown>>();
 const fetchStreamChatSnapshotMock = vi.fn<
   (id: string) => Promise<{ messages: unknown[]; pinnedMessage: unknown | null }>
 >();
@@ -54,6 +63,17 @@ vi.mock('../services/liveShoppingApi', () => ({
     })),
   fetchSessionLots: (id: string) => fetchSessionLotsMock(id),
   setCurrentLot: () => Promise.resolve({ success: true, lot: null }),
+  // useSellerLotControls imports the whole lot-action surface, so the mock has to
+  // supply all of it for that hook to load. Only settleLot carries a per-test
+  // answer here; the rest return well-shaped nothing.
+  DEFAULT_LOT_DURATION_SECONDS: 60,
+  openLot: (_sessionId: string, lotId: string) =>
+    Promise.resolve(makeLotAggregate({ id: lotId, status: 'open' })),
+  closeLot: (_sessionId: string, lotId: string) =>
+    Promise.resolve({ ...makeLotAggregate({ id: lotId, status: 'sold' }), settlementStatus: 'none' }),
+  cancelLot: (_sessionId: string, lotId: string) =>
+    Promise.resolve(makeLotAggregate({ id: lotId, status: 'cancelled' })),
+  settleLot: (sessionId: string, lotId: string) => settleLotMock(sessionId, lotId),
   subscribeToChat: (_id: string, cb: (p: unknown) => void) => {
     chatHandlers.push(cb);
     return () => {};
@@ -128,6 +148,12 @@ vi.mock('../hooks/useHaptic', () => ({
   }),
 }));
 
+// ── Toast — useSellerLotControls reports a failed lot action through it ─────
+const showToastMock = vi.fn();
+vi.mock('../context/ToastContext', () => ({
+  useToast: () => ({ show: showToastMock, hide: () => {}, clear: () => {} }),
+}));
+
 // ── Component mocks for the panel render tests ──────────────────────────
 vi.mock('../theme/ThemeContext', () => ({
   useAppTheme: () => ({
@@ -194,8 +220,9 @@ vi.mock('../i18n/useAppTranslation', () => ({
 }));
 
 import { useSellerBroadcast } from '../hooks/livestream/useSellerBroadcast';
+import { useSellerLotControls } from '../hooks/livestream/useSellerLotControls';
 import { LiveSellerLotPanel } from '../components/livestream/LiveSellerLotPanel';
-import type { LiveLotAggregate } from '../services/liveShoppingApi';
+import type { LiveLotAggregate, LotSettlementStatus } from '../services/liveShoppingApi';
 import type { ListingApiItem } from '../services/listingsApi';
 
 // ── Factories ───────────────────────────────────────────────────────────
@@ -299,6 +326,8 @@ beforeEach(() => {
   pinnedHandlers.length = 0;
   resnapshotHandlers.clear();
   fetchSessionLotsMock.mockReset();
+  settleLotMock.mockReset();
+  latestControls = null;
   fetchStreamChatSnapshotMock.mockReset().mockResolvedValue({ messages: [], pinnedMessage: null });
   latest = null;
 });
@@ -502,6 +531,163 @@ const allText = (renderer: TestRenderer.ReactTestRenderer) =>
   ).join(' | ');
 const hasButton = (renderer: TestRenderer.ReactTestRenderer, label: string) =>
   renderer.root.findAll((n) => n.props?.accessibilityLabel === label).length > 0;
+
+// ── Host lot controls — the hold a host settles, and the one wake it makes ──
+type LotControls = ReturnType<typeof useSellerLotControls>;
+let latestControls: LotControls | null = null;
+
+function ControlsHarness({ initialLots }: { initialLots: LiveLotAggregate[] }) {
+  const [lots, setLots] = React.useState<LiveLotAggregate[]>(initialLots);
+  const [currentLotIndex, setCurrentLotIndex] = React.useState(0);
+  const [settlementStatus, setSettlementStatus] = React.useState<LotSettlementStatus | null>(null);
+  latestControls = useSellerLotControls({
+    sessionId: 's1',
+    lots,
+    currentLotIndex,
+    setLots,
+    setCurrentLotIndex,
+    setSettlementStatus,
+    recordSale: () => {},
+  });
+  return null;
+}
+
+async function mountControls(initialLots: LiveLotAggregate[]) {
+  await act(async () => {
+    TestRenderer.create(<ControlsHarness initialLots={initialLots} />);
+  });
+}
+
+describe('useSellerLotControls — the hold a host settles', () => {
+  const soldLot = () => makeLotAggregate({
+    status: 'sold',
+    highBidMinor: 6000,
+    winnerId: 'viewer-1',
+    orderId: 'order-9',
+    version: 4,
+    bidCount: 3,
+  });
+
+  it('carries the settlement response stated hold onto the lot the host is looking at', async () => {
+    settleLotMock.mockResolvedValue({
+      status: 'order_created',
+      orderId: 'order-9',
+      reservationStatus: 'active',
+      reservationExpiresAt: '2099-01-01T00:30:00.000Z',
+    });
+    await mountControls([soldLot()]);
+    await act(async () => { await latestControls!.handleSettleLot(); });
+
+    expect(latestControls?.currentLot?.reservationStatus).toBe('active');
+    expect(latestControls?.currentLot?.reservationExpiresAt).toBe('2099-01-01T00:30:00.000Z');
+    // The response named no judgement about whether the window has closed — that
+    // belongs to a later read, and inventing `false` here would be an answer no
+    // one gave.
+    expect(latestControls?.currentLot?.reservationExpired ?? null).toBeNull();
+    // The host's own bid telemetry survives the merge.
+    expect(latestControls?.currentLot?.bidCount).toBe(3);
+  });
+
+  it('adds no hold to a settlement that placed no order', async () => {
+    settleLotMock.mockResolvedValue({ status: 'none' });
+    await mountControls([soldLot()]);
+    await act(async () => { await latestControls!.handleSettleLot(); });
+
+    expect(latestControls?.currentLot?.reservationExpiresAt).toBeUndefined();
+    expect(latestControls?.currentLot?.reservationStatus).toBeUndefined();
+  });
+
+  it('re-reads the lot list once, at the instant its stated hold stops being evidence', async () => {
+    vi.useFakeTimers();
+    try {
+      const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      const held = { ...soldLot(), reservationStatus: 'active' as const, reservationExpiresAt: expiresAt, reservationExpired: false };
+      // What the authority says once the window is reached. The surface does not
+      // decide that — it asks, and adopts what comes back.
+      const lapsed = { ...held, reservationExpired: true };
+      fetchSessionLotsMock.mockResolvedValue({ lots: [lapsed] });
+
+      await mountControls([held]);
+      expect(latestControls?.currentLot?.reservationExpired).toBe(false);
+      expect(fetchSessionLotsMock).not.toHaveBeenCalled();
+
+      await act(async () => { vi.advanceTimersByTime(10 * 60_000 + 250); });
+
+      expect(fetchSessionLotsMock).toHaveBeenCalledTimes(1);
+      expect(latestControls?.currentLot?.reservationExpired).toBe(true);
+      // Only the hold facts were adopted: the bid count the host observed on the
+      // live channel is newer than any read, and this read does not carry it.
+      expect(latestControls?.currentLot?.bidCount).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('arms nothing when the authority already answered, or nothing is stated', async () => {
+    vi.useFakeTimers();
+    try {
+      const alreadyLapsed = {
+        ...soldLot(),
+        reservationStatus: 'active' as const,
+        reservationExpiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+        reservationExpired: true,
+      };
+      await mountControls([alreadyLapsed]);
+      await act(async () => { vi.advanceTimersByTime(30 * 60_000); });
+      expect(fetchSessionLotsMock).not.toHaveBeenCalled();
+
+      const noHold = soldLot();
+      await mountControls([noHold]);
+      await act(async () => { vi.advanceTimersByTime(30 * 60_000); });
+      expect(fetchSessionLotsMock).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('LiveSellerLotPanel — the checkout window the host is waiting on', () => {
+  const settled = {
+    status: 'sold' as const,
+    highBidMinor: 6000,
+    winnerId: 'viewer-1',
+    orderId: 'order-1',
+    version: 4,
+  };
+
+  it('states the window the host is waiting on when the read says it is open', () => {
+    const renderer = renderPanel(makeLotAggregate({
+      ...settled,
+      reservationStatus: 'active',
+      reservationExpiresAt: '2099-01-01T12:30:00.000Z',
+      reservationExpired: false,
+    }));
+    const text = allText(renderer);
+    // The seller-side wording, from the same copy family the buyer's dock and the
+    // order surfaces use — not a live-stream variant invented for this panel.
+    expect(text).toContain('Held for the buyer until');
+    // And it states the deadline the server gave, not a paraphrase of one.
+    expect(text).toMatch(/Held for the buyer until \d/);
+  });
+
+  it('says the hold lapsed when the authority that enforces it already has', () => {
+    const renderer = renderPanel(makeLotAggregate({
+      ...settled,
+      reservationStatus: 'active',
+      reservationExpiresAt: '2099-01-01T12:30:00.000Z',
+      reservationExpired: true,
+    }));
+    expect(allText(renderer)).toContain("The buyer's hold lapsed — this order may be cancelled");
+  });
+
+  it('a lot whose order owns no reservation states no window at all', () => {
+    const renderer = renderPanel(makeLotAggregate(settled));
+    const text = allText(renderer);
+    expect(text).toContain('Order created');
+    expect(text).not.toContain('Held for the buyer');
+    expect(text).not.toContain("The buyer's hold lapsed");
+  });
+});
 
 describe('LiveSellerLotPanel — host-visible bid state (H-1)', () => {
   it('an open lot shows the running high bid and bid count', () => {

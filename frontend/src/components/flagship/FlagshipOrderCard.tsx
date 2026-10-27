@@ -2,9 +2,9 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { PressPresets } from '../../hooks/usePremiumPressFeedback';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, IconGrammar, ThumbSize } from '../../theme/designTokens';
+import { Space, Radius, FontFamily, ThumbSize } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
@@ -68,7 +68,7 @@ export function FlagshipOrderCard({
           />
         ) : (
           <View style={[styles.image, styles.imageFallback]} accessibilityElementsHidden>
-            <Ionicons name="image-outline" size={IconGrammar.hero} color={colors.textMuted} />
+            <AppIcon concept="image" size="xl" color="textMuted" decorative />
           </View>
         )}
       </View>
@@ -93,7 +93,7 @@ export function FlagshipOrderCard({
       </View>
 
       {/* Chevron */}
-      <Ionicons name="chevron-forward" size={IconGrammar.metadata} color={colors.textMuted} style={styles.chevron} accessibilityElementsHidden />
+      <AppIcon concept="chevron-right" size="sm" color="textMuted" style={styles.chevron} decorative />
     </AnimatedPressable>
   );
 }

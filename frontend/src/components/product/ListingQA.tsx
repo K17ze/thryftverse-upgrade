@@ -5,7 +5,7 @@ import {
   StyleSheet,
   Pressable,
   TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -234,7 +234,7 @@ export function ListingQA({
     <View style={styles.container}>
       {/* Section header */}
       <View style={styles.headerRow}>
-        <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.textPrimary} />
+        <AppIcon name="inbox" size="compact" color="textPrimary" decorative />
         <Text style={styles.sectionTitle}>Questions & answers</Text>
         {questions.length > 0 && (
           <View style={styles.countBadge}>
@@ -248,7 +248,7 @@ export function ListingQA({
           is gated, with the relationship state stated plainly (S20-06). */}
       {isSellerBlocked ? (
         <View style={styles.blockedNotice}>
-          <Ionicons name="ban-outline" size={16} color={colors.textMuted} />
+          <AppIcon concept="block" size="sm" color="textMuted" decorative />
           <Text style={styles.blockedNoticeText}>
             You blocked this seller — unblock them to ask a question.
           </Text>
@@ -273,7 +273,7 @@ export function ListingQA({
             accessibilityRole="button"
             accessibilityLabel="Post question"
           >
-            <Ionicons name="send" size={16} color={askText.trim() ? colors.scrimTextPrimary : colors.textMuted} />
+            <AppIcon concept="send" variant="filled" size="sm" color={askText.trim() ? 'scrimTextPrimary' : 'textMuted'} decorative />
           </AnimatedPressable>
         </View>
       )}
@@ -287,7 +287,7 @@ export function ListingQA({
         </View>
       ) : loadState === 'error' ? (
         <View style={styles.emptyWrap}>
-          <Ionicons name="cloud-offline-outline" size={28} color={colors.textMuted} />
+          <AppIcon name="cloud-offline-outline" size="xl" color="textMuted" decorative />
           <Text style={styles.emptyText}>Couldn&apos;t load questions</Text>
           <Pressable
             style={({ pressed }) => [styles.answerBtn, pressed && styles.answerBtnPressed]}
@@ -295,13 +295,13 @@ export function ListingQA({
             accessibilityRole="button"
             accessibilityLabel="Retry loading questions"
           >
-            <Ionicons name="refresh" size={14} color={colors.brand} />
+            <AppIcon name="refresh" size="xs" color="brand" decorative />
             <Text style={styles.answerBtnText}>Retry</Text>
           </Pressable>
         </View>
       ) : questions.length === 0 ? (
         <View style={styles.emptyWrap}>
-          <Ionicons name="chatbubble-outline" size={28} color={colors.textMuted} />
+          <AppIcon concept="chat" size="xl" color="textMuted" decorative />
           <Text style={styles.emptyText}>No questions yet</Text>
           {/* The invitation to ask is itself an affordance — suppress it
               when the viewer cannot ask (S20-06). */}
@@ -338,7 +338,7 @@ export function ListingQA({
               {q.answer ? (
                 <View style={styles.answerWrap}>
                   <View style={styles.answerHeader}>
-                    <Ionicons name="checkmark-circle-outline" size={12} color={colors.successText} />
+                    <AppIcon name="shieldCheck" size="micro" color="successText" decorative />
                     <Text style={styles.answerLabel}>Seller · {q.answer.responderName}</Text>
                     {q.answer.createdAt != null ? (
                       <Text style={styles.qTime}>{formatTime(q.answer.createdAt)}</Text>
@@ -353,7 +353,7 @@ export function ListingQA({
                   accessibilityRole="button"
                   accessibilityLabel="Answer this question"
                 >
-                  <Ionicons name="arrow-undo-outline" size={14} color={colors.brand} />
+                  <AppIcon name="arrow-undo-outline" size="xs" color="brand" decorative />
                   <Text style={styles.answerBtnText}>Answer</Text>
                 </Pressable>
               ) : null}

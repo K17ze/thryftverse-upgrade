@@ -120,22 +120,23 @@ export function DiscoveryFeedView({
     ) as Record<DiscoveryModuleId, string>,
     [t]);
 
-  // Weave the collections rail into the feed: a `collection_rail` unit
+  // Weave the collections rail into the unfiltered feed: a `collection_rail` unit
   // interrupts the stagger ~6 listings deep rather than stacking above the
   // grid as a second header module — the first viewport stays chips → hero
   // → tiles. When its last refresh failed while cached cards render, the
   // unit carries the retry attribution itself; suppressed offline, where
   // the banner owns the state (FRESH-10).
+  const isFiltered = activeCategory !== 'All';
   const collectionsStale =
     !isOffline && staleModules?.includes('collections') === true;
   const gridUnits = useMemo(
     () => insertCollectionRailUnit(
       units,
-      collections,
+      isFiltered ? [] : collections,
       DISCOVERY_FEED_COLUMNS,
       { refreshFailed: collectionsStale },
     ),
-    [units, collections, collectionsStale],
+    [units, collections, collectionsStale, isFiltered],
   );
 
   // A failed module's inline retry — hairline row, meta copy, brand text
@@ -163,72 +164,11 @@ export function DiscoveryFeedView({
   const feedModuleRetryRows = !isOffline ? (
     <>
       {(['looks', 'posters', 'moodboards'] as const)
-        .filter((m) => staleModules?.includes(m))
+        .filter((m) => !isFiltered && staleModules?.includes(m))
         .map((m) => renderModuleRetry(MODULE_LABELS[m]))}
       {listingsError ? renderModuleRetry(t('feed.latestItems')) : null}
     </>
   ) : null;
-
-  // Offline honesty (FRESH): with no content on screen, connectivity — not
-  // absence — is the truthful state. The registry's generic offline copy
-  // says exactly that; claiming "nothing to explore" while offline would lie
-  // about the catalogue. When cached content IS on screen, the header banner
-  // owns the offline signal instead.
-  if (isOffline && (showError || showEmpty)) {
-    return (
-      <View style={styles.stateWrap}>
-        <FlagshipState
-          variant="offline"
-          onAction={onRefresh}
-        />
-      </View>
-    );
-  }
-
-  if (showError) {
-    return (
-      <View style={styles.stateWrap}>
-        <FlagshipState
-          variant="error"
-          icon="cloud-offline-outline"
-          title={t('feed.errorTitle')}
-          subtitle={t('feed.errorSubtitle')}
-          actionLabel={t('common:buttons.retry')}
-          onAction={onRefresh}
-        />
-      </View>
-    );
-  }
-
-  if (showFilteredEmpty) {
-    return (
-      <View style={styles.stateWrap}>
-        <FlagshipState
-          variant="empty"
-          icon="bag-handle-outline"
-          title={t('feed.filteredEmptyTitle', { category: activeCategory.toLowerCase() })}
-          subtitle={t('feed.filteredEmptySubtitle')}
-          actionLabel={t('feed.browseAll')}
-          onAction={() => onCategoryChange('All')}
-        />
-      </View>
-    );
-  }
-
-  if (showEmpty) {
-    return (
-      <View style={styles.stateWrap}>
-        <FlagshipState
-          variant="empty"
-          icon="search-outline"
-          title={t('feed.emptyTitle')}
-          subtitle={t('feed.emptySubtitle')}
-          actionLabel={t('common:buttons.refresh')}
-          onAction={onRefresh}
-        />
-      </View>
-    );
-  }
 
   // Hero editorial media — one element shared by the interactive and
   // non-interactive wrappers below so the two paths can never drift.
@@ -256,19 +196,8 @@ export function DiscoveryFeedView({
     </>
   ) : null;
 
-  // Header composition for the masonry grid — media-dominant, near-
-  // chromeless (Pinterest/Depop explore grammar):
-  //   chips → hero editorial (edge-to-edge media) → feed
-  // The collections rail is deliberately NOT here — it interrupts the
-  // stagger as a `collection_rail` feed unit instead, so the first viewport
-  // carries feed tiles, not a second chrome band.
-  // `headerBleed` opts the whole stack out of the grid's content inset, so
-  // the hero reaches the screen edge while DISCOVERY_GRID_PADDING keeps the
-  // first chip and retry rows on the same 8pt rail as the tiles below.
-  // No greeting, no duplicated headings — the media is the label.
-  //
-  // The chip bar is one element shared by the populated header and the
-  // loading skeleton, so the resolve never pops chrome in on top of tiles.
+  // Persistent category navigation is shared by every feed state. A failed
+  // or empty selection must not remove the controls needed to recover.
   const categoryBar = (
     // Category pills — horizontal scroll, dynamically driven by the user's
     // algorithm. Wrapped in a ScrollView so 8+ pills scroll on narrow
@@ -291,18 +220,19 @@ export function DiscoveryFeedView({
           return (
             <Pressable
               key={`pill-${chip.id}-${chip.filterKey}`}
-              onPress={() => onCategoryChange(chip.label)}
-              style={[
+              onPress={() => {
+                scrollRef.current?.scrollToOffset?.({ offset: 0, animated: false });
+                onCategoryChange(chip.label);
+              }}
+              style={({ pressed }) => [
                 styles.categoryPill,
                 isSelected && styles.categoryPillActive,
+                pressed && { opacity: 0.65 },
               ]}
               accessibilityRole="button"
               accessibilityLabel={t('feed.categoryFilterA11y', { label: pillLabel, personalized: chip.isPersonalized ? t('feed.personalized') : '' })}
               accessibilityState={{ selected: isSelected }}
             >
-              {chip.isPersonalized && chip.kind !== 'all' && chip.filterKey !== 'new' ? (
-                <View style={[styles.categoryDot, isSelected && styles.categoryDotActive]} />
-              ) : null}
               <Text
                 style={[
                   styles.categoryPillText,
@@ -318,11 +248,89 @@ export function DiscoveryFeedView({
     </View>
   );
 
+  // Offline honesty (FRESH): with no content on screen, connectivity — not
+  // absence — is the truthful state. The registry's generic offline copy
+  // says exactly that; claiming "nothing to explore" while offline would lie
+  // about the catalogue. When cached content IS on screen, the header banner
+  // owns the offline signal instead.
+  if (isOffline && (showError || showEmpty || showFilteredEmpty)) {
+    return (
+      <View style={styles.skeletonWrap}>
+        {categoryBar}
+        <View style={styles.stateWrap}>
+        <FlagshipState
+          variant="offline"
+          onAction={onRefresh}
+        />
+        </View>
+      </View>
+    );
+  }
+
+  if (showError) {
+    return (
+      <View style={styles.skeletonWrap}>
+        {categoryBar}
+        <View style={styles.stateWrap}>
+        <FlagshipState
+          variant="error"
+          icon="cloud-offline-outline"
+          title={t('feed.errorTitle')}
+          subtitle={t('feed.errorSubtitle')}
+          actionLabel={t('common:buttons.retry')}
+          onAction={onRefresh}
+        />
+        </View>
+      </View>
+    );
+  }
+
+  if (showFilteredEmpty) {
+    return (
+      <View style={styles.skeletonWrap}>
+        {categoryBar}
+        <View style={styles.stateWrap}>
+        <FlagshipState
+          variant="empty"
+          icon="bag-handle-outline"
+          title={t(hasMore ? 'feed.filteredPageEmptyTitle' : 'feed.filteredEmptyTitle', { category: activeCategory.toLowerCase() })}
+          subtitle={t(hasMore ? 'feed.filteredPageEmptySubtitle' : 'feed.filteredEmptySubtitle')}
+          actionLabel={t('feed.browseAll')}
+          onAction={() => onCategoryChange('All')}
+        />
+        {hasMore && onEndReached && !isOffline && (
+          <Pressable onPress={onEndReached} disabled={isLoadingMore} accessibilityRole="button"
+            accessibilityLabel={t('feed.loadMoreItems')} accessibilityState={{ disabled: isLoadingMore, busy: isLoadingMore }}
+            style={({ pressed }) => ({ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed || isLoadingMore ? 0.6 : 1 })}>
+            <Text style={styles.clearFiltersText}>{t(isLoadingMore ? 'feed.loadingMoreItems' : 'feed.loadMoreItems')}</Text>
+          </Pressable>
+        )}
+        </View>
+      </View>
+    );
+  }
+
+  if (showEmpty) {
+    return (
+      <View style={styles.skeletonWrap}>
+        {categoryBar}
+        <View style={styles.stateWrap}>
+        <FlagshipState
+          variant="empty"
+          icon="search-outline"
+          title={t('feed.emptyTitle')}
+          subtitle={t('feed.emptySubtitle')}
+          actionLabel={t('common:buttons.refresh')}
+          onAction={onRefresh}
+        />
+        </View>
+      </View>
+    );
+  }
+
   const listHeader = (
     <View style={styles.headerBleed}>
       {isOffline && <OfflineBanner onRetry={onRefresh} />}
-
-      {categoryBar}
 
       {/* Hero editorial — editorial media, not a banner card: edge-to-edge
           bleed at a 3:2 crop with the title and byline set over a scrim.
@@ -331,7 +339,7 @@ export function DiscoveryFeedView({
           renders non-interactive — no fake affordance.
           FRESH-10: when the editorials module failed, its position shows a
           restrained retry row instead of vanishing silently. */}
-      {heroEditorial && heroEditorial.heroImage ? (
+      {!isFiltered && heroEditorial && heroEditorial.heroImage ? (
         onEditorialPress ? (
           <Pressable
             onPress={() => onEditorialPress(heroEditorial)}
@@ -350,7 +358,7 @@ export function DiscoveryFeedView({
       ) : null}
       {/* Stale editorials keep their cached hero on screen — the failure is
           still attributed at the module's position with an inline retry. */}
-      {!isOffline && staleModules?.includes('editorials')
+      {!isFiltered && !isOffline && staleModules?.includes('editorials')
         ? renderModuleRetry(MODULE_LABELS.editorials)
         : null}
 
@@ -359,7 +367,7 @@ export function DiscoveryFeedView({
           When the module failed AND no cached cards exist, its position
           degrades to the same restrained retry row at the top of the feed —
           the attribution never silently vanishes (FRESH-10). */}
-      {!isOffline && staleModules?.includes('collections') && collections.length === 0
+      {!isFiltered && !isOffline && staleModules?.includes('collections') && collections.length === 0
         ? renderModuleRetry(MODULE_LABELS.collections)
         : null}
 
@@ -386,6 +394,8 @@ export function DiscoveryFeedView({
   }
 
   return (
+    <View style={styles.skeletonWrap}>
+    {categoryBar}
     <PinterestMasonryGrid
       items={gridUnits}
       onItemPress={onListingPress}
@@ -415,5 +425,6 @@ export function DiscoveryFeedView({
       onCollectionPress={onCollectionPress}
       onModuleRetry={onRefresh}
     />
+    </View>
   );
 }

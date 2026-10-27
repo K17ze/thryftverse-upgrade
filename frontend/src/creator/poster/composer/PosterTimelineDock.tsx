@@ -22,7 +22,8 @@ import {
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { GestureDetector, type PinchGesture } from 'react-native-gesture-handler';
 import Reanimated, {
   useAnimatedStyle,
@@ -221,7 +222,7 @@ export function PosterTimelineDock({
           the themed `surface` fill used to cut a solid band across the
           canvas. Hairline edge comes from ScrimChrome via the container. */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mediaOverlayScrim }]} />
-      {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Playback bar ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
+      {/* ── Playback bar ── */}
       <View style={styles.timelinePlaybackBar}>
         <PressScale
           onPress={() => {
@@ -234,10 +235,12 @@ export function PosterTimelineDock({
           accessibilityHint={t('composer.playbackHint')}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons
+          <AppIcon
             name={playbackState.isPlaying ? 'pause' : 'play'}
-            size={IconGrammar.standard}
+            variant="filled"
+            size="standard"
             color={EditorCanvas}
+            decorative
           />
         </PressScale>
 
@@ -257,7 +260,7 @@ export function PosterTimelineDock({
           accessibilityState={{ disabled: !canUndo }}
           hitSlop={HitSlop.around(32)}
         >
-          <Ionicons name="arrow-undo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} />
+          <CreatorGlyph name="undo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
         </PressScale>
         <PressScale
           onPress={handleRedo}
@@ -269,10 +272,10 @@ export function PosterTimelineDock({
           accessibilityState={{ disabled: !canRedo }}
           hitSlop={HitSlop.around(32)}
         >
-          <Ionicons name="arrow-redo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} />
+          <CreatorGlyph name="redo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
         </PressScale>
 
-        {/* Done ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â collapses the timeline, returns to canvas tools */}
+        {/* Done — collapses the timeline, returns to canvas tools */}
         <PressScale
           onPress={handleTimelineDone}
           style={styles.timelineDoneBtn}
@@ -284,7 +287,7 @@ export function PosterTimelineDock({
         </PressScale>
       </View>
 
-      {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Pinch-to-zoom + horizontally scrollable tracks ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+      {/* ── Pinch-to-zoom + horizontally scrollable tracks ──────────
           A GestureDetector (Pinch) wraps a horizontal ScrollView. All
           tracks share the same scaledTrackWidth so clip, ruler, overlay,
           waveform and playhead scale together. During the pinch an
@@ -311,7 +314,7 @@ export function PosterTimelineDock({
                 timelineContentAnimStyle,
               ]}
             >
-              {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Time ruler (above the clip track) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
+              {/* ── Time ruler (above the clip track) ── */}
               <TimelineRuler
                 totalDurationMs={timelineTotalDurationMs}
                 trackWidth={scaledTrackWidth}
@@ -319,7 +322,7 @@ export function PosterTimelineDock({
                 scrubMsSV={timelineScrubMsSV}
               />
 
-              {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Clip track ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
+              {/* ── Clip track ── */}
               <TimelineTrack
                 clips={timelineClips}
                 selectedClipId={selectedClipId}
@@ -378,7 +381,7 @@ export function PosterTimelineDock({
                 }}
               />
 
-              {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Overlay track (if overlays exist) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
+              {/* ── Overlay track (if overlays exist) ── */}
               {timelineOverlays.length > 0 && (
                 <View style={styles.timelineOverlayWrap}>
                   <OverlayTrack
@@ -394,7 +397,7 @@ export function PosterTimelineDock({
                 </View>
               )}
 
-              {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Waveform track (audio present) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
+              {/* ── Waveform track (audio present) ── */}
               {hasAudioContent && (
                 <View style={styles.timelineWaveformWrap}>
                   <WaveformTrack
@@ -407,7 +410,7 @@ export function PosterTimelineDock({
             </Reanimated.View>
           </Reanimated.ScrollView>
 
-          {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Zoom indicator ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â fades in on pinch, out after release ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
+          {/* ── Zoom indicator — fades in on pinch, out after release ── */}
           <Reanimated.View
             style={[styles.timelineZoomIndicatorWrap, zoomIndicatorAnimStyle]}
             pointerEvents="none"
@@ -419,7 +422,7 @@ export function PosterTimelineDock({
         </View>
       </GestureDetector>
 
-      {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Timeline toolbar (clip selected) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
+      {/* ── Timeline toolbar (clip selected) ── */}
       {selectedClip && (
         <TimelineToolbar
           selectedClip={selectedClip}

@@ -18,7 +18,25 @@ export type ListingOfferStatus =
   | 'cancelled'
   | 'countered';
 
-export interface ListingOffer {
+/** `listing_checkout_reservations.status`, exactly as the table declares it
+ *  (backend/api/src/db/migrations/067_backend_workflow_closure.sql:11-12). */
+export type CheckoutReservationStatus = 'active' | 'converted' | 'expired' | 'cancelled';
+
+/** The checkout hold an accepted offer owns. An offer that never placed an
+ *  order owns none, and that is stated as null in all three fields — it is a
+ *  different fact from "the hold is live", which is why `reservationExpired`
+ *  is null rather than false when there is no hold to answer about. */
+export interface CheckoutHoldFacts {
+  /** The status the reservation table holds, not a client inference. */
+  reservationStatus: CheckoutReservationStatus | null;
+  /** When the hold ends, ISO-8601, authored and judged by the database clock. */
+  reservationExpiresAt: string | null;
+  /** Postgres's answer to "has this hold's deadline passed", computed in the
+   *  same statement that read the offer. Null when there is no reservation. */
+  reservationExpired: boolean | null;
+}
+
+export interface ListingOffer extends CheckoutHoldFacts {
   id: string;
   listingId: string;
   buyerId: string;
@@ -52,10 +70,36 @@ export interface CreateListingOfferInput {
   metadata?: Record<string, unknown>;
 }
 
+/**
+ * A page of offers, plus the instant the backend evaluated their liveness at.
+ *
+ * `serverNow` is not a convenience: every `status` in this page was computed
+ * against the database clock at that instant (`expired_now` is projected by the
+ * same statement that selected the rows). A countdown anchored to anything else
+ * is a second clock deciding what a row means. Null only when the page carried
+ * no rows, because then there is nothing to time.
+ */
+export interface OfferListPage {
+  offers: ListingOffer[];
+  serverNow: string | null;
+}
+
+/**
+ * The checkout an accepted offer created.
+ *
+ * `expiresAt` is ISO-8601 on both accept paths — a fresh acceptance builds it
+ * from `readDatabaseNow` plus `config.checkoutReservationTtlSeconds`, and the
+ * idempotent replay reads it out of `listing_checkout_reservations` with
+ * `TO_CHAR(... AT TIME ZONE 'UTC', ...)`. `reservationStatus` and
+ * `expiresAt` are the reservation table's own values, so they agree with what
+ * the pay path will enforce and with what the offers list reports on the row.
+ * `reservationStatus: 'converted'` means checkout completed: the hold became
+ * the order.
+ */
 export interface AcceptedOfferCheckout {
   orderId: string;
   reservationId: string;
-  reservationStatus: 'active' | 'converted' | 'expired' | 'cancelled';
+  reservationStatus: CheckoutReservationStatus;
   expiresAt: string | null;
   subtotalGbp?: number;
   platformChargeGbp?: number;
@@ -69,15 +113,42 @@ export interface AcceptListingOfferResult {
 }
 
 /**
- * The backend emits Postgres `::text` timestamps ('2026-07-28 12:34:56.789+00')
- * — non-ISO, NaN-producing on Hermes. Normalize to ISO at the boundary so
- * every downstream `Date.parse`/`new Date` is safe. Unparseable values
- * pass through unchanged (renderers already guard with Number.isFinite).
+ * A payload from an offer route. Only the two offers list reads join the
+ * checkout reservation, so the hold fields are absent on every other offer
+ * response; they are optional here precisely because the server does not send
+ * them there, and `normalizeOffer` turns "absent" into null rather than a
+ * guess.
  */
-function normalizeOffer(offer: ListingOffer): ListingOffer {
-  const iso = (v: string | null) => {
-    const d = parseServerDate(v);
-    return v == null ? v : (d ? d.toISOString() : v);
+export type WireListingOffer = Omit<ListingOffer, keyof CheckoutHoldFacts> &
+  Partial<CheckoutHoldFacts>;
+
+/**
+ * The status of a checkout hold, accepted only as one of the values the table
+ * itself permits (`listing_checkout_reservations.status`, migration
+ * 067_backend_workflow_closure.sql:11-12). Exported because it is the same fact
+ * for any hold this app renders: the live-lot checkout hands the identical three
+ * fields to the livestream surface, and one guard is the honest way to read them.
+ */
+export function checkoutReservationStatus(value: unknown): CheckoutReservationStatus | null {
+  return value === 'active' || value === 'converted' || value === 'expired' || value === 'cancelled'
+    ? value
+    : null;
+}
+
+/**
+ * Timestamp normalizer for the offer boundary.
+ *
+ * The offer routes now hand back ISO-8601 (`TO_CHAR(... AT TIME ZONE 'UTC',
+ * 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')` in the SQL, `toIsoUtc` for anything a
+ * statement returns as text), so this is defence in depth rather than the fix:
+ * a Postgres `::text` value ('2026-07-28 12:34:56.789+00') parsed on Hermes is
+ * NaN, and one bad field would silently freeze a countdown. Unparseable values
+ * pass through unchanged (renderers guard with Number.isFinite).
+ */
+function normalizeOffer(offer: WireListingOffer): ListingOffer {
+  const iso = (v: string | null | undefined) => {
+    const d = parseServerDate(v ?? null);
+    return v == null ? null : (d ? d.toISOString() : v);
   };
   return {
     ...offer,
@@ -88,13 +159,18 @@ function normalizeOffer(offer: ListingOffer): ListingOffer {
     cancelledAt: iso(offer.cancelledAt),
     createdAt: iso(offer.createdAt)!,
     updatedAt: iso(offer.updatedAt)!,
+    // An unknown status string is not a hold either: rendering nothing is the
+    // honest answer, and `resolveHoldLiveness` treats null as "no answer".
+    reservationStatus: checkoutReservationStatus(offer.reservationStatus),
+    reservationExpiresAt: iso(offer.reservationExpiresAt),
+    reservationExpired: typeof offer.reservationExpired === 'boolean' ? offer.reservationExpired : null,
   };
 }
 
 export async function createListingOfferOnApi(
   input: CreateListingOfferInput
 ): Promise<ListingOffer> {
-  const payload = await fetchJson<{ ok: true; offer: ListingOffer }>(
+  const payload = await fetchJson<{ ok: true; offer: WireListingOffer }>(
     `/listings/${encodeURIComponent(input.listingId)}/offers`,
     {
       method: 'POST',
@@ -121,7 +197,7 @@ export async function counterListingOfferOnApi(
     idempotencyKey: string;
   }
 ): Promise<ListingOffer> {
-  const payload = await fetchJson<{ ok: true; offer: ListingOffer }>(
+  const payload = await fetchJson<{ ok: true; offer: WireListingOffer }>(
     `/offers/${encodeURIComponent(parentOfferId)}/counter`,
     {
       method: 'POST',
@@ -234,28 +310,54 @@ export function sellerAwayFromError(
 export async function fetchListingOffersFromApi(
   listingId: string,
   options?: { status?: ListingOfferStatus; limit?: number }
-): Promise<ListingOffer[]> {
+): Promise<OfferListPage> {
   const params = new URLSearchParams();
   if (options?.status) params.set('status', options.status);
   if (options?.limit) params.set('limit', String(options.limit));
   const query = params.toString() ? `?${params.toString()}` : '';
-  const payload = await fetchJson<{ ok: true; offers: ListingOffer[] }>(
+  const payload = await fetchJson<{ ok: true; offers: WireListingOffer[]; serverNow?: string | null }>(
     `/listings/${encodeURIComponent(listingId)}/offers${query}`
   );
-  return payload.offers.map(normalizeOffer);
+  return {
+    offers: payload.offers.map(normalizeOffer),
+    serverNow: readServerNow(payload.serverNow),
+  };
 }
 
 export async function fetchMyOffersFromApi(
   options?: { status?: ListingOfferStatus; limit?: number }
-): Promise<ListingOffer[]> {
+): Promise<OfferListPage> {
   const params = new URLSearchParams();
   if (options?.status) params.set('status', options.status);
   if (options?.limit) params.set('limit', String(options.limit));
   const query = params.toString() ? `?${params.toString()}` : '';
-  const payload = await fetchJson<{ ok: true; offers: ListingOffer[] }>(
+  const payload = await fetchJson<{ ok: true; offers: WireListingOffer[]; serverNow?: string | null }>(
     `/users/me/offers${query}`
   );
-  return payload.offers.map(normalizeOffer);
+  return {
+    offers: payload.offers.map(normalizeOffer),
+    serverNow: readServerNow(payload.serverNow),
+  };
+}
+
+/** Only a stamp that is actually a timestamp is usable as a clock anchor. */
+function readServerNow(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  return parseServerDate(value) ? value : null;
+}
+
+/**
+ * The hold deadline on a checkout response, held to the same ISO rule as every
+ * other timestamp crossing this boundary. A value that is not a timestamp is
+ * reported as absent rather than passed through, because a renderer that parses
+ * it would get NaN and show no deadline at all. Exported for the same reason as
+ * `checkoutReservationStatus`: the live-lot purchase response states this field,
+ * and a deadline read differently in two services is two deadlines.
+ */
+export function readHoldDeadline(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const parsed = parseServerDate(value);
+  return parsed ? parsed.toISOString() : null;
 }
 
 export async function acceptListingOfferOnApi(offerId: string): Promise<AcceptListingOfferResult> {
@@ -266,7 +368,10 @@ export async function acceptListingOfferOnApi(offerId: string): Promise<AcceptLi
   return {
     status: payload.status,
     idempotentReplay: payload.idempotentReplay,
-    checkout: payload.checkout,
+    checkout: {
+      ...payload.checkout,
+      expiresAt: readHoldDeadline(payload.checkout?.expiresAt),
+    },
   };
 }
 
@@ -295,7 +400,7 @@ export async function lookupOfferByIdempotencyKey(
   idempotencyKey: string,
 ): Promise<LookupResult<ListingOffer>> {
   try {
-    const payload = await fetchJson<{ ok: true; status: 'acknowledged'; offer: ListingOffer }>(
+    const payload = await fetchJson<{ ok: true; status: 'acknowledged'; offer: WireListingOffer }>(
       `/users/me/offers/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
     );
     return { status: 'acknowledged', value: normalizeOffer(payload.offer) };

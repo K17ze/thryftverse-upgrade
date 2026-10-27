@@ -5,11 +5,11 @@ import {
   StyleSheet,
   Pressable,
   useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { SharedTransitionView } from '../SharedTransitionView';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, GlyphShadow, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -110,7 +110,7 @@ export function ClosetGridItem({
           />
           {isFeatured ? (
             <View style={styles.pinnedBadge} pointerEvents="none">
-              <Ionicons name="pin" size={12} color={colors.scrimTextPrimary} aria-hidden={true} />
+              <AppIcon name="pin" variant="filled" size="micro" color="scrimTextPrimary" decorative />
             </View>
           ) : null}
           {item.isSold ? (
@@ -150,11 +150,12 @@ export function ClosetGridItem({
                 hitSlop={HitSlop.around(16)}
               >
                 <View style={styles.reorderPinVisible}>
-                  <Ionicons
-                    name={isFeatured ? 'pin' : 'pin-outline'}
-                    size={16}
-                    color={colors.scrimTextPrimary}
-                    aria-hidden={true}
+                  <AppIcon
+                    name="pin"
+                    variant={isFeatured ? 'filled' : 'outline'}
+                    size="sm"
+                    color="scrimTextPrimary"
+                    decorative
                   />
                 </View>
               </Pressable>
@@ -170,7 +171,7 @@ export function ClosetGridItem({
                     hitSlop={HitSlop.around(16)}
                   >
                     <View style={styles.reorderShiftVisible}>
-                      <Ionicons name="chevron-back" size={16} color={colors.scrimTextPrimary} aria-hidden={true} />
+                      <AppIcon concept="chevron-left" size="sm" color="scrimTextPrimary" decorative />
                     </View>
                   </Pressable>
                   <Pressable
@@ -181,7 +182,7 @@ export function ClosetGridItem({
                     hitSlop={HitSlop.around(16)}
                   >
                     <View style={styles.reorderShiftVisible}>
-                      <Ionicons name="chevron-forward" size={16} color={colors.scrimTextPrimary} aria-hidden={true} />
+                      <AppIcon concept="chevron-right" size="sm" color="scrimTextPrimary" decorative />
                     </View>
                   </Pressable>
                 </View>

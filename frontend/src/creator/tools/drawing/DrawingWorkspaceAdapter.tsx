@@ -12,7 +12,7 @@ import { useDrawingPersistence } from './useDrawingPersistence';
 import { drawingAuthoringSize, type DrawLayer } from './drawingViewport';
 import type { DrawingScene } from './DrawingCompositionStage';
 
-import { Space } from '../../../theme/designTokens';
+import { Control, Space } from '../../../theme/designTokens';
 interface DrawingWorkspaceAdapterProps {
   onClose: () => void;
   editingLayer?: CreatorLayer | null;
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   unavailable: { alignItems: 'center', justifyContent: 'center', padding: Space.lg },
   close: {
     minWidth: 44,
-    minHeight: 44,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: Space.smMd,

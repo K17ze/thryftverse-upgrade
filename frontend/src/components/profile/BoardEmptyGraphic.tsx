@@ -1,15 +1,15 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Typography, Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface BoardEmptyGraphicProps {
   title: string;
   subtitle?: string;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: string;
   size?: number;
 }
 
@@ -57,7 +57,7 @@ export function BoardEmptyGraphic({
 
       <View style={styles.center}>
         <View style={[styles.iconRing, { backgroundColor: iconRingBg, borderColor: iconRingBorder }]}>
-          <Ionicons name={icon} size={28} color={iconColor} />
+          <AppIcon name={icon} size="xl" color="textMuted" decorative />
         </View>
         <Text style={[styles.title, { color: titleColor }]}>{title}</Text>
         {subtitle ? <Text style={[styles.subtitle, { color: subtitleColor }]}>{subtitle}</Text> : null}

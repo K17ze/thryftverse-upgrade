@@ -130,6 +130,23 @@ export const RETURN_CASE_CLOSED_STATUSES: ReadonlySet<ReturnCaseStatus> = new Se
   'refund_confirmed',
 ]);
 
+/**
+ * One attachment on a case's record (backend `return_case_evidence`,
+ * 381_return_case_evidence_identity.sql). Each attachment is a row with its own
+ * id — that id is what taking it back off is addressed to
+ * (DELETE /return-cases/:id/evidence/:evidenceId), so a removal acts on the
+ * attachment the reader pointed at rather than restating the list and hoping the
+ * first match is the one they meant. `addedAt` is a recorded time for every row
+ * the routes wrote; rows backfilled from the array the column used to be carry
+ * the case's creation time, attributed and documented in the migration. No surface
+ * renders it as a claim today, and none may present it as one.
+ */
+export interface ReturnCaseEvidenceItem {
+  id: string;
+  mediaUrl: string;
+  addedAt: string;
+}
+
 export interface ReturnCase {
   id: string;
   orderId: string;
@@ -139,7 +156,12 @@ export interface ReturnCase {
   status: ReturnCaseStatus;
   reason: string;
   description: string | null;
-  evidenceMediaUrls: string[];
+  /** The attachments the record holds, ordered as it lists them, each named by the
+   *  id its row carries. This replaced a flat `evidenceMediaUrls` array whose
+   *  entries had no identity — the reason a removal used to be "restate the whole
+   *  list minus one address" and could take the wrong one off when a buyer attached
+   *  the same photograph twice. */
+  evidence: ReturnCaseEvidenceItem[];
   /** What this case's own reason asks for as evidence, supplied by the server
    *  (RETURN_REQUEST_MEDIA_REQUIREMENTS and evidenceExpectationForReason in backend
    *  src/routes/returns.ts). Null means the reason asks for nothing; absent means this read
@@ -429,35 +451,59 @@ export async function requestReturnStepIn(
 // validates role + transition legality (409 on an illegal move) — the
 // client only renders actions the current status/role permits.
 
-/** What a buyer is doing to the attachments a case holds. 'append' adds to the list the record
- *  already has. 'replace' restates it - the list the case should now hold - which is the only
- *  way an attachment can come back off a return, and the reason the response below answers with
- *  the whole list rather than what this call carried. */
-export type ReturnCaseEvidenceMode = 'append' | 'replace';
-
-/** Buyer changes the evidence on a case while it is open (requested / evidence_review). */
-export async function submitReturnEvidence(
-  returnCaseId: string,
-  evidenceMediaUrls: string[],
-  mode: ReturnCaseEvidenceMode = 'append',
-): Promise<{
+/** The shape both evidence mutations answer with: the attachments the record holds
+ *  after the act, each with its row's id, plus the expectation the case's reason
+ *  carries. The response answers with the whole record rather than only what this
+ *  call carried so a surface can redraw the tiles it just changed — including the
+ *  removal control every attachment now has — without re-deriving anything. */
+interface ReturnCaseEvidenceMutationResponse {
   ok: true;
   returnCaseId: string;
   status: ReturnCaseStatus;
-  /** The whole list the case now holds, not only what this call added. */
-  evidenceMediaUrls: string[];
+  evidence: ReturnCaseEvidenceItem[];
   /** What the case's reason asks for, stated by the same read that states it everywhere
-   *  else. This is the response a surface has just attached to, so it is the one where
-   *  "still short of what this claim needs" can be answered without any client arithmetic. */
+   *  else. This is the response a surface has just changed evidence on, so it is the one
+   *  where "still short of what this claim needs" can be answered without any client
+   *  arithmetic — in both directions: after an addition, and after a removal, which is
+   *  exactly when the reader who just took something off is entitled to know what that
+   *  leaves the case short of. */
   evidenceExpectation: { minimumCount: number } | null;
-}> {
+}
+
+/** Buyer adds attachments to a case while it is open (requested / evidence_review).
+ *  An append must name at least one attachment; a list that would take the case past
+ *  what one case holds is refused by the record, not by this client. */
+export async function submitReturnEvidence(
+  returnCaseId: string,
+  evidenceMediaUrls: string[],
+): Promise<ReturnCaseEvidenceMutationResponse> {
   return fetchJson(
     `/return-cases/${encodeURIComponent(returnCaseId)}/evidence`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ evidenceMediaUrls, mode }),
+      body: JSON.stringify({ evidenceMediaUrls }),
     },
+  );
+}
+
+/**
+ * Buyer takes one named attachment back off a case.
+ *
+ * Addressed by the attachment's id — the whole point of the record giving each one
+ * a row (381_return_case_evidence_identity.sql). The case does not move: the
+ * removal records itself in the case's account and leaves the state and the
+ * seller's response window where they were, and the server answers 404 when no
+ * attachment on this case carries that id, 403 to anyone but the buyer, and 409
+ * outside the two states evidence can still change in.
+ */
+export async function removeReturnCaseEvidence(
+  returnCaseId: string,
+  evidenceId: string,
+): Promise<ReturnCaseEvidenceMutationResponse> {
+  return fetchJson(
+    `/return-cases/${encodeURIComponent(returnCaseId)}/evidence/${encodeURIComponent(evidenceId)}`,
+    { method: 'DELETE' },
   );
 }
 

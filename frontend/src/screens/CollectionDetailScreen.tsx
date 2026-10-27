@@ -15,8 +15,8 @@ import Reanimated, {
   useAnimatedStyle,
   interpolate,
   Extrapolation } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -242,7 +242,7 @@ export default function CollectionDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
-            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} accessible={false} />
+            <AppIcon concept="back" variant="filled" size="standard" color="textPrimary" decorative />
           </AnimatedPressable>
           <Text style={styles.floatingTitle} numberOfLines={1}>{collection.name}</Text>
           <View style={{ width: 40 }} />
@@ -258,7 +258,7 @@ export default function CollectionDetailScreen() {
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
-          <Ionicons name="arrow-back" size={22} color={colors.scrimTextPrimary} style={styles.backBtnGlyph} accessible={false} />
+          <AppIcon concept="back" variant="filled" size="standard" color="scrimTextPrimary" style={styles.backBtnGlyph} decorative />
         </AnimatedPressable>
       </View>
 
@@ -310,7 +310,7 @@ export default function CollectionDetailScreen() {
                 <Text style={styles.coverTitle} numberOfLines={1}>{collection.name}</Text>
                 {collection.isPrivate && (
                   <View style={styles.privacyBadge}>
-                    <Ionicons name="lock-closed" size={10} color={colors.scrimTextPrimary} accessible={false} />
+                    <AppIcon concept="lock" variant="filled" size="micro" color="scrimTextPrimary" decorative />
                     <Text style={styles.privacyText}>Private</Text>
                   </View>
                 )}
@@ -341,7 +341,7 @@ export default function CollectionDetailScreen() {
                   accessibilityLabel="Share collection"
                   accessibilityRole="button"
                 >
-                  <Ionicons name="share-outline" size={18} color={colors.scrimTextPrimary} accessible={false} />
+                  <AppIcon concept="share" size="compact" color="scrimTextPrimary" decorative />
                 </AnimatedPressable>
                 )}
                 <AnimatedPressable
@@ -352,7 +352,7 @@ export default function CollectionDetailScreen() {
                   accessibilityLabel="Edit collection"
                   accessibilityRole="button"
                 >
-                  <Ionicons name="settings-outline" size={18} color={colors.scrimTextPrimary} accessible={false} />
+                  <AppIcon concept="settings" size="compact" color="scrimTextPrimary" decorative />
                 </AnimatedPressable>
               </View>
             </View>
@@ -367,7 +367,7 @@ export default function CollectionDetailScreen() {
                 <Text style={styles.noCoverTitle}>{collection.name}</Text>
                 {collection.isPrivate && (
                   <View style={styles.privacyBadgeOutline}>
-                    <Ionicons name="lock-closed" size={10} color={colors.textMuted} accessible={false} />
+                    <AppIcon concept="lock" variant="filled" size="micro" color="textMuted" decorative />
                     <Text style={styles.privacyTextOutline}>Private</Text>
                   </View>
                 )}
@@ -395,7 +395,7 @@ export default function CollectionDetailScreen() {
                 accessibilityLabel="Share collection"
                 accessibilityRole="button"
               >
-                <Ionicons name="share-outline" size={20} color={colors.textPrimary} accessible={false} />
+                <AppIcon concept="share" size="md" color="textPrimary" decorative />
               </AnimatedPressable>
               )}
               <AnimatedPressable
@@ -406,7 +406,7 @@ export default function CollectionDetailScreen() {
                 accessibilityLabel="Edit collection"
                 accessibilityRole="button"
               >
-                <Ionicons name="settings-outline" size={20} color={colors.textPrimary} accessible={false} />
+                <AppIcon concept="settings" size="md" color="textPrimary" decorative />
               </AnimatedPressable>
             </View>
           </View>
@@ -423,9 +423,9 @@ export default function CollectionDetailScreen() {
             accessibilityLabel="Manage collection items"
             accessibilityRole="button"
           >
-            <Ionicons name="list-outline" size={18} color={colors.textSecondary} accessible={false} />
+            <AppIcon name="list-outline" size="compact" color="textSecondary" decorative />
             <Text style={styles.manageRowText}>Manage items</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} accessible={false} />
+            <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
           </AnimatedPressable>
         )}
 

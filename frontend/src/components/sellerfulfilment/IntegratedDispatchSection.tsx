@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createSellerFulfilmentStyles } from './sellerFulfilmentScreenStyles';
 import { DropoffCode } from './DropoffCode';
@@ -111,7 +111,7 @@ export function IntegratedDispatchSection({
       {/* Label errors stay attached to the label action with retry. */}
       {labelError && (
         <View style={styles.labelErrorInline}>
-          <Ionicons name="alert-circle-outline" size={16} color={colors.dangerText} aria-hidden={true} />
+          <AppIcon concept="error" size="sm" color="dangerText" decorative />
           <Text style={styles.labelErrorText}>{labelError}</Text>
         </View>
       )}

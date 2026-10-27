@@ -5,7 +5,7 @@ import {
   Text,
   View,
   Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import {
   Space,
   Radius,
@@ -13,7 +13,7 @@ import {
   FontSize,
   Control,
   Stroke,
-  IconGrammar } from '../../../theme/designTokens';
+} from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -103,10 +103,11 @@ export function CameraLensStrip({
                 disabled && styles.tileDisabled,
               ]}
             >
-              <Ionicons
-                name={effect.icon as React.ComponentProps<typeof Ionicons>['name']}
-                size={IconGrammar.standard}
-                color={colors.scrimTextPrimary}
+              <AppIcon
+                name={effect.icon}
+                size="standard"
+                color="scrimTextPrimary"
+                decorative
               />
             </View>
             {/* Selected-only label — Snap's strip shows the active lens

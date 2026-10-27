@@ -6,8 +6,8 @@ import {
   ActivityIndicator,
   useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -299,7 +299,7 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
         )}
         {item.isVideo && !selectionMode && (
           <View style={styles.videoBadge}>
-            <Ionicons name="play" size={VIDEO_PLAY_ICON} color={colors.scrimTextPrimary} />
+            <AppIcon concept="play" variant="filled" size="standard" color="scrimTextPrimary" decorative />
           </View>
         )}
         {selectionMode && (
@@ -313,10 +313,11 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
               ]}
             >
               {selected && (
-                <Ionicons
-                  name="checkmark"
-                  size={14}
-                  color={colors.textInverse}
+                <AppIcon
+                  concept="check"
+                  size="xs"
+                  color="textInverse"
+                  decorative
                 />
               )}
             </View>
@@ -347,10 +348,11 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
           {isDeleting ? (
             <ActivityIndicator size="small" color={colors.dangerText} />
           ) : (
-            <Ionicons
-              name="trash-outline"
-              size={Control.icon}
-              color={selectedIds.size === 0 ? colors.textMuted : colors.dangerText}
+            <AppIcon
+              concept="delete"
+              size="standard"
+              color={selectedIds.size === 0 ? 'textMuted' : 'dangerText'}
+              decorative
             />
           )}
         </AnimatedPressable>

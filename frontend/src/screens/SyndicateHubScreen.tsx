@@ -8,8 +8,8 @@ import {
   View,
 } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
@@ -17,7 +17,7 @@ import { useStore } from '../store/useStore';
 import {
   fetchCoOwnHoldings,
   listCoOwnAssetsPage,
-  fetchCoOwnWatchlist,
+  fetchCoOwnWatchlistPage,
   type MarketCoOwnAsset,
 } from '../services/marketApi';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
@@ -105,6 +105,9 @@ const POSITION_CARD_GAP = 12;
 const POSITION_SNAP_INTERVAL = POSITION_CARD_WIDTH + POSITION_CARD_GAP;
 // Catalogue page size for both the first load and each onEndReached page.
 const CATALOGUE_PAGE_SIZE = 60;
+// Watchlist page size — the endpoint mirrors the catalogue's paging
+// contract, so the watchlist segment infinite-scrolls the same way.
+const WATCHLIST_PAGE_SIZE = 50;
 const SECTION_TITLES: Record<HubSegment, string> = {
   offerings: 'Offerings',
   trading: 'Trading',
@@ -193,7 +196,7 @@ export default function CoOwnHubScreen() {
   const [sortBy, setSortBy] = React.useState<SortOption>('newest');
   const [activeSegment, setActiveSegment] = React.useState<HubSegment>(normalizeInitialSegment(route.params?.initialSegment));
   const [remoteAssets, setRemoteAssets] = React.useState<HubAsset[]>([]);
-  // U03: Watched assets fetched separately via fetchCoOwnWatchlist so they
+  // U03: Watched assets fetched separately via fetchCoOwnWatchlistPage so they
   // remain discoverable outside the loaded catalogue pages.
   const [watchedAssets, setWatchedAssets] = React.useState<HubAsset[]>([]);
   const [holdings, setHoldings] = React.useState<Map<string, { units: number; avgEntry: number; realized: number }>>(new Map());
@@ -211,6 +214,10 @@ export default function CoOwnHubScreen() {
   // Catalogue pagination — refs because they drive fetch logic, not render.
   const nextCursorRef = React.useRef<string | null>(null);
   const loadingMoreRef = React.useRef(false);
+  // Watchlist pagination — the watchlist endpoint pages the same way, and
+  // in the watchlist segment it IS the displayed catalogue.
+  const watchNextCursorRef = React.useRef<string | null>(null);
+  const watchLoadingMoreRef = React.useRef(false);
   const mountedRef = React.useRef(true);
   // Read-through refs for values that feed fetch logic. If these lived in
   // loadData's deps, every appended page / keystroke would change its
@@ -226,6 +233,11 @@ export default function CoOwnHubScreen() {
   // during a refresh cannot write a stale cursor over the reset state.
   const catalogueEpochRef = React.useRef(0);
   const accountLoadEpochRef = React.useRef(0);
+  // Watchlist epoch — same stale-guard semantics as accountLoadEpochRef:
+  // bumped on every loadData start (and on criteria changes while the
+  // watchlist segment is live) so a page response that was in flight during
+  // a refresh cannot write a stale cursor or page-1 set over reset state.
+  const watchEpochRef = React.useRef(0);
   React.useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
 
   const listingsById = React.useMemo(() => new Map(listings.map(listing => [listing.id, listing])), [listings]);
@@ -273,8 +285,12 @@ export default function CoOwnHubScreen() {
     // at the point of discovery.
     let cancelled = false;
     const epoch = ++catalogueEpochRef.current;
+    // Bump the watchlist epoch on every fresh load — a page-1 or page-N
+    // watchlist response still in flight belongs to the previous data set.
+    const watchEpoch = ++watchEpochRef.current;
     const accountEpoch = opts?.catalogueOnly ? accountLoadEpochRef.current : ++accountLoadEpochRef.current;
     nextCursorRef.current = null;
+    watchNextCursorRef.current = null;
     // U07: Don't flash the loading skeleton when we already have data
     // (e.g., returning from AssetDetail). Only show it on first load.
     setIsSyncing(true);
@@ -288,12 +304,22 @@ export default function CoOwnHubScreen() {
       : Promise.resolve({ items: [] as Awaited<ReturnType<typeof fetchCoOwnHoldings>>, failed: false });
 
     // U03: Fetch watched assets separately so they remain discoverable
-    // outside the loaded catalogue pages. Only when authenticated.
-    const watchedPromise = opts?.catalogueOnly ? Promise.resolve(null) : actingUserId
-      ? fetchCoOwnWatchlist(200)
-          .then((items) => ({ items, failed: false }))
-          .catch(() => ({ items: [] as Awaited<ReturnType<typeof fetchCoOwnWatchlist>>, failed: true }))
-      : Promise.resolve({ items: [] as Awaited<ReturnType<typeof fetchCoOwnWatchlist>>, failed: false });
+    // outside the loaded catalogue pages. Only when authenticated. The
+    // watchlist doubles as the displayed catalogue in the watchlist
+    // segment, so criteria reloads (catalogueOnly) still refetch it there
+    // and pass the live search/sort; in other segments it stays on the
+    // endpoint's default 'watched' ordering as merge data.
+    const inWatchlistSegment = segmentRef.current === 'watchlist';
+    const watchlistRequested = !!actingUserId && (!opts?.catalogueOnly || inWatchlistSegment);
+    const watchedPromise = !watchlistRequested
+      ? Promise.resolve(null)
+      : fetchCoOwnWatchlistPage({
+          limit: WATCHLIST_PAGE_SIZE,
+          search: inWatchlistSegment ? queryRef.current.trim() || undefined : undefined,
+          sort: inWatchlistSegment ? API_SORT[sortRef.current] : undefined,
+        })
+          .then((page) => ({ items: page.items, nextCursor: page.nextCursor, failed: false }))
+          .catch(() => ({ items: [] as MarketCoOwnAsset[], nextCursor: null as string | null, failed: true }));
 
     // Personal data is independent of the catalogue query and its failures.
     Promise.all([holdingsPromise, watchedPromise]).then(([holdingResult, watchedResult]) => {
@@ -307,7 +333,12 @@ export default function CoOwnHubScreen() {
         setHoldings(holdingsMap);
         setHoldingsError(holdingResult.failed);
       }
-      if (watchedResult) setWatchedAssets(watchedResult.items.map(mapAssetItem));
+      // Guard on the watchlist epoch too: a page-1 response from before the
+      // latest refresh must not write its cursor or items over reset state.
+      if (watchedResult && watchEpoch === watchEpochRef.current) {
+        watchNextCursorRef.current = watchedResult.nextCursor;
+        setWatchedAssets(watchedResult.items.map(mapAssetItem));
+      }
     });
 
     listCoOwnAssetsPage({ limit: CATALOGUE_PAGE_SIZE, search: queryRef.current.trim() || undefined, sort: API_SORT[sortRef.current],
@@ -338,6 +369,42 @@ export default function CoOwnHubScreen() {
   // repeated onEndReached calls cannot fire concurrent requests. On failure
   // the cursor is preserved so the footer retry resumes in place.
   const handleLoadMore = React.useCallback(() => {
+    // In the watchlist segment the watchlist endpoint is the displayed
+    // catalogue — infinite scroll pages it, not the public tape.
+    if (segmentRef.current === 'watchlist') {
+      const cursor = watchNextCursorRef.current;
+      if (!cursor || watchLoadingMoreRef.current) return;
+      const epoch = watchEpochRef.current;
+      watchLoadingMoreRef.current = true;
+      setIsLoadingMore(true);
+      setLoadMoreError(false);
+      fetchCoOwnWatchlistPage({
+        limit: WATCHLIST_PAGE_SIZE,
+        cursor,
+        search: queryRef.current.trim() || undefined,
+        sort: API_SORT[sortRef.current],
+      })
+        .then((page) => {
+          // Discard if the watchlist was refreshed while this page was in
+          // flight — its cursor no longer belongs to the current data set.
+          if (!mountedRef.current || epoch !== watchEpochRef.current) return;
+          watchNextCursorRef.current = page.nextCursor;
+          setWatchedAssets((prev) => {
+            const seen = new Set(prev.map((asset) => asset.id));
+            const fresh = page.items.map(mapAssetItem).filter((asset) => !seen.has(asset.id));
+            return fresh.length > 0 ? [...prev, ...fresh] : prev;
+          });
+        })
+        .catch(() => {
+          if (!mountedRef.current || epoch !== watchEpochRef.current) return;
+          setLoadMoreError(true);
+        })
+        .finally(() => {
+          watchLoadingMoreRef.current = false;
+          if (mountedRef.current) setIsLoadingMore(false);
+        });
+      return;
+    }
     const cursor = nextCursorRef.current;
     if (!cursor || loadingMoreRef.current) return;
     const epoch = catalogueEpochRef.current;
@@ -349,7 +416,9 @@ export default function CoOwnHubScreen() {
       cursor,
       search: queryRef.current.trim() || undefined,
       sort: API_SORT[sortRef.current],
-      segment: segmentRef.current === 'watchlist' ? undefined : segmentRef.current,
+      // Watchlist returned above — this branch only ever pages offerings or
+      // trading.
+      segment: segmentRef.current,
     })
       .then((page) => {
         // Discard if the catalogue was refreshed while this page was in
@@ -405,6 +474,12 @@ export default function CoOwnHubScreen() {
     // Invalidate the previous query immediately, including its page cursor.
     catalogueEpochRef.current += 1;
     nextCursorRef.current = null;
+    if (activeSegment === 'watchlist') {
+      // The watchlist is the displayed catalogue here — its pages answer to
+      // the same criteria, so its epoch and cursor die with them too.
+      watchEpochRef.current += 1;
+      watchNextCursorRef.current = null;
+    }
     // Rows from different criteria cannot represent this result set. Keep
     // personal holdings/watchlist intact, but retire the previous catalogue.
     setRemoteAssets([]);
@@ -479,7 +554,7 @@ export default function CoOwnHubScreen() {
           accessibilityLabel={yourPositions.length > 0 ? `Portfolio, ${yourPositions.length} positions held` : 'Portfolio'}
           hapticFeedback="light"
         >
-          <Ionicons name="pie-chart-outline" size={20} color={colors.textPrimary} />
+          <AppIcon name="pie-chart-outline" size="md" color="textPrimary" decorative />
           {yourPositions.length > 0 ? (
             <View style={[styles.headerBadge, { backgroundColor: colors.brand, borderColor: colors.background }]}>
               <Text style={[styles.headerBadgeText, { color: colors.background }]} maxFontSizeMultiplier={1.1}>
@@ -495,7 +570,17 @@ export default function CoOwnHubScreen() {
           accessibilityLabel="Activity"
           hapticFeedback="light"
         >
-          <Ionicons name="pulse-outline" size={20} color={colors.textPrimary} />
+          <AppIcon name="pulse-outline" size="md" color="textPrimary" decorative />
+        </AnimatedPressable>
+        <AnimatedPressable
+          style={styles.headerAction}
+          onPress={() => navigation.navigate('SyndicatePools')}
+          accessibilityRole="button"
+          accessibilityLabel="Pools"
+          accessibilityHint="Group-buy pools for shared ownership targets"
+          hapticFeedback="light"
+        >
+          <AppIcon concept="people" size="md" color="textPrimary" decorative />
         </AnimatedPressable>
         <AnimatedPressable
           style={styles.headerAction}
@@ -508,7 +593,7 @@ export default function CoOwnHubScreen() {
           accessibilityHint="List an eligible luxury asset for shared ownership"
           hapticFeedback="light"
         >
-          <Ionicons name="add-outline" size={22} color={colors.textPrimary} />
+          <AppIcon concept="add" size="standard" color="textPrimary" decorative />
         </AnimatedPressable>
       </View>
     ),
@@ -728,7 +813,7 @@ export default function CoOwnHubScreen() {
               accessibilityLabel={`See all ${yourPositions.length} positions`}
             >
               <Text style={[styles.sectionActionText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.25}>All {yourPositions.length}</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size="xs" color="textMuted" decorative />
             </AnimatedPressable>
           </View>
           {holdingsError ? (
@@ -1030,7 +1115,7 @@ export default function CoOwnHubScreen() {
 }
 
 const styles = StyleSheet.create({
-  refreshFailure: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  refreshFailure: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, gap: Space.smMd },
   refreshFailureText: { flex: 1, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
   refreshRetry: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   listContent: {

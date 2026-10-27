@@ -7,7 +7,7 @@ import { useLayerGestures, type LayerGestureParams } from './useLayerGestures';
 import type { LayerTransformValues } from './layerManipulation';
 import { SelectionHandles } from './SelectionHandles';
 
-type Event = { translationX: number; translationY: number; scale: number; rotation: number };
+type Event = { translationX: number; translationY: number; scale: number; rotation: number; numberOfPointers?: number };
 type Callbacks = { start?: () => void; update?: (event: Event) => void; finish?: (event: object, success: boolean) => void; end?: (event: object, success: boolean) => void };
 const mock = vi.hoisted(() => ({ handlers: new Map<string, Callbacks>(), pans: 0, deferred: false, queue: [] as Array<() => void> }));
 
@@ -50,15 +50,26 @@ vi.mock('react-native-reanimated', () => ({
 }));
 
 const shared = <T,>(value: T) => ({ value }) as SharedValue<T>;
-function mount(group = false, uiRegistry = false, handles = false) {
+/**
+ * Overrides are the fields every layer variant shares. A partial of the union
+ * would spread into a union of layer objects — `type: 'text' | 'media'` on each
+ * member — which no single variant of `CreatorLayer` accepts.
+ */
+type LayerOverrides = Partial<Omit<LayerGestureParams['layer'], 'type' | 'payload'>>;
+
+function mount(group = false, uiRegistry = false, handles = false, layerOverrides: LayerOverrides = {}) {
   let handlesVisible = handles;
   const change = vi.fn(); const remove = vi.fn(); const manipulation = vi.fn(); const groupCommit = vi.fn();
+  // `baseLayer` returns the fields every variant shares, so the assembled layer
+  // is named as the variant this suite exercises instead of being inferred.
+  const layer: Extract<LayerGestureParams['layer'], { type: 'text' }> = { ...baseLayer('layer', 0), type: 'text' as const, width: 0.2, height: 0.2,
+    payload: { text: 'Edit', textStyle: 'clean', textColor: '#ffffff', alignment: 'center', opacity: 1 },
+    ...layerOverrides };
   const params: LayerGestureParams = {
-    layer: { ...baseLayer('layer', 0), type: 'text', width: 0.2, height: 0.2,
-      payload: { text: 'Edit', textStyle: 'clean', textColor: '#ffffff', alignment: 'center', opacity: 1 } },
+    layer,
     siblingLayers: [], mode: 'edit', canvasWidth: 100, canvasHeight: 100,
-    translateX: shared(50), translateY: shared(50), scaleSV: shared(1), rotationSV: shared(0),
-    startX: shared(0), startY: shared(0), startScale: shared(1), startRotation: shared(0),
+    translateX: shared(layer.x * 100), translateY: shared(layer.y * 100), scaleSV: shared(layer.scale), rotationSV: shared(layer.rotation),
+    startX: shared(0), startY: shared(0), startScale: shared(layer.scale), startRotation: shared(layer.rotation),
     liftSV: shared(0), wasInTrashZoneSV: shared(0), didSnap: shared(0), lastBadgeSV: shared(-1),
     manipulationActiveSV: shared(0), isInTrashZoneSV: shared(0), setShowGuides: vi.fn(), onGuidesChange: vi.fn(),
     onTransformChange: change, onDelete: remove, onManipulationChange: manipulation,
@@ -345,6 +356,105 @@ describe('layer manipulation transactions', () => {
     expect(editor.change).toHaveBeenLastCalledWith('layer', { x: 0.8, y: 0.5 });
     expect(editor.manipulation).toHaveBeenLastCalledWith(false);
     expect(editor.change.mock.invocationCallOrder.at(-1)!).toBeLessThan(editor.manipulation.mock.invocationCallOrder.at(-1)!);
+    editor.unmount();
+  });
+
+  it('holds a snapped drag on its guide until the finger clears the exit band, ticking once per capture', () => {
+    const editor = mount();
+    editor.start('Pan');
+    editor.update('Pan', { translationX: 3, translationY: -40 });
+    expect(editor.params.translateX.value).toBe(50);
+    expect(editor.params.haptic.selection).toHaveBeenCalledTimes(1);
+    // Six pixels past the capture band is still inside the exit band:
+    // the guide holds and the haptic cannot flicker.
+    editor.update('Pan', { translationX: 6, translationY: -40 });
+    expect(editor.params.translateX.value).toBe(50);
+    expect(editor.params.haptic.selection).toHaveBeenCalledTimes(1);
+    editor.update('Pan', { translationX: 9, translationY: -40 });
+    expect(editor.params.translateX.value).toBe(59);
+    editor.update('Pan', { translationX: 2, translationY: -40 });
+    expect(editor.params.translateX.value).toBe(50);
+    expect(editor.params.haptic.selection).toHaveBeenCalledTimes(2);
+    editor.update('Pan', { translationX: 9, translationY: -40 });
+    editor.finish('Pan');
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { x: 0.59, y: 0.1 });
+    editor.unmount();
+  });
+
+  it('ticks once per minor rotation detent and releases past the exit band', () => {
+    const editor = mount();
+    const rad = (deg: number) => deg * Math.PI / 180;
+    editor.start('Rotation');
+    editor.update('Rotation', { rotation: rad(46) });
+    expect(editor.params.rotationSV.value).toBe(45);
+    editor.update('Rotation', { rotation: rad(50) });
+    expect(editor.params.rotationSV.value).toBe(45);
+    expect(editor.params.haptic.selection).toHaveBeenCalledTimes(1);
+    editor.update('Rotation', { rotation: rad(52) });
+    expect(editor.params.rotationSV.value).toBeCloseTo(52);
+    editor.update('Rotation', { rotation: rad(58) });
+    expect(editor.params.rotationSV.value).toBe(60);
+    expect(editor.params.haptic.selection).toHaveBeenCalledTimes(2);
+    editor.finish('Rotation');
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { scale: 1, rotation: 60 });
+    editor.unmount();
+  });
+
+  it('damps pinch overshoot past the scale bound and commits the clamped value', () => {
+    const editor = mount();
+    editor.start('Pinch');
+    editor.update('Pinch', { scale: 8 });
+    expect(editor.params.scaleSV.value).toBeCloseTo(5.75);
+    editor.update('Pinch', { scale: 6 });
+    expect(editor.params.scaleSV.value).toBeCloseTo(5.35);
+    editor.finish('Pinch');
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { scale: 5, rotation: 0 });
+    editor.unmount();
+  });
+
+  it('snaps a release near the original 100% target only at the end', () => {
+    const editor = mount(false, false, false, { scale: 1.2 });
+    editor.start('Pinch');
+    editor.update('Pinch', { scale: 1.03 / 1.2 });
+    expect(editor.params.scaleSV.value).toBeCloseTo(1.03);
+    expect(editor.change).not.toHaveBeenCalled();
+    editor.finish('Pinch');
+    expect(editor.params.scaleSV.value).toBe(1);
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { scale: 1, rotation: 0 });
+    editor.unmount();
+  });
+
+  it('snaps a release near fit-to-frame to the named fit target', () => {
+    const editor = mount();
+    editor.start('Pinch');
+    editor.update('Pinch', { scale: 4.97 });
+    expect(editor.params.scaleSV.value).toBe(4.97);
+    expect(editor.change).not.toHaveBeenCalled();
+    mock.deferred = true;
+    editor.finish('Pinch');
+    expect(editor.params.scaleSV.value).toBe(5);
+    expect(editor.change).not.toHaveBeenCalled();
+    act(() => { mock.queue.splice(0).forEach(task => task()); });
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { scale: 5, rotation: 0 });
+    expect(editor.params.haptic.selection).toHaveBeenCalledTimes(1);
+    editor.unmount();
+  });
+
+  it('leaves a release midway between scale targets at the released value', () => {
+    const editor = mount();
+    editor.start('Pinch'); editor.update('Pinch', { scale: 2.75 }); editor.finish('Pinch');
+    expect(editor.params.scaleSV.value).toBe(2.75);
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { scale: 2.75, rotation: 0 });
+    expect(editor.params.haptic.selection).not.toHaveBeenCalled();
+    editor.unmount();
+  });
+
+  it('does not snap while a second pointer is still down at pinch finalization', () => {
+    const editor = mount();
+    editor.start('Pinch'); editor.update('Pinch', { scale: 4.97, numberOfPointers: 2 }); editor.finish('Pinch');
+    expect(editor.params.scaleSV.value).toBe(4.97);
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { scale: 4.97, rotation: 0 });
+    expect(editor.params.haptic.selection).not.toHaveBeenCalled();
     editor.unmount();
   });
 });

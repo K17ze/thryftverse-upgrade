@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import type { SuggestedReply, SuggestedReplyType } from '../../services/chatAgentsApi';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -68,7 +69,7 @@ export function SuggestedRepliesBar({
               accessibilityLabel={t('suggestedReplies.use', { reply: reply.text })}
               accessibilityHint={t('suggestedReplies.fill')}
             >
-              <Ionicons name={iconName} size={13} color={colors.textMuted} />
+              <AppIcon name={iconName} size={13} color="textMuted" decorative />
               <Text style={[styles.pillText, { color: colors.textPrimary }]} numberOfLines={1}>
                 {reply.text}
               </Text>

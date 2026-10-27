@@ -14,13 +14,12 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   Pressable,
   ScrollView,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSheet } from '../BottomSheet';
 import { Control, Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
@@ -118,10 +117,11 @@ function RightsRowItem({
               <Text style={[styles.tbcBadgeText, { color: colors.warningText }]}>TBC</Text>
             </View>
           )}
-          <Ionicons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={14}
-            color={colors.textMuted}
+          <AppIcon
+            concept={expanded ? 'chevron-up' : 'chevron-down'}
+            size="xs"
+            color="textMuted"
+            decorative
           />
         </View>
       </Pressable>
@@ -152,11 +152,11 @@ function RightsRowItem({
               accessibilityRole="link"
               accessibilityLabel="View document"
             >
-              <Ionicons name="document-text-outline" size={13} color={colors.textSecondary} />
+              <AppIcon name="document" size={13} color="textSecondary" decorative />
               <Text style={[styles.docLinkText, { color: colors.textSecondary }]}>
                 View document
               </Text>
-              <Ionicons name="open-outline" size={11} color={colors.textMuted} />
+              <AppIcon name="open-outline" size="micro" color="textMuted" decorative />
             </Pressable>
           )}
         </View>
@@ -172,21 +172,14 @@ export function CoOwnRightsSheet({
   disclosureVersion,
 }: CoOwnRightsSheetProps) {
   const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
   const tbcCount = rights.filter((r) => r.isTbc).length;
   const hasTbc = tbcCount > 0;
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
-      <View style={[styles.modalRoot, { backgroundColor: colors.background, paddingBottom: insets.bottom }]}>
-        {/* Handle */}
-        <View style={[styles.handle, { backgroundColor: colors.borderSubtle }]} />
-
+    // The shared sheet host owns the scrim, grabber, safe-area padding, the
+    // back press and dismissal. This component describes the rights table.
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.85} scrollable={false}>
+      <View style={styles.content}>
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
           <View style={styles.headerLeft}>
@@ -206,14 +199,14 @@ export function CoOwnRightsSheet({
             accessibilityLabel="Close"
           
             hitSlop={Control.glyphHitSlop}>
-            <Ionicons name="close" size={18} color={colors.textPrimary} />
+            <AppIcon concept="close" size="compact" color="textPrimary" decorative />
           </Pressable>
         </View>
 
         {/* TBC warning banner */}
         {hasTbc && (
           <View style={[styles.tbcBanner, { backgroundColor: colors.warningSubtle }]}>
-            <Ionicons name="alert-circle-outline" size={16} color={colors.warningText} />
+            <AppIcon concept="error" size="sm" color="warningText" decorative />
             <Text style={[styles.tbcBannerText, { color: colors.warningText }]}>
               {tbcCount} {tbcCount === 1 ? 'row' : 'rows'} to be confirmed — not yet tradable
             </Text>
@@ -230,20 +223,16 @@ export function CoOwnRightsSheet({
           ))}
         </ScrollView>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  modalRoot: {
+  // Claims the sheet body's remaining height so the table scrolls inside the
+  // sheet rather than pushing past it. The host paints the surface and draws the
+  // grab handle, so neither is repeated here.
+  content: {
     flex: 1,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.sm,
-    alignSelf: 'center',
-    marginTop: Space.sm,
   },
   header: {
     flexDirection: 'row',

@@ -146,7 +146,8 @@ export function BrowseFilterBar({
             accessibilityHint={isCurrentSaved ? t('filterBar.savedHint') : t('filterBar.saveHint')}
           >
             <AppIcon
-              name={isCurrentSaved ? 'flag' : 'flag-outline'}
+              name="flag"
+              focused={isCurrentSaved}
               size={IconSize.sm}
               color={isCurrentSaved ? 'brand' : 'textSecondary'}
               accessible={false}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Radius, Space } from '../../../theme/designTokens';
@@ -42,7 +43,7 @@ export function ExecutionList({
           style={[styles.row, index > 0 && { borderTopColor: colors.borderSubtle }]}
         >
           <View style={[styles.kindBadge, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name={KIND_ICON[e.kind] ?? 'information-circle-outline'} size={14} color={colors.textMuted} />
+            <AppIcon name={KIND_ICON[e.kind] ?? 'information-circle-outline'} size="xs" color="textMuted" decorative />
           </View>
           <View style={styles.body}>
             {e.kind === 'contribution' ? (

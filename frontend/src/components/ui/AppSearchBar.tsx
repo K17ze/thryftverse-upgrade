@@ -6,7 +6,6 @@ import {
   ViewStyle,
   StyleProp,
   TextInputProps } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Control, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -97,7 +96,7 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
           accessibilityRole="button"
           accessibilityHint="Open camera to search for items visually"
         >
-          <Ionicons name="camera-outline" size={20} color={colors.textSecondary} />
+          <AppIcon concept="camera" size="md" color="textSecondary" decorative />
         </AnimatedPressable>
       ) : rightNode ? (
         rightNode

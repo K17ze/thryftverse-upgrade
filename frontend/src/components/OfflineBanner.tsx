@@ -13,7 +13,6 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useAnimatedStyle,
   withTiming,
@@ -23,6 +22,7 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { Space, Radius, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from './AnimatedPressable';
+import { AppIcon } from './common/AppIcon';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Motion } from '../theme/motionTokens';
 
@@ -74,7 +74,7 @@ export function OfflineBanner({
         accessibilityLiveRegion="polite"
         accessibilityLabel={text}
       >
-        <Ionicons name="cloud-offline-outline" size={13} color={colors.warningText} />
+        <AppIcon name="cloud-offline-outline" size={13} color="warningText" decorative />
         <Text
           style={[styles.compactText, { color: colors.warningText }]}
           numberOfLines={1}
@@ -115,7 +115,7 @@ export function OfflineBanner({
       accessibilityLiveRegion="polite"
       accessibilityLabel={text}
     >
-      <Ionicons name="cloud-offline-outline" size={15} color={colors.warningText} />
+      <AppIcon name="cloud-offline-outline" size={15} color="warningText" decorative />
       <Text
         style={[styles.text, { color: colors.textSecondary }]}
       >

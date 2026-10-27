@@ -201,7 +201,7 @@ export const lookComposerStyles = StyleSheet.create({
     fontSize: TypographyV2.body.size },
   effectsSheetDone: {
     minWidth: 44,
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
     alignItems: 'flex-end' },
   effectsSheetDoneText: {

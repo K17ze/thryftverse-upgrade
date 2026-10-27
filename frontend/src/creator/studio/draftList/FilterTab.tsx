@@ -5,14 +5,16 @@
 import React, { useEffect } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring } from 'react-native-reanimated';
-import { Space, Typography, Stroke, IconGrammar } from '../../../theme/designTokens';
+import { Space, Typography, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 
 // ── Underline filter tab ────────────────────────────────────────────
 // Replaces pill-background chips/pills with text-only tabs + 2pt spring-
@@ -29,10 +31,11 @@ interface FilterTabProps {
 
 export function FilterTab({ label, isActive, onPress, colors, icon, accessibilityLabel, accessibilityHint }: FilterTabProps) {
   const underlineOpacity = useSharedValue(isActive ? 1 : 0);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
-    underlineOpacity.value = withSpring(isActive ? 1 : 0, Motion.spring.indicator);
-  }, [isActive, underlineOpacity]);
+    underlineOpacity.value = reduceMotion ? (isActive ? 1 : 0) : withSpring(isActive ? 1 : 0, Motion.spring.indicator);
+  }, [isActive, underlineOpacity, reduceMotion]);
 
   const underlineStyle = useAnimatedStyle(() => ({
     opacity: underlineOpacity.value }));
@@ -41,9 +44,11 @@ export function FilterTab({ label, isActive, onPress, colors, icon, accessibilit
     <Pressable
       onPress={onPress}
       accessibilityHint={accessibilityHint}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      accessibilityState={{ selected: isActive }}
       style={({ pressed }) => [
         {
+          minHeight: 44,
+          justifyContent: 'center',
           paddingHorizontal: Space.md,
           paddingVertical: Space.sm,
           alignItems: 'center',
@@ -55,10 +60,11 @@ export function FilterTab({ label, isActive, onPress, colors, icon, accessibilit
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xxs }}>
         {icon && (
-          <Ionicons
+          <AppIcon
             name={icon}
-            size={IconGrammar.metadata}
-            color={isActive ? colors.textPrimary : colors.textSecondary}
+            size="sm"
+            color={isActive ? 'textPrimary' : 'textSecondary'}
+            decorative
           />
         )}
         <Text

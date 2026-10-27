@@ -1,6 +1,6 @@
 import React, { useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, Image, AccessibilityInfo } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -14,7 +14,6 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { Space, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
-import { IconGrammar } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -272,7 +271,7 @@ function FrameThumb({
               />
             ) : (
               <View style={styles.thumbPlaceholder}>
-                <Ionicons name="image-outline" size={IconGrammar.metadata} color={colors.scrimTextSecondary} />
+                <AppIcon concept="image" size="sm" color="scrimTextSecondary" decorative />
               </View>
             )}
             {/* Video duration marker — tappable to show trim info */}
@@ -290,7 +289,7 @@ function FrameThumb({
                 accessibilityState={{ expanded: videoInfoOpen }}
                 hitSlop={{ top: HitSlop.around(8), bottom: HitSlop.around(8), left: 4, right: 4 }}
               >
-                <Ionicons name="play" size={8} color={colors.scrimTextPrimary} />
+                <AppIcon name="play" variant="filled" size="micro" color="scrimTextPrimary" decorative />
                 <Text style={[styles.durationText, { color: colors.scrimTextPrimary }]}>
                   {Math.ceil(durationMs / 1000)}s
                 </Text>
@@ -502,7 +501,7 @@ export function FrameTray({
             accessibilityHint="Adds a new frame to the story"
             accessibilityRole="button"
           >
-            <Ionicons name="add" size={IconGrammar.standard} color={colors.scrimTextSecondary} />
+            <AppIcon concept="add" size="standard" color="scrimTextSecondary" decorative />
           </Pressable>
         )}
       </Animated.ScrollView>
@@ -512,7 +511,7 @@ export function FrameTray({
           then solid danger. pointerEvents none so it never eats the pan. */}
       <Animated.View style={[styles.trashTarget, trashTargetStyle]} pointerEvents="none">
         <Animated.View style={[styles.trashBand, trashBandStyle, { backgroundColor: colors.dangerSubtle }]}>
-          <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
+          <AppIcon concept="delete" size="compact" color="dangerText" decorative />
         </Animated.View>
       </Animated.View>
     </View>

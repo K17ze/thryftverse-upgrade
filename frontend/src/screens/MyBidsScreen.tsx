@@ -3,6 +3,7 @@ import { View, StyleSheet, StatusBar, RefreshControl, Text, Pressable, ScrollVie
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -305,7 +306,7 @@ export default function MyBidsScreen() {
             />
           ) : (
             <View style={styles.activityImagePlaceholder}>
-              <Ionicons name="image-outline" size={18} color={colors.textMuted} />
+              <AppIcon concept="image" size="compact" color="textMuted" decorative />
             </View>
           )}
         </View>
@@ -314,7 +315,7 @@ export default function MyBidsScreen() {
         <View style={styles.activityBody}>
           <BodyEmphasis style={styles.activityTitle} numberOfLines={1}>{item.title}</BodyEmphasis>
           <View style={styles.activityStateRow}>
-            <Ionicons name={stateInfo.icon} size={14} color={stateInfo.color} />
+            <AppIcon name={stateInfo.icon} size="xs" color={stateInfo.color} decorative />
             <Text style={[styles.activityState, { color: stateInfo.color }]}>
               {stateInfo.label}
             </Text>
@@ -367,14 +368,14 @@ export default function MyBidsScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Bid again on ${item.title}`}
               >
-                <Ionicons name="trending-up" size={12} color={colors.textInverse} />
+                <AppIcon concept="trending" variant="filled" size="micro" color="textInverse" decorative />
                 <Text style={styles.bidAgainText}>Bid again</Text>
               </AnimatedPressable>
             )}
             {item.bidState !== 'outbid' && (
               <View style={styles.activityNextRow}>
                 <Text style={styles.activityNextText}>{stateInfo.nextAction}</Text>
-                <Ionicons name="chevron-forward" size={14} color={colors.brand} />
+                <AppIcon concept="chevron-right" size="xs" color="brand" decorative />
               </View>
             )}
           </View>
@@ -439,7 +440,7 @@ export default function MyBidsScreen() {
                 accessibilityLabel={endingSoonest ? 'Stop sorting by ending soonest' : 'Sort by ending soonest'}
                 accessibilityState={{ checked: endingSoonest }}
               >
-                <Ionicons name="time-outline" size={14} color={endingSoonest ? colors.textPrimary : colors.textMuted} />
+                <AppIcon concept="pending" size="xs" color={endingSoonest ? 'textPrimary' : 'textMuted'} decorative />
                 <Text style={[styles.stateRailText, endingSoonest && styles.stateRailTextActive]}>
                   Ending soonest
                 </Text>

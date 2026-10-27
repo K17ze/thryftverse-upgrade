@@ -21,6 +21,7 @@ import {
   Pressable,
   Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import {
   initPaymentSheet,
   PaymentSheetError,
@@ -71,6 +72,15 @@ const LOAD_FEE_BPS_ESTIMATE = 200;
 // One source for the rate. The quote is in basis points and the money module owns the conversion, so the
 // fee this sheet computes and the rate it prints beside it cannot drift apart.
 const LOAD_FEE_RATE_ESTIMATE = basisPointsToRatio(LOAD_FEE_BPS_ESTIMATE);
+
+/**
+ * The fiat-balance funding source is the ledger-backed seller balance,
+ * denominated in GBP. On that path the typed amount is GBP: it is compared
+ * against a GBP balance, submitted as GBP and the receipt is written in the
+ * currency the purchase response reports. Named once so the label, the
+ * validation, the submit and the receipt cannot drift apart.
+ */
+const FIAT_BALANCE_CURRENCY: SupportedCurrencyCode = 'GBP';
 
 interface AddMoneySheetProps {
   visible: boolean;
@@ -141,15 +151,21 @@ export function AddMoneySheet({
 
   const fiatValue = Number(amountInput || '0');
   // A changed amount/currency is a different purchase — the stored payload
-  // hash would mismatch, so the key resets with the inputs.
+  // hash would mismatch, so the key resets with the inputs. The fiat-balance
+  // path is always GBP (FIAT_BALANCE_CURRENCY), so a source switch also
+  // redefines what the typed digits mean.
   React.useEffect(() => {
     fiatBuyKeyRef.current = null;
-  }, [amountInput, currencyCode]);
+  }, [amountInput, currencyCode, source]);
   // ── At-par model: 1 1ZE = $1.00 USD ──
-  // The user enters an amount in their display currency. We convert to GBP
-  // (the settlement currency the backend quotes), then issue 1ZE at par. The
-  // fee is a transparent additive line item — the user pays principal + fee
-  // and receives principal in 1ZE.
+  // Card path: the user enters an amount in their display currency; we
+  // convert to USD (the settlement currency the backend quotes), then issue
+  // 1ZE at par. The fee is a transparent additive line item — the user pays
+  // principal + fee and receives principal in 1ZE.
+  // Fiat-balance path: the funding source IS the ledger-backed GBP seller
+  // balance, so the input is denominated in GBP end-to-end — the typed
+  // number is compared against, submitted as, and rendered as GBP. Mixing
+  // display currency into this path compared euros against pounds.
   //
   // For the card path the authoritative breakdown comes from the backend
   // quote (cardQuote). The values below are a clearly-labelled estimate used
@@ -176,8 +192,10 @@ export function AddMoneySheet({
     : `Platform fee (~${estimateFeeRateLabel})`;
   const cardQuoteCurrency: SupportedCurrencyCode = (cardOp?.fiatCurrency as SupportedCurrencyCode) ?? 'USD';
 
+  // Fiat-balance path: the input is GBP (FIAT_BALANCE_CURRENCY), so the
+  // 1ZE preview converts GBP → USD → 1ZE — never display currency.
   const izeFromFiatBalance = usdToIze(
-    convertDisplayToUsdAmount(fiatValue, currencyCode, fxRates)
+    convertDisplayToUsdAmount(fiatValue, FIAT_BALANCE_CURRENCY, fxRates)
   );
   // Fiat-balance path: no quote is fetched before confirm (buyIze executes on
   // confirm), so the fee is shown as an estimate in the user's display currency.
@@ -248,6 +266,9 @@ export function AddMoneySheet({
     fiatValue > 0 &&
     !isProcessing &&
     isWalletOperational;
+  // fiatValue is GBP on this path (FIAT_BALANCE_CURRENCY input) and
+  // availableFiatBalance is the GBP seller balance — same unit on both
+  // sides of the comparison.
   const canSubmitFiatBalance =
     Number.isFinite(fiatValue) &&
     fiatValue > 0 &&
@@ -392,14 +413,17 @@ export function AddMoneySheet({
       const result = await buyIze({
         userId,
         fiatAmount: fiatValue,
-        fiatCurrency: currencyCode,
+        fiatCurrency: FIAT_BALANCE_CURRENCY,
         idempotencyKey: fiatBuyKeyRef.current });
       const p = result.purchase;
       fiatBuyKeyRef.current = null;
       setAmountInput('');
+      // The receipt is written in the currency the purchase response
+      // reports — the stored money's own unit, not a hardcoded guess.
+      const purchaseCurrency = (p.fiatCurrency as SupportedCurrencyCode) ?? FIAT_BALANCE_CURRENCY;
       setReceipt({
         title: `${formatIzeAmount(p.izeAmount)} added to your wallet`,
-        subtitle: `Paid ${formatFromFiat(p.fiatAmount, 'GBP', { displayMode: 'fiat' })} · Fee (${formatFeeRateFromBasisPoints(p.feeBps)}) ${formatFromFiat(p.feeFiat, 'GBP', { displayMode: 'fiat' })} · 1ZE received ${formatIzeAmount(p.izeAmount)}` });
+        subtitle: `Paid ${formatFromFiat(p.fiatAmount, purchaseCurrency, { displayMode: 'fiat' })} · Fee (${formatFeeRateFromBasisPoints(p.feeBps)}) ${formatFromFiat(p.feeFiat, purchaseCurrency, { displayMode: 'fiat' })} · 1ZE received ${formatIzeAmount(p.izeAmount)}` });
       onCompleted();
     } catch (error) {
       const parsed = parseApiError(error, 'Unable to add 1ZE right now.');
@@ -435,7 +459,7 @@ export function AddMoneySheet({
       label: 'Fiat balance',
       hint: availableFiatBalance === null
         ? "Balance couldn't load — pull to refresh the wallet."
-        : `Available: ${formatFromFiat(availableFiatBalance, 'GBP', { displayMode: 'fiat' })}`,
+        : `Available: ${formatFromFiat(availableFiatBalance, FIAT_BALANCE_CURRENCY, { displayMode: 'fiat' })}`,
       icon: 'wallet-outline',
       disabled: availableFiatBalance === null || availableFiatBalance <= 0 },
   ];
@@ -446,7 +470,7 @@ export function AddMoneySheet({
         {receipt ? (
           <View style={styles.receiptWrap}>
             <View style={[styles.receiptIcon, { backgroundColor: colors.successSubtle }]}>
-              <Ionicons name="checkmark-circle" size={28} color={colors.successText} />
+              <AppIcon name="checkmark-circle" size="xl" color="successText" decorative />
             </View>
             <Text style={[styles.receiptTitle, { color: colors.textPrimary }]}>
               {receipt.title}
@@ -488,6 +512,11 @@ export function AddMoneySheet({
                       if (opt.disabled) return;
                       haptics.selection();
                       setSource(opt.value);
+                      // The two sources denominate the input differently —
+                      // card is the display currency, fiat balance is GBP.
+                      // Clearing the digits prevents a typed number from
+                      // silently changing currency under the user's feet.
+                      setAmountInput('');
                     }}
                     accessibilityRole="radio"
                     accessibilityLabel={opt.label}
@@ -495,7 +524,7 @@ export function AddMoneySheet({
                     disabled={opt.disabled}
                   >
                     <View style={[styles.sourceIcon, { backgroundColor: colors.surfaceAlt }]}>
-                      <Ionicons name={opt.icon} size={18} color={colors.textPrimary} />
+                      <AppIcon name={opt.icon} size="compact" color="textPrimary" decorative />
                     </View>
                     <View style={styles.sourceInfo}>
                       <Text
@@ -511,19 +540,22 @@ export function AddMoneySheet({
                         {opt.hint}
                       </Text>
                     </View>
-                    <Ionicons
+                    <AppIcon
                       name={selected ? 'radio-button-on' : 'radio-button-off'}
-                      size={20}
-                      color={selected ? colors.brand : colors.textMuted}
+                      size="md"
+                      color={selected ? 'brand' : 'textMuted'}
+                      decorative
                     />
                   </Pressable>
                 );
               })}
             </View>
 
-            {/* ── Amount step ── */}
+            {/* ── Amount step — denominated in the currency the selected
+                source actually spends: display currency for card (converted
+                to USD at quote), GBP for the fiat balance it debits. ── */}
             <Text style={[styles.stepLabel, { color: colors.textSecondary }]}>
-              Amount in {currencyCode}
+              Amount in {source === 'card' ? currencyCode : FIAT_BALANCE_CURRENCY}
             </Text>
             <TextInput
               ref={amountRef}
@@ -534,7 +566,7 @@ export function AddMoneySheet({
               placeholderTextColor={colors.textMuted}
               keyboardType="decimal-pad"
               returnKeyType="done"
-              accessibilityLabel={`Amount in ${currencyCode}`}
+              accessibilityLabel={`Amount in ${source === 'card' ? currencyCode : FIAT_BALANCE_CURRENCY}`}
               accessibilityHint="Enter the amount to add to your wallet."
             />
 
@@ -598,7 +630,7 @@ export function AddMoneySheet({
                       label="You pay"
                       value={
                         <Text style={[styles.reviewFiat, { color: colors.textPrimary }]}>
-                          {formatFromFiat(fiatValue, 'GBP', { displayMode: 'fiat' })}
+                          {formatFromFiat(fiatValue, FIAT_BALANCE_CURRENCY, { displayMode: 'fiat' })}
                         </Text>
                       }
                       colors={colors}
@@ -607,7 +639,7 @@ export function AddMoneySheet({
                       label={`Fee (~${estimateFeeRateLabel}, estimate)`}
                       value={
                         <Text style={[styles.reviewFiat, { color: colors.textPrimary }]}>
-                          {formatFromFiat(fiatBalanceEstimatedFee, 'GBP', { displayMode: 'fiat' })}
+                          {formatFromFiat(fiatBalanceEstimatedFee, FIAT_BALANCE_CURRENCY, { displayMode: 'fiat' })}
                         </Text>
                       }
                       colors={colors}

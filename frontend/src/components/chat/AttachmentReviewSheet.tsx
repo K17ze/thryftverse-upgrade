@@ -9,10 +9,10 @@ import {
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -77,7 +77,7 @@ export function AttachmentReviewSheet({
             accessibilityLabel={t('attachments.cancelAttachment')}
             accessibilityRole="button"
           >
-            <Ionicons name="close" size={24} color={colors.textPrimary} />
+            <AppIcon concept="close" size="lg" color="textPrimary" decorative />
           </Pressable>
         </View>
 
@@ -89,7 +89,7 @@ export function AttachmentReviewSheet({
           />
           {mediaType === 'video' && (
             <View style={styles.videoBadge}>
-              <Ionicons name="play-circle" size={32} color={colors.textInverse} />
+              <AppIcon name="play-circle" size="hero" color="textInverse" decorative />
             </View>
           )}
         </View>
@@ -112,7 +112,7 @@ export function AttachmentReviewSheet({
             accessibilityLabel={t('attachments.sendAttachment')}
             accessibilityRole="button"
           >
-            <Ionicons name="arrow-up" size={20} color={colors.textInverse} />
+            <AppIcon name="arrow-up" size="md" color="textInverse" decorative />
           </Pressable>
         </View>
       </Reanimated.View>

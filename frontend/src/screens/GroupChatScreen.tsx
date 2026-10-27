@@ -60,6 +60,8 @@ import { extractMentionAtCursor } from '../utils/mentionParser';
 import { EmojiReactionsBar, type EmojiReaction } from '../components/chat/EmojiReactionsBar';
 import { ReplyQuote } from '../components/chat/ReplyQuote';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { ChatReportReasonSheet } from '../components/report/ChatReportReasonSheet';
+import type { ChatReportReason } from '../utils/reportLogic';
 import * as Clipboard from 'expo-clipboard';
 
 import { fetchGroupSettingsFromApi, pinMessageOnApi, reportConversationOnApi, unpinMessageOnApi } from '../services/chatApi';
@@ -405,6 +407,23 @@ export default function GroupChatScreen({ navigation, route }: Props) {
   const [forwardSheetVisible, setForwardSheetVisible] = useState(false);
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
 
+  // ── Message report reason ──
+  // A report carries the reason the reporter chose: the safety pipeline reads
+  // severity, legality and SLA from that code, so filing 'other' filed a
+  // hate-speech or minor-safety report as a severity-1 terms complaint. The
+  // reason sheet is the confirmation.
+  const [messageReportTarget, setMessageReportTarget] = useState<Message | null>(null);
+
+  const submitMessageReport = useCallback((reason: ChatReportReason) => {
+    const message = messageReportTarget;
+    setMessageReportTarget(null);
+    if (!message) return;
+    const reportKey = `rpt_${conversationId}_${message.id}`;
+    reportConversationOnApi(conversationId, reason, undefined, message.id, reportKey)
+      .then(() => show('Report submitted. Thank you.', 'success'))
+      .catch(() => show('Failed to submit report. Please try again.', 'error'));
+  }, [conversationId, messageReportTarget, show]);
+
   // ── @mention suggestion state ──
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const cursorPositionRef = useRef(0);
@@ -535,10 +554,9 @@ export default function GroupChatScreen({ navigation, route }: Props) {
         handlePinMessage(selectedMessage);
         break;
       case 'report': {
-        const reportKey = `rpt_${conversationId}_${selectedMessage.id}`;
-        reportConversationOnApi(conversationId, 'other', undefined, selectedMessage.id, reportKey)
-          .then(() => show('Report submitted. Thank you.', 'success'))
-          .catch(() => show('Failed to submit report. Please try again.', 'error'));
+        // Choose the reason first — filing 'other' here hid the harm from the
+        // safety pipeline whatever the message said.
+        setMessageReportTarget(selectedMessage);
         break;
       }
       default:
@@ -696,6 +714,9 @@ export default function GroupChatScreen({ navigation, route }: Props) {
               isAgent={isAgent}
               agentAvatar={item.agentAvatar}
               reactions={toEmojiReactions(item.reactions)}
+              // A held row stays with the person who wrote it — the other
+              // members never received it, so the bubble claims no delivery.
+              moderationState={item.moderationState}
               replyTo={
                 replyParent
                   ? {
@@ -1077,6 +1098,13 @@ export default function GroupChatScreen({ navigation, route }: Props) {
           isPinned={Boolean(
             selectedMessage && pinnedMessage?.messageId === selectedMessage.id,
           )}
+        />
+
+        <ChatReportReasonSheet
+          visible={messageReportTarget !== null}
+          title={t('report:header.reportMessage')}
+          onChoose={submitMessageReport}
+          onDismiss={() => setMessageReportTarget(null)}
         />
 
         <ForwardSheet

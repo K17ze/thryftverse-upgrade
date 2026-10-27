@@ -5,6 +5,7 @@ import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 import { haptics } from '../../../utils/haptics';
 import { createLookProductLayer, createMediaLayer } from './mediaBuilders';
 import type { LookProductParams } from './mediaBuilders';
+import { buildReplacedMediaLayer } from '../../core/projectStore/composition/replaceMediaLayer';
 
 export interface UseLookIntentsOptions {
   document: CreatorDocument;
@@ -26,6 +27,7 @@ export interface UseLookIntents {
     mediaUri: string;
     mediaType?: 'image' | 'video';
     contentFit?: 'cover' | 'contain' | 'fill';
+    videoDurationMs?: number | null;
   }) => void;
   autoArrangeLook: (layout?: 'hero' | 'pair' | 'dominant' | 'collage') => void;
 }
@@ -76,20 +78,29 @@ export function useLookIntents({
     mediaUri: string;
     mediaType?: 'image' | 'video';
     contentFit?: 'cover' | 'contain' | 'fill';
+    videoDurationMs?: number | null;
   }) => {
     if (document.type !== 'look') return;
     const page0 = document.pages[0];
     const layer = page0?.layers.find((l) => l.id === layerId);
     if (!layer || layer.type !== 'media') return;
-    updateLayer(layerId, {
-      type: 'media',
+    const incoming: CreatorLayer = {
+      ...layer,
       payload: {
         ...layer.payload,
         mediaUri: replacement.mediaUri,
         mediaType: replacement.mediaType ?? layer.payload.mediaType,
         contentFit: replacement.contentFit ?? layer.payload.contentFit,
+        videoDurationMs: replacement.videoDurationMs,
+        focalPoint: undefined,
       },
-    }, 'Swap asset');
+    };
+    if (incoming.type !== 'media') return;
+    const replaced = buildReplacedMediaLayer(layer, incoming);
+    updateLayer(layerId, { ...replaced, payload: {
+      ...replaced.payload,
+      contentFit: replacement.contentFit ?? layer.payload.contentFit,
+    } }, 'Swap asset');
   }, [document.type, document.pages, updateLayer]);
 
   const autoArrangeLook = useCallback((layout: 'hero' | 'pair' | 'dominant' | 'collage' = 'collage') => {

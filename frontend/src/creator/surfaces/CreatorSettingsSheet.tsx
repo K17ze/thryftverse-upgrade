@@ -7,11 +7,11 @@ import {
   ScrollView,
   TextInput,
   Switch } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Space, Radius, Typography, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { IconGrammar } from '../../theme/designTokens';
+
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useCreator } from '../studio/CreatorContext';
 import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
@@ -109,7 +109,7 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
           <Text style={[styles.title, { color: colors.textPrimary }]}>Settings</Text>
           <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel="Close settings"
           accessibilityHint="Closes the settings sheet">
-            <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
+            <AppIcon concept="close" size="standard" color="textSecondary" decorative />
           </PressScale>
         </View>
 
@@ -171,7 +171,7 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
             <>
               <Text style={styles.sectionLabel}>Recreate Source</Text>
               <View style={styles.attributionBox}>
-                <Ionicons name="git-branch-outline" size={IconGrammar.metadata} color={colors.textSecondary} />
+                <AppIcon name="git-branch-outline" size="sm" color="textSecondary" decorative />
                 <View style={styles.attributionContent}>
                   <Text style={styles.attributionText}>
                     Recreated from a {document.type}
@@ -312,7 +312,7 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
                     )}
                     {isActive && (
                       <View style={styles.bgCheckOverlay}>
-                        <Ionicons name="checkmark-circle" size={IconGrammar.standard} color={colors.surface} />
+                        <AppIcon name="checkmark-circle" size="standard" color="surface" decorative />
                       </View>
                     )}
                   </View>
@@ -373,7 +373,7 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
               accessibilityHint="Saves the draft now"
               accessibilityRole="button"
             >
-              <Ionicons name="save-outline" size={IconGrammar.metadata} color={colors.surface} />
+              <AppIcon name="save-outline" size="sm" color="surface" decorative />
               <Text style={styles.saveBtnText}>Save</Text>
             </Pressable>
           </View>
@@ -422,8 +422,10 @@ function createStyles(colors: ThemeColors) {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.sectionTitle.size },
   closeBtn: {
-    width: Control.hit,
-    height: Control.hit,
+    // Grow the drawn close box to the preferred 48pt target; this header has
+    // no compact chrome band that needs to remain at 36pt.
+    width: Control.row,
+    height: Control.row,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: Radius.sm },

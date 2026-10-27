@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
@@ -22,7 +22,7 @@ export function ConvertExecutingStep({ izeValue, currencyCode }: Props) {
     <View
       style={styles.centeredStep}
     >
-      <Ionicons name="swap-horizontal" size={48} color={colors.brand} style={styles.stepIcon} />
+      <AppIcon name="trade" size="display" color="brand" style={styles.stepIcon} decorative />
       <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>
         Converting 1ZE…
       </Text>

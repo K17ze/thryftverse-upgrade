@@ -8,7 +8,10 @@ import { startLotClipEgress, stopLotClipEgress } from '../lib/streaming/lotEgres
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
 import { getSellerReach } from '../lib/sellerReach.js';
 import { cancelOrderOnReservationExpiry } from '../lib/commerceCheckoutLifecycle.js';
+import { COMMERCE_CHECKOUT_QUOTE_VERSION } from '../lib/orderPricing.js';
 import { maskBidderHandle } from '../lib/bidderHandle.js';
+import { readDatabaseNow } from '../lib/auctionClock.js';
+import { config } from '../config.js';
 
 // ── Local helpers (mirrored from routes/orders.ts) ───────────────────────────
 
@@ -260,6 +263,159 @@ type LiveLotOrderRow = {
   updated_at: string;
 };
 
+/**
+ * An existing lot order plus the hold it owns, read in one statement.
+ * `listing_checkout_reservations.order_id` is NOT NULL UNIQUE
+ * (db/migrations/067_backend_workflow_closure.sql:10), so the lateral adds at
+ * most one row and can never duplicate the order it is joined to.
+ */
+type LiveLotOrderWithHoldRow = LiveLotOrderRow & {
+  reservation_id: string | null;
+  reservation_status: string | null;
+  reservation_expires_at: string | null;
+  reservation_expired: boolean | null;
+};
+
+const LOT_ORDER_WITH_HOLD_SQL = `
+  SELECT o.id, o.buyer_id, o.seller_id, o.listing_id,
+         o.subtotal_gbp, o.buyer_protection_fee_gbp, o.postage_fee_gbp, o.total_gbp,
+         o.status, o.created_at::text, o.updated_at::text,
+         lot_hold.reservation_id,
+         lot_hold.reservation_status,
+         lot_hold.reservation_expires_at,
+         lot_hold.reservation_expired
+    FROM orders o
+    LEFT JOIN LATERAL (
+      SELECT r.id AS reservation_id,
+             r.status AS reservation_status,
+             TO_CHAR(r.expires_at AT TIME ZONE 'UTC',
+                     'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS reservation_expires_at,
+             (r.status = 'active' AND r.expires_at <= NOW()) AS reservation_expired
+        FROM listing_checkout_reservations r
+       WHERE r.order_id = o.id
+    ) lot_hold ON TRUE
+   WHERE o.id = $1
+   LIMIT 1`;
+
+/**
+ * The hold a lot's existing order owns, judged by the database at the same
+ * instant its order row is read. `reservation_expired` is null when the order
+ * owns no reservation row, because "no hold" and "the hold is live" are
+ * different facts and a client must be able to tell them apart.
+ */
+async function fetchLotOrderWithHold(
+  client: PoolClient,
+  orderId: string,
+): Promise<LiveLotOrderWithHoldRow | null> {
+  const result = await client.query<LiveLotOrderWithHoldRow>(LOT_ORDER_WITH_HOLD_SQL, [orderId]);
+  return result.rows[0] ?? null;
+}
+
+/**
+ * The checkout facts a lot-purchase response carries. The shape is identical
+ * whether the order was created by this request or resolved from an earlier one,
+ * because a replayed buy-now is the same purchase from the client's point of
+ * view — and the window in which the buyer must finish checkout is the fact a
+ * replay most needs. A fresh order states the hold as it was created; the
+ * `expired` judgement is only stated when the database was asked.
+ */
+function lotCheckoutPayload(hold: {
+  reservation_id: string | null;
+  reservation_status: string | null;
+  reservation_expires_at: string | null;
+  reservation_expired: boolean | null;
+}): {
+  reservationId: string;
+  reservationStatus: string;
+  expiresAt: string;
+  expired: boolean;
+} | null {
+  if (!hold.reservation_id || !hold.reservation_status || !hold.reservation_expires_at) {
+    return null;
+  }
+  return {
+    reservationId: hold.reservation_id,
+    reservationStatus: hold.reservation_status,
+    expiresAt: hold.reservation_expires_at,
+    expired: hold.reservation_expired === true,
+  };
+}
+
+/** The values `listing_checkout_reservations.status` admits
+ *  (db/migrations/067_backend_workflow_closure.sql:20-24). A status outside this
+ *  set is reported as null rather than forwarded as something a client would have
+ *  to guess the meaning of. */
+const LOT_RESERVATION_STATUSES = ['active', 'converted', 'expired', 'cancelled'] as const;
+type LotReservationStatus = (typeof LOT_RESERVATION_STATUSES)[number];
+
+type LotHoldRow = {
+  order_id: string;
+  reservation_status: string | null;
+  reservation_expires_at: string | null;
+  reservation_expired: boolean | null;
+};
+
+type LotHoldResponseFacts = {
+  reservationStatus: LotReservationStatus | null;
+  reservationExpiresAt: string | null;
+  reservationExpired: boolean | null;
+};
+
+/**
+ * The checkout holds owned by a set of lot orders, in one statement keyed on
+ * `listing_checkout_reservations.order_id` — a NOT NULL UNIQUE column
+ * (db/migrations/067_backend_workflow_closure.sql:10), so at most one row per
+ * order and an index behind the lookup. Status, the ISO deadline and the
+ * authority's own "has this window already closed" judgement all come from the
+ * database, and `(r.status = 'active' AND r.expires_at <= NOW())` is evaluated
+ * under the single transaction timestamp that Postgres gives a statement (SQL
+ * standard date functions return the start-of-transaction value), so every row
+ * here is judged at one instant rather than each against a different clock.
+ *
+ * A lot whose order owns no reservation does not appear in the result at all.
+ * That is the point: "no hold" reaches the lot surface as the absence of a fact,
+ * which renders nothing, instead of as a value a client might render as a window.
+ */
+async function fetchLotOrderHolds(
+  db: { query: <T>(sql: string, args?: unknown[]) => Promise<{ rows: T[] }> },
+  orderIds: string[],
+): Promise<Map<string, LotHoldRow>> {
+  if (orderIds.length === 0) return new Map();
+  const result = await db.query<LotHoldRow>(
+    `SELECT r.order_id,
+            r.status AS reservation_status,
+            TO_CHAR(r.expires_at AT TIME ZONE 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS reservation_expires_at,
+            (r.status = 'active' AND r.expires_at <= NOW()) AS reservation_expired
+       FROM listing_checkout_reservations r
+      WHERE r.order_id = ANY($1::text[])`,
+    [orderIds],
+  );
+  return new Map(result.rows.map((row) => [row.order_id, row]));
+}
+
+/**
+ * The hold facts a lot read may state to a client. Absence is a deliberate
+ * output: a lot with no order, or an order with no reservation row, adds no keys
+ * at all, because `mapLotRow` is shared by lot actions that never look at a
+ * reservation and a `null` from those reads would be read by a client as "the
+ * server said there is no hold" when nothing was asked. Where a hold does exist
+ * all three facts are stated, including the database's own judgement of whether
+ * the window has lapsed — the same three the current-lot projection carries in
+ * routes/streaming.ts, so both lot surfaces answer the same question the same way.
+ */
+function lotHoldResponseFacts(
+  hold: LotHoldRow | undefined,
+): LotHoldResponseFacts | Record<string, never> {
+  if (!hold) return {};
+  const status = LOT_RESERVATION_STATUSES.find((allowed) => allowed === hold.reservation_status);
+  return {
+    reservationStatus: status ?? null,
+    reservationExpiresAt: hold.reservation_expires_at ?? null,
+    reservationExpired: typeof hold.reservation_expired === 'boolean' ? hold.reservation_expired : null,
+  };
+}
+
 export type LiveLotCheckoutResult =
   | {
       ok: true;
@@ -452,8 +608,18 @@ async function createLiveLotCheckoutOrder(
   const totalGbp = roundTo(subtotalGbp + platformChargeGbp + postageFeeGbp, 2);
   const orderId = createRuntimeId('ord');
   const reservationId = createRuntimeId('lres');
-  const checkoutExpiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
-  const quoteVersion = 'commerce-gbp-2026-07-28.1';
+  // The hold deadline is authored by the database clock and by the one TTL the
+  // checkout surfaces share: `config.checkoutReservationTtlSeconds` is the knob
+  // POST /orders and the accepted-offer path use, so a lot hold, a Buy-Now hold
+  // and an offer hold cannot drift apart when an operator tunes one. Inside this
+  // transaction Postgres NOW() is transaction_timestamp(), so this is the same
+  // instant the order and reservation rows below are stamped at — and it is the
+  // same clock the expiry sweeps and the pay path's 410 CHECKOUT_RESERVATION_EXPIRED
+  // judge this deadline against.
+  const checkoutExpiresAt = new Date(
+    (await readDatabaseNow(client)).getTime() + config.checkoutReservationTtlSeconds * 1000,
+  ).toISOString();
+  const quoteVersion = COMMERCE_CHECKOUT_QUOTE_VERSION;
   const idempotencyKey = `lot-settle:${lotId}`;
   const requestHash = crypto
     .createHash('sha256')
@@ -1085,12 +1251,19 @@ export const registerLiveLotEngineRoutes = ({
 
     // Server-side deadline: an explicit closesAt wins; otherwise
     // durationSeconds from now. Neither → host-manual close (closes_at NULL).
+    // "Now" is the database's, because `closes_at` is a database value that the
+    // sweep then compares with `closes_at <= NOW()`. Building the deadline from
+    // this host's clock means a lot the host opened "for three minutes" is
+    // closed three minutes plus whatever this host is off by, and a stale
+    // client-supplied closesAt is accepted here only to be rejected by the very
+    // next request (lib/auctionClock.ts).
+    const serverNow = await readDatabaseNow(db);
     const closesAt = payload.closesAt
       ? new Date(payload.closesAt)
       : payload.durationSeconds != null
-        ? new Date(Date.now() + payload.durationSeconds * 1000)
+        ? new Date(serverNow.getTime() + payload.durationSeconds * 1000)
         : null;
-    if (closesAt && closesAt.getTime() <= Date.now()) {
+    if (closesAt && closesAt.getTime() <= serverNow.getTime()) {
       reply.code(422);
       return {
         ok: false,
@@ -1360,8 +1533,20 @@ export const registerLiveLotEngineRoutes = ({
     );
     const snapshotByLotId = new Map(snapshotResult.rows.map((r) => [r.lot_id, r]));
 
+    // The checkout hold each settled lot owns, read once for the whole page and
+    // keyed by order id — the same shape as the snapshot fetch above, and the
+    // reason a host's lot panel can say how long the buyer has left instead of
+    // showing "Sold" and leaving the seller to find out by being told later.
+    const holdByOrderId = await fetchLotOrderHolds(
+      db,
+      lotResult.rows
+        .map((row) => row.order_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    );
+
     const lots = lotResult.rows.map((row) => ({
       ...mapLotRow(row),
+      ...lotHoldResponseFacts(holdByOrderId.get(row.order_id ?? '')),
       snapshot: snapshotByLotId.has(row.id)
         ? mapSnapshotRow(snapshotByLotId.get(row.id)!)
         : null,
@@ -1528,23 +1713,20 @@ export const registerLiveLotEngineRoutes = ({
 
       // Idempotent: if an order already exists for this lot, return it.
       if (lot.order_id) {
-        const existingOrder = await client.query<LiveLotOrderRow>(
-          `SELECT id, buyer_id, seller_id, listing_id,
-                  subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
-                  status, created_at::text, updated_at::text
-             FROM orders
-            WHERE id = $1
-            LIMIT 1`,
-          [lot.order_id],
-        );
-        const existing = existingOrder.rows[0];
+        const existing = await fetchLotOrderWithHold(client, lot.order_id);
         if (existing) {
           await client.query('COMMIT');
+          const hold = lotCheckoutPayload(existing);
           return {
             ok: true,
             idempotent: true,
             lot: mapLotRow(lot),
             order: mapLotOrderRow(existing),
+            // A replay states the hold the original purchase created, including
+            // whether the database already considers it lapsed — the answer a
+            // buyer needs before pressing anything else, and the same shape a
+            // fresh purchase gives them.
+            ...(hold ? { checkout: hold } : {}),
           };
         }
       }
@@ -1678,6 +1860,10 @@ export const registerLiveLotEngineRoutes = ({
         order: orderDto,
         checkout: {
           reservationId,
+          // The status the reservation row was just inserted with. Whether it has
+          // since lapsed is the database's answer to a later question, so it is
+          // not claimed here — the replay read and the lot projection state it.
+          reservationStatus: 'active',
           expiresAt: checkoutExpiresAt,
           quoteVersion,
           quoteHash,
@@ -1737,10 +1923,15 @@ export const registerLiveLotEngineRoutes = ({
       // Lock the lot row; join the snapshot/listing seller + the live
       // listing status — the same eligibility shape the bid path locks.
       const lotResult = await client.query<
-        LiveLotRow & { seller_id: string | null; listing_status: string | null }
+        LiveLotRow & {
+          seller_id: string | null;
+          listing_status: string | null;
+          due_now: boolean;
+        }
       >(
         `SELECT l.*, COALESCE(s.seller_id, li.seller_id) AS seller_id,
-                li.status AS listing_status
+                li.status AS listing_status,
+                (l.closes_at IS NOT NULL AND l.closes_at <= NOW()) AS due_now
            FROM live_lots l
            LEFT JOIN live_lot_snapshots s ON s.lot_id = l.id
            LEFT JOIN listings li ON li.id = l.listing_id
@@ -1757,23 +1948,20 @@ export const registerLiveLotEngineRoutes = ({
       // Idempotent replay: this buyer already bought this lot and the
       // order link committed — resolve it rather than reporting LOT_SOLD.
       if (lot.status === 'sold' && lot.winner_id === userId && lot.order_id) {
-        const existingOrder = await client.query<LiveLotOrderRow>(
-          `SELECT id, buyer_id, seller_id, listing_id,
-                  subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
-                  status, created_at::text, updated_at::text
-             FROM orders
-            WHERE id = $1
-            LIMIT 1`,
-          [lot.order_id],
-        );
-        const existing = existingOrder.rows[0];
+        const existing = await fetchLotOrderWithHold(client, lot.order_id);
         if (existing) {
           await client.query('COMMIT');
+          const hold = lotCheckoutPayload(existing);
           return {
             ok: true,
             idempotent: true,
             lot: mapLotRow(lot),
             order: mapLotOrderRow(existing),
+            // A replay states the hold the original purchase created, including
+            // whether the database already considers it lapsed — the answer a
+            // buyer needs before pressing anything else, and the same shape a
+            // fresh purchase gives them.
+            ...(hold ? { checkout: hold } : {}),
           };
         }
       }
@@ -1812,8 +2000,13 @@ export const registerLiveLotEngineRoutes = ({
 
       // The server deadline is authoritative: a purchase landing at/after
       // closes_at is rejected even though the sweep has not flipped the
-      // lot yet — same rule the bid path enforces.
-      if (lot.closes_at && Date.parse(lot.closes_at) <= Date.now()) {
+      // lot yet — same rule the bid path enforces. It is now answered by the
+      // same expression the auto-close path uses (due_now, computed inside the
+      // statement that locked this row) instead of comparing the stored instant
+      // against this Node process's clock: `closes_at` belongs to the database,
+      // and this route is already inside the transaction that read it
+      // (lib/auctionClock.ts).
+      if (lot.due_now) {
         await client.query('ROLLBACK');
         reply.code(409);
         return {
@@ -2034,6 +2227,10 @@ export const registerLiveLotEngineRoutes = ({
         order: orderDto,
         checkout: {
           reservationId,
+          // The status the reservation row was just inserted with. Whether it has
+          // since lapsed is the database's answer to a later question, so it is
+          // not claimed here — the replay read and the lot projection state it.
+          reservationStatus: 'active',
           expiresAt: checkoutExpiresAt,
           quoteVersion,
           quoteHash,

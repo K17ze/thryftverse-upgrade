@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space, Stroke } from '../../theme/designTokens';
 import { getSlotIcon, getSlotLabel, type OutfitSlot, type StyleItem } from '../../services/styleGraph';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { haptics } from '../../utils/haptics';
 
@@ -44,7 +44,7 @@ function OutfitBuilderSlotCircleImpl({
         />
       ) : (
         <View style={styles.empty}>
-          <Ionicons name={getSlotIcon(slot)} size={20} color={isActive ? colors.brand : colors.textMuted} />
+          <AppIcon name={getSlotIcon(slot)} size="md" color={isActive ? 'brand' : 'textMuted'} decorative />
         </View>
       )}
       {isActive && <View style={styles.activeRing} />}

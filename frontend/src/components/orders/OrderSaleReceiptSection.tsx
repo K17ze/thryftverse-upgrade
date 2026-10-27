@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -109,7 +109,7 @@ function OrderSaleReceiptSectionBase({ receipt, salePriceLabel }: Props) {
   return (
     <View style={styles.section}>
       <View style={styles.headerRow}>
-        <Ionicons name="videocam-outline" size={20} color={colors.textSecondary} aria-hidden={true} />
+        <AppIcon concept="video" size="md" color="textSecondary" decorative />
         <Text style={[styles.heading, themed.heading]} maxFontSizeMultiplier={2}>
           Won live
         </Text>
@@ -151,7 +151,7 @@ function OrderSaleReceiptSectionBase({ receipt, salePriceLabel }: Props) {
         </View>
       ) : (
         <View style={[styles.clipFallback, themed.clipFallback]}>
-          <Ionicons name="videocam-off-outline" size={22} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon name="videocam-off-outline" size="standard" color="textMuted" decorative />
           <Text style={[styles.meta, themed.meta, styles.clipFallbackText]} maxFontSizeMultiplier={2}>
             {CLIP_STATE_COPY[
               clip.status === 'available' ? 'no_recording' : clip.status

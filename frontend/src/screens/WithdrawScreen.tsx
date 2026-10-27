@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { AppIcon } from '../components/common/AppIcon';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useCurrencyContext } from '../context/CurrencyContext';
@@ -77,6 +77,9 @@ export default function WithdrawScreen() {
     withdrawals,
     withdrawalsLoadState,
     loadWithdrawals,
+    withdrawalsHasMore,
+    withdrawalsLoadingMore,
+    loadMoreWithdrawals,
   } = useWithdrawData({ userId: currentUser?.id });
 
   const {
@@ -189,7 +192,7 @@ export default function WithdrawScreen() {
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       >
         <View style={styles.balanceErrorWrap}>
-          <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} accessible={false} />
+          <AppIcon name="cloud-offline-outline" size="xxl" color="textMuted" decorative />
           <Text style={[styles.balanceErrorTitle, { color: colors.textPrimary }]}>
             {balanceError}
           </Text>
@@ -266,7 +269,7 @@ export default function WithdrawScreen() {
     >
       {isOffline && (
         <View style={[styles.offlineBanner, { backgroundColor: colors.dangerSubtle, borderBottomColor: colors.border }]}>
-          <Ionicons name="cloud-offline-outline" size={16} color={colors.dangerText} />
+          <AppIcon name="cloud-offline-outline" size="sm" color="dangerText" decorative />
           <Text style={[styles.offlineBannerText, { color: colors.textPrimary }]}>
             {COPY.offline}
           </Text>
@@ -303,6 +306,9 @@ export default function WithdrawScreen() {
           withdrawals={withdrawals}
           loadState={withdrawalsLoadState}
           onRetry={() => currentUser?.id && loadWithdrawals(currentUser.id)}
+          hasMore={withdrawalsHasMore}
+          isLoadingMore={withdrawalsLoadingMore}
+          onLoadMore={currentUser?.id ? () => void loadMoreWithdrawals(currentUser.id) : undefined}
         />
       </KeyboardAwareScrollView>
     </FlagshipScreen>

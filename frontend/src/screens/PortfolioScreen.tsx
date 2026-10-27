@@ -240,7 +240,9 @@ export default function PortfolioScreen() {
         title={actionSheetAsset?.title ?? ''}
         unitsOwned={actionSheetAsset?.unitsOwned ?? 0}
         ownershipPct={actionSheetAsset && actionSheetAsset.totalUnits > 0 ? actionSheetAsset.ownershipPct : null}
-        currentValueLabel={actionSheetAsset ? formatFromFiat(actionSheetAsset.currentValueGbp, 'GBP') : ''}
+        currentValueLabel={actionSheetAsset
+          ? (actionSheetAsset.currentValueGbp != null ? formatFromFiat(actionSheetAsset.currentValueGbp, 'GBP') : '—')
+          : ''}
         // FRESH-05: the sheet shares the authoritative status formatter —
         // a paused position must say Paused here, not collapse to Closed.
         statusLabel={actionSheetAsset ? formatPositionStatusLabel(actionSheetAsset) : ''}

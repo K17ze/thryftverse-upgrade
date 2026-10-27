@@ -1,9 +1,8 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { IconGrammar } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { walletScreenStyles as styles } from './walletScreenStyles';
 
@@ -48,7 +47,7 @@ export function WalletActionRow({
         accessibilityLabel={t('commerce:wallet.a11y.addMoneyToWallet')}
         accessibilityHint={t('commerce:wallet.a11y.opensAddMoneyFlow')}
       >
-        <Ionicons name="add-circle-outline" size={IconGrammar.standard} color={colors.background} />
+        <AppIcon name="deposit" size="standard" color="background" decorative />
         <Text style={[styles.actionBtnLabel, { color: colors.background }]}>{t('commerce:wallet.addMoney')}</Text>
       </AnimatedPressable>
       <AnimatedPressable
@@ -64,7 +63,7 @@ export function WalletActionRow({
         accessibilityLabel={t('commerce:wallet.a11y.withdrawFromWallet')}
         accessibilityHint={t('commerce:wallet.a11y.opensWithdrawFlow')}
       >
-        <Ionicons name="arrow-down-circle-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+        <AppIcon name="withdraw" size="standard" color="textPrimary" decorative />
         <Text style={[styles.actionBtnLabel, { color: colors.textPrimary }]}>{t('commerce:wallet.withdraw')}</Text>
       </AnimatedPressable>
       <AnimatedPressable
@@ -80,7 +79,7 @@ export function WalletActionRow({
         accessibilityLabel={t('commerce:wallet.a11y.convert1zeToFiat')}
         accessibilityHint={t('commerce:wallet.a11y.opensConvertScreen')}
       >
-        <Ionicons name="swap-horizontal-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+        <AppIcon name="trade" size="standard" color="textPrimary" decorative />
         <Text style={[styles.actionBtnLabel, { color: colors.textPrimary }]}>{t('commerce:wallet.convert')}</Text>
       </AnimatedPressable>
     </View>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -37,7 +37,7 @@ export function BuyerProtectionStrip({
   if (compact) {
     return (
       <View style={styles.compactContainer}>
-        <Ionicons name="checkmark-circle-outline" size={14} color={colors.successText} />
+        <AppIcon name="shieldCheck" size="xs" color="successText" decorative />
         <Text style={styles.compactText} numberOfLines={1}>
           {text}
         </Text>
@@ -47,14 +47,14 @@ export function BuyerProtectionStrip({
 
   return (
     <View style={styles.container}>
-      <Ionicons name="checkmark-circle-outline" size={20} color={colors.successText} style={styles.startIcon} />
+      <AppIcon name="shieldCheck" size="md" color="successText" style={styles.startIcon} decorative />
       <View style={styles.textWrap}>
         <Text style={styles.title}>{label}</Text>
         <Text style={styles.subtitle} numberOfLines={2}>
           {text}
         </Text>
       </View>
-      <Ionicons name="lock-closed" size={14} color={colors.successText} style={styles.endIcon} />
+      <AppIcon concept="lock" variant="filled" size="xs" color="successText" style={styles.endIcon} decorative />
     </View>
   );
 }

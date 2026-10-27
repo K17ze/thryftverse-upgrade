@@ -9,7 +9,8 @@ import { useStore } from '../store/useStore';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { listUserTransactions, UserTransaction } from '../services/commerceApi';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
-import { Space, IconGrammar } from '../theme/designTokens';
+import { Space } from '../theme/designTokens';
+import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useToast } from '../context/ToastContext';
@@ -199,7 +200,7 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
               <View key={tx.id}>
                 <View style={styles.txRow}>
                   <View style={styles.txIcon}>
-                    <Ionicons name={iconForType(tx.type, tx.lineType)} size={IconGrammar.metadata} color={colorForType(tx.type, tx.lineType, colors)} />
+                    <AppIcon name={iconForType(tx.type, tx.lineType)} size="sm" color={colorForType(tx.type, tx.lineType, colors)} decorative />
                   </View>
                   <View style={styles.txInfo}>
                     <Text style={styles.txLabel}>{labelForType(tx.type, tx.lineType)}</Text>

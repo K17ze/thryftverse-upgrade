@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, Stroke, IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { Space, Radius, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -100,7 +100,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
       accessibilityRole="link"
     >
       <View style={o.overlayRow}>
-        <Ionicons name="bag-handle-outline" size={IconGrammar.badge} color={colors.textPrimary} aria-hidden={true} />
+        <AppIcon name="bag-handle-outline" size="micro" color="textPrimary" decorative />
         <Text style={[o.overlayLabel, { fontFamily: TypographyV2.body.fontFamily }]} numberOfLines={1}>{payload.snapshotTitle || 'Listing'}</Text>
       </View>
       {payload.snapshotPriceGbp !== undefined && (

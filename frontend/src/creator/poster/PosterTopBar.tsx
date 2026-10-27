@@ -17,7 +17,8 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, type ViewStyle, type TextStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -192,7 +193,7 @@ export function PosterTopBar({
                   accessibilityHint={t('composer.selectAllHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Ionicons name="checkbox-outline" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                  <AppIcon name="checkbox-outline" size="standard" color="scrimTextPrimary" decorative />
                 </PressScale>
               </View>
             </>
@@ -219,7 +220,7 @@ export function PosterTopBar({
                   accessibilityHint={t('composer.moreOptionsHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Ionicons name="ellipsis-horizontal" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                  <AppIcon concept="more" size="standard" color="scrimTextPrimary" decorative />
                 </PressScale>
               </View>
             </>
@@ -234,7 +235,7 @@ export function PosterTopBar({
                   accessibilityHint={t('composer.closeEditorHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Ionicons name="close" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                  <AppIcon concept="close" size="standard" color="scrimTextPrimary" decorative />
                 </PressScale>
                 {isDirty && <View style={[styles.unsavedDot, { backgroundColor: colors.scrimTextPrimary }]} />}
               </View>
@@ -249,11 +250,12 @@ export function PosterTopBar({
                     accessibilityHint={t('composer.audioMuteHint')}
                     hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                   >
-                    <Ionicons
+                    <AppIcon
                       name={isAudioMuted ? 'volume-mute' : 'volume-high'}
-                      size={IconGrammar.standard}
-                      color={colors.scrimTextPrimary}
-                      style={{ opacity: isAudioMuted ? 0.7 : 1 }}
+                      size="standard"
+                      color="scrimTextPrimary"
+                      glyphStyle={{ opacity: isAudioMuted ? 0.7 : 1 }}
+                      decorative
                     />
                   </PressScale>
                 )}
@@ -267,7 +269,7 @@ export function PosterTopBar({
                   accessibilityHint={t('composer.saveDraftHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 >
-                  <Ionicons name="bookmark-outline" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                  <AppIcon concept="bookmark" size="standard" color="scrimTextPrimary" decorative />
                 </PressScale>
 
                 {/* Subtle autosave indicator — silent, no toast (anti-AI: no motion) */}
@@ -276,13 +278,13 @@ export function PosterTopBar({
                 ) : (
                   lastAutosaveAt !== null &&
                   Date.now() - lastAutosaveAt < 5000 && (
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={12}
-                      color={colors.scrimTextSecondary}
+                    <View
+                      accessible
                       accessibilityLabel={t('composer.autosaved')}
                       accessibilityHint={t('composer.autosavedHint')}
-                    />
+                    >
+                      <AppIcon name="checkmark-circle" size="micro" color="scrimTextSecondary" decorative />
+                    </View>
                   )
                 )}
 
@@ -296,7 +298,7 @@ export function PosterTopBar({
                   accessibilityState={{ disabled: !canUndo }}
                   hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 >
-                  <Ionicons name="arrow-undo" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                  <CreatorGlyph name="undo" size={IconGrammar.standard} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
                 </PressScale>
                 <PressScale
                   onPress={handleRedo}
@@ -308,7 +310,7 @@ export function PosterTopBar({
                   accessibilityState={{ disabled: !canRedo }}
                   hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 >
-                  <Ionicons name="arrow-redo" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+                  <CreatorGlyph name="redo" size={IconGrammar.standard} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
                 </PressScale>
               </View>
 

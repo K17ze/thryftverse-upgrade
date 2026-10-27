@@ -84,6 +84,13 @@ export interface Message {
   isDemo?: boolean;
   /** Delivery lifecycle for optimistic/synced messages. */
   status?: 'sending' | 'sent' | 'failed' | 'draft' | 'reconciling';
+  /**
+   * A risk decision held this message: the row was stored, the sender can
+   * read it, and no other participant ever receives it. Server verdict only
+   * (chat_messages.moderation_state, migration 314) — never inferred from
+   * the message body.
+   */
+  moderationState?: 'quarantined';
   /** True when the message was edited after creation. */
   isEdited?: boolean;
   /** True when the message was deleted for everyone. */

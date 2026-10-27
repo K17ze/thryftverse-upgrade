@@ -8,6 +8,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Confetti } from '../components/Confetti';
 import { useToast } from '../context/ToastContext';
@@ -123,7 +124,7 @@ export default function SuccessScreen() {
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.centerContent}>
-          <Ionicons name="checkmark" size={64} color={colors.successText} style={styles.successIcon} />
+          <AppIcon concept="check" size="display" color="successText" style={styles.successIcon} decorative />
 
           <View>
             <Text style={styles.title} accessibilityRole="header">Payment Successful</Text>
@@ -205,9 +206,9 @@ export default function SuccessScreen() {
               accessibilityLabel="Open order support"
             >
               <View style={styles.supportIdentity}>
-                <Ionicons name="help-circle-outline" size={20} color={colors.textSecondary} />
+                <AppIcon name="help" size="md" color="textSecondary" decorative />
                 <Text style={styles.supportText}>Need help with this order?</Text>
-                <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+                <AppIcon concept="chevron-right" size="xs" color="textMuted" decorative />
               </View>
             </AnimatedPressable>
           </View>
@@ -249,7 +250,7 @@ function TimelineStep({
   return (
     <View style={timelineStyles.step}>
       <View style={timelineStyles.iconCol}>
-        <Ionicons name={icon} size={18} color={color} style={timelineStyles.stepIcon} />
+        <AppIcon name={icon} size="compact" color={color} style={timelineStyles.stepIcon} decorative />
         {!isLast && <View style={[
           timelineStyles.connector,
           isComplete && timelineStyles.connectorComplete,

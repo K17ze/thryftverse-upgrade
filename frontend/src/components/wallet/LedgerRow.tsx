@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, IconGrammar } from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatRelativeTime } from '../../utils/dateFormat';
 import type { CurrencyDisplayMode } from '../../utils/currency';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
@@ -15,20 +16,24 @@ import type { WalletLedgerItem } from '../../services/walletApi';
 
 // One ledger row — direction icon, label + relative time, signed amount
 // with the running balance beneath ("—" when the payload carries no
-// settled balance). Exported so the wallet preview renders the exact
-// same row grammar as the full list (web LedgerList parity).
+// settled balance). Pass onPress to make the row inspectable: it becomes
+// a button whose label names direction + amount + label — the same
+// grammar WalletTransactionHistory announces — and the embedder opens
+// WalletLedgerDetailSheet. Exported so the wallet preview renders the
+// exact same row grammar as the full list (web LedgerList parity).
 
-export function LedgerRow({ item }: { item: WalletLedgerItem }) {
+export function LedgerRow({ item, onPress }: { item: WalletLedgerItem; onPress?: (item: WalletLedgerItem) => void }) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('commerce');
 
   const kindInfo = getLedgerKindMeta(item.kind);
   const isPositive = item.amount > 0;
   // amountDisplay is already major-unit for FIAT — `amount` is minor units
   // and must never reach a major-unit formatter. Sign is explicit: debits
   // render "−£x" — Math.abs() on the value alone would hide the direction.
-  const sign = isPositive ? '+' : '\u2212';
+  const sign = isPositive ? '+' : '−';
   const amountText = item.asset === '1ZE'
     ? `${sign}${Math.abs(item.amountDisplay).toFixed(3)} 1ZE`
     : `${sign}${formatFromFiat(Math.abs(item.amountDisplay), isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' })}`;
@@ -41,21 +46,52 @@ export function LedgerRow({ item }: { item: WalletLedgerItem }) {
     : kindInfo.direction === 'neutral' ? colors.brand : colors.textSecondary;
   const amountColor = isPositive ? colors.successText : colors.textPrimary;
 
-  return (
-    <View
-      style={styles.row}
-      accessibilityRole="text"
-      accessibilityLabel={`${kindInfo.label}, ${amountText}, ${balanceText === '\u2014' ? 'balance pending' : `balance ${balanceText}`}, ${formatRelativeTime(item.createdAt)}`}
-    >
-      <Ionicons name={kindInfo.icon as keyof typeof Ionicons.glyphMap} size={IconGrammar.metadata} color={iconColor} />
+  // Same spoken grammar as WalletTransactionHistory's row: the reader
+  // hears the direction in words, not just the glyph.
+  const directionWord = isPositive ? t('wallet.direction.credit') : t('wallet.direction.debit');
+  const timeText = formatRelativeTime(item.createdAt);
+
+  const content = (
+    <>
+      {/* Direction/category status disc — the shared status-chip grammar
+          (tinted disc + contrast glyph), same as notification rows and the
+          transaction-history list. */}
+      <StatusIconChip icon={kindInfo.icon} accentColor={iconColor} size="sm" />
       <View style={styles.content}>
         <Text style={styles.label} numberOfLines={1}>{kindInfo.label}</Text>
-        <Text style={styles.time}>{formatRelativeTime(item.createdAt)}</Text>
+        <Text style={styles.time}>{timeText}</Text>
       </View>
       <View style={styles.amountColumn}>
         <Text style={[styles.amount, { color: amountColor }]}>{amountText}</Text>
         <Text style={styles.balance}>{balanceText}</Text>
       </View>
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        style={styles.row}
+        accessibilityRole="button"
+        accessibilityLabel={t('wallet.history.rowA11y', {
+          label: kindInfo.label,
+          direction: directionWord,
+          amount: amountText,
+          time: timeText })}
+        onPress={() => onPress(item)}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View
+      style={styles.row}
+      accessibilityRole="text"
+      accessibilityLabel={`${kindInfo.label}, ${directionWord} ${amountText}, ${t('wallet.txDetail.balanceAfter')} ${balanceText}, ${timeText}`}
+    >
+      {content}
     </View>
   );
 }
@@ -64,7 +100,7 @@ function formatLedgerBalance(
   item: WalletLedgerItem,
   formatFiat: (amount: number, currency: SupportedCurrencyCode, options?: { displayMode?: CurrencyDisplayMode }) => string
 ): string {
-  if (!Number.isFinite(item.balanceAfterDisplay)) return '\u2014';
+  if (!Number.isFinite(item.balanceAfterDisplay)) return '—';
   if (item.asset === '1ZE') return `${item.balanceAfterDisplay.toFixed(3)} 1ZE`;
   return formatFiat(
     item.balanceAfterDisplay,
@@ -82,7 +118,7 @@ export function LedgerMonthHeader({ title, netText }: { title: string; netText: 
       {netText ? (
         <Text
           style={styles.monthNet}
-          accessibilityLabel={`Month net ${netText.replace('\u2212', 'minus ')}`}
+          accessibilityLabel={`Month net ${netText.replace('−', 'minus ')}`}
         >
           {netText}
         </Text>

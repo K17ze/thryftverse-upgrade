@@ -268,6 +268,9 @@ vi.mock('react-native-svg', () => {
   return {
     default: (props: Record<string, unknown>) => React.createElement('Svg', props),
     Svg: (props: Record<string, unknown>) => React.createElement('Svg', props),
+    G: (props: Record<string, unknown>) => React.createElement('G', props),
+    Path: (props: Record<string, unknown>) => React.createElement('Path', props),
+    Rect: (props: Record<string, unknown>) => React.createElement('Rect', props),
     Circle: (props: Record<string, unknown>) => React.createElement('Circle', props),
   };
 });

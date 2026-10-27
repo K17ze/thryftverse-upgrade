@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { EmptyState } from '../EmptyState';
 import { AppButton } from '../ui/AppButton';
 import { FlagshipEmptyGraphic } from '../flagship';
@@ -73,7 +73,7 @@ export function ClosetOutfitsSection({
       </View>
       <AppButton
         title="Create Outfit"
-        icon={<Ionicons name="add" size={16} color={colors.background} />}
+        icon={<AppIcon concept="add" size="sm" color={colors.background} decorative />}
         onPress={onCreateOutfit}
         style={closetStyles.createCollectionBtn}
       />

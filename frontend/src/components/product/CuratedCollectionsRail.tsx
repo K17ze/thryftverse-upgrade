@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -52,7 +52,7 @@ export function CuratedCollectionsRail({
             accessibilityLabel="See all curated collections"
           >
             <Text style={styles.seeAllText}>See all</Text>
-            <Ionicons name="arrow-forward" size={16} color={colors.textPrimary} />
+            <AppIcon concept="forward" variant="filled" size="sm" color="textPrimary" decorative />
           </AnimatedPressable>
         )}
       </View>
@@ -151,7 +151,7 @@ function CollectionCard({
           <Text style={styles.cardSubtitle} numberOfLines={2}>{collection.subtitle}</Text>
         </View>
         <View style={styles.cardOpenIcon}>
-          <Ionicons name="arrow-forward" size={17} color={colors.textPrimary} />
+          <AppIcon concept="forward" variant="filled" size={17} color="textPrimary" decorative />
         </View>
       </View>
     </AnimatedPressable>

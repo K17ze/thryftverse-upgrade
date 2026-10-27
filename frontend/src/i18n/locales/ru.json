@@ -911,11 +911,60 @@
       "unsettledSaleProceeds": "Незавершённые средства от продаж",
       "withdrawable": "Доступно для вывода",
       "sellerEarnings": "Доход продавца",
+      "earnings": {
+        "awaitingDelivery": "Ожидание доставки",
+        "heldUntil": "Удерживается до {{date}}",
+        "releaseDue": "Срок удержания истёк — средства переводятся продавцу",
+        "releaseNotScheduled": "Доставка подтверждена — перевод ещё не назначен",
+        "deliveryException": "Исключение — средства удержаны до решения",
+        "onHold": "Удерживается",
+        "exceptionHeld": "Удерживается — проблема с доставкой",
+        "showingOfTotal": "Показано {{shown}} из {{total}}"
+      },
       "safeguarded": "Под защитой",
       "safeguardingPending": "Защита ожидает",
       "evidence": "Доказательства",
       "terms": "Условия",
-      "activity": "Активность"
+      "activity": "Активность",
+      "history": {
+        "errorTitle": "Не удалось загрузить историю",
+        "errorSubtitle": "Проверьте соединение и попробуйте ещё раз.",
+        "retry": "Повторить",
+        "emptyTitle": "Пока нет транзакций",
+        "emptySubtitle": "Здесь появятся ваши операции в 1ZE и фиате, как только вы начнёте торговать.",
+        "loadMoreRetry": "Не удалось загрузить ещё · Повторить",
+        "loadMoreRetryA11y": "Повторить загрузку активности",
+        "loadingMore": "Загружаем ещё…",
+        "rowA11y": "{{label}} — {{direction}} {{amount}} — {{time}}",
+        "title": "Активность",
+        "subtitle": "Движение денег в кошельке",
+        "filterAll": "Все",
+        "filter1ze": "1ZE",
+        "filterFiat": "Фиат",
+        "filterAllA11y": "Показать всю активность",
+        "filter1zeA11y": "Показать активность в 1ZE",
+        "filterFiatA11y": "Показать фиатную активность"
+      },
+      "direction": {
+        "credit": "зачисление",
+        "debit": "списание"
+      },
+      "txDetail": {
+        "status": {
+          "posted": "Проведено"
+        },
+        "date": "Дата",
+        "type": "Тип",
+        "asset": "Актив",
+        "amount": "Сумма",
+        "balanceAfter": "Баланс после",
+        "reference": "Референс",
+        "related": "Связано",
+        "fee": "Комиссия",
+        "anchor": "Якорная стоимость (INR)",
+        "rate": "Курс золота (INR/г)",
+        "copy": "Копировать {{value}}"
+      }
     },
     "order": {
       "title": "Заказ",
@@ -928,6 +977,14 @@
       "statusRefunded": "Возврат оформлен",
       "holdBuyerUntil": "Товар зарезервирован до {{time}} — оплатите до этого времени, чтобы сохранить заказ",
       "holdBuyerLapsed": "Ваше бронирование этого товара истекло — он может быть освобождён для других покупателей",
+      "escrowTitle": "Оплата удержана в эскроу",
+      "escrowAwaitingDelivery": "Оплата подтверждена. Продавец получит средства после подтверждения доставки.",
+      "escrowSellerHoldsUntilDelivery": "Вы получите оплату после подтверждения доставки.",
+      "escrowConfirmToRelease": "Доставка подтверждена. Подтвердите получение, чтобы перевести средства продавцу.",
+      "escrowWindowUntil": "Вы можете сообщить о проблеме до {{date}}. После этого средства будут переведены продавцу.",
+      "escrowWindowClosed": "Срок сообщений о проблеме истёк. Перевод средств продавцу обрабатывается.",
+      "escrowHeldUnspecified": "Ваша оплата удержана до разрешения по этому заказу.",
+      "escrowReleasedToSeller": "Средства по этому заказу переведены продавцу.",
       "holdSellerUntil": "Зарезервировано для покупателя до {{time}}",
       "holdSellerLapsed": "Бронирование покупателя истекло — заказ может быть отменён",
       "receipt": {
@@ -953,7 +1010,116 @@
         "buyNowBelowBid": "Цена «Купить сейчас» должна быть выше начальной ставки.",
         "live": "Аукцион начинается прямо сейчас.",
         "scheduled": "Аукцион успешно запланирован.",
-        "launchFailed": "Не удалось начать аукцион. Попробуйте ещё раз."
+        "launchFailed": "Не удалось начать аукцион. Попробуйте ещё раз.",
+        "reserveAboveBuyNow": "Резервная цена не должна превышать цену «Купить сейчас».",
+        "scheduledStart": "Начало {{date}} в {{time}}",
+        "launchCta": "Запустить аукцион в прямом эфире",
+        "scheduleCta": "Запланировать аукцион",
+        "launchingCta": "Запуск…",
+        "schedulingCta": "Планирование…",
+        "resultLiveTitle": "Аукцион идёт",
+        "resultScheduledTitle": "Ваш аукцион запланирован",
+        "enterLiveRoom": "Войти в аукционный зал",
+        "viewAuction": "Открыть аукцион",
+        "instantDropInsight": "Мгновенный дроп — ваш лот появится на живом подиуме прямо сейчас.",
+        "scheduledDropInsight": "Запланированные дропы уведомляют наблюдающих коллекционеров до начала обратного отсчёта.",
+        "headerTitle": "ЗАПУСК АУКЦИОННОГО ДРОПА",
+        "headerSubtitle": "Архивная живая студия",
+        "phaseTiming": "ДРОП И ВРЕМЯ",
+        "phaseEconomics": "ЭКОНОМИКА И ЛЕСЕНКА",
+        "selectionEyebrow": "ВЫБОР ИЗ АРХИВА",
+        "selectionHeading": "Лот, запланированный на дроп",
+        "noPieceSelected": "Лот не выбран",
+        "catalogValuation": "Каталожная оценка",
+        "switchPiece": "Сменить лот (доступно: {{count}})",
+        "scheduleEyebrow": "РАСПИСАНИЕ ДРОПА",
+        "scheduleHeading": "Окно запуска",
+        "durationEyebrow": "ОГРАНИЧЕНИЕ ПО ВРЕМЕНИ",
+        "durationHeading": "Длительность дропа",
+        "window": {
+          "m0": "Живой дроп сейчас",
+          "m30": "Через 30 минут",
+          "m60": "Через 1 час",
+          "m180": "Через 3 часа"
+        },
+        "windowBadge": {
+          "m0": "Мгновенно",
+          "m30": "Тизер",
+          "m60": "Прайм-тайм",
+          "m180": "Пиковый трафик"
+        },
+        "duration": {
+          "h3": "3 часа — блиц",
+          "h6": "6 часов — прайм",
+          "h12": "12 часов — вечер",
+          "h24": "24 часа — целый день",
+          "h72": "3 дня — архив"
+        },
+        "durationSub": {
+          "h3": "Высокая интенсивность",
+          "h6": "Стандартное окно",
+          "h12": "Через часовые пояса",
+          "h24": "Максимальный охват",
+          "h72": "Коллекционный лот"
+        },
+        "liveNow": "Сейчас в эфире",
+        "liveImmediately": "Сразу в эфир",
+        "editTiming": "Изменить время",
+        "startsInMinutes": "Начало через {{minutes}} мин",
+        "durationFallback": "{{hours}} ч",
+        "floorEyebrow": "СТАРТОВЫЙ МИНИМУМ",
+        "floorHeading": "Открывающая ставка молотка",
+        "startingBidA11y": "Начальная ставка",
+        "equivalentTo": "Эквивалентно {{amount}}",
+        "quickPresets": "Быстрые пресеты:",
+        "presetFloor50": "50% от минимума",
+        "presetValue70": "70% от оценки",
+        "presetRetail90": "90% почти розница",
+        "minBidStep": "Минимальный шаг ставки",
+        "minBidStepHint": "Каждая новая ставка должна превышать предыдущую минимум на эту сумму.",
+        "minBidStepA11y": "Минимальный шаг ставки",
+        "invalidIncrement": "Введите корректный шаг ставки.",
+        "incrementTooLarge": "Шаг ставки слишком велик.",
+        "reserveEyebrow": "ЗАЩИТА ПРОДАВЦА",
+        "confidentialPill": "КОНФИДЕНЦИАЛЬНО",
+        "reserveHeading": "Резервная цена (необязательно)",
+        "reserveDesc": "Скрыта от участников. Если ставки не достигнут резервной цены, вы не обязаны продавать.",
+        "reserveA11y": "Резервная цена",
+        "reservePlaceholder": "0,00 (оставьте пустым — без резерва)",
+        "protectedAt": "Защита на {{amount}}",
+        "setReserve": "Установить резерв:",
+        "presetReserve20": "+20% к старту",
+        "presetReserveRetail": "Каталожная цена",
+        "clearReserve": "Очистить",
+        "buyNowEyebrow": "МГНОВЕННАЯ ПОКУПКА",
+        "buyNowHeading": "Опция «Купить сейчас»",
+        "buyNowTitle": "Включить мгновенное оформление",
+        "buyNowDesc": "Позволяет решительному покупателю завершить аукцион и купить мгновенно.",
+        "buyNowA11y": "Цена «Купить сейчас»",
+        "instantBuyoutAt": "Мгновенный выкуп за {{amount}}",
+        "invalidBuyNow": "Введите корректную цену «Купить сейчас».",
+        "settlementHeading": "ГАРАНТИЯ АУКЦИОННОГО ПРОТОКОЛА",
+        "protocolFeeLabel": "Комиссия протокола",
+        "protocolFeeValue": "3% при успешной продаже",
+        "escrowLabel": "Освобождение эскроу",
+        "escrowValue": "Средства переводятся после подтверждения доставки",
+        "antiSnipingLabel": "Защита от снайпинга",
+        "antiSnipingValue": "+5 мин к ставкам в последние 5 минут",
+        "continueCta": "Настроить экономику дропа →",
+        "continueA11y": "Перейти к экономике",
+        "backToTiming": "Время",
+        "launchA11y": "Запустить аукционный дроп",
+        "resultOpeningBid": "СТАРТОВАЯ СТАВКА",
+        "resultReserve": "РЕЗЕРВ (КОНФИДЕНЦИАЛЬНО)",
+        "resultBuyNow": "ПОТОЛОК «КУПИТЬ СЕЙЧАС»",
+        "returnToStudio": "Вернуться в студию продавца",
+        "picker": {
+          "title": "Выберите лот",
+          "search": "Поиск по вашим объявлениям",
+          "noMatches": "Нет объявлений по вашему запросу",
+          "empty": "Нет доступных объявлений",
+          "rowA11y": "Выбрать {{title}}"
+        }
       }
     }
   },
@@ -2097,6 +2263,89 @@
       "processing": "Обработка",
       "loadError": "Не удалось загрузить это изображение.",
       "retry": "Повторить попытку"
+    },
+    "capture": {
+      "reviewRetake": "Переснять",
+      "reviewRetakeLabel": "Переснять фото",
+      "reviewRetakeHint": "Удаляет снимок и возвращает к камере",
+      "reviewUse": "Использовать",
+      "reviewUseHint": "Открывает редактор с этим снимком",
+      "reviewSearch": "Поиск",
+      "reviewSearchHint": "Запускает визуальный поиск по снятому фото",
+      "reviewSave": "Сохранить",
+      "reviewSaveHint": "Сохраняет этот снимок в фотоплёнку",
+      "reviewSaved": "Сохранено",
+      "reviewSaveDone": "Сохранено в фотоплёнку",
+      "reviewSavePermission": "Разрешите доступ к фото для сохранения",
+      "reviewSaveError": "Не удалось сохранить этот снимок",
+      "reviewSend": "Отправить",
+      "reviewSendHint": "Открывает окно публикации с этим снимком",
+      "reviewCaptionHint": "Нажмите, чтобы добавить подпись",
+      "reviewCaptionHintA11y": "Открывает редактор с готовым инструментом подписи",
+      "railFlip": "Переключить камеру",
+      "railFlipHint": "Переключает между передней и задней камерой",
+      "railFlash": "Вспышка {{state}}",
+      "railFlashHint": "Переключает вспышку между режимами: выкл, вкл и авто",
+      "flashOff": "выкл",
+      "flashOn": "вкл",
+      "flashAuto": "авто",
+      "railMore": "Ещё",
+      "railMoreHint": "Открывает инструменты таймера, сетки, съёмки без рук, скорости, зелёного экрана и мультисъёмки",
+      "countdownPhoto": "Фото",
+      "countdownVideo": "Видео",
+      "countdownA11y": "{{action}} через {{seconds}}",
+      "stagingFrame": "Кадр {{index}} из {{count}}",
+      "stagingSelectHint": "Выбирает этот кадр",
+      "stagingDeselectHint": "Снимает выбор с этого кадра",
+      "stagingRemove": "Убрать кадр {{index}}",
+      "stagingRemoveHint": "Убирает этот снимок из серии",
+      "stagingDone": "Готово ({{count}})",
+      "stagingDoneA11y": "Готово, выбрано снимков: {{count}}",
+      "stagingDoneHint": "Завершает мультисъёмку и открывает редактор со всеми снимками"
+    },
+    "text": {
+      "emphasis": "Начертание",
+      "spacing": "Интервал",
+      "tracking": "Трекинг",
+      "trackingSlider": "Ползунок трекинга",
+      "lineHeight": "Межстрочный интервал",
+      "lineHeightSlider": "Ползунок межстрочного интервала",
+      "bold": "Жирный текст",
+      "italic": "Курсивный текст",
+      "underline": "Подчёркнутый текст",
+      "emphasisHint": "Переключает начертание {{name}}",
+      "emphasisUnavailable": "{{name}} отсутствует в этом шрифте",
+      "colorTargetText": "Текст",
+      "colorTargetBox": "Плашка",
+      "colorTargetHint": "Окрашивает {{target}} в выбранный цвет",
+      "colorTargetA11y": "Цвет: {{target}}",
+      "colorScopeCaptionBox": "Плашка подписи"
+    },
+    "upload": {
+      "phase": {
+        "preparing": "Подготовка медиа…",
+        "transferring": "Загрузка…",
+        "finalizing": "Завершение…",
+        "done": "Загрузка завершена"
+      },
+      "failedAtPhase": {
+        "preparing": "Сбой при подготовке медиа",
+        "transferring": "Сбой при загрузке",
+        "finalizing": "Сбой при завершении"
+      },
+      "normalization": {
+        "applied": "Медиа оптимизировано для загрузки",
+        "skipped": "Загружено как есть"
+      }
+    },
+    "drafts": {
+      "quarantinedBadge": "Требуется восстановление",
+      "quarantinedHint": "Этот черновик может быть повреждён; его можно будет восстановить в будущем обновлении",
+      "resumeError": {
+        "quarantined": "Этот черновик нельзя открыть. Возможно, его удастся восстановить в будущем обновлении.",
+        "pendingDeletion": "Этот черновик удаляется и сейчас не может быть открыт."
+      },
+      "resumeRepaired": "Черновик открыт, часть содержимого удалена"
     }
   },
   "auth": {
@@ -2250,5 +2499,55 @@
       "deniedBody": "Это приложение доступно только людям от 18 лет.",
       "close": "Закрыть приложение",
       "iosCloseHint": "Проведите снизу вверх по экрану, чтобы закрыть приложение."
+  },
+  "pulseFeed": {
+    "filter": {
+      "all": "Все",
+      "auction_live": "Живые аукционы",
+      "fresh_drop": "Свежие дропы",
+      "price_drop": "Снижения цены",
+      "emptyTitle": "Здесь пока пусто",
+      "emptySubtitle": "Сейчас нет элементов этого типа."
+    },
+    "type": {
+      "auction_live": "ЖИВОЙ АУКЦИОН",
+      "fresh_drop": "СВЕЖИЙ ДРОП",
+      "price_drop": "СНИЖЕНИЕ ЦЕНЫ",
+      "sold": "ПРОДАНО"
+    }
+  },
+  "notifications": {
+    "rows": {
+      "commerce": {
+        "smartSell": "Обновление Smart Sell",
+        "caseOpened": "Обращение открыто"
+      },
+      "auction": {
+        "secondChance": "Второй шанс",
+        "newBid": "Новая ставка",
+        "cancelled": "Аукцион отменён",
+        "reserveNotMet": "Резервная цена не достигнута",
+        "awaitingPayment": "Ожидается оплата",
+        "paymentExpired": "Срок оплаты истёк",
+        "sold": "Продано"
+      },
+      "financial": {
+        "buyoutAccepted": "Выкуп принят",
+        "verificationResponded": "Ответ по проверке",
+        "priceAlert": "Ценовое оповещение",
+        "dripReceipt": "Квитанция распределения"
+      },
+      "system": {
+        "reviewModerated": "Отзыв промодерирован",
+        "publicationSuccess": "Запланированный пост опубликован",
+        "publicationBlocked": "Запланированный пост заблокирован",
+        "publicationFailed": "Запланированный пост не вышел",
+        "operatorReply": "Поддержка ответила",
+        "infoRequested": "Поддержке нужна информация",
+        "caseResolved": "Обращение решено",
+        "opsAlert": "Сервисное оповещение",
+        "safetyOutcome": "Проверка безопасности завершена"
+      }
+    }
   }
 }

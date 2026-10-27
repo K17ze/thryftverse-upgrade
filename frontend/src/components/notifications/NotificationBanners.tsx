@@ -27,7 +27,7 @@ export function QuietHoursBadge({ onPress }: QuietHoursBadgeProps) {
         accessibilityRole="button"
         accessibilityLabel={t('quietHours.badgeA11y')}
       >
-        <AppIcon name="moon" size="micro" color="textMuted" />
+        <AppIcon name="moon" size="micro" color="textMuted" decorative />
         <Text style={styles.quietHoursText}>{t('quietHours.badge')}</Text>
       </Pressable>
     </View>

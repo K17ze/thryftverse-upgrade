@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface ScamWarningCardProps {
@@ -19,7 +19,7 @@ export function ScamWarningCard({ dismissed, onDismiss, isMe }: ScamWarningCardP
 
   return (
     <View style={[styles.container, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }, isMe && styles.containerMe]}>
-      <Ionicons name="shield-outline" size={18} color={colors.warningText} />
+      <AppIcon concept="shield" size="compact" color="warningText" decorative />
       <View style={styles.textCol}>
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           {t('safety.scamWarningBody')}
@@ -32,7 +32,7 @@ export function ScamWarningCard({ dismissed, onDismiss, isMe }: ScamWarningCardP
         accessibilityRole="button"
         accessibilityLabel={t('safety.dismiss')}
       >
-        <Ionicons name="close" size={14} color={colors.textMuted} />
+        <AppIcon concept="close" size="xs" color="textMuted" decorative />
       </Pressable>
     </View>
   );

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -43,7 +43,7 @@ export function ProductAttributeChips({
               <Text style={styles.chipLabel}>{chip.label}</Text>
               {isTappable ? (
                 <View style={styles.chipGuideIcon}>
-                  <Ionicons name="resize-outline" size={11} color={colors.brand} />
+                  <AppIcon name="resize-outline" size="micro" color="brand" decorative />
                 </View>
               ) : null}
             </View>

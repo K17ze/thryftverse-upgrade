@@ -7,8 +7,7 @@ import {
   Pressable,
   TextInput,
   useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -67,7 +66,7 @@ export const QuestionPicker = React.memo(function QuestionPicker({ onClose, onAd
       <View style={styles.textPickerBody}>
         <View style={[styles.questionPreviewWrap, { backgroundColor: bgColor }]}>
           <View style={styles.questionPreviewIconRow}>
-            <Ionicons name="chatbubble-ellipses" size={IconGrammar.metadata} color={ink} aria-hidden={true} />
+            <AppIcon name="chatbubble-ellipses" size="sm" color={ink} decorative />
           </View>
           <Text style={[styles.questionPreviewPrompt, { color: ink }]}>
             {prompt.trim() || 'Ask me a question'}

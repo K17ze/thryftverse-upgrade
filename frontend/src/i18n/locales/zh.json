@@ -902,11 +902,60 @@
       "unsettledSaleProceeds": "未结算销售收入",
       "withdrawable": "可提现",
       "sellerEarnings": "卖家收入",
+      "earnings": {
+        "awaitingDelivery": "正在等待买家收货",
+        "heldUntil": "保留至 {{date}}",
+        "releaseDue": "保留期已结束 — 正在为卖家处理放款",
+        "releaseNotScheduled": "已确认送达 — 尚未安排放款",
+        "deliveryException": "异常 — 处理期间资金保留",
+        "onHold": "已保留",
+        "exceptionHeld": "已保留 — 配送异常",
+        "showingOfTotal": "显示 {{shown}} / 共 {{total}} 笔"
+      },
       "safeguarded": "已托管",
       "safeguardingPending": "托管处理中",
       "evidence": "凭证",
       "terms": "条款",
-      "activity": "活动"
+      "activity": "活动",
+      "history": {
+        "errorTitle": "无法加载记录",
+        "errorSubtitle": "请检查网络连接后重试。",
+        "retry": "重试",
+        "emptyTitle": "暂无交易",
+        "emptySubtitle": "开始交易后，您的 1ZE 和法币交易将显示在这里。",
+        "loadMoreRetry": "无法加载更多 · 重试",
+        "loadMoreRetryA11y": "重试加载更多动态",
+        "loadingMore": "正在加载更多…",
+        "rowA11y": "{{label}}，{{direction}} {{amount}}，{{time}}",
+        "title": "动态",
+        "subtitle": "钱包资金动态",
+        "filterAll": "全部",
+        "filter1ze": "1ZE",
+        "filterFiat": "法币",
+        "filterAllA11y": "显示全部动态",
+        "filter1zeA11y": "显示 1ZE 动态",
+        "filterFiatA11y": "显示法币动态"
+      },
+      "direction": {
+        "credit": "存入",
+        "debit": "支出"
+      },
+      "txDetail": {
+        "status": {
+          "posted": "已入账"
+        },
+        "date": "日期",
+        "type": "类型",
+        "asset": "资产",
+        "amount": "金额",
+        "balanceAfter": "交易后余额",
+        "reference": "参考号",
+        "related": "相关",
+        "fee": "手续费",
+        "anchor": "锚定价值（INR）",
+        "rate": "金价（INR/克）",
+        "copy": "复制 {{value}}"
+      }
     },
     "order": {
       "title": "订单",
@@ -919,6 +968,14 @@
       "statusRefunded": "已退款",
       "holdBuyerUntil": "商品保留至 {{time}} — 请在此前付款以保留此订单",
       "holdBuyerLapsed": "您对该商品的保留已过期 — 可能会释放给其他买家",
+      "escrowTitle": "货款由平台托管",
+      "escrowAwaitingDelivery": "付款已确认。确认收货后货款才会付给卖家。",
+      "escrowSellerHoldsUntilDelivery": "确认收货后，货款会支付给您。",
+      "escrowConfirmToRelease": "已送达。确认收货即可将货款释放给卖家。",
+      "escrowWindowUntil": "您可在 {{date}} 之前报告问题。逾期后货款将付给卖家。",
+      "escrowWindowClosed": "报告期已结束。正在处理向卖家付款。",
+      "escrowHeldUnspecified": "该订单处理完毕前，货款保持托管。",
+      "escrowReleasedToSeller": "该订单的货款已支付给卖家。",
       "holdSellerUntil": "为买家保留至 {{time}}",
       "holdSellerLapsed": "买家的保留已过期 — 此订单可能会被取消",
       "receipt": {
@@ -944,7 +1001,116 @@
         "buyNowBelowBid": "「立即购买」价格必须高于起始出价。",
         "live": "拍卖现已开始。",
         "scheduled": "拍卖已成功排期。",
-        "launchFailed": "无法发起拍卖。请重试。"
+        "launchFailed": "无法发起拍卖。请重试。",
+        "reserveAboveBuyNow": "保留价格必须不高于「立即购买」价格。",
+        "scheduledStart": "将于 {{date}} {{time}} 开始",
+        "launchCta": "发起实时拍卖",
+        "scheduleCta": "预约拍卖",
+        "launchingCta": "正在发起…",
+        "schedulingCta": "正在预约…",
+        "resultLiveTitle": "拍卖进行中",
+        "resultScheduledTitle": "您的拍卖已排期",
+        "enterLiveRoom": "进入实时拍卖间",
+        "viewAuction": "查看拍卖",
+        "instantDropInsight": "即时发售——您的单品现在就会登上实时秀场。",
+        "scheduledDropInsight": "预约发售会在倒计时开始前通知正在关注的收藏者。",
+        "headerTitle": "发起拍卖发售",
+        "headerSubtitle": "典藏直播工作室",
+        "phaseTiming": "发售与时间",
+        "phaseEconomics": "经济与出价阶梯",
+        "selectionEyebrow": "典藏甄选",
+        "selectionHeading": "已排期发售的单品",
+        "noPieceSelected": "未选择单品",
+        "catalogValuation": "目录估价",
+        "switchPiece": "更换单品（{{count}} 件可选）",
+        "scheduleEyebrow": "发售排期",
+        "scheduleHeading": "开拍时间窗口",
+        "durationEyebrow": "时限",
+        "durationHeading": "发售时长",
+        "window": {
+          "m0": "立即实时发售",
+          "m30": "30 分钟后",
+          "m60": "1 小时后",
+          "m180": "3 小时后"
+        },
+        "windowBadge": {
+          "m0": "即时",
+          "m30": "预热",
+          "m60": "黄金时段",
+          "m180": "流量高峰"
+        },
+        "duration": {
+          "h3": "3 小时闪电",
+          "h6": "6 小时黄金",
+          "h12": "12 小时晚间",
+          "h24": "24 小时全天",
+          "h72": "3 天典藏"
+        },
+        "durationSub": {
+          "h3": "高强度",
+          "h6": "标准窗口",
+          "h12": "跨时区",
+          "h24": "最大曝光",
+          "h72": "藏家单品"
+        },
+        "liveNow": "正在直播",
+        "liveImmediately": "立即开播",
+        "editTiming": "修改时间",
+        "startsInMinutes": "{{minutes}} 分钟后开始",
+        "durationFallback": "{{hours}} 小时",
+        "floorEyebrow": "起始底价",
+        "floorHeading": "开槌起拍价",
+        "startingBidA11y": "起始出价",
+        "equivalentTo": "约等于 {{amount}}",
+        "quickPresets": "快捷预设：",
+        "presetFloor50": "底价 50%",
+        "presetValue70": "估值 70%",
+        "presetRetail90": "零售价 90%",
+        "minBidStep": "最小加价幅度",
+        "minBidStepHint": "每一笔新出价必须比上一条出价至少高出这个金额。",
+        "minBidStepA11y": "最小加价幅度",
+        "invalidIncrement": "请输入有效的加价幅度。",
+        "incrementTooLarge": "加价幅度过大。",
+        "reserveEyebrow": "保障防护",
+        "confidentialPill": "保密",
+        "reserveHeading": "保留价格（可选）",
+        "reserveDesc": "对竞拍者隐藏。如果出价未达到您的保留价，您没有义务出售。",
+        "reserveA11y": "保留价格",
+        "reservePlaceholder": "0.00（留空则无保留价）",
+        "protectedAt": "已设保底价 {{amount}}",
+        "setReserve": "设置保留价：",
+        "presetReserve20": "比起拍价 +20%",
+        "presetReserveRetail": "目录价格",
+        "clearReserve": "清除",
+        "buyNowEyebrow": "即时解锁",
+        "buyNowHeading": "「立即购买」选项",
+        "buyNowTitle": "启用即时结账",
+        "buyNowDesc": "允许果断的买家终止拍卖并立即购买。",
+        "buyNowA11y": "「立即购买」价格",
+        "instantBuyoutAt": "{{amount}} 即时买断",
+        "invalidBuyNow": "请输入有效的「立即购买」价格。",
+        "settlementHeading": "拍卖协议保障",
+        "protocolFeeLabel": "协议费",
+        "protocolFeeValue": "成交后收取 3%",
+        "escrowLabel": "托管放款",
+        "escrowValue": "确认收货后放款",
+        "antiSnipingLabel": "防狙击保护",
+        "antiSnipingValue": "最后 5 分钟内的出价延长 +5 分钟",
+        "continueCta": "配置发售定价 →",
+        "continueA11y": "继续设置定价",
+        "backToTiming": "时间",
+        "launchA11y": "发起拍卖发售",
+        "resultOpeningBid": "起拍价",
+        "resultReserve": "保留价（保密）",
+        "resultBuyNow": "「立即购买」上限",
+        "returnToStudio": "返回卖家工作室",
+        "picker": {
+          "title": "选择一件单品",
+          "search": "搜索您的商品",
+          "noMatches": "没有符合搜索的商品",
+          "empty": "没有可用的商品",
+          "rowA11y": "选择 {{title}}"
+        }
       }
     }
   },
@@ -2085,6 +2251,89 @@
       "processing": "处理中",
       "loadError": "无法加载此图片。",
       "retry": "重试"
+    },
+    "capture": {
+      "reviewRetake": "重拍",
+      "reviewRetakeLabel": "重新拍摄照片",
+      "reviewRetakeHint": "丢弃此拍摄并返回相机",
+      "reviewUse": "使用",
+      "reviewUseHint": "使用此拍摄打开编辑器",
+      "reviewSearch": "搜索",
+      "reviewSearchHint": "使用拍摄的照片开始视觉搜索",
+      "reviewSave": "保存",
+      "reviewSaveHint": "将此拍摄保存到相册",
+      "reviewSaved": "已保存",
+      "reviewSaveDone": "已保存到相册",
+      "reviewSavePermission": "允许访问照片以保存",
+      "reviewSaveError": "无法保存此拍摄",
+      "reviewSend": "发送",
+      "reviewSendHint": "使用此拍摄打开发布面板",
+      "reviewCaptionHint": "轻点以添加文字说明",
+      "reviewCaptionHintA11y": "打开编辑器并准备好文字说明工具",
+      "railFlip": "翻转相机",
+      "railFlipHint": "在前后相机之间切换",
+      "railFlash": "闪光灯 {{state}}",
+      "railFlashHint": "在关闭、打开和自动之间切换闪光灯",
+      "flashOff": "关闭",
+      "flashOn": "打开",
+      "flashAuto": "自动",
+      "railMore": "更多",
+      "railMoreHint": "打开定时器、网格、免手持、速度、绿幕和连拍工具",
+      "countdownPhoto": "照片",
+      "countdownVideo": "视频",
+      "countdownA11y": "{{seconds}} 秒后拍摄{{action}}",
+      "stagingFrame": "第 {{index}} 帧，共 {{count}} 帧",
+      "stagingSelectHint": "选择此帧",
+      "stagingDeselectHint": "取消选择此帧",
+      "stagingRemove": "移除第 {{index}} 帧",
+      "stagingRemoveHint": "将此拍摄从批次中移除",
+      "stagingDone": "完成（{{count}}）",
+      "stagingDoneA11y": "完成，已选择 {{count}} 个拍摄",
+      "stagingDoneHint": "结束连拍并用所有拍摄打开编辑器"
+    },
+    "text": {
+      "emphasis": "强调",
+      "spacing": "间距",
+      "tracking": "字距",
+      "trackingSlider": "字距滑块",
+      "lineHeight": "行高",
+      "lineHeightSlider": "行高滑块",
+      "bold": "加粗文字",
+      "italic": "斜体文字",
+      "underline": "下划线文字",
+      "emphasisHint": "切换 {{name}} 强调",
+      "emphasisUnavailable": "{{name}} 在此字体中不可用",
+      "colorTargetText": "文字",
+      "colorTargetBox": "方框",
+      "colorTargetHint": "用所选颜色填充 {{target}}",
+      "colorTargetA11y": "为 {{target}} 着色",
+      "colorScopeCaptionBox": "文字说明框"
+    },
+    "upload": {
+      "phase": {
+        "preparing": "正在准备媒体…",
+        "transferring": "正在上传…",
+        "finalizing": "正在收尾…",
+        "done": "上传完成"
+      },
+      "failedAtPhase": {
+        "preparing": "准备媒体时失败",
+        "transferring": "上传时失败",
+        "finalizing": "收尾时失败"
+      },
+      "normalization": {
+        "applied": "媒体已针对上传优化",
+        "skipped": "按拍摄原样上传"
+      }
+    },
+    "drafts": {
+      "quarantinedBadge": "需要恢复",
+      "quarantinedHint": "此草稿可能已损坏；可在未来更新中恢复",
+      "resumeError": {
+        "quarantined": "无法打开此草稿。它可能在未来更新中恢复。",
+        "pendingDeletion": "此草稿正在删除中，暂时无法打开。"
+      },
+      "resumeRepaired": "草稿已打开，部分内容已被移除"
     }
   },
   "auth": {
@@ -2229,5 +2478,55 @@
       "deniedBody": "此应用仅向 18 岁及以上的用户开放。",
       "close": "关闭应用",
       "iosCloseHint": "从屏幕底部向上轻扫即可关闭应用。"
+  },
+  "pulseFeed": {
+    "filter": {
+      "all": "全部",
+      "auction_live": "实时拍卖",
+      "fresh_drop": "最新发售",
+      "price_drop": "降价",
+      "emptyTitle": "这里还没有内容",
+      "emptySubtitle": "目前没有此类型的条目。"
+    },
+    "type": {
+      "auction_live": "实时拍卖",
+      "fresh_drop": "最新发售",
+      "price_drop": "降价",
+      "sold": "已售出"
+    }
+  },
+  "notifications": {
+    "rows": {
+      "commerce": {
+        "smartSell": "Smart Sell 更新",
+        "caseOpened": "工单已创建"
+      },
+      "auction": {
+        "secondChance": "第二次机会",
+        "newBid": "新出价",
+        "cancelled": "拍卖已取消",
+        "reserveNotMet": "未达保留价",
+        "awaitingPayment": "等待付款",
+        "paymentExpired": "付款已过期",
+        "sold": "已售出"
+      },
+      "financial": {
+        "buyoutAccepted": "买断已接受",
+        "verificationResponded": "认证已回复",
+        "priceAlert": "价格提醒",
+        "dripReceipt": "分配收据"
+      },
+      "system": {
+        "reviewModerated": "评价已审核",
+        "publicationSuccess": "定时帖子已发布",
+        "publicationBlocked": "定时帖子已被拦截",
+        "publicationFailed": "定时帖子发布失败",
+        "operatorReply": "客服已回复",
+        "infoRequested": "客服需要更多信息",
+        "caseResolved": "工单已解决",
+        "opsAlert": "服务告警",
+        "safetyOutcome": "安全审核已完成"
+      }
+    }
   }
 }

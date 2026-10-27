@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, {
   useAnimatedStyle,
@@ -12,6 +11,7 @@ import Reanimated, {
 import type { SharedValue } from 'react-native-reanimated';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { FlagshipProfileMedia } from '../flagship';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -152,7 +152,7 @@ export function ProfileHeaderHero({
             accessibilityHint={tt('accessibility.openSettingsHint')}
           >
             <View style={styles.topUtilityVisible}>
-              <Ionicons name="settings-outline" size={22} color={colors.scrimTextPrimary} aria-hidden={true} />
+              <AppIcon concept="settings" size="standard" color="scrimTextPrimary" decorative />
             </View>
           </AnimatedPressable>
 
@@ -165,7 +165,7 @@ export function ProfileHeaderHero({
               accessibilityHint={tt('accessibility.shareProfileHint')}
             >
               <View style={styles.topUtilityVisible}>
-                <Ionicons name="share-outline" size={18} color={colors.scrimTextPrimary} aria-hidden={true} />
+                <AppIcon concept="share" size="compact" color="scrimTextPrimary" decorative />
               </View>
             </AnimatedPressable>
           </View>

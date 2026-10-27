@@ -6,8 +6,8 @@ import {
   RefreshControl,
   Platform,
   UIManager } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Space } from '../theme/designTokens';
@@ -227,7 +227,7 @@ export default function CreatorAnalyticsDashboardScreen() {
         {/* ── 4. SUPPRESSED DIMENSIONS — inline callout ─────────────── */}
         {currentSummary.suppressedDimensions.length > 0 && (
           <View style={styles.suppressedCallout}>
-            <Ionicons name="information-circle-outline" size={13} color={colors.textMuted} />
+            <AppIcon concept="info" size={13} color="textMuted" decorative />
             <Text style={[styles.suppressedText, { color: colors.textMuted }]}>
               {currentSummary.suppressedDimensions
                 .map((d) => `${SUPPRESSED_DIMENSION_LABELS[d.dimension] ?? d.dimension} ${SUPPRESSED_REASON_LABELS[d.reason] ?? 'unavailable'}`)
@@ -242,7 +242,7 @@ export default function CreatorAnalyticsDashboardScreen() {
         {/* ── 6. PARTIAL ERROR BANNER ──────────────────────────────── */}
         {partialError ? (
           <View style={[styles.partialBanner, { backgroundColor: colors.warningSubtle }]}>
-            <Ionicons name="alert-circle-outline" size={14} color={colors.warningText} />
+            <AppIcon concept="error" size="xs" color="warningText" decorative />
             <Text style={[styles.partialText, { color: colors.textSecondary }]}>
               {partialError}
             </Text>

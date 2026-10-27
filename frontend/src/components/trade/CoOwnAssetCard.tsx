@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -152,10 +152,11 @@ export function CoOwnAssetCard({
             accessibilityRole="button"
             accessibilityLabel={canMessageIssuer ? `Message @${issuerHandle}` : 'Issuer is you'}
           >
-            <Ionicons
+            <AppIcon
               name={canMessageIssuer ? 'chatbubble-ellipses-outline' : 'checkmark'}
-              size={12}
-              color={colors.textPrimary}
+              size="micro"
+              color="textPrimary"
+              decorative
             />
           </AnimatedPressable>
         </View>
@@ -170,10 +171,11 @@ export function CoOwnAssetCard({
             align="center"
             title={isHoldingsMode ? 'Book Profit' : 'Buy Units'}
             icon={
-              <Ionicons
+              <AppIcon
                 name={isHoldingsMode ? 'cash-outline' : 'wallet-outline'}
                 size={13}
-                color={!(primaryDisabled || isSubmitting) ? colors.textInverse : colors.textMuted}
+                color={!(primaryDisabled || isSubmitting) ? 'textInverse' : 'textMuted'}
+                decorative
               />
             }
             hapticFeedback="medium"

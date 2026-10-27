@@ -5,8 +5,8 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Space, Radius, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -29,7 +29,7 @@ interface ActivityBadgeProps {
 }
 
 function buildVariantConfig(colors: ThemeColors): Record<ActivityBadgeVariant, {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: string;
   iconColor: string;
   glowColor: string;
   defaultLabel: string;
@@ -126,11 +126,12 @@ export function ActivityBadge({
           {config.accent && (
             <PulsingDot color={config.glowColor} />
           )}
-          <Ionicons
+          <AppIcon
             name={config.icon}
-            size={14}
+            size="xs"
             color={config.iconColor}
             style={styles.icon}
+            decorative
           />
           <Text style={styles.text}>
             {showCount && (

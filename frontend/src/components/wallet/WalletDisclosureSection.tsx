@@ -1,9 +1,8 @@
 import React from 'react';
 import { View, Text, Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { IconGrammar } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import type { CoOwn1ZeBalance } from '../coown';
 import { t as legacyT } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -26,7 +25,7 @@ export function WalletDisclosureSection({ balance, currencyCode }: WalletDisclos
   return (
     <View style={styles.disclosureSection}>
       <View style={styles.infoHeader}>
-        <Ionicons name="checkmark-circle-outline" size={IconGrammar.metadata} color={colors.brand} />
+        <AppIcon name="shieldCheck" size="sm" color="brand" decorative />
         <Text style={[styles.infoTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>
           {balance.safeguarded
             ? balance.safeguardingPartner

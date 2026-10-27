@@ -30,7 +30,8 @@ export const zh: DeepPartial<Messages> = {
       "bid": "出价",
       "sell": "出售",
       "ok": "确定",
-      "confirm": "确认"
+      "confirm": "确认",
+      "verify": "验证"
     },
     "states": {
       "loading": "加载中…",
@@ -72,7 +73,13 @@ export const zh: DeepPartial<Messages> = {
     },
     "on": "开",
     "off": "关",
-    "none": "无"
+    "none": "无",
+    "accessibility": {
+      "closePicker": "关闭选择器",
+      "closePickerHint": "关闭选择器面板",
+      "goBack": "返回",
+      "backHint": "返回上一个屏幕"
+    }
   },
   "chrome": {
     "tabs": {

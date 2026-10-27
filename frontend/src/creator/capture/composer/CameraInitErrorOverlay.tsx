@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Typography, Space, IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { Typography, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { styles } from '../CreatorCameraStyles';
@@ -20,7 +20,7 @@ export function CameraInitErrorOverlay({ isPoster, onRetry, onGallery }: CameraI
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' }]}>
-        <Ionicons name="camera-outline" size={IconGrammar.hero} color={colors.textSecondary} style={{ marginBottom: Space.xs }} />
+        <AppIcon concept="camera" size="xl" color="textSecondary" style={{ marginBottom: Space.xs }} decorative />
         <Text style={{ fontFamily: Typography.family.semibold, fontSize: TypographyV2.sectionTitle.size, color: colors.textPrimary, marginTop: Space.xs }}>
           Camera couldn't start
         </Text>

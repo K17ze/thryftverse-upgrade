@@ -37,6 +37,9 @@ export interface MessageActionsMenuProps {
    *  has it saved (mobile's isSaved label grammar). */
   saved?: boolean;
   onSave?: () => void;
+  /** Inline translate — live mode only, incoming text messages. Runs the
+   *  same TranslationRow flow the in-bubble link drives. */
+  onTranslate?: () => void;
   onCopy?: () => void;
   onEdit?: () => void;
   /** Agent invocation — stages the message into the composer behind the
@@ -78,6 +81,7 @@ export function MessageActionsMenu({
   pinned,
   saved,
   onSave,
+  onTranslate,
   onCopy,
   onEdit,
   onAskAgent,
@@ -197,6 +201,7 @@ export function MessageActionsMenu({
     onForward,
     onPin,
     onSave,
+    onTranslate,
     onEdit,
     onCopy,
     onAskAgent,
@@ -328,6 +333,16 @@ export function MessageActionsMenu({
           onClick={pick(onSave)}
         >
           {saved ? 'Unsave' : 'Save in chat'}
+        </button>
+      ) : null}
+      {onTranslate ? (
+        <button
+          type="button"
+          role="menuitem"
+          className={item}
+          onClick={pick(onTranslate)}
+        >
+          Translate
         </button>
       ) : null}
       {onEdit ? (

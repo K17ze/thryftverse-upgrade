@@ -1,4 +1,5 @@
 import { normaliseDegrees, ROTATION_SNAP_DEG, SAFE_MARGIN, SNAP_THRESHOLD } from './layerGeometry';
+import { clampScale, ROTATION_COMMIT_SNAP_DEG, snapScaleToTargets } from './layerTransformSnap';
 
 export const PAN_PART = 1;
 export const PINCH_PART = 2;
@@ -7,6 +8,7 @@ export const HANDLE_RESIZE_PARTS = [8, 16, 32, 64] as const;
 export const HANDLE_ROTATION_PART = 128;
 export const HANDLE_PARTS = 8 | 16 | 32 | 64 | HANDLE_ROTATION_PART;
 export const TRANSFORM_PARTS = PINCH_PART | ROTATION_PART | HANDLE_PARTS;
+export const SCALE_PARTS = PINCH_PART | (HANDLE_PARTS & ~HANDLE_ROTATION_PART);
 
 export interface LayerTransformValues { x: number; y: number; scale: number; rotation: number }
 interface GroupPositionSource { x: { value: number }; y: { value: number }; width?: number; height?: number; scale?: number;
@@ -34,23 +36,6 @@ export function settleGroupPositions(registry: Record<string, GroupPositionSourc
   }
   return positions;
 }
-/** Capture band (degrees) around each right angle during a live twist. */
-export const ROTATION_DETENT_DEG = 3;
-
-/**
- * Live rotation magnet. While the user twists, an angle within
- * ROTATION_DETENT_DEG of 0/90/180/270 holds on that right angle so straight
- * placement is reachable with fingers, and is visible before release
- * rather than appearing as a jump on settle. Returns the unnormalised value
- * (continuous with the gesture) so the release snap still sees real input.
- */
-export function applyRotationDetent(rawDeg: number): { rotation: number; detent: boolean } {
-  'worklet';
-  const nearest = Math.round(rawDeg / 90) * 90;
-  if (Math.abs(rawDeg - nearest) <= ROTATION_DETENT_DEG) return { rotation: nearest, detent: true };
-  return { rotation: rawDeg, detent: false };
-}
-
 export interface LayerManipulation {
   revision: number;
   active: number;
@@ -83,15 +68,29 @@ export function settleLayerManipulation(
   height: number,
   canvasWidth: number,
   canvasHeight: number,
+  originScale: number = values.scale,
+  allowScaleSnap = true,
 ) {
   'worklet';
   const next = { ...values };
   let snapped = false;
+  let scaleSnapped = false;
   if ((participants & TRANSFORM_PARTS) !== 0) {
-    next.scale = Math.max(0.2, Math.min(5, values.scale));
+    next.scale = clampScale(values.scale);
+    if ((participants & SCALE_PARTS) !== 0) {
+      const scaleSnap = snapScaleToTargets(next.scale, {
+        width, height, canvasWidth, canvasHeight,
+        centerX: values.x, centerY: values.y,
+      }, originScale, allowScaleSnap);
+      if (scaleSnap.target && scaleSnap.scale !== next.scale) {
+        next.scale = scaleSnap.scale;
+        snapped = true;
+        scaleSnapped = true;
+      }
+    }
     next.rotation = normaliseDegrees(values.rotation);
     const nearest = Math.round(next.rotation / ROTATION_SNAP_DEG) * ROTATION_SNAP_DEG;
-    if (Math.abs(next.rotation - nearest) < 5) {
+    if (Math.abs(next.rotation - nearest) < ROTATION_COMMIT_SNAP_DEG) {
       const rotation = nearest % 360;
       snapped = rotation !== next.rotation;
       next.rotation = rotation;
@@ -114,5 +113,5 @@ export function settleLayerManipulation(
     next.x = (minX > maxX ? 0.5 : Math.max(minX, Math.min(maxX, x))) * canvasWidth;
     next.y = (minY > maxY ? 0.5 : Math.max(minY, Math.min(maxY, y))) * canvasHeight;
   }
-  return { values: next, snapped };
+  return { values: next, snapped, scaleSnapped };
 }

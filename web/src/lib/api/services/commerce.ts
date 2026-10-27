@@ -1251,8 +1251,11 @@ interface ReturnCaseApi {
   status: string;
   reason?: string;
   description?: string | null;
-  /** Buyer-attached evidence URLs — mirrors returnsApi.ReturnCase. */
-  evidenceMediaUrls?: string[];
+  /** The attachments the record holds, each with the id its row carries — mirrors
+   *  backend routes/returns.ts returnCaseEvidenceItemsSql, which projects
+   *  return_case_evidence in ordinal order. A case's evidence used to be a flat
+   *  `evidenceMediaUrls` array with no identity per attachment. */
+  evidence?: { id: string; mediaUrl: string; addedAt: string }[];
   requestedAmountGbp?: number | null;
   proposedRemedy?: ReturnRemedy | null;
   remedyAmountGbp?: number | null;
@@ -1287,7 +1290,7 @@ function mapReturnCase(r: ReturnCaseApi): ReturnCase {
     reasonLabel:
       RETURN_REASON_LABELS[reason] ??
       reason.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
-    evidenceMediaUrls: r.evidenceMediaUrls ?? [],
+    evidence: r.evidence ?? [],
     requestedAmountGbp: r.requestedAmountGbp ?? null,
     proposedRemedy: r.proposedRemedy ?? null,
     remedyAmountGbp: r.remedyAmountGbp ?? null,
@@ -1435,21 +1438,25 @@ export async function appealReturnCase(returnCaseId: string, reason: string): Pr
 }
 
 /**
- * Buyer appends evidence to an open case — POST /return-cases/:id/evidence.
+ * Buyer appends attachments to an open case — POST /return-cases/:id/evidence.
  * Buyer-only, and only while the case sits in 'requested' or
  * 'evidence_review'; the route 409s "Cannot add evidence from status '…'"
- * otherwise. A 'requested' case moves to 'evidence_review' on append —
- * the returned status is the truth to re-render, not an optimistic guess.
+ * otherwise, and refuses an append past the attachments one case holds. A
+ * 'requested' case moves to 'evidence_review' on append — the returned status is
+ * the truth to re-render, not an optimistic guess. The route appends, so the
+ * request names the URLs being added and nothing else: it does not restate the
+ * case's set, and taking one back is DELETE /return-cases/:id/evidence/:evidenceId
+ * addressed to the attachment's own id, which this surface does not offer.
+ * The case's own read is what carries its attachments afterwards.
  */
 export async function uploadReturnEvidence(
   returnCaseId: string,
   evidenceMediaUrls: string[],
-): Promise<{ returnCaseId: string; status: string; evidenceMediaUrls: string[] }> {
+): Promise<{ returnCaseId: string; status: string }> {
   const payload = await fetchJson<{
     ok: boolean;
     returnCaseId?: string;
     status?: string;
-    evidenceMediaUrls?: string[];
     error?: string;
   }>(`/return-cases/${encodeURIComponent(returnCaseId)}/evidence`, {
     method: 'POST',
@@ -1462,7 +1469,6 @@ export async function uploadReturnEvidence(
   return {
     returnCaseId: payload.returnCaseId ?? returnCaseId,
     status: payload.status ?? 'evidence_review',
-    evidenceMediaUrls: payload.evidenceMediaUrls ?? evidenceMediaUrls,
   };
 }
 

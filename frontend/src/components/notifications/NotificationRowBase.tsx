@@ -8,6 +8,7 @@ import {
   AccessibilityActionEvent,
   AccessibilityActionInfo } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
+import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { IoniconsGlyphName, IconSizeKey } from '../../theme/iconTokens';
@@ -19,7 +20,6 @@ import {
   Radius,
   Stroke,
   Control,
-  HitSlop,
   FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
@@ -151,7 +151,6 @@ export function NotificationRowBase({
           <AnimatedPressable
             style={styles.actionButton}
             onPress={onActionPress}
-            hitSlop={HitSlop.around(Control.row / 2)}
             accessibilityRole="button"
             accessibilityLabel={actionLabel}
             hapticFeedback="light"
@@ -200,7 +199,7 @@ export function NotificationThumbnail({
   if (!uri) {
     return (
       <View style={styles.placeholder}>
-        <AppIcon name={fallbackIcon} size={Math.round(size * 0.45)} color="textMuted" />
+        <AppIcon name={fallbackIcon} size={Math.round(size * 0.45)} color="textMuted" decorative />
       </View>
     );
   }
@@ -217,23 +216,43 @@ export function NotificationThumbnail({
 }
 
 /**
- * Status icon — a bare accent-coloured glyph, no decorative circle.
+ * Status icon — an accent glyph on a tinted circular chip.
  *
- * The icon itself is the scannable signal. No background tint, no container
- * View — just a plain Ionicons glyph at the given size and colour. This
- * eliminates the grey card-on-card silhouette and lets the row read as a
- * clean text list (iOS Mail / Gmail notification pattern).
+ * The chip is the event-category badge: a 40px disc tinted at ~14% of the
+ * SAME accent the glyph carries, so every event family keeps its own hue and
+ * the tint tracks the theme automatically (callers resolve `accentColor` per
+ * theme; nothing here is a hardcoded rgba). This is the Depop/eBay
+ * selling-notification grammar — and Pinterest Gestalt's icon-on-shape —
+ * giving each row a coloured category badge instead of a floating outline.
+ * The 40px disc matches the social avatar's silhouette so every leading
+ * visual in the list has the same geometry.
+ *
+ * The disc itself is the shared `StatusIconChip` primitive — wallet/orders/
+ * trade/commerce status surfaces render the same disc; this wrapper keeps the
+ * notification call sites' API unchanged. The glyph is decorative: the row's
+ * own accessibilityLabel carries the meaning. Pass `chip={false}` for the
+ * legacy bare-glyph treatment.
  */
 export function NotificationStatusIcon({
   icon,
   accentColor,
-  size = 'lg' }: {
+  size = 'lg',
+  chip = true }: {
   icon: IoniconsGlyphName;
   accentColor: string;
   size?: IconSizeKey;
+  /** Render the glyph on the tinted category disc. Defaults to true — the
+   *  chip is the current row grammar; `false` restores the bare glyph for a
+   *  call site that still needs it. */
+  chip?: boolean;
 }) {
   return (
-    <AppIcon name={icon} size={size} color={accentColor} />
+    <StatusIconChip
+      icon={icon}
+      accentColor={accentColor}
+      size={size}
+      chip={chip}
+    />
   );
 }
 
@@ -348,11 +367,21 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.bold,
       color: colors.background },
     // Quiet action affordance — a text button, not a pill (AGENTS.md §4).
-    // Sits under the body copy so the row keeps its list silhouette.
+    // Sits under the body copy so the row keeps its list silhouette. The box it
+    // declares is the inline-control box `Control.hit` names after the
+    // references' own dimen for this exact control — Pinterest's
+    // `closeup_action_button_size` = 44dp, declared 25 times across 7 layouts —
+    // so the action is pressable on its own geometry instead of borrowing the
+    // row's. Padding gives the label a real target on all four sides rather
+    // than reaching outside a 24pt box with a hitSlop.
     actionButton: {
       alignSelf: 'flex-start',
       marginTop: Space.xs / 2,
-      minHeight: Control.row / 2 },
+      minHeight: Control.hit,
+      paddingVertical: Space.xs,
+      paddingHorizontal: Space.sm,
+      alignItems: 'center',
+      justifyContent: 'center' },
     actionLabel: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,

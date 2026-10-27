@@ -117,10 +117,10 @@ export function buildFrameSwipeGesture({
       if (Math.abs(dx) < threshold) return;
       if (hasMultipleFrames) {
         if (dx < 0) {
-          // Swipe left ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ next frame
+          // Swipe left → next frame
           runOnJS(goToPage)(activePageIndex + 1);
         } else {
-          // Swipe right ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ prev frame
+          // Swipe right → prev frame
           runOnJS(goToPage)(activePageIndex - 1);
         }
       } else {

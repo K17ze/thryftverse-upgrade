@@ -1,8 +1,8 @@
 import React, { useRef } from 'react';
 import { View, Text, StyleSheet, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
@@ -637,7 +637,7 @@ export default function TradeScreen() {
           <View>
             <View style={[styles.alertCard, { backgroundColor: colors.dangerSubtle, borderColor: colors.dangerBorder }]}>
               <View style={styles.alertRow}>
-                <Ionicons name="warning-outline" size={16} color={colors.dangerText} />
+                <AppIcon concept="warning" size="sm" color="dangerText" decorative />
                 <Text style={[styles.alertTitle, { color: colors.dangerText }]} maxFontSizeMultiplier={2}>Trading restricted</Text>
               </View>
               <Text style={[styles.alertText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>{eligibility.message}</Text>
@@ -650,7 +650,7 @@ export default function TradeScreen() {
           <View>
             <View style={[styles.alertCard, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
               <View style={styles.alertRow}>
-                <Ionicons name="document-text-outline" size={16} color={colors.warningText} />
+                <AppIcon name="document" size="sm" color="warningText" decorative />
                 <Text style={[styles.alertTitle, { color: colors.warningText }]} maxFontSizeMultiplier={2}>Rights incomplete</Text>
               </View>
               <Text style={[styles.alertText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
@@ -677,7 +677,7 @@ export default function TradeScreen() {
 
         {featureFlags.isPaperMode && (
           <View style={[styles.paperBanner, { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder }]}>
-            <Ionicons name="school-outline" size={14} color={colors.brand} />
+            <AppIcon name="school-outline" size="xs" color="brand" decorative />
             <Text style={[styles.paperBannerText, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={2}>
               Paper trading — no real money is at risk. Orders simulate the full flow.
             </Text>
@@ -690,10 +690,11 @@ export default function TradeScreen() {
             backgroundColor: canUseMarketSource ? colors.successSubtle : colors.warningSubtle,
             borderColor: canUseMarketSource ? colors.successBorder : colors.warningBorder },
         ]}>
-          <Ionicons
+          <AppIcon
             name={canUseMarketSource ? 'pulse-outline' : 'pause-circle-outline'}
-            size={14}
-            color={canUseMarketSource ? colors.successText : colors.warningText}
+            size="xs"
+            color={canUseMarketSource ? 'successText' : 'warningText'}
+            decorative
           />
           <Text style={[styles.illustrativeBannerText, { color: colors.textSecondary }]} numberOfLines={3} maxFontSizeMultiplier={2}>
             {isPrimaryOfferingBuy
@@ -986,7 +987,7 @@ export default function TradeScreen() {
           <View style={styles.thinMarketDock}>
             <AppButton
               title="Contact concierge"
-              icon={<Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.background} />}
+              icon={<AppIcon name="inbox" size="compact" color="background" decorative />}
               onPress={() => navigation.navigate('HelpSupport')}
               variant="primary"
               size="lg"
@@ -999,7 +1000,7 @@ export default function TradeScreen() {
           <View style={styles.submitDockWrap}>
             <AppButton
               title={`Review ${side} order`}
-              icon={<Ionicons name="arrow-forward" size={18} color={colors.background} />}
+              icon={<AppIcon concept="forward" variant="filled" size="compact" color="background" decorative />}
               onPress={handleSubmit}
               disabled={!canSubmit || isSubmittingOrder}
               variant="primary"

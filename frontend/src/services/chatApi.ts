@@ -72,6 +72,9 @@ export interface ApiMessagePayload {
   reactions?: ApiMessageReaction[];
   readBy?: string[];
   isReadByMe?: boolean;
+  /** Server moderation verdict for the sender's own row. Present only when
+   *  the message was held; other participants never receive the row at all. */
+  moderationState?: 'quarantined';
   /** Save-in-chat shared state — user IDs that currently have the
    *  message saved; present only when non-empty. */
   savedBy?: string[];
@@ -280,6 +283,10 @@ export function mapApiMessageToConversationMessage(
       isMine && (payload.readBy ?? []).some((uid) => uid !== currentUserId)
         ? 'read'
         : 'sent',
+    // A held message stays exactly where the server put it: readable to the
+    // person who sent it, absent for everyone else. The claim comes from the
+    // row, not from a guess about the body.
+    moderationState: payload.moderationState === 'quarantined' ? 'quarantined' : undefined,
     mediaUri: typeof meta.mediaUri === 'string' && !isDocument ? meta.mediaUri : undefined,
     mediaType: meta.mediaType === 'image' || meta.mediaType === 'video' ? meta.mediaType : undefined,
     documentUri: isDocument

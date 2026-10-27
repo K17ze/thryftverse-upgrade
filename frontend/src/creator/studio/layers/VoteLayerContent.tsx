@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { IconGrammar, FontFamily, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -28,7 +28,7 @@ export function VoteLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
         <Text style={[o.overlayBodySemibold, { textAlign: 'center', flexShrink: 1 }]}>{payload.question}</Text>
         {hasTimer && (
           <View style={o.overlayTimerBadge}>
-            <Ionicons name="timer-outline" size={IconGrammar.badge} color={colors.textPrimary} aria-hidden={true} />
+            <AppIcon name="timer-outline" size={IconGrammar.badge} color={colors.textPrimary} decorative />
             <Text style={[o.overlayLabel, { fontFamily: TypographyV2.body.fontFamily }]}>{timerLabel}</Text>
           </View>
         )}

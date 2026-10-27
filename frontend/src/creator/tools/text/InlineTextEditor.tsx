@@ -36,13 +36,14 @@ import { useReanimatedKeyboardAnimation, useKeyboardState } from 'react-native-k
 import { Control, Radius, Space, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { TEXT_STYLE_PRESETS, getPresetById } from './textStylePresets';
-import { normalize, toRgbaString } from '../../color/ColorMath';
+import { normalize, toRgbaString, WHITE } from '../../color/ColorMath';
 import { parseHexToColor } from '../../color/ColorParser';
 import type { CreatorColor } from '../../color/ColorTypes';
-import { InlineTextColorControls } from './InlineTextColorControls';
+import { InlineTextColorControls, type InlineTextColorTarget } from './InlineTextColorControls';
 import { resolveInlineTextAppearance } from './inlineTextAppearance';
 import { useInlineTextSession, textMeasurementKey } from './useInlineTextSession';
 import {
@@ -57,6 +58,17 @@ import type { CreatorLayer } from '../../core/projectStore/composition';
 type TextLayer = Extract<CreatorLayer, { type: 'text' }>;
 
 export type TextStylePresetId = NonNullable<TextLayer['payload']['textStyle']>;
+
+/** Color-action surfaces offered when a caption box exists (Snap parity:
+    the color carousel paints whichever surface the caption style exposes).
+    Labels come from the catalog at render time — a module-level constant
+    would freeze whichever language was active at import. */
+function colorTargets(t: (key: string) => string): readonly InlineTextColorTarget[] {
+  return [
+    { key: 'text', label: t('text.colorTargetText') },
+    { key: 'box', label: t('text.colorTargetBox') },
+  ];
+}
 
 export interface InlineTextEditorProps {
   layer: TextLayer;
@@ -105,12 +117,17 @@ export function InlineTextEditor({
 }: InlineTextEditorProps) {
   const { payload } = layer;
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const inputRef = useRef<TextInput>(null);
   const [colorMode, setColorMode] = useState(false);
   const colorModeRef = useRef(false);
+  /** Which surface the color panel paints — Snap keeps the color action
+      orthogonal to style/text, so a picked color can target the caption box
+      instead of the glyphs when a box exists. */
+  const [colorScope, setColorScope] = useState<'text' | 'box'>('text');
   const selectionRef = useRef({ start: 0, end: 0 });
   const [selection, setSelection] = useState(selectionRef.current);
   const keyboardHeight = useKeyboardState(state => state.height);
@@ -134,12 +151,16 @@ export function InlineTextEditor({
 
   const preset = getPresetById(activePresetId);
   const metrics = resolveTextTypography({ ...payload, textStyle: activePresetId, fontFamilyId: preset?.fontFamily }, canvasWidth);
-  const appearance = resolveInlineTextAppearance(payload, highlightMode, colors.scrimTextPrimary, draft.fill);
+  const appearance = resolveInlineTextAppearance(payload, highlightMode, colors.scrimTextPrimary, draft.fill, draft.boxColor);
+  // The box scope only exists while a caption box does — losing the box
+  // (highlight cycled to none) returns the color action to the text.
+  const effectiveColorScope = highlightMode === 'none' ? 'text' : colorScope;
   const selectedFill = selection.end > selection.start
     ? draft.colorRanges?.find(range => range.start <= selection.start && range.end > selection.start)?.fill
     : undefined;
-  const currentFill = selectedFill ?? appearance.fill ?? parseHexToColor(appearance.textColor ?? '')
-    ?? { space: 'srgb' as const, r: 1, g: 1, b: 1, a: 1 };
+  const currentFill = effectiveColorScope === 'box'
+    ? draft.boxColor ?? appearance.background?.color ?? parseHexToColor(appearance.backgroundColor ?? '') ?? WHITE
+    : selectedFill ?? appearance.fill ?? parseHexToColor(appearance.textColor ?? '') ?? WHITE;
   const colorPanelMaxHeight = Math.max(Control.row, Math.min(320,
     screenHeight - Math.max(0, keyboardHeight) - Math.max(insets.top, 12) - Control.row - Space.lg * 2));
   const previewUnitScale = metrics.unitScale * layer.scale;
@@ -160,7 +181,7 @@ export function InlineTextEditor({
     // it must not fall back to the previous payload text.
     const trimmed = value.trim();
 
-    const committedAppearance = resolveInlineTextAppearance(payload, highlightMode, colors.scrimTextPrimary, snapshot.fill);
+    const committedAppearance = resolveInlineTextAppearance(payload, highlightMode, colors.scrimTextPrimary, snapshot.fill, snapshot.boxColor);
     const styleUpdates = authorTextTypography({ ...payload,
       text: trimmed,
       textStyle: activePresetId,
@@ -216,6 +237,7 @@ export function InlineTextEditor({
 
   const showColorControls = useCallback(() => {
     colorModeRef.current = true;
+    setColorScope('text');
     setColorMode(true);
     haptic.selection();
   }, [haptic]);
@@ -228,11 +250,15 @@ export function InlineTextEditor({
 
   const changeFill = useCallback((color: CreatorColor) => {
     const fill = normalize(color);
+    if (highlightMode !== 'none' && colorScope === 'box') {
+      update({ boxColor: fill });
+      return;
+    }
     const selected = selectionRef.current;
     update(current => selected.end > selected.start
       ? { colorRanges: applyTextColorRange(current.value, current.colorRanges, selected, fill) }
       : { fill, colorRanges: [] });
-  }, [update]);
+  }, [update, highlightMode, colorScope]);
 
   // Geometry
   const baseWidth = layer.width * canvasWidth;
@@ -491,7 +517,10 @@ export function InlineTextEditor({
       >
         {colorMode ? (
           <InlineTextColorControls color={currentFill} onChange={changeFill} onCommit={changeFill} maxHeight={colorPanelMaxHeight}
-            scopeLabel={selection.end > selection.start ? 'Selected text' : 'All text'} />
+            scopeLabel={effectiveColorScope === 'box' ? t('text.colorScopeCaptionBox') : selection.end > selection.start ? 'Selected text' : 'All text'}
+            targets={highlightMode !== 'none' ? colorTargets(t) : undefined}
+            target={effectiveColorScope}
+            onSelectTarget={(key) => { haptic.selection(); setColorScope(key as 'text' | 'box'); }} />
         ) : <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -656,12 +685,15 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
   },
   fontPresetTarget: {
-    minHeight: 44,
+    minHeight: Control.hit,
     minWidth: 44,
     justifyContent: 'center',
   },
   fontPresetPill: {
-    paddingHorizontal: 14,
+    // Published step (Space.md = 16), not 14: a value stranded between two
+    // rungs of the published scale is the kind of number that drifts when the
+    // pill is rebuilt next to a sibling that used the rung.
+    paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     borderRadius: Radius.lg,
     backgroundColor: colors.mediaOverlayScrim,

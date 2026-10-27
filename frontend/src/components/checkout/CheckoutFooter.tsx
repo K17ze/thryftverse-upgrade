@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, Space, FontFamily, Stroke, Elevation } from '../../theme/designTokens';
@@ -136,7 +136,7 @@ function CheckoutFooterBase({
           </View>
           <View style={styles.breakdownChevron}>
             <Text style={styles.breakdownChevronText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>View full breakdown</Text>
-            <Ionicons name="chevron-up" size={16} color={colors.textMuted} importantForAccessibility="no" />
+            <AppIcon concept="chevron-up" size="sm" color="textMuted" decorative />
           </View>
         </View>
       </Pressable>
@@ -157,7 +157,7 @@ function CheckoutFooterBase({
             accessibilityHint="Complete checkout using Apple Pay"
             accessibilityState={{ disabled: walletDisabled }}
           >
-            <Ionicons name="logo-apple" size={22} color={colors.textInverse} importantForAccessibility="no" />
+            <AppIcon name="logo-apple" size="standard" color="textInverse" decorative />
             <Text style={styles.walletBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Pay with Apple Pay</Text>
           </Pressable>
         )}
@@ -177,7 +177,7 @@ function CheckoutFooterBase({
             accessibilityHint="Complete checkout using Google Pay"
             accessibilityState={{ disabled: walletDisabled }}
           >
-            <Ionicons name="logo-google" size={22} color={colors.textInverse} importantForAccessibility="no" />
+            <AppIcon name="logo-google" size="standard" color="textInverse" decorative />
             <Text style={styles.walletBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Pay with Google Pay</Text>
           </Pressable>
         )}
@@ -207,11 +207,12 @@ function CheckoutFooterBase({
           {isSubmitting ? (
             <PulsingDot color={colors.textInverse} reducedMotion={reducedMotion} />
           ) : (
-            <Ionicons
-              name="lock-closed"
-              size={16}
-              color={walletAvailable ? colors.textPrimary : colors.textInverse}
-              importantForAccessibility="no"
+            <AppIcon
+              concept="lock"
+              variant="filled"
+              size="sm"
+              color={walletAvailable ? 'textPrimary' : 'textInverse'}
+              decorative
             />
           )}
           <Text

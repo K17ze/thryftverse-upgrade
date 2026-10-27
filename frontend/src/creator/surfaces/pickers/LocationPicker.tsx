@@ -7,8 +7,7 @@ import {
   Pressable,
   TextInput,
   useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -53,7 +52,7 @@ export const LocationPicker = React.memo(function LocationPicker({ onClose, onAd
     <PickerShell title={isEditing ? 'Edit Location' : 'Add Location'} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={styles.stickerPreviewPill}>
-          <Ionicons name="location-outline" size={IconGrammar.metadata} color={colors.scrimTextPrimary} aria-hidden={true} />
+          <AppIcon name="location-outline" size="sm" color="scrimTextPrimary" decorative />
           <Text style={styles.stickerPreviewPillText}>{placeName || 'Location'}</Text>
         </View>
         <Text style={styles.pickerSectionLabel}>Place Name</Text>

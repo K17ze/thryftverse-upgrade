@@ -35,7 +35,15 @@ export function PortfolioPnlSection({
 }: PortfolioPnlSectionProps) {
   const { colors } = useAppTheme();
   const totalDistributionsGbp = summary.totalDistributionsGbp ?? 0;
-  const totalReturnGbp = summary.totalUnrealizedGbp + summary.totalRealizedGbp;
+  // P&L totals are nullable: null means "not reported" (unpriced positions
+  // or a backend that doesn't emit realised P&L), never £0.00. A total
+  // composes only the components that are actually known — the row draws
+  // '—' when neither side reports anything.
+  const { totalUnrealizedGbp, totalRealizedGbp } = summary;
+  const totalReturnGbp =
+    totalUnrealizedGbp == null && totalRealizedGbp == null
+      ? null
+      : (totalUnrealizedGbp ?? 0) + (totalRealizedGbp ?? 0);
 
   return (
     <>
@@ -48,20 +56,20 @@ export function PortfolioPnlSection({
         </View>
         <View style={[styles.pnlRow, { borderBottomColor: colors.border }]}>
           <Text style={[styles.pnlLabel, { color: colors.textSecondary }]} numberOfLines={1}>Total return</Text>
-          <Text style={[styles.pnlValue, { color: totalReturnGbp >= 0 ? colors.successText : colors.dangerText }]}>
-            {formatAmount(totalReturnGbp)}
+          <Text style={[styles.pnlValue, { color: totalReturnGbp == null ? colors.textMuted : totalReturnGbp >= 0 ? colors.successText : colors.dangerText }]}>
+            {totalReturnGbp == null ? '—' : formatAmount(totalReturnGbp)}
           </Text>
         </View>
         <View style={[styles.pnlRow, { borderBottomColor: colors.border }]}>
           <Text style={[styles.pnlLabel, { color: colors.textSecondary }]} numberOfLines={1}>Unrealised</Text>
-          <Text style={[styles.pnlValue, { color: summary.totalUnrealizedGbp >= 0 ? colors.successText : colors.dangerText }]}>
-            {formatAmount(summary.totalUnrealizedGbp)}
+          <Text style={[styles.pnlValue, { color: totalUnrealizedGbp == null ? colors.textMuted : totalUnrealizedGbp >= 0 ? colors.successText : colors.dangerText }]}>
+            {totalUnrealizedGbp == null ? '—' : formatAmount(totalUnrealizedGbp)}
           </Text>
         </View>
         <View style={[styles.pnlRow, { borderBottomColor: colors.border }]}>
           <Text style={[styles.pnlLabel, { color: colors.textSecondary }]} numberOfLines={1}>Realised</Text>
-          <Text style={[styles.pnlValue, { color: summary.totalRealizedGbp >= 0 ? colors.successText : colors.dangerText }]}>
-            {formatAmount(summary.totalRealizedGbp)}
+          <Text style={[styles.pnlValue, { color: totalRealizedGbp == null ? colors.textMuted : totalRealizedGbp >= 0 ? colors.successText : colors.dangerText }]}>
+            {totalRealizedGbp == null ? '—' : formatAmount(totalRealizedGbp)}
           </Text>
         </View>
         {totalDistributionsGbp > 0 && (
@@ -82,7 +90,9 @@ export function PortfolioPnlSection({
           positions={positions}
           totalValueGbp={summary.totalValueGbp}
           totalCostBasisGbp={totalCostBasisGbp}
-          totalRealizedGbp={summary.totalRealizedGbp}
+          // The chart hides its realised row at 0 — an unknown (null)
+          // realised figure collapses to the same hidden row, never a £0.
+          totalRealizedGbp={summary.totalRealizedGbp ?? 0}
           formatAmount={formatAmount}
         />
       )}

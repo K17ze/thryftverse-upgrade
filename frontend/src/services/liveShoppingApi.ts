@@ -14,10 +14,15 @@
  */
 
 import { formatFiatAmount } from '../utils/currency';
+import type { ChatReportReason } from '../utils/reportLogic';
 import { DEFAULT_CURRENCY_CODE } from '../constants/currencies';
 import { fetchJson, fetchWithAuth, ApiRequestError, parseApiError } from '../lib/apiClient';
 import { getRealtimeClient, type RealtimeEnvelope } from '../platform/realtime';
 import { createStableId } from '../utils/createStableId';
+// The hold facts (status + ISO deadline) are read the same way on every surface
+// that renders one: these two guards are the ones the offers boundary already
+// uses, and a hold parsed differently in two services is two holds.
+import { checkoutReservationStatus, readHoldDeadline, type CheckoutReservationStatus } from './listingOffersApi';
 // liveBroadcastApi lives under components/live but is a pure API module —
 // it owns the remind endpoints and their on-device persistence.
 import { loadLocalReminderIds } from '../components/live/liveBroadcastApi';
@@ -549,6 +554,10 @@ interface BackendChatMessage {
   message: string;
   type: string;
   isSeller: boolean;
+  /** Server verdict, straight from live_shopping_chat_messages.moderation_state
+   *  (migration 322). 'quarantined' means the row is stored and reads back for
+   *  its author only — it was never broadcast to the room. */
+  moderationState?: string | null;
   createdAt: string;
 }
 
@@ -577,6 +586,13 @@ interface BackendCurrentLot {
   /** Pinned-product identity. */
   title?: string | null;
   imageUrl?: string | null;
+  /** The hold the lot's order owns, as the current-lot projection states it:
+   *  status, ISO deadline, and the database's own judgement of whether it has
+   *  lapsed. Absent/null means the lot has no reservation — a different fact
+   *  from "the hold is live". */
+  reservationStatus?: string | null;
+  reservationExpiresAt?: string | null;
+  reservationExpired?: boolean | null;
   /** Server-set auto-close deadline (null when the lot is host-closed only). */
   closesAt?: string | null;
   /** Anti-snipe extensions applied so far. */
@@ -626,6 +642,13 @@ function mapBackendCurrentLot(lot: BackendCurrentLot): LiveLot {
     winnerId: lot.winnerId ?? null,
     orderId: lot.orderId ?? null,
     highBidderId: lot.highBidderId ?? null,
+    // The hold facts come through the same guards the offers boundary uses: an
+    // unrecognised status is null (no hold line), a non-timestamp deadline is
+    // null (no deadline), and a missing `expired` stays null so the surface knows
+    // the server did not answer that question rather than answering "no".
+    reservationStatus: checkoutReservationStatus(lot.reservationStatus),
+    reservationExpiresAt: readHoldDeadline(lot.reservationExpiresAt),
+    reservationExpired: typeof lot.reservationExpired === 'boolean' ? lot.reservationExpired : null,
     closesAt: lot.closesAt ?? null,
     extensionCount: lot.extensionCount ?? 0,
     minIncrementMinor: lot.minIncrementMinor ?? null,
@@ -676,6 +699,7 @@ const mapBackendChatMessage = (msg: BackendChatMessage): LiveStreamChatMessage =
   message: msg.message,
   type: msg.type as LiveStreamChatMessage['type'],
   isSeller: msg.isSeller,
+  moderationState: msg.moderationState === 'quarantined' ? 'quarantined' : undefined,
   timestamp: msg.createdAt,
 });
 
@@ -727,18 +751,25 @@ async function sendChatMessageToBackend(
   }
 }
 
+/**
+ * Reasons the live-chat report endpoint accepts: the chat-meaningful safety
+ * codes the reason sheet offers, plus the three chat-era aliases and the
+ * generic bucket older clients still send. The aliases resolve to their
+ * taxonomy code at safety intake; the codes are what the safety graph can act
+ * on.
+ */
+export type LiveChatReportReason =
+  | ChatReportReason
+  | 'inappropriate'
+  | 'scam_fraud'
+  | 'inappropriate_content'
+  | 'off_platform_payment';
+
 /** Report a live chat message — bridged into the safety case graph. */
 export async function reportLiveChatMessage(
   sessionId: string,
   messageId: string,
-  reason:
-    | 'spam'
-    | 'harassment'
-    | 'scam_fraud'
-    | 'inappropriate_content'
-    | 'off_platform_payment'
-    | 'impersonation'
-    | 'other',
+  reason: LiveChatReportReason,
   details?: string,
   idempotencyKey?: string,
 ): Promise<{ ok: boolean }> {
@@ -1446,6 +1477,14 @@ export interface LiveLot {
    *  countdown when present; null means the lot closes host-manually and no
    *  countdown is rendered. */
   closesAt?: string | null;
+  /** The checkout hold this lot's order owns, stated by the server: the
+   *  reservation status, its ISO deadline, and whether the authority that
+   *  enforces it already considers it lapsed. Null on a lot whose order has no
+   *  reservation (or that has no order yet) — the lot surface renders no hold
+   *  line in that case rather than guessing one from the device clock. */
+  reservationStatus?: CheckoutReservationStatus | null;
+  reservationExpiresAt?: string | null;
+  reservationExpired?: boolean | null;
   /** Anti-snipe extensions applied so far. */
   extensionCount?: number;
 }
@@ -1470,6 +1509,13 @@ export interface LotSnapshot {
 }
 
 export interface LiveLotAggregate {
+  /** The checkout hold this lot's order owns, carried from the lot-list read so
+   *  the host's panel can state the buyer's window. Optional in the strongest
+   *  sense: a lot whose read stated nothing stays silent here, and demo lots
+   *  state nothing. `resolveLotCheckoutHold` renders no line without them. */
+  reservationStatus?: CheckoutReservationStatus | null;
+  reservationExpiresAt?: string | null;
+  reservationExpired?: boolean | null;
   id: string;
   sessionId: string;
   listingId: string;
@@ -1554,6 +1600,9 @@ export interface LiveStreamChatMessage {
   timestamp: string;
   type: 'message' | 'system' | 'bid' | 'purchase';
   isSeller?: boolean;
+  /** Server verdict only — never inferred on-device. A held message is real,
+   *  it belongs to this author, and no other participant received it. */
+  moderationState?: 'quarantined';
 }
 
 // ── Real-time event types ──
@@ -2452,10 +2501,17 @@ interface BackendBuyNowResponse {
   idempotent?: boolean;
   lot?: BackendLotAggregate;
   order?: { id: string; status?: string };
+  /** The hold this purchase created. The lot-settle and buy-now routes both
+   *  state it, and since the idempotent-replay read joins the reservation, a
+   *  replay states it too. `expired` is present only where the database was
+   *  asked — the replay read — and is absent, not false, on a hold that was just
+   *  created. */
   checkout?: {
     reservationId?: string;
+    reservationStatus?: string;
     expiresAt?: string;
-    quoteVersion?: number;
+    expired?: boolean;
+    quoteVersion?: string;
     quoteHash?: string;
   };
 }
@@ -2469,6 +2525,12 @@ export interface BuyNowResult {
    *  as winner settlement). */
   orderId: string | null;
   reservationId: string | null;
+  /** The window the buyer has to finish checkout, stated by the server that
+   *  created it. Absent when no purchase was made — including every rejection
+   *  path and demo mode — because there is no hold to state. */
+  reservationStatus?: CheckoutReservationStatus | null;
+  reservationExpiresAt?: string | null;
+  reservationExpired?: boolean | null;
   idempotent?: boolean;
   error?: string;
 }
@@ -2505,6 +2567,15 @@ export async function buyNowDuringStream(
             status: backendLotStatusToLive(agg.status),
             winnerId: agg.winnerId ?? null,
             orderId: agg.orderId ?? null,
+            // The hold this purchase states, carried on the lot delta the caller
+            // merges into the current lot. The lot surface needs it even when the
+            // buyer never reaches Checkout: a phone that walks away mid-checkout
+            // and comes back must still be able to say what the window is. A null
+            // here is the server saying there is no hold, not an absence to keep.
+            reservationStatus: checkoutReservationStatus(response.checkout?.reservationStatus),
+            reservationExpiresAt: readHoldDeadline(response.checkout?.expiresAt),
+            reservationExpired:
+              typeof response.checkout?.expired === 'boolean' ? response.checkout.expired : null,
             highBidderId: agg.highBidderId ?? null,
             // The sold lot's committed price is the buy-now price the
             // server wrote into high_bid_minor.
@@ -2518,6 +2589,10 @@ export async function buyNowDuringStream(
         lot,
         orderId: response.order?.id ?? agg?.orderId ?? null,
         reservationId: response.checkout?.reservationId ?? null,
+        reservationStatus: checkoutReservationStatus(response.checkout?.reservationStatus),
+        reservationExpiresAt: readHoldDeadline(response.checkout?.expiresAt),
+        reservationExpired:
+          typeof response.checkout?.expired === 'boolean' ? response.checkout.expired : null,
         idempotent: response.idempotent === true,
       };
     } catch (error) {
@@ -2873,6 +2948,14 @@ function emitEvent<T>(conn: StreamConnection, type: StreamEventType, payload: T)
 // ---------------------------------------------------------------------------
 
 interface BackendLotAggregate {
+  /** The checkout hold this lot's order owns, as stated by the lot-list read:
+   *  the reservation status, its ISO deadline, and the database's own judgement
+   *  of whether that window has already closed. Absent — not null — when the lot
+   *  has no order, or its order owns no reservation row: the read looked, found
+   *  nothing, and says nothing. */
+  reservationStatus?: CheckoutReservationStatus | null;
+  reservationExpiresAt?: string | null;
+  reservationExpired?: boolean | null;
   id: string;
   sessionId: string;
   listingId: string;
@@ -2915,15 +2998,37 @@ interface BackendSettleLotResponse {
   idempotent?: boolean;
   lot?: BackendLotAggregate;
   order?: { id: string; status?: string };
+  /** The hold this purchase created. The lot-settle and buy-now routes both
+   *  state it, and since the idempotent-replay read joins the reservation, a
+   *  replay states it too. `expired` is present only where the database was
+   *  asked — the replay read — and is absent, not false, on a hold that was just
+   *  created. */
   checkout?: {
     reservationId?: string;
+    reservationStatus?: string;
     expiresAt?: string;
-    quoteVersion?: number;
+    expired?: boolean;
+    quoteVersion?: string;
     quoteHash?: string;
   };
 }
 
 const mapBackendLotToAggregate = (lot: BackendLotAggregate): LiveLotAggregate => ({
+  // Only what the read stated. A lot whose order owns no reservation carries no
+  // hold keys at all and this map adds none, so the host's panel renders no hold
+  // line instead of a window worked out on the phone. Where the read did state
+  // them, the same guards every other surface uses apply: a status the schema
+  // does not admit becomes null, and a deadline is parsed by the one reader
+  // `readHoldDeadline` that all of them share.
+  ...(lot.reservationStatus !== undefined
+    || lot.reservationExpiresAt !== undefined
+    || lot.reservationExpired !== undefined
+    ? {
+      reservationStatus: checkoutReservationStatus(lot.reservationStatus),
+      reservationExpiresAt: readHoldDeadline(lot.reservationExpiresAt),
+      reservationExpired: typeof lot.reservationExpired === 'boolean' ? lot.reservationExpired : null,
+    }
+    : {}),
   id: lot.id,
   sessionId: lot.sessionId,
   listingId: lot.listingId,
@@ -3111,18 +3216,33 @@ export async function fetchSessionLots(
 export async function settleLot(
   sessionId: string,
   lotId: string,
-): Promise<{ orderId: string | null; reservationId: string | null; status: LotSettlementStatus }> {
+): Promise<{
+  orderId: string | null;
+  reservationId: string | null;
+  /** The hold the settlement created (or the one an earlier attempt created and
+   *  this replay re-reads), stated by the server. Absent when the settlement
+   *  produced no order, and demo mode never states one. */
+  reservationStatus?: CheckoutReservationStatus | null;
+  reservationExpiresAt?: string | null;
+  reservationExpired?: boolean | null;
+  status: LotSettlementStatus;
+}> {
   if (!LIVE_SHOPPING_DEMO_MODE) {
     const response = await fetchJson<BackendSettleLotResponse>(
       `/streaming/sessions/${encodeURIComponent(sessionId)}/lots/${encodeURIComponent(lotId)}/settle`,
       { method: 'POST' },
     );
-    // Backend contract: { ok, lot, order: {id}, checkout: {reservationId} }.
-    // An order id means settlement created the order — 'order_created' is
-    // the honest status for the seller panel.
+    // Backend contract: { ok, lot, order: {id}, checkout: {reservationId,
+    // reservationStatus, expiresAt, expired?} }. An order id means settlement
+    // created the order — 'order_created' is the honest status for the seller
+    // panel, and the hold facts are what the winner's lot surface renders.
     return {
       orderId: response.order?.id ?? null,
       reservationId: response.checkout?.reservationId ?? null,
+      reservationStatus: checkoutReservationStatus(response.checkout?.reservationStatus),
+      reservationExpiresAt: readHoldDeadline(response.checkout?.expiresAt),
+      reservationExpired:
+        typeof response.checkout?.expired === 'boolean' ? response.checkout.expired : null,
       status: response.order?.id ? 'order_created' : 'none',
     };
   }

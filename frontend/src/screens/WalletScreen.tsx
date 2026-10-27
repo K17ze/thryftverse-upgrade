@@ -3,7 +3,6 @@ import {
   ScrollView,
   RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
@@ -11,7 +10,8 @@ import { useStore } from '../store/useStore';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useCurrencyContext } from '../context/CurrencyContext';
 import { useA11yAudit } from '../hooks/useA11yAudit';
-import { Space, DockConstants, IconGrammar } from '../theme/designTokens';
+import { Space, DockConstants } from '../theme/designTokens';
+import { AppIcon } from '../components/common/AppIcon';
 import { haptics } from '../utils/haptics';
 import {
   CoOwnOfflineBanner,
@@ -222,7 +222,7 @@ export default function WalletScreen({ navigation }: Props) {
               accessibilityLabel={t('commerce:wallet.activity')}
               accessibilityHint={t('commerce:wallet.a11y.viewAllWalletActivity')}
             >
-              <Ionicons name="receipt-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+              <AppIcon concept="receipt" size="standard" color="textPrimary" decorative />
             </AnimatedPressable>
           }
         />
@@ -289,6 +289,24 @@ export default function WalletScreen({ navigation }: Props) {
             onPress={handleViewEarnings}
             accessibilityLabel={t('commerce:wallet.a11y.sellerEarnings', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
             accessibilityHint={t('commerce:wallet.a11y.viewSellerEarnings')}
+          />
+        )}
+
+        {/* ── Seller-earnings fetch failed while the wallet is funded ──
+            The empty-state gate above only covers the all-zero case; a
+            funded wallet whose seller fetch failed must not silently drop
+            the earnings row — show an honest recoverable affordance in its
+            place. Silent reload keeps the rendered balances on screen. */}
+        {sellerBalances === null && sellerBalancesError && (
+          <FlagshipNavigationRow
+            icon="refresh-outline"
+            iconColor={colors.warningText}
+            title={legacyT('sellerEarnings.error.unableToLoad')}
+            subtitle={legacyT('sellerEarnings.action.tryAgain')}
+            onPress={() => loadBalance(true)}
+            showChevron={false}
+            accessibilityLabel={legacyT('sellerEarnings.error.unableToLoad')}
+            accessibilityHint={legacyT('sellerEarnings.action.tryAgain')}
           />
         )}
 

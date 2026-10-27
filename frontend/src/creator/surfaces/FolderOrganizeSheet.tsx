@@ -30,10 +30,9 @@ import {
   Modal,
   AccessibilityInfo,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import Reanimated from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { SheetContainer } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -377,7 +376,7 @@ export function FolderOrganizeSheet({
       {/* Error banner */}
       {error && (
         <View style={styles.errorBanner}>
-          <Ionicons name="alert-circle" size={IconGrammar.metadata} color={colors.dangerText} />
+          <AppIcon name="alert-circle" size="sm" color="dangerText" decorative />
           <Text style={styles.errorText}>{error}</Text>
         </View>
       )}
@@ -484,10 +483,11 @@ export function FolderOrganizeSheet({
         {/* Floating dragged item */}
         {draggingItem && (
           <Reanimated.View style={[styles.dragItem, dragItemStyle]} pointerEvents="none">
-            <Ionicons
+            <AppIcon
               name={draggingItem.type === 'look' ? 'shirt-outline' : 'film-outline'}
-              size={IconGrammar.metadata}
-              color={colors.textInverse}
+              size="sm"
+              color="textInverse"
+              decorative
             />
             <Text style={styles.dragItemText} numberOfLines={1}>
               {draggingItem.title}

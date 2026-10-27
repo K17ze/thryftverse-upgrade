@@ -8,6 +8,22 @@ import { useEffect, useState } from 'react';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import type { LiveKitConnectionState } from '../../platform/streaming/useLiveKitRoom';
 import type { LiveLot, LiveStreamChatMessage, LotStatus } from '../../services/liveShoppingApi';
+import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
+import { getReservationNoticeState } from '../checkout/checkoutViewModels';
+import type { CheckoutReservationStatus } from '../../services/listingOffersApi';
+
+/**
+ * The hold facts a lot surface may have been given. The viewer's `LiveLot` and the
+ * host's `LiveLotAggregate` both satisfy this structurally, so one resolver answers
+ * "is this listing still reserved, and until when" for both sides of the same
+ * transaction instead of a second reading rule per surface (AGENTS §7). Fields are
+ * optional because a payload may legitimately state none of them.
+ */
+export interface LotHoldFacts {
+  reservationStatus?: CheckoutReservationStatus | null;
+  reservationExpiresAt?: string | null;
+  reservationExpired?: boolean | null;
+}
 
 export type LiveStreamTranslate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -148,6 +164,49 @@ export function isWinningViewer(currentLot: LiveLot | null, viewerUserId?: strin
   return currentLot.currentHighBidder === 'You';
 }
 
+/**
+ * The checkout hold on the current lot, resolved the way every other surface in
+ * this app resolves one: `resolveHoldLiveness` (utils/orderDetailLogic.ts) reads
+ * the server's own answer first, and the device clock is consulted only for a lot
+ * whose payload carries no answer at all.
+ *
+ * A lot purchase reserves the listing for the buyer — the buy-now and settle paths
+ * write a `listing_checkout_reservations` row and pause the listing with
+ * `pause_source = 'checkout_reservation'` — and the pay path refuses an order
+ * whose window has closed (410 CHECKOUT_RESERVATION_EXPIRED). A winner's dock
+ * that stated no window left them to discover that by pressing a button, and a
+ * dock that invented one from the device clock would promise a window the API may
+ * not honour. The current-lot projection states all three facts, judged by the
+ * database at the instant the lot is read.
+ *
+ * `answerExpiresAtMs` is the honest self-report: the instant at which a hold the
+ * server said was live stops being evidence, which is when this surface should
+ * re-read the lot rather than keep rendering the old answer.
+ */
+export function resolveLotCheckoutHold(
+  lot: LotHoldFacts,
+  nowMs: number,
+): {
+  state: 'held' | 'lapsed' | null;
+  expiresAt: string | null;
+  answerExpiresAtMs: number | null;
+} {
+  const serverAnswered = lot.reservationExpired !== null && lot.reservationExpired !== undefined;
+  const clockState = serverAnswered
+    ? null
+    : getReservationNoticeState(lot.reservationExpiresAt ?? null, nowMs);
+  const state = resolveHoldLiveness(lot.reservationStatus, lot.reservationExpired, clockState);
+  const expiresMs = state === null ? Number.NaN : Date.parse(lot.reservationExpiresAt ?? '');
+  return {
+    state,
+    // The deadline is reported only for a state the resolver actually produced,
+    // and never as `undefined`: the surface distinguishes "no hold to describe"
+    // from "a hold with a stated deadline" by these being null.
+    expiresAt: state === null ? null : lot.reservationExpiresAt ?? null,
+    answerExpiresAtMs: state === 'held' && Number.isFinite(expiresMs) ? expiresMs : null,
+  };
+}
+
 /** Stage caption — honest about what the live feed is doing. The session
  *  resnapshot state wins: while the realtime transport recovers, bids, chat
  *  and the lot are stale regardless of whether video still plays. Null when
@@ -189,4 +248,24 @@ export function canReportChatMessage(
   if (!viewerUserId) return false;
   if (message.type !== 'message') return false;
   return message.userId !== viewerUserId;
+}
+
+/**
+ * Whether a chat row is the viewer's own message that content moderation held
+ * for review.
+ *
+ * A held row is stored, kept out of every other participant's read path, and
+ * never broadcast to the room, so the author is the only person it can be shown
+ * to — and showing it without naming the hold is exactly what makes it read as
+ * delivered. The server verdict decides this alone: a row carrying no verdict
+ * renders the ordinary way, and another person's held row is not this viewer's
+ * to show.
+ */
+export function isHeldChatRowForViewer(
+  viewerUserId: string | null | undefined,
+  message: Pick<LiveStreamChatMessage, 'userId' | 'moderationState'>,
+): boolean {
+  if (message.moderationState !== 'quarantined') return false;
+  if (!viewerUserId) return false;
+  return message.userId === viewerUserId;
 }

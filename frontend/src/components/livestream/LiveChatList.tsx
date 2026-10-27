@@ -4,7 +4,7 @@
  * (animated unless reduced motion is on).
  */
 
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, Alert, useWindowDimensions } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
@@ -14,8 +14,10 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useStore } from '../../store/useStore';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { ChatReportReasonSheet } from '../report/ChatReportReasonSheet';
 import { reportLiveChatMessage, type LiveStreamChatMessage } from '../../services/liveShoppingApi';
-import { canReportChatMessage } from './livestreamUtils';
+import type { ChatReportReason } from '../../utils/reportLogic';
+import { canReportChatMessage, isHeldChatRowForViewer } from './livestreamUtils';
 
 interface LiveChatListProps {
   messages: LiveStreamChatMessage[];
@@ -34,29 +36,27 @@ export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
   const chatListRef = useRef<FlatList<LiveStreamChatMessage>>(null);
   const viewerUserId = useStore((s) => s.currentUser?.id ?? null);
 
-  const confirmReport = useCallback((item: LiveStreamChatMessage) => {
-    Alert.alert(
-      t('chat.reportTitle'),
-      undefined,
-      [
-        { text: t('common:buttons.cancel'), style: 'cancel' },
-        {
-          text: t('chat.reportAction'),
-          onPress: () => {
-            const key = `rpt_live_${item.streamId}_${item.id}`;
-            reportLiveChatMessage(item.streamId, item.id, 'other', undefined, key)
-              .then((res) => {
-                Alert.alert(
-                  res.ok
-                    ? t('chat.reportSuccess')
-                    : t('chat.reportFailed'),
-                );
-              });
-          },
-        },
-      ],
-    );
-  }, [t]);
+  // A report is only actionable if it carries the reason the viewer chose —
+  // the safety pipeline reads severity, legality and SLA from that code — so a
+  // long press opens the reason sheet instead of firing a generic report.
+  const [reportTarget, setReportTarget] = useState<LiveStreamChatMessage | null>(null);
+
+  const openReport = useCallback((item: LiveStreamChatMessage) => {
+    setReportTarget(item);
+  }, []);
+
+  const dismissReport = useCallback(() => setReportTarget(null), []);
+
+  const submitReport = useCallback((reason: ChatReportReason) => {
+    const item = reportTarget;
+    setReportTarget(null);
+    if (!item) return;
+    const key = `rpt_live_${item.streamId}_${item.id}`;
+    reportLiveChatMessage(item.streamId, item.id, reason, undefined, key)
+      .then((res) => {
+        Alert.alert(res.ok ? t('chat.reportSuccess') : t('chat.reportFailed'));
+      });
+  }, [reportTarget, t]);
 
   const renderChatMessage = useCallback(({ item }: { item: LiveStreamChatMessage }) => {
     if (item.type === 'system' || item.type === 'bid' || item.type === 'purchase') {
@@ -69,12 +69,18 @@ export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
       );
     }
     const reportable = canReportChatMessage(viewerUserId, item);
+    // A message the moderator held reads back for its author alone. Show the
+    // row as what it actually is — the viewer's own text, held — instead of
+    // letting it pass for a message the room received.
+    const heldForYou = isHeldChatRowForViewer(viewerUserId, item);
     return (
       <Pressable
         style={styles.chatRow}
-        onLongPress={reportable ? () => confirmReport(item) : undefined}
+        onLongPress={reportable ? () => openReport(item) : undefined}
         accessibilityRole="button"
-        accessibilityLabel={t('a11y.chatMessage', { name: item.userName, message: item.message })}
+        accessibilityLabel={heldForYou
+          ? t('a11y.chatMessageHeld', { name: item.userName, message: item.message })
+          : t('a11y.chatMessage', { name: item.userName, message: item.message })}
         accessibilityHint={reportable ? t('chat.reportHint') : undefined}
       >
         <Text style={styles.chatLine} numberOfLines={2}>
@@ -89,9 +95,17 @@ export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
             {item.message}
           </Text>
         </Text>
+        {heldForYou ? (
+          <View style={styles.chatHeldMark}>
+            <AppIcon concept="shield" size={IconSize.xs} color="scrimTextSecondary" accessible={false} />
+            <Text style={[styles.chatHeldText, { color: colors.scrimTextSecondary }]}>
+              {t('chat.held')}
+            </Text>
+          </View>
+        ) : null}
       </Pressable>
     );
-  }, [colors, styles, t, viewerUserId, confirmReport]);
+  }, [colors, styles, t, viewerUserId, openReport]);
 
   return (
     <View>
@@ -126,6 +140,13 @@ export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
         onContentSizeChange={() => chatListRef.current?.scrollToEnd({ animated: !reducedMotion })}
         showsVerticalScrollIndicator={false}
       />
+      <ChatReportReasonSheet
+        visible={reportTarget !== null}
+        title={t('report:header.reportMessage')}
+        onChoose={submitReport}
+        onDismiss={dismissReport}
+        variant="inspector"
+      />
     </View>
   );
 }
@@ -154,6 +175,16 @@ const createStyles = (colors: ThemeColors, screenHeight: number) => StyleSheet.c
     borderBottomColor: colors.scrimTextTertiary },
   chatLine: {
     flexShrink: 1 },
+  // Held-for-review marker — same meta type rung as the sender name, no fill
+  // and no separate surface: the row already carries the message.
+  chatHeldMark: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    paddingTop: Space.xxs },
+  chatHeldText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily },
   chatSender: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -19,16 +19,15 @@ export function EtaBanner({ etaWindow, estimatedDeliveryLabel, serviceName }: Pr
 
   const themed = useMemo(() => ({
     etaBanner: { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder },
-    etaIconWrap: {},
     etaLabel: { color: colors.textMuted },
     etaValue: { color: colors.textPrimary },
     etaService: { color: colors.textSecondary } }), [colors]);
 
   return (
     <View style={[styles.etaBanner, themed.etaBanner]}>
-      <View style={[styles.etaIconWrap, themed.etaIconWrap]}>
-        <Ionicons name="car-outline" size={16} color={colors.brand} aria-hidden={true} />
-      </View>
+      {/* In-transit status disc — the shared chip; replaces a 28pt ring-less
+          wrap that declared disc geometry but never painted it. */}
+      <StatusIconChip icon="car-outline" accentColor={colors.brand} size="sm" />
       <View style={styles.etaContent}>
         <Text style={[styles.etaLabel, themed.etaLabel]}>ESTIMATED DELIVERY</Text>
         <Text style={[styles.etaValue, themed.etaValue]}>
@@ -53,12 +52,6 @@ const styles = StyleSheet.create({
     marginBottom: Space.sm,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth },
-  etaIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center' },
   etaContent: {
     flex: 1,
     gap: Space.xxs },

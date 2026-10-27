@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { AppIcon } from './common/AppIcon';
 import { Radius, Space, Stroke} from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
@@ -17,14 +17,14 @@ function resolveToneStyles(tone: SyncStatusTone, colors: ThemeColors) {
   switch (tone) {
     case 'live':
       return {
-        icon: 'checkmark-circle' as keyof typeof Ionicons.glyphMap,
+        icon: 'checkmark-circle' as const,
         background: colors.successSubtle,
         border: colors.borderSubtle,
         iconColor: colors.successText,
         textColor: colors.successText };
     case 'syncing':
       return {
-        icon: 'sync-outline' as keyof typeof Ionicons.glyphMap,
+        icon: 'sync-outline' as const,
         background: colors.warningSubtle,
         border: colors.borderSubtle,
         iconColor: colors.warningText,
@@ -32,7 +32,7 @@ function resolveToneStyles(tone: SyncStatusTone, colors: ThemeColors) {
     case 'offline':
     default:
       return {
-        icon: 'cloud-offline-outline' as keyof typeof Ionicons.glyphMap,
+        icon: 'cloud-offline-outline' as const,
         background: colors.dangerSubtle,
         border: colors.borderSubtle,
         iconColor: colors.dangerText,
@@ -55,7 +55,7 @@ export function SyncStatusPill({ tone, label, compact = false }: SyncStatusPillP
           borderColor: toneStyle.border },
       ]}
     >
-      <Ionicons name={toneStyle.icon} size={compact ? 11 : 12} color={toneStyle.iconColor} />
+      <AppIcon name={toneStyle.icon} size="micro" color={toneStyle.iconColor} decorative />
       <Text style={[styles.text, compact && styles.textCompact, { color: toneStyle.textColor }]} numberOfLines={1}>
         {label}
       </Text>

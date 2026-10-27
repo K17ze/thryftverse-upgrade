@@ -13,7 +13,7 @@ import {
   ViewStyle,
   ColorValue } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
@@ -23,7 +23,6 @@ import Reanimated, {
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Space, Radius, Typography, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { IconGrammar } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -350,7 +349,7 @@ export function GradientEditor({
           accessibilityRole="button"
           accessibilityState={{ disabled: !canAddStop }}
         >
-          <Ionicons name="add-circle-outline" size={IconGrammar.standard} color={canAddStop ? colors.textPrimary : colors.textMuted} />
+          <AppIcon name="add-circle-outline" size="standard" color={canAddStop ? 'textPrimary' : 'textMuted'} decorative />
         </PressScale>
 
         <PressScale
@@ -362,7 +361,7 @@ export function GradientEditor({
           accessibilityRole="button"
           accessibilityState={{ disabled: !canRemoveStop }}
         >
-          <Ionicons name="remove-circle-outline" size={IconGrammar.standard} color={canRemoveStop ? colors.textPrimary : colors.textMuted} />
+          <AppIcon name="remove-circle-outline" size="standard" color={canRemoveStop ? 'textPrimary' : 'textMuted'} decorative />
         </PressScale>
 
         <PressScale
@@ -372,7 +371,7 @@ export function GradientEditor({
           accessibilityHint="Reverses the color stop order"
           accessibilityRole="button"
         >
-          <Ionicons name="swap-horizontal-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+          <AppIcon name="swap-horizontal-outline" size="standard" color="textPrimary" decorative />
         </PressScale>
 
         <PressScale
@@ -389,10 +388,11 @@ export function GradientEditor({
           accessibilityRole="button"
           accessibilityState={{ expanded: showColorPicker }}
         >
-          <Ionicons
+          <AppIcon
             name="color-palette-outline"
-            size={IconGrammar.standard}
-            color={showColorPicker ? colors.brand : colors.textPrimary}
+            size="standard"
+            color={showColorPicker ? 'brand' : 'textPrimary'}
+            decorative
           />
         </PressScale>
       </View>

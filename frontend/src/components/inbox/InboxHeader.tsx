@@ -14,64 +14,34 @@ import type { InboxSegment } from '../../hooks/inbox';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
-const SECONDARY_SEGMENTS = ['requests', 'unread', 'archived', 'groups'];
-
 export interface InboxHeaderProps {
   username?: string;
-  filterExpanded: boolean;
-  segment: InboxSegment;
-  onToggleFilters: () => void;
+  /** Retained for the caller's interface — the tune button was removed. */
+  filterExpanded?: boolean;
+  segment?: InboxSegment;
+  onToggleFilters?: () => void;
 }
 
-export function InboxHeader({ username, filterExpanded, segment, onToggleFilters }: InboxHeaderProps) {
+export function InboxHeader({ username }: InboxHeaderProps) {
   const { colors } = useAppTheme();
   const navigation = useNavigation<NavT>();
   const { t: tr } = useAppTranslation('messaging');
   const t = useMemo(() => ({
     headerTitle: { color: colors.textPrimary },
     iconBtn: { backgroundColor: 'transparent' },
-    filterDot: { backgroundColor: colors.brand },
   }), [colors]);
-  const secondaryActive = SECONDARY_SEGMENTS.includes(segment);
 
   return (
     <View style={styles.compactHeader}>
-      <AnimatedPressable
-        style={styles.headerLeftWrap}
-        onPress={() => navigation.navigate('ChatSettings')}
-        activeOpacity={0.7}
-        scaleValue={0.98}
-        hapticFeedback="light"
-        hitSlop={HitSlop.around(16)}
-        accessibilityLabel={tr('inbox.accountA11y', { name: username || tr('conversation.title') })}
-        accessibilityRole="button"
-      >
+      {/* Username is a title, not a button — the chat-settings detour it
+          used to open was dropped, and the filters (tune) button went with
+          it since it served no purpose on this surface. */}
+      <View style={styles.headerLeftWrap}>
         <Text style={[styles.headerTitle, t.headerTitle]} numberOfLines={1} accessibilityRole="header">
           {username || tr('conversation.title')}
         </Text>
-        <AppIcon name="chevron-down" size="sm" color="textPrimary" style={styles.headerChevron} />
-      </AnimatedPressable>
+      </View>
       <View style={styles.headerActions}>
-        <AnimatedPressable
-          style={[styles.iconBtn, t.iconBtn]}
-          onPress={onToggleFilters}
-          activeOpacity={0.7}
-          scaleValue={0.95}
-          hapticFeedback="light"
-          hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 12, right: 12 }}
-          accessibilityLabel={tr('inbox.moreFilters')}
-          accessibilityHint={tr('inbox.moreFiltersHint')}
-          accessibilityRole="button"
-        >
-          <AppIcon
-            name={filterExpanded ? 'options' : 'options-outline'}
-            size={Control.icon}
-            color={filterExpanded || secondaryActive ? 'brand' : 'textSecondary'}
-          />
-          {secondaryActive && !filterExpanded ? (
-            <View style={[styles.filterDot, t.filterDot]} />
-          ) : null}
-        </AnimatedPressable>
         <AnimatedPressable
           style={[styles.iconBtn, t.iconBtn]}
           onPress={() => navigation.navigate('Offers')}

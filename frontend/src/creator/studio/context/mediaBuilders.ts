@@ -28,7 +28,7 @@ export interface CreateMediaLayerOptions {
 export function createMediaLayer(
   media: Pick<CreatorInitialMedia, 'uri' | 'kind' | 'durationMs' | 'speed' | 'cameraEffect'>,
   options: CreateMediaLayerOptions = {},
-): CreatorLayer {
+): Extract<CreatorLayer, { type: 'media' }> {
   return {
     id: options.id ?? createStableId('media'),
     type: 'media',

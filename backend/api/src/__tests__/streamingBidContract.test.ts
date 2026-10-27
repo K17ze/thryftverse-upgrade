@@ -261,7 +261,17 @@ function createBidDb(opts: {
       }
       // Pinned-lot lock (live_lots ⋈ live_shopping_current_lots).
       if (sql.includes('FROM live_lots') && sql.includes('FOR UPDATE')) {
-        return { rows: opts.lockedLot ? [opts.lockedLot] : [] };
+        if (!opts.lockedLot) return { rows: [] };
+        // Mirror the `(l.closes_at IS NOT NULL AND l.closes_at <= NOW()) AS
+        // due_now` column that lock select now computes on the database clock,
+        // so the LOT_BIDDING_CLOSED assertion below is still decided by the
+        // stored deadline and not by a column the fake never filled.
+        const closesAt = opts.lockedLot.closes_at
+          ? Date.parse(String(opts.lockedLot.closes_at))
+          : null;
+        return {
+          rows: [{ ...opts.lockedLot, due_now: closesAt !== null && closesAt <= Date.now() }],
+        };
       }
       // Armed-ceiling read — top accepted ledger row on the locked lot.
       if (

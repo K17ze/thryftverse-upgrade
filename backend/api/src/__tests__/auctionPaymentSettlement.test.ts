@@ -91,6 +91,9 @@ function makeRouteDb(opts: {
   /** Simulate the payment_intents_auction_live_uidx conflict: the bind
    *  UPDATE throws 23505 once (a concurrent attempt committed first). */
   bindConflictOnce?: boolean;
+  /** The instant the fake database reports as NOW(). When it differs from this
+   *  process's clock, the deadline the route writes must follow the database. */
+  databaseNow?: Date;
 }) {
   const statements: string[] = [];
   const calls: { sql: string; params: unknown[] }[] = [];
@@ -99,6 +102,13 @@ function makeRouteDb(opts: {
     const normalized = sql.replace(/\s+/g, ' ').trim();
     statements.push(normalized);
     calls.push({ sql: normalized, params: params ?? [] });
+    // The instant the money routes ask the database for (readDatabaseNow,
+    // lib/auctionClock.ts). Pinned by a test when it matters what the stored
+    // window is measured from.
+    const databaseNow = opts.databaseNow ?? new Date();
+    if (normalized.startsWith('SELECT NOW()::timestamptz')) {
+      return { rowCount: 1, rows: [{ now: databaseNow }] };
+    }
     // The post-mint server-side binding write — simulate losing the
     // concurrent-mint race on the live-intent unique index.
     if (
@@ -110,7 +120,19 @@ function makeRouteDb(opts: {
       throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
     }
     if (normalized.includes('FROM auctions')) {
-      return { rowCount: opts.auction ? 1 : 0, rows: opts.auction ? [opts.auction] : [] };
+      if (!opts.auction) return { rowCount: 0, rows: [] };
+      // The accept route now asks Postgres whether the stored payment deadline
+      // has elapsed (`… <= NOW() AS payment_deadline_elapsed`). Answer it as
+      // the database would, against this fixture's database clock.
+      const storedDeadline = opts.auction.payment_deadline_at;
+      const elapsed =
+        typeof storedDeadline === 'string'
+          ? Date.parse(storedDeadline) <= databaseNow.getTime()
+          : false;
+      return {
+        rowCount: 1,
+        rows: [{ ...opts.auction, payment_deadline_elapsed: elapsed }],
+      };
     }
     if (normalized.includes('FROM payment_intents')) {
       // Under bindConflictOnce, no bound intent exists until the losing
@@ -958,6 +980,105 @@ test('second-chance accept reprices current_bid_gbp to the accepting bid', async
     'the accepting bidder must be charged THEIR bid, not the flaked winner’s',
   );
   assert.ok(update!.includes('winner_bidder_id'));
+});
+
+// ── The payment window belongs to the database clock ─────────────────────
+
+test('second-chance accept measures the window it opens from the database clock, not this process', async () => {
+  const { app, handlers } = createRouteHarness();
+  // The fake database reports an instant six hours ahead of this process. The
+  // window the route writes is the one the sweep will later expire with
+  // `payment_deadline_at <= NOW()`, so it has to be measured from that instant.
+  const databaseNow = new Date(Date.now() + 6 * 3600_000);
+  const { db, calls } = makeRouteDb({
+    auction: {
+      ...AUCTION,
+      status: 'payment_expired',
+      second_chance_offered_to: 'bidder_2',
+      payment_deadline_at: new Date(databaseNow.getTime() + 3600_000).toISOString(),
+      winner_bid_id: 77,
+      current_bid_gbp: '50.00',
+    },
+    bids: [{ id: 77, bidder_id: 'bidder_2', amount_gbp: '40.00' }],
+    databaseNow,
+  });
+
+  registerAuctionLifecycleRoutes({
+    app,
+    db,
+    queueUserNotification: async () => 'notif_1',
+    drainAuctionOutbox: async () => {},
+    createAuctionPaymentIntent: async () => ({ statusCode: 200, body: { ok: true } }),
+    onAuctionSettled: async () => {},
+  });
+
+  const handler = handlers.get('POST /auctions/:auctionId/second-chance/accept');
+  assert.ok(handler);
+  const result = await handler(
+    makeRequest({ authUser: { userId: 'bidder_2', role: 'user' } }),
+    createReply(),
+  );
+  assert.equal(result.ok, true);
+
+  const write = calls.find(
+    (c) => c.sql.startsWith('UPDATE auctions') && c.sql.includes("status = 'awaiting_payment'"),
+  );
+  assert.ok(write, 'the accept must write the new window');
+  const storedDeadline = String(write!.params[1]);
+  assert.equal(
+    Date.parse(storedDeadline),
+    databaseNow.getTime() + 24 * 3600_000,
+    'the window is the second-chance window measured from the instant the database reported',
+  );
+  assert.ok(
+    Date.parse(storedDeadline) > Date.now() + 24 * 3600_000,
+    'measured from this process instead, the winner would be given less time than the record says',
+  );
+});
+
+test('a second-chance offer the database has already elapsed is refused even while this host still reads it open', async () => {
+  const { app, handlers } = createRouteHarness();
+  // The host clock runs two hours behind the database: the same stored instant
+  // is open to this process and elapsed to the database. The offer's expiry is
+  // the database's decision - the same expression the sweep's expiry pass uses.
+  const databaseNow = new Date(Date.now() + 2 * 3600_000);
+  const { db, calls } = makeRouteDb({
+    auction: {
+      ...AUCTION,
+      status: 'payment_expired',
+      second_chance_offered_to: 'bidder_2',
+      payment_deadline_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+      winner_bid_id: 77,
+      current_bid_gbp: '50.00',
+    },
+    bids: [{ id: 77, bidder_id: 'bidder_2', amount_gbp: '40.00' }],
+    databaseNow,
+  });
+
+  registerAuctionLifecycleRoutes({
+    app,
+    db,
+    queueUserNotification: async () => 'notif_1',
+    drainAuctionOutbox: async () => {},
+    createAuctionPaymentIntent: async () => ({ statusCode: 200, body: { ok: true } }),
+    onAuctionSettled: async () => {},
+  });
+
+  const handler = handlers.get('POST /auctions/:auctionId/second-chance/accept');
+  assert.ok(handler);
+  const result = await handler(
+    makeRequest({ authUser: { userId: 'bidder_2', role: 'user' } }),
+    createReply(),
+  );
+
+  assert.equal(result.code, 'SECOND_CHANCE_EXPIRED');
+  assert.equal(
+    calls.find(
+      (c) => c.sql.startsWith('UPDATE auctions') && c.sql.includes("status = 'awaiting_payment'"),
+    ),
+    undefined,
+    'an elapsed offer must not be re-opened into awaiting_payment',
+  );
 });
 
 // ── SEP21-FIN-C — canonical order-bound settlement ─────────────────────

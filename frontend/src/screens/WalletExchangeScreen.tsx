@@ -7,8 +7,8 @@ import {
   Text,
   TextInput,
   View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
@@ -23,7 +23,6 @@ import {
 import { useAppTheme } from '../theme/ThemeContext';
 import {
   HitSlop,
-  IconGrammar,
   LetterSpacing,
   Radius,
   Space,
@@ -590,7 +589,7 @@ export default function WalletExchangeScreen() {
             { backgroundColor: colors.dangerSubtle, borderBottomColor: colors.border },
           ]}
         >
-          <Ionicons name="cloud-offline-outline" size={IconGrammar.metadata} color={colors.dangerText} />
+          <AppIcon name="cloud-offline-outline" size="sm" color="dangerText" decorative />
           <Text style={[styles.offlineBannerText, { color: colors.textPrimary }]}>
             {COPY.offline}
           </Text>
@@ -671,7 +670,7 @@ export default function WalletExchangeScreen() {
                 accessibilityLabel={t('swap')}
                 accessibilityHint={t('swapHint')}
               >
-                <Ionicons name="swap-vertical" size={IconGrammar.standard} color={colors.textPrimary} />
+                <AppIcon concept="sort" variant="filled" size="standard" color="textPrimary" decorative />
               </Pressable>
               <View style={[fxStyles.swapLine, { backgroundColor: colors.border }]} />
             </View>
@@ -698,7 +697,7 @@ export default function WalletExchangeScreen() {
                     </View>
                   ) : quoteError ? (
                     <View style={styles.quoteErrorRow}>
-                      <Ionicons name="alert-circle-outline" size={14} color={colors.dangerText} />
+                      <AppIcon concept="error" size="xs" color="dangerText" decorative />
                       <Text style={[styles.quoteStatusText, { color: colors.dangerText }]}>
                         {t('quoteFailed')}
                       </Text>
@@ -749,7 +748,7 @@ export default function WalletExchangeScreen() {
         {step === 'review' && quote === null && (
           <View style={styles.reviewBlock}>
             <View style={styles.quoteErrorRow}>
-              <Ionicons name="alert-circle-outline" size={14} color={colors.dangerText} />
+              <AppIcon concept="error" size="xs" color="dangerText" decorative />
               <Text style={[styles.quoteStatusText, { color: colors.dangerText }]}>
                 {t('quoteFailed')}
               </Text>
@@ -812,7 +811,7 @@ export default function WalletExchangeScreen() {
         {/* ================================================================ */}
         {step === 'executing' && (
           <View style={styles.centeredStep}>
-            <Ionicons name="swap-horizontal" size={48} color={colors.brand} style={styles.stepIcon} />
+            <AppIcon name="trade" size="display" color="brand" style={styles.stepIcon} decorative />
             <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>
               {t('executingTitle')}
             </Text>
@@ -828,7 +827,7 @@ export default function WalletExchangeScreen() {
         {/* ================================================================ */}
         {step === 'receipt' && result && (
           <View style={styles.receiptWrap}>
-            <Ionicons name="checkmark-circle" size={56} color={colors.successText} style={styles.stepIcon} />
+            <AppIcon concept="success" variant="filled" size="display" color="successText" style={styles.stepIcon} decorative />
             <Text style={[styles.receiptTitle, { color: colors.textPrimary }]}>
               {t('receiptTitle')}
             </Text>
@@ -963,7 +962,7 @@ function ExchangeStepIndicator({ step }: { step: ConvertStep }) {
                 ]}
               >
                 {isComplete ? (
-                  <Ionicons name="checkmark" size={14} color={colors.textInverse} />
+                  <AppIcon concept="check" size="xs" color="textInverse" decorative />
                 ) : (
                   <Text style={[styles.stepDotText, { color: isActive ? colors.textInverse : colors.textMuted }]}>
                     {index + 1}
@@ -1019,7 +1018,7 @@ function FxRateTimestamp({
 
   return (
     <View style={styles.rateTimestampRow}>
-      <Ionicons name="time-outline" size={12} color={colors.textMuted} />
+      <AppIcon concept="pending" size="micro" color="textMuted" decorative />
       <Text style={[styles.rateTimestampText, { color: colors.textMuted }]}>
         {label} {observedLabel}
       </Text>
@@ -1059,7 +1058,7 @@ function AuthState({
 
   return (
     <View style={styles.centeredStep}>
-      <Ionicons name="lock-closed-outline" size={48} color={colors.textPrimary} style={styles.stepIcon} />
+      <AppIcon concept="lock" size="display" color="textPrimary" style={styles.stepIcon} decorative />
       <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>
         {t('authTitle')}
       </Text>
@@ -1111,7 +1110,7 @@ function ErrorState({
 
   return (
     <View style={styles.centeredStep}>
-      <Ionicons name="close-circle-outline" size={56} color={colors.dangerText} style={styles.stepIcon} />
+      <AppIcon name="closeCircle" size="xxl" color="dangerText" style={styles.stepIcon} decorative />
       <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>{title}</Text>
       <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]} numberOfLines={4}>
         {message}

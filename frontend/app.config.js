@@ -16,7 +16,19 @@
  */
 const DEFAULT_API_BASE_URL = 'http://localhost:4000';
 const DEFAULT_ENVIRONMENT = 'development';
-const OTA_CERT_PATH = 'keys/update-certificate.pem';
+/**
+ * The OTA code-signing certificate that is embedded in the binary.
+ *
+ * One name is used everywhere it appears: `app.json` names this file in
+ * `expo.updates.codeSigningCertificate`, and `scripts/check-release-config.mjs`
+ * verifies the configured private key against it. The previous value here,
+ * `keys/update-certificate.pem`, named a file the repository does not have, so
+ * `otaCertPresent` was always false: the F18 guard refused a production build
+ * that did have a certificate, and `hasOtaCodeSigning` never injected one,
+ * leaving the binary's signing decision to the unconditional block in
+ * `app.json` alone.
+ */
+const OTA_CERT_PATH = 'keys/certificate.pem';
 
 function readEnv(name) {
   const value = process.env[name];
@@ -29,6 +41,16 @@ module.exports = function ({ config }) {
   const buildProfile = process.env.EAS_BUILD_PROFILE;
   const isDevBuild =
     buildProfile === 'development' || buildProfile === 'development-simulator';
+  /**
+   * A build produced outside the EAS release pipeline: `expo start`,
+   * `expo start --dev-client`, and a local `expo run:android`. Every binary the
+   * release train ships carries an `EAS_BUILD_PROFILE`, and the F18 guard below
+   * is keyed on `buildProfile === 'production'`, so an unprofiled build is by
+   * definition a working build, not a shipped one. It is named separately from
+   * `isDevBuild` because an EAS development profile is not the same decision as
+   * a laptop running Metro.
+   */
+  const isUnprofiledLocalBuild = buildProfile === undefined;
 
   // Public runtime config — sourced from EXPO_PUBLIC_* env vars with safe
   // local-dev fallbacks so `expo start` works without a .env file.
@@ -219,7 +241,8 @@ module.exports = function ({ config }) {
   const { join } = require('node:path');
   const otaCodeSigningKey = readEnv('EXPO_PUBLIC_OTA_CODE_SIGNING_KEY');
   const otaCertPresent = existsSync(join(__dirname, OTA_CERT_PATH));
-  const hasOtaCodeSigning = otaCertPresent && !isDevBuild;
+  // A working build does not decide the signing contract of a shipped binary.
+  const hasOtaCodeSigning = otaCertPresent && !isDevBuild && !isUnprofiledLocalBuild;
 
   // F18 — OTA signing must fail closed on release profiles. A production EAS
   // build without the embedded certificate would silently ship a binary that
@@ -325,6 +348,29 @@ module.exports = function ({ config }) {
    * crashes from incompatible native module versions.
    */
 
+  /**
+   * A working build boots from Metro or from the binary, not from a signed
+   * update manifest.
+   *
+   * `app.json` declares `updates.codeSigningCertificate` and
+   * `updates.codeSigningMetadata` unconditionally, so a development launch
+   * asked Metro to sign the development manifest. Without
+   * `--private-key-path` that fails outright — `CommandError: Must specify
+   * --private-key-path argument to sign development manifest for requested code
+   * signing key` — and the dev client lands on "There was a problem loading the
+   * project" or a blank MainActivity with no bundle and no JS. Code signing
+   * binds a published update to an installed binary; it has nothing to decide
+   * when the JS is coming from Metro on the same machine, so the declaration is
+   * removed from working builds here instead of being carried by a CLI flag that
+   * every developer has to remember.
+   */
+  if (isDevBuild || isUnprofiledLocalBuild) {
+    if (config.updates) {
+      delete config.updates.codeSigningCertificate;
+      delete config.updates.codeSigningMetadata;
+    }
+  }
+
   return {
     ...config,
     plugins,
@@ -353,7 +399,10 @@ module.exports = function ({ config }) {
       ...config.updates,
       // EAS development builds should always load from Metro, never from a
       // published update. Otherwise a stale update on the development channel
-      // overrides local changes and real-time iteration breaks.
+      // overrides local changes and real-time iteration breaks. This stays
+      // scoped to named EAS profiles: the development launcher loads its
+      // bundle through the update machinery, so switching the channel off for
+      // every local build would be a second, unrelated change.
       ...(isDevBuild ? { enabled: false } : {}),
       // EAS Update code signing — enabled when the certificate is present.
       // The certificate (public) is committed and embedded in the binary;

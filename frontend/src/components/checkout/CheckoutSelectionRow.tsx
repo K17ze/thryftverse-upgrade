@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Control, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -58,10 +59,11 @@ function CheckoutSelectionRowBase({
         <View style={styles.left}>
           {icon && (
             <View style={styles.iconSlot}>
-              <Ionicons
+              <AppIcon
                 name={icon}
-                size={20}
-                color={isFilled ? colors.brand : colors.textMuted}
+                size="md"
+                color={isFilled ? 'brand' : 'textMuted'}
+                decorative
               />
             </View>
           )}
@@ -70,13 +72,13 @@ function CheckoutSelectionRowBase({
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             {warningText ? (
               <View style={styles.alertRow}>
-                <Ionicons name="warning-outline" size={12} color={colors.warningText} />
+                <AppIcon concept="warning" size="micro" color="warningText" decorative />
                 <Text style={styles.warningText}>{warningText}</Text>
               </View>
             ) : null}
             {errorText ? (
               <View style={styles.alertRow}>
-                <Ionicons name="alert-circle-outline" size={12} color={colors.dangerText} />
+                <AppIcon concept="error" size="micro" color="dangerText" decorative />
                 <Text style={styles.errorText}>{errorText}</Text>
               </View>
             ) : null}
@@ -88,10 +90,11 @@ function CheckoutSelectionRowBase({
             <Text style={[styles.actionLabel, !isFilled && styles.actionLabelAdd]}>
               {actionLabel}
             </Text>
-            <Ionicons
-              name="chevron-forward"
-              size={14}
-              color={isFilled ? colors.textMuted : colors.brand}
+            <AppIcon
+              concept="chevron-right"
+              size="xs"
+              color={isFilled ? 'textMuted' : 'brand'}
+              decorative
             />
           </View>
         </View>

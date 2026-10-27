@@ -19,7 +19,7 @@
 
 import React from 'react';
 import { View, StyleSheet, ScrollView, Pressable, Image, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, {
   cancelAnimation,
   useSharedValue,
@@ -32,7 +32,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { Motion } from '../../../theme/motionTokens';
-import { Control, Space, Radius, Stroke, FontFamily, FontSize, LetterSpacing, IconGrammar } from '../../../theme/designTokens';
+import { Control, Space, Radius, Stroke, FontFamily, FontSize, LetterSpacing } from '../../../theme/designTokens';
 
 export interface TransitionPreviewRailProps {
   presets: TransitionPreset[];
@@ -196,10 +196,11 @@ export function TransitionPreviewRail({
                 toUri={toThumbnailUri}
               />
             )}
-            <Ionicons
+            <AppIcon
               name={preset.icon}
-              size={IconGrammar.standard}
-              color={selected ? colors.brand : colors.textPrimary}
+              size="standard"
+              color={selected ? 'brand' : 'textPrimary'}
+              decorative
             />
             <Text
               style={[

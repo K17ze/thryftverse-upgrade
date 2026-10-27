@@ -36,7 +36,7 @@ function createRecoveryStyles(colors: ThemeColors) {
       // so letterboxing, scrims and white chrome read predictably (EditorCanvas).
       backgroundColor: EditorCanvas,
     },
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Crash recovery banner (inline utility notification, not a card) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Crash recovery banner (inline utility notification, not a card) ──
     // Calm utility: surfaceAlt background + brand left accent. Reads as a
     // quiet system notice, not a premium accent.
     recoveryBanner: {
@@ -75,11 +75,11 @@ function createRecoveryStyles(colors: ThemeColors) {
 
 function createStageStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Full-screen canvas stage ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Full-screen canvas stage ──
     canvasStage: {
       ...StyleSheet.absoluteFill,
     },
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Filter HUD pill (Instagram/Snapchat swipe-to-filter indicator) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Filter HUD pill (Instagram/Snapchat swipe-to-filter indicator) ──
     filterHudPill: {
       position: 'absolute',
       alignSelf: 'center',
@@ -101,7 +101,7 @@ function createStageStyles(colors: ThemeColors) {
 
 function createTopBarStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Top bar ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Top bar ──
     topBarContainer: {
       position: 'absolute',
       top: 0,
@@ -197,7 +197,7 @@ function createTopBarStyles(colors: ThemeColors) {
 
 function createPageSegmentStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Frame progress segments (quieter in editor) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Frame progress segments (quieter in editor) ──
     pageSegmentsContainer: {
       position: 'absolute',
       left: Space.sm,
@@ -227,6 +227,14 @@ function createPageSegmentStyles(colors: ThemeColors) {
       height: 2,
       borderRadius: RadiusRoleValue.pillAvatar,
     },
+    // Keep the add-frame ink at 22pt while giving the control an honest 48pt
+    // drawn target, so it does not need overlapping hitSlop.
+    pageSegmentAddTarget: {
+      width: Control.row,
+      height: Control.row,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
     pageSegmentAdd: {
       width: 22,
       height: 22,
@@ -240,7 +248,7 @@ function createPageSegmentStyles(colors: ThemeColors) {
 
 function createCanvasOverlayStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Canvas loading overlay ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Canvas loading overlay ──
     canvasLoadingOverlay: {
       ...StyleSheet.absoluteFill,
       justifyContent: 'center',
@@ -262,7 +270,7 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       fontFamily: FontFamily.medium,
       fontSize: TypographyV2.body.size,
     },
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Empty canvas hint ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â authored two-line empty state ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Empty canvas hint — authored two-line empty state ──
     canvasEmptyHint: {
       ...StyleSheet.absoluteFill,
       justifyContent: 'center',
@@ -282,7 +290,7 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.body.lineHeight,
       color: colors.scrimTextTertiary,
     },
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Draft load error overlay ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Draft load error overlay ──
     canvasErrorOverlay: {
       ...StyleSheet.absoluteFill,
       justifyContent: 'center',
@@ -312,7 +320,7 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       fontFamily: FontFamily.semibold,
       fontSize: TypographyV2.body.size,
     },
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Safe zone overlay ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Safe zone overlay ──
     safeZoneOverlay: {
       ...StyleSheet.absoluteFill,
       zIndex: 45,
@@ -368,7 +376,7 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
 
 function createBottomRailStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Bottom tool rail (default mode) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Bottom tool rail (default mode) ──
     bottomRailContainer: {
       position: 'absolute',
       bottom: 0,
@@ -424,7 +432,7 @@ function createBottomRailStyles(colors: ThemeColors) {
 
 function createOverflowStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Overflow menu ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Overflow menu ──
     overflowContainer: {
       ...StyleSheet.absoluteFill,
       zIndex: 220,
@@ -460,7 +468,7 @@ function createOverflowStyles(colors: ThemeColors) {
       paddingTop: Space.xs,
       paddingBottom: Space.sm,
     },
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Overflow groups ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â spacing-only separation, no labels ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Overflow groups — spacing-only separation, no labels ──
     overflowGroup: {
       gap: Space.sm,
     },
@@ -479,7 +487,7 @@ function createOverflowStyles(colors: ThemeColors) {
       ...StyleSheet.absoluteFill,
       backgroundColor: colors.mediaOverlayScrim,
     },
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ ContextToolRail inline ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── ContextToolRail inline ──
     contextRail: {
       flex: 1,
     },
@@ -488,7 +496,7 @@ function createOverflowStyles(colors: ThemeColors) {
 
 function createTimelineStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Timeline ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Timeline ──
     timelineContainer: {
       position: 'absolute',
       left: Space.md,
@@ -539,7 +547,7 @@ function createTimelineStyles(colors: ThemeColors) {
     },
     timelineDoneBtn: {
       minWidth: 44,
-      minHeight: 32,
+      minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: Space.sm,
@@ -555,7 +563,7 @@ function createTimelineStyles(colors: ThemeColors) {
     timelineWaveformWrap: {
       marginTop: Space.xxs,
     },
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Pinch-to-zoom scroll region ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Pinch-to-zoom scroll region ──
     timelineScrollWrap: {
       position: 'relative',
     },
@@ -592,7 +600,7 @@ function createTimelineStyles(colors: ThemeColors) {
     },
     timelineEmptyCta: {
       minWidth: 44,
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: Space.sm,
@@ -618,7 +626,7 @@ function createTimelineStyles(colors: ThemeColors) {
 
 function createEffectsStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Effects sheet ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    // ── Effects sheet ──
     effectsSheetScroll: {
       paddingVertical: Space.sm,
     },

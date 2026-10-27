@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -175,7 +175,7 @@ export function CoOwnOwnershipPanel({
       {!viewerDataAvailable ? (
         <View style={[styles.viewerBlock, { backgroundColor: colors.surfaceAlt }]}>
           <View style={styles.viewerHeader}>
-            <Ionicons name="alert-circle-outline" size={18} color={colors.textMuted} />
+            <AppIcon concept="error" size="compact" color="textMuted" decorative />
             <Text style={[styles.viewerTitle, { color: colors.textSecondary }]}>
               Your position is unavailable
             </Text>
@@ -184,7 +184,7 @@ export function CoOwnOwnershipPanel({
       ) : viewerSettled > 0 || viewerPendingIn > 0 ? (
         <View style={[styles.viewerBlock, { backgroundColor: colors.surfaceAlt }]}>
           <View style={styles.viewerHeader}>
-            <Ionicons name="person-circle" size={18} color={colors.brand} />
+            <AppIcon name="person-circle" size="compact" color="brand" decorative />
             <Text style={[styles.viewerTitle, { color: colors.textPrimary }]}>Your position</Text>
           </View>
           {hasViewerPosition ? (
@@ -224,11 +224,11 @@ export function CoOwnOwnershipPanel({
 
       <View style={[styles.footerRow, { borderColor: colors.border }]}>
         <View style={styles.footerItem}>
-          <Ionicons name="card-outline" size={14} color={colors.textMuted} />
+          <AppIcon name="card" size="xs" color="textMuted" decorative />
           <Text style={[styles.footerText, { color: colors.textSecondary }]}>{settlementLabel}</Text>
         </View>
         <View style={styles.footerItem}>
-          <Ionicons name="cash-outline" size={14} color={colors.textMuted} />
+          <AppIcon concept="payout" size="xs" color="textMuted" decorative />
           <Text style={[styles.footerText, { color: colors.textSecondary }]}>{feePct}% fee</Text>
         </View>
       </View>

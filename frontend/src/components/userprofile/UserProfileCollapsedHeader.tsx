@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, {
   useAnimatedStyle,
@@ -14,6 +13,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { PublicProfileViewer } from '../../services/profileApi';
 import { COVER_HEIGHT, COLLAPSED_BAR_HEIGHT } from '../../hooks/userprofile';
@@ -93,7 +93,7 @@ export function UserProfileCollapsedHeader({
         accessibilityLabel={t('states.goBackA11y')}
         accessibilityRole="button"
       >
-        <Ionicons name="arrow-back" size={18} color={TEXT} />
+        <AppIcon concept="back" size="compact" color="textPrimary" decorative />
       </AnimatedPressable>
       <View style={styles.collapsedCenter}>
         {displayAvatar ? (
@@ -136,7 +136,7 @@ export function UserProfileCollapsedHeader({
           accessibilityRole="button"
           accessibilityLabel={t('states.shareProfileA11y')}
         >
-          <Ionicons name="share-outline" size={16} color={TEXT} />
+          <AppIcon concept="share" size="sm" color="textPrimary" decorative />
         </AnimatedPressable>
       </View>
     </Reanimated.View>

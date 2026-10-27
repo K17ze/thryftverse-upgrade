@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { Space, IconGrammar } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -25,7 +25,7 @@ export function QuestionLayerContent({ layer }: { layer: Extract<CreatorLayer, {
           The preview has to say the same thing, the way `VoteLayerContent.tsx:28` says it for a poll. */}
       <Text style={[o.overlayBodySemibold, { color: payload.textColor, fontSize: TypographyV2.bodyStrong.size, textAlign: 'center', marginBottom: Space.sm }]}>{payload.prompt}</Text>
       <View style={o.overlayInputAffordance}>
-        <Ionicons name="chatbubbles-outline" size={IconGrammar.metadata} color={colors.textSecondary} aria-hidden={true} />
+        <AppIcon name="chatbubbles-outline" size={IconGrammar.metadata} color={colors.textSecondary} decorative />
         {/* An input row is one line. The hint is clamped here exactly as the frame clamps it with
             `fitLabel` and the exported file with its own paragraph bound, so a placeholder the author
             wrote long ellipsises at the room between the glyph and the ring instead of growing the row
@@ -34,7 +34,7 @@ export function QuestionLayerContent({ layer }: { layer: Extract<CreatorLayer, {
             line of it. */}
         <Text numberOfLines={1} style={{ flex: 1, color: colors.textSecondary, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.meta.size }}>{payload.placeholder}</Text>
         <View style={o.overlaySendHint}>
-          <Ionicons name="arrow-up" size={IconGrammar.badge} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon name="arrow-up" size={IconGrammar.badge} color={colors.textMuted} decorative />
         </View>
       </View>
     </View>

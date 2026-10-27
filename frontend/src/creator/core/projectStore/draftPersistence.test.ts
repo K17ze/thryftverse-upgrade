@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { File } from 'expo-file-system';
 import { createEmptyDocument, updateLayerInPage, moveLayerToIndex, getVisibleLayersSorted, type CreatorLayer } from './composition';
-import { CreatorDraftService } from './drafts';
+import { CreatorDraftService, DRAFT_UNDO_WINDOW_MS } from './drafts';
 import { ProjectStore } from './ProjectStore';
 import { AssetRegistry } from './AssetRegistry';
 import { CrashJournal } from './CrashJournal';
@@ -11,6 +12,8 @@ import { HistoryStack } from './history';
 import { resolveInlineTextAppearance } from '../../tools/text/inlineTextAppearance';
 import { commitTextEdit } from '../../studio/layers/textLayerFit';
 import { authorTextTypography } from '../../../../modules/thryft-media-export/src/textTypography';
+import { duplicateDocument } from './composition/duplicateDocument';
+import { buildReplacedMediaLayer } from './composition/replaceMediaLayer';
 
 const disk = vi.hoisted(() => ({
   files: new Map<string, string>(),
@@ -65,7 +68,7 @@ vi.mock('expo-file-system', () => {
 });
 
 describe('native draft durability', () => {
-  const createLayer = (_type: 'media', payload: { mediaUri: string; mediaType: 'image' | 'video' }): CreatorLayer => ({
+  const createLayer = (_type: 'media', payload: { mediaUri: string; mediaType: 'image' | 'video' }): Extract<CreatorLayer, { type: 'media' }> => ({
     id: 'media_1', type: 'media', x: 0.5, y: 0.5, width: 1, height: 1,
     scale: 1, rotation: 0, zIndex: 0, locked: false, hidden: false, opacity: 1,
     payload: { ...payload, contentFit: 'contain', opacity: 1 },
@@ -76,6 +79,51 @@ describe('native draft durability', () => {
     vi.mocked(AsyncStorage.getItem).mockImplementation(async (key) => index.get(key) ?? null);
     vi.mocked(AsyncStorage.setItem).mockImplementation(async (key, value) => { index.set(key, value); });
     vi.mocked(AsyncStorage.removeItem).mockImplementation(async (key) => { index.delete(key); });
+  });
+
+  it('reports unreadable indexes instead of presenting an empty library', async () => {
+    index.set('creator_draft_index', '{broken');
+    await expect(CreatorDraftService.listDrafts()).rejects.toThrow();
+    index.delete('creator_draft_index');
+    index.set('@thryftverse/creator/folders', '{broken');
+    await expect(CreatorDraftService.getFolders()).rejects.toThrow();
+  });
+
+  it('duplicates the editable graph and owns its media after deleting the original', async () => {
+    const document = createEmptyDocument('poster');
+    const source = 'file:///cache/duplicate-photo.jpg';
+    disk.files.set(source, 'photo-bytes');
+    const media = createLayer('media', { mediaUri: source, mediaType: 'image' });
+    media.keyframes = [{ id: 'key', layerId: media.id, property: 'scale', timeMs: 0, value: 1.5, easing: 'linear' }];
+    const caption = CreatorLayerSchema.parse({ id: 'caption', type: 'text', clipId: media.id,
+      pin: { layerId: media.id, anchor: { x: 0.5, y: 0.5 } }, payload: { text: 'Editable caption' } });
+    const adjustment = CreatorLayerSchema.parse({ id: 'grade', type: 'adjustment', payload: { effects: [], scope: { clipIds: [media.id] } } });
+    document.pages[0].layers = [media, caption, adjustment];
+    await CreatorDraftService.saveDraft(document);
+    const original = (await CreatorDraftService.loadDraft(document.id))!;
+    const snapshot = JSON.stringify(original);
+    const copy = duplicateDocument(original, 'A'.repeat(120));
+    expect(copy.metadata.title).toHaveLength(120);
+    expect(JSON.stringify(original)).toBe(snapshot);
+    expect(copy.id).not.toBe(original.id);
+    expect(copy.pages[0].id).not.toBe(original.pages[0].id);
+    const [copiedMedia, copiedCaption, copiedAdjustment] = copy.pages[0].layers;
+    expect(copiedMedia.id).not.toBe(media.id);
+    expect(copiedMedia.keyframes?.[0]).toMatchObject({ layerId: copiedMedia.id, value: 1.5 });
+    expect(copiedMedia.keyframes?.[0].id).not.toBe('key');
+    expect(copiedCaption.clipId).toBe(copiedMedia.id);
+    expect(copiedCaption.pin?.layerId).toBe(copiedMedia.id);
+    if (copiedAdjustment.type !== 'adjustment') throw new Error('Expected adjustment');
+    expect(copiedAdjustment.payload.scope).toEqual({ clipIds: [copiedMedia.id] });
+    await CreatorDraftService.saveDraft(copy);
+    await CreatorDraftService.deleteDraft(original.id);
+    disk.files.delete(source);
+    const reopened = (await CreatorDraftService.loadDraft(copy.id))!;
+    const reopenedMedia = reopened.pages[0].layers[0];
+    if (reopenedMedia.type !== 'media') throw new Error('Expected media');
+    expect(reopenedMedia.payload.mediaUri).toContain(copy.id);
+    expect(disk.files.get(reopenedMedia.payload.mediaUri)).toBe('photo-bytes');
+    expect(reopened.pages[0].layers[1].clipId).toBe(reopenedMedia.id);
   });
 
   it('reopens completed in-tool strokes and owned media before Done is pressed', async () => {
@@ -266,6 +314,70 @@ describe('native draft durability', () => {
     expect(pkg!.composition.metadata.caption).toBe('New caption');
   });
 
+  it('replaces media while preserving composition, clearing stale source data, and restoring the old source on undo', async () => {
+    const doc = createEmptyDocument('poster');
+    const oldUri = 'file:///cache/original.mp4';
+    const newUri = 'file:///cache/replacement.jpg';
+    disk.files.set(oldUri, 'original-video-bytes');
+    disk.files.set(newUri, 'replacement-image-bytes');
+    const original = createLayer('media', { mediaUri: oldUri, mediaType: 'video' });
+    Object.assign(original, {
+      x: 0.31, y: 0.68, scale: 1.4, rotation: 17, zIndex: 4, manuallyPositioned: true,
+      maskRef: 'file:///cache/old-mask.png', maskFinalizationId: 'old-mask-receipt', maskMediaAssetId: 'old-mask-asset',
+      keyframes: [{ id: 'position-key', layerId: original.id, property: 'position' as const, timeMs: 300, value: 0.7, easing: 'linear' as const }],
+    });
+    original.payload = {
+      ...original.payload,
+      mediaFinalizationId: 'old-media-receipt', mediaAssetId: 'old-media-asset',
+      thumbnailUri: 'file:///cache/old-thumbnail.jpg', thumbnailFinalizationId: 'old-thumb-receipt', thumbnailMediaAssetId: 'old-thumb-asset',
+      focalPoint: { x: 0.8, y: 0.2 }, filterId: 'warm', trimStartMs: 900, trimEndMs: 2400,
+      speed: 1.5, reversed: true, volume: 0.6, fadeInMs: 120, fadeOutMs: 240,
+    };
+    const overlay = CreatorLayerSchema.parse({ id: 'caption', type: 'text', clipId: original.id,
+      pin: { layerId: original.id, anchor: { x: 0.5, y: 0.4 } }, payload: { text: 'Keep me' } });
+    doc.pages[0].layers = [original, overlay];
+    const history = new HistoryStack(doc);
+    const replacement = createLayer('media', { mediaUri: newUri, mediaType: 'image' });
+    replacement.payload.focalPoint = { x: 0.2, y: 0.7 };
+    const replacedMedia = buildReplacedMediaLayer(original, replacement);
+    const replaced = updateLayerInPage(doc, 0, original.id, replacedMedia);
+    history.push(replaced, 'Replace media', false);
+
+    const media = replaced.pages[0].layers[0];
+    if (media.type !== 'media') throw new Error('Expected replaced media layer');
+    expect(media).toMatchObject({ id: original.id, x: 0.31, y: 0.68, scale: 1.4, rotation: 17, zIndex: 4,
+      manuallyPositioned: true, keyframes: original.keyframes });
+    expect(media.payload).toMatchObject({ mediaUri: newUri, mediaType: 'image', focalPoint: { x: 0.2, y: 0.7 }, filterId: 'warm' });
+    expect(media.maskRef).toBeUndefined();
+    expect(media.maskFinalizationId).toBeUndefined();
+    expect(media.maskMediaAssetId).toBeUndefined();
+    expect(media.payload.mediaFinalizationId).toBeUndefined();
+    expect(media.payload.mediaAssetId).toBeUndefined();
+    expect(media.payload.thumbnailUri).toBeUndefined();
+    expect(media.payload.thumbnailFinalizationId).toBeUndefined();
+    expect(media.payload.thumbnailMediaAssetId).toBeUndefined();
+    expect(media.payload.trimStartMs).toBeUndefined();
+    expect(media.payload.trimEndMs).toBeUndefined();
+    expect(media.payload.speed).toBeUndefined();
+    expect(media.payload.reversed).toBeUndefined();
+    expect(media.payload.volume).toBeUndefined();
+    expect(media.payload.fadeInMs).toBeUndefined();
+    expect(media.payload.fadeOutMs).toBeUndefined();
+    expect(replaced.pages[0].layers[1]).toEqual(overlay);
+
+    await CreatorDraftService.saveDraft(replaced);
+    const reopened = (await CreatorDraftService.loadDraft(doc.id))!;
+    const reopenedMedia = reopened.pages[0].layers[0];
+    if (reopenedMedia.type !== 'media') throw new Error('Expected reopened media layer');
+    expect(reopenedMedia.payload.mediaUri).not.toBe(newUri);
+    expect(new File(reopenedMedia.payload.mediaUri).exists).toBe(true);
+    expect(reopened.pages[0].layers[1]).toEqual(overlay);
+
+    const undone = history.undo();
+    expect(undone?.document.pages[0].layers[0]).toEqual(original);
+    expect(undone?.document.pages[0].layers[1]).toEqual(overlay);
+  });
+
   it('rejects a failed first media copy without publishing a draft index entry', async () => {
     const doc = createEmptyDocument('look');
     doc.pages[0].layers.push(createLayer('media', { mediaUri: 'file:///missing.jpg', mediaType: 'image' }));
@@ -335,6 +447,65 @@ describe('native draft durability', () => {
     await CreatorDraftService.deleteDraft(doc.id);
     expect(await CreatorDraftService.loadDraft(doc.id)).toBeNull();
     expect(await CreatorDraftService.listDrafts()).toEqual([]);
+  });
+
+  it('undoes removal without losing owned media or folder membership after source cache eviction', async () => {
+    const doc = createEmptyDocument('look');
+    const source = 'file:///cache/undo-photo.jpg';
+    disk.files.set(source, 'original-photo');
+    doc.pages[0].layers = [createLayer('media', { mediaUri: source, mediaType: 'image' })];
+    await CreatorDraftService.saveDraft(doc);
+    const folder = await CreatorDraftService.createFolder('Keep');
+    await CreatorDraftService.moveDraftToFolder(doc.id, folder.id);
+    disk.files.delete(source);
+    const token = await CreatorDraftService.removeDraftWithUndo(doc.id);
+    expect(await CreatorDraftService.listDrafts()).toEqual([]);
+    expect(await CreatorDraftService.undoDraftRemoval(doc.id, token)).toBe(true);
+    // A stale expiration callback must not erase a restored draft.
+    await CreatorDraftService.deleteDraft(doc.id, token);
+    const reopened = await CreatorDraftService.loadDraft(doc.id);
+    const media = reopened?.pages[0].layers[0];
+    if (media?.type !== 'media') throw new Error('Expected restored media');
+    expect(disk.files.get(media.payload.mediaUri)).toBe('original-photo');
+    expect((await CreatorDraftService.listDrafts())[0]).toMatchObject({ id: doc.id, folderId: folder.id });
+  });
+
+  it('expires removal and rejects autosaves that would resurrect the removed draft', async () => {
+    vi.useFakeTimers();
+    try {
+      const doc = createEmptyDocument('look');
+      await CreatorDraftService.saveDraft(doc);
+      const token = await CreatorDraftService.removeDraftWithUndo(doc.id);
+      await expect(CreatorDraftService.saveDraft(doc)).rejects.toThrow('pending deletion');
+      await vi.advanceTimersByTimeAsync(DRAFT_UNDO_WINDOW_MS + 1);
+      expect(await CreatorDraftService.undoDraftRemoval(doc.id, token)).toBe(false);
+      expect(await CreatorDraftService.loadDraft(doc.id)).toBeNull();
+      expect(await CreatorDraftService.listDrafts()).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('keeps the draft visible when the removal marker cannot be persisted', async () => {
+    const doc = createEmptyDocument('look');
+    await CreatorDraftService.saveDraft(doc);
+    vi.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('Storage full'));
+    await expect(CreatorDraftService.removeDraftWithUndo(doc.id)).rejects.toThrow('Storage full');
+    expect((await CreatorDraftService.listDrafts()).map(item => item.id)).toContain(doc.id);
+    expect(await CreatorDraftService.loadDraft(doc.id)).not.toBeNull();
+  });
+
+  it('resumes expired removal from its durable marker when the list is reopened', async () => {
+    vi.useFakeTimers();
+    try {
+      const doc = createEmptyDocument('look');
+      await CreatorDraftService.saveDraft(doc);
+      await CreatorDraftService.removeDraftWithUndo(doc.id);
+      // Model process suspension: no in-memory timeout fires before reopening.
+      vi.clearAllTimers();
+      vi.setSystemTime(Date.now() + DRAFT_UNDO_WINDOW_MS + 100);
+      expect(await CreatorDraftService.listDrafts()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await CreatorDraftService.loadDraft(doc.id)).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
 
   it('preserves folder moves queued alongside an autosave', async () => {
@@ -446,5 +617,125 @@ describe('native draft durability', () => {
     expect(await journal.read()).toMatchObject({ hasUserEdit: false });
     expect(await journal.readRecoverable()).toBeNull();
     expect(await journal.read()).toBeNull();
+  });
+
+  // ── Resume eligibility & quarantine (spotlight_drafts parity) ─────
+  // `resumeDraft` resolves a typed verdict: a corrupt payload is flagged
+  // quarantined in the index (bytes preserved) instead of surfacing a
+  // `null` the editor could not distinguish from "missing".
+
+  it('resumes a healthy draft as ready and stamps last-opened ordering', async () => {
+    const old = { ...createEmptyDocument('look'), updatedAt: '2020-01-01T00:00:00.000Z' };
+    const fresh = { ...createEmptyDocument('look'), updatedAt: '2020-01-02T00:00:00.000Z' };
+    await CreatorDraftService.saveDraft(old);
+    await CreatorDraftService.saveDraft(fresh);
+    expect((await CreatorDraftService.listDrafts()).map(d => d.id)).toEqual([fresh.id, old.id]);
+    const result = await CreatorDraftService.resumeDraft(old.id);
+    expect(result).toMatchObject({ status: 'ready', reason: 'ok', resumable: true });
+    expect(result.document?.id).toBe(old.id);
+    // The resume stamp floats the older draft to the top — previews via
+    // loadDraft never reorder the list.
+    expect((await CreatorDraftService.listDrafts()).map(d => d.id)).toEqual([old.id, fresh.id]);
+    // The stamp survives a re-save; quarantine flags would not.
+    await CreatorDraftService.saveDraft(old);
+    expect((await CreatorDraftService.listDrafts())[0]).toMatchObject({ id: old.id, lastOpenedAt: expect.any(String) });
+  });
+
+  it('previews do not stamp last-opened', async () => {
+    const a = { ...createEmptyDocument('look'), updatedAt: '2020-01-01T00:00:00.000Z' };
+    const b = { ...createEmptyDocument('look'), updatedAt: '2020-01-02T00:00:00.000Z' };
+    await CreatorDraftService.saveDraft(a);
+    await CreatorDraftService.saveDraft(b);
+    await CreatorDraftService.loadDraft(a.id);
+    expect((await CreatorDraftService.listDrafts()).map(d => d.id)).toEqual([b.id, a.id]);
+  });
+
+  it('quarantines an unreadable stored payload instead of returning a silent null', async () => {
+    const doc = createEmptyDocument('look');
+    await CreatorDraftService.saveDraft(doc);
+    // Kill every durable copy: project package, checkpoint, legacy slot.
+    const store = new ProjectStore();
+    disk.files.set(store.getProjectJsonPath(doc.id), '{broken');
+    disk.files.set(store.getProjectBakPath(doc.id), '{broken');
+    index.set(`creator_draft_${doc.id}`, '{broken');
+    const result = await CreatorDraftService.resumeDraft(doc.id);
+    expect(result).toMatchObject({ status: 'quarantined', resumable: false });
+    expect(result.document).toBeUndefined();
+    // Flagged in the index so the list badges it — and nothing was deleted.
+    const meta = (await CreatorDraftService.listDrafts()).find(d => d.id === doc.id);
+    expect(meta?.quarantinedAt).toBeTruthy();
+    expect(meta?.quarantineReason).toBeTruthy();
+    expect(disk.files.get(store.getProjectJsonPath(doc.id))).toBe('{broken');
+    expect(index.get(`creator_draft_${doc.id}`)).toBe('{broken');
+  });
+
+  it('re-opens a partially corrupt stored payload as repaired', async () => {
+    const doc = createEmptyDocument('look');
+    const raw = JSON.parse(JSON.stringify(doc)) as Record<string, unknown>;
+    // Damage one layer: a non-object page drops out of the salvage.
+    (raw.pages as unknown[]).push('not-a-page');
+    index.set(`creator_draft_${doc.id}`, JSON.stringify(raw));
+    const result = await CreatorDraftService.resumeDraft(doc.id);
+    expect(result).toMatchObject({ status: 'repaired', reason: 'partial-layers', resumable: true });
+    expect(result.document?.pages).toHaveLength(1);
+    expect(result.droppedPageCount).toBe(1);
+    // The lossy salvage never overwrote the stored bytes.
+    expect(JSON.parse(index.get(`creator_draft_${doc.id}`)!).pages).toHaveLength(2);
+  });
+
+  it('self-heals the quarantine flag when the payload parses again', async () => {
+    const doc = createEmptyDocument('look');
+    await CreatorDraftService.saveDraft(doc);
+    index.set(`creator_draft_${doc.id}`, '{broken');
+    const store = new ProjectStore();
+    disk.files.set(store.getProjectJsonPath(doc.id), '{broken');
+    disk.files.set(store.getProjectBakPath(doc.id), '{broken');
+    expect((await CreatorDraftService.evaluateDraftEligibility(doc.id)).status).toBe('quarantined');
+    expect((await CreatorDraftService.listDrafts())[0].quarantinedAt).toBeTruthy();
+    // A repair pass (or a newer build) rewrites the payload — the flag clears.
+    index.set(`creator_draft_${doc.id}`, JSON.stringify(doc));
+    const eligibility = await CreatorDraftService.evaluateDraftEligibility(doc.id);
+    expect(eligibility.status).toBe('ready');
+    expect((await CreatorDraftService.listDrafts())[0].quarantinedAt).toBeUndefined();
+    // A successful save also clears the flag.
+    index.set(`creator_draft_${doc.id}`, '{broken-again');
+    disk.files.set(store.getProjectJsonPath(doc.id), '{broken');
+    disk.files.set(store.getProjectBakPath(doc.id), '{broken');
+    await CreatorDraftService.resumeDraft(doc.id);
+    await CreatorDraftService.saveDraft(doc);
+    expect((await CreatorDraftService.listDrafts())[0].quarantinedAt).toBeUndefined();
+  });
+
+  it('reports missing for unknown, malformed, and pending-deletion ids', async () => {
+    expect((await CreatorDraftService.resumeDraft('never-saved')).status).toBe('missing');
+    expect((await CreatorDraftService.resumeDraft('../escape')).status).toBe('missing');
+    const doc = createEmptyDocument('look');
+    await CreatorDraftService.saveDraft(doc);
+    await CreatorDraftService.removeDraftWithUndo(doc.id);
+    expect(await CreatorDraftService.resumeDraft(doc.id)).toMatchObject({
+      status: 'missing',
+      reason: 'pending-deletion',
+      resumable: false,
+    });
+    // loadDraft still reads the retained bytes inside the undo window —
+    // the deletion gate applies to the editor entry only.
+    expect(await CreatorDraftService.loadDraft(doc.id)).not.toBeNull();
+  });
+
+  it('eligibility probe flags corruption without claiming the draft can open', async () => {
+    const doc = createEmptyDocument('look');
+    await CreatorDraftService.saveDraft(doc);
+    index.set(`creator_draft_${doc.id}`, '{broken');
+    const store = new ProjectStore();
+    disk.files.set(store.getProjectJsonPath(doc.id), '{broken');
+    disk.files.set(store.getProjectBakPath(doc.id), '{broken');
+    const first = await CreatorDraftService.evaluateDraftEligibility(doc.id);
+    expect(first).toMatchObject({ status: 'quarantined', resumable: false });
+    expect(first.quarantinedAt).toBeTruthy();
+    // Idempotent: a second probe keeps the original stamp.
+    const second = await CreatorDraftService.evaluateDraftEligibility(doc.id);
+    expect(second.quarantinedAt).toBe(first.quarantinedAt);
+    // Never-saved ids probe as missing and touch nothing.
+    expect((await CreatorDraftService.evaluateDraftEligibility('ghost')).status).toBe('missing');
   });
 });

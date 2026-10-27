@@ -1,8 +1,7 @@
 import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { Radius, Space, HitSlop } from '../../theme/designTokens';
-import { IconGrammar } from '../../theme/designTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -92,7 +91,7 @@ export function GalleryCarousel({
                   // Videos can't render through <Image> — show an honest
                   // film tile rather than a blank thumbnail.
                   <View style={[styles.recentThumb, styles.videoThumb, { backgroundColor: colors.mediaOverlayScrim }]}>
-                    <Ionicons name="videocam" size={16} color={colors.scrimTextPrimary} />
+                    <AppIcon name="videocam" variant="filled" size="sm" color="scrimTextPrimary" decorative />
                   </View>
                 ) : (
                   <Image source={{ uri: item.uri }} style={styles.recentThumb} />
@@ -123,7 +122,7 @@ export function GalleryCarousel({
         {lastItem ? (
           lastItem.isVideo ? (
             <View style={[styles.galleryThumb, styles.videoThumb, { backgroundColor: colors.mediaOverlayScrim }]}>
-              <Ionicons name="videocam" size={18} color={colors.scrimTextPrimary} />
+              <AppIcon name="videocam" variant="filled" size="compact" color="scrimTextPrimary" decorative />
             </View>
           ) : (
             <Image source={{ uri: lastItem.uri }} style={styles.galleryThumb} />
@@ -132,7 +131,7 @@ export function GalleryCarousel({
           // Transparent 44pt target + glyph only. No fill, no bordered box.
           // The glyph reads as "gallery" on its own over the dark preview.
           <View style={styles.galleryGlyphTarget}>
-            <Ionicons name="images-outline" size={IconGrammar.hero} color={colors.scrimTextPrimary} />
+            <AppIcon name="images" size="xl" color="scrimTextPrimary" decorative />
           </View>
         )}
       </Pressable>

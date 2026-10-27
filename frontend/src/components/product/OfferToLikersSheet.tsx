@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView, TextInput, Switch } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Switch } from 'react-native';
 import { Space, Radius, Stroke, Control} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -13,6 +13,7 @@ import { CURRENCIES } from '../../constants/currencies';
 import { convertDisplayToGbpAmount, convertGbpToDisplayAmount, sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
 import { haptics } from '../../utils/haptics';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { BottomSheet } from '../BottomSheet';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -158,16 +159,8 @@ export function OfferToLikersSheet({
   if (!listing) return null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
+    <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.85} scrollable={false}>
+        <View style={styles.content}>
 
           {/* Header */}
           <View style={styles.header}>
@@ -365,8 +358,7 @@ export function OfferToLikersSheet({
             />
           </View>
         </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -381,24 +373,8 @@ const createStyles = (themed: {
   danger: string; success: string; warning: string;
   background: string; textInverse: string; overlay: string;
 }) => StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: themed.overlay },
-  sheet: {
-    backgroundColor: themed.background,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    paddingBottom: Space.xl,
-    maxHeight: '85%' },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.sm,
-    backgroundColor: themed.border,
-    alignSelf: 'center',
-    marginTop: Space.sm,
-    marginBottom: Space.xs },
+  content: {
+    paddingBottom: Space.xl },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',

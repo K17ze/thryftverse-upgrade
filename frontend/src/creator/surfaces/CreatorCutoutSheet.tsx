@@ -15,7 +15,7 @@ import {
   Pressable,
   useWindowDimensions,
   Image as RNImage } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../components/common/AppIcon';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -332,7 +332,7 @@ export function CreatorCutoutSheet({
             accessibilityHint="Closes without saving the cutout"
             accessibilityRole="button"
           >
-            <Ionicons name="close" size={22} color={colors.textPrimary} />
+            <AppIcon concept="close" size="standard" color="textPrimary" decorative />
           </PressScale>
           <Text style={[styles.title, { color: colors.textPrimary }]}>Crop</Text>
           <View style={styles.closeBtn} />

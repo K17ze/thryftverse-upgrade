@@ -54,10 +54,10 @@ function ImagePage({ uri, onDoubleTap, sharedTransitionTag, screenWidth, pageHei
       scale.value = Math.min(Math.max(newScale, MIN_ZOOM), MAX_ZOOM);
     })
     .onEnd(() => {
-      if (scale.value < MIN_ZOOM) {
-        scale.value = withTiming(MIN_ZOOM, { duration: Motion.duration.normal });
-        translateX.value = withTiming(0, { duration: Motion.duration.normal });
-        translateY.value = withTiming(0, { duration: Motion.duration.normal });
+      if (scale.value <= MIN_ZOOM + 0.01) {
+        scale.value = MIN_ZOOM;
+        translateX.value = 0;
+        translateY.value = 0;
         savedScale.value = MIN_ZOOM;
         savedTranslateX.value = 0;
         savedTranslateY.value = 0;
@@ -108,7 +108,9 @@ function ImagePage({ uri, onDoubleTap, sharedTransitionTag, screenWidth, pageHei
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
-    .onEnd(() => {
+    .onEnd((_event, success) => {
+      if (!success) return;
+
       if (scale.value > 1) {
         scale.value = withTiming(1, { duration: Motion.duration.normal });
         translateX.value = withTiming(0, { duration: Motion.duration.normal });

@@ -11,7 +11,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
@@ -74,7 +74,7 @@ export function TapOrganizeContent({
         accessibilityRole="button"
         scale={0.97}
       >
-        <Ionicons name="add" size={20} color={colors.brand} />
+        <AppIcon concept="add" size="md" color="brand" decorative />
         <Text style={styles.newFolderText}>New Folder</Text>
       </PressScale>
 
@@ -124,7 +124,7 @@ export function TapOrganizeContent({
                       accessibilityRole="button"
                       hitSlop={HitSlop.around(18)}
                     >
-                      <Ionicons name="create-outline" size={18} color={colors.textSecondary} />
+                      <AppIcon concept="edit" size="compact" color="textSecondary" decorative />
                     </Pressable>
                     <Pressable
                       onPress={() => onStartDelete(folder)}
@@ -134,7 +134,7 @@ export function TapOrganizeContent({
                       accessibilityRole="button"
                       hitSlop={HitSlop.around(18)}
                     >
-                      <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
+                      <AppIcon concept="delete" size="compact" color="dangerText" decorative />
                     </Pressable>
                   </View>
                 )}
@@ -192,7 +192,7 @@ export function TapOrganizeContent({
                   accessibilityActions={buildItemAccessibilityActions(item)}
                   onAccessibilityAction={(e) => onAccessibilityAction(item, e.nativeEvent.actionName)}
                 >
-                  <Ionicons
+                  <AppIcon
                     name={
                       isSelected
                         ? 'checkmark-circle'
@@ -200,12 +200,14 @@ export function TapOrganizeContent({
                           ? 'folder'
                           : 'ellipse-outline'
                     }
-                    size={IconGrammar.standard}
+                    variant={isSelected || inThisFolder ? 'filled' : 'outline'}
+                    size="standard"
+                    decorative
                     color={
                       isSelected
-                        ? colors.brand
+                        ? 'brand'
                         : inThisFolder
-                          ? colors.textMuted
+                          ? 'textMuted'
                           : colors.border
                     }
                   />
@@ -229,7 +231,7 @@ export function TapOrganizeContent({
                       accessibilityRole="button"
                       hitSlop={HitSlop.around(IconGrammar.metadata)}
                     >
-                      <Ionicons name="remove-circle-outline" size={IconGrammar.metadata} color={colors.dangerText} />
+                      <AppIcon name="remove-circle-outline" size="sm" color="dangerText" decorative />
                     </Pressable>
                   )}
                 </Pressable>

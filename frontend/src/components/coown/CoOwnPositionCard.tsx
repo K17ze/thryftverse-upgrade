@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -18,7 +18,9 @@ export type CoOwnPositionStatus = 'open' | 'closed' | 'paused';
  * bid/ask midpoint. 'nav' retained for backward compatibility. */
 export interface CoOwnPositionMark {
   source: 'last' | 'nav' | 'reference';
-  price: number;
+  /** Mark price — null when the position has no mark at all (the backend
+   *  reports mark basis 'none'). Null means unpriced, never £0.00. */
+  price: number | null;
   ageSeconds: number | null;
   /** True if mark is stale (>24h). */
   isStale?: boolean;
@@ -128,16 +130,24 @@ export function CoOwnPositionCard({
 
   // Mark source label + age
   // U38: 'reference' is a reference price, NOT a bid/ask midpoint.
+  // A null price means there is no mark — say so instead of printing a
+  // source name beside a fabricated number or a bare dash.
   const markSourceLabel = mark
-    ? mark.source === 'last'
-      ? 'Last'
-      : mark.source === 'nav'
-        ? 'NAV'
-        : 'Reference'
+    ? mark.price == null
+      ? 'No mark'
+      : mark.source === 'last'
+        ? 'Last'
+        : mark.source === 'nav'
+          ? 'NAV'
+          : 'Reference'
     : null;
   // U38: When the reference price has no timestamp, freshness is unknown
   // — never implied fresh. Show "unknown" instead of hiding the age.
-  const markAgeLabel = mark?.ageSeconds != null ? formatAge(mark.ageSeconds) : (mark ? 'unknown' : null);
+  // No mark → no age line at all ("unknown" would age a price that
+  // doesn't exist).
+  const markAgeLabel = mark?.ageSeconds != null
+    ? formatAge(mark.ageSeconds)
+    : (mark && mark.price != null ? 'unknown' : null);
   const isStaleMark = mark?.isStale ?? false;
   const markColor = isStaleMark ? colors.textMuted : colors.textPrimary;
 
@@ -176,7 +186,7 @@ export function CoOwnPositionCard({
                 <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
               ) : (
                 <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
-                  <Ionicons name="image-outline" size={24} color={colors.textMuted} />
+                  <AppIcon concept="image" size="lg" color="textMuted" decorative />
                 </View>
               )}
             </View>
@@ -190,7 +200,7 @@ export function CoOwnPositionCard({
                     style={[styles.lockupChip, { borderColor: colors.border }]}
                     accessibilityLabel={lockupA11y}
                   >
-                    <Ionicons name="lock-closed-outline" size={12} color={colors.textMuted} />
+                    <AppIcon concept="lock" size="micro" color="textMuted" decorative />
                     <Text style={[styles.lockupChipText, { color: colors.textMuted }]} numberOfLines={1}>
                       {lockupLabel}
                     </Text>
@@ -224,7 +234,7 @@ export function CoOwnPositionCard({
           {/* Doc 10 §3.3: settlement state badge for pending units */}
           {settlementState && settlementState === 'settling' && pendingInUnits > 0 && (
             <View style={[styles.settlementBadge, { backgroundColor: colors.warningSubtle }]}>
-              <Ionicons name="hourglass-outline" size={11} color={colors.warningText} />
+              <AppIcon name="hourglass-outline" size="micro" color="warningText" decorative />
               <Text style={[styles.settlementBadgeText, { color: colors.warningText }]} numberOfLines={1}>
                 Settling{settlementEtaLabel ? ` · ${settlementEtaLabel}` : ''} · {pendingInUnits} units pending
               </Text>
@@ -243,7 +253,7 @@ export function CoOwnPositionCard({
             accessibilityState={{ expanded }} accessibilityLabel={`${expanded ? 'Hide' : 'Show'} position breakdown for ${title}`}
             style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.72 : 1 })}>
             <Text style={[styles.ownership, { color: colors.textSecondary }]}>{expanded ? 'Hide breakdown' : 'Position breakdown'}</Text>
-            <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+            <AppIcon concept={expanded ? 'chevron-up' : 'chevron-down'} size="md" color="textMuted" decorative />
           </Pressable>
           {expanded && <View style={{ gap: Space.sm }}>
           {/* Phase 3: mark source + age + value */}
@@ -252,7 +262,7 @@ export function CoOwnPositionCard({
               <View style={styles.markSourceCol}>
                 <Text style={[styles.markLabel, { color: colors.textMuted }]}>Mark</Text>
                 <Text style={[styles.markSource, { color: markColor }]}>
-                  {markSourceLabel} {mark.price.toFixed(2)}
+                  {markSourceLabel}{mark.price != null ? ` ${mark.price.toFixed(2)}` : ''}
                   {markAgeLabel && (
                     <Text style={[styles.markAge, { color: colors.textMuted }]}> · {markAgeLabel}</Text>
                   )}
@@ -351,7 +361,7 @@ export function CoOwnPositionCard({
           {/* Phase 3: distributions received */}
           {distributionsLabel && (
             <View style={styles.distributionRow}>
-              <Ionicons name="cash-outline" size={12} color={colors.textMuted} />
+              <AppIcon concept="payout" size="micro" color="textMuted" decorative />
               <Text style={[styles.distributionText, { color: colors.textSecondary }]} numberOfLines={1}>
                 Distributions received: {distributionsLabel}
               </Text>
@@ -422,7 +432,7 @@ export function CoOwnPositionCard({
               accessibilityRole="button"
               accessibilityLabel={`View ${title} details`}
             >
-              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+              <AppIcon concept="chevron-right" size="md" color="textMuted" decorative />
             </Pressable>}
           </View>
         </View>

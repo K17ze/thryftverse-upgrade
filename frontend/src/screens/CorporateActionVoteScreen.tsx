@@ -24,6 +24,7 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
@@ -497,7 +498,7 @@ export default function CorporateActionVoteScreen() {
             style={[styles.myVoteNote, { backgroundColor: colors.successSubtle }]}
             accessibilityLiveRegion="polite"
           >
-            <Ionicons name="checkmark-circle" size={16} color={colors.successText} aria-hidden={true} />
+            <AppIcon concept="success" variant="filled" size="sm" color="successText" decorative />
             <Text maxFontSizeMultiplier={1.5} style={[styles.myVoteText, { color: colors.textPrimary }]}>
               {`You voted ${voteLabel((receipt?.vote ?? myVote) as VoteChoice)}${myVotePower != null ? ` · ${myVotePower.toLocaleString()} units voting power` : ''}`}
             </Text>
@@ -507,7 +508,7 @@ export default function CorporateActionVoteScreen() {
         {/* Uncertain-submit reconciliation */}
         {castUncertain && !voteError && (
           <View style={[styles.myVoteNote, { backgroundColor: colors.warningSubtle }]}>
-            <Ionicons name="cloud-offline-outline" size={16} color={colors.warningText} aria-hidden={true} />
+            <AppIcon name="cloud-offline-outline" size="sm" color="warningText" decorative />
             <Text maxFontSizeMultiplier={1.5} style={[styles.myVoteText, { color: colors.textPrimary }]}>
               Vote not confirmed — check back.
             </Text>
@@ -517,7 +518,7 @@ export default function CorporateActionVoteScreen() {
         {/* Voting closed — honest state, no interactive ballot. */}
         {!voteOpen && (
           <View style={[styles.myVoteNote, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name="lock-closed-outline" size={16} color={colors.textMuted} aria-hidden={true} />
+            <AppIcon concept="lock" size="sm" color="textMuted" decorative />
             <Text maxFontSizeMultiplier={1.5} style={[styles.myVoteText, { color: colors.textPrimary }]}>
               Voting closed
             </Text>
@@ -527,7 +528,7 @@ export default function CorporateActionVoteScreen() {
         {/* Ineligible — server-supplied reason, generic fallback. */}
         {voteOpen && eligibility && !eligibility.eligible && (
           <View style={[styles.myVoteNote, { backgroundColor: colors.warningSubtle }]}>
-            <Ionicons name="lock-closed-outline" size={16} color={colors.warningText} aria-hidden={true} />
+            <AppIcon concept="lock" size="sm" color="warningText" decorative />
             <Text maxFontSizeMultiplier={1.5} style={[styles.myVoteText, { color: colors.textPrimary }]}>
               {eligibility.reason || 'You are not eligible to vote on this action'}
             </Text>
@@ -564,20 +565,20 @@ export default function CorporateActionVoteScreen() {
                   accessibilityState={{ selected }}
                   accessibilityLabel={`Vote ${opt.label}`}
                 >
-                  <Ionicons
+                  <AppIcon
                     name={opt.icon}
-                    size={20}
-                    color={selected ? colors.brand : colors.textSecondary}
-                    aria-hidden={true}
+                    size="md"
+                    color={selected ? 'brand' : 'textSecondary'}
+                    decorative
                   />
                   <Text maxFontSizeMultiplier={1.5} style={[styles.optionLabel, { color: colors.textPrimary }]}>
                     {opt.label}
                   </Text>
-                  <Ionicons
+                  <AppIcon
                     name={selected ? 'radio-button-on' : 'radio-button-off'}
-                    size={20}
-                    color={selected ? colors.brand : colors.textMuted}
-                    aria-hidden={true}
+                    size="md"
+                    color={selected ? 'brand' : 'textMuted'}
+                    decorative
                   />
                 </Pressable>
               );

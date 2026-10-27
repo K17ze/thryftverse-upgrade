@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, type TextStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, FontFamily, PressScale } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';

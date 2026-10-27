@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -15,19 +15,19 @@ function CheckoutTrustClusterBase() {
   return (
     <View style={styles.trustCluster}>
       <View style={styles.trustRow}>
-        <Ionicons name="shield-checkmark-outline" size={13} color={colors.successText} importantForAccessibility="no" />
+        <AppIcon name="shield-checkmark-outline" size={13} color="successText" decorative />
         <Text style={[styles.trustText, { color: colors.successText }]} maxFontSizeMultiplier={2}>
           Buyer protection included
         </Text>
       </View>
       <View style={styles.trustRow}>
-        <Ionicons name="lock-closed" size={13} color={colors.textMuted} importantForAccessibility="no" />
+        <AppIcon concept="lock" variant="filled" size={13} color="textMuted" decorative />
         <Text style={[styles.trustText, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
           Secure payment · encrypted
         </Text>
       </View>
       <View style={styles.trustRow}>
-        <Ionicons name="return-down-back-outline" size={13} color={colors.textMuted} importantForAccessibility="no" />
+        <AppIcon name="return-down-back-outline" size={13} color="textMuted" decorative />
         <Text style={[styles.trustText, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
           14-day returns
         </Text>

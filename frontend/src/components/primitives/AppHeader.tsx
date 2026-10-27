@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ViewStyle, StyleProp } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import {
   Space,
   Control,
@@ -77,7 +78,7 @@ export function AppHeader({
           hapticFeedback="light"
           activeOpacity={0.62}
         >
-          <Ionicons name={backIcon} size={Control.icon} color={colors.textPrimary} />
+          <AppIcon name={backIcon} size="standard" color="textPrimary" decorative />
         </AnimatedPressable>
       );
     }

@@ -30,7 +30,8 @@ export const ar: DeepPartial<Messages> = {
       "bid": "مزايدة",
       "sell": "بيع",
       "ok": "حسناً",
-      "confirm": "تأكيد"
+      "confirm": "تأكيد",
+      "verify": "تحقّق"
     },
     "states": {
       "loading": "جارٍ التحميل...",
@@ -72,7 +73,13 @@ export const ar: DeepPartial<Messages> = {
     },
     "on": "مفعّل",
     "off": "معطّل",
-    "none": "لا شيء"
+    "none": "لا شيء",
+    "accessibility": {
+      "closePicker": "إغلاق المنتقي",
+      "closePickerHint": "إغلاق ورقة المنتقي",
+      "goBack": "رجوع",
+      "backHint": "يعود إلى الشاشة السابقة"
+    }
   },
   "chrome": {
     "tabs": {

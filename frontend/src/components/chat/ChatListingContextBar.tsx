@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -161,11 +160,12 @@ export function ChatListingContextBar({
             </Text>
           </View>
         )}
-        <Ionicons
-          name="chevron-forward"
-          size={16}
-          color={colors.textMuted}
+        <AppIcon
+          concept="chevron-right"
+          size="sm"
+          color="textMuted"
           style={styles.chevron}
+          decorative
         />
       </AnimatedPressable>
       {priorOrders > 0 ? (

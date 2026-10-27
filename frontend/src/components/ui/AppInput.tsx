@@ -9,8 +9,8 @@ import {
   TextStyle,
   View,
   ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Radius, Space, Stroke } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 
@@ -43,8 +43,8 @@ interface AppInputCustomProps {
    *   reactive label, larger tap target, section-level bottom margin.
    */
   variant?: AppInputVariant;
-  /** Ionicons glyph name rendered on the left (section variant). */
-  leftIcon?: keyof typeof Ionicons.glyphMap;
+  /** Ionicons/semantic glyph name rendered on the left (section variant). */
+  leftIcon?: string;
   /** Trailing React node (alias for `suffix`, section variant). */
   rightAction?: React.ReactNode;
   /** Override the input row min-height (section variant). */
@@ -152,7 +152,7 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
           ]}
         >
           {leftIcon ? (
-            <Ionicons name={leftIcon} size={18} color={leftIconColor} style={sectionStyles.leftIcon} />
+            <AppIcon name={leftIcon} size="compact" color={leftIconColor} style={sectionStyles.leftIcon} decorative />
           ) : null}
 
           {typeof prefix === 'string' ? <Text style={sectionStyles.prefixText}>{prefix}</Text> : null}

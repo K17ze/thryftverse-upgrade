@@ -98,8 +98,8 @@ export type MediaAssetReceipt = {
   mediaKind: 'image' | 'video' | 'audio' | 'document';
   canonicalUrl: string | null;
   publishable: boolean;
-  /** Processor-measured post-orientation geometry Ã¢â‚¬â€ authoritative over
-   *  client-declared dims, which flip portraitÃ¢â€ â€landscape once EXIF
+  /** Processor-measured post-orientation geometry — authoritative over
+   *  client-declared dims, which flip portrait↔landscape once EXIF
    *  orientation is baked in. */
   width?: number | null;
   height?: number | null;
@@ -192,7 +192,7 @@ export async function uploadToPresignedUrl(
       });
       return;
     } catch (err) {
-      // Cancellation is never retried Ã¢â‚¬â€ rethrow immediately.
+      // Cancellation is never retried — rethrow immediately.
       if (isAbortError(err)) throw err;
       const status = (err as { status?: number }).status;
       // 4xx are deterministic failures; only 5xx and network errors retry.
@@ -221,7 +221,7 @@ export async function uploadToPresignedUrl(
  *
  * Throws if the finalization fails or the server cannot verify the object.
  * Callers should treat a thrown finalize as "the upload did not land" and
- * surface an honest error Ã¢â‚¬â€ do not silently proceed with the publicUrl.
+ * surface an honest error — do not silently proceed with the publicUrl.
  */
 export async function finalizeUpload(
   input: UploadFinalizationInput
@@ -567,7 +567,7 @@ export async function finalizePresignedMedia(
   };
 }
 
-/** Performance marks are unavailable on some Hermes runtimes Ã¢â‚¬â€ never throw. */
+/** Performance marks are unavailable on some Hermes runtimes — never throw. */
 const safeMark = (name: string) => {
   if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
     performance.mark(name);
@@ -598,7 +598,7 @@ async function resolveUploadSize(
   } catch {
     // getInfoAsync may not support ph:// or content:// URIs.
   }
-  // An upload of unknown-size garbage is worse than a clean failure Ã¢â‚¬â€ the
+  // An upload of unknown-size garbage is worse than a clean failure — the
   // caller's retry/error path surfaces this instead of preloading a Blob.
   throw new Error('Could not determine file size. The file may be inaccessible.');
 }
@@ -683,7 +683,7 @@ export async function uploadMedia(
   await uploadToPresignedUrl(presign.url, fileUri, contentType, preparedBlob, opts);
 
   // Finalize with the backend so the object is verified in S3 and recorded
-  // durably. If this throws, the caller must surface an honest error Ã¢â‚¬â€ the
+  // durably. If this throws, the caller must surface an honest error — the
   // upload may have landed but the backend cannot vouch for it.
   const uploaded = await finalizePresignedMedia({ presign, fileName, folder, signal: opts?.signal });
 

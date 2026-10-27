@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Stroke } from '../theme/designTokens';
@@ -94,13 +94,13 @@ export default function BundleBagScreen() {
         accessibilityLabel={`${isSelected ? 'Deselect' : 'Select'} ${item.title}`}
       >
         <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
-          {isSelected && <Ionicons name="checkmark" size={16} color={colors.background} />}
+          {isSelected && <AppIcon concept="check" size="sm" color="background" decorative />}
         </View>
         {item.images?.[0] ? (
           <CachedImage uri={item.images[0]} style={styles.itemImage} contentFit="cover" />
         ) : (
           <View style={[styles.itemImage, styles.itemImagePlaceholder]}>
-            <Ionicons name="shirt-outline" size={20} color={colors.textMuted} />
+            <AppIcon name="shirt-outline" size="md" color="textMuted" decorative />
           </View>
         )}
         <View style={styles.itemInfo}>

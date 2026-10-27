@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../../../components/common/AppIcon';
 import { Space, Radius, Typography, IconGrammar } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -28,7 +28,7 @@ export function CountdownLayerContent({ layer }: { layer: Extract<CreatorLayer, 
   return (
     <View style={[countdownStyles.container, { backgroundColor: payload.color }]} accessibilityLabel={`Countdown, ${payload.label}, ${timeStr}`} accessibilityRole="timer" accessibilityHint="Counts down to the set end date">
       <View style={countdownStyles.iconRow}>
-        <Ionicons name="time-outline" size={IconGrammar.badge} color={payload.textColor} aria-hidden={true} />
+        <AppIcon name="time-outline" size={IconGrammar.badge} color={payload.textColor} decorative />
         {/* The icon already paints with the ink the document carries. The label
             and the readout inherited the platform's default instead, so a
             countdown showed two inks at once and a saved draft could not match

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -147,10 +147,11 @@ export function PasswordStrengthBar({ password, showChecklist = true }: Password
                     { backgroundColor: met ? colors.successSubtle : colors.surfaceAlt },
                   ]}
                 >
-                  <Ionicons
-                    name={met ? 'checkmark' : 'close'}
-                    size={12}
-                    color={met ? colors.successText : colors.textMuted}
+                  <AppIcon
+                    concept={met ? 'check' : 'close'}
+                    size="micro"
+                    color={met ? 'successText' : 'textMuted'}
+                    decorative
                   />
                 </View>
                 <Text

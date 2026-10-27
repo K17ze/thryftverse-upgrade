@@ -20,7 +20,6 @@ import { Image } from 'expo-image';
 import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../../components/common/AppIcon';
 import {
   IconGrammar,
@@ -115,7 +114,7 @@ export function MediaPickerGrid({
           <Text style={[styles.limitedAccessText, { color: colors.textSecondary }]}>
             Limited access — tap to add more photos
           </Text>
-          <Ionicons name="chevron-forward" size={IconGrammar.metadata} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon concept="chevron-right" size="sm" color="textMuted" decorative />
         </Pressable>
       )}
 
@@ -154,7 +153,7 @@ export function MediaPickerGrid({
                     accessibilityHint="Deselects this item"
                     accessibilityRole="button"
                   >
-                    <Ionicons name="close" size={12} color={colors.dangerText} aria-hidden={true} />
+                    <AppIcon concept="close" size="micro" color="dangerText" decorative />
                   </Pressable>
                 </View>
               );

@@ -1,18 +1,27 @@
+import { useTextEditorState } from './useTextEditorState';
+import { TextEditorPreview } from './textEditorPreview';
+import type { TextStyleConfig } from './textStylePresets';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../../../constants/colors';
-import { toRgbaString } from '../../color/ColorMath';
+import { toHexString, toRgbaString } from '../../color/ColorMath';
 import { baseLayer } from '../../core/projectStore/composition/baseLayer';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { resolveTextTypography, TEXT_BOX_DEFAULTS } from '../../../../modules/thryft-media-export/src/textTypography';
+// Real i18n — the assertions below pin the real 'creator.text.*' strings
+// ('Caption box'), so a missing key fails here.
+import '../../../i18n/i18n';
 import { InlineTextEditor, type InlineTextEditorProps } from './InlineTextEditor';
 
 const keyboard = vi.hoisted(() => ({ height: 0 }));
 const textInputFocus = vi.hoisted(() => vi.fn());
 
 vi.mock('react-native', () => ({ View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView',
+  Animated: { Value: class { constructor(public value: number) {} setValue(value: number) { this.value = value; } } },
   Appearance: { getColorScheme: () => 'light' },
+  Platform: { OS: 'ios', select: (selection: { ios?: unknown; default?: unknown }) => selection.ios ?? selection.default },
+  I18nManager: { isRTL: false, forceRTL: vi.fn(), allowRTL: vi.fn(), swapLeftAndRightInRTL: vi.fn() },
   StyleSheet: { create: (styles: unknown) => styles, absoluteFill: {} } }));
 vi.mock('react-native-gesture-handler', async () => {
   const ReactModule = await import('react');
@@ -462,6 +471,213 @@ describe('inline text completion lifecycle', () => {
     act(() => editor.button('Cancel editing text').props.onPress());
     expect(editor.onCommit).not.toHaveBeenCalled();
     expect(editor.onDismiss).toHaveBeenCalledOnce();
+    editor.unmount();
+  });
+
+  it('offers no color targets without a caption box, and paints the box color while keeping text fill when one exists', () => {
+    const plain = mount();
+    act(() => plain.button('Text color').props.onPress());
+    expect(plain.colorControls().props.targets).toBeUndefined();
+    plain.unmount();
+
+    const background = {
+      color: { space: 'srgb' as const, r: 0.08, g: 0.08, b: 0.1, a: 0.72 },
+      radius: 6, paddingX: 10, paddingY: 6, style: 'highlight' as const,
+    };
+    const fill = { space: 'srgb' as const, r: 0.95, g: 0.9, b: 0.85, a: 1 };
+    const editor = mount(layer('a', { background, fill }));
+    act(() => editor.button('Text color').props.onPress());
+    expect(editor.colorControls().props.targets.map((t: { key: string }) => t.key)).toEqual(['text', 'box']);
+    expect(editor.colorControls().props.scopeLabel).toBe('All text');
+    expect(editor.colorControls().props.color).toEqual(fill);
+
+    act(() => editor.colorControls().props.onSelectTarget('box'));
+    expect(editor.colorControls().props.target).toBe('box');
+    expect(editor.colorControls().props.scopeLabel).toBe('Caption box');
+    expect(editor.colorControls().props.color).toEqual(background.color);
+    const chosen = { space: 'srgb' as const, r: 0.2, g: 0.5, b: 0.9, a: 0.8 };
+    act(() => editor.colorControls().props.onChange(chosen));
+    expect(editor.colorControls().props.color).toEqual(chosen);
+    act(() => editor.button('Done editing text').props.onPress());
+
+    expect(editor.onCommit.mock.calls[0][1]).toMatchObject({
+      fill,
+      background: { ...background, color: chosen },
+      backgroundColor: toHexString(chosen),
+    });
+    editor.unmount();
+  });
+
+  it('returns the color action to the text when the box is cycled away, and never commits a box color on cancel', () => {
+    const background = {
+      color: { space: 'srgb' as const, r: 0.08, g: 0.08, b: 0.1, a: 0.72 },
+      radius: 6, paddingX: 10, paddingY: 6,
+    };
+    const editor = mount(layer('a', { background }));
+    act(() => editor.button('Text color').props.onPress());
+    act(() => editor.colorControls().props.onSelectTarget('box'));
+    act(() => editor.colorControls().props.onChange({ space: 'srgb', r: 0.9, g: 0.2, b: 0.3, a: 0.9 }));
+    // Cycling the highlight to none removes the surface the scope pointed at.
+    act(() => editor.button('Return to text').props.onPress());
+    act(() => { editor.buttonStartingWith('Text highlight:').props.onPress(); editor.buttonStartingWith('Text highlight:').props.onPress(); });
+    act(() => editor.button('Text color').props.onPress());
+    expect(editor.colorControls().props.targets).toBeUndefined();
+    expect(editor.colorControls().props.target).toBe('text');
+    act(() => editor.button('Done editing text').props.onPress());
+    expect(editor.onCommit.mock.calls[0][1]?.background).toBeUndefined();
+    editor.unmount();
+
+    const cancelled = mount(layer('a', { background }));
+    act(() => cancelled.button('Text color').props.onPress());
+    act(() => cancelled.colorControls().props.onSelectTarget('box'));
+    act(() => cancelled.colorControls().props.onCommit({ space: 'srgb', r: 0.9, g: 0.2, b: 0.3, a: 0.9 }));
+    act(() => cancelled.button('Cancel editing text').props.onPress());
+    expect(cancelled.onCommit).not.toHaveBeenCalled();
+    cancelled.unmount();
+  });
+});
+
+
+vi.mock('../../color', async () => {
+  const actual = await vi.importActual<typeof import('../../color')>('../../color');
+  return { ...actual, useCreatorColorHistory: () => ({ recents: [], commitColor: () => {} }) };
+});
+
+describe('advanced text revision preservation', () => {
+  it('waits for the revised caption measurement instead of painting the previous highlight', () => {
+    const preview = (text: string) => <TextEditorPreview previewText={text}
+      previewTextBase={{ fontSize: 24, textAlign: 'left' }} previewShadow={{}}
+      strokeEnabled={false} strokeColor={{ space: 'srgb', r: 0, g: 0, b: 0, a: 1 }} strokeOffsets={[]}
+      bgEnabled bgStyle="highlight" bgColor={{ space: 'srgb', r: 0, g: 0, b: 0, a: 1 }}
+      bgRadius={4} bgPaddingX={8} bgPaddingY={4} colors={LIGHT_COLORS} />;
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => { tree = TestRenderer.create(preview('A long caption')); });
+    const textNode = () => tree.root.findAll(node => String(node.type) === 'Text' && !!node.props.onTextLayout)[0];
+    const oldLayout = textNode().props.onTextLayout;
+    const measurement = { nativeEvent: { lines: [{ x: 0, y: 0, width: 180, height: 30 }] } };
+    act(() => oldLayout(measurement));
+    expect(tree.root.findAll(node => !!node.props.viewBox).length).toBeGreaterThan(0);
+    act(() => tree.update(preview('Short')));
+    expect(tree.root.findAll(node => !!node.props.viewBox)).toHaveLength(0);
+    act(() => oldLayout(measurement));
+    expect(tree.root.findAll(node => !!node.props.viewBox)).toHaveLength(0);
+    act(() => textNode().props.onTextLayout({ nativeEvent: { lines: [{ x: 0, y: 0, width: 50, height: 30 }] } }));
+    expect(tree.root.findAll(node => !!node.props.viewBox).length).toBeGreaterThan(0);
+    act(() => tree.unmount());
+  });
+  it('renders coloured ranges in the full caption and gives stroked text a real layout node', () => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => { tree = TestRenderer.create(<TextEditorPreview previewText={'Red\nTwo\nThree\nFour'}
+      colorRanges={[{ start: 0, end: 3, fill: { space: 'srgb', r: 1, g: 0, b: 0, a: 1 } }]}
+      previewTextBase={{ fontSize: 24, textAlign: 'left', color: '#fff' }} previewShadow={{}}
+      strokeEnabled strokeColor={{ space: 'srgb', r: 0, g: 0, b: 0, a: 1 }}
+      strokeOffsets={[{ width: 2, height: 0 }, { width: -2, height: 0 }]}
+      bgEnabled={false} bgColor={{ space: 'srgb', r: 0, g: 0, b: 0, a: 1 }}
+      bgRadius={4} bgPaddingX={8} bgPaddingY={4} colors={LIGHT_COLORS} />); });
+    const fill = tree.root.findAll(node => node.type === ('Text' as unknown) && !!node.props.onTextLayout)[0];
+    expect(fill.props.numberOfLines).toBeUndefined();
+    expect(Object.assign({}, ...fill.props.style).position).toBeUndefined();
+    const spans = fill.findAll(node => node.type === ('Text' as unknown) && node !== fill);
+    expect(spans[0].children).toEqual(['Red']);
+    expect(spans[0].props.style.color).toBe(toRgbaString({ space: 'srgb', r: 1, g: 0, b: 0, a: 1 }));
+    expect(spans[1].children).toEqual(['\nTwo\nThree\nFour']);
+    const outlines = tree.root.findAll(node => node.type === ('Text' as unknown) && node.props.importantForAccessibility === 'no-hide-descendants');
+    expect(outlines).toHaveLength(2);
+    expect(outlines.every(node => node.props.numberOfLines === undefined && node.props.accessible === false)).toBe(true);
+    act(() => tree.unmount());
+  });
+  it('retains authored typography, animation, opacity and whitespace while rebasing coloured text', () => {
+    const initialStyle: Partial<TextStyleConfig> = {
+      textStyle: 'clean', textAnimation: 'typewriter', opacity: 0.45, fontSize: 37,
+      fontReferenceWidth: 420, lineHeight: 1.4, letterSpacing: 2, underline: true,
+      colorRanges: [{ start: 1, end: 3, fill: { space: 'srgb', r: 1, g: 0, b: 0, a: 1 } }],
+    };
+    const onConfirm = vi.fn();
+    let state!: ReturnType<typeof useTextEditorState>;
+    function Editor() {
+      state = useTextEditorState({ visible: true, initialText: 'abcd', initialStyle, onConfirm });
+      return null;
+    }
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => { tree = TestRenderer.create(<Editor />); });
+    expect(state.animation).toBe('type');
+    act(() => state.setText(' abcd'));
+    // Completion in the same event turn must include the latest native text.
+    act(() => { state.setText(' abcd '); state.handleConfirm(); });
+    expect(onConfirm).toHaveBeenCalledWith(' abcd ', expect.objectContaining({
+      text: ' abcd ', textAnimation: 'typewriter', opacity: 0.45, fontSize: 37,
+      fontReferenceWidth: 420, lineHeight: 1.4, letterSpacing: 2, underline: true,
+      colorRanges: [{ start: 2, end: 4, fill: { space: 'srgb', r: 1, g: 0, b: 0, a: 1 } }],
+    }));
+    act(() => state.handleConfirm());
+    expect(onConfirm).toHaveBeenCalledOnce();
+    act(() => tree.unmount());
+  });
+});
+
+describe('emphasis and spacing authoring', () => {
+  function mountState(initialStyle: Partial<TextStyleConfig> = { textStyle: 'clean' }) {
+    const onConfirm = vi.fn();
+    let state!: ReturnType<typeof useTextEditorState>;
+    function Editor() {
+      state = useTextEditorState({ visible: true, initialText: 'abcd', initialStyle, onConfirm });
+      return null;
+    }
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => { tree = TestRenderer.create(<Editor />); });
+    return { onConfirm, state: () => state, unmount: () => act(() => tree.unmount()) };
+  }
+
+  it('resolves bold and italic into a real bundled face, and underline onto the preview style', () => {
+    const editor = mountState();
+    expect(editor.state().boldAvailable).toBe(true);
+    expect(editor.state().italicAvailable).toBe(true);
+    act(() => { editor.state().setBold(true); editor.state().setItalic(true); editor.state().setUnderline(true); });
+    expect(editor.state().previewTextBase.fontFamily).toBe('Inter_700Bold_Italic');
+    expect(editor.state().previewTextBase.textDecorationLine).toBe('underline');
+    act(() => editor.state().handleConfirm());
+    expect(editor.onConfirm).toHaveBeenCalledWith('abcd', expect.objectContaining({
+      bold: true, italic: true, underline: true, fontFamilyId: 'Inter_700Bold_Italic',
+    }));
+    editor.unmount();
+  });
+
+  it('gates emphasis by the active face so a flag that renders nothing is never authored', () => {
+    const editor = mountState({ textStyle: 'headline' });
+    expect(editor.state().boldAvailable).toBe(false);
+    expect(editor.state().italicAvailable).toBe(false);
+    act(() => { editor.state().setBold(true); editor.state().setItalic(true); editor.state().setUnderline(true); });
+    expect(editor.state().previewTextBase.fontFamily).toBe('Anton_400Regular');
+    expect(editor.state().previewTextBase.textDecorationLine).toBe('underline');
+    act(() => editor.state().handleConfirm());
+    const written = editor.onConfirm.mock.calls[0][1];
+    expect(written.bold).toBeUndefined();
+    expect(written.italic).toBeUndefined();
+    expect(written.underline).toBe(true);
+    editor.unmount();
+  });
+
+  it('preserves authored emphasis across a face that cannot draw it, without writing dead flags', () => {
+    const editor = mountState({ textStyle: 'editorial', bold: true, italic: true });
+    expect(editor.state().previewTextBase.fontFamily).toBe('PlayfairDisplay_700Bold_Italic');
+    act(() => editor.state().setFontId('headline'));
+    expect(editor.state().previewTextBase.fontFamily).toBe('Anton_400Regular');
+    act(() => editor.state().setFontId('editorial'));
+    expect(editor.state().previewTextBase.fontFamily).toBe('PlayfairDisplay_700Bold_Italic');
+    editor.unmount();
+  });
+
+  it('authors tracking and line height on top of the preset defaults', () => {
+    const editor = mountState();
+    expect(editor.state().letterSpacingValue).toBe(0);
+    expect(editor.state().lineHeightValue).toBe(1.35);
+    act(() => { editor.state().setLetterSpacing(2.4); editor.state().setLineHeight(1.6); });
+    expect(editor.state().previewTextBase.letterSpacing).toBe(2.4);
+    expect(editor.state().previewTextBase.lineHeight).toBeCloseTo(15 * 1.6);
+    act(() => editor.state().handleConfirm());
+    expect(editor.onConfirm).toHaveBeenCalledWith('abcd', expect.objectContaining({
+      letterSpacing: 2.4, lineHeight: 1.6,
+    }));
     editor.unmount();
   });
 });

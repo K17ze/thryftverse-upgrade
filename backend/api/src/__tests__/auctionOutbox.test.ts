@@ -191,6 +191,13 @@ function createFakeDb(opts: FakeOpts = {}) {
       throw new Error(`injected failure: ${sql.slice(0, 80)}`);
     }
 
+    // The sweep asks the database for its own instant before it writes a payment
+    // or second-chance deadline (readDatabaseNow, lib/auctionClock.ts). The
+    // double answers that the way Postgres does.
+    if (sql.startsWith('SELECT NOW()::timestamptz')) {
+      return { rows: [{ now: new Date() }] as unknown as T[], rowCount: 1 };
+    }
+
     if (sql === 'BEGIN') {
       inTx = true;
       staged.length = 0;

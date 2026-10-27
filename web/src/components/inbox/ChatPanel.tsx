@@ -23,6 +23,7 @@ import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import { CLOSED_CONFIRM } from './ConfirmSheet';
 import { ChatSafetyBanner } from './ChatSafetyBanner';
+import { requestMessageTranslation } from '@/lib/chat/translation';
 
 // Domain components
 import { ChatHeader } from './panel/ChatHeader';
@@ -286,6 +287,7 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
         onForward={workflow.setForwardTarget}
         onTogglePin={workflow.togglePin}
         onReport={workflow.reportMessage}
+        onTranslate={(m) => requestMessageTranslation(m.id)}
         onCopyText={workflow.copyMessageText}
         askAgentable={workflow.askAgentable}
         onAskAgent={workflow.askAgent}

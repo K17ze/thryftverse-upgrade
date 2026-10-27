@@ -24,6 +24,7 @@ import Reanimated, {
 import { GestureDetector, type ComposedGesture, type GestureType } from 'react-native-gesture-handler';
 import { SAFE_ZONES, type CropDestination } from './cropSheetShared';
 import { cropSheetStyles as styles } from './cropSheetStyles';
+import { TransformChrome } from '../../shared/transformChrome';
 
 interface CropStageProps {
   imageUri: string;
@@ -138,14 +139,40 @@ export function CropStage({
     left: (cropXSV.value + cropWSV.value) * scaleToDisplay,
     height: cropHSV.value * scaleToDisplay }));
 
-  // Grid lines are faintly visible at rest (0.12) and brighten during
-  // interaction (0.35). A completely invisible grid at rest is a usability
-  // defect — users cannot see the crop boundary until they start dragging.
+  // One choreography for every mark in this surface, from
+  // TransformChrome.crop: everything is present at rest so the crop boundary
+  // is legible before the first drag, and everything answers the gesture. The
+  // boundary itself stays the quietest of the three; the corner marks carry
+  // the affordance.
+  const frameChromeStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      isGestureActive.value,
+      [0, 1],
+      [TransformChrome.crop.frameIdleAlpha, TransformChrome.crop.frameActiveAlpha],
+      Extrapolation.CLAMP ) }));
+
+  const cornerChromeStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      isGestureActive.value,
+      [0, 1],
+      [TransformChrome.crop.cornerIdleAlpha, TransformChrome.crop.cornerActiveAlpha],
+      Extrapolation.CLAMP ) }));
+
+  const reticleChromeStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      isGestureActive.value,
+      [0, 1],
+      [TransformChrome.crop.reticleIdleAlpha, TransformChrome.crop.reticleActiveAlpha],
+      Extrapolation.CLAMP ) }));
+
+  // Rule-of-thirds grid: faint at rest, brighter during interaction. A
+  // completely invisible grid at rest is a usability defect — users cannot
+  // see what the crop will do until they start dragging.
   const gridStyle = useAnimatedStyle(() => ({
     opacity: interpolate(
       isGestureActive.value,
       [0, 1],
-      [0.12, 0.35],
+      [TransformChrome.crop.gridIdleAlpha, TransformChrome.crop.gridActiveAlpha],
       Extrapolation.CLAMP ) }));
 
   return (
@@ -185,22 +212,30 @@ export function CropStage({
           pointerEvents="box-none"
         >
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Reanimated.View style={[styles.dimOverlay, { backgroundColor: colors.mediaOverlayScrim, position: 'absolute', top: 0, left: 0, right: 0 }, scrimTopStyle]} />
-            <Reanimated.View style={[styles.dimOverlay, { backgroundColor: colors.mediaOverlayScrim, position: 'absolute', left: 0, right: 0, bottom: 0 }, scrimBottomStyle]} />
-            <Reanimated.View style={[styles.dimOverlay, { backgroundColor: colors.mediaOverlayScrim, position: 'absolute', left: 0 }, scrimLeftStyle]} />
-            <Reanimated.View style={[styles.dimOverlay, { backgroundColor: colors.mediaOverlayScrim, position: 'absolute', right: 0 }, scrimRightStyle]} />
+            <Reanimated.View style={[styles.dimOverlay, { backgroundColor: TransformChrome.crop.dimColor, position: 'absolute', top: 0, left: 0, right: 0 }, scrimTopStyle]} />
+            <Reanimated.View style={[styles.dimOverlay, { backgroundColor: TransformChrome.crop.dimColor, position: 'absolute', left: 0, right: 0, bottom: 0 }, scrimBottomStyle]} />
+            <Reanimated.View style={[styles.dimOverlay, { backgroundColor: TransformChrome.crop.dimColor, position: 'absolute', left: 0 }, scrimLeftStyle]} />
+            <Reanimated.View style={[styles.dimOverlay, { backgroundColor: TransformChrome.crop.dimColor, position: 'absolute', right: 0 }, scrimRightStyle]} />
           </View>
 
+          {/* The crop boundary, drawn as its own overlay so animating its
+              opacity does not dim the grid or the corner marks through the
+              parent. The interactive frame below carries the gesture and no
+              line of its own. */}
+          <Reanimated.View
+            style={[styles.cropBorder, cropFrameStyle, { borderColor: colors.scrimTextPrimary }, frameChromeStyle]}
+            pointerEvents="none" />
+
           <GestureDetector gesture={cropGesture}>
-            <Reanimated.View style={[styles.cropBorder, cropFrameStyle, { borderColor: colors.scrimTextPrimary }]}>
+            <Reanimated.View style={cropFrameStyle}>
               <Reanimated.View style={[styles.gridLineV, { left: '33.33%', backgroundColor: colors.scrimTextSecondary }, gridStyle]} />
               <Reanimated.View style={[styles.gridLineV, { left: '66.66%', backgroundColor: colors.scrimTextSecondary }, gridStyle]} />
               <Reanimated.View style={[styles.gridLineH, { top: '33.33%', backgroundColor: colors.scrimTextSecondary }, gridStyle]} />
               <Reanimated.View style={[styles.gridLineH, { top: '66.66%', backgroundColor: colors.scrimTextSecondary }, gridStyle]} />
-              <View style={[styles.corner, styles.cornerTL, { borderColor: colors.scrimTextPrimary }]} pointerEvents="none" />
-              <View style={[styles.corner, styles.cornerTR, { borderColor: colors.scrimTextPrimary }]} pointerEvents="none" />
-              <View style={[styles.corner, styles.cornerBL, { borderColor: colors.scrimTextPrimary }]} pointerEvents="none" />
-              <View style={[styles.corner, styles.cornerBR, { borderColor: colors.scrimTextPrimary }]} pointerEvents="none" />
+              <Reanimated.View style={[styles.corner, styles.cornerTL, { borderColor: colors.scrimTextPrimary }, cornerChromeStyle]} pointerEvents="none" />
+              <Reanimated.View style={[styles.corner, styles.cornerTR, { borderColor: colors.scrimTextPrimary }, cornerChromeStyle]} pointerEvents="none" />
+              <Reanimated.View style={[styles.corner, styles.cornerBL, { borderColor: colors.scrimTextPrimary }, cornerChromeStyle]} pointerEvents="none" />
+              <Reanimated.View style={[styles.corner, styles.cornerBR, { borderColor: colors.scrimTextPrimary }, cornerChromeStyle]} pointerEvents="none" />
 
               {/* ── Safe-zone overlay ───────────────────────────────
                   When enabled, renders the platform UI regions that will
@@ -254,24 +289,24 @@ export function CropStage({
             accessibilityHint="Tap to set the focal point for this image"
             accessibilityRole="button"
           >
-            <View
+            <Reanimated.View
               style={[
                 styles.focalReticle,
                 {
                   left: effectiveFocal.x * displayW - 10,
                   top: effectiveFocal.y * displayH - 10,
                   borderColor: colors.scrimTextPrimary },
-              ]}
+                reticleChromeStyle ]}
               pointerEvents="none"
             />
-            <View
+            <Reanimated.View
               style={[
                 styles.focalReticleOuter,
                 {
                   left: effectiveFocal.x * displayW - 22,
                   top: effectiveFocal.y * displayH - 22,
                   borderColor: colors.scrimTextPrimary },
-              ]}
+                reticleChromeStyle ]}
               pointerEvents="none"
             />
           </Pressable>

@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, IconGrammar, Control, ThumbSize, Stroke} from '../../theme/designTokens';
+import { Space, Radius, Control, ThumbSize, Stroke} from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
@@ -63,7 +63,7 @@ export function FlagshipAssetCard({
           />
         ) : (
           <View style={[styles.image, styles.imageFallback]} accessibilityElementsHidden>
-            <Ionicons name="image-outline" size={IconGrammar.hero} color={colors.textMuted} />
+            <AppIcon concept="image" size="xl" color="textMuted" decorative />
           </View>
         )}
         <View style={[styles.statusDot, { backgroundColor: statusColor }]} accessibilityElementsHidden />
