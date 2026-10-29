@@ -22,6 +22,10 @@ interface CreatorStudioRouteParams {
   initialMedia?: CreatorInitialMedia[];
   startBlank?: boolean;
   openTemplates?: boolean;
+  /** Route intent: force the camera/gallery entry overlay on open even
+   *  when the document already has content (Create tab, CreateCamera
+   *  redirect, analytics CTAs). Consumed once entry completes. */
+  openEntry?: boolean;
 }
 
 export function CreatorStudioScreen() {
@@ -40,6 +44,7 @@ export function CreatorStudioScreen() {
   const initialMedia = route.params?.initialMedia;
   const startBlank = route.params?.startBlank;
   const openTemplates = route.params?.openTemplates;
+  const openEntry = route.params?.openEntry;
 
   // React Navigation can update params without remounting this shell. Keep
   // the dispatch owner aligned with an explicit route intent while allowing
@@ -64,6 +69,7 @@ export function CreatorStudioScreen() {
         initialMedia={initialMedia}
         startBlank={startBlank}
         openTemplates={openTemplates}
+        openEntry={openEntry}
         onEntryTypeChange={setActiveType}
       />
     );
@@ -85,6 +91,7 @@ export function CreatorStudioScreen() {
         initialMedia={initialMedia}
         startBlank={startBlank}
         openTemplates={openTemplates}
+        openEntry={openEntry}
         onEntryTypeChange={setActiveType}
       />
     );

@@ -48,6 +48,7 @@ import { ActionSheet } from '../components/sheets';
 import { AppIcon } from '../components/common/AppIcon';
 import { AppIconButton } from '../components/common/AppIconButton';
 import { IconSize } from '../theme/iconTokens';
+import { buildListingShareUrl } from '../components/share';
 
 
 type RouteT = RouteProp<RootStackParamList, 'ManageListing'>;
@@ -82,6 +83,8 @@ export default function ManageListingScreen() {
     variant: 'default' | 'danger';
   }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
   const currentUser = useStore((s) => s.currentUser);
+  const updateSellDraft = useStore((s) => s.updateSellDraft);
+  const clearSellDraft = useStore((s) => s.clearSellDraft);
 
   // Offer-to-likers sheet. The batch idempotency key persists across
   // retries inside one sheet session so a failed submit can be safely
@@ -208,7 +211,11 @@ export default function ManageListingScreen() {
   // Rules of Hooks (hooks must not be called after conditional returns).
   const handleShare = async () => {
     try {
-      const deepLink = `thryftverse://product/${item.id}`;
+      // Canonical web share URL (components/share/shareLinks) — the
+      // universal-link host resolves to this listing in-app when installed
+      // and to the web page otherwise; the same URL every share surface
+      // emits (ItemDetail share card, ShareSheet).
+      const deepLink = buildListingShareUrl(item.id);
       await Share.share({
         message: t('manage.shareMessage', {
           title: item.title,
@@ -217,7 +224,7 @@ export default function ManageListingScreen() {
         }),
       });
     } catch {
-      // silently fail
+      show(t('manage.shareFailed'), 'error');
     }
   };
 
@@ -362,9 +369,28 @@ export default function ManageListingScreen() {
   };
 
   const handleSellSimilar = () => {
-    // eBay `action_sell_similar` — opens the composer for a new listing.
-    // The Sell route takes no prefill params, so this honestly starts a
-    // fresh listing flow rather than pretending to clone this one.
+    // eBay `action_sell_similar` — copies this listing's details into a new
+    // draft. The Sell route takes no params, but the composer hydrates
+    // from the shared `sellDraft` store on mount (useSellDraftPersistence),
+    // so seed it here. A cleared draft is required: merging onto an
+    // in-progress draft would leave stale fields (photos, subcategory,
+    // tags) attached to a listing they don't describe.
+    clearSellDraft();
+    updateSellDraft({
+      title: item.title,
+      description: item.description,
+      price: String(item.priceGbp),
+      categoryId: item.category ?? undefined,
+      subcategoryId: item.subcategory ?? undefined,
+      brand: item.brand ?? undefined,
+      size: item.size ?? undefined,
+      condition: item.condition ?? undefined,
+      listingMode: 'sell_now',
+    });
+    // Media is intentionally NOT copied — remote CDN photos can't attach
+    // to a new listing without a verified upload finalization
+    // (listingPublication requires a finalizationId per attachment), so
+    // the seller re-picks photos rather than hitting a dead-end publish.
     navigation.navigate('Sell');
   };
 
@@ -554,7 +580,9 @@ export default function ManageListingScreen() {
         <View style={styles.iconActionsRow}>
           <AnimatedPressable
             style={styles.iconAction}
-            onPress={() => navigation.navigate('CreatorStudio', { type: 'poster' })}
+            // Seed the poster's first frame with the listing's cover photo
+            // (CreatorStudio initialMediaUri → page-0 media layer).
+            onPress={() => navigation.navigate('CreatorStudio', { type: 'poster', ...(images[0] ? { initialMediaUri: images[0] } : {}) })}
             accessibilityLabel={t('manage.a11y.createPoster')}
             accessibilityRole="button"
             accessibilityHint={t('manage.a11y.createPosterHint')}

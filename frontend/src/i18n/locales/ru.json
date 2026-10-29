@@ -2149,6 +2149,11 @@
    "adjust": {
       "exposure": "Экспозиция",
       "contrast": "Контраст",
+      "highlights": "Света",
+      "shadows": "Тени",
+      "vibrance": "Сочность",
+      "sharpness": "Резкость",
+      "grain": "Зерно",
       "saturation": "Насыщенность",
       "temperature": "Цветовая температура",
       "tint": "Оттенок",

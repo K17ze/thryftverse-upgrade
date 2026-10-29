@@ -1,33 +1,34 @@
 /**
- * PosterTopBar — presentational top-bar chrome for the Poster composer.
+ * PosterTopBar — the Poster composer's wiring of the shared composer
+ * chrome template (creator/shared/ComposerTopBar.tsx).
  *
- * Extracted from PosterComposerScreen to separate the top-bar render tree
- * (back, audio mute, quick save, undo/redo, Next) from the screen's state
- * orchestration. This component owns no state and uses no hooks — it renders
- * purely from props.
+ * The template owns the chrome grammar — bar geometry, ghost icon
+ * controls, the undo/redo pair, the primary pill, the selection-mode
+ * variants, the scrim gradient and the manipulation-fade contract. This
+ * component only maps Poster state and handlers onto it:
  *
- * The top bar recedes during active layer manipulation: the parent passes a
- * Reanimated `chromeFadeStyle` (animated opacity) and an `isManipulating`
- * flag that switches pointer events off while the chrome is dimmed.
+ *   - Multi-select (multiSelectCount != null): Done · "N selected" · Select all
+ *   - Selection (hasSelection):                Done · Undo · More
+ *   - Default:                                 Back · Audio? · Save ·
+ *                                              autosave · Undo · Redo | Next
  *
- * Three modes:
- *   - Multi-select mode (multiSelectCount != null): Done · "N selected" · Select all
- *   - Selection mode (hasSelection): Done · More
- *   - Default mode: Close · Audio · Save · Undo · Redo · Next
+ * Poster's default-mode context actions — the audio mute toggle, the
+ * quick-save draft ghost and the autosave affordance — are Poster
+ * affordances injected through the template's contextActions slot.
  */
 import React from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, type ViewStyle, type TextStyle } from 'react-native';
-import { AppIcon } from '../../components/common/AppIcon';
-import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
-import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
+import type { useAnimatedStyle } from 'react-native-reanimated';
 
-import { Scrim, IconGrammar } from '../../theme/designTokens';
+import { AppIcon } from '../../components/common/AppIcon';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { PressScale } from '../shared/CreatorAnimations';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { ActiveSheet } from './useActiveSheet';
+import {
+  ComposerAutosaveAffordance,
+  ComposerIconButton,
+  ComposerTopBar,
+} from '../shared/ComposerTopBar';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -36,31 +37,7 @@ import type { ActiveSheet } from './useActiveSheet';
  */
 type Haptic = ReturnType<typeof useHaptic>;
 
-/**
- * The subset of the screen's StyleSheet styles the top bar renders. The
- * parent passes its full `styles` object; only these keys are read.
- */
-export interface PosterTopBarStyles {
-  topBarContainer: ViewStyle;
-  topBar: ViewStyle;
-  topBarRow: ViewStyle;
-  topBtn: ViewStyle;
-  doneText: TextStyle;
-  topCenter: ViewStyle;
-  topRight: ViewStyle;
-  topLeftGroup: ViewStyle;
-  unsavedDot: ViewStyle;
-  topCenterGroup: ViewStyle;
-  topRightGroup: ViewStyle;
-  publishBtn: ViewStyle;
-  publishBtnText: TextStyle;
-  selectionCountBadge: ViewStyle;
-  selectionCountText: TextStyle;
-}
-
 export interface PosterTopBarProps {
-  /** Screen styles (the parent's full createStyles() object). */
-  styles: PosterTopBarStyles;
   /** Theme colors. */
   colors: ThemeColors;
   /** Top safe-area inset (padding above the bar). */
@@ -120,7 +97,6 @@ export interface PosterTopBarProps {
 // ── Component ────────────────────────────────────────────────────────
 
 export function PosterTopBar({
-  styles,
   colors,
   topInset,
   chromeFadeStyle,
@@ -150,186 +126,73 @@ export function PosterTopBar({
   onSelectAll,
 }: PosterTopBarProps) {
   const { t } = useAppTranslation('creator');
+  const mode = multiSelectCount != null ? 'multiSelect' : hasSelection ? 'selection' : 'default';
+
   return (
-    <Reanimated.View
-      style={[styles.topBarContainer, { paddingTop: topInset }, chromeFadeStyle]}
-      pointerEvents={isManipulating ? 'none' : 'auto'}
-    >
-      <LinearGradient
-        colors={Scrim.top.colors}
-        locations={Scrim.top.locations}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      <View style={styles.topBar}>
-        <View style={styles.topBarRow}>
-          {multiSelectCount != null ? (
-            /* During multi-select: Done · "N selected" · Select all —
-               same grammar as the Look composer. */
-            <>
-              <PressScale
-                onPress={onExitMultiSelect}
-                style={styles.topBtn}
-                accessibilityLabel={t('common:buttons.done')}
-                accessibilityHint={t('composer.exitMultiSelectHint')}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              >
-                <Text style={styles.doneText}>{t('common:buttons.done')}</Text>
-              </PressScale>
-
-              <View style={styles.topCenter}>
-                <View style={[styles.selectionCountBadge, { backgroundColor: colors.brand }]}>
-                  <Text style={[styles.selectionCountText, { color: colors.textInverse }]}>
-                    {t('composer.selectedCount', { count: multiSelectCount })}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.topRight}>
-                <PressScale
-                  onPress={() => { haptic.light(); onSelectAll?.(); }}
-                  style={styles.topBtn}
-                  accessibilityLabel={t('composer.selectAll')}
-                  accessibilityHint={t('composer.selectAllHint')}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                >
-                  <AppIcon name="checkbox-outline" size="standard" color="scrimTextPrimary" decorative />
-                </PressScale>
-              </View>
-            </>
-          ) : hasSelection ? (
-            /* During selection: Done · More */
-            <>
-              <PressScale
-                onPress={() => { haptic.light(); selectLayer(null); }}
-                style={styles.topBtn}
-                accessibilityLabel={t('common:buttons.done')}
-                accessibilityHint={t('composer.deselectHint')}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              >
-                <Text style={styles.doneText}>{t('common:buttons.done')}</Text>
-              </PressScale>
-
-              <View style={styles.topCenter} />
-
-              <View style={styles.topRight}>
-                <PressScale
-                  onPress={() => { haptic.light(); openSheet('overflow'); }}
-                  style={styles.topBtn}
-                  accessibilityLabel={t('composer.moreOptions')}
-                  accessibilityHint={t('composer.moreOptionsHint')}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                >
-                  <AppIcon concept="more" size="standard" color="scrimTextPrimary" decorative />
-                </PressScale>
-              </View>
-            </>
-          ) : (
-            /* Default: Close · Audio · Save · Undo · Redo · Next (Instagram/Snapchat flagship) */
-            <>
-              <View style={styles.topLeftGroup}>
-                <PressScale
-                  onPress={handleBack}
-                  style={styles.topBtn}
-                  accessibilityLabel={t('composer.closeEditor')}
-                  accessibilityHint={t('composer.closeEditorHint')}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                >
-                  <AppIcon concept="close" size="standard" color="scrimTextPrimary" decorative />
-                </PressScale>
-                {isDirty && <View style={[styles.unsavedDot, { backgroundColor: colors.scrimTextPrimary }]} />}
-              </View>
-
-              <View style={styles.topCenterGroup}>
-                {/* Video/audio live mute toggle */}
-                {(hasAudioContent || hasVideoContent) && (
-                  <PressScale
-                    onPress={handleToggleAudioMute}
-                    style={styles.topBtn}
-                    accessibilityLabel={isAudioMuted ? t('composer.unmuteAudio') : t('composer.muteAudio')}
-                    accessibilityHint={t('composer.audioMuteHint')}
-                    hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                  >
-                    <AppIcon
-                      name={isAudioMuted ? 'volume-mute' : 'volume-high'}
-                      size="standard"
-                      color="scrimTextPrimary"
-                      glyphStyle={{ opacity: isAudioMuted ? 0.7 : 1 }}
-                      decorative
-                    />
-                  </PressScale>
-                )}
-
-                {/* Quick Save to drafts */}
-                <PressScale
-                  onPress={handleQuickSaveDraft}
-                  disabled={isQuickSaving}
-                  style={[styles.topBtn, { opacity: isQuickSaving ? 0.5 : 1 }]}
-                  accessibilityLabel={t('composer.saveDraft')}
-                  accessibilityHint={t('composer.saveDraftHint')}
-                  hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                >
-                  <AppIcon concept="bookmark" size="standard" color="scrimTextPrimary" decorative />
-                </PressScale>
-
-                {/* Subtle autosave indicator — silent, no toast (anti-AI: no motion) */}
-                {isAutosaving ? (
-                  <ActivityIndicator size={12} color={colors.scrimTextSecondary} />
-                ) : (
-                  lastAutosaveAt !== null &&
-                  Date.now() - lastAutosaveAt < 5000 && (
-                    <View
-                      accessible
-                      accessibilityLabel={t('composer.autosaved')}
-                      accessibilityHint={t('composer.autosavedHint')}
-                    >
-                      <AppIcon name="checkmark-circle" size="micro" color="scrimTextSecondary" decorative />
-                    </View>
-                  )
-                )}
-
-                <PressScale
-                  onPress={handleUndo}
-                  disabled={!canUndo}
-                  style={[styles.topBtn, { opacity: canUndo ? 1 : 0.3 }]}
-                  accessibilityLabel={t('composer.undo')}
-                  accessibilityHint={undoLabel ? t('composer.undoNamed', { label: undoLabel }) : t('composer.undoHint')}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !canUndo }}
-                  hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                >
-                  <CreatorGlyph name="undo" size={IconGrammar.standard} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
-                </PressScale>
-                <PressScale
-                  onPress={handleRedo}
-                  disabled={!canRedo}
-                  style={[styles.topBtn, { opacity: canRedo ? 1 : 0.3 }]}
-                  accessibilityLabel={t('composer.redo')}
-                  accessibilityHint={redoLabel ? t('composer.redoNamed', { label: redoLabel }) : t('composer.redoHint')}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !canRedo }}
-                  hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                >
-                  <CreatorGlyph name="redo" size={IconGrammar.standard} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
-                </PressScale>
-              </View>
-
-              <View style={styles.topRightGroup}>
-                <PressScale
-                  onPress={() => { haptic.medium(); openSheet('publish'); }}
-                  style={[styles.publishBtn, { backgroundColor: colors.brand }]}
-                  accessibilityLabel={t('composer.next')}
-                  accessibilityHint={t('composer.nextHint')}
-                  scale={0.97}
-                  hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
-                >
-                  <Text style={[styles.publishBtnText, { color: colors.textInverse }]}>{t('composer.next')}</Text>
-                </PressScale>
-              </View>
-            </>
+    <ComposerTopBar
+      colors={colors}
+      topInset={topInset}
+      chromeFadeStyle={chromeFadeStyle}
+      isManipulating={isManipulating}
+      mode={mode}
+      onBack={handleBack}
+      isDirty={isDirty}
+      contextActions={
+        <>
+          {/* Video/audio live mute toggle */}
+          {(hasAudioContent || hasVideoContent) && (
+            <ComposerIconButton
+              onPress={handleToggleAudioMute}
+              label={isAudioMuted ? t('composer.unmuteAudio') : t('composer.muteAudio')}
+              hint={t('composer.audioMuteHint')}
+            >
+              <AppIcon
+                name={isAudioMuted ? 'volume-mute' : 'volume-high'}
+                size="standard"
+                color="scrimTextPrimary"
+                glyphStyle={{ opacity: isAudioMuted ? 0.7 : 1 }}
+                decorative
+              />
+            </ComposerIconButton>
           )}
-        </View>
-      </View>
-    </Reanimated.View>
+
+          {/* Quick Save to drafts — ghost affordance, scrim glyph only */}
+          <ComposerIconButton
+            onPress={handleQuickSaveDraft}
+            disabled={isQuickSaving}
+            style={{ opacity: isQuickSaving ? 0.5 : 1 }}
+            label={t('composer.saveDraft')}
+            hint={t('composer.saveDraftHint')}
+          >
+            <AppIcon concept="bookmark" size="standard" color="scrimTextPrimary" decorative />
+          </ComposerIconButton>
+
+          {/* Subtle autosave indicator — silent, no toast (anti-AI: no motion) */}
+          <ComposerAutosaveAffordance
+            isSaving={isAutosaving}
+            showSavedCheck={lastAutosaveAt !== null && Date.now() - lastAutosaveAt < 5000}
+            colors={colors}
+          />
+        </>
+      }
+      onUndo={handleUndo}
+      canUndo={canUndo}
+      undoLabel={undoLabel}
+      onRedo={handleRedo}
+      canRedo={canRedo}
+      redoLabel={redoLabel}
+      onDone={
+        mode === 'multiSelect'
+          ? onExitMultiSelect
+          : () => { haptic.light(); selectLayer(null); }
+      }
+      doneHint={mode === 'multiSelect' ? t('composer.exitMultiSelectHint') : t('composer.deselectHint')}
+      onOverflow={() => { haptic.light(); openSheet('overflow'); }}
+      multiSelectCount={multiSelectCount}
+      onSelectAll={onSelectAll ? () => { haptic.light(); onSelectAll(); } : undefined}
+      primaryLabel={t('composer.next')}
+      primaryHint={t('composer.nextHint')}
+      onPrimary={() => { haptic.medium(); openSheet('publish'); }}
+    />
   );
 }

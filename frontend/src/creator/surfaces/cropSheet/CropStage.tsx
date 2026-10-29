@@ -6,7 +6,7 @@
  * Gesture worklets are untouched — the composed gesture arrives as a prop.
  */
 import React from 'react';
-import { Space } from '../../../theme/designTokens';
+import { Space, Radius } from '../../../theme/designTokens';
 import {
   View,
   Text,
@@ -185,7 +185,7 @@ export function CropStage({
             </Text>
             <PressScale
               onPress={onRetry}
-              style={{ paddingHorizontal: Space.lg, paddingVertical: Space.smMd, borderRadius: 8, backgroundColor: colors.surface }}
+              style={{ paddingHorizontal: Space.lg, paddingVertical: Space.smMd, borderRadius: Radius.md, backgroundColor: colors.surface }}
               accessibilityLabel={t('crop.retry')}
               accessibilityHint="Retries the crop"
               accessibilityRole="button"

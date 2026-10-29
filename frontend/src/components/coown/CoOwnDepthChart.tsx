@@ -204,13 +204,13 @@ export function CoOwnDepthChart({
   const lastPriceText = lastPrice != null ? groupedNumber(lastPrice) : '';
   const summaryParts: string[] = [];
   if (bestBid != null && bidDepth != null) {
-    summaryParts.push(`best bid ${bestBidText} 1ZE with ${formatDepth(bidDepth)} units`);
+    summaryParts.push(`best bid ${bestBidText} GBP with ${formatDepth(bidDepth)} units`);
   }
   if (bestAsk != null && askDepth != null) {
-    summaryParts.push(`best ask ${bestAskText} 1ZE with ${formatDepth(askDepth)} units`);
+    summaryParts.push(`best ask ${bestAskText} GBP with ${formatDepth(askDepth)} units`);
   }
-  summaryParts.push(`mid price ${midPriceText} 1ZE`);
-  if (lastPrice != null) summaryParts.push(`last trade ${lastPriceText} 1ZE`);
+  summaryParts.push(`mid price ${midPriceText} GBP`);
+  if (lastPrice != null) summaryParts.push(`last trade ${lastPriceText} GBP`);
   const depthSummary = `Order book depth: ${summaryParts.join(', ')}.`;
 
   return (
@@ -293,7 +293,7 @@ export function CoOwnDepthChart({
             {!compact && bestBid != null ? bestBidText : ''}
           </Text>
           <Text style={[styles.priceLabel, styles.priceLabelMid, { color: colors.textPrimary, textAlign: 'center' }]}>
-            {midPriceText}
+            {midPriceText} GBP
           </Text>
           <Text style={[styles.priceLabel, { color: colors.coownDown, textAlign: 'right' }]}>
             {!compact && bestAsk != null ? bestAskText : ''}

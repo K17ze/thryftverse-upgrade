@@ -3,7 +3,7 @@
  * EffectNodes) and the persisted composition `filter` node.
  *
  * The 10 named flagship presets resolve by `id` at render time
- * (FILTER_PRESET_MATRICES / resolveColorMatrix). Registry effects
+ * (NAMED_FILTER_RECIPES). Registry effects
  * (`AIEffectRegistry`) have ids outside that set, so persisting only
  * `{ type: 'filter', id, amount }` fails closed to identity on every
  * surface — the authored effect silently drops in preview AND export.
@@ -33,8 +33,21 @@ function toRecipeNode(node: RenderNode): RecipeNode | null {
       return { type: 'blur', radius: node.radius };
     case 'grain':
       return { type: 'grain', amount: node.amount };
+    case 'curves':
+      return {
+        type: 'curves',
+        master: node.master, r: node.r, g: node.g, b: node.b,
+      };
+    case 'lut':
+      // Inline LUT tables persist — RecipeNodeSchema carries the
+      // size+data variant end-to-end (salvage, save contract, backend
+      // renderer). assetId references have no resolvable content here —
+      // they fail closed to identity at render time regardless.
+      return typeof node.size === 'number' && typeof node.data === 'string'
+        ? { type: 'lut', size: node.size, data: node.data }
+        : null;
     default:
-      // lut / mask nodes have no persisted recipe representation.
+      // mask nodes have no persisted recipe representation.
       return null;
   }
 }

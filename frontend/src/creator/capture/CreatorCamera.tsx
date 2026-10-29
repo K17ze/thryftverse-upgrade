@@ -54,7 +54,7 @@ import { useRecentGallery } from './useRecentGallery';
 import { useCameraReview } from './useCameraReview';
 import { useCameraRecording } from './useCameraRecording';
 import { useCaptureGestures } from './useCaptureGestures';
-import { DEFAULT_SPEED } from './captureConstants';
+import { DEFAULT_SPEED, PHOTOBOOTH_FRAME_COUNT } from './captureConstants';
 import { bandFor } from '../shared/creatorBands';
 
 // ── CreatorCamera ────────────────────────────────────────────────────
@@ -168,11 +168,12 @@ export default function CreatorCamera({
   const [zoomIndex, setZoomIndex] = useState<ZoomStepIndex>(0);
   // ── Real-time camera effect (Skia frame processor) ──
   // The selected effect is applied to the live preview via a GPU Skia
-  // frame processor (useSkiaFrameProcessor). The effect is also attached
-  // to the captured media payload so the timeline/export engine applies
-  // the same color matrix post-capture.
+  // frame processor (useCameraEffectProcessor — the shared DEVELOP_SKSL
+  // LUT pipeline). The effect is also attached to the captured media
+  // payload so the timeline/export engine re-applies the same recipe
+  // post-capture — the viewfinder grade and the editor grade are the
+  // same bake.
   const [cameraEffect, setCameraEffect] = useState<CameraEffectId>('none');
-  const effectFrameProcessor = useCameraEffectProcessor(cameraEffect);
   const [focusPoint, setFocusPoint] = useState<{ x: number; y: number } | null>(null);
   const captureFlash = useSharedValue(0);
 
@@ -242,7 +243,16 @@ export default function CreatorCamera({
     handleGreenScreenCancel,
     handleOpenGreenScreen,
     handleEffectChange,
+    layoutSize,
+    captureGridLayout,
+    handleLayoutChange,
   } = cameraTools;
+  // The frame processor consumes the green-screen recipe too: the live
+  // viewfinder composites the picked backdrop under the keyed frame via
+  // the same CHROMA_KEY_SKSL maths the editor layer and backend raster
+  // run, and the captured media carries the same settings so the timeline
+  // re-renders an identical composite post-capture.
+  const effectFrameProcessor = useCameraEffectProcessor(cameraEffect, greenScreenSettings);
   const {
     lastItem,
     recentItems,
@@ -258,6 +268,7 @@ export default function CreatorCamera({
     speedMode,
     cameraEffect,
     greenScreenSettings,
+    captureGridLayout,
     onCapture,
     onCaptureBatch,
   });
@@ -290,6 +301,7 @@ export default function CreatorCamera({
     speedMode,
     cameraEffect,
     greenScreenSettings,
+    captureGridLayout,
     onCaptureBatch,
     captureFlash,
     pressHeldRef,
@@ -306,6 +318,13 @@ export default function CreatorCamera({
     handsFreeMode,
     handsFreeCountdown,
     toggleHandsFree,
+    photoboothMode,
+    togglePhotobooth,
+    photoboothActive,
+    photoboothFrame,
+    cancelPhotobooth,
+    boomerangMode,
+    toggleBoomerang,
     countdownTextStyle,
   } = recording;
 
@@ -371,8 +390,9 @@ export default function CreatorCamera({
 
   const toggleFacing = useCallback(() => {
     // Swapping the device mid-take reconfigures the camera session under a
-    // live recorder — refuse instead of corrupting the recording.
-    if (isRecording) return;
+    // live recorder — refuse instead of corrupting the recording. Same for
+    // a photobooth strip mid-sequence.
+    if (isRecording || photoboothActive) return;
     haptic.selection();
     setCameraReady(false);
     setCameraInitError(false);
@@ -386,7 +406,7 @@ export default function CreatorCamera({
     }
     setFacing((p) => (p === 'back' ? 'front' : 'back'));
     // device is reactive — useCameraDevice(facing) will resolve the new device
-  }, [haptic, reducedMotion, flipOpacity, isRecording, setCameraReady, setCameraInitError]);
+  }, [haptic, reducedMotion, flipOpacity, isRecording, photoboothActive, setCameraReady, setCameraInitError]);
 
   const {
     doubleTapGesture,
@@ -464,6 +484,7 @@ export default function CreatorCamera({
           flash={flash}
           effectiveZoom={effectiveZoom}
           effectFrameProcessor={effectFrameProcessor}
+          greenScreenActive={!!greenScreenSettings?.backgroundUri}
           cameraReady={cameraReady}
           showInitLabel={showInitLabel}
           spinnerStyle={spinnerStyle}
@@ -495,6 +516,7 @@ export default function CreatorCamera({
         showGrid={showGrid}
         showFramingGuides={showFramingGuides}
         viewport={viewport}
+        layoutGridSize={captureGridLayout?.size ?? null}
       />
 
       {/* Focus reticle — real AE/AF/AWB metering via focusTo() on
@@ -565,18 +587,22 @@ export default function CreatorCamera({
         lockZoneRef={lockZoneRef}
         lockHot={lockHot}
         onShutterPress={handleShutterPress}
-        onShutterLongPress={CAMERA_VIDEO_CAPTURE_ENABLED && cameraEffect === 'none' ? handleShutterLongPress : undefined}
-        onShutterPressOut={CAMERA_VIDEO_CAPTURE_ENABLED && cameraEffect === 'none' ? handleShutterPressOut : undefined}
+        onShutterLongPress={CAMERA_VIDEO_CAPTURE_ENABLED && cameraEffect === 'none' && !greenScreenSettings ? handleShutterLongPress : undefined}
+        onShutterPressOut={CAMERA_VIDEO_CAPTURE_ENABLED && cameraEffect === 'none' && !greenScreenSettings ? handleShutterPressOut : undefined}
         onHoldTouchStart={handleHoldTouchStart}
         onHoldTouchMove={handleHoldTouchMove}
         cameraReady={cameraReady}
         recordingProgress={recordingProgress}
         recordingRingScale={recordingRingScale}
         speedMode={speedMode}
-        videoCaptureEnabled={CAMERA_VIDEO_CAPTURE_ENABLED && cameraEffect === 'none'}
-        showLensStrip={!isRecording && !isVisualSearch}
+        videoCaptureEnabled={CAMERA_VIDEO_CAPTURE_ENABLED && cameraEffect === 'none' && !greenScreenSettings}
+        showLensStrip={!isRecording && !photoboothActive && !isVisualSearch}
         cameraEffect={cameraEffect}
         onSelectEffect={handleEffectChange}
+        photoboothActive={photoboothActive}
+        photoboothFrame={photoboothFrame}
+        photoboothFrameCount={PHOTOBOOTH_FRAME_COUNT}
+        onPhotoboothCancel={cancelPhotobooth}
       />
 
       {/* ── Consolidated status region ───────────────────────────────────
@@ -635,7 +661,13 @@ export default function CreatorCamera({
         hasCapturedUri={!!capturedUri}
         isVisualSearch={isVisualSearch}
         isRecording={isRecording}
-        videoCaptureEnabled={CAMERA_VIDEO_CAPTURE_ENABLED && cameraEffect === 'none'}
+        videoCaptureEnabled={CAMERA_VIDEO_CAPTURE_ENABLED && cameraEffect === 'none' && !greenScreenSettings}
+        photoboothMode={photoboothMode}
+        onTogglePhotobooth={togglePhotobooth}
+        boomerangMode={boomerangMode}
+        onToggleBoomerang={toggleBoomerang}
+        layoutSize={layoutSize}
+        onLayoutChange={handleLayoutChange}
       />
 
       {/* Optional bottom overlay (e.g. mode switcher) */}
@@ -649,6 +681,7 @@ export default function CreatorCamera({
         insets={insets}
         isVisualSearch={isVisualSearch}
         composerActions={reviewComposerActions}
+        cameraEffect={cameraEffect}
         onRetake={handleRetake}
         onConfirm={handleConfirmCapture}
       />

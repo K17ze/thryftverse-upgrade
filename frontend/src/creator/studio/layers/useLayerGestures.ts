@@ -15,7 +15,8 @@ import { beginLayerManipulation, finishLayerManipulation, settleLayerManipulatio
 import { applyRotationDetent, applyScaleConstraint, snapWithHysteresis } from './layerTransformSnap';
 import {
   RAD_TO_DEG,
-  TRASH_ZONE_THRESHOLD,
+  TRASH_ZONE_X_RADIUS,
+  TRASH_ZONE_Y_MIN,
   normaliseDegrees } from './layerGeometry';
 
 export type MultiDragChannel = {
@@ -92,10 +93,19 @@ export interface LayerGestureParams {
   canvasWidth: number;
   canvasHeight: number;
   isMultiSelectActive?: boolean;
+  /** When true the layer is the page's full-bleed base media — the canvas
+   *  surface itself, not a movable sticker. Direct manipulation
+   *  (pan/pinch/rotate/trash) is stripped; the layer keeps only tap and a
+   *  hold-style long-press so the host can treat it like canvas chrome
+   *  (deselect on tap, compare-to-original on hold). */
+  baseMedia?: boolean;
   onPress?: (layerId: string) => void;
   onTransformChange?: (layerId: string, updates: Partial<CreatorLayer>) => void;
   onDoubleTap?: (layerId: string) => void;
   onLongPress?: (layerId: string) => void;
+  /** Fires when the base-media hold ends (finger up or gesture cancel) so
+   *  the host can release compare-to-original. Used only with baseMedia. */
+  onLongPressEnd?: () => void;
   onContextMenu?: (layer: CreatorLayer) => void;
   onDelete?: (layerId: string) => void;
   onMultiDragStart?: () => void;
@@ -144,10 +154,12 @@ export function useLayerGestures({
   canvasWidth,
   canvasHeight,
   isMultiSelectActive,
+  baseMedia = false,
   onPress,
   onTransformChange,
   onDoubleTap,
   onLongPress,
+  onLongPressEnd,
   onContextMenu,
   onDelete,
   onMultiDragStart,
@@ -459,8 +471,12 @@ export function useLayerGestures({
             multiDrag.dx.value = e.translationX;
             multiDrag.dy.value = e.translationY;
           } else if (!isMultiSelectActive && isInTrashZoneSV && onDelete) {
+            // The trash hot-zone is a small bottom-centre pill (see
+            // layerGeometry): dropping anywhere else in the bottom band —
+            // where captions and tags normally live — keeps the layer.
+            const normX = newX / canvasWidth;
             const normY = newY / canvasHeight;
-            const inside = normY > TRASH_ZONE_THRESHOLD ? 1 : 0;
+            const inside = normY >= TRASH_ZONE_Y_MIN && Math.abs(normX - 0.5) <= TRASH_ZONE_X_RADIUS ? 1 : 0;
             if (inside !== wasInTrashZoneSV.value) {
               wasInTrashZoneSV.value = inside;
               isInTrashZoneSV.value = inside;
@@ -471,7 +487,7 @@ export function useLayerGestures({
           }
         })
         .onFinalize((_event, success) => finishManipulation(PAN_PART, success)),
-    [mode, layer.locked, layer.id, translateX, translateY, startX, startY, beginManipulation, finishManipulation, session, multiEpoch, isMultiSelectActive, onMultiDragStart, onMultiDragCommit, onDelete, canvasHeight, isInTrashZoneSV, wasInTrashZoneSV, onTrashZoneEnter, haptic, snapTargetX, snapTargetY, didSnap, snapIndexXSV, snapIndexYSV, multiDrag, handlePress, setShowGuides]
+    [mode, layer.locked, layer.id, translateX, translateY, startX, startY, beginManipulation, finishManipulation, session, multiEpoch, isMultiSelectActive, onMultiDragStart, onMultiDragCommit, onDelete, canvasWidth, canvasHeight, isInTrashZoneSV, wasInTrashZoneSV, onTrashZoneEnter, haptic, snapTargetX, snapTargetY, didSnap, snapIndexXSV, snapIndexYSV, multiDrag, handlePress, setShowGuides]
   );
 
   const pinchGesture = useMemo(
@@ -564,19 +580,50 @@ export function useLayerGestures({
     [mode, handleLongPress]
   );
 
+  // ── Base-media hold (full-bleed canvas media) ──────────────────────
+  // The base media IS the canvas surface. It keeps no transform gestures:
+  // a hold fires the parent's compare-to-original on activation and its
+  // release end on finalize (finger up, cancel or fail — end is always
+  // safe to fire because compare restore is idempotent).
+  const baseMediaLongPressGesture = useMemo(
+    () =>
+      Gesture.LongPress()
+        .enabled(mode === 'edit')
+        .minDuration(300)
+        .onEnd((_event, success) => {
+          if (success) runOnJS(handleLongPress)();
+        })
+        .onFinalize(() => {
+          if (onLongPressEnd) runOnJS(onLongPressEnd)();
+        }),
+    [mode, handleLongPress, onLongPressEnd]
+  );
+
   // ── Simultaneous gestures ──
   // Pan, pinch, and rotation all work together simultaneously so the user
   // can drag + resize + rotate a layer in one fluid motion. Tap,
   // double-tap, and long-press race with the transform gestures so they
   // don't fire mid-drag.
+  //
+  // NOTE — tap latency: `Gesture.Exclusive(doubleTap, tap)` intentionally
+  // delays single taps by up to the double-tap window (maxDelay 240ms) so
+  // a tap is never misread as the first half of a double-tap-to-edit.
+  // That is standard IG/Snap grammar: selection commits ~240ms after
+  // finger-up. Deliberate, not a bug — do not "fix" it by racing tap
+  // immediately unless double-tap-to-edit is removed.
   const composedGesture = useMemo(
-    () => Gesture.Race(
-      Gesture.Simultaneous(panGesture, pinchGesture, rotationGesture),
-      longPressGesture,
-      Gesture.Exclusive(doubleTapGesture, tapGesture),
-    ),
-    [panGesture, pinchGesture, rotationGesture, tapGesture, doubleTapGesture, longPressGesture]
+    () => baseMedia
+      ? Gesture.Race(
+        baseMediaLongPressGesture,
+        Gesture.Exclusive(doubleTapGesture, tapGesture),
+      )
+      : Gesture.Race(
+        Gesture.Simultaneous(panGesture, pinchGesture, rotationGesture),
+        longPressGesture,
+        Gesture.Exclusive(doubleTapGesture, tapGesture),
+      ),
+    [baseMedia, baseMediaLongPressGesture, panGesture, pinchGesture, rotationGesture, tapGesture, doubleTapGesture, longPressGesture]
   );
 
-  return { composedGesture, gestureBadge, beginManipulation, finishManipulation, session, pendingTransform };
+  return { composedGesture, panGesture, gestureBadge, beginManipulation, finishManipulation, session, pendingTransform };
 }

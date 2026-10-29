@@ -7,6 +7,7 @@ import type { EmojiStroke } from './EmojiStroke';
 
 let preview: React.ComponentProps<typeof EmojiStroke>;
 vi.mock('./EmojiStroke', () => ({ EmojiStroke: (props: typeof preview) => { preview = props; return null; } }));
+vi.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => false }));
 vi.mock('@shopify/react-native-skia', () => ({ Canvas: (props: { children: React.ReactNode }) =>
   React.createElement('canvas', {}, props.children), Path: () => null, Skia: {} }));
 

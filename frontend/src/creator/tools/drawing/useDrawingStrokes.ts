@@ -9,8 +9,10 @@
  *   crossings and no React re-renders mid-stroke. The JS thread is touched
  *   exactly twice per stroke: once at begin (mount the live renderer with
  *   the fixed brush meta) and once at end (commit the full point array).
- *   The emoji brush keeps the legacy JS accumulation because its stamp
- *   layout is computed in JS and rendered through the same Skia canvas.
+ *   Brushes whose marks are stamped along the stroke rather than swept
+ *   (emoji artwork, plus the textured-stamp roughened brushes — marker,
+ *   highlighter, chalk) keep the legacy JS accumulation because their
+ *   stamp layout is computed in JS from the raw points.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { runOnUIAsync } from 'react-native-worklets';
@@ -23,6 +25,7 @@ import {
 import { Skia } from '@shopify/react-native-skia';
 import type { BrushType, EmojiBrushConfig, Stroke } from './DrawingTypes';
 import { skiaAvailable, smoothPathToSkia, type SkPath } from './drawingSkia';
+import { BRUSH_LOOKS } from '../../../../modules/thryft-media-export/src/brushGraph';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 import { drawingPointFromViewport, drawingPointIsInside, type DrawingInputTransform } from './drawingViewport';
 import { simplifyStrokePoints } from './drawingSmoothing';
@@ -212,8 +215,13 @@ export function useDrawingStrokes({
     [appendStroke, acknowledgeCommit],
   );
 
-  // ── Pan gesture — UI thread; emoji detours to the JS path above ──
+  // ── Pan gesture — UI thread; stamp-laid-out brushes detour to the JS
+  //    path above (emoji, plus textured-stamp brushes like marker/chalk —
+  //    the UI-thread path value can't run the shared stamp layout) ──
+  //    Animated doodles detour too: their per-frame displaced layout
+  //    needs the raw point list, which lives on the JS side.
   const isEmoji = brushType === 'emoji';
+  const usesStampLayout = isEmoji || !!BRUSH_LOOKS[brushType]?.stamp || !!BRUSH_LOOKS[brushType]?.animated;
   const discardStroke = useCallback(() => {
     currentPointsRef.current = []; currentMetaRef.current = null;
     liveMetaRef.current = null; setLiveMeta(null); setLiveStroke(null);
@@ -231,7 +239,7 @@ export function useDrawingStrokes({
           if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
           if (inputTransform && !drawingPointIsInside(point, inputTransform)) return;
           gestureActiveSV.value = true;
-          if (isEmoji) {
+          if (usesStampLayout) {
             runOnJS(startStroke)(point.x, point.y);
             return;
           }
@@ -242,7 +250,7 @@ export function useDrawingStrokes({
           'worklet';
           const point = inputTransform ? drawingPointFromViewport(e.x, e.y, inputTransform) : { x: e.x, y: e.y };
           if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
-          if (isEmoji) {
+          if (usesStampLayout) {
             runOnJS(addPoint)(point.x, point.y);
             return;
           }
@@ -263,7 +271,7 @@ export function useDrawingStrokes({
             runOnJS(discardStroke)();
             return;
           }
-          if (isEmoji) {
+          if (usesStampLayout) {
             sentCommitsSV.value += 1;
             runOnJS(commitStroke)();
             return;
@@ -282,7 +290,7 @@ export function useDrawingStrokes({
           }
         }),
     [
-      isEmoji,
+      usesStampLayout,
       enabled,
       inputTransform,
       discardStroke,

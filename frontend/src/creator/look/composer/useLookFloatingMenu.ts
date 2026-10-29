@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Space } from '../../../theme/designTokens';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import type { LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
+import { LAYER_MENU_BAR_HEIGHT, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
 import type { HapticApi } from './useLookMultiSelectActions';
@@ -74,7 +74,8 @@ export function useLookFloatingMenu({
     const topY = canvasVerticalOffset + (selectedLayer.y - selectedLayer.height * selectedLayer.scale / 2) * canvasHeight;
     return {
       x: centerX,
-      y: Math.max(canvasVerticalOffset + Space.sm, topY - 48),
+      // The pill clears the layer's top edge by exactly its own height.
+      y: Math.max(canvasVerticalOffset + Space.sm, topY - LAYER_MENU_BAR_HEIGHT),
     };
   }, [selectedLayer, canvasWidth, canvasHeight, canvasHorizontalOffset, canvasVerticalOffset]);
 

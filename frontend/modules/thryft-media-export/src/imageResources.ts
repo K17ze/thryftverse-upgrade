@@ -175,6 +175,17 @@ export function collectImageResources(document: ImageResourceDocument, layers: I
       resources.push({ key: `media:${layer.id}`, role: 'media', uri: layer.payload.mediaUri });
       if (layer.maskRef) resources.push({ key: `mask:${layer.id}`, role: 'mask',
         uri: resolveAssetUri(layer.maskRef, document.assetRegistry) });
+      // Green-screen backdrop — the chroma-key recipe composites it under
+      // the keyed media, so it decodes with the frame's other images; a
+      // missing backdrop fails the export rather than dropping the recipe.
+      const greenScreen = layer.payload.greenScreen;
+      if (greenScreen && typeof greenScreen === 'object') {
+        const bgUri = (greenScreen as { backgroundUri?: unknown }).backgroundUri;
+        if (typeof bgUri === 'string' && bgUri.length > 0) {
+          resources.push({ key: `greenScreenBg:${layer.id}`, role: 'media',
+            uri: resolveAssetUri(bgUri, document.assetRegistry) });
+        }
+      }
     } else if (layer.type === 'gif') {
       resources.push({ key: `media:${layer.id}`, role: 'media', uri: layer.payload.stillUrl as string });
       if (layer.maskRef) resources.push({ key: `mask:${layer.id}`, role: 'mask',

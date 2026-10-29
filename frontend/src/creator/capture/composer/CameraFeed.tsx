@@ -39,6 +39,10 @@ export interface CameraFeedProps {
   flash: 'off' | 'on' | 'auto';
   effectiveZoom: number;
   effectFrameProcessor: SkiaOnFrameCallback;
+  /** Green-screen recipe is applied — mounts the Skia surface even when
+   *  cameraEffect is 'none', because the keyed composite needs a frame
+   *  processor (the worklet draws the backdrop + keyed frame). */
+  greenScreenActive?: boolean;
   cameraReady: boolean;
   showInitLabel: boolean;
   spinnerStyle: StyleProp<AnimatedStyle<ViewStyle>>;
@@ -59,6 +63,7 @@ export function CameraFeed({
   flash,
   effectiveZoom,
   effectFrameProcessor,
+  greenScreenActive,
   cameraReady,
   showInitLabel,
   spinnerStyle,
@@ -81,7 +86,7 @@ export function CameraFeed({
               that destroys the preview surface mid-session). The flip
               fade is a black veil sibling instead. */}
           <View style={StyleSheet.absoluteFill}>
-            {cameraEffect !== 'none' ? (
+            {cameraEffect !== 'none' || greenScreenActive ? (
               <SkiaCamera
                 ref={cameraRef as React.RefObject<SkiaCameraRef>}
                 style={StyleSheet.absoluteFill}

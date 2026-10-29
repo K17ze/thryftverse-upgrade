@@ -44,7 +44,7 @@ describe('Look canvas playback ownership', () => {
         layoutPreviewPage={previewPage}
         selectedLayerId={null} selectedLayerIds={[]} handleLayerPress={vi.fn()}
         handleCanvasPress={vi.fn()} commitLayerTransform={vi.fn()} multiSelectMode={false}
-        videoPlayerRef={ref} handleOverlapCycle={vi.fn()} setEditingTextLayerId={vi.fn()}
+        videoPlayerRef={ref} handleOverlapCycle={vi.fn()} handleEditLayer={vi.fn()} setEditingTextLayerId={vi.fn()}
         haptic={haptic} setMultiSelectMode={vi.fn()} selectLayers={vi.fn()}
         handleMultiDragStart={vi.fn()} handleMultiDragCommit={vi.fn()} removeLayer={vi.fn()}
         showSafeZone={false} insets={{ top: 0, bottom: 0, left: 0, right: 0 }}

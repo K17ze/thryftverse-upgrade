@@ -13,7 +13,7 @@
  *   - reduced-motion fallback: instant
  */
 import React, { useCallback, useEffect, useRef } from 'react';
-import { BackHandler, View, StyleSheet, Pressable, PressableProps, ViewStyle, useWindowDimensions, Text } from 'react-native';
+import { BackHandler, View, StyleSheet, Pressable, PressableProps, ViewStyle, type StyleProp, useWindowDimensions, Text } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
@@ -37,7 +37,7 @@ import { SheetChrome, sheetFrameFor } from './sheetChrome';
 
 interface PressScaleProps extends Omit<PressableProps, 'style'> {
   children: React.ReactNode;
-  style?: ViewStyle | ViewStyle[];
+  style?: StyleProp<ViewStyle>;
   scale?: number; // override default scale
   accessibilityLabel: string;
   accessibilityHint?: string;
@@ -275,7 +275,7 @@ export function SheetContainer({
           stays visible and interactive while browsing). */}
       {!compact && (
         <Reanimated.View accessibilityElementsHidden={!visible} style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={dismissSheet} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel="Close sheet" accessibilityHint="Dismisses the sheet" accessibilityRole="button" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={dismissSheet}  accessibilityLabel="Close sheet" accessibilityHint="Dismisses the sheet" accessibilityRole="button" />
         </Reanimated.View>
       )}
 
@@ -335,7 +335,7 @@ export function SheetContainer({
                 style={sheetStyles.doneBtn}
                 accessibilityLabel="Done"
                 accessibilityHint={doneHint}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                
               >
                 <Text style={[sheetStyles.doneText, { color: colors.brand }]}>Done</Text>
               </PressScale>

@@ -33,7 +33,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useAppTheme } from '../theme/ThemeContext';
-import { Space, Radius, Control, PressScale } from '../theme/designTokens';
+import { Space, Radius, Stroke, Elevation, Control, PressScale } from '../theme/designTokens';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackScreenProps, RootStackParamList, NativeStackNavigationProp } from '../navigation/types';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -66,7 +66,8 @@ import {
   useMoodboardHistory,
   useMoodboardImport,
   PICKER_TILE_SIZE,
-  PICKER_TILE_GAP } from '../components/moodboard';
+  PICKER_TILE_GAP,
+  PICKER_TILE_RADIUS } from '../components/moodboard';
 import { addItemToMoodboard, type Moodboard } from '../services/moodboardApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
@@ -74,6 +75,67 @@ type Props = NativeStackScreenProps<RootStackParamList, 'MoodboardEditor'>;
 
 // ── Layout constants ──
 const CANVAS_HEIGHT_RATIO = 0.7;
+
+// ── Canvas texture (pinboard dots) ──
+// A sparse dot grid pitched at 64pt gives the themed canvas the depth cue of
+// a real board: items cast onto a textured plane, not flat colour. The ink is
+// the theme's own fontColor at ~12% alpha, so Linen, Noir, Sage and the rest
+// each get a texture in their own palette. Pinterest grammar reference:
+// board tiles float over a distinct surface with ~2dp hairline seams
+// (board_section_inter_item_margin) and a defined board plane.
+const CANVAS_DOT_SPACING = 64;
+const CANVAS_DOT_SIZE = Space.xxs;
+// Hard cap on rendered dots so an unusually tall canvas can't stamp hundreds
+// of views into the layout tree.
+const CANVAS_DOT_MAX = 160;
+
+/** Alpha-tint a 6-digit hex colour; falls back to the theme token when the
+ *  theme supplies a non-hex value (API themes are not guaranteed hex). */
+function themeInk(hexColor: string, alphaHex: string, fallback: string): string {
+  return /^#[0-9a-f]{6}$/i.test(hexColor) ? `${hexColor}${alphaHex}` : fallback;
+}
+
+function CanvasTexture({ width, height, ink }: { width: number; height: number; ink: string }) {
+  const dots = React.useMemo(() => {
+    if (width <= 0 || height <= 0) return [] as Array<{ x: number; y: number }>;
+    const cols = Math.floor(width / CANVAS_DOT_SPACING);
+    const rows = Math.floor(height / CANVAS_DOT_SPACING);
+    if (cols < 2 || rows < 2 || cols * rows > CANVAS_DOT_MAX) return [];
+    const padX = (width - (cols - 1) * CANVAS_DOT_SPACING) / 2;
+    const padY = (height - (rows - 1) * CANVAS_DOT_SPACING) / 2;
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        pts.push({ x: padX + c * CANVAS_DOT_SPACING, y: padY + r * CANVAS_DOT_SPACING });
+      }
+    }
+    return pts;
+  }, [width, height]);
+  if (dots.length === 0) return null;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
+      {dots.map((dot, index) => (
+        <View
+          key={index}
+          style={[
+            canvasTextureStyles.dot,
+            { left: dot.x, top: dot.y, backgroundColor: ink },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+const canvasTextureStyles = StyleSheet.create({
+  dot: {
+    position: 'absolute',
+    width: CANVAS_DOT_SIZE,
+    height: CANVAS_DOT_SIZE,
+    borderRadius: Radius.full,
+    // Center the dot on its grid point.
+    marginLeft: -CANVAS_DOT_SIZE / 2,
+    marginTop: -CANVAS_DOT_SIZE / 2 } });
 
 // ---------------------------------------------------------------------------
 // Main screen
@@ -83,6 +145,7 @@ const CANVAS_HEIGHT_RATIO = 0.7;
 export default function MoodboardEditorScreen({ route, navigation }: Partial<Props>) {
   const contextNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const nav = navigation ?? contextNavigation;
+  const { colors } = useAppTheme();
   const { t } = useAppTranslation('moodboard');
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
@@ -333,11 +396,19 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
       >
         <View style={styles.canvasSkeleton}>
           <PremiumSkeletonTile width="100%" height="100%" borderRadius={Radius.lg} />
+          {/* Floating collage tiles — the skeleton already rehearses the
+              board grammar (items hovering over a plane) while data loads. */}
+          <View style={styles.canvasSkeletonTileA} pointerEvents="none">
+            <PremiumSkeletonTile width={120} height={150} borderRadius={Radius.xl} />
+          </View>
+          <View style={styles.canvasSkeletonTileB} pointerEvents="none">
+            <PremiumSkeletonTile width={96} height={120} borderRadius={Radius.xl} />
+          </View>
         </View>
         <View style={styles.pickerSkeletonRail}>
           {Array.from({ length: 5 }).map((_, i) => (
             <View key={i} style={[styles.pickerTile, { width: PICKER_TILE_SIZE }]}>
-              <PremiumSkeletonTile width={PICKER_TILE_SIZE} height={PICKER_TILE_SIZE} borderRadius={Radius.md} />
+              <PremiumSkeletonTile width={PICKER_TILE_SIZE} height={PICKER_TILE_SIZE} borderRadius={PICKER_TILE_RADIUS} />
               <PremiumSkeletonTile width="80%" height={10} borderRadius={Radius.sm} />
               <PremiumSkeletonTile width={40} height={9} borderRadius={Radius.sm} />
             </View>
@@ -391,13 +462,29 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
       )}
 
       {/* ── Canvas (top ~70%) ── */}
+      {/* Shadow shell — carries the board's elevation (an unclipped host, since
+          the canvas clips its items) plus the themed background the shadow
+          takes its silhouette from. */}
+      <View style={[styles.canvasShell, { backgroundColor: activeTheme.backgroundColor }]}>
       <Pressable
-        style={[styles.canvas, { backgroundColor: activeTheme.backgroundColor }]}
+        style={[
+          styles.canvas,
+          {
+            backgroundColor: activeTheme.backgroundColor,
+            borderColor: themeInk(activeTheme.fontColor, '33', colors.borderSubtle) },
+        ]}
         onLayout={handleCanvasLayout}
         onPress={handleCanvasBackgroundPress}
         accessibilityLabel={canvasA11yLabel}
         accessibilityRole="image"
       >
+        {/* Pinboard dot texture — theme ink at low alpha, behind everything */}
+        <CanvasTexture
+          width={canvasWidth}
+          height={canvasHeight}
+          ink={themeInk(activeTheme.fontColor, '1F', 'transparent')}
+        />
+
         {/* Empty canvas prompt */}
         {moodboard && moodboard.items.length === 0 && (
           <View style={styles.canvasEmpty} pointerEvents="box-none">
@@ -469,6 +556,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
           }}
         />
       </Pressable>
+      </View>
 
       {/* ── Bottom panel (~30%) — picker + themes ── */}
       <View style={[styles.bottomPanel, { paddingBottom: insets.bottom || Space.sm }]}>
@@ -573,21 +661,35 @@ function useStyles() {
           justifyContent: 'center',
           alignItems: 'center',
           paddingHorizontal: Space.lg },
-        canvas: {
+        // Unclipped shadow host for the canvas — the board lifts a hair off the
+        // screen so its items read as layered paper on a raised plane.
+        canvasShell: {
           flex: 1,
           marginHorizontal: Space.md,
           borderRadius: Radius.lg,
+          ...Elevation.subtle },
+        canvas: {
+          flex: 1,
+          borderRadius: Radius.lg,
+          // Theme-derived hairline (fontColor ≈ 20%) — the board edge reads in
+          // every theme without leaning on the app chrome palette.
+          borderWidth: Stroke.hairline,
           overflow: 'hidden',
           position: 'relative' },
         bottomPanel: {
           paddingTop: Space.md,
           gap: Space.xs,
+          // Hairline seam between the floating board and the source panel —
+          // Pinterest separates the board plane from its toolbar the same way.
+          borderTopWidth: Stroke.hairline,
+          borderTopColor: colors.borderSubtle,
           backgroundColor: colors.background },
         themeRailWrap: {
           marginBottom: Space.xs },
         themeRailContent: {
           paddingHorizontal: Space.md,
-          gap: Space.sm },
+          // 6dp between tool cells — Pinterest `collage_effect_font_item_spacing`.
+          gap: Space.xsSm },
         canvasSkeleton: {
           flex: 1,
           marginHorizontal: Space.md,
@@ -618,9 +720,21 @@ function useStyles() {
           gap: PICKER_TILE_GAP,
           paddingHorizontal: Space.md,
           paddingVertical: Space.md },
+        // Collage items rehearsing on the loading canvas — loose rotation so
+        // the board reads as a composition surface before data lands.
+        canvasSkeletonTileA: {
+          position: 'absolute',
+          top: '22%',
+          left: '14%',
+          transform: [{ rotate: '-6deg' }] },
+        canvasSkeletonTileB: {
+          position: 'absolute',
+          bottom: '18%',
+          right: '12%',
+          transform: [{ rotate: '7deg' }] },
         pickerTile: {
           alignItems: 'flex-start',
-          gap: Space.xs / 2 },
+          gap: Space.xxs },
         canvasEmpty: {
           ...StyleSheet.absoluteFill,
           alignItems: 'center',

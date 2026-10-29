@@ -8,6 +8,7 @@
  * order with the original dependency arrays.
  */
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react';
+import { BackHandler } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
 import type { CreatorLayer } from '../core/projectStore/composition';
@@ -130,25 +131,34 @@ export function usePosterDismissalKeys({
   }, [canUndo, canRedo, undo, redo, editingTextLayerId, showTextColorPicker, activeSheet, closeSheet, bottomSurface, cropMode, cutoutPreviewTarget, pageMenuIndex, showPreview, showTemplates, pickerMode, selectedLayerId, selectLayer, removeLayer, handleBack, multiSelectMode, selectedLayerIds, exitMultiSelect, handleMultiDelete, setBottomSurface, setCropMode, setCutoutPreviewTarget, setEditingLayer, setEditingTextLayerId, setPageMenuIndex, setPickerMode, setShowPreview, setShowTemplates, setShowTextColorPicker, setUserRequestedTimeline]);
 
   // ── Hardware back button — intercept to close sheets first ─────────
+  // The priority cascade lives in a stable callback; the focus effect
+  // SUBSCRIBES it via BackHandler.addEventListener and returns the
+  // unsubscribe cleanup. (The previous version returned the handler
+  // itself from the focus callback, which React Navigation treats as the
+  // cleanup function — the listener was never registered and Android's
+  // hardware back button bypassed every surface. Same pattern as
+  // useLookSurfaceDismiss.)
+  const onBackPress = useCallback(() => {
+    if (multiSelectMode) { exitMultiSelect(); return true; }
+    if (editingTextLayerId) { setEditingTextLayerId(null); return true; }
+    if (showTextColorPicker) { setShowTextColorPicker(false); return true; }
+    if (activeSheet) { closeSheet(); return true; }
+    if (bottomSurface === 'effects') { setBottomSurface('tools'); return true; }
+    if (bottomSurface === 'timeline') { setUserRequestedTimeline(false); setBottomSurface('tools'); return true; }
+    if (cropMode) { setCropMode(false); return true; }
+    if (cutoutPreviewTarget) { setCutoutPreviewTarget(null); return true; }
+    if (pageMenuIndex !== null) { setPageMenuIndex(null); return true; }
+    if (showPreview) { setShowPreview(false); return true; }
+    if (showTemplates) { setShowTemplates(false); return true; }
+    if (pickerMode) { setPickerMode(null); setEditingLayer(null); return true; }
+    if (selectedLayerId) { selectLayer(null); return true; }
+    return false;
+  }, [multiSelectMode, exitMultiSelect, editingTextLayerId, showTextColorPicker, activeSheet, closeSheet, bottomSurface, cropMode, cutoutPreviewTarget, pageMenuIndex, showPreview, showTemplates, pickerMode, selectedLayerId, selectLayer, setBottomSurface, setCropMode, setCutoutPreviewTarget, setEditingLayer, setEditingTextLayerId, setPageMenuIndex, setPickerMode, setShowPreview, setShowTemplates, setShowTextColorPicker, setUserRequestedTimeline]);
+
   useFocusEffect(
     useCallback(() => {
-      const onBackPress = () => {
-        if (multiSelectMode) { exitMultiSelect(); return true; }
-        if (editingTextLayerId) { setEditingTextLayerId(null); return true; }
-        if (showTextColorPicker) { setShowTextColorPicker(false); return true; }
-        if (activeSheet) { closeSheet(); return true; }
-        if (bottomSurface === 'effects') { setBottomSurface('tools'); return true; }
-        if (bottomSurface === 'timeline') { setUserRequestedTimeline(false); setBottomSurface('tools'); return true; }
-        if (cropMode) { setCropMode(false); return true; }
-        if (cutoutPreviewTarget) { setCutoutPreviewTarget(null); return true; }
-        if (pageMenuIndex !== null) { setPageMenuIndex(null); return true; }
-        if (showPreview) { setShowPreview(false); return true; }
-        if (showTemplates) { setShowTemplates(false); return true; }
-        if (pickerMode) { setPickerMode(null); setEditingLayer(null); return true; }
-        if (selectedLayerId) { selectLayer(null); return true; }
-        return false;
-      };
-      return onBackPress;
-    }, [multiSelectMode, exitMultiSelect, editingTextLayerId, showTextColorPicker, activeSheet, closeSheet, bottomSurface, cropMode, cutoutPreviewTarget, pageMenuIndex, showPreview, showTemplates, pickerMode, selectedLayerId, selectLayer, setBottomSurface, setCropMode, setCutoutPreviewTarget, setEditingLayer, setEditingTextLayerId, setPageMenuIndex, setPickerMode, setShowPreview, setShowTemplates, setShowTextColorPicker, setUserRequestedTimeline])
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
+    }, [onBackPress])
   );
 }

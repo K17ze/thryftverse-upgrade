@@ -2141,6 +2141,11 @@
    "adjust": {
       "exposure": "Exposição",
       "contrast": "Contraste",
+      "highlights": "Destaques",
+      "shadows": "Sombras",
+      "vibrance": "Vibrância",
+      "sharpness": "Nitidez",
+      "grain": "Grão",
       "saturation": "Saturação",
       "temperature": "Temperatura",
       "tint": "Matiz",

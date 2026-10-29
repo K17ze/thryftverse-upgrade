@@ -120,6 +120,9 @@ export function parseCreatorDocument(raw: unknown): CreatorDocumentParseResult {
     const candidate: Record<string, unknown> = { id: rawPage.id, layers };
     if (typeof rawPage.durationMs === 'number') candidate.durationMs = rawPage.durationMs;
     if (typeof rawPage.transitionId === 'string') candidate.transitionId = rawPage.transitionId;
+    if (typeof rawPage.transitionDurationMs === 'number') {
+      candidate.transitionDurationMs = rawPage.transitionDurationMs;
+    }
     let page = CreatorPageSchema.safeParse(candidate);
     if (!page.success) {
       page = CreatorPageSchema.safeParse({ id: rawPage.id, layers });

@@ -29,18 +29,20 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
 import { AppIcon } from '../../components/common/AppIcon';
-import { Radius, Space, PressScale } from '../../theme/designTokens';
+import { Control, Radius, Space, PressScale } from '../../theme/designTokens';
+import { IconSize } from '../../theme/iconTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { FontFamily } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 
 // ── Constants ────────────────────────────────────────────────────────
 
-const MIN_HEIGHT = 48;
+const MIN_HEIGHT = Control.row;
 const DISABLED_OPACITY = 0.4;
-const LABEL_SIZE = 15;
-const ICON_SIZE = 20;
+const LABEL_SIZE = TypographyV2.bodyStrong.size;
+const ICON_SIZE = IconSize.md;
 
 // ── Props ────────────────────────────────────────────────────────────
 

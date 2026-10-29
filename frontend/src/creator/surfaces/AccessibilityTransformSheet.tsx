@@ -28,15 +28,16 @@ import {
   Keyboard,
   AccessibilityInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius, Typography, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, Stroke, HitSlop, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
 import { AppIcon } from '../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import { IconSize } from '../../theme/iconTokens';
 
-const TOUCH = 44;
+const TOUCH = Control.hit;
 const SCALE_MIN = 0.2;
 const SCALE_MAX = 5;
 const ROT_MIN = -360;
@@ -160,7 +161,7 @@ export function AccessibilityTransformSheet({
             accessibilityLabel="Close resize and rotate sheet"
             accessibilityHint="Closes the accessibility transform sheet"
             accessibilityRole="button"
-            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
+            hitSlop={HitSlop.around(Control.hit)}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
           </PressScale>
@@ -219,7 +220,7 @@ export function AccessibilityTransformSheet({
                   accessibilityLabel="Fine step, 5 percent scale, 5 degrees per tap"
                   accessibilityHint="Sets the nudge step to fine"
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={HitSlop.around(Control.chrome)}
                 >
                   <Text
                     style={[
@@ -238,7 +239,7 @@ export function AccessibilityTransformSheet({
                   accessibilityLabel="Coarse step, 25 percent scale, 45 degrees per tap"
                   accessibilityHint="Sets the nudge step to coarse"
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={HitSlop.around(Control.chrome)}
                 >
                   <Text
                     style={[
@@ -297,7 +298,7 @@ export function AccessibilityTransformSheet({
                   accessibilityRole="button"
                   hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
-                  <AppIcon name="arrow-undo-outline" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
+                  <CreatorGlyph name="undo" size={IconSize.hero} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
                 </PressScale>
                 <PressScale
                   onPress={() => nudgeRotation(rotStep)}
@@ -307,7 +308,7 @@ export function AccessibilityTransformSheet({
                   accessibilityRole="button"
                   hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
-                  <AppIcon name="arrow-redo-outline" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
+                  <CreatorGlyph name="redo" size={IconSize.hero} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
                 </PressScale>
               </View>
             </View>

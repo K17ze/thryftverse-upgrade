@@ -11,8 +11,7 @@ import {
   Typography,
   Stroke,
   Elevation,
-  HitSlop
-} from '../../../theme/designTokens';
+  HitSlop, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import {
   useAppTheme,
@@ -41,7 +40,7 @@ export function PickerShell({ title, onClose, children, compact }: { title: stri
     <SheetContainer visible={true} onClose={onClose} compact={compact}>
       <KeyboardAwareScrollView contentContainerStyle={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ maxHeight: '100%' }}>
         <View style={styles.header}>
-          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}>
+          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={HitSlop.around(Control.hit)}>
             <AppIcon concept="close" size="standard" color="textSecondary" decorative />
           </PressScale>
           <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
@@ -116,7 +115,7 @@ export function PermissionDeniedState({
         style={[styles.mediaPermissionBtn, { backgroundColor: colors.brand }]}
         accessibilityLabel={ctaLabel}
         accessibilityHint="Takes the suggested action"
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        
       >
         <Text style={[styles.mediaPermissionBtnText, { color: colors.textInverse }]}>{ctaLabel}</Text>
       </PressScale>

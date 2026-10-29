@@ -8,7 +8,7 @@ import {
   useWindowDimensions } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import {
-  Radius } from '../../../theme/designTokens';
+  Radius, Control, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -78,7 +78,6 @@ export const ShapePicker = React.memo(function ShapePicker({ onClose, onAddLayer
             accessibilityLabel={`Add ${s.label}`}
             accessibilityHint="Adds this shape to the canvas"
             accessibilityRole="button"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <View style={styles.shapePreviewBox}>
               {renderShapePreview(s.shape)}
@@ -98,7 +97,7 @@ export const ShapePicker = React.memo(function ShapePicker({ onClose, onAddLayer
             accessibilityHint="Sets the shape color"
             accessibilityRole="button"
             accessibilityState={{ selected: activeColor === c }}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HitSlop.around(Control.hit)}
           />
         ))}
       </View>

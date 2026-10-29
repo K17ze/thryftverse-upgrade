@@ -23,8 +23,7 @@ import {
 import { AppIcon } from '../../../components/common/AppIcon';
 import {
   IconGrammar,
-  HitSlop
-} from '../../../theme/designTokens';
+  Control, HitSlop } from '../../../theme/designTokens';
 import {
   type ThemeColors } from '../../../theme/ThemeContext';
 import { GRID_COLUMNS, createStyles } from './pickerShared';
@@ -86,7 +85,7 @@ export function MediaPickerGrid({
         </Text>
         <Pressable
           onPress={onTakePhoto}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
           accessibilityLabel="Open camera"
           accessibilityHint="Opens the camera to capture a new photo"
           accessibilityRole="button"

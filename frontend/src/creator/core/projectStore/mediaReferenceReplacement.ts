@@ -49,9 +49,33 @@ export function replaceMediaReference(
                 thumbnailMediaAssetId: receipt?.mediaAssetId };
           return { ...layer, payload: { ...layer.payload, [field]: newUri, ...evidence } };
         }
+        if (layer.type === 'media' && field === 'greenScreenBackgroundUri') {
+          // The chroma-key backdrop URI lives inside the greenScreen
+          // recipe object; receipt ids sit on the payload top level like
+          // the thumbnail evidence fields.
+          return {
+            ...layer,
+            payload: {
+              ...layer.payload,
+              greenScreen: layer.payload.greenScreen
+                ? { ...layer.payload.greenScreen, backgroundUri: newUri }
+                : layer.payload.greenScreen,
+              greenScreenBackgroundFinalizationId: receipt?.finalizationId,
+              greenScreenBackgroundMediaAssetId: receipt?.mediaAssetId,
+            },
+          };
+        }
         if (layer.type === 'gif' && field === 'stillUrl') {
           return { ...layer, payload: { ...layer.payload, stillUrl: newUri,
             stillFinalizationId: receipt?.finalizationId, stillMediaAssetId: receipt?.mediaAssetId } };
+        }
+        if (layer.type === 'music' && field === 'previewUrl') {
+          return { ...layer, payload: { ...layer.payload, previewUrl: newUri,
+            previewFinalizationId: receipt?.finalizationId, previewMediaAssetId: receipt?.mediaAssetId } };
+        }
+        if (layer.type === 'music' && field === 'artworkUrl') {
+          return { ...layer, payload: { ...layer.payload, artworkUrl: newUri,
+            artworkFinalizationId: receipt?.finalizationId, artworkMediaAssetId: receipt?.mediaAssetId } };
         }
         if (layer.type === 'product' && field === 'snapshotImageUrl') {
           return {

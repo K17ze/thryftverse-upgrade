@@ -1,3 +1,4 @@
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React, {
   useState,
   useCallback,
@@ -24,9 +25,14 @@ import { PickerShell, baseLayer, createStyles } from './pickerShared';
 
 // ── GIF Picker ────────────────────────────────────────────────────
 // GIPHY-style search: trending GIFs on load, search by query.
-// Uses GIPHY public API with configurable key (EXPO_PUBLIC_GIPHY_API_KEY).
+// Uses the GIPHY public API with a configured key
+// (EXPO_PUBLIC_GIPHY_API_KEY). The retired 'dc6zaTOxFJmzC' beta key is
+// deliberately not used as a fallback — when no key is configured the
+// picker fails closed and shows an honest unavailable state instead of
+// hammering a dead key.
 
-const GIPHY_API_KEY = process.env.EXPO_PUBLIC_GIPHY_API_KEY?.trim() || 'dc6zaTOxFJmzC';
+const GIPHY_API_KEY = process.env.EXPO_PUBLIC_GIPHY_API_KEY?.trim() ?? '';
+const GIPHY_CONFIGURED = GIPHY_API_KEY.length > 0;
 const GIPHY_BASE = 'https://api.giphy.com/v1/gifs';
 
 const GIF_CATEGORIES: Array<{ key: string; label: string; tag: string }> = [
@@ -83,7 +89,7 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
   }, []);
 
   const fetchGifs = useCallback(async (searchQuery: string, category: string) => {
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || !GIPHY_CONFIGURED) return;
     setIsLoading(true);
     setError(null);
     try {
@@ -115,13 +121,14 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
     }
   }, []);
 
-  // Load trending on mount
+  // Load trending on mount — only when a key is configured.
   useEffect(() => {
-    fetchGifs('', 'trending');
+    if (GIPHY_CONFIGURED) fetchGifs('', 'trending');
   }, [fetchGifs]);
 
   // Debounced search — refetch when query or category changes
   useEffect(() => {
+    if (!GIPHY_CONFIGURED) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       fetchGifs(query, activeCategory);
@@ -158,7 +165,7 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
       accessibilityLabel={`Select GIF ${item.altText}`}
       accessibilityHint="Adds this GIF to the canvas"
       accessibilityRole="button"
-      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      
     >
       <Image
         source={{ uri: item.stillUrl || item.gifUrl }}
@@ -187,7 +194,8 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
               accessibilityHint="Shows GIFs in this category"
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HitSlop.around(Control.chrome)}
+              
             >
               <Text style={[styles.gifCategoryChipText, isActive && { color: colors.textInverse }]}>
                 {cat.label}
@@ -212,11 +220,17 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
         />
         {isLoading && <ActivityIndicator size="small" color={colors.brand} />}
       </View>
-      {error ? (
+      {!GIPHY_CONFIGURED ? (
+        // No API key configured — fail closed with an honest unavailable
+        // state rather than calling GIPHY with a dead key.
+        <View style={styles.errorBody}>
+          <Text style={styles.errorText}>GIFs aren't available right now</Text>
+        </View>
+      ) : error ? (
         <View style={styles.errorBody}>
           <Text style={styles.errorText}>Couldn't load GIFs</Text>
-          <Pressable onPress={() => fetchGifs(query, activeCategory)} style={styles.retryBtn} accessibilityLabel="Retry GIF search"
-          accessibilityHint="Retries the GIF search" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <Pressable onPress={() => fetchGifs(query, activeCategory)} style={styles.retryBtn} hitSlop={HitSlop.around(Control.chrome)} accessibilityLabel="Retry GIF search"
+          accessibilityHint="Retries the GIF search" accessibilityRole="button" >
             <Text style={styles.retryBtnText}>Retry</Text>
           </Pressable>
         </View>

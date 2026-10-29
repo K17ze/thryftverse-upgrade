@@ -99,6 +99,70 @@ describe('text layer background.style save contract', () => {
   });
 });
 
+describe('textTreatment / textAnimation save contract', () => {
+  const TREATMENTS = ['extrude', 'block', 'chromatic', 'offset', 'lift', 'matcha'] as const;
+  const ANIMATIONS = [
+    'none', 'typewriter', 'bounce', 'fade', 'slide',
+    'glitchIn', 'glitchOut', 'wave', 'karaoke',
+    'blurIn', 'blurOut', 'displaceIn', 'displaceOut',
+    'stretch', 'bulge', 'softMaskIn', 'softMaskOut',
+    'path', 'crafty', 'spooky',
+  ] as const;
+
+  it.each(TREATMENTS)(
+    'carries textTreatment %s into the canonical document write',
+    async (textTreatment) => {
+      const api = route();
+      const layer = baseLayer('text', 'fx_1', { text: 'Treated', textStyle: 'clean', textTreatment });
+      expect(await api.save(document([layer]))).toMatchObject({ ok: true });
+      expect(JSON.parse(api.persisted())).toMatchObject({
+        pages: [{ layers: [{ payload: { textTreatment } }] }],
+      });
+    },
+  );
+
+  it.each(ANIMATIONS)(
+    'carries textAnimation %s into the canonical document write',
+    async (textAnimation) => {
+      const api = route();
+      const layer = baseLayer('text', 'anim_1', { text: 'Moving', textStyle: 'clean', textAnimation });
+      expect(await api.save(document([layer]))).toMatchObject({ ok: true });
+      expect(JSON.parse(api.persisted())).toMatchObject({
+        pages: [{ layers: [{ payload: { textAnimation } }] }],
+      });
+    },
+  );
+
+  it('treatment and the legacy textEffect mirror coexist on one payload', async () => {
+    const api = route();
+    const layer = baseLayer('text', 'fx_2', {
+      text: 'Both', textStyle: 'clean', textEffect: 'neon', textTreatment: 'chromatic',
+    });
+    expect(await api.save(document([layer]))).toMatchObject({ ok: true });
+    expect(JSON.parse(api.persisted())).toMatchObject({
+      pages: [{ layers: [{ payload: { textEffect: 'neon', textTreatment: 'chromatic' } }] }],
+    });
+  });
+
+  it('rejects a treatment id outside the published catalog', async () => {
+    const api = route();
+    const layer = baseLayer('text', 'fx_3', {
+      text: 'Nope', textStyle: 'clean', textTreatment: 'iridescent-shimmer',
+    });
+    await expect(api.save(document([layer]))).rejects.toBeInstanceOf(ZodError);
+    expect(api.connect).not.toHaveBeenCalled();
+  });
+
+  it('rejects an animation id outside the published vocabulary', async () => {
+    const api = route();
+    const layer = baseLayer('text', 'anim_2', {
+      text: 'Nope', textStyle: 'clean', textAnimation: 'explode',
+    });
+    await expect(api.save(document([layer]))).rejects.toBeInstanceOf(ZodError);
+    expect(api.connect).not.toHaveBeenCalled();
+  });
+});
+
 describe('draw stroke width save contract', () => {
   const stroke = (width: number) => ({
     points: [{ x: 0.2, y: 0.5 }, { x: 0.8, y: 0.5 }],
@@ -126,4 +190,63 @@ describe('draw stroke width save contract', () => {
       expect(api.connect).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('media layer filter recipe save contract', () => {
+  // Registry (ai:) effects persist their baked render recipe on the filter
+  // node — including inline 3-D LUT nodes authored by the binary-derived
+  // IG recipes. The route schema must carry every recipe node verbatim:
+  // the renderer (compileEffectStack) resolves them at publish time.
+  it('carries an inline lut recipe node into the canonical document write', async () => {
+    const api = route();
+    const layer = baseLayer('media', 'media_1', {
+      mediaUri: 'https://cdn.example.com/img.jpg',
+      mediaType: 'image',
+      effects: [{
+        type: 'filter',
+        id: 'ai:ludwig',
+        amount: 1,
+        recipe: [
+          { type: 'lut', size: 33, data: 'QUJD' },
+          { type: 'adjust', saturation: 0.12 },
+        ],
+      }],
+    });
+    expect(await api.save(document([layer]))).toMatchObject({ ok: true });
+    expect(JSON.parse(api.persisted())).toMatchObject({
+      pages: [{
+        layers: [{
+          payload: {
+            effects: [{
+              type: 'filter',
+              id: 'ai:ludwig',
+              recipe: [
+                { type: 'lut', size: 33, data: 'QUJD' },
+                { type: 'adjust', saturation: 0.12 },
+              ],
+            }],
+          },
+        }],
+      }],
+    });
+  });
+
+  it('carries reversed and gridLayout capture metadata into the document write', async () => {
+    const api = route();
+    const layer = baseLayer('media', 'media_2', {
+      mediaUri: 'https://cdn.example.com/clip.mp4',
+      mediaType: 'video',
+      videoDurationMs: 1600,
+      reversed: true,
+      gridLayout: { size: 3, introMs: 0 },
+    });
+    expect(await api.save(document([layer]))).toMatchObject({ ok: true });
+    expect(JSON.parse(api.persisted())).toMatchObject({
+      pages: [{
+        layers: [{
+          payload: { reversed: true, gridLayout: { size: 3, introMs: 0 } },
+        }],
+      }],
+    });
+  });
 });

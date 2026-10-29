@@ -5,8 +5,8 @@ import {
   StyleSheet,
   TextInput,
   Pressable,
-  useWindowDimensions,
   Image,
+  Modal,
   ScrollView,
   KeyboardAvoidingView,
   Platform } from 'react-native';
@@ -29,17 +29,23 @@ import { useStore } from '../store/useStore';
 import { useNotifications } from '../hooks/useNotifications';
 import { haptics } from '../utils/haptics';
 import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
-import { composeDescriptionWithTags } from '../utils/sellScreenLogic';
+import {
+  buildPublishErrors,
+  composeDescriptionWithTags } from '../utils/sellScreenLogic';
+import {
+  evaluateListingCompleteness,
+  type ListingFieldValues } from '../contracts/listingCategoryPolicy';
 import { MediaUploadQueue } from '../services/mediaUploadQueue';
-import { executePublication } from '../services/listingPublication';
+import {
+  executePublication,
+  type PublicationContext } from '../services/listingPublication';
+import { patchListingOnApi } from '../services/listingsApi';
 import type { ListingMediaDraftItem } from '../utils/mediaUploadAsset';
+import { makeStableId } from '../utils/createStableId';
 import { consumeEnhancementResult } from '../services/enhancementResultHandoff';
-import { SmartSellCard } from '../components/sell/SmartSellCard';
+import { SortablePhotoStrip } from '../components/SortablePhotoStrip';
 import { ListingPreviewCard } from '../components/sell/ListingPreviewCard';
 import { SustainabilityTags } from '../components/sell/SustainabilityTags';
-import {
-  fetchSmartSellPolicy,
-  type SmartSellPolicy } from '../services/smartSellApi';
 import {
   type FieldSuggestion,
   type ListingField } from '../services/aiListingApi';
@@ -50,6 +56,10 @@ import { useAppTranslation } from '../i18n/useAppTranslation';
 type Props = NativeStackScreenProps<RootStackParamList, 'AIPoweredListing'>;
 
 interface DraftPhoto {
+  /** Stable asset id — carried into the publish media manifest and the
+   *  persisted draft so a publication retry/resume reuses the same ids
+   *  the recovery context recorded (no duplicate uploads/attachments). */
+  id: string;
   uri: string;
   width?: number;
   height?: number;
@@ -64,28 +74,56 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   const { categories, conditions } = useTaxonomy();
   const { currencySymbol } = useFormattedPrice();
   const { t } = useAppTranslation('aiListing');
+  const updateSellDraft = useStore((s) => s.updateSellDraft);
+  const clearSellDraft = useStore((s) => s.clearSellDraft);
+  // Persisted server-draft linkage — lets a retry resume against the same
+  // listing row instead of minting a duplicate (mirrors
+  // useListingPublishPipeline.serverRecoveryContext).
+  const persistedServerListingId = useStore((s) => s.sellDraft.serverListingId);
+  const persistedServerPublication = useStore((s) => s.sellDraft.serverPublication);
   const categoryOptions = useMemo(
     () => categories.filter((n) => n.parentId === null).map((n) => n.name),
     [categories],
   );
   const conditionOptions = useMemo(() => conditions.map((n) => n.name), [conditions]);
 
-  const [photos, setPhotos] = useState<DraftPhoto[]>([]);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('');
-  const [brand, setBrand] = useState('');
-  const [condition, setCondition] = useState('');
-  const [size, setSize] = useState('');
-  const [price, setPrice] = useState('');
-  const [tags, setTags] = useState<string[]>([]);
+  // ── Draft restore (adapted from useSellDraftPersistence) ──
+  // The canonical hook owns the full sell-form field set; this flow owns a
+  // subset, so the restore is seeded inline from the shared sell draft.
+  // Only the keys this screen can author are read — and the persist effect
+  // below writes only those keys — so sell-only draft fields (shipping,
+  // listing mode, offer floor) survive a visit to this flow untouched.
+  const draftSeedRef = useRef<Record<string, unknown> | null>(null);
+  if (draftSeedRef.current === null) {
+    draftSeedRef.current = useStore.getState().sellDraft as Record<string, unknown>;
+  }
+  const draftSeed = draftSeedRef.current;
+
+  const [photos, setPhotos] = useState<DraftPhoto[]>(() => {
+    const items = draftSeed.mediaDraftItems as ListingMediaDraftItem[] | undefined;
+    if (items && items.length > 0) {
+      return items.map((m) => ({
+        id: m.id || makeStableId('ai_photo'),
+        uri: m.publicUrl || m.uri,
+        width: m.width,
+        height: m.height,
+      }));
+    }
+    const uris = (draftSeed.photos as string[] | undefined) ?? [];
+    return uris.map((uri) => ({ id: makeStableId('ai_photo'), uri }));
+  });
+  const [title, setTitle] = useState(() => (draftSeed.title as string) || '');
+  const [description, setDescription] = useState(() => (draftSeed.description as string) || '');
+  const [category, setCategory] = useState(() => (draftSeed.categoryId as string) || '');
+  const [brand, setBrand] = useState(() => (draftSeed.brand as string) || '');
+  const [condition, setCondition] = useState(() => (draftSeed.condition as string) || '');
+  const [size, setSize] = useState(() => (draftSeed.size as string) || '');
+  const [price, setPrice] = useState(() => (draftSeed.price as string) || '');
+  const [tags, setTags] = useState<string[]>(() => (draftSeed.tags as string[]) ?? []);
   const [tagInput, setTagInput] = useState('');
   const [pickerMode, setPickerMode] = useState<'Category' | 'Condition' | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [smartSellPolicy, setSmartSellPolicy] = useState<SmartSellPolicy>(() =>
-    fetchSmartSellPolicy(`draft_${currentUser?.id ?? 'anon'}`),
-  );
   const [sustainabilityTags, setSustainabilityTags] = useState<string[]>([]);
   const [materialComposition, setMaterialComposition] = useState<string>('');
   const [weightKg, setWeightKg] = useState<string>('');
@@ -95,6 +133,83 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   const dirtyFieldsRef = useRef<Set<ListingField>>(new Set());
   // Track which suggestions have been dismissed by the seller.
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<ListingField>>(new Set());
+
+  // Recovery context from the last failed publish attempt. Reused on retry
+  // so the reserved listing id and completed uploads/attachments are never
+  // redone — mirrors useListingPublishPipeline.recoveryRef.
+  const recoveryRef = useRef<PublicationContext | null>(null);
+
+  /**
+   * Recovery context for a listing row the server already holds — either
+   * the failed publish attempt's context (in-session resume) or the
+   * persisted server-draft linkage restored with the sell draft. Returns
+   * null when no server-side listing exists yet.
+   */
+  const serverRecoveryContext = useCallback((): PublicationContext | null => {
+    if (recoveryRef.current?.listingId) return recoveryRef.current;
+    if (persistedServerListingId && persistedServerPublication) {
+      return {
+        ...persistedServerPublication,
+        listingId: persistedServerListingId,
+        listingCreated: true,
+        offlineQueued: false,
+        lastError: undefined,
+      };
+    }
+    return null;
+  }, [persistedServerListingId, persistedServerPublication]);
+
+  /** Persist only the resumable parts of the context in the sell draft. */
+  const persistServerDraftLinkage = useCallback(
+    (ctx: PublicationContext) => {
+      updateSellDraft({
+        serverListingId: ctx.listingId,
+        serverPublication: {
+          clientPublicationId: ctx.clientPublicationId,
+          mode: ctx.mode,
+          stage: ctx.stage,
+          listingId: ctx.listingId,
+          listingCreated: ctx.listingCreated,
+          offlineQueued: ctx.offlineQueued,
+          uploadedMediaByAssetId: ctx.uploadedMediaByAssetId,
+          uploadedFinalizationByAssetId: ctx.uploadedFinalizationByAssetId,
+          attachedAssetIds: ctx.attachedAssetIds,
+          coverImageUrl: ctx.coverImageUrl,
+          listingStatus: ctx.listingStatus,
+        },
+      });
+    },
+    [updateSellDraft],
+  );
+
+  // ── Draft persist on change ──
+  // Patches only the keys this screen authors — the shared sell draft also
+  // backs SellScreen, and merge semantics keep its extra fields intact.
+  // mediaDraftItems is written alongside photos so a restore on either
+  // surface sees the same photo set (the canonical applier prefers it).
+  useEffect(() => {
+    updateSellDraft({
+      photos: photos.map((p) => p.uri),
+      mediaDraftItems: photos.map((p) => ({
+        id: p.id,
+        uri: p.uri,
+        kind: 'image' as const,
+        source: p.uri.startsWith('http') ? ('remote' as const) : ('local' as const),
+        status: p.uri.startsWith('http') ? ('uploaded' as const) : ('draft' as const),
+        publicUrl: p.uri.startsWith('http') ? p.uri : undefined,
+        width: p.width,
+        height: p.height,
+      })),
+      title,
+      description,
+      price,
+      brand,
+      size,
+      condition,
+      categoryId: category,
+      tags,
+    });
+  }, [photos, title, description, price, brand, size, condition, category, tags, updateSellDraft]);
 
   const photoUris = useMemo(() => photos.map((p) => p.uri), [photos]);
 
@@ -117,7 +232,10 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
       setPhotos((prev) =>
         prev.map((p) =>
           p.uri === handoff.originalUri
-            ? { ...p, uri: handoff.enhancedUri }
+            // New image content → new asset id: the recovery context keys
+            // uploads/finalizations by id, so keeping the old id would
+            // attach the pre-enhancement image.
+            ? { ...p, id: makeStableId('ai_photo'), uri: handoff.enhancedUri }
             : p,
         ),
       );
@@ -157,6 +275,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
         exif: false });
       if (result.canceled) return;
       const assets = result.assets.map((a) => ({
+        id: makeStableId('ai_photo'),
         uri: a.uri,
         width: a.width,
         height: a.height }));
@@ -183,7 +302,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
       const asset = result.assets[0];
       if (!asset) return;
       setPhotos((prev) =>
-        [...prev, { uri: asset.uri, width: asset.width, height: asset.height }].slice(0, 8),
+        [...prev, { id: makeStableId('ai_photo'), uri: asset.uri, width: asset.width, height: asset.height }].slice(0, 8),
       );
     } catch {
       showError(t('toast.captureFailedTitle'), t('toast.captureFailedBody'));
@@ -193,6 +312,17 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   const handleRemovePhoto = useCallback((uri: string) => {
     haptics.tap();
     setPhotos((prev) => prev.filter((p) => p.uri !== uri));
+  }, []);
+
+  // -- Photo reorder (SortablePhotoStrip) ---------------------------------
+  // The first item is the cover — reordering moves the cover with it.
+  const handleReorderPhotos = useCallback((newOrder: string[]) => {
+    setPhotos((prev) => {
+      const byUri = new Map(prev.map((p) => [p.uri, p]));
+      return newOrder
+        .map((uri) => byUri.get(uri))
+        .filter((p): p is DraftPhoto => !!p);
+    });
   }, []);
 
   // -- Enhance photo (navigate to AI Photo Enhancement) --------------------
@@ -213,11 +343,21 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
       else if (field === 'category' && typeof candidate === 'string') setCategory(candidate);
       else if (field === 'brand' && typeof candidate === 'string') setBrand(candidate);
       else if (field === 'tags' && Array.isArray(candidate)) setTags(candidate as string[]);
-      else if (field === 'color' && Array.isArray(candidate)) {
+      else if (
+        field === 'price' &&
+        candidate !== null &&
+        typeof candidate === 'object' &&
+        !Array.isArray(candidate)
+      ) {
+        // {min,max} range — apply the midpoint rounded to a sensible
+        // whole-pound price. The range stays visible as guidance; this
+        // fills the field so the seller can adjust rather than type.
+        const midpoint = (candidate.min + candidate.max) / 2;
+        setPrice(String(Math.round(midpoint)));
+      } else if (field === 'color' && Array.isArray(candidate)) {
         // Colors are informational; don't fill a form field, just dismiss
       }
       // Condition is never suggested — it requires seller attestation
-      // Price is never auto-filled — the range is shown as guidance
 
       // Mark as dismissed so the suggestion row hides after accepting
       setDismissedSuggestions((prev) => new Set(prev).add(field));
@@ -309,16 +449,49 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
     };
   }, []);
 
+  // The picker stores the taxonomy display name; the category policy and
+  // the ListingSuccess route contract key on the taxonomy id, so resolve
+  // it once here ('Women' → 'women').
+  const categoryTaxonomyId = useMemo(
+    () => categories.find((n) => n.parentId === null && n.name === category)?.id ?? null,
+    [categories, category],
+  );
+
+  const numericPrice = Number(sanitizeDecimalInput(price));
+  const hasValidPrice = Number.isFinite(numericPrice) && numericPrice > 0;
+  // Backend create contract requires description >= 10 chars — the
+  // completeness check only asserts non-empty, so gate the length here
+  // exactly like useSellScreenForm.hasDescription does.
+  const hasDescription = description.trim().length >= 10;
+
+  // ── Category-aware completeness (same policy as SellScreen) ──
+  // description / category / condition / images are required for
+  // activation; size is additionally required by size-bound policies
+  // (e.g. shoes) — resolveListingCategoryPolicy owns that decision.
+  const completeness = useMemo(() => {
+    const fieldValues: ListingFieldValues = {
+      title: title.trim() || null,
+      description: description.trim() || null,
+      price: hasValidPrice ? numericPrice : null,
+      category: categoryTaxonomyId,
+      size: size || null,
+      condition: condition || null,
+      images: photos.length > 0 ? photoUris : null,
+    };
+    return evaluateListingCompleteness(fieldValues);
+  }, [title, description, numericPrice, hasValidPrice, categoryTaxonomyId, size, condition, photos.length, photoUris]);
+
+  const sizeRequired = completeness.policy.requiredForActivation.includes('size');
+
   const canPublish = useMemo(() => {
     return (
-      photos.length > 0 &&
-      title.trim().length > 0 &&
-      price.trim().length > 0 &&
-      Number(sanitizeDecimalInput(price)) > 0 &&
+      completeness.canActivate &&
+      hasDescription &&
+      hasValidPrice &&
       !!currentUser?.id &&
       !isSubmitting
     );
-  }, [photos, title, price, currentUser?.id, isSubmitting]);
+  }, [completeness.canActivate, hasDescription, hasValidPrice, currentUser?.id, isSubmitting]);
 
   const handlePublish = useCallback(async () => {
     if (!currentUser?.id) {
@@ -332,9 +505,22 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
       return;
     }
     const trimmedTitle = title.trim();
-    const numericPrice = Number(sanitizeDecimalInput(price));
-    if (!trimmedTitle || !numericPrice || photos.length === 0) {
-      setPublishError(t('publish.missingFields'));
+    const trimmedDescription = description.trim();
+    // Same validation domain as SellScreen: policy-driven required fields
+    // (description/category/condition/images, plus size when the policy is
+    // size-bound) → field errors → a single truthful banner message.
+    const fieldErrors = buildPublishErrors({
+      missingRequired: completeness.missingRequired,
+      listingMode: 'sell_now',
+      trimmedDescription,
+      numericPrice,
+      shareCountInput: '',
+      sharePriceInput: '',
+      authPhotosLength: 0,
+      startingBid: '',
+    });
+    if (Object.keys(fieldErrors).length > 0) {
+      setPublishError(Object.values(fieldErrors).join(' '));
       haptics.error();
       return;
     }
@@ -346,29 +532,44 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
       const queue = uploadQueueRef.current!;
       // Build draft media items in the shared contract shape so the
       // publication pipeline can upload, verify, and attach them with
-      // the same idempotent/recoverable semantics as the standard sell flow.
+      // the same idempotent/recoverable semantics as the standard sell
+      // flow. Item ids are the STABLE per-photo ids (DraftPhoto.id) — not
+      // re-minted per attempt — so a retry's recovery context matches the
+      // same assets the first attempt uploaded/attached.
       const mediaDraftItems: ListingMediaDraftItem[] = photos.map((p, i) => ({
-        id: `ai_photo_${Date.now()}_${i}`,
+        id: p.id,
         uri: p.uri,
         fileName: p.uri.split('/').pop() || `photo_${i}.jpg`,
         mimeType: 'image/jpeg',
         kind: 'image' as const,
-        source: 'local' as const,
+        source: p.uri.startsWith('http') ? ('remote' as const) : ('local' as const),
+        publicUrl: p.uri.startsWith('http') ? p.uri : undefined,
         width: p.width,
         height: p.height,
-        status: 'draft' as const,
+        status: p.uri.startsWith('http') ? ('uploaded' as const) : ('draft' as const),
       }));
+
+      // Resume against the listing row the server already holds — a retry
+      // after create-succeeded/attach-failed re-attaches only what is
+      // missing instead of minting a duplicate listing.
+      const recovery = serverRecoveryContext();
+      const resumedServerListing = recovery?.listingCreated === true && !!recovery.listingId;
+
+      // Collected tags AND sustainability chips are seller-asserted labels
+      // with no dedicated listings column — both persist as hashtags in
+      // the description body so the collected fields are durable and
+      // searchable rather than silently dropped.
+      const composedDescription = composeDescriptionWithTags(
+        trimmedDescription,
+        [...tags, ...sustainabilityTags],
+      );
 
       const result = await executePublication(
         {
           mode: 'sell_now',
           mediaDraftItems,
           title: trimmedTitle,
-          // Sustainability chips are seller-asserted labels with no
-          // dedicated listings column — persist them as hashtags in the
-          // description body so the collected field is durable and
-          // searchable rather than silently dropped.
-          description: composeDescriptionWithTags(description.trim(), sustainabilityTags),
+          description: composedDescription,
           priceGbp: numericPrice,
           category: category || undefined,
           brand: brand || undefined,
@@ -381,36 +582,78 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
           materialComposition: materialComposition.trim() || undefined,
           weightKg: Number(sanitizeDecimalInput(weightKg)) || undefined,
           sellerId: currentUser.id,
+          existingRecovery: recovery,
         },
         queue,
       );
 
+      // A resumed server draft was created as 'draft' — the media step does
+      // not transition it. PATCH the same row to 'active' with the current
+      // field values so the backend's activation gate stays authoritative.
+      let committedStatus = result.status;
+      if (result.ok && result.listingId && resumedServerListing) {
+        const coverItem = mediaDraftItems.find(
+          (m) => result.context.attachedAssetIds.includes(m.id),
+        );
+        try {
+          const patched = await patchListingOnApi(result.listingId, {
+            title: trimmedTitle,
+            description: composedDescription,
+            priceGbp: numericPrice,
+            category: category || undefined,
+            brand: brand || undefined,
+            condition: condition || undefined,
+            size: size.trim() || undefined,
+            materialComposition: materialComposition.trim() || undefined,
+            weightKg: Number(sanitizeDecimalInput(weightKg)) || undefined,
+            status: 'active',
+            imageUrl: result.context.coverImageUrl,
+            coverFinalizationId: coverItem
+              ? result.context.uploadedFinalizationByAssetId[coverItem.id]
+              : undefined,
+          });
+          committedStatus = patched.status ?? committedStatus;
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : t('publish.failed');
+          result.context.lastError = msg;
+          result.context.stage = 'failed_recoverable';
+          result.ok = false;
+          result.error = msg;
+        }
+      }
+
       if (!result.ok || !result.listingId) {
-        throw new Error(result.error || t('publish.failed'));
+        // Keep the recovery context for the in-session retry and persist
+        // the linkage so a later session resumes the same listing row.
+        recoveryRef.current = result.context;
+        persistServerDraftLinkage(result.context);
+        const rawMsg = result.error || t('publish.failed');
+        setPublishError(
+          result.context.listingCreated
+            ? `${rawMsg} — your listing was created. Tap publish to retry attaching media.`
+            : rawMsg,
+        );
+        haptics.error();
+        return;
       }
 
       const listingId = result.listingId;
-      // May be undefined while media is still finalizing server-side —
-      // ListingSuccess tolerates a missing cover rather than a fake one.
-      const coverImage = result.context.coverImageUrl;
-
+      recoveryRef.current = null;
+      clearSellDraft();
       queue.reset();
       haptics.success();
-      // Honest preview message when Smart Sell is enabled in preview mode
-      if (smartSellPolicy.enabled && smartSellPolicy.capability.kind === 'preview') {
-        showInfo(
-          t('toast.smartSellSavedPreviewTitle'),
-          t('toast.smartSellSavedPreviewBody'),
-        );
-      }
       navigation.replace('ListingSuccess', {
         listingId,
         title: trimmedTitle,
         price: numericPrice,
-        categoryId: category,
-        photoUri: coverImage,
-        status: result.status,
-        smartSellEnabled: smartSellPolicy.enabled });
+        // Route contract is the taxonomy id (ListingSuccessScreen renders
+        // it verbatim — the id→label display mapping is owned by that
+        // screen's agent, do not paper over it here).
+        categoryId: categoryTaxonomyId ?? undefined,
+        // May be undefined while media is still finalizing server-side —
+        // ListingSuccess tolerates a missing cover rather than a fake one.
+        photoUri: result.context.coverImageUrl,
+        status: committedStatus });
     } catch (e: unknown) {
       const isNetwork =
         isOffline ||
@@ -424,7 +667,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
     } finally {
       setIsSubmitting(false);
     }
-  }, [currentUser, isOffline, photos, title, price, description, category, brand, condition, size, materialComposition, weightKg, sustainabilityTags, navigation, smartSellPolicy, showInfo, t]);
+  }, [currentUser, isOffline, photos, title, description, category, brand, condition, size, tags, materialComposition, weightKg, sustainabilityTags, completeness, numericPrice, categoryTaxonomyId, navigation, serverRecoveryContext, persistServerDraftLinkage, clearSellDraft, t]);
 
   const numericPriceForPreview = Number(sanitizeDecimalInput(price)) || 0;
   const previewCoverUri = photoUris[0] ?? null;
@@ -485,6 +728,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
             onPickFromCamera={handlePickFromCamera}
             onRemovePhoto={handleRemovePhoto}
             onEnhancePhoto={handleEnhancePhoto}
+            onReorderPhotos={handleReorderPhotos}
             colors={colors}
             styles={styles}
           />
@@ -522,16 +766,26 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
             <EmptyState colors={colors} styles={styles} />
           )}
 
-          {/* -- 5. LOADING SKELETON (field geometry, no scanning animation) -- */}
-          {isAnalyzing && photos.length > 0 && (
-            <ListingFormSkeleton styles={styles} />
-          )}
-
           {/* -- 6. FORM FIELDS -- always visible when photos exist, not hidden behind analysis */}
-          {photos.length > 0 && !isAnalyzing && (
+          {photos.length > 0 && (
             <View>
+              {/* Analyzing state — scoped to the suggestion rail only; the
+                  form itself stays mounted so seller edits, keyboard state
+                  and scroll position survive a re-analysis. */}
+              {isAnalyzing && (
+                <View
+                  style={styles.analyzingRow}
+                  accessibilityLabel={t('accessibility.loadingSuggestions')}
+                  accessibilityHint={t('accessibility.loadingSuggestionsHint')}
+                  accessibilityState={{ busy: true }}
+                >
+                  <PremiumSkeletonTile width={IconSize.sm} height={IconSize.sm} borderRadius={Radius.full} />
+                  <PremiumSkeletonTile width="45%" height={TypographyV2.meta.size + 2} borderRadius={Radius.sm} />
+                </View>
+              )}
+
               {/* Title */}
-              <FieldLabel label={t('fields.title')} colors={colors} styles={styles} />
+              <FieldLabel label={t('fields.title')} required colors={colors} styles={styles} />
               <TextInput
                 style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
                 value={title}
@@ -551,7 +805,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
               )}
 
               {/* Description */}
-              <FieldLabel label={t('fields.description')} colors={colors} styles={styles} />
+              <FieldLabel label={t('fields.description')} required colors={colors} styles={styles} />
               <TextInput
                 style={[styles.fieldTextarea, { color: colors.textPrimary, borderColor: colors.border }]}
                 value={description}
@@ -575,7 +829,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
               {/* Category + Brand row */}
               <View style={styles.fieldRow}>
                 <View style={{ flex: 1, marginRight: Space.sm }}>
-                  <FieldLabel label={t('fields.category')} colors={colors} styles={styles} />
+                  <FieldLabel label={t('fields.category')} required colors={colors} styles={styles} />
                   <Pressable
                     style={({ pressed }) => [styles.pickerField, { borderColor: colors.border }, pressed && { opacity: 0.6 }]}
                     onPress={() => setPickerMode('Category')}
@@ -631,7 +885,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
               {/* Condition + Price row */}
               <View style={styles.fieldRow}>
                 <View style={{ flex: 1, marginRight: Space.sm }}>
-                  <FieldLabel label={t('fields.condition')} colors={colors} styles={styles} />
+                  <FieldLabel label={t('fields.condition')} required colors={colors} styles={styles} />
                   <Pressable
                     style={({ pressed }) => [styles.pickerField, { borderColor: colors.border }, pressed && { opacity: 0.6 }]}
                     onPress={() => setPickerMode('Condition')}
@@ -659,7 +913,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <FieldLabel label={t('fields.price')} colors={colors} styles={styles} />
+                  <FieldLabel label={t('fields.price')} required colors={colors} styles={styles} />
                   <TextInput
                     style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
                     value={price}
@@ -682,8 +936,8 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
               </View>
 
               {/* Size — required for activation on size-bound categories
-                  (e.g. shoes); optional elsewhere. */}
-              <FieldLabel label={t('fields.size')} colors={colors} styles={styles} />
+                  (policy-driven, e.g. shoes); optional elsewhere. */}
+              <FieldLabel label={t('fields.size')} required={sizeRequired} colors={colors} styles={styles} />
               <TextInput
                 style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
                 value={size}
@@ -692,15 +946,6 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
                 placeholderTextColor={colors.textMuted}
                 returnKeyType="next"
               />
-
-              {/* Dynamic pricing intelligence card */}
-              <View style={{ marginTop: Space.sm }}>
-                <SmartSellCard
-                  category={category}
-                  condition={condition}
-                  listingPrice={Number(sanitizeDecimalInput(price)) || undefined}
-                />
-              </View>
 
               {/* Tags */}
               <FieldLabel label={t('fields.tags')} colors={colors} styles={styles} />
@@ -799,24 +1044,25 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
             </View>
           )}
         </ScrollView>
-      </KeyboardAvoidingView>
 
-      {/* -- Sticky publish footer -- */}
-      {photos.length > 0 && (
-        <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
-          <AppButton
-            title={isSubmitting ? t('publish.publishing') : t('publish.reviewPublish')}
-            onPress={handlePublish}
-            disabled={!canPublish}
-            loading={isSubmitting}
-            variant="primary"
-            size="lg"
-            accessibilityLabel={t('accessibility.publishListing')}
-            accessibilityHint={t('accessibility.publishListingHint')}
-            icon={<AppIcon name="verified" focused size={IconSize.sm} color={colors.textInverse} opticalCenter accessible={false} />}
-          />
-        </View>
-      )}
+        {/* -- Sticky publish footer — lives inside the KeyboardAvoidingView
+            so the keyboard lifts it instead of covering the publish action. */}
+        {photos.length > 0 && (
+          <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+            <AppButton
+              title={isSubmitting ? t('publish.publishing') : t('publish.reviewPublish')}
+              onPress={handlePublish}
+              disabled={!canPublish}
+              loading={isSubmitting}
+              variant="primary"
+              size="lg"
+              accessibilityLabel={t('accessibility.publishListing')}
+              accessibilityHint={t('accessibility.publishListingHint')}
+              icon={<AppIcon name="verified" focused size={IconSize.sm} color={colors.textInverse} opticalCenter accessible={false} />}
+            />
+          </View>
+        )}
+      </KeyboardAvoidingView>
 
       {/* -- Picker bottom sheet -- */}
       {pickerMode && (
@@ -848,11 +1094,18 @@ interface SuggestionRowProps {
 
 function SuggestionRow({ suggestion, onAccept, onDismiss, colors, styles, compact }: SuggestionRowProps) {
   const { t } = useAppTranslation('aiListing');
+  const { currencySymbol } = useFormattedPrice();
   const candidateText = useMemo(() => {
-    if (typeof suggestion.candidate === 'string') return suggestion.candidate;
-    if (Array.isArray(suggestion.candidate)) return (suggestion.candidate as string[]).join(', ');
+    const c = suggestion.candidate;
+    if (typeof c === 'string') return c;
+    if (Array.isArray(c)) return (c as string[]).join(', ');
+    // {min,max} range candidates (price) render as a formatted range so
+    // the "Use" action has a real value to display.
+    if (c && typeof c === 'object' && 'min' in c && 'max' in c) {
+      return `${currencySymbol}${c.min}–${currencySymbol}${c.max}`;
+    }
     return '';
-  }, [suggestion.candidate]);
+  }, [suggestion.candidate, currencySymbol]);
 
   const evidenceText = suggestion.evidence.length > 0
     ? suggestion.evidence[0].ref
@@ -909,15 +1162,21 @@ function SuggestionRow({ suggestion, onAccept, onDismiss, colors, styles, compac
 
 function FieldLabel({
   label,
+  required = false,
   colors,
   styles }: {
   label: string;
+  /** Required-for-activation marker — same category-policy gate as
+   *  SellScreen's completeness evaluation (title, description, category,
+   *  condition, price, photos; size only for size-bound policies). */
+  required?: boolean;
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }) {
   return (
     <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
       {label}
+      {required ? <Text style={{ color: colors.dangerText }}> *</Text> : null}
     </Text>
   );
 }
@@ -932,6 +1191,8 @@ interface PhotoCaptureSectionProps {
   onPickFromCamera: () => void;
   onRemovePhoto: (uri: string) => void;
   onEnhancePhoto: (uri: string) => void;
+  /** Reordered photo URIs — the first item is always the cover. */
+  onReorderPhotos: (newOrder: string[]) => void;
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }
@@ -942,49 +1203,54 @@ function PhotoCaptureSection({
   onPickFromCamera,
   onRemovePhoto,
   onEnhancePhoto,
+  onReorderPhotos,
   colors,
   styles }: PhotoCaptureSectionProps) {
   const { t } = useAppTranslation('aiListing');
-  const { width: SCREEN_W } = useWindowDimensions();
-  const thumbSize = (SCREEN_W - Space.md * 2 - Space.sm * 2) / 3;
 
   return (
     <View style={styles.photoSection}>
       {photos.length > 0 && (
-        <View style={styles.photoGrid}>
-          {photos.map((photo, index) => (
-            <View
-              key={photo.uri}
-              style={[styles.photoThumb, { width: thumbSize, height: thumbSize }]}
-            >
-              <Image source={{ uri: photo.uri }} style={styles.photoImage} />
-              {index === 0 && (
-                <View style={[styles.coverBadge, { backgroundColor: colors.brand }]}>
-                  <Text style={[styles.coverBadgeText, { color: colors.textInverse }]}>{t('photo.cover')}</Text>
-                </View>
-              )}
-              <Pressable
-                style={({ pressed }) => [styles.photoRemoveBtn, pressed && { opacity: 0.5 }]}
-                onPress={() => onRemovePhoto(photo.uri)}
-                accessibilityRole="button"
-                accessibilityLabel={t('accessibility.removePhoto')}
-                accessibilityHint={t('accessibility.removePhotoHint')}
-              >
-                <AppIcon name="close" size={IconSize.md} color={colors.textInverse} opticalCenter accessible={false} />
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [styles.photoEnhanceBtn, { backgroundColor: colors.overlay }, pressed && { opacity: 0.6 }]}
-                onPress={() => onEnhancePhoto(photo.uri)}
-                accessibilityRole="button"
-                accessibilityLabel={t('accessibility.enhancePhoto')}
-                accessibilityHint={t('accessibility.enhancePhotoHint')}
-              >
-                <AppIcon name="palette" size={IconSize.micro} color="brand" opticalCenter accessible={false} />
-                <Text style={[styles.photoEnhanceText, { color: colors.brand }]}>{t('photo.enhance')}</Text>
-              </Pressable>
-            </View>
-          ))}
-        </View>
+        // Same reorderable strip as SellScreen/EditListing — the seller can
+        // drag to reorder and the first item is the cover.
+        <SortablePhotoStrip
+          photos={photos.map((p) => p.uri)}
+          onReorder={onReorderPhotos}
+          onAddPhoto={onPickFromLibrary}
+          renderItem={(index) => {
+            const photo = photos[index];
+            if (!photo) return null;
+            return (
+              <View style={styles.photoThumbFill}>
+                <Image source={{ uri: photo.uri }} style={styles.photoImage} />
+                {index === 0 && (
+                  <View style={[styles.coverBadge, { backgroundColor: colors.brand }]}>
+                    <Text style={[styles.coverBadgeText, { color: colors.textInverse }]}>{t('photo.cover')}</Text>
+                  </View>
+                )}
+                <Pressable
+                  style={({ pressed }) => [styles.photoRemoveBtn, pressed && { opacity: 0.5 }]}
+                  onPress={() => onRemovePhoto(photo.uri)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('accessibility.removePhoto')}
+                  accessibilityHint={t('accessibility.removePhotoHint')}
+                >
+                  <AppIcon name="close" size={IconSize.md} color={colors.textInverse} opticalCenter accessible={false} />
+                </Pressable>
+                <Pressable
+                  style={({ pressed }) => [styles.photoEnhanceBtn, { backgroundColor: colors.overlay }, pressed && { opacity: 0.6 }]}
+                  onPress={() => onEnhancePhoto(photo.uri)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('accessibility.enhancePhoto')}
+                  accessibilityHint={t('accessibility.enhancePhotoHint')}
+                >
+                  <AppIcon name="palette" size={IconSize.micro} color="brand" opticalCenter accessible={false} />
+                  <Text style={[styles.photoEnhanceText, { color: colors.brand }]}>{t('photo.enhance')}</Text>
+                </Pressable>
+              </View>
+            );
+          }}
+        />
       )}
 
       <View style={styles.captureRow}>
@@ -1008,76 +1274,6 @@ function PhotoCaptureSection({
           <AppIcon name="image" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
           <Text style={[styles.captureBtnText, { color: colors.textPrimary }]}>{t('photo.library')}</Text>
         </Pressable>
-      </View>
-    </View>
-  );
-}
-
-// ===========================================================================
-// Listing form skeleton — field geometry, no scanning animation
-// ===========================================================================
-
-function ListingFormSkeleton({
-  styles }: {
-  styles: ReturnType<typeof createStyles>;
-}) {
-  const { t } = useAppTranslation('aiListing');
-  return (
-    <View
-      accessibilityLabel={t('accessibility.loadingSuggestions')}
-      accessibilityHint={t('accessibility.loadingSuggestionsHint')}
-      accessibilityState={{ busy: true }}
-    >
-      <View style={styles.skeletonFieldGroup}>
-        <PremiumSkeletonTile width="30%" height={TypographyV2.meta.size + 2} borderRadius={Radius.sm} />
-        <PremiumSkeletonTile
-          width="100%"
-          height={TypographyV2.body.size + Space.sm * 2 + 4}
-          borderRadius={Radius.md}
-          style={styles.skeletonFieldBlock}
-        />
-      </View>
-
-      <View style={[styles.fieldRow, styles.skeletonFieldGroup]}>
-        <View style={{ flex: 1, marginRight: Space.sm }}>
-          <PremiumSkeletonTile width="40%" height={TypographyV2.meta.size + 2} borderRadius={Radius.sm} />
-          <PremiumSkeletonTile
-            width="100%"
-            height={TypographyV2.body.size + Space.sm * 2 + 4}
-            borderRadius={Radius.md}
-            style={styles.skeletonFieldBlock}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <PremiumSkeletonTile width="40%" height={TypographyV2.meta.size + 2} borderRadius={Radius.sm} />
-          <PremiumSkeletonTile
-            width="100%"
-            height={TypographyV2.body.size + Space.sm * 2 + 4}
-            borderRadius={Radius.md}
-            style={styles.skeletonFieldBlock}
-          />
-        </View>
-      </View>
-
-      <View style={[styles.fieldRow, styles.skeletonFieldGroup]}>
-        <View style={{ flex: 1, marginRight: Space.sm }}>
-          <PremiumSkeletonTile width="40%" height={TypographyV2.meta.size + 2} borderRadius={Radius.sm} />
-          <PremiumSkeletonTile
-            width="100%"
-            height={TypographyV2.body.size + Space.sm * 2 + 4}
-            borderRadius={Radius.md}
-            style={styles.skeletonFieldBlock}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <PremiumSkeletonTile width="40%" height={TypographyV2.meta.size + 2} borderRadius={Radius.sm} />
-          <PremiumSkeletonTile
-            width="100%"
-            height={TypographyV2.body.size + Space.sm * 2 + 4}
-            borderRadius={Radius.md}
-            style={styles.skeletonFieldBlock}
-          />
-        </View>
       </View>
     </View>
   );
@@ -1171,18 +1367,21 @@ function PickerSheet({ options, selectedValue, onSelect, onClose, title, colors 
   const insets = useSafeAreaInsets();
   const { t } = useAppTranslation('aiListing');
   return (
-    <Pressable style={[pickerStyles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common:accessibility.closePicker')} accessibilityHint={t('common:accessibility.closePickerHint')}>
-      <Pressable
-        style={[
-          pickerStyles.sheet,
-          {
-            backgroundColor: colors.background,
-            paddingBottom: insets.bottom + Space.md,
-            borderTopColor: colors.border },
-        ]}
-        onPress={(e) => e.stopPropagation()}
-        accessibilityRole="button"
-      >
+    // A real Modal — the previous absoluteFill overlay rendered a fake
+    // sheet inside the layout tree and announced the container as a button.
+    <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={[pickerStyles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common:accessibility.closePicker')} accessibilityHint={t('common:accessibility.closePickerHint')}>
+        <Pressable
+          style={[
+            pickerStyles.sheet,
+            {
+              backgroundColor: colors.background,
+              paddingBottom: insets.bottom + Space.md,
+              borderTopColor: colors.border },
+          ]}
+          onPress={(e) => e.stopPropagation()}
+          accessibilityViewIsModal
+        >
         <View style={[pickerStyles.handle, { backgroundColor: colors.border }]} />
         <Text style={[pickerStyles.title, { color: colors.textPrimary }]}>{title}</Text>
         <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
@@ -1213,9 +1412,10 @@ function PickerSheet({ options, selectedValue, onSelect, onClose, title, colors 
               </Pressable>
             );
           })}
-        </ScrollView>
+          </ScrollView>
+        </Pressable>
       </Pressable>
-    </Pressable>
+    </Modal>
   );
 }
 
@@ -1233,15 +1433,10 @@ function createStyles(colors: ThemeColors) {
     // Photo capture
     photoSection: {
       marginBottom: Space.md },
-    photoGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      marginHorizontal: -Space.sm / 2,
-      marginBottom: Space.sm },
-    photoThumb: {
-      margin: Space.sm / 2,
-      borderRadius: Radius.md,
-      overflow: 'hidden',
+    // Fills the fixed 80×80 slot SortablePhotoStrip gives each item.
+    photoThumbFill: {
+      width: '100%',
+      height: '100%',
       backgroundColor: colors.surfaceAlt },
     photoImage: {
       width: '100%',
@@ -1381,10 +1576,14 @@ function createStyles(colors: ThemeColors) {
     suggestionAcceptText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold },
-    // Smart Sell
-    smartSellWrap: {
-      marginTop: Space.md,
-      marginBottom: Space.md },
+    // Analyzing indicator — scoped to the suggestion rail; the form itself
+    // stays mounted while re-analysis runs.
+    analyzingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+      marginTop: Space.xs,
+      marginBottom: Space.xs },
     // Tags
     tagsWrap: {
       flexDirection: 'row',
@@ -1424,11 +1623,6 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.semibold,
       letterSpacing: LetterSpacing.wide + 0.28,
       textTransform: 'uppercase' },
-    // Skeleton
-    skeletonFieldGroup: {
-      marginBottom: Space.md },
-    skeletonFieldBlock: {
-      marginTop: Space.xs },
     // Empty state
     emptyState: {
       alignItems: 'center',

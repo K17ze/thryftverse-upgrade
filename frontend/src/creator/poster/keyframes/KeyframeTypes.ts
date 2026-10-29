@@ -15,7 +15,12 @@
 
 import { Easing, type EasingFunction } from 'react-native-reanimated';
 
-export type KeyframeProperty = 'position' | 'scale' | 'rotation' | 'opacity';
+// `position` is the legacy single-axis track (drives X — that was the
+// authored semantic). `positionX`/`positionY` are the split pair the
+// renderer already evaluates (useLayerTemporalPlayback) so a keyframed
+// move can travel vertically; the editor now authors them alongside the
+// legacy track. `positionX` wins over `position` when both are present.
+export type KeyframeProperty = 'position' | 'positionX' | 'positionY' | 'scale' | 'rotation' | 'opacity';
 
 export type KeyframeEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'spring';
 
@@ -50,6 +55,8 @@ export const DEFAULT_KEYFRAME_EASING: KeyframeEasing = 'ease-in-out';
 /** Human-readable labels for the property selector. */
 export const KEYFRAME_PROPERTY_LABELS: Record<KeyframeProperty, string> = {
   position: 'Position',
+  positionX: 'Position X',
+  positionY: 'Position Y',
   scale: 'Scale',
   rotation: 'Rotation',
   opacity: 'Opacity',

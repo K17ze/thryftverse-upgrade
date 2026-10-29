@@ -38,7 +38,7 @@ interface TradeFormComposerProps {
   setDuration: (duration: OrderDuration) => void;
   quote: QuoteDisplay;
   izeAvailable: number | null;
-  requiredIze: number;
+  requiredIze: number | null;
   canSubmit: boolean;
   submitting: boolean;
   preparing: boolean;
@@ -276,7 +276,7 @@ export function TradeFormComposer({
           {DATA_MODE !== 'live' &&
           side === 'buy' &&
           izeAvailable != null &&
-          requiredIze > izeAvailable ? (
+          requiredIze != null && requiredIze > izeAvailable ? (
             <Link href="/wallet/convert" className="font-medium text-text-primary underline underline-offset-4">
               Convert GBP
             </Link>

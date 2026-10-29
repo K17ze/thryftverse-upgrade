@@ -7,33 +7,9 @@ import type {
   CommerceDetailFamily,
   CommerceDetailIdentityDensity } from './types';
 
-/**
- * Identity seam — one compact identity composition immediately after
- * the hero.
- *
- * Per spec 02:
- *   - family/brand/category line (one eyebrow max);
- *   - title (26–32pt, max two lines, not repeated elsewhere);
- *   - primary commerce value;
- *   - one secondary truth line;
- *   - seller/issuer identity (rendered via CommerceDetailSellerRow
- *     by the screen, not here, so this stays a pure identity block);
- *   - no large independent Watch card;
- *   - no uppercase eyebrow unless it meaningfully distinguishes family
- *     or brand.
- *
- * Per spec 05 §3 (family-aware identity):
- *   - Direct may show price.
- *   - Auction must not show price.
- *   - Co-Own must not show price.
- *   - Compact width uses 26pt title.
- *   - Standard uses 28–30pt.
- *   - Long titles use tighter size/line height.
- *   - Maximum two lines.
- *
- * This is intentionally a flat composition — no card, no border, no
- * surface fill. The page background carries the layout.
- */
+/** Product identity on one page gutter. Media captions may truncate; on-page
+ * titles remain complete, including at large text sizes. Price eligibility
+ * stays family-specific: direct listings only. */
 export interface CommerceDetailIdentityProps {
   /** Single eyebrow line — family / brand / category. Omit when empty. */
   eyebrow?: string;
@@ -70,6 +46,8 @@ export interface CommerceDetailIdentityProps {
   /** Media treatment mirrors the editorial captions used by the auction
    * and Co-Own discovery surfaces. */
   tone?: 'canvas' | 'media';
+  /** Parent already owns the page gutter (for example the asset identity). */
+  inset?: 'page' | 'none';
 }
 
 export function CommerceDetailIdentity({
@@ -83,7 +61,8 @@ export function CommerceDetailIdentity({
   trustSlot,
   family = 'direct',
   density = 'standard',
-  tone = 'canvas' }: CommerceDetailIdentityProps) {
+  tone = 'canvas',
+  inset = 'page' }: CommerceDetailIdentityProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const isMedia = tone === 'media';
@@ -113,6 +92,7 @@ export function CommerceDetailIdentity({
         family === 'auction' && styles.containerAuction,
         family === 'co_own' && styles.containerCoOwn,
         isMedia && styles.containerMedia,
+        inset === 'none' && styles.containerUnpadded,
       ]}
     >
       {(eyebrow || familyChip) && (
@@ -135,7 +115,7 @@ export function CommerceDetailIdentity({
 
       <Text
         style={titleStyle}
-        numberOfLines={2}
+        numberOfLines={isMedia ? 2 : undefined}
         accessibilityRole="header"
       >
         {title}
@@ -207,6 +187,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingTop: Space.md,
     paddingBottom: Space.sm },
+  containerUnpadded: {
+    paddingHorizontal: 0,
+    paddingTop: 0,
+  },
   containerMedia: {
     maxWidth: '88%',
     paddingHorizontal: 0,
@@ -235,9 +219,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.priceHero.fontFamily,
     letterSpacing: -0.5 },
   titleDirect: {
-    fontSize: TypographyV2.priceHero.size + 2,
-    lineHeight: TypographyV2.priceHero.lineHeight + 3,
-    letterSpacing: -0.65 },
+    fontSize: TypographyV2.priceList.size,
+    lineHeight: TypographyV2.priceList.lineHeight + 2,
+    fontFamily: FontFamily.medium,
+    letterSpacing: -0.2 },
   titleAuction: {
     fontSize: TypographyV2.priceHero.size - 2,
     lineHeight: TypographyV2.priceHero.lineHeight - 1,
@@ -274,12 +259,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     marginTop: Space.xs,
     maxHeight: 28 },
-  // Value row: price + secondary line sit on one baseline row. The
-  // price is dominant; the secondary line is a quiet truth partner.
-  // Wrapping is suppressed so the price never stacks below itself.
+  // Values wrap at large text sizes instead of overflowing the page.
   valueRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    flexWrap: 'wrap',
     gap: Space.sm,
     marginTop: Space.sm },
   // Per Design.md: the in-page product price is the primary price

@@ -1,3 +1,4 @@
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React, {
   useState,
   useCallback } from 'react';
@@ -100,7 +101,7 @@ export const WeatherPicker = React.memo(function WeatherPicker({ onClose, onAddL
                 accessibilityHint="Selects this weather condition"
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                hitSlop={HitSlop.around(Control.hit)}
               >
                 <Text style={[styles.weatherCellEmoji, isActive && { color: colors.scrimTextPrimary }]}>{w.emoji}</Text>
                 <Text style={[styles.weatherCellLabel, isActive && { color: colors.scrimTextPrimary }]} numberOfLines={1}>{w.condition}</Text>
@@ -137,7 +138,7 @@ export const WeatherPicker = React.memo(function WeatherPicker({ onClose, onAddL
           />
         </View>
         <Pressable onPress={handleAdd} style={styles.saveBtn} accessibilityLabel={isEditing ? 'Update weather' : 'Add weather'}
-        accessibilityHint="Saves the weather sticker" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        accessibilityHint="Saves the weather sticker" accessibilityRole="button">
           <Text style={styles.saveBtnText}>{isEditing ? 'Update' : 'Add Weather'}</Text>
         </Pressable>
       </View>

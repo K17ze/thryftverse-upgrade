@@ -11,7 +11,7 @@
 
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Space, Radius, Typography, Elevation } from '../../theme/designTokens';
+import { Space, Radius, Typography, Elevation, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -71,10 +71,10 @@ export const OverflowItem = React.memo(function OverflowItem({
       accessibilityHint="Runs this action"
       accessibilityRole="menuitem"
       accessibilityState={selected ? { selected: true } : disabled ? { disabled: true } : undefined}
-      hitSlop={12}
+      
     >
       {glyph ? (
-        <CreatorGlyph name={glyph} size={IconSize.lg} color={contentColor} strokeWidth={IONICONS_MATCH_STROKE} />
+        <CreatorGlyph name={glyph} size={IconSize.lg} color={contentColor} strokeWidth={IONICONS_MATCH_STROKE} selected={selected} />
       ) : (
         <AppIcon name={icon} size={IconSize.lg} color={contentColor} opticalCenter={true} accessible={false} />
       )}
@@ -159,6 +159,7 @@ export function OverflowMenu({
       >
         <OverflowItem
           icon="arrow-undo"
+          glyph="undo"
           label="Undo"
           disabled={!canUndo}
           colors={colors}
@@ -166,6 +167,7 @@ export function OverflowMenu({
         />
         <OverflowItem
           icon="arrow-redo"
+          glyph="redo"
           label="Redo"
           disabled={!canRedo}
           colors={colors}
@@ -180,6 +182,8 @@ export function OverflowMenu({
         />
         <OverflowItem
           icon={safeZoneVisible ? 'scan-circle-outline' : 'scan-outline'}
+          glyph="safe-zone"
+          selected={safeZoneVisible}
           label={safeZoneVisible ? 'Safe Zone On' : 'Safe Zone'}
           colors={colors}
           onPress={onToggleSafeZone}
@@ -208,6 +212,7 @@ export function OverflowMenu({
         <View style={[styles.overflowDivider, { backgroundColor: colors.border }]} />
         <OverflowItem
           icon="layers-outline"
+          glyph="layers"
           label="Layers"
           colors={colors}
           onPress={onLayers}
@@ -246,17 +251,19 @@ const styles = StyleSheet.create({
   overflowMenu: {
     position: 'absolute',
     minWidth: 220,
-    borderRadius: Radius.lg,
+    // A menu that floats above the page is the named elevatedPanel shape
+    // (16) — not the content-block radius — and casts the floating shadow.
+    borderRadius: Radius.xl,
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: Space.xs,
-    ...Elevation.modal },
+    ...Elevation.floating },
   overflowItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md,
     paddingHorizontal: Space.md,
     paddingVertical: Space.smMd,
-    minHeight: 48 },
+    minHeight: Control.row },
   overflowItemText: {
     flex: 1,
     fontFamily: Typography.family.medium,

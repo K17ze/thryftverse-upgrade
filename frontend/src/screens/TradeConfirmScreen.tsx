@@ -17,7 +17,7 @@ import { cancelCoOwnOrderReservation, placeCoOwnOrder, lookupCoOwnOrderByIdempot
 import { parseApiError } from '../lib/apiClient';
 import { useStore } from '../store/useStore';
 import { makeStableId } from '../utils/createStableId';
-import { FEE_RATE_PERCENT_DIGITS, formatFiatAmount, formatRatePercent, groupedNumber } from '../utils/currency';
+import { FEE_RATE_PERCENT_DIGITS, formatCoOwnGbp, formatRatePercent, formatCoOwnIze } from '../utils/currency';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import {
   CoOwnTradeReceipt,
@@ -27,6 +27,7 @@ import {
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useInvalidateCoOwnAsset } from '../platform/server';
 import { track } from '../analytics/track';
+import { tradeConfirmationHold } from '../utils/tradeFlow';
 import { readerLocale } from '../utils/readerLocale';
 
 
@@ -154,39 +155,13 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
     orderHistoryNav.navigate('CoOwnOrderHistory', params);
   };
 
-  // Hold-to-submit threshold (spec 05): orders > 5,000 1ZE notional OR
-  // orders representing > 5% of public float require hold-to-submit.
-  // Public float is not modelled as a distinct field on the asset; the
-  // outstanding supply (totalUnits) is the denominator used elsewhere
-  // for ownership share, so it serves as the float proxy here — either
-  // forwarded via route params or recovered by fetchMarketData.
-  // totalUnits can overstate the true float (treasury/locked units are
-  // included), so the 5% dimension can under-trigger but never
-  // over-triggers. When no float figure is available at all, only the
-  // value band is evaluated and holdReasonLabel names what was checked.
+  // Match web: confirmed token obligation or more than 5% of the reported supply.
   const routeFloatUnits = [routePublicFloatUnits, routeCirculatingUnits]
     .find((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0);
   const floatUnits = routeFloatUnits ?? fetchedFloatUnits ?? 0;
-  const exceedsValueBand = Number.isFinite(netValue) && netValue > 5000;
-  // The float dimension is evaluated as both a unit share and a notional
-  // share — they diverge when the average fill price differs from the
-  // reference unit price. 1ZE ≈ 1 GBP for threshold purposes.
-  const referenceUnitPrice = quantity > 0 && Number.isFinite(totalValue) && totalValue > 0
-    ? totalValue / quantity
-    : 0;
-  const floatNotional1ze = floatUnits * referenceUnitPrice;
-  const exceedsFloatBand = floatUnits > 0 && (
-    quantity > 0.05 * floatUnits
-    || (floatNotional1ze > 0 && netValue > 0.05 * floatNotional1ze)
-  );
-  const requireHold = exceedsValueBand || exceedsFloatBand;
-  // Honest hold copy: the label names the check that actually fired —
-  // a float-share trigger is described as such, while a value-only
-  // trigger (or an unchecked float dimension) is a "high-value order",
-  // not a complete policy evaluation.
-  const holdReasonLabel = exceedsFloatBand
-    ? 'Large order relative to asset supply — press and hold to confirm.'
-    : 'High-value order — press and hold to confirm.';
+  const { requireHold, reason: holdReasonLabel } = tradeConfirmationHold({
+    side, reservedIze: maxReserved1ze, units: quantity, totalUnits: floatUnits,
+  });
 
   // Per spec 05 §3.2: receipt must show max reserved (full obligation).
   // For buys: total including fee. For sells: units being sold.
@@ -196,15 +171,12 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
   // The digits belong to the money module now - the same grouping every other surface of this app uses for
   // the platform's own unit, resolved from the reader's language. What stays here is this screen's own
   // rule, which the module does not own: a non-finite quote field reads as an em-dash, never as a figure.
-  const format1ze = React.useCallback((value: number) => (
-    Number.isFinite(value) ? `${groupedNumber(value, 2)} 1ZE` : '— 1ZE'
-  ), []);
   const maxReservedLabel = isBuy
-    ? format1ze(maxReserved1ze)
+    ? formatCoOwnIze(maxReserved1ze, 3)
     : `${Number.isFinite(quantity) ? quantity : '—'} units`;
   // U30: Protection price label for protected_market orders (max buy / min sell).
   const protectionPriceLabel = protectionPriceGbp != null && protectionPriceGbp > 0
-    ? format1ze(protectionPriceGbp)
+    ? formatCoOwnGbp(protectionPriceGbp)
     : undefined;
   // U30: Duration label with human-readable expiry for resting limit orders.
   const durationLabel = ticketOrderType === 'limit'
@@ -230,7 +202,8 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
     && ((limitPriceGbp ?? 0) > 0
       || (protectionPriceGbp ?? 0) > 0
       || averageFillPriceGbp > 0)
-    && Number.isFinite(validUntilMs);
+    && Number.isFinite(validUntilMs)
+    && (!isBuy || (Number.isFinite(maxReserved1ze) && maxReserved1ze > 0));
   const commitBlocked = feeUnavailable || !quoteComplete;
 
   useEffect(() => {
@@ -543,15 +516,15 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
           units={quantity}
           filledUnits={estimatedFilledUnits}
           remainingUnits={estimatedRemainingUnits}
-          unitPriceLabel={quantity > 0 ? format1ze(totalValue / quantity) : '— 1ZE'}
-          limitPriceLabel={format1ze(limitPriceGbp)}
+          unitPriceLabel={formatCoOwnGbp(averageFillPriceGbp > 0 ? averageFillPriceGbp : limitPriceGbp)}
+          limitPriceLabel={formatCoOwnGbp(limitPriceGbp)}
           protectionPriceLabel={protectionPriceLabel}
           durationLabel={durationLabel}
-          avgFillPriceLabel={averageFillPriceGbp > 0 ? format1ze(averageFillPriceGbp) : 'No immediate fill'}
-          worstPriceLabel={worstPriceGbp > 0 ? format1ze(worstPriceGbp) : 'No immediate fill'}
-          grossLabel={format1ze(totalValue)}
-          feeLabel={format1ze(fee)}
-          totalLabel={format1ze(netValue)}
+          avgFillPriceLabel={averageFillPriceGbp > 0 ? formatCoOwnGbp(averageFillPriceGbp) : 'No immediate fill'}
+          worstPriceLabel={worstPriceGbp > 0 ? formatCoOwnGbp(worstPriceGbp) : 'No immediate fill'}
+          grossLabel={formatCoOwnGbp(totalValue)}
+          feeLabel={formatCoOwnGbp(fee)}
+          totalLabel={formatCoOwnGbp(netValue)}
           totalCaption={feeUnavailable
             ? 'Fee unavailable — refresh quote'
             : isBuy
@@ -564,10 +537,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
             : `Quote ${secondsRemaining}s · primary allocation price`}
           maxReservedLabel={maxReservedLabel}
           marketWarning={marketWarning}
-          localFiatLabel={Number.isFinite(netValue)
-            ? `Reference: ${formatFiatAmount(netValue, 'GBP')} GBP`
-            : 'Reference: unavailable'}
-          localFiatSource="Settlement in 1ZE"
+
         />
 
         {/* Remainder behavior — plain-language summary of what happens to

@@ -8,7 +8,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnDepthPreview } from './CoOwnDepthPreview';
 import { formatFullCount } from '../../utils/numberFormat';
-import { readerLocale } from '../../utils/readerLocale';
+import { formatCoOwnGbp } from '../../utils/currency';
 
 export type CoOwnTradeSide = 'buy' | 'sell';
 export type CoOwnTradeMode = 'market' | 'limit';
@@ -72,11 +72,6 @@ export interface CoOwnTradeComposerProps {
   orderType?: CoOwnTicketOrderType;
   /** Protection/limit price per unit. */
   protectionPrice?: number;
-  /** Reservation breakdown from computeReservation(). */
-  reservation?: {
-    totalReserve1ZE: number;
-    totalReserveUnits: number;
-  };
   /** Estimated fill from walking the book. */
   fillEstimate?: CoOwnFillEstimate;
   /** Depth context for impact preview. */
@@ -115,7 +110,6 @@ export function CoOwnTradeComposer({
   maxUnits,
   orderType,
   protectionPrice,
-  reservation,
   fillEstimate,
   depthContext,
   duration,
@@ -131,15 +125,10 @@ export function CoOwnTradeComposer({
   const isLiveBook = bookSource === 'live';
   const fillEstimateLabel = isLiveBook ? 'Live estimate' : 'Estimated fill (illustrative)';
 
-  // Reservation line text — from computeReservation() (client-side estimate).
-  // Labelled as an estimate, not an authoritative server reservation: the
-  // actual reservation is confirmed by the backend at order submission, not
-  // by this local calculation.
-  const reservationLine = reservation
-    ? isBuy
-      ? `Est. ${reservation.totalReserve1ZE.toLocaleString(readerLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 1ZE required (confirmed at review)`
-      : `Est. ${reservation.totalReserveUnits} units to sell (confirmed at review)`
-    : null;
+  // A quote in GBP cannot predict the token reservation without the server's FX snapshot.
+  const reservationLine = isBuy
+    ? 'The server confirms your 1ZE reservation at review.'
+    : `${formatFullCount(units)} units selected; reservation confirmed at review.`;
 
   return (
     <View style={styles.wrap}>
@@ -208,11 +197,10 @@ export function CoOwnTradeComposer({
           <View style={styles.totalValueWrap}>{totalLabel}</View>
         </View>
 
-        {/* Reservation line — from computeReservation() */}
+        {/* Settlement remains distinct from the GBP quotation. */}
         {reservationLine && (
           <View style={[styles.reservationRow, { borderColor: colors.border }]}>
-            <AppIcon concept="lock" size={13} color="textMuted" decorative />
-            <Text style={[styles.reservationText, { color: colors.textSecondary }]} numberOfLines={2}>
+            <Text style={[styles.reservationText, { color: colors.textSecondary }]}>
               {reservationLine}
             </Text>
           </View>
@@ -261,10 +249,10 @@ export function CoOwnTradeComposer({
           {fillEstimate && (
             <View style={styles.detailBlock}>
               <Text style={[styles.detailHeader, { color: colors.textMuted }]}>{fillEstimateLabel}</Text>
-              <DetailRow label="Avg fill price" value={`${fillEstimate.avgFillPrice.toFixed(2)} 1ZE`} colors={colors} />
-              <DetailRow label="Worst price" value={`${fillEstimate.worstPrice.toFixed(2)} 1ZE`} colors={colors} />
+              <DetailRow label="Avg fill price" value={formatCoOwnGbp(fillEstimate.avgFillPrice)} colors={colors} />
+              <DetailRow label="Worst price" value={formatCoOwnGbp(fillEstimate.worstPrice)} colors={colors} />
               <DetailRow label="Units" value={String(fillEstimate.unitsFilled)} colors={colors} />
-              <DetailRow label="Gross" value={fillEstimate.gross.toFixed(2)} colors={colors} />
+              <DetailRow label="Gross" value={formatCoOwnGbp(fillEstimate.gross)} colors={colors} />
               <DetailRow label={`Fee (${(feeRate * 100).toFixed(2).replace(/\.00$/, '')}%)`} value={feeLabel} colors={colors} />
               <DetailRow label="Total" value={totalLabel} colors={colors} emphasis />
             </View>

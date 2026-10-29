@@ -27,6 +27,7 @@ export interface CreatorStoryCreateFrame {
     keyColor: string;
     tolerance: number;
     feather: number;
+    despill?: number;
   };
   // Effect/filter applied to the media
   filterId?: string;

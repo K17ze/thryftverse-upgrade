@@ -22,7 +22,7 @@ import {
   clearNavigationState,
 } from './navigationPersistence';
 import { withScreenErrorBoundary } from '../components/ScreenErrorBoundary';
-import { GlobalUploadIndicator } from '../creator/surfaces/GlobalUploadIndicator';
+import { UploadFailureNotifier } from '../creator/surfaces/UploadFailureNotifier';
 
 // Eager — initial routes needed immediately at startup.
 // AuthLandingScreen is the initial route when unauthenticated;
@@ -280,7 +280,6 @@ export default function AppNavigator() {
 
       {/* ── Co-Own / Syndicate ── */}
       <Stack.Screen name="CreateCoOwn" getComponent={() => require('../screens/CreateSyndicateScreen').default} options={modalScreenOptions} />
-      <Stack.Screen name="MarketLedger" getComponent={() => require('../screens/MarketLedgerScreen').default} />
       <Stack.Screen name="CoOwnHub" getComponent={() => require('../screens/SyndicateHubScreen').default} />
       <Stack.Screen name="AssetDetail" getComponent={() => require('../screens/AssetDetailScreen').default} />
       <Stack.Screen name="AssetDueDiligence" getComponent={() => require('../screens/AssetDueDiligenceScreen').default} />
@@ -303,9 +302,6 @@ export default function AppNavigator() {
       <Stack.Screen name="CoOwnOnboarding" getComponent={() => require('../screens/SyndicateOnboardingScreen').default} options={modalScreenOptions} />
 
       {/* ── Co-Own / Syndicate ── (group-buy pools) */}
-      <Stack.Screen name="SyndicatePools" getComponent={() => require('../screens/SyndicatePoolsScreen').default} />
-      <Stack.Screen name="SyndicatePoolDetail" getComponent={() => require('../screens/SyndicatePoolDetailScreen').default} />
-      <Stack.Screen name="CreateSyndicatePool" getComponent={() => require('../screens/CreateSyndicatePoolScreen').default} options={modalScreenOptions} />
 
       {/* ── Chat & Messaging ── */}
       <Stack.Screen name="Chat" getComponent={withScreenErrorBoundary(() => require('../screens/ChatScreen').default, 'Chat')} />
@@ -490,6 +486,10 @@ export default function AppNavigator() {
           teasers on UnifiedDiscovery and the Galleria (S21-02). */}
       <Stack.Screen name="GalleriaEditorial" getComponent={() => require('../screens/GalleriaEditorialScreen').default} />
 
+      {/* The member's editorial desk — my pieces, composer, withdraw
+          (web parity: /galleria/desk). */}
+      <Stack.Screen name="GalleriaDesk" getComponent={() => require('../screens/GalleriaDeskScreen').default} />
+
       {/* ── Discovery & Editorial ── (galleria, algorithm, moodboards, explore, AI search) */}
       <Stack.Screen name="UnifiedDiscovery" getComponent={() => require('../screens/UnifiedDiscoveryScreen').default} options={{ headerShown: false }} />
       <Stack.Screen name="Galleria" getComponent={() => require('../screens/GalleriaScreen').default} />
@@ -509,11 +509,12 @@ export default function AppNavigator() {
           auth; entry point lives in Settings → Advanced (developer mode). */}
       <Stack.Screen name="ModelRegistry" getComponent={() => require('../screens/ModelRegistryScreen').default} />
     </Stack.Navigator>
-    {/* Ambient upload progress — a thin top-edge bar (IG pattern) visible on
-        every screen while creator uploads are in flight, including after the
-        publish sheet is dismissed. Mounting it at the root also runs upload
-        reconciliation on cold start. */}
-    <GlobalUploadIndicator />
+    {/* Backgrounded-upload failure notification — every UploadManager job is
+        publish-bound, so progress itself lives on the feed-row PostingIndicator
+        (IG grammar); the app-root mount exists so a failed upload surfaces a
+        toast even when the feed isn't on screen. The root useUploadManager
+        subscription also runs upload reconciliation on cold start. */}
+    <UploadFailureNotifier />
     {/* Global in-app notification overlay — renders above all screens but
         below native modals (modals are presented by the OS above this view). */}
     <InAppNotificationCenter />

@@ -34,7 +34,8 @@ import {
   colorToRgba,
   type AlignmentKey,
   type AnimationKey,
-  type ColorSection } from './textEditorShared';
+  type ColorSection,
+  type TreatmentKey } from './textEditorShared';
 
 export interface TextEditorStateOptions {
   visible: boolean;
@@ -108,6 +109,9 @@ export function useTextEditorState({
 
   // Animation
   const [animation, setAnimation] = useState<AnimationKey>('none');
+
+  // Composed glyph treatment (extrude / block / chromatic / offset / lift)
+  const [treatment, setTreatment] = useState<TreatmentKey>(initialStyle?.textTreatment ?? 'none');
 
   // Track which color section is expanded (only one at a time)
   const [expandedColor, setExpandedColor] = useState<ColorSection | null>(null);
@@ -265,6 +269,7 @@ export function useTextEditorState({
         ANIMATIONS.find(option => option.key === initialStyle?.textAnimation)
         ?? ANIMATIONS.find(option => ANIMATION_TO_PAYLOAD[option.key] === initialStyle?.textAnimation)
       )?.key ?? 'none');
+      setTreatment(initialStyle?.textTreatment ?? 'none');
       setExpandedColor(null);
 
       // Auto-focus the input on open.
@@ -316,6 +321,9 @@ export function useTextEditorState({
       alignment,
       opacity: initialStyle?.opacity ?? 1,
       textEffect: strokeEnabled ? 'outline' : shadowEnabled ? 'shadow' : 'none',
+      // 'none' is never persisted — the field is simply omitted, matching
+      // the schema's optional() shape.
+      textTreatment: treatment === 'none' ? undefined : treatment,
       textAnimation: ANIMATION_TO_PAYLOAD[animation],
       // Emphasis attributes stay orthogonal to the style id, but are only
       // written when the active face can actually draw them.
@@ -345,7 +353,7 @@ export function useTextEditorState({
     boldAvailable, italicAvailable,
     strokeEnabled, strokeWidth, strokeColor,
     shadowEnabled, shadowBlur, shadowOffsetX, shadowOffsetY, shadowColor,
-    bgEnabled, bgColor, bgRadius, bgPaddingX, bgPaddingY, bgStyle, animation,
+    bgEnabled, bgColor, bgRadius, bgPaddingX, bgPaddingY, bgStyle, animation, treatment,
     haptic, onConfirm, initialStyle,
   ]);
 
@@ -462,6 +470,8 @@ export function useTextEditorState({
     setBgStyle,
     animation,
     setAnimation,
+    treatment,
+    setTreatment,
     expandedColor,
     alignmentLayouts,
     alignmentUnderlineLeft,

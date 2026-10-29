@@ -9,6 +9,7 @@
  * and the loading / empty / error / safe-zone overlays. Presentational
  * only: all state, gestures, shared values and callbacks arrive as props.
  */
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React from 'react';
 import type { MultiDragCommit } from '../../shared/useMultiSelect';
 import {
@@ -40,6 +41,11 @@ import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../surfaces/
 import { safeZoneInsets } from '../../shared/safeZone';
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
 import type { PlaybackClock, PlaybackState, ProjectedClip } from '../../core/playback';
+import {
+  TransitionStage,
+  transitionNodeStyle,
+} from '../transitions/engine/TransitionStage';
+import type { ActiveTransition } from '../transitions/engine/transitionTiming';
 import type { RootStackParamList } from '../../../navigation/types';
 import type { useHaptic } from '../../../hooks/useHaptic';
 
@@ -106,6 +112,9 @@ export interface PosterCanvasStageProps {
   handleLayerPress: (layerId: string) => void;
   handleCanvasPress: () => void;
   commitLayerTransform: (id: string, updates: Partial<CreatorLayer>, label: string) => void;
+  /** Opens the layer-type-mapped editor (picker-mapped stickers reopen
+   *  their picker, media opens crop/replace). From usePosterLayerEditFlow. */
+  handleEditLayer: (layer: CreatorLayer) => void;
   handleOverlapCycle: (layerId: string) => void;
   setEditingTextLayerId: React.Dispatch<React.SetStateAction<string | null>>;
   setMultiSelectMode: (active: boolean) => void;
@@ -117,8 +126,16 @@ export interface PosterCanvasStageProps {
   playbackClock: PlaybackClock;
   /** Playback snapshot (currentTimeMs drives clip-relative layer state). */
   playbackState: PlaybackState;
+  /** The active page transition inside its window — composited over the
+   *  canvas when the playhead is in the source page's tail. */
+  activeTransition?: ActiveTransition | null;
   /** The clip under the playhead (freeze preview, timed overlays). */
   canvasActiveClip: ProjectedClip | null;
+  /** The incoming page's clip during a transition window — the B side of
+   *  the composite plays its head through the blend (xfade semantics:
+   *  the window consumes the incoming head, so B advances 0→duration
+   *  inside the overlap, not a static start state). */
+  transitionIncomingClip?: ProjectedClip | null;
   /** Populated by the canvas with the active video layer's player. */
   videoPlayerRef: React.MutableRefObject<VideoPlayerRef | null>;
   /** 1 while a layer manipulation gesture is active (drives chrome fade + trash zone). */
@@ -175,6 +192,7 @@ export function PosterCanvasStage({
   handleLayerPress,
   handleCanvasPress,
   commitLayerTransform,
+  handleEditLayer,
   handleOverlapCycle,
   setEditingTextLayerId,
   setMultiSelectMode,
@@ -184,7 +202,9 @@ export function PosterCanvasStage({
   removeLayer,
   playbackClock,
   playbackState,
+  activeTransition,
   canvasActiveClip,
+  transitionIncomingClip,
   videoPlayerRef,
   manipulationActiveSV,
   setIsManipulating,
@@ -217,10 +237,35 @@ export function PosterCanvasStage({
       ? ({ ...buildPosterTextLayer(), id: editingTextLayerId } as TextLayer)
       : null
   ), [editingTextLayerId, page]);
+  // While the inline editor is open, blank the text layer's canvas
+  // content — otherwise the committed layer AND the editor render the
+  // same text at the same spot (double text / ghosting).
+  const layerContentOverrides = React.useMemo<ReadonlyMap<string, React.ReactNode> | undefined>(() => {
+    if (!editingTextLayerId || draftTextLayer) return undefined;
+    return new Map<string, React.ReactNode>([[editingTextLayerId, null]]);
+  }, [editingTextLayerId, draftTextLayer]);
+  // ── Page transition composite ────────────────────────────────────────
+  // While the playhead sits inside the outgoing page's tail window
+  // (computeActiveTransition — same clock, same xfade boundary semantics),
+  // the outgoing page keeps rendering under spec.a's transform and the
+  // incoming page composites on top under spec.b. The guard pins the
+  // composite to the boundary's source page so a playhead parked inside a
+  // different boundary never composites the wrong pair.
+  const transitionForPage =
+    activeTransition && document.pages[activeTransition.fromPageIndex]?.id === page?.id
+      ? activeTransition
+      : null;
+  const transitionToPage = transitionForPage
+    ? document.pages[transitionForPage.toPageIndex]
+    : undefined;
   return (
     <GestureDetector gesture={frameSwipeGesture}>
       <View style={styles.canvasStage}>
         <View style={{ position: 'absolute', top: canvasVerticalOffset, left: canvasHorizontalOffset, width: canvasWidth }}>
+          <View style={[{ width: canvasWidth, height: canvasHeight },
+            transitionForPage
+              ? transitionNodeStyle(transitionForPage.spec.a, canvasWidth, canvasHeight)
+              : undefined]}>
           <CreatorCanvas
             document={document}
             page={page}
@@ -231,6 +276,7 @@ export function PosterCanvasStage({
             selectedLayerIds={selectedLayerIds}
             onLayerPress={handleLayerPress}
             onCanvasPress={handleCanvasPress}
+            layerContentOverrides={layerContentOverrides}
             onLayerTransformChange={(layerId, updates) => commitLayerTransform(layerId, updates, 'Transform layer')}
             onLayerDoubleTap={(layerId) => {
               if (multiSelectMode) {
@@ -238,11 +284,17 @@ export function PosterCanvasStage({
                 return;
               }
               const l = page?.layers.find((x) => x.id === layerId);
-              if (l?.type === 'text') {
+              if (!l) return;
+              if (l.type === 'text') {
                 // In-place content editing — the TextInput renders AT the
                 // layer's position on the canvas. The canvas stays visible.
                 setEditingTextLayerId(l.id);
+                return;
               }
+              // Every picker-mapped layer type gets double-tap-to-edit —
+              // stickers reopen their picker, media opens crop/replace.
+              // handleEditLayer no-ops on types without an editor.
+              handleEditLayer(l);
             }}
             onLayerLongPress={(layerId) => {
               // Long-press enters multi-select mode and selects the layer —
@@ -271,14 +323,51 @@ export function PosterCanvasStage({
             isInTrashZoneSV={isInTrashZoneSV}
             compareOriginal={compareOriginal}
             onCanvasLongPress={() => {
-              // Only compare when a media layer with effects is selected.
-              if (selectedLayer?.type === 'media' && (selectedLayer.payload.effects?.length ?? 0) > 0) {
+              // The base media's hold arrives here too (the full-bleed
+              // layer IS the canvas). Compare whenever a media layer
+              // with effects is in play — the selected one, else the
+              // page's full-bleed base media being held.
+              const candidate = selectedLayer?.type === 'media'
+                ? selectedLayer
+                : page?.layers.find((l) => l.type === 'media' && l.width >= 1 && l.height >= 1) ?? null;
+              if (candidate?.type === 'media' && (candidate.payload.effects?.length ?? 0) > 0) {
                 setCompareOriginal(true);
                 haptic.light();
               }
             }}
             onCanvasLongPressEnd={() => setCompareOriginal(false)}
           />
+          </View>
+          {/* ── Incoming-page composite — the transition window's B side.
+              The window overlaps the two clips' folded spans, so B's
+              content clock is the same absolute timeline time the canvas
+              uses — B advances through its head during the blend, the
+              exact frames xfade consumes (no clock → video layers play
+              muted-looping, temporal layers evaluate at the playhead's
+              absolute position). All views inside TransitionStage are
+              pointerEvents=none, so layer gestures keep working through
+              the composite. */}
+          {transitionForPage && transitionToPage && (
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="none">
+              <TransitionStage
+                spec={transitionForPage.spec}
+                width={canvasWidth}
+                height={canvasHeight}
+                b={
+                  <CreatorCanvas
+                    document={document}
+                    page={transitionToPage}
+                    canvasWidth={canvasWidth}
+                    canvasHeight={canvasHeight}
+                    mode="edit"
+                    interactionEnabled={false}
+                    currentTimeMs={playbackState.currentTimeMs}
+                    activeClip={transitionIncomingClip ?? null}
+                  />
+                }
+              />
+            </View>
+          )}
           {/* Drag-to-trash overlay — fades in during layer drag, highlights
               when the dragged layer enters the bottom zone. Visual-only. */}
           <TrashZone
@@ -391,7 +480,7 @@ export function PosterCanvasStage({
                 if (id) retryDraftLoad(id);
               }}
               style={styles.canvasErrorRetry}
-              hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+              hitSlop={HitSlop.around(Control.hit)}
               accessibilityLabel={t('composer.draftRetry')}
               accessibilityHint={t('composer.draftRetryHint')}
               accessibilityRole="button"

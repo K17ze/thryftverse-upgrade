@@ -65,11 +65,13 @@ function toQuery(params: Record<string, string | number | boolean | undefined | 
 export async function fetchCoOwnAssets(
   params: {
     search?: string;
+    category?: string;
+    segment?: 'offerings' | 'trading';
     openOnly?: boolean;
     issuerId?: string;
     cursor?: string;
     limit?: number;
-    sort?: 'volume' | 'price_asc' | 'price_desc' | 'newest';
+    sort?: 'volume' | 'price_asc' | 'price_desc' | 'newest' | 'movers';
   } = {},
   signal?: AbortSignal,
 ): Promise<{ items: CoOwnAsset[]; nextCursor: string | null }> {
@@ -153,15 +155,26 @@ export async function fetchCoOwnAssetByListing(
 /** GET /co-own/watchlist — the session's starred markets, newest star
  *  first (ORDER BY w.created_at DESC). */
 export async function fetchCoOwnWatchlist(
-  options: { limit?: number } = {},
+  options: { limit?: number; search?: string; category?: string; sort?: 'volume' | 'price_asc' | 'price_desc' | 'newest' | 'movers' } = {},
   signal?: AbortSignal,
 ): Promise<CoOwnAsset[]> {
-  const payload = await fetchJson<{ ok?: boolean; items?: MarketCoOwnAssetApi[] }>(
-    `/co-own/watchlist${toQuery({ limit: options.limit })}`,
-    undefined,
-    { signal },
-  );
-  return (payload.items ?? []).map(mapCoOwnAsset);
+  const items = new Map<string, CoOwnAsset>();
+  const cursors = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const payload = await fetchJson<{ ok?: boolean; items?: MarketCoOwnAssetApi[]; nextCursor?: string | null }>(
+      `/co-own/watchlist${toQuery({ ...options, limit: options.limit ?? 200, cursor })}`,
+      undefined, { signal },
+    );
+    for (const row of payload.items ?? []) {
+      const asset = mapCoOwnAsset(row);
+      items.set(asset.id, asset);
+    }
+    cursor = payload.nextCursor ?? undefined;
+    if (cursor && cursors.has(cursor)) throw new Error('Watchlist pagination did not advance');
+    if (cursor) cursors.add(cursor);
+  } while (cursor);
+  return [...items.values()];
 }
 
 /** POST /co-own/watchlist {assetId} — idempotent add (the insert is

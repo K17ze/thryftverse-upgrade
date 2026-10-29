@@ -8,7 +8,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useBackendData } from '../../../context/BackendDataContext';
-import { autoCompose } from '../layout/autoCompose';
+import {
+  autoCompose,
+  clampCellGap,
+  computeOverflow,
+  LAYOUT_DEFINITIONS,
+  LOOK_CELL_GAP_DEFAULT,
+} from '../layout/autoCompose';
 import type { AssetTransform, LayoutPreview, LayoutId } from '../layout/layoutTypes';
 import type { CreatorPage } from '../../core/projectStore/composition';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
@@ -83,9 +89,23 @@ export function useLookLayoutState({
   );
   const hasMultipleMedia = mediaLayers.filter(layer => layer.type === 'media' && !!layer.payload.mediaUri).length >= 2;
 
+  // ── Cell spacing (gutter) ────────────────────────────────────────────
+  // IG/Pinterest layout editors expose cell spacing as a control; our
+  // gutter lived as a constant inside autoCompose. The slider value feeds
+  // autoCompose so every preview thumbnail re-derives at the chosen gap,
+  // and committing re-applies the layout the document is currently built
+  // from at the new spacing — one undoable document edit, not a toggle.
+  const [layoutSpacing, setLayoutSpacingState] = useState(LOOK_CELL_GAP_DEFAULT);
+  const [spacingTouched, setSpacingTouched] = useState(false);
+  const setLayoutSpacing = useCallback((value: number) => {
+    setSpacingTouched(true);
+    setLayoutSpacingState(clampCellGap(value));
+  }, []);
+
   const { defaultLayout, alternatives } = useMemo(
-    () => autoCompose(mediaAssetUris, canvasWidth, canvasHeight),
-    [mediaAssetUris, canvasWidth, canvasHeight],
+    () => autoCompose(mediaAssetUris, canvasWidth, canvasHeight,
+      { cellGap: spacingTouched ? layoutSpacing : undefined }),
+    [mediaAssetUris, canvasWidth, canvasHeight, layoutSpacing, spacingTouched],
   );
 
   const allLayouts: LayoutPreview[] = useMemo(
@@ -104,6 +124,12 @@ export function useLookLayoutState({
     zIndex: t.zIndex,
     scale: 1 }), []);
 
+  // The layout the document was last built from — the spacing commit
+  // re-derives THIS layout at the new gap rather than guessing a target.
+  // Document-derived `selectedLayoutId` is the fallback for a layout the
+  // session already matched (e.g. a reopened draft).
+  const [appliedLayoutId, setAppliedLayoutId] = useState<LayoutId | null>(null);
+
   const handleLayoutSelect = useCallback((id: LayoutId) => {
     const layout = allLayouts.find((l) => l.id === id);
     if (!page || !layout || layoutMediaLayers.length === 0) return;
@@ -112,6 +138,7 @@ export function useLookLayoutState({
       return transform && transform.overflowCount === undefined ? [{ id: layer.id, updates: transformToLayerUpdate(transform) }] : [];
     });
     applyLayerLayout(page.id, updates, `Apply ${layout.name} layout`, { includePositioned: includePositionedPhotos });
+    setAppliedLayoutId(id);
     setPreview(null);
     haptic.selection();
   }, [page, allLayouts, layoutMediaLayers, applyLayerLayout, transformToLayerUpdate, haptic, includePositionedPhotos]);
@@ -150,6 +177,30 @@ export function useLookLayoutState({
       return PREVIEW_FIELDS.every(field => Math.abs(layer[field] - values[field]) < 0.000001);
     }))?.id ?? null, [allLayouts, layoutMediaLayers, transformToLayerUpdate]);
 
+  // Spacing commit — one undoable edit: re-derive the layout the document
+  // is built from at the committed gap and re-apply it. When nothing has
+  // been applied yet the slider still does real work — every preview
+  // thumbnail in the rail is already drawn at the chosen gap, so the next
+  // layout tap commits that spacing. applyLayerLayout's own guards keep
+  // locked/hidden/manually-positioned cells untouched.
+  const handleLayoutSpacingCommit = useCallback((value: number) => {
+    const gap = clampCellGap(value);
+    setSpacingTouched(true);
+    setLayoutSpacingState(gap);
+    const layoutId = appliedLayoutId ?? selectedLayoutId;
+    if (!page || !layoutId || layoutMediaLayers.length === 0) return;
+    const def = LAYOUT_DEFINITIONS[layoutId];
+    const cappedCount = Math.min(layoutMediaLayers.length, def.maxAssets);
+    const transforms = def.computeTransforms(cappedCount, canvasWidth, canvasHeight, gap);
+    const updates = layoutMediaLayers.flatMap((layer, index) => {
+      const transform = transforms[index];
+      return transform ? [{ id: layer.id, updates: transformToLayerUpdate(transform) }] : [];
+    });
+    void computeOverflow; // overflow slots are preview-only; commit maps real layers only
+    applyLayerLayout(page.id, updates, 'Adjust spacing', { includePositioned: includePositionedPhotos });
+    haptic.selection();
+  }, [page, appliedLayoutId, selectedLayoutId, layoutMediaLayers, applyLayerLayout, transformToLayerUpdate, canvasWidth, canvasHeight, includePositionedPhotos, haptic]);
+
   return {
     mediaLayers,
     includePositionedPhotos,
@@ -163,6 +214,9 @@ export function useLookLayoutState({
     hasMultipleMedia,
     allLayouts,
     selectedLayoutId,
+    layoutSpacing,
+    setLayoutSpacing,
+    handleLayoutSpacingCommit,
     handleLayoutSelect,
     handleLayoutPreview,
     handleLayoutPreviewEnd,

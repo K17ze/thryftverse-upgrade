@@ -1,290 +1,290 @@
 import React from 'react';
-import { Path, Circle, Rect, Line } from 'react-native-svg';
-import { STROKE_WIDTH, STROKE_LINECAP, STROKE_LINEJOIN, DASH_LINECAP, type GlyphRenderProps } from './glyphShared';
+import { Path, Circle, Rect } from 'react-native-svg';
+import { STROKE_WIDTH, STROKE_LINECAP, STROKE_LINEJOIN, DASH_LINECAP, CONTAINER_D, type GlyphRenderProps } from './glyphShared';
 
-// ── Video / timeline editing ──
+// ── Video / timeline editing ────────────────────────────────────────────
+// Grammar: 24×24 viewBox, 2.0 stroke, round caps/joins. Container nouns use
+// the shared 20×20 @2..22 r5 box; open glyphs span ≥18 on their major axis
+// inside [1,23]. Selected = solid silhouette, interior meaning kept as
+// evenodd knockouts.
 
 export function TrimGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Brackets on both sides of a timeline segment — trim handles
+  // Scissors — the trim verb. Open: two ring handles + crossed blades.
   if (selected) {
+    // Filled rings with handle holes knocked out; blades stay open strokes
+    // so the tool's meaning survives the fill.
     return (
       <>
-        <Path d="M6 4v16" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-        <Path d="M18 4v16" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-        <Rect x="6" y="7" width="12" height="10" rx="2" fill="currentColor" />
+        <Path
+          d="M5.5 14.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm0 2.4a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2z
+             M5.5 2.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm0 2.4a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2z"
+          fill="currentColor" fillRule="evenodd"
+        />
+        <Path d="M7.8 17 20 7M7.8 7 20 17" stroke="currentColor" strokeWidth={strokeWidth}
+          strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
       </>
     );
   }
   return (
     <>
-      <Path d="M6 4v16M6 4l-2 2M6 4l2 2M6 20l-2-2M6 20l2-2" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M18 4v16M18 4l-2 2M18 4l2 2M18 20l-2-2M18 20l2-2" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M8 12h8" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
+      <Circle cx="5.5" cy="18" r="3.5" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
+      <Circle cx="5.5" cy="6" r="3.5" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
+      <Path d="M7.8 17 20 7M7.8 7 20 17" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
     </>
   );
 }
 
 export function SplitGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Scissors-like split: two diverging arrows from a center point
+  // Two halves of one clip separated by a jagged splice.
+  const left = 'M4 5h6l2 3.5-2 3.5 2 3.5-2 3.5H4V5z';
+  const right = 'M20 5h-6l-2 3.5 2 3.5-2 3.5 2 3.5h6V5z';
   if (selected) {
-    return (
-      <>
-        <Circle cx="6" cy="7" r="2" fill="currentColor" />
-        <Circle cx="6" cy="17" r="2" fill="currentColor" />
-        <Path d="M8 8l10 8M8 16l10-8" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-      </>
-    );
+    return <Path d={`${left} ${right}`} fill="currentColor" fillRule="evenodd" />;
   }
   return (
-    <>
-      <Circle cx="6" cy="7" r="2" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Circle cx="6" cy="17" r="2" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Path d="M8 8l10 8M8 16l10-8" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-    </>
+    <Path d={`${left} ${right}`} stroke="currentColor" strokeWidth={strokeWidth}
+      strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
   );
 }
 
 export function CropGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Classic crop corners
-  const sw = strokeWidth;
+  // Two interlocking L brackets — the crop noun.
   if (selected) {
+    // Same L's as solid shapes; the interlock is the whole meaning.
     return (
-      <>
-        <Rect x="6" y="6" width="12" height="12" fill="currentColor" fillOpacity={0.15} />
-        <Path d="M6 2v14a2 2 0 0 0 2 2h14" stroke="currentColor" strokeWidth={sw} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-        <Path d="M2 6h14a2 2 0 0 1 2 2v14" stroke="currentColor" strokeWidth={sw} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-        <Path d="M2 6l2-2M6 2L4 4M22 18l-2 2M18 22l2-2" stroke="currentColor" strokeWidth={sw} strokeLinecap={STROKE_LINECAP} fill="none" />
-      </>
+      <Path
+        d="M6 2h3.2v12.8H21v3.2H6V2z M18 22h-3.2V9.2H3V6h15V22z"
+        fill="currentColor"
+      />
     );
   }
   return (
-    <>
-      <Path d="M6 2v14a2 2 0 0 0 2 2h14" stroke="currentColor" strokeWidth={sw} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M2 6h14a2 2 0 0 1 2 2v14" stroke="currentColor" strokeWidth={sw} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M2 6l2-2M6 2L4 4M22 18l-2 2M18 22l2-2" stroke="currentColor" strokeWidth={sw} strokeLinecap={STROKE_LINECAP} fill="none" />
-    </>
+    <Path d="M7.5 2.2v13h13.5 M16.5 21.8V9H3" stroke="currentColor"
+      strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
   );
 }
 
 export function RotateGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Circular arrow with rotation pivot
+  // Circular arrow — 315° sweep opening top-left, arrowhead into the gap.
   if (selected) {
     return (
       <>
-        <Path d="M20 12a8 8 0 1 1-2.34-5.66" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-        <Path d="M20 4v4h-4" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-        <Circle cx="12" cy="12" r="1.5" fill="currentColor" />
+        <Path d="M6.2 8.5a8 8 0 1 1-1.8 7.6" stroke="currentColor" strokeWidth={strokeWidth}
+          strokeLinecap={STROKE_LINECAP} fill="none" />
+        <Path d="M2.2 6.5 6.9 3.5l1 5.7-5.7-2.7z" fill="currentColor" />
       </>
     );
   }
   return (
     <>
-      <Path d="M20 12a8 8 0 1 1-2.34-5.66" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-      <Path d="M20 4v4h-4" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Circle cx="12" cy="12" r="1.5" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
+      <Path d="M6.2 8.5a8 8 0 1 1-1.8 7.6" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} fill="none" />
+      <Path d="M2.5 6.8 6.8 3.8l1 5.5" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
     </>
   );
 }
 
 export function CutoutGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Dashed rectangle with a cut-out shape inside — mask/cutout
+  // Dashed selection boundary with an X — "mask out this region".
   if (selected) {
+    // Solid tile, X knocked out as two thin crossed quads.
     return (
-      <>
-        <Rect x="3" y="3" width="18" height="18" rx="2" fill="currentColor" />
-        <Path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" strokeOpacity={0.4} strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-      </>
+      <Path
+        d={`${CONTAINER_D}
+          M9.6 7.6 12 10l2.4-2.4 2 2-2.4 2.4 2.4 2.4-2 2-2.4-2.4-2.4 2.4-2-2 2.4-2.4-2.4-2.4z`}
+        fill="currentColor" fillRule="evenodd"
+      />
     );
   }
   return (
     <>
-      <Path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5z" stroke="currentColor" strokeWidth={strokeWidth} strokeDasharray="3 2" strokeLinecap={DASH_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
+      <Rect x="2" y="2" width="20" height="20" rx="5" stroke="currentColor"
+        strokeWidth={strokeWidth} strokeDasharray="3 3" strokeLinecap={DASH_LINECAP} fill="none" />
+      <Path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} fill="none" />
     </>
   );
 }
 
 export function KeyframeGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Diamond keyframe on a timeline
+  // The animation diamond.
   if (selected) {
     return (
-      <>
-        <Path d="M12 4l8 8-8 8-8-8z" fill="currentColor" />
-        <Path d="M3 12h2M19 12h2" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-      </>
+      <Path
+        d="M12 2.5 21.5 12 12 21.5 2.5 12z M12 9 15 12 12 15 9 12z"
+        fill="currentColor" fillRule="evenodd"
+      />
     );
   }
   return (
-    <>
-      <Path d="M12 4l8 8-8 8-8-8z" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M3 12h2M19 12h2" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-    </>
+    <Path d="M12 2.5 21.5 12 12 21.5 2.5 12z" stroke="currentColor"
+      strokeWidth={strokeWidth} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
   );
 }
 
 export function SpeedCurveGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Bezier curve with control points — speed curve editor
+  // A speed ramp: slow, accelerating, then flat — over a baseline.
   if (selected) {
     return (
       <>
-        <Path d="M3 18C8 18 8 6 21 6" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-        <Circle cx="3" cy="18" r="2" fill="currentColor" />
-        <Circle cx="21" cy="6" r="2" fill="currentColor" />
-        <Path d="M3 18l5-5M21 6l-5 5" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={DASH_LINECAP} strokeDasharray="2 2" fill="none" />
+        <Path d="M4 17c7 0 7-9 16-9" stroke="currentColor" strokeWidth={strokeWidth}
+          strokeLinecap={STROKE_LINECAP} fill="none" />
+        <Path d="M4 21h16" stroke="currentColor" strokeWidth={strokeWidth}
+          strokeLinecap={STROKE_LINECAP} fill="none" />
+        <Circle cx="20" cy="8" r="2.4" fill="currentColor" />
       </>
     );
   }
   return (
     <>
-      <Path d="M3 18C8 18 8 6 21 6" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-      <Circle cx="3" cy="18" r="2" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Circle cx="21" cy="6" r="2" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Path d="M3 18l5-5M21 6l-5 5" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={DASH_LINECAP} strokeDasharray="2 2" fill="none" />
+      <Path d="M4 17c7 0 7-9 16-9" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} fill="none" />
+      <Path d="M4 21h16" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} fill="none" />
+      <Circle cx="20" cy="8" r="1.4" fill="currentColor" />
     </>
   );
 }
 
 export function WaveformGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Vertical bars of varying height — audio waveform
-  const bars = [
-    { x: 3, h: 6 },
-    { x: 6, h: 12 },
-    { x: 9, h: 18 },
-    { x: 12, h: 10 },
-    { x: 15, h: 16 },
-    { x: 18, h: 8 },
-    { x: 21, h: 12 },
-  ];
-  const cy = 12;
+  // Audio bars on a baseline.
+  const bars = 'M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2';
+  if (selected) {
+    return (
+      <Path
+        d="M3 9h2v6H3z M7 6h2v12H7z M11 3h2v18h-2z M15 7h2v10h-2z M19 10h2v4h-2z"
+        fill="currentColor" fillRule="evenodd"
+      />
+    );
+  }
   return (
-    <>
-      {bars.map((b, i) => {
-        const y1 = cy - b.h / 2;
-        const y2 = cy + b.h / 2;
-        return selected ? (
-          <Rect key={i} x={b.x - 1} y={y1} width="2" height={b.h} rx="1" fill="currentColor" />
-        ) : (
-          <Line key={i} x1={b.x} y1={y1} x2={b.x} y2={y2} stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-        );
-      })}
-    </>
+    <Path d={bars} stroke="currentColor" strokeWidth={strokeWidth}
+      strokeLinecap={STROKE_LINECAP} fill="none" />
   );
 }
 
 export function ReverseGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Two arrows pointing left — reverse direction
+  // Backwards-play double chevron triangle.
+  const d = 'M20 5v14L10 12zM11 5v14l-9-7z';
   if (selected) {
-    return (
-      <>
-        <Path d="M11 7L4 12l7 5V7z" fill="currentColor" />
-        <Path d="M20 7l-7 5 7 5V7z" fill="currentColor" />
-      </>
-    );
+    return <Path d="M20 5v14L10 12zM11 5v14l-9-7z" fill="currentColor" />;
   }
   return (
-    <>
-      <Path d="M11 7L4 12l7 5V7z" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M20 7l-7 5 7 5V7z" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-    </>
+    <Path d={d} stroke="currentColor" strokeWidth={strokeWidth}
+      strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
   );
 }
 
 export function FreezeFrameGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Play triangle inside a snowflake-ish frame — freeze frame
+  // Pause bars inside a frame edge — a still pulled from the timeline.
   if (selected) {
     return (
-      <>
-        <Rect x="3" y="5" width="18" height="14" rx="2" fill="currentColor" />
-        <Path d="M10 9l5 3-5 3V9z" fill="currentColor" fillOpacity={0.4} />
-      </>
+      <Path
+        d="M3 8.5A4.5 4.5 0 0 1 7.5 4h9A4.5 4.5 0 0 1 21 8.5v7a4.5 4.5 0 0 1-4.5 4.5h-9A4.5 4.5 0 0 1 3 15.5v-7z
+           M5.5 7v10h13V7H5.5z M9.5 9.5v5h-2v-5z M16.5 9.5v5h-2v-5z"
+        fill="currentColor" fillRule="evenodd"
+      />
     );
   }
   return (
     <>
-      <Rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Path d="M10 9l5 3-5 3V9z" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M12 2v3M12 19v3" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
+      <Rect x="3" y="4" width="18" height="16" rx="4.5" stroke="currentColor"
+        strokeWidth={strokeWidth} fill="none" />
+      <Path d="M9.5 9v6M14.5 9v6" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} fill="none" />
     </>
   );
 }
 
 export function TimelineGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Filmstrip of clip cells with a playhead pin — timeline editor
-  // (Snapchat VerticalToolbarItemType.TIMELINE)
+  // Three stacked tracks with clip insets — the multi-track timeline.
   if (selected) {
+    // Solid strip with three track slots knocked out.
     return (
-      <>
-        <Rect x="3" y="8" width="18" height="10" rx="2" fill="currentColor" />
-        <Path d="M9 8v10M15 8v10" stroke="currentColor" strokeOpacity={0.4} strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-        <Path d="M10 3.5h4l-2 3z" fill="currentColor" />
-      </>
+      <Path
+        d={`${CONTAINER_D}
+          M5 6.5h9a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1z
+          M10 11.5h9a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1z
+          M5 16.5h9a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1z`}
+        fill="currentColor" fillRule="evenodd"
+      />
     );
   }
   return (
     <>
-      <Rect x="3" y="8" width="18" height="10" rx="2" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Path d="M9 8v10M15 8v10" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-      <Path d="M10 3.5h4l-2 3z" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
+      <Path d={CONTAINER_D} stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinejoin={STROKE_LINEJOIN} fill="none" />
+      <Rect x="4.5" y="7" width="9" height="3" rx="1" stroke="currentColor"
+        strokeWidth={strokeWidth} fill="none" />
+      <Rect x="10.5" y="12" width="9" height="3" rx="1" stroke="currentColor"
+        strokeWidth={strokeWidth} fill="none" />
+      <Rect x="4.5" y="17" width="9" height="3" rx="1" stroke="currentColor"
+        strokeWidth={strokeWidth} fill="none" />
     </>
   );
 }
 
 export function TransitionGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Frame split by a diagonal wipe seam — clip transition
+  // Two overlapping frames dissolving into each other.
   if (selected) {
     return (
-      <>
-        <Rect x="4" y="6" width="16" height="12" rx="2" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-        <Path d="M14 6l-8 12H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h8z" fill="currentColor" />
-        <Path d="M14 6l-8 12" stroke="currentColor" strokeOpacity={0.4} strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
-      </>
+      <Path
+        d="M3 6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-3H5a2 2 0 0 1-2-2V6z
+           M5 6v9h11v3h3v-7h-3V6H5z"
+        fill="currentColor" fillRule="evenodd"
+      />
     );
   }
   return (
     <>
-      <Rect x="4" y="6" width="16" height="12" rx="2" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Path d="M14 6l-8 12H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h8z" fill="currentColor" fillOpacity={0.15} />
-      <Path d="M14 6l-8 12" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
+      <Rect x="3" y="4" width="13" height="11" rx="2" stroke="currentColor"
+        strokeWidth={strokeWidth} fill="none" />
+      <Rect x="8" y="9" width="13" height="11" rx="2" stroke="currentColor"
+        strokeWidth={strokeWidth} fill="none" />
     </>
   );
 }
 
 export function FadeInGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Circle fading in from left — sun rising over horizon
+  // Dashed ghost of the frame becoming solid — the fade-in direction.
   if (selected) {
     return (
       <>
-        <Path d="M3 16h18" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-        <Circle cx="9" cy="16" r="4" fill="currentColor" />
-        <Path d="M9 4v3M4 8l2 2M14 8l-2 2" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
+        <Rect x="2" y="4" width="12" height="16" rx="2" stroke="currentColor"
+          strokeWidth={strokeWidth} strokeDasharray="3 3" strokeLinecap={DASH_LINECAP} fill="none" />
+        <Path d="M10 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H10V4z" fill="currentColor" />
       </>
     );
   }
   return (
     <>
-      <Path d="M3 16h18" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-      <Circle cx="9" cy="16" r="4" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Path d="M9 4v3M4 8l2 2M14 8l-2 2" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
+      <Rect x="2" y="4" width="12" height="16" rx="2" stroke="currentColor"
+        strokeWidth={strokeWidth} strokeDasharray="3 3" strokeLinecap={DASH_LINECAP} fill="none" />
+      <Path d="M10 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H10V4z" stroke="currentColor"
+        strokeWidth={strokeWidth} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
     </>
   );
 }
 
 export function FadeOutGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Circle setting to right — fade out
+  // The mirror of fade-in — the solid frame dissolving into dashes.
   if (selected) {
     return (
       <>
-        <Path d="M3 16h18" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-        <Circle cx="15" cy="16" r="4" fill="currentColor" />
-        <Path d="M15 4v3M10 8l2 2M20 8l-2 2" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
+        <Path d="M2 6a2 2 0 0 1 2-2h10v16H4a2 2 0 0 1-2-2V6z" fill="currentColor" />
+        <Rect x="10" y="4" width="12" height="16" rx="2" stroke="currentColor"
+          strokeWidth={strokeWidth} strokeDasharray="3 3" strokeLinecap={DASH_LINECAP} fill="none" />
       </>
     );
   }
   return (
     <>
-      <Path d="M3 16h18" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-      <Circle cx="15" cy="16" r="4" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Path d="M15 4v3M10 8l2 2M20 8l-2 2" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
+      <Path d="M2 6a2 2 0 0 1 2-2h10v16H4a2 2 0 0 1-2-2V6z" stroke="currentColor"
+        strokeWidth={strokeWidth} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
+      <Rect x="10" y="4" width="12" height="16" rx="2" stroke="currentColor"
+        strokeWidth={strokeWidth} strokeDasharray="3 3" strokeLinecap={DASH_LINECAP} fill="none" />
     </>
   );
 }

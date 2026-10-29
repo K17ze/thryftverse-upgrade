@@ -11,6 +11,10 @@ const mock = vi.hoisted(() => ({
 }));
 vi.mock('react-native', async () => ({ ...(await import('./reactNativeTestSurface')), Keyboard: { dismiss: vi.fn() } }));
 vi.mock('../services/marketApi', () => ({ listCoOwnAssetsPage: mock.catalogue, fetchCoOwnHoldings: mock.holdings, fetchCoOwnWatchlistPage: mock.watchlist }));
+vi.mock('../services/coOwnPortfolio', () => ({ fetchCoOwnPortfolioProjection: async (userId: string) => {
+  const result = await mock.holdings(userId);
+  return Array.isArray(result) ? { positions: result, partial: false } : result;
+} }));
 vi.mock('../store/useStore', () => ({ useStore: (select: (state: typeof mock.state) => unknown) => select(mock.state) }));
 vi.mock('../context/BackendDataContext', () => ({ useBackendData: () => ({ listings: mock.listings }) }));
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: mock.show }) }));
@@ -33,15 +37,17 @@ vi.mock('../components/AnimatedPressable', async () => {
   return { AnimatedPressable: Pressable };
 });
 vi.mock('../components/flagship', () => ({
-  FlagshipScreen: ({ children }: { children: React.ReactNode }) => children, FlagshipHeader: () => null,
+  FlagshipScreen: ({ children, header }: { children: React.ReactNode; header?: React.ReactNode }) => <>{header}{children}</>,
+  FlagshipHeader: ({ rightAction }: { rightAction?: React.ReactNode }) => rightAction,
 }));
 vi.mock('../components/coown', async () => {
   const { Text } = await import('react-native');
   return { CoOwnSegmentTabs: (props: Record<string, unknown>) => React.createElement('MarketSegments', props), CoOwnHubSkeleton: () => null, CoOwnOfflineBanner: () => null,
-    CoOwnMarketHighlightsCarousel: () => null, CoOwnCompactPositionCard: () => null,
+    CoOwnMarketHighlightsCarousel: () => null,
+    CoOwnCompactPositionCard: (props: Record<string, unknown>) => React.createElement('HubPosition', props, <Text>{String(props.title)}</Text>),
     CoOwnStateCanvas: ({ title, onAction, actionLabel }: { title: string; onAction?: () => void; actionLabel?: string }) =>
       React.createElement('MarketState', { onAction, actionLabel }, <Text>{title}</Text>),
-    CoOwnInstrumentCard: ({ title }: { title: string }) => <Text>{title}</Text>, COOWN_POSITION_CARD_WIDTH: 200 };
+    CoOwnInstrumentCard: (props: Record<string, unknown>) => React.createElement('HubInstrument', props, <Text>{String(props.title)}</Text>), COOWN_POSITION_CARD_WIDTH: 200 };
 });
 
 const asset = (id: string, title: string, price = 10) => ({ id, title, listingId: id, issuerId: 'issuer',
@@ -69,14 +75,80 @@ const button = (tree: TestRenderer.ReactTestRenderer, label: string) => tree.roo
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+  mock.state.currentUser = { id: 'reader' };
   mock.catalogue.mockReset().mockResolvedValue({ items: [asset('initial', 'Initial market')], nextCursor: null });
   mock.holdings.mockReset().mockResolvedValue([]);
   mock.watchlist.mockReset().mockResolvedValue({ items: [], nextCursor: null });
   mock.state.coOwnWatchlist = [];
 });
-afterEach(() => { act(() => { trees.splice(0).forEach(tree => tree.unmount()); }); vi.useRealTimers(); });
+afterEach(() => { act(() => { trees.splice(0).forEach(tree => tree.unmount()); }); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Co-Own catalogue interactions', () => {
+  it('renders account positions outside the loaded catalogue using the reported valuation', async () => {
+    mock.holdings.mockResolvedValue({ partial: false, positions: [{ assetId: 'owned-outside-page', title: 'Owned archival piece',
+      unitsOwned: 3, totalUnits: 0, ownershipPct: 0, unitPriceGbp: 50, currentValueGbp: 137.25,
+      avgEntryPriceGbp: 40, unrealizedPnlGbp: 17.25, imageUrl: null, mark: { source: 'last' } }] });
+    const tree = await mount();
+    const position = tree.root.findByType('HubPosition' as never);
+    expect(position.props.title).toBe('Owned archival piece');
+    expect(position.props.positionValueLabel).toBe('£137.25');
+    expect(position.props.ownershipPct).toBeNull();
+    act(() => position.props.onPress());
+    expect(mock.navigate).toHaveBeenLastCalledWith('AssetDetail', { assetId: 'owned-outside-page' });
+  });
+
+  it('preserves unpriced positions and acknowledged rows during a partial portfolio refresh', async () => {
+    mock.holdings.mockResolvedValue({ partial: false, positions: [{ assetId: 'unpriced', title: 'Unpriced owned piece',
+      unitsOwned: 2, totalUnits: 0, unitPriceGbp: null, currentValueGbp: null, avgEntryPriceGbp: 40, unrealizedPnlGbp: null }] });
+    const tree = await mount();
+    expect(tree.root.findByType('HubPosition' as never).props.positionValueLabel).toBe('Valuation unavailable');
+    mock.holdings.mockResolvedValue({ partial: true, positions: [] });
+    const list = tree.root.find(node => typeof node.props.refreshControl?.props.onRefresh === 'function');
+    await act(async () => list.props.refreshControl.props.onRefresh());
+    expect(tree.root.findByType('HubPosition' as never).props.title).toBe('Unpriced owned piece');
+    expect(button(tree, 'Retry loading positions')).toBeDefined();
+    mock.holdings.mockResolvedValue({ partial: false, positions: [] });
+    await act(async () => button(tree, 'Retry loading positions').props.onPress());
+    expect(tree.root.findAllByType('HubPosition' as never)).toHaveLength(0);
+  });
+
+  it('does not show the previous account’s positions while the next account resolves', async () => {
+    mock.holdings.mockResolvedValue({ partial: false, positions: [{ assetId: 'private', title: 'Reader owned piece',
+      unitsOwned: 1, totalUnits: 0, unitPriceGbp: null, currentValueGbp: null, avgEntryPriceGbp: 40, unrealizedPnlGbp: null }] });
+    const tree = await mount();
+    mock.state.currentUser = { id: 'another-reader' };
+    mock.holdings.mockReturnValue(new Promise(() => {}));
+    await act(async () => tree.update(<CoOwnHubScreen />));
+    expect(tree.root.findAllByType('HubPosition' as never)).toHaveLength(0);
+  });
+  it('uses the settled market price and GBP denomination from the shared asset payload', async () => {
+    mock.catalogue.mockResolvedValue({ items: [{ ...asset('priced', 'Market quote', 100), lastTradePriceGbp: 125 }], nextCursor: null });
+    const tree = await mount();
+    const card = tree.root.findByType('HubInstrument' as never);
+    expect(card.props.unitPriceLabel).toBe('£125.00');
+  });
+
+  it('supports the web high-to-low price option using server ordering', async () => {
+    const tree = await mount();
+    act(() => button(tree, 'Sort markets: Newest').props.onPress());
+    act(() => button(tree, 'Reference price: high to low').props.onPress());
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(mock.catalogue).toHaveBeenLastCalledWith({ limit: 60, segment: 'offerings', search: undefined, sort: 'price_desc' });
+    expect(controls(tree).props.sort).toBe('price_desc');
+  });
+  it('exposes the same department destinations without a row of unexplained glyphs', async () => {
+    const tree = await mount();
+    act(() => button(tree, 'Co-Own menu').props.onPress());
+    expect(button(tree, 'Co-Own menu').props.accessibilityState.expanded).toBe(true);
+    for (const label of ['Orders', 'Income', 'Price alerts', 'Guide to Co-Own', 'Issue an asset']) {
+      expect(button(tree, label)).toBeDefined();
+    }
+    for (const label of ['Pools', 'Market tape', 'Leaderboard']) expect(button(tree, label)).toBeUndefined();
+    act(() => button(tree, 'Income').props.onPress());
+    expect(mock.navigate).toHaveBeenLastCalledWith('DistributionHistory');
+    expect(button(tree, 'Co-Own menu').props.accessibilityState.expanded).toBe(false);
+  });
   it('keeps same-criteria results on refresh failure with an actionable stale-state notice', async () => {
     const tree = await mount();
     mock.catalogue.mockRejectedValueOnce(new Error('network unavailable'));
@@ -247,14 +319,14 @@ describe('Co-Own catalogue interactions', () => {
   it('opens a single-choice sort sheet, commits selection and supports dismiss without changing it', async () => {
     const tree = await mount();
     act(() => button(tree, 'Sort markets: Newest').props.onPress());
-    const choose = button(tree, 'Unit price: low to high');
+    const choose = button(tree, 'Reference price: low to high');
     expect(choose.props.accessibilityRole).toBe('radio');
     expect(choose.props.accessibilityState.checked).toBe(false);
     act(() => choose.props.onPress());
     expect(controls(tree).props.sort).toBe('price');
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(mock.catalogue).toHaveBeenLastCalledWith({ limit: 60, segment: 'offerings', search: undefined, sort: 'price_asc' });
-    act(() => button(tree, 'Sort markets: Unit price: low to high').props.onPress());
+    act(() => button(tree, 'Sort markets: Reference price: low to high').props.onPress());
     act(() => button(tree, 'Close sort options').props.onPress());
     expect(controls(tree).props.sort).toBe('price');
   });

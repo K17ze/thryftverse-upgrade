@@ -9,7 +9,7 @@ import {
   useWindowDimensions } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import {
-  Space } from '../../../theme/designTokens';
+  Space, Control, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -110,7 +110,6 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
           accessibilityLabel="Adjust end date"
           accessibilityHint="Cycles to the next day"
           accessibilityRole="button"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
           <AppIcon name="calendar-outline" size="standard" color="brand" decorative />
           <Text style={styles.countdownDateText}>{formatDate(endDate)}</Text>
@@ -127,7 +126,7 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
               accessibilityHint="Sets the countdown color"
               accessibilityRole="button"
               accessibilityState={{ selected: color === c }}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(Control.hit)}
             />
           ))}
         </View>
@@ -139,7 +138,6 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
           accessibilityHint="Saves the countdown sticker"
           accessibilityRole="button"
           accessibilityState={{ disabled: !label.trim() }}
-          hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
         >
           <Text style={styles.saveBtnText}>{isEditing ? 'Update' : 'Add Countdown'}</Text>
         </Pressable>

@@ -3,6 +3,7 @@
  * text with a one-shot entrance fade. Extracted verbatim from
  * CreatorDraftListScreen.tsx.
  */
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React, { useEffect } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Reanimated, {
@@ -47,7 +48,8 @@ export function EmptyDraftsState({ styles, reduceMotion, onCreate }: EmptyDrafts
       </Reanimated.View>
       <Pressable
         onPress={onCreate}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        style={{ minHeight: Control.hit, justifyContent: 'center' }}
+        hitSlop={HitSlop.around(Control.hit)}
         accessibilityLabel="New post"
         accessibilityHint="Starts a new draft"
         accessibilityRole="button"

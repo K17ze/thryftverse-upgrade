@@ -245,12 +245,12 @@ export function CoOwnOrderBook({
           same order the stacked rows use. */}
       {stackedLayout ? (
         <View style={[styles.colHeaderRow, styles.colHeaderRowStacked, { borderColor: colors.border }]}>
-          <Text style={[styles.colHeaderStacked, { color: colors.textMuted }]}>Price · 1ZE</Text>
+          <Text style={[styles.colHeaderStacked, { color: colors.textMuted }]}>Price · GBP</Text>
           <Text style={[styles.colHeaderStacked, { color: colors.textMuted }]}>Units · Total units</Text>
         </View>
       ) : (
         <View style={[styles.colHeaderRow, { borderColor: colors.border }]}>
-          <Text style={[styles.colHeader, styles.colHeaderPrice, { color: colors.textMuted }]}>Price · 1ZE</Text>
+          <Text style={[styles.colHeader, styles.colHeaderPrice, { color: colors.textMuted }]}>Price · GBP</Text>
           <Text style={[styles.colHeader, styles.colHeaderSize, { color: colors.textMuted }]}>Units</Text>
           <Text style={[styles.colHeader, { color: colors.textMuted, textAlign: 'right' }]}>Total units</Text>
         </View>
@@ -396,7 +396,7 @@ const BookLevelRow = React.memo(function BookLevelRow({
   // ask=down/sell), not generic success/danger.
   const priceColor = side === 'bid' ? colors.coownUp : colors.coownDown;
   /* One string for this level's price, used by the row and by what the row says out loud. The ladder's
-   * column header already reads "Price · 1ZE", so the number carries the reader's grouping and nothing
+   * column header already reads "Price · GBP", so the number carries the reader's grouping and nothing
    * else; the spoken label names the unit itself, because a screen reader has no column header. The
    * units in that sentence are grouped the same way the drawn units are - the row rendered grouped counts
    * while announcing them ungrouped, which is the same disagreement in a smaller form. Grouping follows
@@ -405,7 +405,7 @@ const BookLevelRow = React.memo(function BookLevelRow({
    * (verified against com.ebay.mobile/base.apk through REA). `toFixed` produced a dot-decimal, ungrouped
    * quote for every reader, in every language this app ships. */
   const levelPriceText = groupedNumber(level.price, 2);
-  const levelA11y = `${side === 'bid' ? 'Bid' : 'Ask'} ${levelPriceText} 1ZE, ${formatFullCount(level.size)} units, ${formatFullCount(cumulative)} cumulative units${isYourLevel ? `, ${yourLevelA11y ?? 'includes your resting order'}` : ''}`;
+  const levelA11y = `${side === 'bid' ? 'Bid' : 'Ask'} ${levelPriceText} GBP, ${formatFullCount(level.size)} units, ${formatFullCount(cumulative)} cumulative units${isYourLevel ? `, ${yourLevelA11y ?? 'includes your resting order'}` : ''}`;
 
   const depthBar = (
     <View
@@ -638,9 +638,9 @@ function SpreadRow({
       style={[styles.spreadRow, { borderColor: colors.border, backgroundColor: bandColor }]}
       accessibilityRole="text"
       accessibilityLabel={
-        `Best bid ${bestBid != null ? `${bestBidText} 1ZE` : 'none'}, best ask ${bestAsk != null ? `${bestAskText} 1ZE` : 'none'}` +
-        (spread != null ? `, spread ${spreadText} 1ZE${spreadBps != null ? `, ${basisPointsSpoken(formatBasisPoints(spreadBps))}` : ''}` : '') +
-        (lastPrice != null ? `, last trade ${lastPriceText} 1ZE${lastSide ? `, ${lastSide}-side` : ''}${lastAgeSeconds != null ? `, ${formatAge(lastAgeSeconds)}` : ''}` : '')
+        `Best bid ${bestBid != null ? `${bestBidText} GBP` : 'none'}, best ask ${bestAsk != null ? `${bestAskText} GBP` : 'none'}` +
+        (spread != null ? `, spread ${spreadText} GBP${spreadBps != null ? `, ${basisPointsSpoken(formatBasisPoints(spreadBps))}` : ''}` : '') +
+        (lastPrice != null ? `, last trade ${lastPriceText} GBP${lastSide ? `, ${lastSide}-side` : ''}${lastAgeSeconds != null ? `, ${formatAge(lastAgeSeconds)}` : ''}` : '')
       }
     >
       {/* Bid half — continues the bid depth-bar axis (bars grow from

@@ -51,6 +51,12 @@ import {
   type TextTypographyPayload,
 } from '../../../modules/thryft-media-export/src/textTypography';
 import {
+  normalizeTextTreatment,
+  treatmentCopies,
+  parseHexColor,
+  type TreatmentColor,
+} from '../../../modules/thryft-media-export/src/textTreatments';
+import {
   isJsExportAvailable,
   jsExportImage,
   type ExportIntentRequest,
@@ -193,6 +199,18 @@ function nativeTextOverlayCanDraw(layer: CreatorLayer): boolean {
   if (p.fontReferenceWidth !== undefined) return false;
   if (p.background !== undefined || p.backgroundColor !== undefined) return false;
   if (p.stroke !== undefined || p.shadow !== undefined || p.underline) return false;
+  /* A composed treatment is a silhouette stack the flat overlay record
+   * cannot name — but the stack decomposes into what the record does
+   * carry: tinted copies of the same glyph run at pixel offsets. The
+   * request builder expands `textTreatment` into one text overlay per
+   * copy beneath the fill (the same back-to-front compose order the
+   * canvas underlay, the Skia raster and the server renderer paint), so
+   * a treated layer renders here instead of refusing. The one attribute
+   * a flat glyph run cannot carry is a copy's gaussian blur — 'lift' and
+   * 'matcha' keep their tint, alpha and offset and lose the softness, an
+   * honest degrade rather than a dropped layer. `textAnimation` is not
+   * refused either: every export path draws the text's rest state, which
+   * is what the overlay draws too. */
   return true;
 }
 
@@ -257,7 +275,13 @@ export function planSingleClipVideo(
   const hasUnsupportedVideo =
     (media.effects?.length ?? 0) > 0
     || media.filterId != null
-    || media.focalPoint != null;
+    || media.focalPoint != null
+    // Motion effects are per-frame transform animation — the single-clip
+    // native path burns a static transform and would drop the motion.
+    || media.motionEffect != null
+    // Grid collage is a renderer-level tiled layout — the single-clip
+    // path has no xstack stage; the backend renderer owns it.
+    || media.gridLayout != null;
   if (hasUnsupportedVideo) return { ok: false, cause: 'video_edit_unsupported' };
 
   // Overlay layers: every visible layer except the media layer itself.
@@ -342,15 +366,76 @@ export async function buildSingleClipVideoRequest(
         if (layer.type !== 'text') continue;
         const p = layer.payload;
         const colour = overlayTextColour(p);
-        overlays.push({
-          id: layer.id,
-          kind: 'text',
-          // Layer model stores centre-x/centre-y; the overlay contract is
-          // top-left normalised. Scale multiplies the authored box.
+        const timing = window ? { startMs: window.startMs, endMs: window.endMs } : {};
+        // The same resolver the preview (`TextLayerContent`), the backend
+        // renderer (`creatorTextRenderer`) and the Skia exporter
+        // (`textRenderer`) call. The number is in output-frame pixels —
+        // see the fill overlay below for why `output.width` and
+        // `layer.scale` are the resolver's inputs.
+        const fontSize = Math.max(1, resolveTextTypography(p, output.width, layer.scale).fontSize);
+        // Layer model stores centre-x/centre-y; the overlay contract is
+        // top-left normalised. Scale multiplies the authored box.
+        const box = {
           x: layer.x - (layer.width * layer.scale) / 2,
           y: layer.y - (layer.height * layer.scale) / 2,
           width: layer.width * layer.scale,
           height: layer.height * layer.scale,
+        };
+        /* A composed treatment is a silhouette stack the flat overlay
+         * record cannot name — but the stack decomposes into what the
+         * record does carry: tinted copies of the same glyph run at pixel
+         * offsets. Emit one text overlay per copy, back-to-front beneath
+         * the fill, sharing its box, rotation and visible window — the
+         * same compose order the canvas underlay, the Skia raster and the
+         * server renderer paint. A copy's gaussian blur is the one
+         * attribute the flat run cannot carry; 'lift' and 'matcha' keep
+         * their tint, alpha and offset and lose the softness — a degrade
+         * recorded here, never a dropped layer. */
+        const treatment = normalizeTextTreatment(p.textTreatment);
+        if (treatment) {
+          const fill: TreatmentColor = p.fill && typeof p.fill === 'object'
+            ? { space: 'srgb', r: p.fill.r, g: p.fill.g, b: p.fill.b, a: p.fill.a }
+            : parseHexColor(typeof p.textColor === 'string' ? p.textColor : undefined)
+              ?? { space: 'srgb', r: 1, g: 1, b: 1, a: 1 };
+          // Copies offset in the raster's pixel space; a rotated layer
+          // rotates its whole stack, so the offset vector rotates too —
+          // the same transform the rotated PNG applies on the Skia path.
+          const rad = (layer.rotation * Math.PI) / 180;
+          const cos = Math.cos(rad);
+          const sin = Math.sin(rad);
+          const copies = treatmentCopies(treatment, fill, fontSize);
+          copies.forEach((copy, copyIndex) => {
+            const dx = copy.dx * cos - copy.dy * sin;
+            const dy = copy.dx * sin + copy.dy * cos;
+            const copyHex = toHexString(copy.color).toLowerCase();
+            overlays.push({
+              id: `${layer.id}-tx-${copyIndex}`,
+              kind: 'text',
+              x: box.x + dx / output.width,
+              y: box.y + dy / output.height,
+              width: box.width,
+              height: box.height,
+              rotationDeg: layer.rotation,
+              // The copy's own alpha already folds the fill alpha (the
+              // evaluator bakes it in), so it replaces `colour.alpha`
+              // rather than multiplying it again.
+              opacity: layer.opacity * (p.opacity ?? 1) * copy.color.a,
+              text: p.text ?? '',
+              fontSize,
+              textColor: copyHex.length === 9 ? copyHex.slice(0, 7) : copyHex,
+              backgroundColor: undefined,
+              alignment: p.alignment === 'justify' ? 'center' : p.alignment,
+              ...timing,
+            });
+          });
+        }
+        overlays.push({
+          id: layer.id,
+          kind: 'text',
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
           rotationDeg: layer.rotation,
           opacity: layer.opacity * (p.opacity ?? 1) * colour.alpha,
           text: p.text ?? '',
@@ -369,7 +454,7 @@ export async function buildSingleClipVideoRequest(
            * invented 1080 reference made the saved video disagree with the
            * canvas the user composed: a 9:16 clip at 1080 wide renders text
            * against the 360-point authoring reference everywhere else. */
-          fontSize: Math.max(1, resolveTextTypography(p, output.width, layer.scale).fontSize),
+          fontSize,
           textColor: colour.hex,
           // The record can fill a rectangle but cannot pad or round it, so a
           // caption carrying a background box is refused by
@@ -378,7 +463,7 @@ export async function buildSingleClipVideoRequest(
           alignment: p.alignment === 'justify' ? 'center' : p.alignment,
           // Visible window on the output timeline — the native compositor
           // draws the overlay while startMs <= t < endMs.
-          ...(window ? { startMs: window.startMs, endMs: window.endMs } : {}),
+          ...timing,
         });
       }
     } else {

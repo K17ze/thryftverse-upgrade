@@ -2,7 +2,7 @@
  * EffectPreviewThumb — a native GPU-rendered thumbnail showing a filter
  * preset applied to the actual media being edited.
  *
- * Uses @shopify/react-native-skia Canvas + Image + ColorMatrix to render a
+ * Uses @shopify/react-native-skia Canvas + the develop shader to render a
  * real preview. This replaces the legacy CSS-filter approach (which was
  * ignored on native) with true GPU rendering — the same matrix that Skia
  * executes here is used in the canvas, viewer, and export, guaranteeing
@@ -26,7 +26,14 @@
  */
 import React, { useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Canvas, Image as SkiaImage, ColorMatrix, Lerp, useImage } from '@shopify/react-native-skia';
+import {
+  Canvas,
+  Image as SkiaImage,
+  ImageShader,
+  Rect,
+  Shader,
+  FilterMode,
+  useImage } from '@shopify/react-native-skia';
 import { Space, FontSize, FontFamily, Radius, Stroke, Control } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -36,27 +43,17 @@ import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
-  type EffectPreset,
-  IDENTITY_MATRIX,
-  getThumbnailMatrix,
-  interpolateMatrix,
-} from './EffectTypes';
-
-// ── Thumbnail render cache ──────────────────────────────────────────────
-// Keyed by source URI + preset ID + version. Stores the interpolated matrix
-// so we skip re-computation on re-render. The Skia Canvas itself is GPU-
-// cached by Skia's internal texture cache.
-
-interface CacheEntry {
-  matrix: number[];
-  version: number;
-}
-
-const thumbCache = new Map<string, CacheEntry>();
-
-function cacheKey(sourceUri: string, presetId: string, version: number): string {
-  return `${sourceUri}::${presetId}::${version}`;
-}
+  compileEffectStack,
+  type EffectNodeLike,
+  type RecipeNodeLike,
+} from '../../../../modules/thryft-media-export/src/colorPipeline';
+import {
+  developUniforms,
+  getDevelopEffect,
+  getLutImage,
+  needsDevelopShader,
+} from '../../../../modules/thryft-media-export/src/effectShader';
+import { type EffectPreset } from './EffectTypes';
 
 // ── Component ───────────────────────────────────────────────────────────
 
@@ -102,28 +99,39 @@ export function EffectPreviewThumb({
   // Resolve the effective intensity: explicit prop > preset default > 1.
   const effectiveIntensity = intensity ?? preset.intensity ?? 1;
 
-  // Compute the interpolated matrix (identity ← → full effect).
-  // Cached per source+preset+version to avoid re-computation.
-  const matrix = useMemo(() => {
-    if (showOriginal) return [...IDENTITY_MATRIX];
-
-    const key = cacheKey(sourceUri, preset.id, preset.version);
-    const cached = thumbCache.get(key);
-    const targetMatrix = getThumbnailMatrix(preset);
-
-    // If intensity is 1 (default), cache the raw target matrix.
-    if (effectiveIntensity >= 1) {
-      if (cached && cached.version === preset.version) {
-        return cached.matrix;
-      }
-      const entry: CacheEntry = { matrix: targetMatrix, version: preset.version };
-      thumbCache.set(key, entry);
-      return targetMatrix;
+  // Compile the preset through the same pipeline every renderer uses: the
+  // thumb shows the real curve/adjust look, not a matrix approximation.
+  const compiled = useMemo(() => {
+    if (showOriginal || effectiveIntensity <= 0) {
+      return compileEffectStack(undefined);
     }
+    // Registry presets carry their render(1) stack in `nodes`; named
+    // presets resolve by id through NAMED_FILTER_RECIPES.
+    const recipe = preset.nodes.flatMap((n): RecipeNodeLike[] => {
+      switch (n.type) {
+        case 'matrix': return [{ type: 'matrix', matrix: n.matrix }];
+        case 'adjust': {
+          const { type: _t, ...fields } = n;
+          return [{ type: 'adjust', ...fields }];
+        }
+        case 'blur': return [{ type: 'blur', radius: n.radius }];
+        case 'grain': return [{ type: 'grain', amount: n.amount }];
+        case 'curves': return [{ type: 'curves', master: n.master, r: n.r, g: n.g, b: n.b }];
+        case 'lut': return n.data && n.size
+          ? [{ type: 'lut', size: n.size, data: n.data }]
+          : [];
+        default: return [];
+      }
+    });
+    const node: EffectNodeLike = recipe.length > 0
+      ? { type: 'filter', id: preset.id, amount: effectiveIntensity, recipe }
+      : { type: 'filter', id: preset.id, amount: effectiveIntensity };
+    return compileEffectStack([node]);
+  }, [preset, effectiveIntensity, showOriginal]);
 
-    // For non-default intensity, interpolate (not cached — rare path).
-    return interpolateMatrix(targetMatrix, effectiveIntensity);
-  }, [sourceUri, preset, effectiveIntensity, showOriginal]);
+  const useDevelop = needsDevelopShader(compiled);
+  const developEffect = useDevelop ? getDevelopEffect() : null;
+  const lutImage = useDevelop && developEffect ? getLutImage(compiled) : null;
 
   const handlePress = useCallback(() => {
     if (!reducedMotion) haptic.light();
@@ -170,26 +178,40 @@ export function EffectPreviewThumb({
           </View>
         ) : skiaImage ? (
           <Canvas style={{ width: size, height: size }}>
-            <SkiaImage
-              image={skiaImage}
-              x={0}
-              y={0}
-              width={size}
-              height={size}
-              fit="cover"
-            >
-              {showOriginal || effectiveIntensity <= 0 ? (
-                // No filter — render identity (no ColorMatrix child).
-                null
-              ) : effectiveIntensity >= 1 ? (
-                <ColorMatrix matrix={matrix} />
-              ) : (
-                <Lerp t={effectiveIntensity}>
-                  <ColorMatrix matrix={[...IDENTITY_MATRIX]} />
-                  <ColorMatrix matrix={matrix} />
-                </Lerp>
-              )}
-            </SkiaImage>
+            {useDevelop && developEffect && lutImage ? (
+              <Rect x={0} y={0} width={size} height={size}>
+                <Shader
+                  source={developEffect}
+                  uniforms={developUniforms(compiled, 0, 0, size, size, 0)}
+                >
+                  <ImageShader
+                    image={skiaImage}
+                    fit="cover"
+                    rect={{ x: 0, y: 0, width: size, height: size }}
+                    tx="clamp"
+                    ty="clamp"
+                    sampling={{ filter: FilterMode.Linear }}
+                  />
+                  <ImageShader
+                    image={lutImage}
+                    fit="fill"
+                    rect={{ x: 0, y: 0, width: lutImage.width(), height: lutImage.height() }}
+                    tx="clamp"
+                    ty="clamp"
+                    sampling={{ filter: FilterMode.Linear }}
+                  />
+                </Shader>
+              </Rect>
+            ) : (
+              <SkiaImage
+                image={skiaImage}
+                x={0}
+                y={0}
+                width={size}
+                height={size}
+                fit="cover"
+              />
+            )}
           </Canvas>
         ) : (
           // Loading placeholder — flat, no spinner (matches final silhouette).

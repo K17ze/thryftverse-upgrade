@@ -47,12 +47,6 @@ export function AssetActionsMenu({ asset }: { asset: CoOwnAsset }) {
       hint: 'Your orders on this and every Co-Own market',
     },
     {
-      href: '/co-own/ledger',
-      icon: 'trending',
-      label: 'Market tape',
-      hint: 'The public tape of settled Co-Own trades',
-    },
-    {
       href: `/co-own/${asset.id}/buyout`,
       icon: 'offer',
       label: 'Make a buyout offer',

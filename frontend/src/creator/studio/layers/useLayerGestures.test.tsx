@@ -22,6 +22,8 @@ vi.mock('react-native-gesture-handler', () => {
     if (name === 'Pan') mock.handlers.set(`Pan${mock.pans++}`, callbacks);
     const chain = {
       enabled: () => chain, minDistance: () => chain, minDuration: () => chain, maxDelay: () => chain,
+      blocksExternalGesture: () => chain, requireExternalGestureToFail: () => chain,
+      simultaneousWithExternalGesture: () => chain,
       numberOfTaps: () => { mock.handlers.set('DoubleTap', callbacks); return chain; },
       onStart: (fn: Callbacks['start']) => { callbacks.start = fn; return chain; },
       onUpdate: (fn: Callbacks['update']) => { callbacks.update = fn; return chain; },
@@ -211,12 +213,15 @@ describe('layer manipulation transactions', () => {
   });
 
   it('snaps successful rotation handles and restores canceled rotations', () => {
+    // Arc mapping: the handle sits 16px above a 20px-tall layer → radius
+    // 26 to the centre, so 28px of travel sweeps atan2(28,26) ≈ 47°,
+    // which snaps to 45° on commit (was 30° under the old 1°/px map).
     const editor = mount(false, false, true);
     editor.start('Pan5'); editor.update('Pan5', { translationX: 28 }); editor.finish('Pan5');
-    expect(editor.params.rotationSV.value).toBe(30);
-    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { scale: 1, rotation: 30 });
+    expect(editor.params.rotationSV.value).toBe(45);
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { scale: 1, rotation: 45 });
     editor.start('Pan5'); editor.update('Pan5', { translationX: 60 }); editor.finish('Pan5', false);
-    expect(editor.params.rotationSV.value).toBe(30); expect(editor.change).toHaveBeenCalledTimes(1);
+    expect(editor.params.rotationSV.value).toBe(45); expect(editor.change).toHaveBeenCalledTimes(1);
     editor.unmount();
   });
 

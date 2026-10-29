@@ -6,6 +6,7 @@ import {
   StatusBar,
   RefreshControl,
   AccessibilityInfo,
+  ActivityIndicator,
   TextInput,
   useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
@@ -22,7 +23,14 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
-import { fetchPosterStoryArchive, deletePosterStory, fetchPosterHighlights } from '../services/postersApi';
+import {
+  fetchPosterStoryArchive,
+  deletePosterStory,
+  fetchPosterHighlights,
+  fetchPosterStoryById,
+  updatePosterHighlight,
+  deletePosterHighlight,
+  POSTER_HIGHLIGHT_TITLE_MAX } from '../services/postersApi';
 import type { PosterStory, PosterHighlight } from '../services/postersApi';
 import { CachedImage } from '../components/CachedImage';
 import { isVideoUrl } from '../utils/posterPhysics';
@@ -30,8 +38,14 @@ import { isStoryLive } from '../utils/posterPlayback';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useStore } from '../store/useStore';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { BottomSheet } from '../components/BottomSheet';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PosterArchive'>;
+
+type ArchiveFilter = 'all' | 'active' | 'archived' | 'highlights' | 'saved';
+
+/** The grid mixes stories and highlights — a proper union, not a cast. */
+type ArchiveListItem = PosterStory | PosterHighlight;
 
 /**
  * Relative date formatter — "just now", "3h ago", "2d ago", "1w ago".
@@ -67,10 +81,15 @@ export default function PosterArchiveScreen({ navigation }: Props) {
 
   const [stories, setStories] = useState<PosterStory[]>([]);
   const [highlights, setHighlights] = useState<PosterHighlight[]>([]);
+  // Saved-tab data — savedPosterStoryIds is local-only persistence (no
+  // backend save endpoint exists), so the tab resolves each saved id to a
+  // real story. Deleted/inaccessible stories drop out silently rather than
+  // rendering a broken card.
+  const [savedStories, setSavedStories] = useState<PosterStory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'active' | 'archived' | 'highlights'>('all');
+  const [filter, setFilter] = useState<ArchiveFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
@@ -80,7 +99,16 @@ export default function PosterArchiveScreen({ navigation }: Props) {
     confirmLabel?: string;
     variant?: 'default' | 'danger';
   }>({ visible: false, title: '', message: '', onConfirm: () => {} });
+  const [manageHighlight, setManageHighlight] = useState<PosterHighlight | null>(null);
+  const [renameSheet, setRenameSheet] = useState<{
+    visible: boolean;
+    highlight: PosterHighlight | null;
+    title: string;
+    saving: boolean;
+  }>({ visible: false, highlight: null, title: '', saving: false });
   const currentUser = useStore((state) => state.currentUser);
+  const savedPosterStoryIds = useStore((state) => state.savedPosterStoryIds);
+  const toggleSavedPosterStory = useStore((state) => state.toggleSavedPosterStory);
 
   // A story is "live" only while active AND unexpired — the archive
   // endpoint returns expired stories under the archived bucket while their
@@ -109,16 +137,40 @@ export default function PosterArchiveScreen({ navigation }: Props) {
   }, [stories]);
   const archivedCount = stories.length - activeCount;
 
+  // Saved tab — intersect fetched stories with the live saved-id list so
+  // an unsave removes the card immediately (before any refetch).
+  const visibleSavedStories = useMemo(() => {
+    const owned = savedStories.filter((s) => savedPosterStoryIds.includes(s.id));
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return owned;
+    return owned.filter((s) => (s.frames[0]?.caption ?? '').toLowerCase().includes(q));
+  }, [savedStories, savedPosterStoryIds, searchQuery]);
+
+  const listData: ArchiveListItem[] =
+    filter === 'highlights' ? highlights
+    : filter === 'saved' ? visibleSavedStories
+    : filteredBySearch;
+
   const loadArchive = useCallback(async (isRefresh = false) => {
     if (isRefresh) setIsRefreshing(true);
     else setIsLoading(true);
     try {
-      const [storyRes, highlightRes] = await Promise.all([
+      // Read saved ids imperatively so toggling a save doesn't recreate
+      // this callback (and re-fire the focus effect) — display filtering
+      // uses the subscribed selector below instead.
+      const savedIds = useStore.getState().savedPosterStoryIds;
+      const [storyRes, highlightRes, savedResults] = await Promise.all([
         fetchPosterStoryArchive({ includeActive: true }),
         currentUser ? fetchPosterHighlights(currentUser.id).catch(() => ({ items: [] as PosterHighlight[] })) : Promise.resolve({ items: [] as PosterHighlight[] }),
+        Promise.allSettled(savedIds.map((id) => fetchPosterStoryById(id))),
       ]);
       setStories(storyRes.items);
       setHighlights(highlightRes.items);
+      setSavedStories(
+        savedResults
+          .filter((r): r is PromiseFulfilledResult<PosterStory> => r.status === 'fulfilled')
+          .map((r) => r.value)
+      );
       setLoadError(false);
     } catch {
       setLoadError(true);
@@ -139,7 +191,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
     }, [loadArchive]),
   );
 
-  const handleDelete = (storyId: string) => {
+  const handleDelete = useCallback((storyId: string) => {
     haptic.medium();
     setConfirmSheet({
       visible: true,
@@ -159,9 +211,78 @@ export default function PosterArchiveScreen({ navigation }: Props) {
           show(t('archive.deleteFailed'), 'error');
         }
       } });
-  };
+  }, [haptic, t, show]);
 
-  const renderItem = ({ item }: { item: PosterStory }) => {
+  // Saved stories are usually someone else's — the card affordance removes
+  // the bookmark rather than offering a delete we can't perform.
+  const handleUnsave = useCallback((storyId: string) => {
+    haptic.light();
+    toggleSavedPosterStory(storyId);
+    AccessibilityInfo.announceForAccessibility(t('archive.removedFromSaved'));
+  }, [haptic, toggleSavedPosterStory, t]);
+
+  // ── Highlight management ───────────────────────────────────────────
+  // The Highlights tab's "…" affordance opens a system sheet with the
+  // management paths the API exposes: rename (PATCH), edit frames
+  // (CreatePosterHighlight edit mode), and delete (DELETE + confirm).
+  const openHighlightManage = useCallback((highlight: PosterHighlight) => {
+    haptic.light();
+    setManageHighlight(highlight);
+  }, [haptic]);
+
+  const handleEditHighlightFrames = useCallback((highlight: PosterHighlight) => {
+    setManageHighlight(null);
+    navigation.navigate('CreatePosterHighlight', { highlightId: highlight.id });
+  }, [navigation]);
+
+  const handleStartRename = useCallback((highlight: PosterHighlight) => {
+    setManageHighlight(null);
+    setRenameSheet({ visible: true, highlight, title: highlight.title, saving: false });
+  }, []);
+
+  const submitRename = useCallback(async () => {
+    const highlight = renameSheet.highlight;
+    const nextTitle = renameSheet.title.trim();
+    if (!highlight || !nextTitle || renameSheet.saving) return;
+    setRenameSheet((prev) => ({ ...prev, saving: true }));
+    try {
+      await updatePosterHighlight(highlight.id, { title: nextTitle });
+      setHighlights((prev) => prev.map((h) => (h.id === highlight.id ? { ...h, title: nextTitle } : h)));
+      setRenameSheet({ visible: false, highlight: null, title: '', saving: false });
+      haptic.success();
+      AccessibilityInfo.announceForAccessibility(t('archive.highlightRenamed'));
+      show(t('archive.highlightRenamed'), 'success');
+    } catch {
+      setRenameSheet((prev) => ({ ...prev, saving: false }));
+      haptic.error();
+      show(t('archive.renameFailed'), 'error');
+    }
+  }, [renameSheet, haptic, t, show]);
+
+  const handleDeleteHighlight = useCallback((highlight: PosterHighlight) => {
+    setManageHighlight(null);
+    haptic.medium();
+    setConfirmSheet({
+      visible: true,
+      title: t('archive.deleteHighlightTitle'),
+      message: t('archive.deleteHighlightMessage', { title: highlight.title }),
+      confirmLabel: t('common:buttons.delete'),
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await deletePosterHighlight(highlight.id);
+          setHighlights((prev) => prev.filter((h) => h.id !== highlight.id));
+          haptic.success();
+          AccessibilityInfo.announceForAccessibility(t('archive.highlightDeleted'));
+          show(t('archive.highlightDeleted'), 'info');
+        } catch {
+          haptic.error();
+          show(t('archive.deleteHighlightFailed'), 'error');
+        }
+      } });
+  }, [haptic, t, show]);
+
+  const renderStoryItem = useCallback(({ item }: { item: PosterStory }) => {
     const firstFrame = item.frames[0];
     const now = Date.now();
     // Live = active AND unexpired. An active story past expiresAt reads
@@ -234,25 +355,41 @@ export default function PosterArchiveScreen({ navigation }: Props) {
           <Text style={styles.cardDate}>
             {formatRelativeDate(item.createdAt, t)}
           </Text>
-          <AnimatedPressable
-            onPress={() => handleDelete(item.id)}
-            style={styles.deleteBtn}
-            scaleValue={0.97}
-            hapticFeedback="medium"
-            activeOpacity={0.7}
-            hitSlop={HitSlop.around(28)}
-            accessibilityLabel={t('archive.deleteLabel')}
-            accessibilityRole="button"
-            accessibilityHint={t('archive.deleteHint')}
-          >
-            <AppIcon name="trash-outline" size={IconSize.sm} color="textMuted" accessible={false} />
-          </AnimatedPressable>
+          {filter === 'saved' ? (
+            <AnimatedPressable
+              onPress={() => handleUnsave(item.id)}
+              style={styles.deleteBtn}
+              scaleValue={0.97}
+              hapticFeedback="light"
+              activeOpacity={0.7}
+              hitSlop={HitSlop.around(28)}
+              accessibilityLabel={t('archive.unsaveLabel')}
+              accessibilityRole="button"
+              accessibilityHint={t('archive.unsaveHint')}
+            >
+              <AppIcon name="bookmark" size={IconSize.sm} color="brand" accessible={false} />
+            </AnimatedPressable>
+          ) : (
+            <AnimatedPressable
+              onPress={() => handleDelete(item.id)}
+              style={styles.deleteBtn}
+              scaleValue={0.97}
+              hapticFeedback="medium"
+              activeOpacity={0.7}
+              hitSlop={HitSlop.around(28)}
+              accessibilityLabel={t('archive.deleteLabel')}
+              accessibilityRole="button"
+              accessibilityHint={t('archive.deleteHint')}
+            >
+              <AppIcon name="trash-outline" size={IconSize.sm} color="textMuted" accessible={false} />
+            </AnimatedPressable>
+          )}
         </View>
       </AnimatedPressable>
     );
-  };
+  }, [styles, colors, t, navigation, filter, handleUnsave, handleDelete]);
 
-  const renderHighlightItem = ({ item }: { item: PosterHighlight }) => {
+  const renderHighlightItem = useCallback(({ item }: { item: PosterHighlight }) => {
     const rawCover = item.coverUrl ?? item.frames[0]?.previewUrl ?? item.frames[0]?.mediaUrl;
     const coverUrl = rawCover && !isVideoUrl(rawCover) ? rawCover : null;
     const frameCount = item.frames.length;
@@ -298,10 +435,30 @@ export default function PosterArchiveScreen({ navigation }: Props) {
           <Text style={styles.cardTitle} numberOfLines={1}>
             {item.title}
           </Text>
+          <AnimatedPressable
+            onPress={() => openHighlightManage(item)}
+            style={styles.deleteBtn}
+            scaleValue={0.97}
+            hapticFeedback="light"
+            activeOpacity={0.7}
+            hitSlop={HitSlop.around(28)}
+            accessibilityLabel={t('archive.manageLabel', { title: item.title })}
+            accessibilityRole="button"
+            accessibilityHint={t('archive.manageHint')}
+          >
+            <AppIcon name="ellipsis-horizontal" size={IconSize.sm} color="textMuted" accessible={false} />
+          </AnimatedPressable>
         </View>
       </AnimatedPressable>
     );
-  };
+  }, [styles, colors, t, navigation, openHighlightManage]);
+
+  // Single renderItem over the union — highlights carry `title`, stories
+  // don't, so the discriminator is a real property rather than a cast.
+  const renderItem = useCallback(({ item }: { item: ArchiveListItem }) => {
+    if ('title' in item) return renderHighlightItem({ item });
+    return renderStoryItem({ item });
+  }, [renderHighlightItem, renderStoryItem]);
 
   if (isLoading) {
     return (
@@ -426,13 +583,14 @@ export default function PosterArchiveScreen({ navigation }: Props) {
         )}
       </View>
 
-      {/* Filter segmented control — All / Active / Archived / Highlights */}
+      {/* Filter segmented control — All / Active / Archived / Highlights / Saved */}
       <View style={styles.filterRow}>
         {([
           { key: 'all', label: t('archive.filterAll', { count: stories.length }) },
           { key: 'active', label: t('archive.filterActive', { count: activeCount }) },
           { key: 'archived', label: t('archive.filterArchived', { count: archivedCount }) },
           { key: 'highlights', label: t('archive.filterHighlights', { count: highlights.length }) },
+          { key: 'saved', label: t('archive.filterSaved', { count: visibleSavedStories.length }) },
         ] as const).map((opt) => (
           <AnimatedPressable
             key={opt.key}
@@ -488,9 +646,9 @@ export default function PosterArchiveScreen({ navigation }: Props) {
       )}
 
       <FlashList
-        data={filter === 'highlights' ? highlights as unknown as PosterStory[] : filteredBySearch}
+        data={listData}
         keyExtractor={(item) => item.id}
-        renderItem={filter === 'highlights' ? renderHighlightItem as unknown as typeof renderItem : renderItem}
+        renderItem={renderItem}
         numColumns={2}
         contentContainerStyle={styles.listContent}
         refreshControl={
@@ -535,6 +693,100 @@ export default function PosterArchiveScreen({ navigation }: Props) {
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />
+
+      {/* Highlight management — system sheet over the grid. Routes to the
+          API's real management paths: rename (PATCH), frame editing
+          (CreatePosterHighlight edit mode), delete (DELETE). */}
+      <BottomSheet
+        visible={manageHighlight !== null}
+        onDismiss={() => setManageHighlight(null)}
+        variant="system"
+        snapPoint={0.42}
+        header={
+          <Text style={styles.sheetTitle} numberOfLines={1}>
+            {manageHighlight?.title ?? ''}
+          </Text>
+        }
+      >
+        <AnimatedPressable
+          onPress={() => manageHighlight && handleEditHighlightFrames(manageHighlight)}
+          style={styles.sheetRow}
+          scaleValue={0.97}
+          hapticFeedback="light"
+          activeOpacity={0.7}
+          accessibilityLabel={t('archive.editFrames')}
+          accessibilityHint={t('archive.editFramesHint')}
+          accessibilityRole="button"
+        >
+          <AppIcon name="images-outline" size={IconSize.lg} color="textPrimary" accessible={false} />
+          <Text style={styles.sheetRowText}>{t('archive.editFrames')}</Text>
+        </AnimatedPressable>
+        <AnimatedPressable
+          onPress={() => manageHighlight && handleStartRename(manageHighlight)}
+          style={styles.sheetRow}
+          scaleValue={0.97}
+          hapticFeedback="light"
+          activeOpacity={0.7}
+          accessibilityLabel={t('archive.renameHighlight')}
+          accessibilityHint={t('archive.renameHint')}
+          accessibilityRole="button"
+        >
+          <AppIcon name="create-outline" size={IconSize.lg} color="textPrimary" accessible={false} />
+          <Text style={styles.sheetRowText}>{t('archive.renameHighlight')}</Text>
+        </AnimatedPressable>
+        <AnimatedPressable
+          onPress={() => manageHighlight && handleDeleteHighlight(manageHighlight)}
+          style={styles.sheetRow}
+          scaleValue={0.97}
+          hapticFeedback="medium"
+          activeOpacity={0.7}
+          accessibilityLabel={t('archive.deleteHighlight')}
+          accessibilityHint={t('archive.deleteHighlightRowHint')}
+          accessibilityRole="button"
+        >
+          <AppIcon name="trash-outline" size={IconSize.lg} color="danger" accessible={false} />
+          <Text style={[styles.sheetRowText, { color: colors.dangerText }]}>
+            {t('archive.deleteHighlight')}
+          </Text>
+        </AnimatedPressable>
+      </BottomSheet>
+
+      {/* Rename sheet — form variant (keyboard-aware), same 40-char API
+          contract as the create screen. */}
+      <BottomSheet
+        visible={renameSheet.visible}
+        onDismiss={() => setRenameSheet((prev) => ({ ...prev, visible: false }))}
+        variant="form"
+        snapPoint={0.4}
+        header={<Text style={styles.sheetTitle}>{t('archive.renameTitle')}</Text>}
+      >
+        <TextInput
+          value={renameSheet.title}
+          onChangeText={(value) => setRenameSheet((prev) => ({ ...prev, title: value }))}
+          style={styles.renameInput}
+          placeholder={t('archive.renamePlaceholder')}
+          placeholderTextColor={colors.textMuted}
+          maxLength={POSTER_HIGHLIGHT_TITLE_MAX}
+          autoFocus
+          accessibilityLabel={t('archive.renameTitle')}
+        />
+        <AnimatedPressable
+          onPress={submitRename}
+          disabled={renameSheet.saving || renameSheet.title.trim().length === 0}
+          style={[styles.retryBtn, (renameSheet.saving || renameSheet.title.trim().length === 0) && styles.renameSaveDisabled]}
+          activeOpacity={0.8}
+          scaleValue={0.97}
+          hapticFeedback="medium"
+          accessibilityLabel={t('common:buttons.save')}
+          accessibilityRole="button"
+        >
+          {renameSheet.saving ? (
+            <ActivityIndicator size="small" color={colors.textInverse} />
+          ) : (
+            <Text style={styles.retryBtnText}>{t('common:buttons.save')}</Text>
+          )}
+        </AnimatedPressable>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -579,6 +831,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
   // active is a filled brand pill (Instagram-style).
   filterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Space.xs,
     paddingHorizontal: Space.md,
     paddingBottom: Space.sm },
@@ -777,5 +1030,37 @@ function createStyles(colors: ThemeColors, cardW: number) {
   retryBtnText: {
     color: colors.textInverse,
     fontFamily: Typography.family.semibold,
-    fontSize: TypographyV2.body.size } });
+    fontSize: TypographyV2.body.size },
+  // ── Highlight manage + rename sheets ───────────────────────────────
+  sheetTitle: {
+    fontSize: TypographyV2.sectionTitle.size,
+    fontFamily: TypographyV2.sectionTitle.fontFamily,
+    color: colors.textPrimary,
+    textAlign: 'center',
+    paddingHorizontal: Space.md,
+    paddingBottom: Space.sm },
+  sheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingVertical: Space.sm + 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSubtle },
+  sheetRowText: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    color: colors.textPrimary },
+  renameInput: {
+    height: Control.row,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    backgroundColor: colors.input,
+    paddingHorizontal: Space.md,
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    color: colors.textPrimary,
+    marginBottom: Space.md },
+  renameSaveDisabled: {
+    opacity: 0.5 } });
 }

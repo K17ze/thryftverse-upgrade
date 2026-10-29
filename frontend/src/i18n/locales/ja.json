@@ -2137,6 +2137,11 @@
    "adjust": {
       "exposure": "露出",
       "contrast": "コントラスト",
+      "highlights": "ハイライト",
+      "shadows": "シャドウ",
+      "vibrance": "ビブランス",
+      "sharpness": "シャープ",
+      "grain": "グレイン",
       "saturation": "彩度",
       "temperature": "色温度",
       "tint": "色かぶり",

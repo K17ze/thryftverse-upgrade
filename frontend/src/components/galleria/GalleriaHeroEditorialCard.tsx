@@ -43,7 +43,7 @@ export const GalleriaHeroEditorialCard = React.memo(function GalleriaHeroEditori
           {editorial.title}
         </Text>
         <Text style={styles.heroMeta} numberOfLines={1}>
-          {editorial.author} · {editorial.readTime}
+          {[editorial.author, editorial.readTime].filter(Boolean).join(' · ')}
         </Text>
       </View>
     </>

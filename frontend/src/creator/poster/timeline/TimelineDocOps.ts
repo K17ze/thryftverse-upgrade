@@ -25,6 +25,7 @@ import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/proj
 import { updateLayerInPage } from '../../core/projectStore/composition';
 import type { SpeedCurve, SpeedPoint } from '../speedcurves/SpeedCurveTypes';
 import { averageSpeed, sampleSpeedAtPosition, clampSpeed } from '../speedcurves/SpeedCurveTypes';
+import { effectiveBoundaryWindowMs } from '../transitions/engine/transitionTiming';
 
 type MediaLayer = Extract<CreatorLayer, { type: 'media' }>;
 type MediaPayload = MediaLayer['payload'];
@@ -179,6 +180,9 @@ export function splitPageClip(
     layers: [secondLayer],
     durationMs: Math.max(100, (trimEnd - splitAtSourceMs) / speed),
     transitionId: page.transitionId,
+    // The authored window travels with the boundary it belongs to —
+    // same semantics as transitionId (it is meaningless without one).
+    transitionDurationMs: page.transitionDurationMs,
   };
 
   let next = updateLayerInPage(doc, pageIndex, layerId, {
@@ -235,6 +239,7 @@ export function splitPageClip(
     ...pages[pageIndex],
     durationMs: Math.max(100, (splitAtSourceMs - trimStart) / speed),
     transitionId: undefined,
+    transitionDurationMs: undefined,
   };
   pages.splice(pageIndex + 1, 0, newPage);
   next = { ...next, pages };
@@ -340,14 +345,29 @@ export function pageSpanMs(page: CreatorPage): number {
   return page.durationMs ?? 0;
 }
 
-/** Absolute timeline start of each page, keyed by page id. */
+/** Absolute timeline start of each page, keyed by page id — the same
+ *  fold the projector performs: every rendered transition boundary
+ *  overlaps the two neighbours by its effective window, so page i's
+ *  start sits `window` ms before the outgoing page's end (the xfade
+ *  offset). One boundary model — reflowed overlay ranges can never
+ *  drift from clip positions or the exported sequence. */
 export function pageStartMsById(doc: CreatorDocument): Map<string, number> {
   const map = new Map<string, number>();
   let acc = 0;
-  for (const p of doc.pages) {
-    map.set(p.id, acc);
-    acc += pageSpanMs(p);
-  }
+  doc.pages.forEach((p, i) => {
+    const span = pageSpanMs(p);
+    const outgoing = doc.pages[i - 1];
+    const consumed = i === 0
+      ? 0
+      : effectiveBoundaryWindowMs({
+          transitionId: outgoing?.transitionId,
+          transitionDurationMs: outgoing?.transitionDurationMs,
+          accumulatedOutputMs: acc,
+          incomingSpanMs: span,
+        });
+    map.set(p.id, acc - consumed);
+    acc = acc - consumed + span;
+  });
   return map;
 }
 

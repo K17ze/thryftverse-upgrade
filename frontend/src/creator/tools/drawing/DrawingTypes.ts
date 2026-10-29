@@ -7,7 +7,9 @@
  * at any resolution.
  */
 
-export type BrushType = 'pen' | 'marker' | 'highlighter' | 'neon' | 'eraser' | 'emoji';
+export type BrushType =
+  | 'pen' | 'marker' | 'highlighter' | 'neon' | 'glow' | 'chalk' | 'eraser' | 'emoji'
+  | 'wiggle' | 'electricity' | 'glitter' | 'water' | 'pixelate';
 
 /**
  * Emoji brush configuration. Each stamp uses pinned licensed SVG artwork

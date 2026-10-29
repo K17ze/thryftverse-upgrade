@@ -49,6 +49,7 @@ import { useTextEditorState } from './useTextEditorState';
 import { useEditorStyles } from './textEditorStyles';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { TextEditorPreview } from './textEditorPreview';
+import { TextTreatmentRail } from './TextTreatmentRail';
 import { AlignmentTabBar, AnimationTabBar } from './textEditorTabs';
 import {
   MiniSlider,
@@ -116,6 +117,8 @@ export function TextEditorSheet({
     setBgStyle,
     animation,
     setAnimation,
+    treatment,
+    setTreatment,
     expandedColor,
     alignment,
     setAlignment,
@@ -183,6 +186,8 @@ export function TextEditorSheet({
             strokeEnabled={strokeEnabled}
             strokeColor={strokeColor}
             strokeOffsets={strokeOffsets}
+            treatment={treatment}
+            fillColor={fillColor}
             bgEnabled={bgEnabled}
             bgColor={bgColor}
             bgRadius={bgRadius}
@@ -444,6 +449,17 @@ export function TextEditorSheet({
             </View>
           )}
 
+          {/* ── Composed treatment picker — every tile renders the real
+             copies the evaluator produces, so what the swatch shows is
+             what the layer, the exporter and the server will paint ── */}
+          <Text style={styles.sectionLabel}>Effect</Text>
+          <TextTreatmentRail
+            treatment={treatment}
+            onSelect={setTreatment}
+            fillColor={fillColor}
+            colors={colors}
+          />
+
           {/* ── Animation selector ── */}
           <Text style={styles.sectionLabel}>Animation</Text>
           <AnimationTabBar
@@ -453,6 +469,7 @@ export function TextEditorSheet({
             underlineLeft={animUnderlineLeft}
             underlineWidth={animUnderlineWidth}
             animateUnderline={animateUnderline}
+            fillColor={fillColor}
             colors={colors}
           />
 

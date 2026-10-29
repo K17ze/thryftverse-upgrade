@@ -7,6 +7,7 @@ import { LIGHT_COLORS } from '../constants/colors';
 import { DEFAULT_FX_RATES } from '../utils/currency';
 import { buildItemDetailDerived, type ItemDetailDerivedInput } from '../hooks/itemDetail/itemDetailDerived';
 import { CommerceIdentityBlock } from '../components/commerce/detail/CommerceIdentityBlock';
+import { CommerceDetailIdentity } from '../components/commerce/detail/CommerceDetailIdentity';
 import { CommerceTrustDossier } from '../components/commerce/detail/CommerceTrustDossier';
 import { SizeGuideSheet } from '../components/product/SizeGuideSheet';
 import { AccessibilityPreferencesProvider } from '../context/AccessibilityPreferencesContext';
@@ -33,6 +34,16 @@ function derive(item: Listing = listing, overrides: Partial<ItemDetailDerivedInp
 }
 
 describe('truthful product identity', () => {
+  it('keeps full product titles readable while media captions stay bounded', async () => {
+    const title = 'A long collectible title with reference, edition and provenance details';
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<CommerceDetailIdentity title={title} primaryValue="£1,250" inset="none" />); });
+    const heading = () => tree.root.findAllByProps({ accessibilityRole: 'header' }).find(node => typeof node.type === 'string')!;
+    expect(heading().props.numberOfLines).toBeUndefined();
+    await act(async () => tree.update(<CommerceDetailIdentity title={title} tone="media" />));
+    expect(heading().props.numberOfLines).toBe(2);
+    await act(async () => tree.unmount());
+  });
   it('omits unproven scarcity when there are no engagement counters', () => {
     expect(derive().socialProofLine).toBeUndefined();
   });

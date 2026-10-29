@@ -13,6 +13,8 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../controls/CreatorGlyph';
+import { IconSize } from '../../theme/iconTokens';
 import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
 import { Control, Space, Radius, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -35,7 +37,9 @@ interface ShortcutEntry {
 
 interface ShortcutCategory {
   title: string;
+  /** Ionicons name, or a purpose-built CreatorGlyph via `glyph`. */
   icon: React.ComponentProps<typeof Ionicons>['name'];
+  glyph?: CreatorGlyphName;
   entries: ShortcutEntry[];
 }
 
@@ -49,6 +53,7 @@ const CATEGORIES: ShortcutCategory[] = [
   {
     title: 'Editing',
     icon: 'create-outline',
+    glyph: 'edit',
     entries: [
       { keys: 'Delete', label: 'Delete selected layer' },
       { keys: '⌫', label: 'Backspace also deletes selection' },
@@ -64,6 +69,7 @@ const CATEGORIES: ShortcutCategory[] = [
   {
     title: 'History',
     icon: 'time-outline',
+    glyph: 'timer',
     entries: [
       { keys: '⌘Z', label: 'Undo' },
       { keys: '⌘⇧Z', label: 'Redo' },
@@ -103,7 +109,11 @@ export function HelpShortcutsSheet({ visible, onClose }: HelpShortcutsSheetProps
           {CATEGORIES.map((cat) => (
             <View key={cat.title} style={styles.category}>
               <View style={styles.categoryHeader}>
-                <AppIcon name={cat.icon} size="sm" color="textSecondary" decorative />
+                {cat.glyph ? (
+                  <CreatorGlyph name={cat.glyph} size={IconSize.sm} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
+                ) : (
+                  <AppIcon name={cat.icon} size="sm" color="textSecondary" decorative />
+                )}
                 <Text style={[styles.categoryTitle, { color: colors.textSecondary }]}>
                   {cat.title}
                 </Text>

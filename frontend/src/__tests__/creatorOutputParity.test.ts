@@ -248,11 +248,12 @@ describe('P0.2 — Look composition persistence', () => {
     expect(payload.compositionDocument).toBeDefined();
   });
 
-  it('resolves persisted camera filter nodes into a Skia color matrix', () => {
+  it('resolves persisted camera filter nodes into compiled colour ops', () => {
     const result = evaluateCompositionEffectStack([
       { type: 'filter', id: 'vintage', amount: 1 },
     ], 1);
-    expect(result.colorMatrix).toHaveLength(20);
+    expect(result.compiled.isColorIdentity).toBe(false);
+    expect(result.compiled.colorOps.length).toBeGreaterThan(0);
   });
 
   it('serialiseToLookPayload omits compositionDocument when non-primary layers are all hidden', () => {

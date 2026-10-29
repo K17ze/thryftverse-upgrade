@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { MAX_TEXT_COLOR_RANGES } from '../../../../../modules/thryft-media-export/src/textColorRanges';
+import { TEXT_ANIMATION_IDS, TEXT_TREATMENT_IDS } from '../../../../../modules/thryft-media-export/src/textTreatments';
+import { MOTION_EFFECT_IDS } from '../../../../../modules/thryft-media-export/src/motionEffects';
+import { GRID_LAYOUT_MAX_INTRO_MS, GRID_LAYOUT_MAX_SIZE, GRID_LAYOUT_MIN_SIZE } from '../../../../../modules/thryft-media-export/src/gridLayout';
 
 // ── Layer payload schemas ──────────────────────────────────────────
 
@@ -13,6 +16,13 @@ import { MAX_TEXT_COLOR_RANGES } from '../../../../../modules/thryft-media-expor
  * named `FILTER_PRESET_MATRICES` presets. Without it, an unknown filter
  * id fails closed to identity and the authored effect silently drops.
  */
+const CurvePointSchema = z.tuple([z.number(), z.number()]);
+
+/** Bound on the base64 `data` payload of a recipe `lut` node — 256 KiB
+ *  covers a 33³ table (~144 KB encoded) plus headroom while keeping a
+ *  document field from carrying unbounded binary. */
+const MAX_LUT_DATA_CHARS = 262144;
+
 export const RecipeNodeSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('matrix'),
@@ -25,11 +35,13 @@ export const RecipeNodeSchema = z.discriminatedUnion('type', [
     highlights: z.number().optional(),
     shadows: z.number().optional(),
     saturation: z.number().optional(),
+    vibrance: z.number().optional(),
     temperature: z.number().optional(),
     tint: z.number().optional(),
     fade: z.number().optional(),
     vignette: z.number().optional(),
     sharpness: z.number().optional(),
+    grain: z.number().optional(),
   }),
   z.object({
     type: z.literal('blur'),
@@ -43,6 +55,29 @@ export const RecipeNodeSchema = z.discriminatedUnion('type', [
     type: z.literal('vignette'),
     amount: z.number(),
   }),
+  // Tone curves — recipe-only (never a top-level effect node). Points are
+  // [input, output] in 0..1, evaluated as a Fritsch–Carlson monotone cubic
+  // by colorPipeline.evalCurve identically on every renderer.
+  z.object({
+    type: z.literal('curves'),
+    master: z.array(CurvePointSchema).optional(),
+    r: z.array(CurvePointSchema).optional(),
+    g: z.array(CurvePointSchema).optional(),
+    b: z.array(CurvePointSchema).optional(),
+  }),
+  // Packed 3-D LUT — base64 RGB8 in canonical lattice order (index
+  // (r,g,b) at (g·size² + b·size + r)·3, matching bakeLut's strip layout).
+  // This is the persistence form registry `ai:` effects need for inline
+  // LUT recipes — RecipeNodeLike in colorPipeline already evaluates the
+  // same shape on every renderer, so without this variant a layer whose
+  // recipe carries a LUT node dropped wholesale in salvage. The data cap
+  // bounds a single doc field (~144 KB for a 33³ table) without admitting
+  // unbounded payloads.
+  z.object({
+    type: z.literal('lut'),
+    size: z.number().int().min(2).max(64),
+    data: z.string().min(1).max(MAX_LUT_DATA_CHARS),
+  }),
 ]);
 export type RecipeNode = z.infer<typeof RecipeNodeSchema>;
 
@@ -51,9 +86,9 @@ export const EffectNodeSchema = z.discriminatedUnion('type', [
     type: z.literal('filter'),
     id: z.string(),
     amount: z.number(),
-    /** Baked render recipe (matrix/adjust/blur/grain/vignette nodes at
-     *  intensity 1) for registry effects. Absent for the 10 named
-     *  presets, which resolve by `id`. */
+    /** Baked render recipe (matrix/adjust/blur/grain/vignette/curves nodes
+     *  at intensity 1) for registry effects. Absent for the named presets,
+     *  which resolve by `id` through NAMED_FILTER_RECIPES. */
     recipe: z.array(RecipeNodeSchema).optional(),
   }),
   z.object({
@@ -63,11 +98,13 @@ export const EffectNodeSchema = z.discriminatedUnion('type', [
     highlights: z.number().optional(),
     shadows: z.number().optional(),
     saturation: z.number().optional(),
+    vibrance: z.number().optional(),
     temperature: z.number().optional(),
     tint: z.number().optional(),
     fade: z.number().optional(),
     vignette: z.number().optional(),
     sharpness: z.number().optional(),
+    grain: z.number().optional(),
   }),
   z.object({
     type: z.literal('blur'),
@@ -174,6 +211,16 @@ const TextLayerPayloadSchema = z.object({
   // Backward compat: legacy textEffect enum. Migrated to stroke/shadow
   // on load by migrateTextLayerPayload.
   textEffect: z.enum(['none', 'shadow', 'neon', 'outline', 'glow']).optional(),
+  // Composed glyph treatment (IG text_* technique family — extrusion,
+  // colour offset, hard offset, lift shadow). Rendered by stacking tinted
+  // copies of the glyph silhouette behind the fill via the shared
+  // evaluator in modules/thryft-media-export/src/textTreatments.ts —
+  // identical on the canvas, the device exporter and the server renderer.
+  // Distinct from the legacy `textEffect` enum: that field keeps its
+  // stroke/shadow migration and never carries a treatment id. `.catch`
+  // keeps a treatment written by a newer build from dropping the whole
+  // layer in salvage — the text survives with the effect omitted.
+  textTreatment: z.enum(TEXT_TREATMENT_IDS).optional().catch(undefined),
   // Typography
   fontFamilyId: z.string().optional(),
   // Explicit authoring width opts into proportional typography. Absent
@@ -188,7 +235,12 @@ const TextLayerPayloadSchema = z.object({
   lineHeight: z.number().min(0.8).max(3).optional(),
   alignment: z.enum(['left', 'center', 'right', 'justify']).default('center'),
   opacity: z.number().min(0).max(1).default(1),
-  textAnimation: z.enum(['none', 'typewriter', 'bounce', 'fade', 'slide']).optional(),
+  // Entrance/loop animation. The id list is published once in
+  // thryft-media-export/src/textTreatments.ts so this schema and the
+  // save-route schema accept the same vocabulary; `.catch` degrades an
+  // unknown value (a newer build's id) to no animation rather than
+  // dropping the layer. Playback-time only — export renders rest state.
+  textAnimation: z.enum(TEXT_ANIMATION_IDS).optional().catch(undefined),
   // Animation timing for text layer entrance (Phase 8 motion)
   animation: z.object({
     type: z.enum(['fade', 'rise', 'type', 'pop', 'slide']),
@@ -196,6 +248,11 @@ const TextLayerPayloadSchema = z.object({
     delayMs: z.number().min(0).optional(),
   }).optional(),
   isCaption: z.boolean().optional(),
+  // Emoji sticker — placed via the sticker browser rather than authored as
+  // prose. Visually a text layer (the emoji glyph is the text), but the
+  // tool-context resolver routes it to the sticker rail so font/align
+  // tools are not offered on it.
+  isEmojiSticker: z.boolean().optional(),
 });
 
 const MediaLayerPayloadSchema = z.object({
@@ -249,8 +306,51 @@ const MediaLayerPayloadSchema = z.object({
     x: z.number().min(0).max(1),
     y: z.number().min(0).max(1),
   }).optional(),
+  // Green-screen (chroma key) capture metadata — the backdrop image chosen
+  // in GreenScreenSheet plus the keying recipe, preserved from capture
+  // (CreatorInitialMedia.greenScreen) so the composite can be re-rendered
+  // by any engine that supports it. `backgroundUri` is a media-bearing
+  // field: mediaReferenceWalker emits it with role 'green-screen-background'
+  // so it uploads + binds a receipt like every other layer media path.
+  greenScreen: z.object({
+    backgroundUri: z.string(),
+    keyColor: z.string(),
+    tolerance: z.number().min(0).max(1),
+    feather: z.number().min(0),
+    // Spill suppression 0–1 (dominant-channel clamp). Optional — documents
+    // authored before the field existed resolve DEFAULT_DESPILL in
+    // chromaKey.ts, so the field round-trips without a migration.
+    despill: z.number().min(0).max(1).optional(),
+  }).optional(),
+  /** Durable upload evidence for the green-screen background image. */
+  greenScreenBackgroundFinalizationId: z.string().optional(),
+  greenScreenBackgroundMediaAssetId: z.string().optional(),
   // Effect stack — ordered list of adjustments/filters applied to the media
   effects: z.array(EffectNodeSchema).optional(),
+  // Motion effect — an animated transform overlay (handheld wobble,
+  // ken-burns drift-zoom, zoom pulses, sway, settle) evaluated per frame
+  // by the shared `motionEffects` evaluator in thryft-media-export (canvas
+  // transform, viewer, and the backend FFmpeg staircase — NOT a recipe
+  // color node). `.catch` keeps an id written by a newer build from
+  // dropping the layer in salvage — the media survives, motion omitted.
+  motionEffect: z.object({
+    id: z.enum(MOTION_EFFECT_IDS),
+    intensity: z.number().min(0).max(1).default(1),
+  }).optional().catch(undefined),
+  // Grid collage — a renderer-level LAYOUT, not a transform: the media
+  // tiles into an N×N grid where every cell shows the whole layer
+  // content (IG `video_grid_collage`/`video_static_grid`/`fract(uv*N)`
+  // grammar). `size` is the square dimension (2–8); `introMs` is the
+  // linear zoom-out reveal over the clip start (0 = static grid from
+  // frame 1). Evaluated by the shared `gridLayout` module in
+  // thryft-media-export: the Skia preview tiles via a repeat ImageShader,
+  // still export tiles the fitted raster, and the backend tiles the video
+  // stream via FFmpeg split+xstack. `.catch` keeps a value written by a
+  // newer build from dropping the layer in salvage.
+  gridLayout: z.object({
+    size: z.number().int().min(GRID_LAYOUT_MIN_SIZE).max(GRID_LAYOUT_MAX_SIZE),
+    introMs: z.number().min(0).max(GRID_LAYOUT_MAX_INTRO_MS).default(0),
+  }).optional().catch(undefined),
 });
 
 const ProductLayerPayloadSchema = z.object({
@@ -389,7 +489,8 @@ const DrawStrokeSchema = z.object({
   color: z.string().default('#ffffff'),
   width: z.number().min(0.05).max(10000).default(4),
   opacity: z.number().min(0).max(1).optional(),
-  tool: z.enum(['pen', 'marker', 'highlighter', 'neon', 'eraser', 'emoji']).default('pen'),
+  tool: z.enum(['pen', 'marker', 'highlighter', 'neon', 'glow', 'chalk', 'eraser', 'emoji',
+    'wiggle', 'electricity', 'glitter', 'water', 'pixelate']).default('pen'),
   // Emoji brush config — present only when tool === 'emoji'.
   emoji: z.string().optional(),
   // These are authored units, not the physical slider range. Transformed
@@ -433,6 +534,13 @@ const MusicLayerPayloadSchema = z.object({
   artistName: z.string().max(120).default(''),
   artworkUrl: z.string().optional(),
   previewUrl: z.string().optional(),
+  // Upload receipts for the audio + artwork assets - mediaReferenceWalker
+  // emits them with roles music-audio / music-artwork so they upload,
+  // bind receipts, and pass server coverage like every other media path.
+  previewFinalizationId: z.string().optional(),
+  previewMediaAssetId: z.string().optional(),
+  artworkFinalizationId: z.string().optional(),
+  artworkMediaAssetId: z.string().optional(),
   trackId: z.string().optional(),
   startOffsetMs: z.number().min(0).optional(),
   durationMs: z.number().min(1000).optional(),
@@ -447,6 +555,14 @@ const MusicLayerPayloadSchema = z.object({
   // Trim: where in the source track playback starts/ends.
   trimStartMs: z.number().min(0).optional(),
   trimEndMs: z.number().min(0).optional(),
+  // Mix volume for the video's original audio (0.0–1.0; 0 mutes it).
+  // Authored in the audio sheet alongside the track mix;
+  // migrateDocumentToSequence maps it onto AudioTrackRef.originalVolume.
+  originalVolume: z.number().min(0).max(1).optional(),
+  // Audio ducking (P1) — when enabled, original/background audio is
+  // lowered to `duckingLevel` while this track plays.
+  duckingEnabled: z.boolean().optional(),
+  duckingLevel: z.number().min(0).max(1).optional(),
   // Timeline time range — when the music track is visible/audible
   // within the composition. Inherits from BaseLayerSchema.timeRange
   // but duplicated here for explicit music-layer access.
@@ -496,7 +612,10 @@ const BaseLayerSchema = z.object({
   keyframes: z.array(z.object({
     id: z.string(),
     layerId: z.string(),
-    property: z.enum(['position', 'scale', 'rotation', 'opacity']),
+    // `position` is the legacy X-axis track; `positionX`/`positionY` are the
+    // split-axis tracks the renderer/evaluator already apply (positionX wins
+    // over position for X). Both must persist or authored tracks are stripped.
+    property: z.enum(['position', 'positionX', 'positionY', 'scale', 'rotation', 'opacity']),
     timeMs: z.number().min(0),
     value: z.number(),
     easing: z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out', 'spring']),

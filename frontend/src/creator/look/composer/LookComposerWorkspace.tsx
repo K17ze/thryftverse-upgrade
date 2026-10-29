@@ -13,6 +13,7 @@ import { View } from 'react-native';
 // Always-dark editor canvas (EditorCanvas) — the composer is a dark room
 // in both app themes so scrim chrome and letterboxing read consistently.
 import { EditorCanvas } from '../../../theme/designTokens';
+import { useToast } from '../../../context/ToastContext';
 import { CreatorEntryScreen } from '../../studio/CreatorEntryScreen';
 import { CreatorEntryEditorCrossfade } from '../../studio/CreatorEntryEditorCrossfade';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
@@ -63,6 +64,7 @@ export function LookComposerWorkspace({
     retryDraftLoad,
     autosaveStatus,
     retryAutosave,
+    saveDraft,
     isDirty,
     canUndo,
     canRedo,
@@ -136,6 +138,7 @@ export function LookComposerWorkspace({
     entryPinnedUri,
     entryPinnedKind,
     entryPinnedDestination,
+    entryPinnedAspect,
     entrySourceTransform,
     cameraViewportRef,
     handleEntryMediaSelected,
@@ -164,6 +167,7 @@ export function LookComposerWorkspace({
     handleMultiDragStart,
     handleMultiDragCommit,
     handleOverlapCycle,
+    handleEditLayer,
     activeToolContext,
     toolGroups,
     overflowContextTools,
@@ -176,10 +180,32 @@ export function LookComposerWorkspace({
     hasMultipleMedia,
     allLayouts,
     selectedLayoutId,
+    layoutSpacing,
+    setLayoutSpacing,
+    handleLayoutSpacingCommit,
     handleLayoutSelect,
     handleLayoutPreview,
     handleLayoutPreviewEnd,
   } = vm;
+
+  // ── Quick save draft — the same ghost save affordance Poster carries
+  // in its top bar. One persistence path (creator.saveDraft) and the
+  // same haptic + toast grammar as usePosterTopBarActions. ─────────────
+  const { show } = useToast();
+  const [isQuickSaving, setIsQuickSaving] = React.useState(false);
+  const handleQuickSaveDraft = React.useCallback(async () => {
+    if (isQuickSaving) return;
+    try {
+      setIsQuickSaving(true);
+      haptic.medium();
+      await saveDraft();
+      show('Saved to drafts', 'info');
+    } catch {
+      show('Could not save draft', 'error');
+    } finally {
+      setIsQuickSaving(false);
+    }
+  }, [isQuickSaving, haptic, saveDraft, show]);
 
   // ── Camera → Editor crossfade ────────────────────────────────────────
   // Per the human-flow reconstruction spec, the captured/selected media
@@ -229,6 +255,7 @@ export function LookComposerWorkspace({
         commitLayerTransform={commitLayerTransform}
         multiSelectMode={multiSelectMode}
         handleOverlapCycle={handleOverlapCycle}
+        handleEditLayer={handleEditLayer}
         setEditingTextLayerId={setEditingTextLayerId}
         haptic={haptic}
         setMultiSelectMode={setMultiSelectMode}
@@ -285,6 +312,9 @@ export function LookComposerWorkspace({
         hasMultipleMedia={hasMultipleMedia}
         setInstantCutVisible={setInstantCutVisible}
         setShowPublish={setShowPublish}
+        onQuickSaveDraft={handleQuickSaveDraft}
+        isQuickSaving={isQuickSaving}
+        autosaveStatus={autosaveStatus}
         colors={colors}
       />
 
@@ -312,6 +342,9 @@ export function LookComposerWorkspace({
         mediaFocalPoints={mediaFocalPoints}
         allLayouts={allLayouts}
         selectedLayoutId={selectedLayoutId}
+        layoutSpacing={layoutSpacing}
+        setLayoutSpacing={setLayoutSpacing}
+        handleLayoutSpacingCommit={handleLayoutSpacingCommit}
         handleLayoutSelect={handleLayoutSelect}
         handleLayoutPreview={handleLayoutPreview}
         handleLayoutPreviewEnd={handleLayoutPreviewEnd}
@@ -391,6 +424,7 @@ export function LookComposerWorkspace({
         setEditingLayer={setEditingLayer}
         swapLookAsset={swapLookAsset}
         addLayer={addLayer}
+        addLookMedia={vm.addLookMedia}
         confirmSheet={confirmSheet}
         setConfirmSheet={setConfirmSheet}
       />
@@ -404,6 +438,7 @@ export function LookComposerWorkspace({
       editorElement={editorContent}
       pinnedMediaUri={entryPinnedUri}
       pinnedMediaKind={entryPinnedKind}
+      pinnedMediaAspect={entryPinnedAspect}
       pinnedMediaDestination={entryPinnedDestination}
       sourceContentTransform={entrySourceTransform}
       destinationContentTransform={entryPinnedDestination ? {

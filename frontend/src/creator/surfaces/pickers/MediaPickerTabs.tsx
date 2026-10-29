@@ -9,6 +9,7 @@
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
 
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Reanimated, {
@@ -63,7 +64,7 @@ export function MediaPickerTabs({
             accessibilityHint="Filters media to this category"
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            
           >
             <Text style={[
               styles.categoryTabLabel,

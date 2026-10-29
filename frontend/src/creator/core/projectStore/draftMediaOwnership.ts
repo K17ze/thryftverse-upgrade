@@ -108,6 +108,12 @@ function replaceMediaUris(doc: CreatorDocument, replacements: Map<string, string
           case 'media': return { ...base, type: layer.type, payload: {
             ...layer.payload, mediaUri: replace(layer.payload.mediaUri),
             thumbnailUri: optional(layer.payload.thumbnailUri),
+            // The chroma-key backdrop is a media-bearing field walked by
+            // mediaReferenceWalker — it must move into project storage
+            // with the rest of the layer's media.
+            greenScreen: layer.payload.greenScreen
+              ? { ...layer.payload.greenScreen, backgroundUri: replace(layer.payload.greenScreen.backgroundUri) }
+              : layer.payload.greenScreen,
           } };
           case 'product': return { ...base, type: layer.type, payload: {
             ...layer.payload, snapshotImageUrl: optional(layer.payload.snapshotImageUrl),

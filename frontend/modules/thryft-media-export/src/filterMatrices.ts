@@ -1,16 +1,22 @@
 /**
- * Canonical JS-side filter color matrices for the 10 flagship filters.
+ * filterMatrices — compatibility shims over the canonical colour pipeline.
  *
- * This is the JS renderer's source of truth for filter ColorMatrix values.
- * It MUST stay byte-identical to:
- *   - `backend/api/src/lib/media/compositionRenderer.ts`   (server SVG renderer)
- *   - `frontend/src/components/poster/filters/filterConfig.ts` (Skia preview)
+ * The named presets are no longer colour matrices: they are recipes in
+ * `colorPipeline.NAMED_FILTER_RECIPES` (curves + adjust + spatial nodes),
+ * baked to a 3D LUT by every production renderer. The `FILTER_PRESET_MATRICES`
+ * table here is DERIVED from those recipes via `deriveApproxMatrix` — a
+ * least-commitment affine approximation kept only for surfaces that cannot
+ * run the LUT pipeline (the live camera frame processor, which applies a
+ * ColorMatrix to every viewfinder frame).
  *
- * The cross-renderer agreement test
- * (`frontend/src/creator/__tests__/filterMatrixAgreement.test.ts`) parses
- * all three sources and fails loudly if any matrix or the interpolation
- * function drifts. Do not edit one copy without updating the others.
+ * Do NOT use this table in a render path that publishes pixels — preview,
+ * JS export, and backend all go through `compileEffectStack` + the LUT.
  */
+import {
+  compileEffectStack,
+  deriveApproxMatrix,
+  NAMED_FILTER_RECIPES,
+} from './colorPipeline';
 
 /** 4×5 row-major identity color matrix (no-op). */
 export const IDENTITY_MATRIX: number[] = [
@@ -21,76 +27,24 @@ export const IDENTITY_MATRIX: number[] = [
 ];
 
 /**
- * The 10 flagship filter preset matrices at full intensity.
- * Keys are the canonical filter IDs shared across all renderers.
+ * Camera-only matrix approximations of the named filter recipes, derived
+ * from the canonical NAMED_FILTER_RECIPES table so the approximation can
+ * never drift from the look the LUT pipeline renders.
  */
-export const FILTER_PRESET_MATRICES: Record<string, number[]> = {
-  normal: IDENTITY_MATRIX,
-  warm: [
-    1.12, 0, 0, 0, 0.02,
-    0, 1.02, 0, 0, 0,
-    0, 0, 0.88, 0, -0.02,
-    0, 0, 0, 1, 0,
-  ],
-  cool: [
-    0.88, 0, 0, 0, -0.02,
-    0, 1.02, 0, 0, 0,
-    0, 0, 1.12, 0, 0.02,
-    0, 0, 0, 1, 0,
-  ],
-  vintage: [
-    0.575, 0.538, 0.132, 0, 0,
-    0.544, 0.480, 0.118, 0, 0,
-    0.390, 0.374, 0.092, 0, 0,
-    0, 0, 0, 1, 0,
-  ],
-  bw: [
-    0.329, 0.646, 0.125, 0, -0.05,
-    0.329, 0.646, 0.125, 0, -0.05,
-    0.329, 0.646, 0.125, 0, -0.05,
-    0, 0, 0, 1, 0,
-  ],
-  cinematic: [
-    1.15, 0, 0, 0, -0.075,
-    0, 1.15, 0, 0, -0.075,
-    0, 0, 1.20, 0, -0.10,
-    0, 0, 0, 1, 0,
-  ],
-  fade: [
-    0.82, 0.08, 0.08, 0, 0.06,
-    0.08, 0.82, 0.08, 0, 0.06,
-    0.08, 0.08, 0.82, 0, 0.06,
-    0, 0, 0, 1, 0,
-  ],
-  vivid: [
-    1.331, -0.194, -0.038, 0, -0.05,
-    -0.099, 1.236, -0.038, 0, -0.05,
-    -0.099, -0.194, 1.392, 0, -0.05,
-    0, 0, 0, 1, 0,
-  ],
-  noir: [
-    0.389, 0.763, 0.148, 0, -0.15,
-    0.389, 0.763, 0.148, 0, -0.15,
-    0.389, 0.763, 0.148, 0, -0.15,
-    0, 0, 0, 1, 0,
-  ],
-  golden: [
-    1.15, 0.05, 0, 0, 0.03,
-    0.05, 1.05, 0.02, 0, 0.01,
-    0, 0.02, 0.82, 0, -0.02,
-    0, 0, 0, 1, 0,
-  ],
-};
+export const FILTER_PRESET_MATRICES: Record<string, number[]> = Object.fromEntries(
+  Object.entries(NAMED_FILTER_RECIPES).map(([id, recipe]) => [
+    id,
+    recipe.length === 0
+      ? [...IDENTITY_MATRIX]
+      : deriveApproxMatrix(compileEffectStack([
+          { type: 'filter', id, amount: 1, recipe },
+        ]).colorOps),
+  ]),
+);
 
 /**
  * Interpolate between the identity matrix and a filter's target matrix
- * by intensity (0..1). At intensity 0 the result is identity (original),
- * at intensity 1 the result is the full filter effect.
- *
- * Formula: matrix[i] = identity[i] + (target[i] - identity[i]) * intensity
- *
- * Mirrors `interpolateMatrix` in `compositionRenderer.ts` and
- * `interpolateColorMatrix` in `filterConfig.ts` exactly.
+ * by intensity (0..1). Kept for the camera approximation path.
  */
 export function interpolateMatrix(target: number[], intensity: number): number[] {
   const t = Math.max(0, Math.min(1, intensity));
@@ -102,11 +56,7 @@ export function isIdentityMatrix(m: number[]): boolean {
   return m.every((v, i) => Math.abs(v - IDENTITY_MATRIX[i]) < 1e-6);
 }
 
-/**
- * Multiply two 4×5 color matrices (row-major). Used to combine multiple
- * filter preset effects into a single matrix. Mirrors `multiplyMatrix`
- * in `compositionRenderer.ts`.
- */
+/** Multiply two 4×5 color matrices (row-major). */
 export function multiplyMatrix(a: readonly number[], b: readonly number[]): number[] {
   const result = new Array(20).fill(0);
   for (let row = 0; row < 4; row++) {

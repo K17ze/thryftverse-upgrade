@@ -13,7 +13,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Space, Radius, Control, Elevation } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -42,7 +42,8 @@ export const SelectionControl = React.memo(function SelectionControl({
     <AnimatedPressable
       style={[
         styles.selectionControl,
-        { backgroundColor: colors.overlay },
+        // The destructive action is the only tool that keeps its own plate —
+        // a danger fill inside the bar, last in order.
         destructive && { backgroundColor: colors.danger },
       ]}
       onPress={onPress}
@@ -52,7 +53,12 @@ export const SelectionControl = React.memo(function SelectionControl({
       accessibilityLabel={label}
       accessibilityHint={hint}
     >
-      <AppIcon name={icon} size={IconSize.md} color={colors.scrimTextPrimary} accessible={false} />
+      <AppIcon
+        name={icon}
+        size={IconSize.md}
+        color={colors.scrimTextPrimary}
+        accessible={false}
+      />
     </AnimatedPressable>
   );
 });
@@ -112,57 +118,62 @@ export function SelectionControls({
   onReorder,
   onComment,
   onDeleteItem }: SelectionControlsProps) {
+  const { colors } = useAppTheme();
   const { t } = useAppTranslation('moodboard');
   if (multiSelectMode) {
     if (selectedCount < 2) return null;
     return (
       <View style={styles.selectionControlsRow} pointerEvents="box-none">
-        <SelectionControl
-          icon="arrow-up"
-          label={t('selection.bringAllToFront')}
-          hint={t('selection.bringAllToFrontHint')}
-          onPress={() => void onBringAllToFront()}
-        />
-        <SelectionControl
-          icon="trash-outline"
-          label={t('selection.deleteSelected')}
-          hint={t('selection.deleteSelectedHint')}
-          onPress={() => void onDeleteSelected()}
-          destructive
-        />
+        <View style={[styles.selectionToolBar, { backgroundColor: colors.overlay }]}>
+          <SelectionControl
+            icon="arrow-up"
+            label={t('selection.bringAllToFront')}
+            hint={t('selection.bringAllToFrontHint')}
+            onPress={() => void onBringAllToFront()}
+          />
+          <SelectionControl
+            icon="trash-outline"
+            label={t('selection.deleteSelected')}
+            hint={t('selection.deleteSelectedHint')}
+            onPress={() => void onDeleteSelected()}
+            destructive
+          />
+        </View>
       </View>
     );
   }
   if (!selectedItem) return null;
   return (
     <View style={styles.selectionControlsRow} pointerEvents="box-none">
-      <SelectionControl
-        icon="arrow-up"
-        label={t('selection.bringToFront')}
-        hint={t('selection.bringToFrontHint')}
-        onPress={() => void onReorder(selectedItem.id, 'front')}
-      />
-      <SelectionControl
-        icon="arrow-down"
-        label={t('selection.sendToBack')}
-        hint={t('selection.sendToBackHint')}
-        onPress={() => void onReorder(selectedItem.id, 'back')}
-      />
-      <SelectionControl
-        icon="chatbubble-outline"
-        label={t('selection.commentLabel')}
-        hint={t('selection.commentItem')}
-        onPress={() => {
-          onComment(selectedItem.id);
-        }}
-      />
-      <SelectionControl
-        icon="trash-outline"
-        label={t('selection.removeItem')}
-        hint={t('selection.removeItemHint')}
-        onPress={() => void onDeleteItem(selectedItem.id)}
-        destructive
-      />
+      <View style={[styles.selectionToolBar, { backgroundColor: colors.overlay }]}>
+        <SelectionControl
+          icon="arrow-up"
+          label={t('selection.bringToFront')}
+          hint={t('selection.bringToFrontHint')}
+          onPress={() => void onReorder(selectedItem.id, 'front')}
+        />
+        <SelectionControl
+          icon="arrow-down"
+          label={t('selection.sendToBack')}
+          hint={t('selection.sendToBackHint')}
+          onPress={() => void onReorder(selectedItem.id, 'back')}
+        />
+        <SelectionControl
+          icon="chatbubble-outline"
+          label={t('selection.commentLabel')}
+          hint={t('selection.commentItem')}
+          onPress={() => {
+            onComment(selectedItem.id);
+          }}
+        />
+        <SelectionControl
+          icon="trash-outline"
+          label={t('selection.removeItem')}
+          hint={t('selection.removeItemHint')}
+          onPress={() => void onDeleteItem(selectedItem.id)}
+          destructive
+        />
+      </View>
     </View>
   );
 }
@@ -177,8 +188,21 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: Space.sm },
+    justifyContent: 'center' },
+  // One floating board toolbar, not a scatter of separate buttons: Pinterest
+  // ships `board_tool_rounded_bg` for exactly this surface and floats it at
+  // `board_tool_bar_elevation` = 6dp (the floating rung); the select-pins
+  // variant pads its bar 8dp in from the tools
+  // (`lego_board_select_pins_toolbar_side_padding`). Individual controls keep
+  // their 44pt target but draw no chrome of their own.
+  selectionToolBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xxs,
+    borderRadius: Radius.full,
+    ...Elevation.floating },
   selectionControl: {
     width: Control.hit,
     height: Control.hit,
@@ -197,7 +221,8 @@ const styles = StyleSheet.create({
     gap: Space.md,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
-    borderRadius: Radius.full },
+    borderRadius: Radius.full,
+    ...Elevation.floating },
   multiSelectCountText: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },

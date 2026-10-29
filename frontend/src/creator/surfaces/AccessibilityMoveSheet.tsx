@@ -27,7 +27,7 @@ import {
   Keyboard,
   AccessibilityInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius, Typography, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, Stroke, HitSlop, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -35,7 +35,7 @@ import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 
-const TOUCH = 44;
+const TOUCH = Control.hit;
 const FINE_STEP = 0.01; // 1%
 const COARSE_STEP = 0.1; // 10%
 
@@ -142,7 +142,7 @@ export function AccessibilityMoveSheet({
             accessibilityLabel="Close move sheet"
             accessibilityHint="Closes the accessibility move sheet"
             accessibilityRole="button"
-            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
+            hitSlop={HitSlop.around(Control.hit)}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
           </PressScale>
@@ -199,7 +199,7 @@ export function AccessibilityMoveSheet({
                   accessibilityLabel="Fine step, 1 percent per tap"
                   accessibilityHint="Sets the nudge step to 1 percent"
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={HitSlop.around(Control.chrome)}
                 >
                   <Text
                     style={[
@@ -218,7 +218,7 @@ export function AccessibilityMoveSheet({
                   accessibilityLabel="Coarse step, 10 percent per tap"
                   accessibilityHint="Sets the nudge step to 10 percent"
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={HitSlop.around(Control.chrome)}
                 >
                   <Text
                     style={[

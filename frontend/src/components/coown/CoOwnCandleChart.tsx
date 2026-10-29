@@ -169,7 +169,7 @@ export function CoOwnCandleChart({
   /* Grouped the way the reader reads numbers, because the same quotes appear on the last-price tag, the
    * Last row, the crosshair line and in the spoken summary below - a five- or six-figure quote written
    * "1234567.89" here and "1,234,567.89" there reads as two different prices. The unit is written by the
-   * surrounding text and by the summary's own "1ZE" prefix, so the axis carries digits only. This is the
+   * surrounding text and by the summary's own "GBP" prefix, so the axis carries digits only. This is the
    * same split the reference apps make: Coinbase reads its values through NumberFormat with the currency
    * taken from the amount (p022c9.b.c -> NumberFormat.getCurrencyInstance(locale) then setCurrency), and
    * eBay's com.ebay.mobile.currency.CurrencyAmount carries value:java.math.BigDecimal beside
@@ -266,7 +266,7 @@ export function CoOwnCandleChart({
     const highText = groupedNumber(maxPrice, 2);
     const lowText = groupedNumber(minPrice, 2);
     const closeText = groupedNumber(last.c, 2);
-    return `1ZE ${range} chart: ${candles.length} candles, opened ${openedText}, high ${highText}, low ${lowText}, last close ${closeText}, ${direction} ${ratePercentSpoken(formatRatePercent(changePct / 100, 1))}, volume ${formatFullCount(totalVolume)}${agePart}.`;
+    return `GBP ${range} chart: ${candles.length} candles, opened ${openedText}, high ${highText}, low ${lowText}, last close ${closeText}, ${direction} ${ratePercentSpoken(formatRatePercent(changePct / 100, 1))}, volume ${formatFullCount(totalVolume)}${agePart}.`;
   }, [candles, range, lastAgeSeconds, minPrice, maxPrice]);
 
   const handleRangeChange = (r: CoOwnCandleRange) => {

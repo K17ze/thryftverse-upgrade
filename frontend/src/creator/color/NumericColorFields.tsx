@@ -18,7 +18,7 @@ import {
   Pressable,
   ViewStyle } from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
-import { Control, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke, Typography, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import {
@@ -262,7 +262,7 @@ export function NumericColorFields({
         accessibilityLabel={showAdvanced ? 'Hide advanced color controls' : 'Show advanced color controls'}
         accessibilityHint="Toggles the advanced color controls"
         accessibilityState={{ expanded: showAdvanced }}
-        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+        hitSlop={HitSlop.around(Control.hit)}
       >
         <AppIcon
           name={showAdvanced ? 'chevron-up-outline' : 'chevron-down-outline'}

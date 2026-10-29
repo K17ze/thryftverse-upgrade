@@ -36,23 +36,23 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
 import { AppIcon } from '../../components/common/AppIcon';
-import { Control, Radius } from '../../theme/designTokens';
+import { Control, HitSlop, PressScale, Radius } from '../../theme/designTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 
 // ── Constants ────────────────────────────────────────────────────────
 
-/** Preferred hit target (48pt per spec). */
-const HIT_TARGET = 48;
+/** Preferred hit target — the 48pt every reference APK names. */
+const HIT_TARGET = HitSlop.target;
 /** Minimum hit target (44pt per AGENTS.md §4). */
 const HIT_MIN = Control.hit;
-/** Selected backplate size (32pt rounded square per spec). */
-const BACKPLATE_SIZE = 32;
+/** Selected backplate size — the 32pt compact chrome plate. */
+const BACKPLATE_SIZE = Control.chromeCompact;
 /** Visible glyph size (22–24pt per spec). */
 const GLYPH_SIZE = 23;
 /** Press scale per spec and AGENTS.md §27.9. */
-const PRESS_SCALE = 0.97;
+const PRESS_SCALE = PressScale.tap;
 /** Disabled opacity per spec. */
 const DISABLED_OPACITY = 0.4;
 /** Selected backplate opacity (accent at 12%). */
@@ -188,7 +188,9 @@ export function CreatorIconButton({
         busy: loading || undefined,
       }}
       testID={testID}
-      hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+      // The declared box is the target: derive the remainder rather than
+      // hand-writing 2pt (48 + 2 + 2 overstated the shared target).
+      hitSlop={HitSlop.around(targetSize)}
       style={{ width: targetSize, height: targetSize, opacity: disabled ? DISABLED_OPACITY : 1 }}
     >
       {/* Selected backplate — 32pt, 10pt radius (2026 flagship plate) */}
@@ -199,7 +201,7 @@ export function CreatorIconButton({
             width: BACKPLATE_SIZE,
             height: BACKPLATE_SIZE,
             top: (targetSize - BACKPLATE_SIZE) / 2,
-            borderRadius: Radius.md,
+            borderRadius: Radius.plate,
             backgroundColor: colors.brand,
           },
           backplateStyle,
@@ -217,7 +219,7 @@ export function CreatorIconButton({
               width: BACKPLATE_SIZE,
               height: BACKPLATE_SIZE,
               top: (targetSize - BACKPLATE_SIZE) / 2,
-              borderRadius: Radius.md,
+              borderRadius: Radius.plate,
               overflow: 'hidden',
               borderWidth: StyleSheet.hairlineWidth,
               borderColor: 'rgba(255,255,255,0.14)',

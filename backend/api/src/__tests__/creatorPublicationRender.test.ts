@@ -63,6 +63,9 @@ const {
   renderCompositionMedia,
   renderPosterFrameCompositions,
   videoPageRenderPath,
+  extractMediaReferences,
+  validateMediaCoverage,
+  posterStickerTypeForLayer,
 } = __testables;
 
 // ---------------------------------------------------------------------------
@@ -514,5 +517,132 @@ describe('renderPosterFrameCompositions', () => {
     ).toBe(2);
     // No video expected media → the page classifier was never consulted.
     expect(rendererMock.getVideoRenderPath).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// posterStickerTypeForLayer — layer type → poster_stickers wire type
+// ---------------------------------------------------------------------------
+
+describe('posterStickerTypeForLayer', () => {
+  it.each([
+    ['text', 'text'],
+    ['mention', 'mention'],
+    ['product', 'listing'],
+    ['look', 'look'],
+    ['vote', 'style_vote'],
+    ['quiz', 'quiz'],
+    ['question', 'question'],
+    ['countdown', 'countdown'],
+    ['emojiSlider', 'emojiSlider'],
+    // Chip stickers admitted by migration 387 — each keeps its own wire type.
+    ['link', 'link'],
+    ['location', 'location'],
+    ['hashtag', 'hashtag'],
+    ['music', 'music'],
+  ])("maps layer type '%s' to sticker type '%s'", (layerType, stickerType) => {
+    expect(posterStickerTypeForLayer(layerType)).toBe(stickerType);
+  });
+
+  it.each([
+    'media', 'decorative', 'draw', 'gif', 'time', 'weather', 'adjustment', 'bogus',
+  ])("returns null for decorative/unsupported type '%s'", (layerType) => {
+    expect(posterStickerTypeForLayer(layerType)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// extractMediaReferences — music sticker audio + artwork
+// ---------------------------------------------------------------------------
+
+function musicLayer(id: string, payload: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id, type: 'music', x: 0.5, y: 0.5, width: 0.5, height: 0.1,
+    scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1, payload,
+  };
+}
+
+describe('extractMediaReferences — music sticker refs', () => {
+  it('walks previewUrl and artworkUrl with their receipt bindings', () => {
+    const doc = posterDoc([
+      page('page-0', [
+        musicLayer('music_1', {
+          trackName: 'Slow Burn',
+          previewUrl: 'https://cdn.example.com/track.m4a',
+          previewFinalizationId: 'audio-fin',
+          previewMediaAssetId: 'audio-asset',
+          artworkUrl: 'https://cdn.example.com/cover.png',
+          artworkFinalizationId: 'art-fin',
+          artworkMediaAssetId: 'art-asset',
+        }),
+      ]),
+    ]);
+
+    expect(extractMediaReferences(doc)).toEqual([
+      { layerId: 'music_1', field: 'previewUrl', role: 'music-audio',
+        uri: 'https://cdn.example.com/track.m4a',
+        finalizationId: 'audio-fin', mediaAssetId: 'audio-asset' },
+      { layerId: 'music_1', field: 'artworkUrl', role: 'music-artwork',
+        uri: 'https://cdn.example.com/cover.png',
+        finalizationId: 'art-fin', mediaAssetId: 'art-asset' },
+    ]);
+  });
+
+  it('emits no music refs when previewUrl/artworkUrl are absent', () => {
+    const doc = posterDoc([
+      page('page-0', [musicLayer('music_1', { trackName: 'Original audio' })]),
+    ]);
+    expect(extractMediaReferences(doc)).toEqual([]);
+  });
+
+  it('still emits a ref for receipt-only payloads (uri absent)', () => {
+    const doc = posterDoc([
+      page('page-0', [
+        musicLayer('music_1', { trackName: 'T', previewFinalizationId: 'audio-fin' }),
+      ]),
+    ]);
+    expect(extractMediaReferences(doc)).toEqual([
+      { layerId: 'music_1', field: 'previewUrl', role: 'music-audio',
+        uri: undefined, finalizationId: 'audio-fin', mediaAssetId: undefined },
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// validateMediaCoverage — music audio receipts
+// ---------------------------------------------------------------------------
+
+describe('validateMediaCoverage — music assets', () => {
+  it('accepts an audio receipt bound to a music previewUrl', () => {
+    const refs = extractMediaReferences(posterDoc([
+      page('page-0', [
+        musicLayer('music_1', {
+          trackName: 'T',
+          previewUrl: 'https://cdn.example.com/track.m4a',
+          previewFinalizationId: 'audio-fin',
+          previewMediaAssetId: 'audio-asset',
+        }),
+      ]),
+    ]));
+    const result = validateMediaCoverage(refs, [
+      { layerId: 'music_1', role: 'music-audio',
+        finalizationId: 'audio-fin', suppliedUrl: 'https://cdn.example.com/track.m4a' },
+    ]);
+    expect(result).toEqual({ ok: true, errors: [] });
+  });
+
+  it('rejects a remote previewUrl with no receipt binding', () => {
+    const refs = extractMediaReferences(posterDoc([
+      page('page-0', [
+        musicLayer('music_1', {
+          trackName: 'T', previewUrl: 'https://cdn.example.com/track.m4a',
+        }),
+      ]),
+    ]));
+    const result = validateMediaCoverage(refs, []);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([
+      expect.objectContaining({ layerId: 'music_1', field: 'previewUrl', code: 'MEDIA_RECEIPT_MISSING' }),
+    ]);
   });
 });

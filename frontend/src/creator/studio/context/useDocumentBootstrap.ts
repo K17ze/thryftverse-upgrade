@@ -23,6 +23,21 @@ export interface UseDocumentBootstrap {
 }
 
 /**
+ * Resume-verdict → user-facing error text. `resumeDraft` returns a typed
+ * verdict instead of conflating missing/corrupt behind null: pending
+ * deletion and quarantine are different sentences than "not found".
+ */
+function draftOpenError(result: { status: string; reason: string }): string {
+  if (result.reason === 'pending-deletion') {
+    return 'This draft is being deleted.';
+  }
+  if (result.status === 'quarantined') {
+    return 'This draft could not be recovered.';
+  }
+  return 'This draft could not be opened. Try again.';
+}
+
+/**
  * Mount-time document bootstrap: analytics session start plus the
  * draft / template / remix-source loading chain (priority:
  * draftId > templateId > sourceDocumentId).
@@ -47,14 +62,17 @@ export function useDocumentBootstrap({
     let cancelled = false;
     setIsLoadingDraft(true);
     setDraftError(null);
-    CreatorDraftService.loadDraft(draftId).then((doc) => {
+    // resumeDraft — not loadDraft — is the open path: it refuses drafts
+    // pending deletion, flags unrecoverable payloads in the index, and
+    // stamps lastOpenedAt so listDrafts recency ordering actually moves.
+    CreatorDraftService.resumeDraft(draftId).then((result) => {
       if (cancelled) return;
-      if (!doc) {
-        setDraftError('This draft could not be opened. Try again.');
+      if (!result.resumable || !result.document) {
+        setDraftError(draftOpenError(result));
         return;
       }
-      setDocument(doc);
-      CreatorAnalytics.draftLoad(doc.type);
+      setDocument(result.document);
+      CreatorAnalytics.draftLoad(result.document.type);
     }).catch(() => {
       // Corrupt or missing draft — stay with empty document
       if (!cancelled) setDraftError('Failed to load draft');
@@ -111,12 +129,12 @@ export function useDocumentBootstrap({
   const retryDraftLoad = useCallback((id: string) => {
     setDraftError(null);
     setIsLoadingDraft(true);
-    CreatorDraftService.loadDraft(id).then((doc) => {
-      if (doc) {
-        setDocument(doc);
-        CreatorAnalytics.draftLoad(doc.type);
+    CreatorDraftService.resumeDraft(id).then((result) => {
+      if (result.resumable && result.document) {
+        setDocument(result.document);
+        CreatorAnalytics.draftLoad(result.document.type);
       } else {
-        setDraftError('This draft could not be opened. Try again.');
+        setDraftError(draftOpenError(result));
       }
     }).catch(() => {
       setDraftError('Failed to load draft');
@@ -126,9 +144,9 @@ export function useDocumentBootstrap({
   }, [setDocument]);
 
   const loadDraft = useCallback(async (id: string): Promise<boolean> => {
-    const doc = await CreatorDraftService.loadDraft(id);
-    if (doc) {
-      setDocument(doc);
+    const result = await CreatorDraftService.resumeDraft(id);
+    if (result.resumable && result.document) {
+      setDocument(result.document);
       return true;
     }
     return false;

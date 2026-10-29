@@ -76,9 +76,10 @@ import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring } from 'react-native-reanimated';
-import { safeValidateDocument, type CreatorDocument, type CreatorLayer } from '../creator/core/projectStore/composition';
+import { safeValidateDocument, type CreatorDocument, type CreatorLayer, type CreatorPage } from '../creator/core/projectStore/composition';
 import { pageWithRenderedMedia } from '../creator/export/renderedViewDocument';
 import { CreatorCanvas } from '../creator/studio/CreatorCanvas';
+import { PosterViewerTransition } from '../components/poster/PosterViewerTransition';
 import * as Clipboard from 'expo-clipboard';
 import {
   isAdaptivePlaylistUri,
@@ -113,7 +114,6 @@ export default function PosterViewerScreen() {
   const [stories, setStories] = React.useState<PosterStory[]>([]);
   const [storyIndex, setStoryIndex] = React.useState(0);
   const [frameIndex, setFrameIndex] = React.useState(0);
-  const [progress, setProgress] = React.useState(0);
   const [isPaused, setIsPaused] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<{ kind: 'connection' | 'offline' | 'missing' } | null>(null);
@@ -130,6 +130,10 @@ export default function PosterViewerScreen() {
   // (video end drives advance per the story-player contract).
   const [videoPositionMs, setVideoPositionMs] = React.useState(0);
   const [videoDurationMs, setVideoDurationMs] = React.useState(0);
+  // Latest playback values + throttle marker — onPlaybackStatusUpdate
+  // fires every ~200ms; React state syncs at ~500ms so the viewer doesn't
+  // re-render twice per player tick.
+  const videoPlaybackRef = React.useRef({ position: 0, duration: 0, lastSync: 0 });
   // Caption expand/collapse — 3-line clamp with "more" tap.
   const [captionExpanded, setCaptionExpanded] = React.useState(false);
 
@@ -158,17 +162,35 @@ export default function PosterViewerScreen() {
   const storyId = route.params?.storyId;
   const startFrameIndex = route.params?.startFrameIndex ?? 0;
 
-  // Android hardware back button — dismiss the viewer (matches close button
-  // and swipe-down dismiss). Without this, the hardware back does nothing
-  // inside the GestureHandlerRootView-wrapped story viewer.
+  // Android hardware back button — dismiss the topmost open layer first
+  // (options menu → confirm sheet → share sheet → sticker panel); only
+  // exit the viewer when nothing is open above the media. Without this,
+  // hardware back would exit the viewer out from under an open sheet.
   React.useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       haptic.light();
+      if (moreMenuVisible) {
+        setMoreMenuVisible(false);
+        return true;
+      }
+      if (confirmSheet.visible) {
+        setConfirmSheet((s) => ({ ...s, visible: false }));
+        return true;
+      }
+      if (shareVisible) {
+        setShareVisible(false);
+        return true;
+      }
+      if (activeInteractionSticker) {
+        activeStickerIdRef.current = null;
+        setActiveInteractionSticker(null);
+        return true;
+      }
       navigation.goBack();
       return true;
     });
     return () => subscription.remove();
-  }, [navigation, haptic]);
+  }, [navigation, haptic, moreMenuVisible, confirmSheet.visible, shareVisible, activeInteractionSticker]);
 
   React.useEffect(() => {
     let mounted = true;
@@ -257,21 +279,36 @@ export default function PosterViewerScreen() {
   // the canvas must play THAT — not the doc's raw source URI — so the
   // viewer shows exactly what was published. `pageWithRenderedMedia`
   // substitutes the artifact and keeps only live/interactive layers.
-  const compositionPage = React.useMemo(() => {
-    const page = compositionDoc?.pages[frameIndex] ?? null;
-    if (!page || !activeFrame?.mediaUrl) return page;
-    const mediaLayer = page.layers.find((l) => l.type === 'media' && !l.hidden);
-    if (!mediaLayer || mediaLayer.type !== 'media') return page;
-    if (mediaLayer.payload.mediaUri === activeFrame.mediaUrl) return page;
-    return pageWithRenderedMedia(
-      page,
-      activeFrame.mediaUrl,
-      activeFrame.mediaType === 'video' ? 'video' : 'image',
-    );
-  }, [compositionDoc, frameIndex, activeFrame?.mediaUrl, activeFrame?.mediaType]);
+  const compositionPage = React.useMemo(
+    () => pageForViewerFrame(
+      compositionDoc?.pages[frameIndex] ?? null,
+      activeFrame?.mediaUrl,
+      activeFrame?.mediaType,
+    ),
+    [compositionDoc, frameIndex, activeFrame?.mediaUrl, activeFrame?.mediaType],
+  );
+
+  // The incoming side of the authored page transition — the NEXT frame's
+  // doc page, with the same rendered-artifact substitution, so the
+  // composite shows exactly what the viewer is about to land on. Requires
+  // a matching next FRAME: a transition only ever runs inside one story —
+  // page i+1 with no frame i+1 is a story boundary, not a transition
+  // (the advance goes to the next story's first frame).
+  const hasNextFrame = frameIndex + 1 < (activeStory?.frames.length ?? 0);
+  const nextFrameMediaUrl = hasNextFrame ? activeStory?.frames[frameIndex + 1]?.mediaUrl : undefined;
+  const nextFrameMediaType = hasNextFrame ? activeStory?.frames[frameIndex + 1]?.mediaType : undefined;
+  const nextCompositionPage = React.useMemo(
+    () => (hasNextFrame
+      ? pageForViewerFrame(
+          compositionDoc?.pages[frameIndex + 1] ?? null,
+          nextFrameMediaUrl,
+          nextFrameMediaType,
+        )
+      : null),
+    [hasNextFrame, compositionDoc, frameIndex, nextFrameMediaUrl, nextFrameMediaType],
+  );
 
   const goNextFrame = React.useCallback(() => {
-    setProgress(0);
     if (!activeStory) return;
     if (frameIndex < activeStory.frames.length - 1) {
       haptic.selection();
@@ -297,7 +334,6 @@ export default function PosterViewerScreen() {
   }, [activeStory, frameIndex, storyIndex, stories.length, stories, haptic, t]);
 
   const goPrevFrame = React.useCallback(() => {
-    setProgress(0);
     if (frameIndex > 0) {
       haptic.selection();
       setFrameIndex(frameIndex - 1);
@@ -350,7 +386,6 @@ export default function PosterViewerScreen() {
 
   // Skip to the next story (account) — used by swipe-left gesture.
   const goNextStory = React.useCallback(() => {
-    setProgress(0);
     if (storyIndex < stories.length - 1) {
       haptic.selection();
       setStoryIndex(storyIndex + 1);
@@ -360,7 +395,6 @@ export default function PosterViewerScreen() {
 
   // Go to the previous story (account) — used by swipe-right gesture.
   const goPrevStory = React.useCallback(() => {
-    setProgress(0);
     if (storyIndex > 0) {
       haptic.selection();
       setStoryIndex(storyIndex - 1);
@@ -475,45 +509,11 @@ export default function PosterViewerScreen() {
     return () => sub.remove();
   }, []);
 
-  // Auto-advance timer — image/text frames only. Video frames advance on
-  // playback end (video end drives advance per the story-player contract);
-  // a wall-clock durationMs would cut a longer video short or strand a
-  // shorter one on its last frame.
-  React.useEffect(() => {
-    if (!activeFrame || blockAutoAdvance || isLoading || isVideoFrame) return;
-
-    // At the last frame of the last story, don't auto-advance — let the user
-    // manually exit.
-    const isLastFrameOfLastStory =
-      frameIndex >= (activeStory?.frames.length ?? 1) - 1 &&
-      storyIndex >= stories.length - 1;
-    if (isLastFrameOfLastStory) return;
-
-    // Reduced-motion: skip the animated progress and just advance after the
-    // full duration, so there's no visible progress animation.
-    if (reducedMotion) {
-      const duration = activeFrame.durationMs || 5000;
-      const timeoutId = setTimeout(() => {
-        goNextFrame();
-      }, duration);
-      return () => clearTimeout(timeoutId);
-    }
-
-    const duration = activeFrame.durationMs || 5000;
-    const intervalId = setInterval(() => {
-      setProgress((prev) => {
-        const next = prev + TICK_MS / duration;
-        if (next >= 1) {
-          clearInterval(intervalId);
-          goNextFrame();
-          return 0;
-        }
-        return next;
-      });
-    }, TICK_MS);
-
-    return () => clearInterval(intervalId);
-  }, [activeFrame?.id, blockAutoAdvance, isLoading, isVideoFrame, goNextFrame, reducedMotion, frameIndex, storyIndex, activeStory?.frames.length, stories.length]);
+  // Auto-advance timer for image/text frames lives inside ViewerProgressBar
+  // (below) — its 50ms tick re-renders only that subtree, not the whole
+  // viewer. Video frames advance on playback end (video end drives advance
+  // per the story-player contract); a wall-clock durationMs would cut a
+  // longer video short or strand a shorter one on its last frame.
 
   // Video end drives advance. Progress itself tracks real playback position
   // via onPlaybackStatusUpdate; the last frame of the last story still
@@ -538,6 +538,7 @@ export default function PosterViewerScreen() {
     setIsPaused(false);
     setVideoPositionMs(0);
     setVideoDurationMs(0);
+    videoPlaybackRef.current = { position: 0, duration: 0, lastSync: 0 };
     if (isVideoFrame) {
       // Delay showing the buffering indicator to avoid flash on fast loads.
       const thresholdTimer = setTimeout(() => setIsBuffering(true), 400);
@@ -546,29 +547,67 @@ export default function PosterViewerScreen() {
     setIsBuffering(false);
   }, [activeFrame?.id, isVideoFrame]);
 
+  // Patch a frame's reaction state in `stories` — used for the optimistic
+  // update, the server reconciliation, and the rollback on failure. Keyed
+  // by frame id (not index) so it stays correct if the user navigates
+  // while the API call is in flight.
+  const patchFrameReaction = React.useCallback((
+    frameId: string,
+    viewerReaction: string | null,
+    reactions?: Record<string, number>,
+  ) => {
+    setStories((prev) =>
+      prev.map((story) => ({
+        ...story,
+        frames: story.frames.map((frame) =>
+          frame.id === frameId
+            ? { ...frame, viewerReaction, ...(reactions ? { reactions } : {}) }
+            : frame
+        ),
+      }))
+    );
+  }, []);
+
   const handleReaction = React.useCallback(async (reaction: PosterReactionType) => {
     if (!activeFrame || !activeStory) return;
     haptic.light();
+    const frameId = activeFrame.id;
+    const prevReaction = activeFrame.viewerReaction;
+    const prevCounts = activeFrame.reactions;
+    // Optimistic in-session feedback: the reaction bar must reflect the
+    // tap immediately — and "tap the same reaction again to remove" only
+    // works once viewerReaction is set locally.
+    const optimisticCounts = { ...prevCounts };
+    if (prevReaction && prevReaction !== reaction) {
+      optimisticCounts[prevReaction] = Math.max(0, (optimisticCounts[prevReaction] ?? 0) - 1);
+    }
+    if (prevReaction !== reaction) {
+      optimisticCounts[reaction] = (optimisticCounts[reaction] ?? 0) + 1;
+    }
+    patchFrameReaction(frameId, reaction, optimisticCounts);
     try {
-      await setPosterFrameReaction(activeFrame.id, reaction);
+      const res = await setPosterFrameReaction(frameId, reaction);
+      // Reconcile with the server's authoritative counts/viewerReaction.
+      patchFrameReaction(frameId, res.viewerReaction ?? reaction, res.reactionCounts);
       analyticsEvent.like('poster', activeStory.id, {
         surface: 'poster_viewer',
         ownerId: activeStory.creatorId,
       });
       AccessibilityInfo.announceForAccessibility(t('viewer.reactionSent'));
     } catch {
+      // Roll back the optimistic patch so the UI matches server truth.
+      patchFrameReaction(frameId, prevReaction, prevCounts);
       haptic.error();
       show(t('viewer.reactionFailed'), 'error');
     }
-  }, [activeFrame, activeStory, haptic, show, analyticsEvent, t]);
+  }, [activeFrame, activeStory, haptic, show, analyticsEvent, t, patchFrameReaction]);
 
   // ── Gesture layer (pinch-to-zoom, swipe dismiss, tap zones, heart burst) ──
   // Extracted to usePosterViewerGesture hook — particle physics and gesture
   // handlers are identical to the previous inline implementation.
   const {
-    containerPanGesture,
+    rootGesture,
     dismissAnimatedStyle,
-    zoomComposedGesture,
     zoomAnimatedStyle,
     leftZoneGesture,
     rightZoneGesture,
@@ -590,11 +629,43 @@ export default function PosterViewerScreen() {
       paused: t('viewer.paused'),
       resumed: t('viewer.resumed') } });
 
+  // Throttled playback-status sync — the player ticks every ~200ms;
+  // writing two React states per tick re-renders the whole viewer ~5×/s.
+  // Refs always hold the latest values; state flushes at ~500ms cadence,
+  // with an immediate flush on the end-of-video tick so auto-advance
+  // never waits on the throttle window. Stable identity ([]) also keeps
+  // the compat Video from re-subscribing its timeUpdate listener every
+  // render.
+  const handlePlaybackStatusUpdate = React.useCallback(
+    (status: { positionMillis: number; durationMillis: number; isPlaying: boolean }) => {
+      const st = videoPlaybackRef.current;
+      st.position = status.positionMillis;
+      st.duration = status.durationMillis;
+      const now = Date.now();
+      if (now - st.lastSync >= 500 || didVideoReachEnd(st.position, st.duration)) {
+        st.lastSync = now;
+        setVideoPositionMs(st.position);
+        setVideoDurationMs(st.duration);
+      }
+    },
+    []
+  );
+
   const handleRemoveReaction = async () => {
     if (!activeFrame) return;
+    const frameId = activeFrame.id;
+    const prevReaction = activeFrame.viewerReaction;
+    const prevCounts = activeFrame.reactions;
+    // Optimistic clear — the button must un-highlight immediately.
+    const optimisticCounts = { ...prevCounts };
+    if (prevReaction) {
+      optimisticCounts[prevReaction] = Math.max(0, (optimisticCounts[prevReaction] ?? 0) - 1);
+    }
+    patchFrameReaction(frameId, null, optimisticCounts);
     try {
-      await removePosterFrameReaction(activeFrame.id);
+      await removePosterFrameReaction(frameId);
     } catch {
+      patchFrameReaction(frameId, prevReaction, prevCounts);
       show(t('viewer.reactionRemoveFailed'), 'error');
     }
   };
@@ -787,7 +858,6 @@ export default function PosterViewerScreen() {
     // Force media components to remount by incrementing a key.
     // This causes CachedImage/Video to re-fetch from the network.
     setMediaRetryKey((k) => k + 1);
-    setProgress(0);
   };
 
   if (isLoading) {
@@ -915,10 +985,16 @@ export default function PosterViewerScreen() {
     : t('viewer.hoursLeft', { count: Math.floor(minutesUntilExpiry / 60) });
   const isVideo = isVideoFrame;
   const videoProgress = videoFrameProgress(videoPositionMs, videoDurationMs);
+  // At the last frame of the last story the progress timer stops advancing
+  // — the user exits manually (swipe down or X).
+  const isLastFrameOfLastStory =
+    frameIndex >= activeStory.frames.length - 1 && storyIndex >= stories.length - 1;
 
   return (
     <GestureHandlerRootView style={styles.container}>
-      <GestureDetector gesture={containerPanGesture}>
+      {/* rootGesture = container swipe + pinch-zoom + zoom-pan on the shared
+          ancestor so pinch works even over the tap zones. */}
+      <GestureDetector gesture={rootGesture}>
         <Reanimated.View style={[StyleSheet.absoluteFill, dismissAnimatedStyle]}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
@@ -932,12 +1008,45 @@ export default function PosterViewerScreen() {
           height={SCREEN_HEIGHT}
         />
       ) : compositionDoc && compositionPage ? (
-        <CreatorCanvas
+        // Authored page transitions composite here — during the last
+        // resolveTransitionDurationMs of a wall-clock frame the outgoing
+        // page renders under spec.a while the next page enters under
+        // spec.b through the shared TransitionStage (same engine/spec as
+        // the composer preview and the backend xfade mapping). Video
+        // frames keep the video-end contract: no wall-clock composite
+        // fights the playback clock. Keyed per frame+retry so the
+        // transition clock resets with the progress timer.
+        <PosterViewerTransition
+          key={`pt-${activeFrame.id}-${mediaRetryKey}`}
           document={compositionDoc}
-          page={compositionPage}
-          canvasWidth={SCREEN_WIDTH}
-          canvasHeight={SCREEN_HEIGHT}
-          mode="view"
+          pageIndex={frameIndex}
+          spanMs={activeFrame.durationMs || 5000}
+          blocked={blockAutoAdvance}
+          holdAtEnd={isLastFrameOfLastStory}
+          reducedMotion={reducedMotion}
+          wallClockAdvance={!isVideoFrame}
+          width={SCREEN_WIDTH}
+          height={SCREEN_HEIGHT}
+          a={
+            <CreatorCanvas
+              document={compositionDoc}
+              page={compositionPage}
+              canvasWidth={SCREEN_WIDTH}
+              canvasHeight={SCREEN_HEIGHT}
+              mode="view"
+            />
+          }
+          b={
+            nextCompositionPage ? (
+              <CreatorCanvas
+                document={compositionDoc}
+                page={nextCompositionPage}
+                canvasWidth={SCREEN_WIDTH}
+                canvasHeight={SCREEN_HEIGHT}
+                mode="view"
+              />
+            ) : null
+          }
         />
       ) : isVideo && activeFrame.mediaUrl ? (
         <Video
@@ -952,25 +1061,23 @@ export default function PosterViewerScreen() {
           posterSource={activeFrame.posterUrl ? { uri: activeFrame.posterUrl } : undefined}
           onLoad={() => setIsBuffering(false)}
           onError={() => { setMediaError(true); setIsBuffering(false); }}
-          onPlaybackStatusUpdate={(status) => {
-            setVideoPositionMs(status.positionMillis);
-            setVideoDurationMs(status.durationMillis);
-          }}
+          onPlaybackStatusUpdate={handlePlaybackStatusUpdate}
         />
       ) : activeFrame.mediaUrl ? (
-        <GestureDetector gesture={zoomComposedGesture}>
-          <Reanimated.View style={[styles.mediaFull, zoomAnimatedStyle]}>
-            <CachedImage
-              key={`img-${activeFrame.id}-${mediaRetryKey}`}
-              uri={activeFrame.mediaUrl}
-              style={styles.mediaFull}
-              contentFit="cover"
-              priority="high"
-              containerStyle={StyleSheet.absoluteFill}
-              onError={() => setMediaError(true)}
-            />
-          </Reanimated.View>
-        </GestureDetector>
+        // Zoom gestures live on the root detector (shared ancestor of media
+        // + tap zones) — a detector here only saw pinches in the thin chrome
+        // strips the tap layer didn't cover.
+        <Reanimated.View style={[styles.mediaFull, zoomAnimatedStyle]}>
+          <CachedImage
+            key={`img-${activeFrame.id}-${mediaRetryKey}`}
+            uri={activeFrame.mediaUrl}
+            style={styles.mediaFull}
+            contentFit="cover"
+            priority="high"
+            containerStyle={StyleSheet.absoluteFill}
+            onError={() => setMediaError(true)}
+          />
+        </Reanimated.View>
       ) : (
         <LinearGradient
           colors={[
@@ -1057,14 +1164,24 @@ export default function PosterViewerScreen() {
       )}
 
       <SafeAreaView style={styles.overlay} edges={['top', 'bottom']}>
-        {/* Progress segments for frames in current story */}
-        <PosterProgressSegments
+        {/* Progress segments for frames in current story. The 50ms tick
+            and auto-advance timer live inside ViewerProgressBar so the
+            whole viewer doesn't re-render 20×/sec — only that subtree
+            updates per tick. `frameKey` resets progress on frame/media
+            retry changes. */}
+        <ViewerProgressBar
+          frameKey={`${activeFrame.id}:${mediaRetryKey}`}
           total={activeStory.frames.length}
           currentIndex={frameIndex}
-          progress={isVideo ? videoProgress : progress}
+          isVideo={isVideo}
+          videoProgress={videoProgress}
+          durationMs={activeFrame.durationMs || 5000}
+          blocked={blockAutoAdvance}
           isPaused={playbackPaused}
           isLoading={isLoading}
           reducedMotion={reducedMotion}
+          holdAtEnd={isLastFrameOfLastStory}
+          onComplete={goNextFrame}
         />
 
         {/* Tap zones for frame navigation.
@@ -1187,15 +1304,24 @@ export default function PosterViewerScreen() {
           <OfflineBanner onRetry={handleRetryMedia} />
         )}
 
-        {/* Stickers overlay — skipped when rendering canonical composition,
-            since the composition canvas already includes all layers */}
-        {!compositionDoc && activeFrame.stickers.length > 0 && (
+        {/* Stickers overlay — the visual layer is skipped when rendering a
+            canonical composition (the composition canvas already paints all
+            layers), but the tap-target overlays render on EVERY path:
+            CreatorCanvas view-mode paints stickers as flat non-interactive
+            layers, so polls/quizzes/mentions on composer-published stories
+            would otherwise be dead. Hitboxes are centered on the sticker's
+            normalized (x, y) center and sized by base box × sticker.scale
+            with its rotation applied — a fixed box ignored the transform
+            and blanketed the center nav tap zones. */}
+        {activeFrame.stickers.length > 0 && (
           <>
-            <PosterStickerLayer
-              stickers={activeFrame.stickers}
-              containerWidth={SCREEN_WIDTH}
-              containerHeight={SCREEN_HEIGHT}
-            />
+            {!compositionDoc && (
+              <PosterStickerLayer
+                stickers={activeFrame.stickers}
+                containerWidth={SCREEN_WIDTH}
+                containerHeight={SCREEN_HEIGHT}
+              />
+            )}
             {/* Mention sticker tap targets — the PosterStickerLayer renders
                 stickers with pointerEvents="none" in view mode, so we overlay
                 transparent Pressables at mention sticker positions for
@@ -1203,27 +1329,34 @@ export default function PosterViewerScreen() {
             <View style={styles.mentionTapLayer} pointerEvents="box-none">
               {activeFrame.stickers
                 .filter((s) => s.type === 'mention' && s.payload.userId)
-                .map((sticker) => (
-                  <Pressable
-                    key={sticker.id}
-                    style={[
-                      styles.mentionTapTarget,
-                      {
-                        left: sticker.x * SCREEN_WIDTH - 30,
-                        top: sticker.y * SCREEN_HEIGHT - 24 },
-                    ]}
-                    hitSlop={8}
-                    accessibilityLabel={t('viewer.viewProfileA11y', { username: sticker.payload.username })}
-                    accessibilityRole="button"
-                    accessibilityHint={t('viewer.viewProfileHint')}
-                    onPress={() => {
-                      if (sticker.payload.userId) {
-                        haptic.light();
-                        openProfile(navigation, sticker.payload.userId, currentUser?.id);
-                      }
-                    }}
-                  />
-                ))}
+                .map((sticker) => {
+                  const targetW = 60 * (sticker.scale || 1);
+                  const targetH = 48 * (sticker.scale || 1);
+                  return (
+                    <Pressable
+                      key={sticker.id}
+                      style={[
+                        styles.mentionTapTarget,
+                        {
+                          left: sticker.x * SCREEN_WIDTH - targetW / 2,
+                          top: sticker.y * SCREEN_HEIGHT - targetH / 2,
+                          width: targetW,
+                          height: targetH,
+                          transform: [{ rotate: `${sticker.rotation ?? 0}deg` }] },
+                      ]}
+                      hitSlop={8}
+                      accessibilityLabel={t('viewer.viewProfileA11y', { username: sticker.payload.username })}
+                      accessibilityRole="button"
+                      accessibilityHint={t('viewer.viewProfileHint')}
+                      onPress={() => {
+                        if (sticker.payload.userId) {
+                          haptic.light();
+                          openProfile(navigation, sticker.payload.userId, currentUser?.id);
+                        }
+                      }}
+                    />
+                  );
+                })}
             </View>
 
             {/* Interactive sticker tap targets — poll, quiz, question, and
@@ -1235,29 +1368,36 @@ export default function PosterViewerScreen() {
             <View style={styles.stickerInteractionLayer} pointerEvents="box-none">
               {activeFrame.stickers
                 .filter((s) => s.type === 'poll' || s.type === 'quiz' || s.type === 'question' || s.type === 'style_vote')
-                .map((sticker) => (
-                  <Pressable
-                    key={sticker.id}
-                    style={[
-                      styles.stickerTapTarget,
-                      {
-                        left: sticker.x * SCREEN_WIDTH - 80,
-                        top: sticker.y * SCREEN_HEIGHT - 60 },
-                    ]}
-                    hitSlop={4}
-                    accessibilityLabel={
-                      sticker.type === 'poll' ? t('viewer.pollA11y', { question: sticker.payload.question }) :
-                      sticker.type === 'quiz' ? t('viewer.quizA11y', { question: sticker.payload.question }) :
-                      sticker.type === 'question' ? t('viewer.questionA11y', { question: sticker.payload.question }) :
-                      t('viewer.styleVoteA11y', { question: sticker.payload.question })
-                    }
-                    accessibilityRole="button"
-                    accessibilityHint={
-                      sticker.type === 'question' ? t('viewer.answerHint') : t('viewer.voteHint')
-                    }
-                    onPress={() => handleStickerTap(sticker)}
-                  />
-                ))}
+                .map((sticker) => {
+                  const targetW = 160 * (sticker.scale || 1);
+                  const targetH = 120 * (sticker.scale || 1);
+                  return (
+                    <Pressable
+                      key={sticker.id}
+                      style={[
+                        styles.stickerTapTarget,
+                        {
+                          left: sticker.x * SCREEN_WIDTH - targetW / 2,
+                          top: sticker.y * SCREEN_HEIGHT - targetH / 2,
+                          width: targetW,
+                          height: targetH,
+                          transform: [{ rotate: `${sticker.rotation ?? 0}deg` }] },
+                      ]}
+                      hitSlop={4}
+                      accessibilityLabel={
+                        sticker.type === 'poll' ? t('viewer.pollA11y', { question: sticker.payload.question }) :
+                        sticker.type === 'quiz' ? t('viewer.quizA11y', { question: sticker.payload.question }) :
+                        sticker.type === 'question' ? t('viewer.questionA11y', { question: sticker.payload.question }) :
+                        t('viewer.styleVoteA11y', { question: sticker.payload.question })
+                      }
+                      accessibilityRole="button"
+                      accessibilityHint={
+                        sticker.type === 'question' ? t('viewer.answerHint') : t('viewer.voteHint')
+                      }
+                      onPress={() => handleStickerTap(sticker)}
+                    />
+                  );
+                })}
             </View>
           </>
         )}
@@ -1447,6 +1587,27 @@ export default function PosterViewerScreen() {
   );
 }
 
+// Rendered-artifact substitution for one doc page — shared by the visible
+// page and the transition's incoming page so both show what was actually
+// published (not the doc's raw source URI). Returns the authored page
+// verbatim when the frame has no rendered artifact to substitute.
+function pageForViewerFrame(
+  page: CreatorPage | null,
+  mediaUrl: string | undefined,
+  mediaType: PosterFrame['mediaType'] | undefined,
+): CreatorPage | null {
+  if (!page) return null;
+  if (!mediaUrl) return page;
+  const mediaLayer = page.layers.find((l) => l.type === 'media' && !l.hidden);
+  if (!mediaLayer || mediaLayer.type !== 'media') return page;
+  if (mediaLayer.payload.mediaUri === mediaUrl) return page;
+  return pageWithRenderedMedia(
+    page,
+    mediaUrl,
+    mediaType === 'video' ? 'video' : 'image',
+  );
+}
+
 // Extracted tag-press handler to keep the component body focused on render.
 // Tag clicks are recorded against the FRAME id — poster_tags rows are
 // keyed by posters.id, not story id.
@@ -1472,6 +1633,100 @@ function handleTagPress(
     show(t('viewer.productUnavailable'), 'info');
   }
 }
+
+// ── Progress ticker ──────────────────────────────────────────────────
+// Owns the 50ms progress tick and the wall-clock auto-advance timer for
+// image/text frames so the whole viewer doesn't re-render 20×/sec — only
+// this subtree updates per tick. Video frames bypass the timer: progress
+// tracks the (throttled) real playback position and the parent advances
+// on playback end.
+interface ViewerProgressBarProps {
+  /** Frame identity (+ media retry) — a change resets progress to 0. */
+  frameKey: string;
+  total: number;
+  currentIndex: number;
+  isVideo: boolean;
+  /** Real playback progress for video frames (0..1). */
+  videoProgress: number;
+  /** Authored wall-clock duration for image/text frames. */
+  durationMs: number;
+  /** Auto-advance veto (pause, overlay layer, media error, buffering). */
+  blocked: boolean;
+  /** Paused flag for the progress bar's accessibility label. */
+  isPaused: boolean;
+  isLoading: boolean;
+  reducedMotion: boolean;
+  /** Last frame of the last story — fill stops, no auto-advance. */
+  holdAtEnd: boolean;
+  onComplete: () => void;
+}
+
+const ViewerProgressBar = React.memo(function ViewerProgressBar({
+  frameKey,
+  total,
+  currentIndex,
+  isVideo,
+  videoProgress,
+  durationMs,
+  blocked,
+  isPaused,
+  isLoading,
+  reducedMotion,
+  holdAtEnd,
+  onComplete,
+}: ViewerProgressBarProps) {
+  const [progress, setProgress] = React.useState(0);
+  // Always-current complete callback — keeps the interval effect out of
+  // the churn when goNextFrame's identity changes between renders.
+  const onCompleteRef = React.useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
+  // Render-phase reset (React-endorsed derived-state pattern): zero the
+  // fill synchronously with the frame change so no stale fill paints on
+  // the newly active segment for even a single frame.
+  const [prevFrameKey, setPrevFrameKey] = React.useState(frameKey);
+  if (prevFrameKey !== frameKey) {
+    setPrevFrameKey(frameKey);
+    setProgress(0);
+  }
+
+  React.useEffect(() => {
+    if (isVideo || blocked || isLoading || holdAtEnd) return;
+
+    // Reduced-motion: no animated fill — just advance after the duration.
+    if (reducedMotion) {
+      const timeoutId = setTimeout(() => {
+        onCompleteRef.current();
+      }, durationMs);
+      return () => clearTimeout(timeoutId);
+    }
+
+    const intervalId = setInterval(() => {
+      setProgress((prev) => {
+        const next = prev + TICK_MS / durationMs;
+        if (next >= 1) {
+          clearInterval(intervalId);
+          onCompleteRef.current();
+          return 0;
+        }
+        return next;
+      });
+    }, TICK_MS);
+
+    return () => clearInterval(intervalId);
+  }, [frameKey, isVideo, blocked, isLoading, holdAtEnd, reducedMotion, durationMs]);
+
+  return (
+    <PosterProgressSegments
+      total={total}
+      currentIndex={currentIndex}
+      progress={isVideo ? videoProgress : progress}
+      isPaused={isPaused}
+      isLoading={isLoading}
+      reducedMotion={reducedMotion}
+    />
+  );
+});
 
 function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWidth: number, screenHeight: number) {
   return StyleSheet.create({
@@ -1721,8 +1976,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     zIndex: 16 },
   mentionTapTarget: {
     position: 'absolute',
-    width: 60,
-    height: 48,
+    // width/height set inline = 60×48 base × sticker.scale
     borderRadius: Radius.full },
   // Interactive sticker tap targets — poll, quiz, question, style_vote
   stickerInteractionLayer: {
@@ -1730,8 +1984,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     zIndex: 17 },
   stickerTapTarget: {
     position: 'absolute',
-    width: 160,
-    height: 120,
+    // width/height set inline = 160×120 base × sticker.scale
     borderRadius: Radius.lg },
   tagHotspot: {
     position: 'absolute',

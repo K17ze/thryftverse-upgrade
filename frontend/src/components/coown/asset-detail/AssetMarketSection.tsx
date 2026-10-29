@@ -5,7 +5,7 @@ import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-nati
 import { Control, FontFamily, HitSlop, Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { formatCoOwnIze } from '../../../utils/currency';
+import { formatCoOwnGbp } from '../../../utils/currency';
 import {
   listCoOwnExecutions,
   type MarketCoOwnAsset,
@@ -355,10 +355,10 @@ export function AssetMarketSection({
                 style={[styles.topOfBookValue, { color: quotesMuted ? colors.textMuted : colors.coownUp }]}
                 accessibilityRole="text"
                 accessibilityLabel={bestBid
-                  ? `Bid price ${formatCoOwnIze(bestBid.unitPriceGbp)}${quotesMuted ? ', last known' : ''}`
+                  ? `Bid price ${formatCoOwnGbp(bestBid.unitPriceGbp)}${quotesMuted ? ', last known' : ''}`
                   : 'Bid price unavailable'}
               >
-                {bestBid ? formatCoOwnIze(bestBid.unitPriceGbp) : '—'}
+                {bestBid ? formatCoOwnGbp(bestBid.unitPriceGbp) : '—'}
               </Text>
               {bestBid ? (
                 <Text
@@ -377,7 +377,7 @@ export function AssetMarketSection({
               <Text
                 style={[styles.topOfBookValue, { color: colors.textSecondary }]}
               >
-                {spreadGbp != null ? formatCoOwnIze(spreadGbp) : '—'}
+                {spreadGbp != null ? formatCoOwnGbp(spreadGbp) : '—'}
               </Text>
             </View>
 
@@ -389,10 +389,10 @@ export function AssetMarketSection({
                 style={[styles.topOfBookValue, { color: quotesMuted ? colors.textMuted : colors.coownDown }]}
                 accessibilityRole="text"
                 accessibilityLabel={bestAsk
-                  ? `Ask price ${formatCoOwnIze(bestAsk.unitPriceGbp)}${quotesMuted ? ', last known' : ''}`
+                  ? `Ask price ${formatCoOwnGbp(bestAsk.unitPriceGbp)}${quotesMuted ? ', last known' : ''}`
                   : 'Ask price unavailable'}
               >
-                {bestAsk ? formatCoOwnIze(bestAsk.unitPriceGbp) : '—'}
+                {bestAsk ? formatCoOwnGbp(bestAsk.unitPriceGbp) : '—'}
               </Text>
               {bestAsk ? (
                 <Text
@@ -466,7 +466,7 @@ export function AssetMarketSection({
             ) : null}
             {volume24hGbp != null ? (
               <Text style={[styles.statsValue, { color: colors.textMuted }]}>
-                Vol {formatCoOwnIze(volume24hGbp)}
+                Vol {formatCoOwnGbp(volume24hGbp)}
               </Text>
             ) : null}
           </View>
@@ -543,7 +543,7 @@ export function AssetMarketSection({
                   hitSlop={4}
                   style={({ pressed }) => [styles.orderBookTab, pressed && { opacity: 0.7 }]}
                   accessibilityRole="tab"
-                  accessibilityLabel={`Order book view: ${view}`}
+                  accessibilityLabel={`Order book view: ${view === 'ladder' ? 'Book' : view === 'depth' ? 'Depth' : 'Trades'}`}
                   accessibilityState={{ selected: isActive }}
                 >
                   <Text
@@ -611,7 +611,7 @@ export function AssetMarketSection({
                       </Text>
                       <Text style={[styles.tapePrice, { color: tickColor }]}>
                         {tick > 0 ? '▲ ' : tick < 0 ? '▼ ' : ''}
-                        {formatCoOwnIze(execution.unitPriceGbp)}
+                        {formatCoOwnGbp(execution.unitPriceGbp)}
                       </Text>
                       <Text style={[styles.tapeUnits, { color: colors.textSecondary }]}>
                         {execution.units} units
@@ -699,7 +699,7 @@ export function AssetMarketSection({
               </Text>
               <Text style={[styles.depthNoticeBody, { color: colors.textSecondary }]}>
                 {lifecycleState === 'initialOffering'
-                  ? `Initial allocation at ${formatCoOwnIze(asset.unitPriceGbp)} per unit. Secondary trading activates once distribution closes.`
+                  ? `Initial allocation at ${formatCoOwnGbp(asset.unitPriceGbp)} per unit. Secondary trading activates once distribution closes.`
                   : 'No bids or asks on the book. Place the first limit order or buy available float directly.'}
               </Text>
             </View>
@@ -767,7 +767,7 @@ export function AssetMarketSection({
 
                     {/* Price and units inline */}
                     <Text style={[styles.openOrderPrice, { color: colors.textPrimary }]}>
-                      {order.unitPriceGbp != null ? formatCoOwnIze(order.unitPriceGbp) : '—'}
+                      {order.unitPriceGbp != null ? formatCoOwnGbp(order.unitPriceGbp) : '—'}
                     </Text>
                     <Text style={[styles.openOrderUnits, { color: colors.textSecondary }]}>
                       {order.remainingUnits != null

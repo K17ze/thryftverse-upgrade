@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Pressable } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import type { EdgeInsets } from 'react-native-safe-area-context';
-import { HitSlop } from '../../../theme/designTokens';
+import { HitSlop, Control } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { styles } from '../CreatorCameraStyles';
@@ -22,7 +22,11 @@ import { styles } from '../CreatorCameraStyles';
 // backend + a capture-time audio contract exist.
 //
 // Transparent 44pt targets over the top scrim — glyph legibility comes
-// from the gradient, not plates.
+// from the gradient, not plates. Icons ride the creator rail band
+// (IconSize.lg = 24pt, the size every other rail cell draws via
+// CreatorToolButton); the launch-screen evidence (01-launch.xml) shows
+// ~33dp cells on a ~46dp pitch, which a 24pt glyph in a 44pt target
+// reproduces.
 
 export interface CameraSideRailProps {
   insets: EdgeInsets;
@@ -49,12 +53,12 @@ export function CameraSideRail({ insets, onFlip, flash, onCycleFlash, onOpenTool
       <Pressable
         style={({ pressed }) => [styles.sideRailBtn, pressed && { backgroundColor: colors.scrimTextTertiary }]}
         onPress={onFlip}
-        hitSlop={HitSlop.around(20)}
+        hitSlop={HitSlop.around(Control.hit)}
         accessibilityLabel={t('capture.railFlip')}
         accessibilityHint={t('capture.railFlipHint')}
         accessibilityRole="button"
       >
-        <AppIcon name="camera-reverse-outline" size="md" color="scrimTextPrimary" decorative />
+        <AppIcon name="camera-reverse-outline" size="lg" color="scrimTextPrimary" decorative />
       </Pressable>
       <Pressable
         style={({ pressed }) => [
@@ -63,14 +67,14 @@ export function CameraSideRail({ insets, onFlip, flash, onCycleFlash, onOpenTool
           flash !== 'off' && { backgroundColor: colors.scrimTextTertiary },
         ]}
         onPress={onCycleFlash}
-        hitSlop={HitSlop.around(20)}
+        hitSlop={HitSlop.around(Control.hit)}
         accessibilityLabel={t('capture.railFlash', { state: flashState })}
         accessibilityHint={t('capture.railFlashHint')}
         accessibilityRole="button"
       >
         <AppIcon
           name={flash === 'off' ? 'flash-off' : flash === 'auto' ? 'flash-outline' : 'flash'}
-          size="md"
+          size="lg"
           color={flash === 'off' ? 'scrimTextPrimary' : 'brand'}
           decorative
         />
@@ -78,12 +82,12 @@ export function CameraSideRail({ insets, onFlip, flash, onCycleFlash, onOpenTool
       <Pressable
         style={({ pressed }) => [styles.sideRailBtn, pressed && { backgroundColor: colors.scrimTextTertiary }]}
         onPress={onOpenTools}
-        hitSlop={HitSlop.around(20)}
+        hitSlop={HitSlop.around(Control.hit)}
         accessibilityLabel={t('capture.railMore')}
         accessibilityHint={t('capture.railMoreHint')}
         accessibilityRole="button"
       >
-        <AppIcon name="ellipsis-vertical" size="md" color="scrimTextPrimary" decorative />
+        <AppIcon name="ellipsis-vertical" size="lg" color="scrimTextPrimary" decorative />
       </Pressable>
     </View>
   );

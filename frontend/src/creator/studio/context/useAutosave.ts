@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { AppState } from 'react-native';
 import type { CreatorDocument } from '../../core/projectStore/composition';
-import { CreatorDraftService } from '../../core/projectStore/drafts';
+import { CreatorDraftService, DraftPendingDeletionError } from '../../core/projectStore/drafts';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 
 const AUTOSAVE_INTERVAL_MS = 5000;
@@ -66,6 +66,13 @@ export function useAutosave({
           return;
         }
       } catch (error) {
+        // Delete-undo window: the draft is leaving, so the write is
+        // skipped rather than failed — no 'failed' toast for an expected
+        // veto. Dirty state is kept so a save after an undo still lands.
+        if (error instanceof DraftPendingDeletionError) {
+          updateStatus('idle');
+          return;
+        }
         updateStatus('failed');
         // Callers use rejection to keep the editor open and show recovery.
         throw error;

@@ -2137,6 +2137,11 @@
    "adjust": {
       "exposure": "Eksposur",
       "contrast": "Kontras",
+      "highlights": "Highlight",
+      "shadows": "Bayangan",
+      "vibrance": "Vibrance",
+      "sharpness": "Ketajaman",
+      "grain": "Grain",
       "saturation": "Saturasi",
       "temperature": "Suhu Warna",
       "tint": "Rona",

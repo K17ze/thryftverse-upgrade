@@ -14,6 +14,7 @@ import {
   ColorValue } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
@@ -388,11 +389,12 @@ export function GradientEditor({
           accessibilityRole="button"
           accessibilityState={{ expanded: showColorPicker }}
         >
-          <AppIcon
-            name="color-palette-outline"
-            size="standard"
-            color={showColorPicker ? 'brand' : 'textPrimary'}
-            decorative
+          <CreatorGlyph
+            name="palette"
+            size={20}
+            color={showColorPicker ? colors.brand : colors.textPrimary}
+            strokeWidth={IONICONS_MATCH_STROKE}
+            selected={showColorPicker}
           />
         </PressScale>
       </View>

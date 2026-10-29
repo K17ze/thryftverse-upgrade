@@ -44,6 +44,41 @@ import {
   samplesToStaircaseExpr,
   type ParsedKeyframe,
 } from './keyframeEvaluator.js';
+import {
+  compileEffectStack,
+  bakeLut,
+  sampleLut,
+  vignetteFactor,
+  grainOffset,
+  seedFromId,
+  sharpenRadius,
+  SHARPEN_GAIN,
+  LUT_SIZE,
+  type EffectNodeLike,
+} from './colorPipeline.js';
+import {
+  resolveTransitionSpec,
+  resolveTransitionDurationMs,
+  xfadeTransitionName,
+} from './transitionGraph.js';
+import {
+  ffmpegChromaKeyFilters,
+  keyRgbaBuffer,
+  resolveChromaKeyParams,
+  type GreenScreenRecipe,
+} from './chromaKey.js';
+import {
+  evaluateMotionEffect,
+  normalizeMotionEffect,
+} from './motionEffects.js';
+import {
+  GRID_ZOOM_INTRO_MS,
+  GRID_ZOOM_SIZE,
+  gridIntroZoomExpr,
+  gridXstackLayout,
+  gridZoomCropExpr,
+  normalizeGridLayout,
+} from './gridLayout.js';
 
 /** The sharp pipeline instance type (avoids relying on the sharp namespace). */
 type SharpPipeline = ReturnType<typeof sharp>;
@@ -112,6 +147,7 @@ interface EffectNode {
   exposure?: number;
   contrast?: number;
   saturation?: number;
+  vibrance?: number;
   temperature?: number;
   tint?: number;
   fade?: number;
@@ -119,12 +155,13 @@ interface EffectNode {
   sharpness?: number;
   highlights?: number;
   shadows?: number;
+  grain?: number;
   amount?: number;
   radius?: number;
   id?: string;
   /** Baked render recipe for registry (`ai:`) effects — matrix/adjust/
-   *  blur/grain/vignette nodes authored at intensity 1. Present when the
-   *  filter id is not one of the named preset matrices. */
+   *  blur/grain/vignette/curves nodes authored at intensity 1. Present
+   *  when the filter id is not a named recipe in NAMED_FILTER_RECIPES. */
   recipe?: unknown[];
   /** Raw 4×5 matrix for recipe `matrix` nodes. */
   matrix?: number[];
@@ -171,6 +208,21 @@ interface CompositionLayer {
 interface CompositionPage {
   id: string;
   layers: CompositionLayer[];
+  /**
+   * The page-boundary transition applied BETWEEN this page and the next —
+   * normalized through the vendored `transitionGraph` table (same module
+   * the preview evaluator runs): `presetId` is dropped when it doesn't
+   * resolve to a known engine spec (fail-safe, never a fake transition),
+   * and `durationMs` is the preset-clamped window length. Transitions are
+   * playback-time composites between story frames — they don't alter a
+   * single page's own render, so classification paths leave them out of
+   * the trivial/remux/transcode decision; the parsed pair is the contract
+   * the FFmpeg `xfade` stage consumes when a multi-page stitched render
+   * exists, and it is preserved verbatim in the stored compositionDocument
+   * for WYSIWYG viewer playback.
+   */
+  transitionId?: string;
+  transitionDurationMs?: number;
 }
 
 interface CompositionBackground {
@@ -227,164 +279,6 @@ const SOURCE_VIDEO_MAX_BYTES = 500 * 1024 * 1024;
  * The previous fetch had no timeout at all.
  */
 const SOURCE_FETCH_TIMEOUT_MS = 30_000;
-
-// ── Filter preset color matrices ───────────────────────────────────────
-// IMPORTANT: These 10 flagship filter ColorMatrix definitions are EXACT
-// copies of the `colorMatrix` field of each entry in the `FILTERS` array
-// in `frontend/src/components/poster/filters/filterConfig.ts` and the
-// inlined `FILTER_PRESET_MATRICES` in
-// `frontend/modules/thryft-media-export/src/index.ts`. They are inlined
-// here — rather than imported — because the backend must not depend on
-// frontend modules. If the source filter definitions in filterConfig.ts
-// change, these matrices MUST be updated to match exactly so the server
-// render produces the same visual result as the live preview and the JS
-// export fallback.
-//
-// Format: 4×5 row-major (20 floats). SVG feColorMatrix operates in the
-// normalised 0–1 range, matching Skia's ColorMatrix semantics.
-//   R' = R*m[0] + G*m[1] + B*m[2] + A*m[3] + m[4]
-//   G' = R*m[5] + G*m[6] + B*m[7] + A*m[8] + m[9]
-//   B' = R*m[10] + G*m[11] + B*m[12] + A*m[13] + m[14]
-//   A' = R*m[15] + G*m[16] + B*m[17] + A*m[18] + m[19]
-
-const IDENTITY_MATRIX: number[] = [
-  1, 0, 0, 0, 0,
-  0, 1, 0, 0, 0,
-  0, 0, 1, 0, 0,
-  0, 0, 0, 1, 0,
-];
-
-export const FILTER_PRESET_MATRICES: Record<string, number[]> = {
-  normal: IDENTITY_MATRIX,
-  warm: [
-    1.12, 0, 0, 0, 0.02,
-    0, 1.02, 0, 0, 0,
-    0, 0, 0.88, 0, -0.02,
-    0, 0, 0, 1, 0,
-  ],
-  cool: [
-    0.88, 0, 0, 0, -0.02,
-    0, 1.02, 0, 0, 0,
-    0, 0, 1.12, 0, 0.02,
-    0, 0, 0, 1, 0,
-  ],
-  vintage: [
-    0.575, 0.538, 0.132, 0, 0,
-    0.544, 0.480, 0.118, 0, 0,
-    0.390, 0.374, 0.092, 0, 0,
-    0, 0, 0, 1, 0,
-  ],
-  bw: [
-    0.329, 0.646, 0.125, 0, -0.05,
-    0.329, 0.646, 0.125, 0, -0.05,
-    0.329, 0.646, 0.125, 0, -0.05,
-    0, 0, 0, 1, 0,
-  ],
-  cinematic: [
-    1.15, 0, 0, 0, -0.075,
-    0, 1.15, 0, 0, -0.075,
-    0, 0, 1.20, 0, -0.10,
-    0, 0, 0, 1, 0,
-  ],
-  fade: [
-    0.82, 0.08, 0.08, 0, 0.06,
-    0.08, 0.82, 0.08, 0, 0.06,
-    0.08, 0.08, 0.82, 0, 0.06,
-    0, 0, 0, 1, 0,
-  ],
-  vivid: [
-    1.331, -0.194, -0.038, 0, -0.05,
-    -0.099, 1.236, -0.038, 0, -0.05,
-    -0.099, -0.194, 1.392, 0, -0.05,
-    0, 0, 0, 1, 0,
-  ],
-  noir: [
-    0.389, 0.763, 0.148, 0, -0.15,
-    0.389, 0.763, 0.148, 0, -0.15,
-    0.389, 0.763, 0.148, 0, -0.15,
-    0, 0, 0, 1, 0,
-  ],
-  golden: [
-    1.15, 0.05, 0, 0, 0.03,
-    0.05, 1.05, 0.02, 0, 0.01,
-    0, 0.02, 0.82, 0, -0.02,
-    0, 0, 0, 1, 0,
-  ],
-};
-
-/**
- * Interpolate between the identity matrix and a filter's target matrix
- * by intensity (0..1). At intensity 0 the result is identity (original),
- * at intensity 1 the result is the full filter effect. Mirrors
- * `interpolateColorMatrix` in filterConfig.ts and `interpolateMatrix` in
- * the JS export module exactly.
- *
- * Formula: matrix[i] = identity[i] + (target[i] - identity[i]) * intensity
- */
-export function interpolateMatrix(target: number[], intensity: number): number[] {
-  const t = Math.max(0, Math.min(1, intensity));
-  return IDENTITY_MATRIX.map((id, i) => id + (target[i] - id) * t);
-}
-
-/** Returns true when the matrix is effectively the identity (no-op). */
-function isIdentityMatrix(m: number[]): boolean {
-  return m.every((v, i) => Math.abs(v - IDENTITY_MATRIX[i]) < 1e-6);
-}
-
-/**
- * Multiply two 4×5 color matrices (row-major). Used to combine multiple
- * filter preset effects into a single matrix before applying via SVG.
- * Mirrors `multiplyMatrix` in the JS export module.
- */
-function multiplyMatrix(a: readonly number[], b: readonly number[]): number[] {
-  const result = new Array(20).fill(0);
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 5; col++) {
-      let sum = 0;
-      for (let k = 0; k < 4; k++) {
-        sum += a[row * 5 + k] * b[k * 5 + col];
-      }
-      if (col === 4) sum += a[row * 5 + 4];
-      result[row * 5 + col] = sum;
-    }
-  }
-  return result;
-}
-
-/**
- * Apply a 4×5 color matrix to an image buffer via an SVG `feColorMatrix`
- * filter. The image is embedded as a base64 PNG data URI inside the SVG,
- * the filter is applied, and the SVG is rasterised back to a PNG buffer.
- * This is then composited over the original buffer with `blend: 'over'`
- * so the filtered result replaces the source pixels.
- *
- * SVG `feColorMatrix` operates in the normalised 0–1 range, matching the
- * Skia ColorMatrix semantics used by the frontend preview.
- */
-async function applyColorMatrixViaSvg(
-  buffer: Buffer,
-  width: number,
-  height: number,
-  matrix: number[],
-): Promise<Buffer> {
-  const matrixStr = matrix.map((v) => v.toFixed(6)).join(' ');
-  const base64 = buffer.toString('base64');
-  const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-  <defs>
-    <filter id="cm" x="0%" y="0%" width="100%" height="100%">
-      <feColorMatrix type="matrix" values="${matrixStr}"/>
-    </filter>
-  </defs>
-  <image x="0" y="0" width="${width}" height="${height}" xlink:href="data:image/png;base64,${base64}" filter="url(#cm)"/>
-</svg>`;
-  const filtered = await sharp(Buffer.from(svg)).png().toBuffer();
-  // Composite the filtered result over the original so the filtered
-  // pixels replace the source (blend: 'over' with an opaque overlay).
-  return sharp(buffer)
-    .composite([{ input: filtered, blend: 'over' }])
-    .png()
-    .toBuffer();
-}
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
@@ -443,6 +337,7 @@ function parseDocument(doc: unknown): CompositionDocument | null {
     const layers = Array.isArray(page['layers']) ? page['layers'] : [];
     return {
       id: str(page['id'], 'page'),
+      ...parsePageTransition(page),
       layers: foldAdjustmentLayers(
         layers.map(parseLayer).filter((l): l is CompositionLayer => l !== null)
           .map((layer) => layer.maskRef ? { ...layer, maskRef: resolveAsset(layer.maskRef) } : layer),
@@ -456,6 +351,135 @@ function parseDocument(doc: unknown): CompositionDocument | null {
     pages: parsedPages,
     metadata: root['metadata'] as CompositionDocument['metadata'] | undefined,
   };
+}
+
+/**
+ * Normalize a page's transition fields through the vendored transition
+ * table (byte-identical to the frontend evaluator's). An id that doesn't
+ * resolve to a known preset is dropped — the renderer never carries a
+ * transition it couldn't express as an `xfade`; the duration is the
+ * authored `transitionDurationMs` clamped to the preset's bounds (or the
+ * preset default when absent). Exported for boundary-mapping consumers
+ * and tests.
+ */
+export function parsePageTransition(page: Record<string, unknown>): {
+  transitionId?: string;
+  transitionDurationMs?: number;
+} {
+  const id = str(page['transitionId'], '');
+  if (!id || !resolveTransitionSpec(id)) return {};
+  const durationMs = resolveTransitionDurationMs(
+    id,
+    typeof page['transitionDurationMs'] === 'number' ? page['transitionDurationMs'] : undefined,
+  );
+  return { transitionId: id, transitionDurationMs: durationMs };
+}
+
+// ── Page-boundary xfade plan ────────────────────────────────────────────
+//
+// The boundary stage of a flattened sequence render. A page transition
+// occupies the tail of its source page — identical semantics to the
+// editor's transitionTiming (window = [clipEnd − duration, clipEnd)) —
+// which is exactly FFmpeg xfade's `offset`/`duration` pair. Boundaries
+// chain pairwise: xfade's first input is the accumulated stream, so each
+// offset is computed against the running output length (each boundary
+// shortens the sequence by its own duration). A `cut`/unset/unknown
+// boundary is a plain `concat` segment — the renderer never invents a
+// transition the author didn't choose.
+//
+// Consumers feed one video stream per page (per-page render outputs or
+// still-loops), already normalized to a common size/fps/pix_fmt — xfade
+// requires matched stream parameters and refuses mismatched inputs at
+// graph parse time rather than silently mis-compositing.
+
+export interface XfadeChainPlan {
+  /** Ordered `filter_complex` segments (xfade + concat for cut boundaries). */
+  filters: string[];
+  /** Label of the final accumulated output node (e.g. `vout` — or `v0` for a single clip). */
+  outputLabel: string;
+  /** Total sequence duration in seconds after boundary overlap shortening. */
+  totalDurationSec: number;
+}
+
+/**
+ * Build the boundary filter graph for a page sequence.
+ *
+ * Call-site note (ledger ruling, verified at consolidation): this has NO
+ * production caller today. Publication renders each page independently
+ * (`renderPosterFrameCompositions` in creatorPublicationService) and the
+ * download/share surface is a per-frame progressive MP4 — no single-video
+ * export of a whole poster exists to feed a chain. Transitions DO play in
+ * the shipped product via the viewer's document path (client-side
+ * TransitionStage). The chain is deliberately kept as ahead-of-need infra
+ * for a future stitched export — wire it in when that surface lands, don't
+ * fake a caller.
+ *
+ * @param clipDurationsMs - Each page's rendered clip length (ms), in order.
+ * @param transitionIds  - `transitionIds[i]` is the boundary BETWEEN clip i
+ *   and clip i+1 (length ≤ clips−1); already-normalized preset ids —
+ *   unknown ids degrade to a concat cut. When omitted, every boundary cuts.
+ * @param transitionDurationsMs - Optional parallel array of authored window
+ *   lengths (`page.transitionDurationMs`, already preset-clamped through
+ *   `parsePageTransition`). Without it each boundary uses the preset
+ *   default — pass the document's authored values so the exported math is
+ *   byte-for-byte the preview's span model (`transitionTiming`'s
+ *   `effectiveBoundaryWindowMs` consumes the same override).
+ * @param streamLabels   - Optional input label base (`v` → `[v0]`,`[v1]`,…).
+ */
+export function buildXfadeChain(params: {
+  clipDurationsMs: number[];
+  transitionIds?: ReadonlyArray<string | null | undefined>;
+  transitionDurationsMs?: ReadonlyArray<number | null | undefined>;
+  streamLabels?: string;
+}): XfadeChainPlan {
+  const { clipDurationsMs, transitionIds = [], transitionDurationsMs = [], streamLabels = 'v' } = params;
+  const n = clipDurationsMs.length;
+  if (n === 0) return { filters: [], outputLabel: '', totalDurationSec: 0 };
+  if (n === 1) {
+    return { filters: [], outputLabel: `${streamLabels}0`, totalDurationSec: clipDurationsMs[0] / 1000 };
+  }
+
+  const filters: string[] = [];
+  let accLabel = `${streamLabels}0`;
+  // Running output length (s) of the accumulated stream: sum(clip durations)
+  // minus the sum of boundary windows already consumed.
+  let accDurationSec = clipDurationsMs[0] / 1000;
+
+  for (let i = 1; i < n; i++) {
+    const clipSec = clipDurationsMs[i] / 1000;
+    const presetId = transitionIds[i - 1] ?? null;
+    // Preview-only presets carry no honest xfade name — export degrades to
+    // a plain fade crossfade rather than cutting or faking the effect.
+    const xfade = xfadeTransitionName(presetId)
+      ?? (resolveTransitionSpec(presetId)?.previewOnly ? 'fade' : null);
+    const authoredMs = transitionDurationsMs[i - 1];
+    const durationSec = xfade
+      ? resolveTransitionDurationMs(
+          presetId,
+          typeof authoredMs === 'number' ? authoredMs : undefined,
+        ) / 1000
+      : 0;
+    const isLast = i === n - 1;
+    const outLabel = isLast ? `${streamLabels}out` : `${streamLabels}out${i}`;
+
+    if (xfade && durationSec > 0 && durationSec < accDurationSec && durationSec < clipSec) {
+      // xfade offset = accumulated stream position where the window opens —
+      // the tail of the outgoing side. Clamped inside both inputs (a window
+      // longer than either side is not renderable → falls back to concat).
+      const offsetSec = accDurationSec - durationSec;
+      filters.push(
+        `[${accLabel}][${streamLabels}${i}]xfade=transition=${xfade}:duration=${durationSec.toFixed(3)}:offset=${offsetSec.toFixed(3)}[${outLabel}]`,
+      );
+      accDurationSec = offsetSec + clipSec;
+    } else {
+      // Hard cut boundary — plain concat keeps the boundary honest.
+      filters.push(`[${accLabel}][${streamLabels}${i}]concat=n=2:v=1:a=0[${outLabel}]`);
+      accDurationSec += clipSec;
+    }
+    accLabel = outLabel;
+  }
+
+  return { filters, outputLabel: accLabel, totalDurationSec: accDurationSec };
 }
 
 function parseLayer(raw: unknown): CompositionLayer | null {
@@ -495,6 +519,30 @@ function parseEffects(payload: Record<string, unknown>): EffectNode[] {
   const raw = payload['effects'];
   if (!Array.isArray(raw)) return [];
   return raw.filter((e): e is EffectNode => e !== null && typeof e === 'object') as EffectNode[];
+}
+
+/**
+ * Defensive parse of the media layer's green-screen (chroma key) recipe —
+ * `payload.greenScreen` as authored by GreenScreenSheet and persisted by
+ * the composition schema. The recipe only exists when it carries a
+ * backdrop and a key colour; a partial recipe means no keying anywhere
+ * (the preview and the viewfinder apply the same rule).
+ */
+function parseGreenScreen(payload: Record<string, unknown>): GreenScreenRecipe | null {
+  const gs = payload['greenScreen'];
+  if (!gs || typeof gs !== 'object') return null;
+  const g = gs as Record<string, unknown>;
+  const backgroundUri = str(g['backgroundUri'], '');
+  const keyColor = str(g['keyColor'], '');
+  if (!backgroundUri || !keyColor) return null;
+  const despill = g['despill'];
+  return {
+    backgroundUri,
+    keyColor,
+    tolerance: num(g['tolerance'], 0.4),
+    feather: num(g['feather'], 2),
+    despill: typeof despill === 'number' && Number.isFinite(despill) ? despill : undefined,
+  };
 }
 
 /**
@@ -584,7 +632,7 @@ export function isCompositionNonTrivial(doc: unknown): boolean {
   const overlayTypes = new Set([
     'text', 'decorative', 'draw', 'gif', 'mention', 'vote', 'quiz',
     'question', 'emojiSlider', 'countdown', 'link', 'location', 'hashtag',
-    'time', 'weather', 'product', 'look',
+    'time', 'weather', 'product', 'look', 'music',
   ]);
   for (const page of parsed.pages) {
     for (const layer of page.layers) {
@@ -599,6 +647,9 @@ export function isCompositionNonTrivial(doc: unknown): boolean {
   const media = mediaLayers[0];
   if (!media) return false;
   if (media.opacity < 1 || num(media.payload['opacity'], 1) < 1) return true;
+  // A chroma-key recipe is a visible authored edit — serving the raw
+  // source would silently drop the green-screen composite.
+  if (media.payload['greenScreen'] !== undefined) return true;
   // A cutout mask is a visible authored edit — serving the raw source
   // would silently drop the cutout.
   if (media.maskRef) return true;
@@ -615,6 +666,10 @@ export function isCompositionNonTrivial(doc: unknown): boolean {
   }
   if (str(media.payload['contentFit'], 'cover') !== 'cover') return true;
   if (parseEffects(media.payload).length > 0) return true;
+
+  // A grid collage is a visible layout edit — serving the raw source
+  // would silently drop the N×N tiling.
+  if (normalizeGridLayout(media.payload['gridLayout'])) return true;
 
   // Video timeline edits are non-trivial: they require an FFmpeg burn-in
   // to be reflected in the published media. Delegate to getVideoRenderPath
@@ -637,7 +692,7 @@ export function isCompositionNonTrivial(doc: unknown): boolean {
 const OVERLAY_LAYER_TYPES = new Set([
   'text', 'decorative', 'draw', 'gif', 'mention', 'vote', 'quiz',
   'question', 'emojiSlider', 'countdown', 'link', 'location', 'hashtag',
-  'time', 'weather', 'product', 'look',
+  'time', 'weather', 'product', 'look', 'music',
 ]);
 
 /**
@@ -690,6 +745,10 @@ export function getVideoRenderPath(doc: unknown): 'trivial' | 'remux' | 'transco
   const media = mediaLayers[0];
   if (!media) return 'transcode';
 
+  // A chroma-key recipe must never take the raw-source path — the
+  // filtergraph keys and composites the backdrop.
+  if (media.payload['greenScreen'] !== undefined) return 'transcode';
+
   // A cutout mask must never take the raw-source path. The video
   // filtergraph does not yet burn alpha masks, but 'transcode' keeps the
   // composition on the render path rather than serving the uncut source.
@@ -716,6 +775,13 @@ export function getVideoRenderPath(doc: unknown): 'trivial' | 'remux' | 'transco
   }
   if (str(media.payload['contentFit'], 'cover') !== 'cover') return 'transcode';
   if (parseEffects(media.payload).length > 0) return 'transcode';
+  // Motion effect — an animated per-frame transform overlay. Requires the
+  // animated media path (per-frame scale/rotate/overlay expressions); a
+  // stream copy would silently drop the authored wobble/drift.
+  if (normalizeMotionEffect(media.payload['motionEffect'])) return 'transcode';
+  // Grid collage — a layout edit tiled through split→scale→xstack; a
+  // stream copy would silently drop it.
+  if (normalizeGridLayout(media.payload['gridLayout'])) return 'transcode';
 
   // Timeline edits that fundamentally alter the stream and cannot be done
   // with a stream copy.
@@ -831,200 +897,120 @@ function computeFocalCrop(
 // ── Effect application ─────────────────────────────────────────────────
 
 /**
- * Apply pixel-level effects (brightness/exposure, saturation, contrast,
- * blur, sharpen, filter presets) to a sharp pipeline. Vignette/
- * temperature/fade are applied as SVG overlays after compositing because
- * they are spatial or tonal blends that sharp cannot express as a single
- * pixel operation.
+ * Apply the authored effect stack to the layer's pixels through the
+ * canonical colour pipeline — the same `compileEffectStack` + baked 3D LUT
+ * + spatial helpers the studio preview and the JS export run. The image is
+ * read as raw RGBA, each pixel is graded by `sampleLut` (trilinear, same as
+ * the GPU shader), then unsharp-masked, vignetted and grained with the
+ * shared `grainOffset`/`vignetteFactor` helpers, and rebuilt into a sharp
+ * pipeline. Blur stays a sharp filter.
  *
- * Filter preset effects (`effect.type === 'filter'`) apply the 10 flagship
- * color matrices via an SVG `feColorMatrix` overlay. The matrices are
- * inlined from `filterConfig.ts` (see {@link FILTER_PRESET_MATRICES}).
- * Unknown or retired filter IDs fail closed to identity (no effect).
- *
- * The function is async because filter application requires rasterising
- * an intermediate buffer through an SVG pipeline.
+ * `filter` nodes resolve `recipe` when present, else NAMED_FILTER_RECIPES —
+ * unknown ids fail closed to identity. Nothing here double-applies: the old
+ * modulate/linear/feColorMatrix/SVG-overlay paths are gone.
  */
-async function applyPixelEffects(
+export async function applyPixelEffects(
   image: SharpPipeline,
   effects: EffectNode[],
   width: number,
   height: number,
+  seedId: string,
 ): Promise<SharpPipeline> {
-  let result = image;
-  let filterMatrix: number[] | undefined;
+  const compiled = compileEffectStack(
+    (effects as unknown as EffectNodeLike[] | undefined) ?? undefined,
+  );
 
-  for (const effect of effects) {
-    if (effect.type === 'adjust') {
-      const brightness = effect.exposure !== undefined
-        ? clamp(1 + effect.exposure * 0.5, 0.1, 3)
-        : undefined;
-      const saturation = effect.saturation !== undefined
-        ? clamp(1 + effect.saturation, 0, 3)
-        : undefined;
-      if (brightness !== undefined || saturation !== undefined) {
-        result = result.modulate({ brightness, saturation });
-      }
-      if (effect.contrast !== undefined) {
-        const c = clamp(effect.contrast, -1, 1);
-        const slope = 1 + c;
-        result = result.linear(slope, -128 * c);
-      }
-      if (effect.sharpness !== undefined && effect.sharpness > 0) {
-        result = result.sharpen({ sigma: clamp(effect.sharpness * 2, 0.1, 5) });
-      }
-    } else if (effect.type === 'blur') {
-      const radius = clamp(num(effect.radius, 1), 0.3, 100);
-      result = result.blur(radius);
-    } else if (effect.type === 'filter') {
-      const intensity = clamp(num(effect.amount, 0), 0, 1);
-      if (Array.isArray(effect.recipe) && effect.recipe.length > 0) {
-        // Registry effects (`ai:` ids) persist their baked render(1)
-        // recipe — fold it so unknown filter ids render their authored
-        // result instead of failing closed to identity. `grain` nodes
-        // have no Sharp equivalent and are skipped; `vignette`/`adjust`
-        // recipe nodes are handled by the overlay pass below.
-        for (const rawNode of effect.recipe) {
-          const rn = rawNode as EffectNode;
-          if (!rn || typeof rn !== 'object') continue;
-          if (rn.type === 'matrix' && Array.isArray(rn.matrix) && rn.matrix.length === 20) {
-            const m = interpolateMatrix(rn.matrix, intensity);
-            filterMatrix = filterMatrix ? multiplyMatrix(filterMatrix, m) : m;
-          } else if (rn.type === 'adjust') {
-            const brightness = rn.exposure !== undefined
-              ? clamp(1 + rn.exposure * 0.5, 0.1, 3)
-              : undefined;
-            const saturation = rn.saturation !== undefined
-              ? clamp(1 + rn.saturation, 0, 3)
-              : undefined;
-            if (brightness !== undefined || saturation !== undefined) {
-              result = result.modulate({ brightness, saturation });
-            }
-            if (rn.contrast !== undefined) {
-              const c = clamp(rn.contrast, -1, 1);
-              result = result.linear(1 + c, -128 * c);
-            }
-            if (rn.sharpness !== undefined && rn.sharpness > 0) {
-              result = result.sharpen({ sigma: clamp(rn.sharpness * 2, 0.1, 5) });
-            }
-          } else if (rn.type === 'blur') {
-            const radius = clamp(num(rn.radius, 1) * intensity, 0.3, 100);
-            result = result.blur(radius);
-          }
-        }
-        continue;
-      }
-      // Look up the inlined filter preset matrix by the effect's id (the
-      // filter preset name). Interpolate by the effect's amount (clamped
-      // 0..1) and multiply into the running color matrix. Unknown or
-      // retired filter IDs fail closed to identity (no effect).
-      const filterId = str(effect.id, '');
-      const target = FILTER_PRESET_MATRICES[filterId];
-      if (target) {
-        const m = interpolateMatrix(target, intensity);
-        filterMatrix = filterMatrix ? multiplyMatrix(filterMatrix, m) : m;
-      }
-    }
+  // Blur applies AFTER the pixel pass — matching the device pipeline where
+  // blur is an image filter wrapped around the develop-shader output.
+  const blurOut = (p: SharpPipeline): SharpPipeline =>
+    compiled.blurRadius > 0 ? p.blur(clamp(compiled.blurRadius, 0.3, 100)) : p;
+
+  const needsPixelPass =
+    !compiled.isColorIdentity || compiled.sharpness > 0 ||
+    compiled.vignette > 0 || compiled.grain > 0;
+  if (!needsPixelPass || width <= 0 || height <= 0) {
+    return blurOut(image);
   }
 
-  // Apply the accumulated filter color matrix via SVG feColorMatrix.
-  // Sharp has no direct 4×5 color-matrix API, so we rasterise the pipeline
-  // to a PNG buffer, embed it in an SVG with feColorMatrix, and composite
-  // the filtered result back over the original.
-  if (filterMatrix && !isIdentityMatrix(filterMatrix) && width > 0 && height > 0) {
-    try {
-      const buffer = await result.ensureAlpha().png().toBuffer();
-      const filtered = await applyColorMatrixViaSvg(buffer, width, height, filterMatrix);
-      result = sharp(filtered);
-    } catch (error) {
-      // A filter application failure must not blank the render — log and
-      // fall through with the unfiltered pipeline so the rest of the
-      // composition (crop, text, stickers) still publishes.
-      logger.warn(
-        { error: String(error) },
-        '[compositionRenderer] filter color matrix application failed — skipping filter',
+  const shortSide = Math.min(width, height);
+  const lut = bakeLut(compiled.colorOps, LUT_SIZE);
+  const seed = seedFromId(seedId);
+  const rPx = Math.max(1, Math.round(sharpenRadius(shortSide)));
+
+  const { data, info } = await image
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const w = info.width;
+  const h = info.height;
+  const channels = info.channels; // 4 with ensureAlpha
+
+  // Pass 1 — colour grade through the baked LUT (trilinear).
+  const graded = Buffer.alloc(data.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * channels;
+      const [r, g, b] = sampleLut(
+        lut, LUT_SIZE, data[i]! / 255, data[i + 1]! / 255, data[i + 2]! / 255,
       );
+      graded[i] = Math.round(r * 255);
+      graded[i + 1] = Math.round(g * 255);
+      graded[i + 2] = Math.round(b * 255);
+      graded[i + 3] = data[i + 3]!;
     }
   }
 
-  return result;
-}
+  // Pass 2 — sharpen + vignette + grain on the graded pixels, using the
+  // same closed forms as the develop SkSL shader.
+  const out = Buffer.alloc(graded.length);
+  const gat = (x: number, y: number, ch: number): number => {
+    const cx = Math.max(0, Math.min(w - 1, x));
+    const cy = Math.max(0, Math.min(h - 1, y));
+    return graded[(cy * w + cx) * channels + ch]!;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * channels;
+      let r = gat(x, y, 0);
+      let g = gat(x, y, 1);
+      let b = gat(x, y, 2);
 
-/**
- * Build an SVG overlay for spatial/tonal effects (vignette, temperature,
- * fade) that cannot be expressed as a single sharp pixel operation.
- * Returns null when no overlay effect is present.
- */
-function buildEffectOverlay(
-  width: number,
-  height: number,
-  effects: EffectNode[],
-): Buffer | null {
-  const overlays: string[] = [];
-
-  // Registry filter recipes carry their own vignette/adjust nodes —
-  // flatten them into the same overlay pass, scaled by the parent
-  // filter's amount (matching the preview evaluator).
-  const flattened: EffectNode[] = [];
-  for (const effect of effects) {
-    if (effect.type === 'filter' && Array.isArray(effect.recipe)) {
-      const intensity = clamp(num(effect.amount, 0), 0, 1);
-      for (const rawNode of effect.recipe) {
-        const rn = rawNode as EffectNode;
-        if (!rn || typeof rn !== 'object') continue;
-        if (rn.type === 'vignette') {
-          flattened.push({ type: 'vignette', amount: num(rn.amount, 0) * intensity });
-        } else if (rn.type === 'adjust') {
-          if (rn.temperature !== undefined || rn.fade !== undefined) {
-            flattened.push({
-              type: 'adjust',
-              temperature: rn.temperature,
-              fade: rn.fade,
-            });
-          }
-          if (rn.vignette !== undefined && rn.vignette > 0) {
-            flattened.push({ type: 'vignette', amount: rn.vignette * intensity });
-          }
+      if (compiled.sharpness > 0) {
+        for (let ch = 0; ch < 3; ch++) {
+          const c = gat(x, y, ch);
+          const blur5 = (c + gat(x - rPx, y, ch) + gat(x + rPx, y, ch) +
+            gat(x, y - rPx, ch) + gat(x, y + rPx, ch)) / 5;
+          const s = c + compiled.sharpness * SHARPEN_GAIN * (c - blur5);
+          if (ch === 0) r = s; else if (ch === 1) g = s; else b = s;
         }
       }
-      continue;
+
+      if (compiled.vignette > 0) {
+        const f = vignetteFactor(w > 1 ? x / (w - 1) : 0.5,
+          h > 1 ? y / (h - 1) : 0.5, compiled.vignette);
+        r *= f; g *= f; b *= f;
+      }
+
+      if (compiled.grain > 0) {
+        const rn = r / 255;
+        const gn = g / 255;
+        const bn = b / 255;
+        const L = 0.2126 * rn + 0.7152 * gn + 0.0722 * bn;
+        const w4 = 4 * L * (1 - L);
+        const n = grainOffset(x, y, shortSide, compiled.grain, seed) * w4 * 255;
+        r += n; g += n; b += n;
+      }
+
+      out[i] = Math.max(0, Math.min(255, Math.round(r)));
+      out[i + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      out[i + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      out[i + 3] = graded[i + 3]!;
     }
-    flattened.push(effect);
   }
 
-  for (const effect of flattened) {
-    if (effect.type === 'vignette' && effect.amount !== undefined) {
-      const amount = clamp(effect.amount, 0, 1);
-      const cx = width / 2;
-      const cy = height / 2;
-      const r = Math.sqrt(cx * cx + cy * cy);
-      overlays.push(
-        `<radialGradient id="vig" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
-          <stop offset="${Math.round((1 - amount) * 100)}%" stop-color="black" stop-opacity="0"/>
-          <stop offset="100%" stop-color="black" stop-opacity="${amount.toFixed(3)}"/>
-        </radialGradient>
-        <rect width="${width}" height="${height}" fill="url(#vig)"/>`,
-      );
-    } else if (effect.type === 'adjust') {
-      if (effect.temperature !== undefined && effect.temperature !== 0) {
-        const t = clamp(effect.temperature, -1, 1);
-        const color = t > 0 ? '255,140,0' : '0,140,255';
-        const opacity = Math.abs(t) * 0.25;
-        overlays.push(
-          `<rect width="${width}" height="${height}" fill="rgb(${color})" opacity="${opacity.toFixed(3)}"/>`,
-        );
-      }
-      if (effect.fade !== undefined && effect.fade > 0) {
-        const opacity = clamp(effect.fade, 0, 1) * 0.4;
-        overlays.push(
-          `<rect width="${width}" height="${height}" fill="white" opacity="${opacity.toFixed(3)}"/>`,
-        );
-      }
-    }
-  }
-  if (overlays.length === 0) return null;
-  const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">${overlays.join('')}</svg>`;
-  return Buffer.from(svg);
+  return blurOut(sharp(out, {
+    raw: { width: w, height: h, channels: channels as 3 | 4 },
+  }));
 }
 
 /**
@@ -1038,27 +1024,21 @@ function escapeFilterPath(p: string): string {
 }
 
 /**
- * Write a `.cube` 3D LUT that applies a 4×5 color matrix exactly.
- * `colorchannelmixer` can only express the 4×4 mixing part — the offset
- * column (m[4], m[9], m[14]) used by presets like `fade`, `vivid` and
- * `noir` would be dropped. A LUT encodes the full affine transform and
- * FFmpeg applies it via `lut3d` with hardware-grade speed.
+ * Write a `.cube` 3D LUT from the canonical pipeline's baked LUT — the
+ * exact grade the preview and backend image path produce. FFmpeg applies
+ * it via `lut3d`.
  */
-async function writeMatrixLutFile(matrix: number[]): Promise<string> {
-  const size = 17;
-  const max = size - 1;
-  const lines: string[] = ['LUT_3D_SIZE 17'];
-  // .cube ordering: red varies fastest, then green, then blue.
+async function writeBakedLutFile(lut: Uint8Array, size: number): Promise<string> {
+  const lines: string[] = [`LUT_3D_SIZE ${size}`];
+  // .cube ordering: red varies fastest, then green, then blue — the same
+  // order bakeLut emits texels in (x = b*size + r, y = g).
   for (let b = 0; b < size; b++) {
     for (let g = 0; g < size; g++) {
       for (let r = 0; r < size; r++) {
-        const rf = r / max;
-        const gf = g / max;
-        const bf = b / max;
-        const or = clamp(matrix[0]! * rf + matrix[1]! * gf + matrix[2]! * bf + matrix[3]! + matrix[4]!, 0, 1);
-        const og = clamp(matrix[5]! * rf + matrix[6]! * gf + matrix[7]! * bf + matrix[8]! + matrix[9]!, 0, 1);
-        const ob = clamp(matrix[10]! * rf + matrix[11]! * gf + matrix[12]! * bf + matrix[13]! + matrix[14]!, 0, 1);
-        lines.push(`${or.toFixed(6)} ${og.toFixed(6)} ${ob.toFixed(6)}`);
+        const i = (g * size * size + b * size + r) * 4;
+        lines.push(
+          `${(lut[i]! / 255).toFixed(6)} ${(lut[i + 1]! / 255).toFixed(6)} ${(lut[i + 2]! / 255).toFixed(6)}`,
+        );
       }
     }
   }
@@ -1069,117 +1049,38 @@ async function writeMatrixLutFile(matrix: number[]): Promise<string> {
 
 /**
  * Translate authored pixel effects into an FFmpeg video filter chain.
- * The image path grades via Sharp ops + SVG overlays; for video the same
- * effect model maps to real FFmpeg filters:
- *
- * - `filter` (named preset or baked recipe) → accumulated 4×5 matrix,
- *   applied exactly via a generated `.cube` LUT (`lut3d`).
- * - `adjust` → `eq` (exposure/contrast/saturation), `colortemperature`,
- *   `unsharp` (sharpness), `colorlevels` (fade lift — mirrors the image
- *   path's white overlay).
- * - `blur` → `gblur`; `vignette` → `vignette`; `grain` → `noise`.
- *
- * Recipe nodes inside a `filter` effect fold the same way as the image
- * path and the preview evaluator. LUT file paths are pushed into
- * `tempPaths` so the caller's cleanup removes them.
+ * Colour grading is EXACT: the compiled colour ops bake to the same 3D LUT
+ * the preview and image renderer sample, written as a single `.cube` file
+ * and applied via one `lut3d`. Spatial effects are FFmpeg approximations
+ * of the shared helpers — `unsharp` for sharpen, `vignette` for vignette,
+ * `noise` for grain, `gblur` for blur — close but not pixel-identical;
+ * colour is exact, spatial is approximate.
  */
-async function buildVideoEffectFilters(
+export async function buildVideoEffectFilters(
   effects: EffectNode[],
   tempPaths: string[],
 ): Promise<string[]> {
   const chain: string[] = [];
-  let colorMatrix: number[] | undefined;
-  let vignetteAmount = 0;
-  let grainAmount = 0;
+  const compiled = compileEffectStack(
+    (effects as unknown as EffectNodeLike[] | undefined) ?? undefined,
+  );
 
-  // `scale` applies only to the vignette fold — matching the preview
-  // evaluator, where an adjust node's matrix contribution is unscaled
-  // but its vignette scales by the owning filter's amount.
-  const emitAdjust = (e: EffectNode, vignetteScale: number): void => {
-    const brightness = e.exposure !== undefined
-      ? clamp(e.exposure * 0.25, -1, 1)
-      : 0;
-    const contrast = e.contrast !== undefined
-      ? clamp(1 + e.contrast, 0, 3)
-      : 1;
-    const saturation = e.saturation !== undefined
-      ? clamp(1 + e.saturation, 0, 3)
-      : 1;
-    if (brightness !== 0 || contrast !== 1 || saturation !== 1) {
-      chain.push(
-        `eq=brightness=${brightness.toFixed(4)}` +
-        `:contrast=${contrast.toFixed(4)}:saturation=${saturation.toFixed(4)}`,
-      );
-    }
-    if (e.temperature !== undefined && e.temperature !== 0) {
-      // Warmer = lower Kelvin. Map [-1,1] onto [10500K, 2500K].
-      const k = Math.round(clamp(6500 - e.temperature * 4000, 1000, 40000));
-      chain.push(`colortemperature=temperature=${k}`);
-    }
-    if (e.sharpness !== undefined && e.sharpness > 0) {
-      chain.push(`unsharp=5:5:${clamp(e.sharpness, 0, 1).toFixed(3)}`);
-    }
-    if (e.fade !== undefined && e.fade > 0) {
-      // White-overlay lift approximated by raising each channel's black
-      // point (matches the image path's fade overlay semantics).
-      const lift = clamp(e.fade, 0, 1) * 0.4;
-      chain.push(
-        `colorlevels=rimin=${lift.toFixed(3)}:gimin=${lift.toFixed(3)}:bimin=${lift.toFixed(3)}`,
-      );
-    }
-    if (e.vignette !== undefined && e.vignette > 0) {
-      vignetteAmount += e.vignette * vignetteScale;
-    }
-  };
-
-  for (const effect of effects) {
-    if (effect.type === 'filter') {
-      const intensity = clamp(num(effect.amount, 0), 0, 1);
-      if (Array.isArray(effect.recipe) && effect.recipe.length > 0) {
-        for (const rawNode of effect.recipe) {
-          const rn = rawNode as EffectNode;
-          if (!rn || typeof rn !== 'object') continue;
-          if (rn.type === 'matrix' && Array.isArray(rn.matrix) && rn.matrix.length === 20) {
-            const m = interpolateMatrix(rn.matrix, intensity);
-            colorMatrix = colorMatrix ? multiplyMatrix(colorMatrix, m) : m;
-          } else if (rn.type === 'adjust') {
-            emitAdjust(rn, intensity);
-          } else if (rn.type === 'blur') {
-            chain.push(`gblur=sigma=${clamp(num(rn.radius, 1) * intensity, 0.3, 100).toFixed(2)}`);
-          } else if (rn.type === 'vignette') {
-            vignetteAmount += num(rn.amount, 0) * intensity;
-          } else if (rn.type === 'grain') {
-            grainAmount += num(rn.amount, 0) * intensity;
-          }
-        }
-      } else {
-        const target = FILTER_PRESET_MATRICES[str(effect.id, '')];
-        if (target) {
-          const m = interpolateMatrix(target, intensity);
-          colorMatrix = colorMatrix ? multiplyMatrix(colorMatrix, m) : m;
-        }
-      }
-    } else if (effect.type === 'adjust') {
-      emitAdjust(effect, 1);
-    } else if (effect.type === 'blur') {
-      chain.push(`gblur=sigma=${clamp(num(effect.radius, 1), 0.3, 100).toFixed(2)}`);
-    } else if (effect.type === 'vignette') {
-      vignetteAmount += num(effect.amount, 0);
-    }
+  if (compiled.blurRadius > 0) {
+    chain.push(`gblur=sigma=${clamp(compiled.blurRadius, 0.3, 100).toFixed(2)}`);
   }
-
-  // The accumulated matrix applies first so later tonal ops grade the
-  // already-filtered pixels (matches the image path ordering).
-  if (colorMatrix && !isIdentityMatrix(colorMatrix)) {
-    const lutPath = await writeMatrixLutFile(colorMatrix);
+  if (!compiled.isColorIdentity) {
+    const lutPath = await writeBakedLutFile(bakeLut(compiled.colorOps, LUT_SIZE), LUT_SIZE);
     tempPaths.push(lutPath);
-    chain.unshift(`lut3d=file='${escapeFilterPath(lutPath)}'`);
+    chain.push(`lut3d=file='${escapeFilterPath(lutPath)}'`);
   }
-  if (vignetteAmount > 0) {
-    chain.push(`vignette=a=${(Math.min(1, vignetteAmount) * Math.PI / 4).toFixed(4)}`);
+  if (compiled.sharpness > 0) {
+    chain.push(`unsharp=5:5:${clamp(compiled.sharpness, 0, 1).toFixed(3)}`);
   }
-  if (grainAmount > 0) {
-    chain.push(`noise=alls=${Math.round(Math.min(1, grainAmount) * 40)}:allf=t`);
+  if (compiled.vignette > 0) {
+    chain.push(`vignette=a=${(Math.min(1, compiled.vignette) * Math.PI / 4).toFixed(4)}`);
+  }
+  if (compiled.grain > 0) {
+    chain.push(`noise=alls=${Math.round(Math.min(1, compiled.grain) * 40)}:allf=t`);
   }
   return chain;
 }
@@ -1298,9 +1199,69 @@ async function renderMediaLayer(
     image = image.resize(layerW, layerH, { fit: 'fill' });
   }
 
+  // ── Grid collage / grid zoom ──
+  // payload.gridLayout: tile the layer's fitted raster into an N×N grid —
+  // every cell shows the whole layer content at 1/N (`fract(uv*N)`
+  // semantics, identical to the editor's repeat-tile ImageShader). Runs
+  // BEFORE the effect pass so grain/vignette evaluate over the full frame
+  // once — the same order the preview's tiled develop shader produces.
+  // The intro is motion; a still carries the settled grid (the same
+  // rest-pose contract as motionEffects). The `grid-zoom` motion preset
+  // rests on a 3×3 grid at t = 0 — the frame-0 pose is what a still can
+  // honestly carry (the zoom itself needs a moving canvas).
+  const gridZoomStill = normalizeMotionEffect(layer.payload['motionEffect']);
+  const gridLayout = normalizeGridLayout(layer.payload['gridLayout'])
+    ?? (gridZoomStill?.id === 'grid-zoom' && gridZoomStill.intensity > 0
+      ? { size: GRID_ZOOM_SIZE, introMs: 0 }
+      : undefined);
+  if (gridLayout) {
+    const n = gridLayout.size;
+    const cellW = Math.max(1, Math.ceil(layerW / n));
+    const cellH = Math.max(1, Math.ceil(layerH / n));
+    const cell = await image.resize(cellW, cellH, { fit: 'fill' }).png().toBuffer();
+    const tiles: Array<{ input: Buffer; left: number; top: number }> = [];
+    for (let row = 0; row < n; row++) {
+      for (let col = 0; col < n; col++) {
+        // The last row/column anchors to the layer edge so non-divisible
+        // sizes still tile to the bounds with ≤1px overlap between cells.
+        tiles.push({
+          input: cell,
+          left: col === n - 1 ? layerW - cellW : Math.round((col * layerW) / n),
+          top: row === n - 1 ? layerH - cellH : Math.round((row * layerH) / n),
+        });
+      }
+    }
+    image = sharp({
+      create: {
+        width: layerW,
+        height: layerH,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    }).composite(tiles);
+  }
+
+  // ── Chroma key ──
+  // The green-screen recipe keys the SOURCE pixels before any grading:
+  // the key colour describes the captured scene, so despill and the
+  // CbCr-distance alpha ramp run on the decoded raster through the
+  // vendored chromaKey maths (byte-identical to the preview shader), and
+  // the develop LUT grades the despilled survivors afterwards.
+  const greenScreen = parseGreenScreen(layer.payload);
+  if (greenScreen) {
+    const { data, info } = await image
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    keyRgbaBuffer(data, resolveChromaKeyParams(greenScreen));
+    image = sharp(data, {
+      raw: { width: info.width, height: info.height, channels: 4 },
+    });
+  }
+
   // Apply pixel-level effects.
   const effects = parseEffects(layer.payload);
-  image = await applyPixelEffects(image, effects, layerW, layerH);
+  image = await applyPixelEffects(image, effects, layerW, layerH, layer.id);
 
   // Flatten to a compositable buffer (with alpha for opacity/contain).
   // Both opacity fields apply: the device export renders
@@ -1314,15 +1275,10 @@ async function renderMediaLayer(
     .png({ quality: 90 })
     .toBuffer();
 
-  // Apply spatial/tonal effect overlays (vignette, temperature, fade).
-  const effectOverlay = buildEffectOverlay(layerW, layerH, effects);
+  // Effects are fully applied inside applyPixelEffects — colour via the
+  // baked LUT, vignette/grain/sharpen via the shared spatial helpers — so
+  // there is no separate overlay pass.
   let finalBuffer = buffer;
-  if (effectOverlay) {
-    finalBuffer = await sharp(buffer)
-      .composite([{ input: effectOverlay, blend: 'over' }])
-      .png()
-      .toBuffer();
-  }
 
   // Alpha mask (cutout) — the mask PNG's alpha channel defines which
   // layer pixels survive (feather/invert are baked into the PNG by the
@@ -1348,6 +1304,27 @@ async function renderMediaLayer(
         .toBuffer();
     } catch (error) {
       throw new Error('Required composition mask could not be rendered', { cause: error });
+    }
+  }
+
+  // Green-screen backdrop — cover-filled to the layer bounds and placed
+  // UNDER the keyed media (same composite order as the Skia preview and
+  // the viewfinder). The backdrop is authored media: a missing or
+  // unfetchable one fails the render rather than silently compositing a
+  // cutout over the canvas.
+  if (greenScreen) {
+    try {
+      const bgBuffer = await fetchSourceBuffer(greenScreen.backgroundUri, allowedUrls);
+      const backdrop = await sharp(bgBuffer, { failOn: 'none' })
+        .resize(layerW, layerH, { fit: 'cover' })
+        .png()
+        .toBuffer();
+      finalBuffer = await sharp(backdrop)
+        .composite([{ input: finalBuffer, blend: 'over' }])
+        .png()
+        .toBuffer();
+    } catch (error) {
+      throw new Error('Required green-screen backdrop could not be rendered', { cause: error });
     }
   }
 
@@ -1976,7 +1953,7 @@ function stickerListingPriceText(amount: unknown): string {
  * carry. The type is read from the bytes instead of assumed: a listing photo is
  * whatever its author uploaded - a JPEG out of a phone, a PNG out of a design
  * tool - and a JPEG announced as a PNG is a guess the decoder would have to
- * undo. (`applyColorMatrixViaSvg:367` can say `image/png` because those bytes
+ * undo. (`applyPixelEffects` output can say `image/png` because those bytes
  * have already been through `sharp`; these have not.)
  */
 function imageDataUri(buffer: Buffer): string {
@@ -3112,7 +3089,7 @@ export function buildStickerLayerSvg(
   }
 
   /* The listing photo's data URI is an SVG2/XML question: `xlink:href` is what
-   * the rasteriser here is known to read (`applyColorMatrixViaSvg:367`), and the
+   * the rasteriser here is known to read (`applyPixelEffects`), and the
    * namespace is declared only for the frames that use it. */
   const xlink = listingPhoto && listingPhoto.length > 0
     ? ' xmlns:xlink="http://www.w3.org/1999/xlink"'
@@ -3553,6 +3530,52 @@ interface AnimatedOverlayPlan {
   opacityExpr: string | null;
   /** Per-frame normalized X-centre expression, or null when unkeyframed. */
   positionExpr: string | null;
+  /** Per-frame normalized Y-centre expression, or null when neither a
+   *  keyframe track nor a motion effect drives it. */
+  positionYExpr: string | null;
+}
+
+/**
+ * Whether a media layer carries an authored motion effect
+ * (`payload.motionEffect`) — the animated transform overlay sampled into
+ * the same staircase expressions as keyframes.
+ */
+function layerHasMotionEffect(layer: CompositionLayer): boolean {
+  return layer.type === 'media'
+    && normalizeMotionEffect(layer.payload['motionEffect']) !== undefined;
+}
+
+/**
+ * Whether a media layer carries an authored grid collage
+ * (`payload.gridLayout`) — the N×N layout tiled through
+ * split→scale→xstack in the video filter graph.
+ */
+function layerHasGridLayout(layer: CompositionLayer): boolean {
+  return layer.type === 'media'
+    && normalizeGridLayout(layer.payload['gridLayout']) !== undefined;
+}
+
+/**
+ * Per-frame motion-effect samples for a media layer, or null when the
+ * layer carries none. Evaluated through the vendored `evaluateMotionEffect`
+ * at the output frame rate — identical maths to the preview's per-frame
+ * transform overlay, so the staircase is frame-exact with it.
+ */
+function sampleMotionTrack(
+  layer: CompositionLayer,
+  fps: number,
+  outputDurationMs: number,
+): Array<{ dx: number; dy: number; scale: number; rotationDeg: number }> | null {
+  const effect = layer.type === 'media'
+    ? normalizeMotionEffect(layer.payload['motionEffect'])
+    : undefined;
+  if (!effect || fps <= 0 || outputDurationMs <= 0) return null;
+  const frames = Math.max(1, Math.ceil((outputDurationMs / 1000) * fps));
+  const samples = new Array<{ dx: number; dy: number; scale: number; rotationDeg: number }>(frames);
+  for (let n = 0; n < frames; n++) {
+    samples[n] = evaluateMotionEffect(effect, (n * 1000) / fps, outputDurationMs, layer.id);
+  }
+  return samples;
 }
 
 function planAnimatedOverlay(
@@ -3567,14 +3590,37 @@ function planAnimatedOverlay(
   const scale = track('scale');
   const rot = track('rotation');
   const opa = track('opacity');
+  // Motion effect — the animated transform overlay (payload.motionEffect)
+  // folds INTO the same per-frame tracks: position adds the wobble offset,
+  // scale multiplies, rotation adds. Authored transform (static layer.*
+  // fields) is folded in as each track's baseline so the overlay moves
+  // around the authored pose, exactly as the preview composes it.
+  const motion = sampleMotionTrack(layer, fps, outputDurationMs);
+  const frames = motion?.length ?? 0;
+  const posSamples = pos ?? (motion ? new Array<number>(frames).fill(layer.x) : null);
+  const posYSamples = motion ? new Array<number>(frames).fill(layer.y) : null;
+  const scaleSamples = scale ?? (motion ? new Array<number>(frames).fill(layer.scale) : null);
+  const rotSamples = rot ?? (motion ? new Array<number>(frames).fill(layer.rotation) : null);
+  if (motion) {
+    for (let n = 0; n < frames; n++) {
+      const m = motion[n]!;
+      if (posSamples) posSamples[n] = (posSamples[n] ?? 0) + m.dx;
+      if (posYSamples) posYSamples[n] = (posYSamples[n] ?? 0) + m.dy;
+      if (scaleSamples) scaleSamples[n] = (scaleSamples[n] ?? 1) * m.scale;
+      if (rotSamples) rotSamples[n] = (rotSamples[n] ?? 0) + m.rotationDeg;
+    }
+  }
   return {
-    positionExpr: pos
-      ? samplesToStaircaseExpr(pos.map((v) => clamp(v, 0, 1)), fps)
+    positionExpr: posSamples
+      ? samplesToStaircaseExpr(posSamples.map((v) => clamp(v, -1, 2)), fps)
       : null,
-    scaleExpr: scale
-      ? samplesToStaircaseExpr(scale.map((v) => clamp(v, 0, 8)), fps)
+    positionYExpr: posYSamples
+      ? samplesToStaircaseExpr(posYSamples.map((v) => clamp(v, -1, 2)), fps)
       : null,
-    rotationExpr: rot ? samplesToStaircaseExpr(rot, fps) : null,
+    scaleExpr: scaleSamples
+      ? samplesToStaircaseExpr(scaleSamples.map((v) => clamp(v, 0, 8)), fps)
+      : null,
+    rotationExpr: rotSamples ? samplesToStaircaseExpr(rotSamples, fps) : null,
     opacityExpr: opa
       ? samplesToStaircaseExpr(opa.map((v) => clamp(v, 0, 1)), fps)
       : null,
@@ -3616,9 +3662,10 @@ function buildAnimatedInputChain(plan: AnimatedOverlayPlan, staticRotation: numb
 /** Centre-anchored overlay x/y expressions for an animated layer. */
 function animatedOverlayXY(layer: CompositionLayer, plan: AnimatedOverlayPlan): { x: string; y: string } {
   const xCenter = plan.positionExpr ? `(${plan.positionExpr})` : layer.x.toFixed(4);
+  const yCenter = plan.positionYExpr ? `(${plan.positionYExpr})` : layer.y.toFixed(4);
   return {
     x: `(${xCenter})*main_w-overlay_w/2`,
-    y: `${layer.y.toFixed(4)}*main_h-overlay_h/2`,
+    y: `(${yCenter})*main_h-overlay_h/2`,
   };
 }
 
@@ -3906,6 +3953,20 @@ async function renderVideoComposition(
       ? await buildVideoEffectFilters(mediaEffects, overlayPngPaths)
       : [];
 
+    // Green-screen (chroma key) recipe — the authored backdrop becomes an
+    // extra FFmpeg input composited UNDER the keyed media. Fetch is
+    // receipt-pinned like every other document URL; a missing backdrop
+    // fails the render rather than keying onto nothing.
+    const greenScreen = parseGreenScreen(layer.payload);
+    let gsBgPath: string | null = null;
+    if (greenScreen) {
+      const gsBuffer = await fetchSourceBuffer(greenScreen.backgroundUri, allowedUrls);
+      const gsPng = await sharp(gsBuffer, { failOn: 'none' }).png().toBuffer();
+      gsBgPath = path.join(tmpdir(), `comp-gsbg-${randomUUID()}.png`);
+      await writeFile(gsBgPath, gsPng);
+      overlayPngPaths.push(gsBgPath);
+    }
+
     // Post-segment audio processing shared by both graph shapes: partial
     // volume and authored fades apply in output time after the segment
     // structure is assembled.
@@ -3947,20 +4008,36 @@ async function renderVideoComposition(
       for (const ap of activeAnimated) {
         a.push('-loop', '1', '-framerate', String(probeFrameRate), '-i', ap.pngPath);
       }
+      // Green-screen backdrop input — looped like the overlay rasters so
+      // its `t` tracks output time under the keyed media.
+      const gsInputIdx = greenScreen && gsBgPath ? animBase + activeAnimated.length : -1;
+      if (gsInputIdx >= 0) {
+        a.push('-loop', '1', '-framerate', String(probeFrameRate), '-i', gsBgPath!);
+      }
 
       // The media stream needs the canvas-wrap path whenever it carries
       // authored transforms — keyframed animation OR static transforms
       // (rotation, scale, off-centre position, non-full-bleed size) that
       // the preview applies but a bare stream copy would drop.
       const mediaAnimated = layerHasKeyframes(layer.keyframes)
+        || layerHasMotionEffect(layer)
         || layer.rotation % 360 !== 0
         || layer.scale !== 1
         || layer.opacity < 1
         || num(layer.payload['opacity'], 1) < 1
         || layer.x !== 0.5 || layer.y !== 0.5
         || layer.width !== 1 || layer.height !== 1;
+      const gridLayout = normalizeGridLayout(layer.payload['gridLayout']);
+      // video_grid_zoom — the fixedIntro sibling of the collage family:
+      // the clip opens as a 3×3 tiling and zooms into the centre cell.
+      // Authored as the `grid-zoom` motion effect; an authored gridLayout
+      // wins when both are set (the editor keeps them mutually exclusive).
+      const gridZoomFx = normalizeMotionEffect(layer.payload['motionEffect']);
+      const gridZoom = gridLayout === undefined
+        && gridZoomFx?.id === 'grid-zoom' && gridZoomFx.intensity > 0;
       const useComplex = advancedVideo || activeOverlayGroups.length > 0
-        || activeAnimated.length > 0 || mediaAnimated;
+        || activeAnimated.length > 0 || mediaAnimated || greenScreen !== null
+        || gridLayout !== undefined || gridZoom;
 
       if (useComplex) {
         const parts: string[] = [];
@@ -4012,10 +4089,124 @@ async function renderVideoComposition(
           parts.push(`[0:v]setpts=PTS/${speed}[${vNext()}]`);
           vCur = `v${vSeq - 1}`;
         }
+        if (greenScreen) {
+          // Chroma-key the SOURCE frames before grading/transforms — the
+          // key colour describes the captured scene (same ordering as the
+          // image path's key → LUT). FFmpeg's chromakey+despill are the
+          // mapped form of the vendored chromaKey maths.
+          parts.push(
+            `[${vCur}]${ffmpegChromaKeyFilters(greenScreen).join(',')},format=rgba[${vNext()}]`,
+          );
+          vCur = `v${vSeq - 1}`;
+        }
         if (effectChain.length > 0) {
           // Grade the media stream before any transform/overlay stage so
           // the canvas background and stickers stay ungraded.
           parts.push(`[${vCur}]${effectChain.join(',')}[${vNext()}]`);
+          vCur = `v${vSeq - 1}`;
+        }
+        if (gridLayout) {
+          // Grid collage — the layout stage. The stream is normalized to
+          // the layer's content rect, split into N² branches, each cell
+          // scaled to the cell size, and re-stacked with xstack — every
+          // cell carries the whole layer content (fract(uv·N) semantics,
+          // identical to the preview's repeat-tile shader and the still
+          // path's cell composite). The intro renders as an animated
+          // centre crop that opens from one cell to the full grid — the
+          // container-zoom read of the iglu's sampling-window morph.
+          const gw = mediaAnimated
+            ? Math.max(1, Math.round(layer.width * width))
+            : width;
+          const gh = mediaAnimated
+            ? Math.max(1, Math.round(layer.height * height))
+            : height;
+          const n = gridLayout.size;
+          const cells = n * n;
+          const cellW = Math.max(1, Math.floor(gw / n));
+          const cellH = Math.max(1, Math.floor(gh / n));
+          parts.push(`[${vCur}]scale=${gw}:${gh},format=rgba[vgsrc]`);
+          const branches = Array.from({ length: cells }, (_, i) => `vg${i}`);
+          parts.push(`[vgsrc]split=${cells}${branches.map((b) => `[${b}]`).join('')}`);
+          for (const b of branches) {
+            parts.push(`[${b}]scale=${cellW}:${cellH}[${b}c]`);
+          }
+          parts.push(
+            `${branches.map((b) => `[${b}c]`).join('')}` +
+            `xstack=inputs=${cells}:layout=${gridXstackLayout(n)}:shortest=1[vgrid]`,
+          );
+          const zoomExpr = gridIntroZoomExpr(gridLayout);
+          parts.push(
+            zoomExpr
+              ? `[vgrid]crop=w='iw/(${zoomExpr})':h='ih/(${zoomExpr})':x='(iw-ow)/2':y='(ih-oh)/2',scale=${gw}:${gh}[${vNext()}]`
+              : `[vgrid]scale=${gw}:${gh}[${vNext()}]`,
+          );
+          vCur = `v${vSeq - 1}`;
+        } else if (gridZoom) {
+          // video_grid_zoom — the same layout stage run in the iglu's
+          // direction: the clip OPENS on the 3×3 tiling and a centred
+          // crop zooms into the centre cell over the fixedIntro's
+          // 750 ms (exponentialInOut), landing on the untiled frame.
+          // Two structural differences from the collage stage:
+          //   - every cell is stacked at FULL layer resolution (a 3×
+          //     raster) so the crop's end pose is a lossless copy of the
+          //     source frame — no upscale softness anywhere in the zoom,
+          //   - the tiled segment is trimmed to the intro window and
+          //     concatenated back onto the plain stream, so the 9× raster
+          //     only ever processes the intro's frames and the handoff
+          //     frame is pixel-identical (z = 3 → the full-res centre
+          //     cell = the source). Clips shorter than the intro keep a
+          //     single grid branch — the crop expression saturates at
+          //     the centre cell, matching the iglu's end pose.
+          const gw = mediaAnimated
+            ? Math.max(1, Math.round(layer.width * width))
+            : width;
+          const gh = mediaAnimated
+            ? Math.max(1, Math.round(layer.height * height))
+            : height;
+          const introFrames = Math.max(
+            1,
+            Math.round((GRID_ZOOM_INTRO_MS * probeFrameRate) / 1000),
+          );
+          const cells = GRID_ZOOM_SIZE * GRID_ZOOM_SIZE;
+          const zoomExpr = gridZoomCropExpr();
+          const branches = Array.from({ length: cells }, (_, i) => `vz${i}`);
+          const emitGridZoomChain = (src: string, dst: string): void => {
+            parts.push(`[${src}]split=${cells}${branches.map((b) => `[${b}]`).join('')}`);
+            for (const b of branches) {
+              parts.push(`[${b}]scale=${gw}:${gh}[${b}c]`);
+            }
+            parts.push(
+              `${branches.map((b) => `[${b}c]`).join('')}` +
+              `xstack=inputs=${cells}:layout=${gridXstackLayout(GRID_ZOOM_SIZE)}:shortest=1[vzgrid]`,
+            );
+            parts.push(
+              `[vzgrid]crop=w='iw/(${zoomExpr})':h='ih/(${zoomExpr})':x='(iw-ow)/2':y='(ih-oh)/2'` +
+              `,scale=${gw}:${gh}[${dst}]`,
+            );
+          };
+          if (outputDurationMs > GRID_ZOOM_INTRO_MS + frameMs) {
+            // Normalize once before the split so both concat legs share
+            // geometry, format, and frame rate; each leg re-bases its
+            // timestamps so the join is continuous. Frame-indexed trims
+            // partition the window exactly — a second-based boundary
+            // would double-count the shared edge frame (the same
+            // start_frame/end_frame rule the segment concat uses).
+            parts.push(
+              `[${vCur}]scale=${gw}:${gh},format=rgba,fps=${probeFrameRate}` +
+              `,split=2[vzpre][vzpost]`,
+            );
+            parts.push(
+              `[vzpre]trim=end_frame=${introFrames},setpts=PTS-STARTPTS[vzsrc]`,
+            );
+            emitGridZoomChain('vzsrc', 'vzi');
+            parts.push(
+              `[vzpost]trim=start_frame=${introFrames},setpts=PTS-STARTPTS[vzt]`,
+            );
+            parts.push(`[vzi][vzt]concat=n=2:v=1:a=0[${vNext()}]`);
+          } else {
+            parts.push(`[${vCur}]scale=${gw}:${gh},format=rgba[vzsrc]`);
+            emitGridZoomChain('vzsrc', vNext());
+          }
           vCur = `v${vSeq - 1}`;
         }
         if (mediaAnimated) {
@@ -4041,12 +4232,34 @@ async function renderVideoComposition(
             clamp(layer.opacity * num(layer.payload['opacity'], 1), 0, 1),
           );
           parts.push(`[${vCur}]${preScale}${chain}[vmed]`);
-          parts.push(
-            `color=c='${canvasBackgroundColor}':s=${width}x${height}` +
-            `:r=${probeFrameRate}:d=${msToSec(Math.max(outputDurationMs, frameMs))}[bgv]`,
-          );
+          if (greenScreen && gsInputIdx >= 0) {
+            // The authored backdrop replaces the canvas-colour underlay:
+            // transformed green-screen media composites over its own
+            // background, never over the page colour.
+            parts.push(
+              `[${gsInputIdx}:v]scale=${width}:${height}:force_original_aspect_ratio=increase` +
+              `,crop=${width}:${height},format=rgba,fps=${probeFrameRate}` +
+              `,trim=end=${msToSec(Math.max(outputDurationMs, frameMs))},setpts=PTS-STARTPTS[bgv]`,
+            );
+          } else {
+            parts.push(
+              `color=c='${canvasBackgroundColor}':s=${width}x${height}` +
+              `:r=${probeFrameRate}:d=${msToSec(Math.max(outputDurationMs, frameMs))}[bgv]`,
+            );
+          }
           const { x, y } = animatedOverlayXY(layer, mediaPlan);
           parts.push(`[bgv][vmed]overlay=x='${x}':y='${y}'[${vNext()}]`);
+          vCur = `v${vSeq - 1}`;
+        } else if (greenScreen && gsInputIdx >= 0) {
+          // Full-bleed keyed media: the backdrop cover-fills the frame
+          // underneath — the video-path analogue of the image renderer's
+          // composite-over-backdrop ordering.
+          parts.push(
+            `[${gsInputIdx}:v]scale=${width}:${height}:force_original_aspect_ratio=increase` +
+            `,crop=${width}:${height},format=rgba,fps=${probeFrameRate}` +
+            `,trim=end=${msToSec(Math.max(outputDurationMs, frameMs))},setpts=PTS-STARTPTS[gsbg]`,
+          );
+          parts.push(`[gsbg][${vCur}]overlay=0:0[${vNext()}]`);
           vCur = `v${vSeq - 1}`;
         }
         activeOverlayGroups.forEach((g, i) => {
@@ -4387,9 +4600,20 @@ export async function renderComposition(
             ? sourceMediaUrl
             : str(layer.payload['mediaUri'], '');
           if (!url) throw new Error('Required composition media has no source');
-          const rendered = await renderMediaLayer(layer, canvasWidth, canvasHeight, url, allowedUrls);
+          // Motion effect on a still export renders its rest frame — the
+          // evaluator's t=0 pose folded into the authored transform (the
+          // still degrade documented in motionEffects.ts: a JPEG cannot
+          // wobble, so it carries the effect's rest pose).
+          const rest = evaluateMotionEffect(
+            normalizeMotionEffect(layer.payload['motionEffect']),
+            0, 1, layer.id,
+          );
+          const effLayer = rest.scale !== 1 || rest.dx !== 0 || rest.dy !== 0 || rest.rotationDeg !== 0
+            ? { ...layer, x: layer.x + rest.dx, y: layer.y + rest.dy, scale: layer.scale * rest.scale, rotation: layer.rotation + rest.rotationDeg }
+            : layer;
+          const rendered = await renderMediaLayer(effLayer, canvasWidth, canvasHeight, url, allowedUrls);
           if (!rendered) throw new Error('Required composition media could not be rendered');
-          composites.push(await compositeEntryForLayer(rendered.buffer, layer, canvasWidth, canvasHeight));
+          composites.push(await compositeEntryForLayer(rendered.buffer, effLayer, canvasWidth, canvasHeight));
         } else if (layer.type === 'text') {
           const png = await renderOverlayPng(layer, canvasWidth, canvasHeight, allowedUrls);
           if (png) {

@@ -12,6 +12,7 @@ import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls/CreatorSlider';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { IconSize } from '../../../theme/iconTokens';
 import type { BrushMode, ModeId, ModeButton } from './cutoutPreviewShared';
 import { styles } from './cutoutPreviewStyles';
@@ -175,12 +176,10 @@ export function CutoutPreviewControls({
           accessibilityRole="button"
           accessibilityState={{ busy: refining }}
         >
-          <AppIcon
-            name="color-filter-outline"
+          <CreatorGlyph
+            name="enhance"
             size={IconSize.sm}
-            color="textSecondary"
-            opticalCenter={true}
-            accessible={false}
+            color={colors.textSecondary}
           />
           <Text
             style={[

@@ -117,7 +117,16 @@ export interface MediaUploadQueueConfig {
 type UploadQueueSnapshot = Pick<
   UploadQueueItem,
   'id' | 'asset' | 'order' | 'state' | 'attemptCount' | 'publicUrl' | 'finalizationId' | 'error' | 'retryable' | 'blurhash' | 'mediaWidth' | 'mediaHeight' | 'failureStatus'
->;
+> & {
+  /** Finalize-only checkpoint — the same contract the creator
+   *  UploadManager persists as `uploadedObject`: the presign receipt
+   *  recorded once the PUT's bytes have landed on the origin, so a
+   *  revived item retries only finalize instead of re-uploading the
+   *  whole file (and orphaning a second object). Absent when the PUT
+   *  never completed — the revive then re-uploads from byte zero,
+   *  honestly. */
+  presign?: PresignResponse | null;
+};
 
 const ITEM_STATES: readonly UploadQueueItemState[] = [
   'pending',
@@ -201,6 +210,37 @@ function isRetryableFailure(err: unknown, attemptCount: number): boolean {
   return isRetryableUploadError(err);
 }
 
+/**
+ * Validate a persisted finalize checkpoint field-by-field. The receipt is
+ * only usable when every value the finalize call needs survives — a
+ * corrupt checkpoint downgrades the revive to a full re-upload, never a
+ * fabricated finalize request. `bucket` is mandatory because the finalize
+ * endpoint rejects a bucket that disagrees with the stored intent.
+ */
+function revivePresignCheckpoint(raw: unknown): PresignResponse | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const p = raw as Record<string, unknown>;
+  if (typeof p.key !== 'string' || p.key.length === 0) return null;
+  if (typeof p.bucket !== 'string' || p.bucket.length === 0) return null;
+  if (typeof p.publicUrl !== 'string' || p.publicUrl.length === 0) return null;
+  if (typeof p.contentType !== 'string' || p.contentType.length === 0) return null;
+  if (typeof p.sizeBytes !== 'number' || !(p.sizeBytes > 0)) return null;
+  return {
+    uploadIntentId: typeof p.uploadIntentId === 'string' ? p.uploadIntentId : '',
+    bucket: p.bucket,
+    key: p.key,
+    // The presigned PUT URL is never replayed — the bytes already landed
+    // before the checkpoint was written.
+    url: '',
+    publicUrl: p.publicUrl,
+    contentType: p.contentType,
+    sizeBytes: p.sizeBytes,
+    maxSizeBytes: typeof p.maxSizeBytes === 'number' ? p.maxSizeBytes : p.sizeBytes,
+    expiresInSeconds: 0,
+    expiresAt: typeof p.expiresAt === 'string' ? p.expiresAt : '',
+  };
+}
+
 function reviveSnapshotEntry(entry: unknown): UploadQueueItem | null {
   if (typeof entry !== 'object' || entry === null) return null;
   const raw = entry as Record<string, unknown>;
@@ -224,6 +264,13 @@ function reviveSnapshotEntry(entry: unknown): UploadQueueItem | null {
   const wasInFlight = state === 'preparing' || state === 'uploading' || state === 'processing';
   const restoredState = wasInFlight ? 'pending' : state;
   const rawAttemptCount = typeof raw.attemptCount === 'number' ? raw.attemptCount : 0;
+  // The finalize-only checkpoint is useful for every non-terminal state:
+  // an interrupted in-flight item, an offline-parked 'pending' item (the
+  // `_offlineAborted` path leaves the checkpoint beside the refunded
+  // attempt), and a 'failed' item whose next retry only owes the finalize
+  // call. An 'uploaded' item never touches the checkpoint again — and a
+  // successful run deletes `_presign` before it is ever persisted.
+  const presign = state !== 'uploaded' ? revivePresignCheckpoint(raw.presign) : null;
   return {
     id: raw.id,
     asset,
@@ -241,6 +288,12 @@ function reviveSnapshotEntry(entry: unknown): UploadQueueItem | null {
     failureStatus: typeof raw.failureStatus === 'string'
       ? (raw.failureStatus as MediaAssetReceipt['status'])
       : null,
+    // A surviving presign receipt means the bytes already landed on the
+    // origin before the process died — the revived attempt finalizes only.
+    // A dead intent answers 404/410, drops the checkpoint, and the next
+    // retry re-uploads honestly.
+    _needsFinalizationOnly: presign !== null,
+    _presign: presign ?? undefined,
   };
 }
 
@@ -731,6 +784,10 @@ export class MediaUploadQueue {
       mediaWidth: item.mediaWidth ?? null,
       mediaHeight: item.mediaHeight ?? null,
       failureStatus: item.failureStatus ?? null,
+      // Persist the post-PUT checkpoint while it is still useful — a
+      // process kill between the landed PUT and the finalize resolves
+      // finalize-only on revive instead of re-uploading the whole file.
+      presign: item._presign ?? null,
     }));
     return AsyncStorage.setItem(this.storageKey, JSON.stringify(snapshot)).catch(() => {
       // Storage failures must not break the upload flow — metadata is best-effort.

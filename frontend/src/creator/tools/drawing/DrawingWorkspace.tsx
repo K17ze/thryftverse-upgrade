@@ -45,7 +45,9 @@ import {
   normalize } from '../../color/';
 import type { CreatorColor } from '../../color/';
 import type { BrushType, DrawingDocument, EmojiBrushConfig } from './DrawingTypes';
-import { skiaAvailable, probeSkiaAvailability, StrokePath, LiveStrokePath } from './drawingSkia';
+import { skiaAvailable, probeSkiaAvailability, StrokePath, DoodleStrokePath, LiveStrokePath } from './drawingSkia';
+import { BRUSH_LOOKS } from '../../../../modules/thryft-media-export/src/brushGraph';
+import { DoodleClockContext, useCanvasDoodleClock } from './useDoodleClock';
 import { useDrawingStrokes } from './useDrawingStrokes';
 import { DrawingToolPanel } from './DrawingToolPanel';
 import { DrawingCompositionStage, type DrawingScene } from './DrawingCompositionStage';
@@ -326,19 +328,34 @@ export function DrawingWorkspace({
   [brushColorObj, handleColorChange, handleColorCommit, recents, commitRecentColor, handleGradientPickCommit]);
 
   // ── Rendered strokes (committed) + live preview ──
+  // One doodle clock per canvas drives every animated-doodle stroke via
+  // context subscription — the workspace never re-renders on tick; only
+  // the doodle strokes do. The interval runs only while an animated brush
+  // is present (or selected).
+  const hasDoodleStrokes = strokes.some((s) => !!BRUSH_LOOKS[s.brushType]?.animated);
+  const doodleActive = visible && !reduceMotion
+    && (hasDoodleStrokes || !!BRUSH_LOOKS[brushType]?.animated);
+  const doodleClock = useCanvasDoodleClock(doodleActive);
   const committedPaths = useMemo(
     () =>
-      strokes.map((s, i) => (
-        <StrokePath key={`committed_${s.id}_${i}`} stroke={s} keyPrefix="committed" seed={i} />
+      strokes.map((s, i) => BRUSH_LOOKS[s.brushType]?.animated ? (
+        <DoodleStrokePath key={`committed_${s.id}_${i}`} stroke={s} keyPrefix="committed" seed={i} layerWidth={canvasWidth} layerHeight={canvasHeight} />
+      ) : (
+        <StrokePath key={`committed_${s.id}_${i}`} stroke={s} keyPrefix="committed" seed={i} layerWidth={canvasWidth} layerHeight={canvasHeight} />
       )),
     [strokes],
   );
 
-  // Both live and committed emoji strokes remain inside the drawing buffer.
-  const livePath = liveStroke?.brushType === 'emoji' ? (
-    <StrokePath stroke={liveStroke} keyPrefix="live" seed={strokes.length} />
+  // Stamp-laid-out brushes (emoji, marker, highlighter, chalk) and animated
+  // doodles accumulate points on the JS thread, so their live stroke renders
+  // through the same committed-stroke path — identical elements by
+  // construction.
+  const livePath = liveStroke ? (
+    BRUSH_LOOKS[liveStroke.brushType]?.animated
+      ? <DoodleStrokePath stroke={liveStroke} keyPrefix="live" seed={strokes.length} layerWidth={canvasWidth} layerHeight={canvasHeight} />
+      : <StrokePath stroke={liveStroke} keyPrefix="live" seed={strokes.length} layerWidth={canvasWidth} layerHeight={canvasHeight} />
   ) : liveMeta ? (
-    <LiveStrokePath meta={liveMeta} path={livePathSV} />
+    <LiveStrokePath meta={liveMeta} path={livePathSV} layerWidth={canvasWidth} layerHeight={canvasHeight} />
   ) : null;
 
 
@@ -354,8 +371,10 @@ export function DrawingWorkspace({
             setStageBounds(previous => previous.width === width && previous.height === height ? previous : { width, height });
           }}>
           {canvasReady && viewport ? (
-            <DrawingCompositionStage scene={scene} layer={presentation.frame} width={viewport.width} height={viewport.height}
-              gesture={drawGesture}>{committedPaths}{livePath}</DrawingCompositionStage>
+            <DoodleClockContext.Provider value={doodleClock}>
+              <DrawingCompositionStage scene={scene} layer={presentation.frame} width={viewport.width} height={viewport.height}
+                gesture={drawGesture}>{committedPaths}{livePath}</DrawingCompositionStage>
+            </DoodleClockContext.Provider>
           ) : !commitEnabled ? <Text style={styles.fallbackText} accessibilityRole="alert">{t('drawing.changed')}</Text>
             : !skiaReady ? (
             <View style={styles.fallbackCanvas}>

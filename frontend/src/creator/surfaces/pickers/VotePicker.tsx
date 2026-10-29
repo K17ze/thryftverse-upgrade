@@ -8,7 +8,7 @@ import {
   ScrollView,
   TextInput,
   useWindowDimensions } from 'react-native';
-import { Typography, Space } from '../../../theme/designTokens';
+import { Typography, Space, Control, HitSlop } from '../../../theme/designTokens';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -130,8 +130,9 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={styles.sectionLabel}>Option {i + 1}</Text>
               {options.length > 2 && (
-                <Pressable onPress={() => removeOption(i)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel={`Remove option ${i + 1}`}
-                accessibilityHint="Removes this option" accessibilityRole="button">
+                <Pressable onPress={() => removeOption(i)} hitSlop={HitSlop.around(Control.iconCompact)} accessibilityLabel={`Remove option ${i + 1}`}
+                accessibilityHint="Removes this option" accessibilityRole="button"
+>
                   <AppIcon name="close-circle" size="standard" color="dangerText" decorative />
                 </Pressable>
               )}
@@ -155,7 +156,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
             accessibilityLabel="Add option"
             accessibilityHint="Adds another poll option"
             accessibilityRole="button"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HitSlop.around(Control.hit)}
           >
             <AppIcon name="add-circle-outline" size="standard" color="brand" decorative />
             <Text style={styles.addOptionBtnText}>Add Option ({options.length}/4)</Text>
@@ -179,7 +180,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
                 accessibilityHint="Sets the vote timer"
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                hitSlop={HitSlop.around(Control.hit)}
               >
                 <Text style={[styles.timerChipText, isActive && { color: colors.scrimTextPrimary }]}>
                   {t.label}
@@ -189,7 +190,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
           })}
         </ScrollView>
         <Pressable onPress={handleAdd} style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]} disabled={!canSave} accessibilityLabel="Add poll"
-        accessibilityHint="Adds the poll to the canvas" accessibilityRole="button" accessibilityState={{ disabled: !canSave }} hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}>
+        accessibilityHint="Adds the poll to the canvas" accessibilityRole="button" accessibilityState={{ disabled: !canSave }}>
           <Text style={styles.saveBtnText}>Add Poll</Text>
         </Pressable>
       </View>

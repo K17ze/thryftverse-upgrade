@@ -2,7 +2,6 @@ import React from 'react';
 import { AccessibilityInfo, useWindowDimensions } from 'react-native';
 import {
   Gesture,
-  type PanGesture,
   type SimultaneousGesture,
   type ExclusiveGesture,
 } from 'react-native-gesture-handler';
@@ -60,9 +59,13 @@ export interface PosterViewerGestureConfig {
 }
 
 export interface PosterViewerGesture {
-  containerPanGesture: PanGesture;
+  /** Composed gesture for the viewer's root detector: container swipe +
+   *  pinch-zoom + zoom-pan. Lives on the shared ancestor of the media and
+   *  the tap zones because RNGH only delivers touches to hit-view
+   *  ancestors — attaching pinch to the image sibling meant the
+   *  ~85%-coverage tap layer swallowed every pinch. */
+  rootGesture: SimultaneousGesture;
   dismissAnimatedStyle: ReturnType<typeof useAnimatedStyle>;
-  zoomComposedGesture: SimultaneousGesture;
   zoomAnimatedStyle: ReturnType<typeof useAnimatedStyle>;
   leftZoneGesture: ExclusiveGesture;
   rightZoneGesture: ExclusiveGesture;
@@ -112,6 +115,11 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
 
   // Single-tap timer for delayed frame navigation (double-tap detection).
   const singleTapTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Heart-burst cleanup timer — tracked so it can be cleared on unmount
+  // (no setState-after-unmount) and on frame change (no stale burst
+  // bleeding across frames).
+  const heartBurstTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Pinch-to-zoom shared values (image frames only) ────────────────
   const zoomScale = useSharedValue(1);
@@ -259,15 +267,10 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
   // (triggerHeartBurst) to avoid gesture conflicts with the tap layer that
   // sits on top of the image. See triggerHeartBurst for the zoom-toggle logic.
 
-  // Compose zoom gestures: pinch + pan simultaneous.
-  // Double-tap zoom toggle is handled by the tap zone gestures (which are
-  // layered on top of the image) via triggerHeartBurst, so we don't include
-  // a separate double-tap here to avoid gesture conflicts.
-  const zoomComposedGesture = React.useMemo(
-    () =>
-      Gesture.Simultaneous(zoomPanGesture, zoomPinchGesture),
-    [zoomPanGesture, zoomPinchGesture]
-  );
+  // Zoom pinch + pan are composed into `rootGesture` below (after
+  // containerPanGesture is defined) so pinch is reachable across the whole
+  // frame. Double-tap zoom-out is handled by the tap zone gestures via
+  // triggerHeartBurst to avoid double-tap gesture conflicts.
 
   // ── Container swipe gesture (down=dismiss, left=next story, right=prev story, up=view profile) ──
   // Uses Gesture.Pan() with activeOffset thresholds so it only activates for
@@ -287,6 +290,9 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
   const containerPanGesture = React.useMemo(
     () =>
       Gesture.Pan()
+        // Disabled while zoomed: a one-finger drag should pan the zoomed
+        // image (zoomPanGesture), not rubber-band the dismiss/story swipe.
+        .enabled(!isZoomed)
         .activeOffsetX([-SWIPE_THRESHOLD, SWIPE_THRESHOLD])
         .activeOffsetY([-SWIPE_THRESHOLD, SWIPE_THRESHOLD])
         .onUpdate((e) => {
@@ -351,18 +357,42 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
             }
           }
         }),
-    [handleSwipeDismiss, handleSwipeUpProfile, goNextStory, goPrevStory, reducedMotion, dismissTranslateY, dismissScale, dismissOpacity]
+    [isZoomed, handleSwipeDismiss, handleSwipeUpProfile, goNextStory, goPrevStory, reducedMotion, dismissTranslateY, dismissScale, dismissOpacity]
   );
 
-  // Cleanup single-tap timer on unmount to prevent frame advance after exit.
+  // Single detector gesture for the viewer root — container swipe,
+  // pinch-zoom and zoom-pan simultaneous. Attached to the shared ancestor
+  // of the media AND the tap zones so pinches land even when they start
+  // on a tap-zone child (RNGH delivers touches to hit-view ancestors).
+  const rootGesture = React.useMemo(
+    () => Gesture.Simultaneous(containerPanGesture, zoomPanGesture, zoomPinchGesture),
+    [containerPanGesture, zoomPanGesture, zoomPinchGesture]
+  );
+
+  // Cleanup single-tap and heart-burst timers on unmount to prevent
+  // frame advance / setState after exit.
   React.useEffect(() => {
     return () => {
       if (singleTapTimerRef.current) {
         clearTimeout(singleTapTimerRef.current);
         singleTapTimerRef.current = null;
       }
+      if (heartBurstTimerRef.current) {
+        clearTimeout(heartBurstTimerRef.current);
+        heartBurstTimerRef.current = null;
+      }
     };
   }, []);
+
+  // Clear any in-flight heart burst when the frame changes — a burst from
+  // the previous frame must not linger (or fire its cleanup) on the next.
+  React.useEffect(() => {
+    if (heartBurstTimerRef.current) {
+      clearTimeout(heartBurstTimerRef.current);
+      heartBurstTimerRef.current = null;
+    }
+    setHeartBurst(null);
+  }, [activeFrame?.id]);
 
   // Double-tap to heart — Instagram core gesture. Uses a delayed single-tap
   // approach: on first tap, schedule frame advance after 280ms. If a second
@@ -391,7 +421,15 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
       x,
       y,
     });
-    setTimeout(() => setHeartBurst(null), 2500);
+    // Tracked timer — cleared on unmount and on frame change so a stale
+    // burst never leaks across frames or setStates after exit.
+    if (heartBurstTimerRef.current) {
+      clearTimeout(heartBurstTimerRef.current);
+    }
+    heartBurstTimerRef.current = setTimeout(() => {
+      heartBurstTimerRef.current = null;
+      setHeartBurst(null);
+    }, 2500);
     handleReaction('love');
   }, [haptic, handleReaction, reducedMotion, zoomScale, zoomTranslateX, zoomTranslateY, zoomSavedScale, zoomSavedTranslateX, zoomSavedTranslateY]);
 
@@ -446,6 +484,9 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
 
   const handleLongPressEnd = React.useCallback(() => {
     if (didLongPressRef.current) {
+      // Clear the flag on release — leaving it set swallowed the NEXT
+      // real tap via the didLongPressRef early-return in the tap handlers.
+      didLongPressRef.current = false;
       setIsPaused(false);
       AccessibilityInfo.announceForAccessibility(announceStrings?.resumed ?? 'Resumed');
     }
@@ -506,9 +547,8 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
   );
 
   return {
-    containerPanGesture,
+    rootGesture,
     dismissAnimatedStyle,
-    zoomComposedGesture,
     zoomAnimatedStyle,
     leftZoneGesture,
     rightZoneGesture,

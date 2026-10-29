@@ -111,24 +111,14 @@ export function validateDocumentStructure(doc: CreatorDocument): ContractValidat
     }
   }
 
-  // 8. Unsupported interactive layer validation
-  // Interactive layer types that have no backend sticker projection must be
-  // rejected at publish time rather than silently dropped or coerced.
-  // Decorative/visual layers (decorative, draw, gif, time, weather, adjustment)
-  // are permitted — they simply produce no sticker rows and live only in the
+  // 8. Interactive layer types — every interactive sticker now projects to a
+  // poster_stickers wire type (PosterStickerType) and the server renderer
+  // draws it: quiz / question / countdown / emojiSlider via their
+  // interaction endpoints, and link / location / hashtag / music as chips
+  // (poster_stickers rows + burned raster via migration 387).
+  // Decorative/visual layers (decorative, draw, gif, time, weather,
+  // adjustment) are permitted without a row — they live only in the
   // compositionDocument.
-  const UNSUPPORTED_INTERACTIVE_TYPES = new Set([
-    'quiz', 'question', 'emojiSlider', 'countdown', 'link', 'location', 'hashtag', 'music',
-  ]);
-  for (const page of validated.pages) {
-    for (const layer of page.layers) {
-      if (UNSUPPORTED_INTERACTIVE_TYPES.has(layer.type)) {
-        errors.push(
-          `Layer ${layer.id}: type '${layer.type}' is not supported for publication. Remove this layer or use a supported alternative.`,
-        );
-      }
-    }
-  }
 
   // 9. Product tags must bind a real listing. An empty listingId
   // publishes a dead 'listing' sticker — viewers can tap it but it
@@ -307,34 +297,7 @@ export function serialiseToLookPayload(doc: CreatorDocument): {
       y: l.y,
     }));
 
-  // Include the full composition document whenever the look has any visible
-  // non-primary layer (text, shape, decorative, additional media, product,
-  // mention, etc.). This ensures the viewer can render the authored collage
-  // instead of only the primary media. A single bare media layer with no
-  // other authored content does not need the document.
-  const hasComposableLayers = page.layers.some(
-    (l) => !l.hidden && l.id !== mediaLayer.id,
-  );
-  const hasAuthoredBackground = !isDefaultBackground(doc.canvas.background, doc.type)
-    && doc.canvas.background.value !== 'transparent';
-  const primaryMediaHasAuthoredState = mediaLayer.type === 'media' && (
-    Boolean(mediaLayer.maskRef)
-    || mediaLayer.opacity < 1
-    || (mediaLayer.payload.opacity ?? 1) < 1
-    || mediaLayer.rotation % 360 !== 0
-    || mediaLayer.scale !== 1
-    || mediaLayer.x !== 0.5 || mediaLayer.y !== 0.5
-    || mediaLayer.width !== 1 || mediaLayer.height !== 1
-    || mediaLayer.payload.contentFit === 'contain'
-    || mediaLayer.payload.focalPoint !== undefined
-    || mediaLayer.payload.filterId != null
-    || (mediaLayer.payload.effects?.length ?? 0) > 0
-    || mediaLayer.payload.speed !== undefined
-    || mediaLayer.payload.trimStartMs !== undefined
-    || mediaLayer.payload.trimEndMs !== undefined
-    || mediaLayer.payload.reversed === true
-    || mediaLayer.payload.freezeDurationMs !== undefined
-  );
+  const includeComposition = lookNeedsCompositionDocument(doc, page, mediaLayer);
 
   return {
     payload: {
@@ -360,7 +323,7 @@ export function serialiseToLookPayload(doc: CreatorDocument): {
         : doc.metadata.visibility,
       tags,
       status: 'published',
-      ...((hasComposableLayers || primaryMediaHasAuthoredState || hasAuthoredBackground)
+      ...(includeComposition
         ? { compositionDocument: withMediaAsCanvasBackground(doc) }
         : {}),
     },
@@ -369,6 +332,102 @@ export function serialiseToLookPayload(doc: CreatorDocument): {
       sourceCreatorId: doc.metadata.sourceCreatorId,
     },
   };
+}
+
+/**
+ * Whether a look document must carry its compositionDocument: any visible
+ * non-primary layer (text, shape, decorative, additional media, product,
+ * mention, etc.), an authored background, or authored state on the primary
+ * media. A single bare media layer with no other authored content does not
+ * need the document.
+ *
+ * Extracted from serialiseToLookPayload so the publish command can request
+ * the composition document without computing the dead frames/tags half of
+ * the API payload — the server projection rebuilds those from the document.
+ */
+function lookNeedsCompositionDocument(
+  doc: CreatorDocument,
+  page: CreatorDocument['pages'][number],
+  mediaLayer: CreatorLayer,
+): boolean {
+  const hasComposableLayers = page.layers.some(
+    (l) => !l.hidden && l.id !== mediaLayer.id,
+  );
+  const hasAuthoredBackground = !isDefaultBackground(doc.canvas.background, doc.type)
+    && doc.canvas.background.value !== 'transparent';
+  const primaryMediaHasAuthoredState = mediaLayer.type === 'media' && (
+    Boolean(mediaLayer.maskRef)
+    || mediaLayer.opacity < 1
+    || (mediaLayer.payload.opacity ?? 1) < 1
+    || mediaLayer.rotation % 360 !== 0
+    || mediaLayer.scale !== 1
+    || mediaLayer.x !== 0.5 || mediaLayer.y !== 0.5
+    || mediaLayer.width !== 1 || mediaLayer.height !== 1
+    // Any non-default fit — 'contain' letterboxes and 'fill' stretches; only
+    // 'cover' is the schema default a bare media layer can omit.
+    || mediaLayer.payload.contentFit !== 'cover'
+    || mediaLayer.payload.focalPoint !== undefined
+    || mediaLayer.payload.filterId != null
+    || (mediaLayer.payload.effects?.length ?? 0) > 0
+    || mediaLayer.payload.speed !== undefined
+    || mediaLayer.payload.speedCurve !== undefined
+    || mediaLayer.payload.trimStartMs !== undefined
+    || mediaLayer.payload.trimEndMs !== undefined
+    || mediaLayer.payload.reversed === true
+    || mediaLayer.payload.freezeFrameMs !== undefined
+    || mediaLayer.payload.freezeDurationMs !== undefined
+    || mediaLayer.payload.fadeInMs !== undefined
+    || mediaLayer.payload.fadeOutMs !== undefined
+    || mediaLayer.payload.volume !== undefined
+    // Render-level recipes that only exist in the composition document —
+    // without it the publish keeps the bare mediaUrl and silently drops
+    // the authored tiling / motion / chroma-key.
+    || mediaLayer.payload.motionEffect !== undefined
+    || mediaLayer.payload.gridLayout !== undefined
+    || mediaLayer.payload.greenScreen !== undefined
+    || mediaLayer.payload.thumbnailUri !== undefined
+    // Layer-level authored state: timeline window, keyframes, pin, clip anchor.
+    || mediaLayer.timeRange !== undefined
+    || (mediaLayer.keyframes?.length ?? 0) > 0
+    || mediaLayer.pin !== undefined
+    || mediaLayer.clipId !== undefined
+  );
+
+  return hasComposableLayers || primaryMediaHasAuthoredState || hasAuthoredBackground;
+}
+
+/**
+ * The compositionDocument half of the publish serializers — nothing else.
+ *
+ * The publish command (buildPublishCommand) only carries
+ * `compositionDocument`: the frames/stickers/tags side of
+ * serialiseToPosterPayload / serialiseToLookPayload is rebuilt by the
+ * server projection (createPosterProjection / createLookProjection) from
+ * the stored document, so computing it client-side was dead work that
+ * could drift from the server projection. This is the single source the
+ * command path uses; the full payload serializers remain for the legacy
+ * createPosterStory path and tests.
+ */
+export function serialiseCompositionDocument(
+  doc: CreatorDocument,
+): CreatorDocument | undefined {
+  if (doc.type === 'poster') {
+    return withMediaAsCanvasBackground(doc);
+  }
+  if (doc.type === 'look') {
+    const page = doc.pages[0];
+    const mediaLayers = page.layers.filter((l) => l.type === 'media' && !l.hidden);
+    if (mediaLayers.length === 0) return undefined;
+    const mediaLayer = mediaLayers.reduce((largest, current) => {
+      const currentArea = current.width * current.height;
+      const largestArea = largest.width * largest.height;
+      return currentArea > largestArea ? current : largest;
+    });
+    return lookNeedsCompositionDocument(doc, page, mediaLayer)
+      ? withMediaAsCanvasBackground(doc)
+      : undefined;
+  }
+  return undefined;
 }
 
 // ── Serialisation: CreatorDocument → Poster Story API payload ─────
@@ -461,16 +520,26 @@ function mapLayerTypeToStickerType(
     case 'product': return 'listing';
     case 'look': return 'look';
     case 'vote': return 'style_vote';
-    // Layer types with no backend sticker projection return null. They
-    // fall into two categories:
-    //  1. Decorative/visual (decorative, draw, gif, time, weather,
-    //     adjustment) — permitted at publish, live only in
-    //     compositionDocument for WYSIWYG rendering.
-    //  2. Interactive but unsupported (music, link, location, hashtag,
-    //     quiz, question, emojiSlider, countdown) — REJECTED by
-    //     validateForPublish before reaching this function. Listed here
-    //     for documentation; they must NOT be coerced to a different
-    //     semantic sticker type.
+    // Interactive stickers with a backend projection — the poster_stickers
+    // rows these emit back the poll-vote / quiz-vote / answer endpoints and
+    // the viewers' tap targets. Mirrors the server's
+    // posterStickerTypeForLayer (creatorPublicationService.ts).
+    case 'quiz': return 'quiz';
+    case 'question': return 'question';
+    case 'countdown': return 'countdown';
+    case 'emojiSlider': return 'emojiSlider';
+    // Chip stickers — the backend renderer draws all four (migration 387
+    // admits the poster_stickers types) and the rows carry the payload the
+    // viewer needs: url/ctaText, placeName, tag, and the music track +
+    // audio previewUrl.
+    case 'link': return 'link';
+    case 'location': return 'location';
+    case 'hashtag': return 'hashtag';
+    case 'music': return 'music';
+    // Layer types with no backend sticker projection return null:
+    // decorative/visual (decorative, draw, gif, time, weather, adjustment)
+    // — permitted at publish, live only in compositionDocument for
+    // WYSIWYG rendering.
     default: return null;
   }
 }
@@ -483,6 +552,17 @@ function extractStickerPayload(layer: CreatorLayer): Record<string, unknown> {
         question: p.question,
         options: p.options,
       };
+    }
+    case 'question': {
+      // The editor stores the prompt under `prompt`; the wire contract
+      // (viewers, /poster-stickers/:id/answer) reads `question`. Emit both
+      // so the sticker row round-trips through the document adapter.
+      return { ...p, question: p.question ?? p.prompt };
+    }
+    case 'countdown': {
+      // The editor stores the target under `endDateTime`; the wire
+      // contract (PosterStickerLayer, viewerAdapters) reads `targetDate`.
+      return { ...p, targetDate: p.targetDate ?? p.endDateTime };
     }
     default:
       return p;

@@ -91,6 +91,14 @@ export default function GalleriaScreen() {
     navigation.navigate('CreatorStudio', { type: 'poster', openTemplates: true });
   }, [haptic, navigation]);
 
+  // The desk is the member's own writing surface (web parity: /galleria/desk).
+  // No role gate here — any member can draft; publishing eligibility is the
+  // backend's call and its 403 is shown honestly inside the screen.
+  const handleDeskPress = useCallback(() => {
+    haptic.selection();
+    navigation.navigate('GalleriaDesk');
+  }, [haptic, navigation]);
+
   // Editorial teasers open the piece's own article screen by ID (S21-02) —
   // the destination renders the full body, not another teaser.
   const handleEditorialPress = useCallback(
@@ -164,6 +172,7 @@ export default function GalleriaScreen() {
         remainingEditorials={remainingEditorials}
         onPosterStudioPress={handlePosterStudioPress}
         onEditorialPress={handleEditorialPress}
+        onDeskPress={handleDeskPress}
       />
     ),
     [
@@ -176,6 +185,7 @@ export default function GalleriaScreen() {
       navigation,
       handlePosterStudioPress,
       handleEditorialPress,
+      handleDeskPress,
       t,
     ],
   );

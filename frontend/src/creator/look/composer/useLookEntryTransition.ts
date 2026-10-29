@@ -13,6 +13,8 @@ import { computeLookLayout } from '../../core/projectStore/composition';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { CreatorInitialMedia, CreatorEntryIntent, NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
 import type { CreatorContentTransform } from '../../studio/CreatorEntryEditorCrossfade';
+import { containFitFrame } from '../../studio/CreatorEntryEditorCrossfade';
+import { naturalMediaDims } from '../../studio/context/mediaBuilders';
 import type { CaptureViewport } from '../../capture/CaptureViewport';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
 import type { LookComposerStateResult } from './useLookComposerState';
@@ -25,6 +27,8 @@ export function useLookEntryTransition({
   canvasHeight,
   canvasVerticalOffset,
   canvasHorizontalOffset,
+  screenWidth,
+  screenHeight,
 }: {
   cs: LookComposerStateResult;
   creator: CreatorContextValue;
@@ -33,6 +37,11 @@ export function useLookEntryTransition({
   canvasHeight: number;
   canvasVerticalOffset: number;
   canvasHorizontalOffset: number;
+  /** Screen dims — needed to compute the contain-fit source frame for
+   *  gallery picks (no camera viewport) so the pinned media enters as a
+   *  letterboxed band rather than a fullscreen cover crop. */
+  screenWidth: number;
+  screenHeight: number;
 }) {
   const { setEntryComplete } = cs;
   const { document, setDocument } = creator;
@@ -52,6 +61,10 @@ export function useLookEntryTransition({
   // the moment of capture. The transition animates the pinned media from
   // this frame to the editor canvas frame, preserving the focal point.
   const [entrySourceTransform, setEntrySourceTransform] = useState<CreatorContentTransform | null>(null);
+  // Natural aspect (width/height) of the first selected media — forwarded
+  // to the crossfade as pinnedMediaAspect so gallery picks (no camera
+  // viewport) pin as a contain-fit band, not a fullscreen crop.
+  const [entryPinnedAspect, setEntryPinnedAspect] = useState<number | null>(null);
   const cameraViewportRef = useRef<CaptureViewport | null>(null);
   // Capture-review intent (preselected-plugin analog): 'caption' lands
   // with the text tool open, 'send' lands with the publish sheet open.
@@ -83,11 +96,25 @@ export function useLookEntryTransition({
         // the effect stack so the renderer applies the color matrix.
         // The effect ID matches the filter system's ImageFilter names.
         ...(asset.cameraEffect ? {
-          effects: [{ type: 'filter' as const, id: asset.cameraEffect, amount: 1 }] } : {}) } }));
-    const arranged = computeLookLayout(mediaLayers);
+          effects: [{ type: 'filter' as const, id: asset.cameraEffect, amount: 1 }] } : {}),
+        // Chroma-key capture intent — same preservation grammar as
+        // createMediaLayer's preserveCaptureMeta path.
+        ...(asset.greenScreen ? { greenScreen: { ...asset.greenScreen } } : {}) } }));
+    // Gallery imports carry `fitNatural` + source dims → each layer box is
+    // sized to the image's natural aspect inside its layout cell (cover
+    // then crops nothing). Camera captures omit the flag and keep their
+    // authored full-bleed cell framing even though they carry dims too.
+    const arranged = computeLookLayout(
+      mediaLayers,
+      media.map((asset) => naturalMediaDims(asset)),
+    );
     const firstMedia = arranged.find((layer) => layer.type === 'media');
     setEntryPinnedUri(media[0]?.uri ?? null);
     setEntryPinnedKind(media[0]?.kind ?? 'image');
+    const pinnedAspect = media[0]?.width && media[0]?.height
+      ? media[0].width / media[0].height
+      : null;
+    setEntryPinnedAspect(pinnedAspect);
     // Build the source content transform from the measured camera viewport
     // so the transition animates from the guide frame, not full-screen.
     const vp = cameraViewportRef.current;
@@ -99,6 +126,13 @@ export function useLookEntryTransition({
           width: vp.viewRect.width,
           height: vp.viewRect.height },
         aspectRatio: vp.authoredAspectRatio });
+    } else if (pinnedAspect && pinnedAspect > 0) {
+      // Gallery path — no camera viewport. Pin the media at a contain-fit
+      // frame so a landscape image enters as a letterboxed band instead of
+      // a stretched fullscreen cover crop.
+      setEntrySourceTransform({
+        frame: containFitFrame(pinnedAspect, screenWidth, screenHeight),
+        aspectRatio: pinnedAspect });
     } else {
       setEntrySourceTransform(null);
     }
@@ -113,11 +147,12 @@ export function useLookEntryTransition({
       updatedAt: new Date().toISOString() };
     setDocument(newDoc);
     setEntryComplete(true);
-  }, [canvasHeight, canvasVerticalOffset, canvasHorizontalOffset, canvasWidth, document, setDocument, setEntryComplete]);
+  }, [canvasHeight, canvasVerticalOffset, canvasHorizontalOffset, canvasWidth, screenWidth, screenHeight, document, setDocument, setEntryComplete]);
 
   const handleEntryBlankStart = useCallback(() => {
     setEntryPinnedUri(null);
     setEntryPinnedKind('image');
+    setEntryPinnedAspect(null);
     setEntryPinnedDestination(null);
     setEntrySourceTransform(null);
     setEntryComplete(true);
@@ -131,6 +166,7 @@ export function useLookEntryTransition({
     entryPinnedUri,
     entryPinnedKind,
     entryPinnedDestination,
+    entryPinnedAspect,
     entrySourceTransform,
     cameraViewportRef,
     pendingEntryAction,

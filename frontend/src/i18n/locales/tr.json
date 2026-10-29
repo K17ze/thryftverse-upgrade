@@ -2141,6 +2141,11 @@
    "adjust": {
       "exposure": "Pozlama",
       "contrast": "Kontrast",
+      "highlights": "Parlak Alanlar",
+      "shadows": "Gölgeler",
+      "vibrance": "Canlılık",
+      "sharpness": "Keskinlik",
+      "grain": "Tanecik",
       "saturation": "Doygunluk",
       "temperature": "Sıcaklık",
       "tint": "Renk Tonu",

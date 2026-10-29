@@ -11,7 +11,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Space, Radius, Control, LetterSpacing, PressScale, HitSlop } from '../theme/designTokens';
+import { Space, Radius, Stroke, Control, LetterSpacing, PressScale, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { RootStackParamList } from '../navigation/types';
@@ -71,8 +71,9 @@ const MASONRY_GAP = Space.sm;
 const MASONRY_COLUMN_COUNT = 2;
 const MASONRY_PADDING = Space.md;
 
-// Gap between items in the 2×2 cover collage (inset between collage tiles)
-const COLLAGE_GAP = 2;
+// Gap between items in the 2×2 cover collage (inset between collage tiles) —
+// Pinterest's own board covers use a 2dp seam (board_section_inter_item_margin).
+const COLLAGE_GAP = Space.xxs;
 
 // Deterministic masonry heights for public moodboard cards
 const MASONRY_ASPECT_RATIOS = [1.2, 1.0, 1.35, 0.95] as const;
@@ -94,8 +95,15 @@ const CoverCollage = React.memo(function CoverCollage({
   const coverUri = moodboard.coverImage || items[0]?.imageUri;
 
   if (items.length === 0 && !coverUri) {
-    // Empty moodboard — show a neutral placeholder surface
-    return <View style={[styles.coverPlaceholder, { width, height }]} />;
+    // Empty moodboard — a quiet placeholder surface with a muted glyph, not
+    // a blank hole in the grid.
+    return (
+      <View
+        style={[styles.coverPlaceholder, { width, height, backgroundColor: colors.surfaceAlt }]}
+      >
+        <AppIcon name="images" size={IconSize.lg} color={colors.textMuted} accessible={false} />
+      </View>
+    );
   }
 
   if (items.length <= 1) {
@@ -172,25 +180,27 @@ const UserMoodboardCard = React.memo(function UserMoodboardCard({
       accessibilityLabel={t('home.cardA11y', { title: moodboard.title, count: moodboard.items.length })}
       accessibilityHint={t('home.openEditorHint')}
     >
+      {/* Media frame gets the hairline + radius; meta sits below it, unboxed —
+          the Pinterest board-card grammar (rounded media, open metadata). */}
       <View style={styles.userCardImageWrap}>
         <CoverCollage moodboard={moodboard} width={USER_CARD_WIDTH} height={USER_CARD_HEIGHT - 56} />
-        <View style={styles.userCardMeta} pointerEvents="none">
-          <Text style={styles.userCardTitle} numberOfLines={1}>
-            {moodboard.title}
+      </View>
+      <View style={styles.userCardMeta} pointerEvents="none">
+        <Text style={styles.userCardTitle} numberOfLines={1}>
+          {moodboard.title}
+        </Text>
+        <View style={styles.userCardMetaRow}>
+          <Text style={styles.userCardCount} numberOfLines={1}>
+            {t('home.itemCount', { count: moodboard.items.length })}
           </Text>
-          <View style={styles.userCardMetaRow}>
-            <Text style={styles.userCardCount} numberOfLines={1}>
-              {t('home.itemCount', { count: moodboard.items.length })}
-            </Text>
-            {moodboard.updatedAt ? (
-              <>
-                <Text style={styles.userCardMetaDot}>·</Text>
-                <Text style={styles.userCardUpdated} numberOfLines={1}>
-                  {formatRelativeTime(moodboard.updatedAt)}
-                </Text>
-              </>
-            ) : null}
-          </View>
+          {moodboard.updatedAt ? (
+            <>
+              <Text style={styles.userCardMetaDot}>·</Text>
+              <Text style={styles.userCardUpdated} numberOfLines={1}>
+                {formatRelativeTime(moodboard.updatedAt)}
+              </Text>
+            </>
+          ) : null}
         </View>
       </View>
     </AnimatedPressable>
@@ -773,7 +783,13 @@ function useStyles() {
           borderRadius: Radius.lg,
           overflow: 'hidden' },
         userCardImageWrap: {
-          overflow: 'hidden' },
+          borderRadius: Radius.lg,
+          overflow: 'hidden',
+          // surfaceAlt behind the collage seams so the 2pt gaps read as
+          // deliberate grid lines, not missing pixels.
+          backgroundColor: colors.surfaceAlt,
+          borderWidth: Stroke.hairline,
+          borderColor: colors.borderSubtle },
         userCardMeta: {
           paddingHorizontal: Space.sm,
           paddingVertical: Space.sm,
@@ -781,7 +797,7 @@ function useStyles() {
         userCardMetaRow: {
           flexDirection: 'row',
           alignItems: 'center',
-          gap: Space.xs / 2 + 1 },
+          gap: Space.xsSm },
         userCardTitle: {
           fontSize: TypographyV2.bodyStrong.size,
           fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -799,13 +815,18 @@ function useStyles() {
           fontSize: TypographyV2.meta.size,
           fontFamily: TypographyV2.meta.fontFamily,
           color: colors.textMuted },
-        coverPlaceholder: {},
+        coverPlaceholder: {
+          alignItems: 'center',
+          justifyContent: 'center' },
         // ── Public moodboard card ──
         publicCard: {
           marginBottom: MASONRY_GAP },
         publicCardImageWrap: {
           borderRadius: Radius.lg,
-          overflow: 'hidden' },
+          overflow: 'hidden',
+          backgroundColor: colors.surfaceAlt,
+          borderWidth: Stroke.hairline,
+          borderColor: colors.borderSubtle },
         publicCardMeta: {
           paddingTop: Space.sm,
           gap: Space.xs },

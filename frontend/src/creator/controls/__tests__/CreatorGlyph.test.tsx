@@ -15,52 +15,52 @@ const render = (ui: React.ReactElement): any => {
 };
 
 describe('CreatorGlyph — Snap toolbar parity glyphs', () => {
-  it('renders "timeline" as a filmstrip with cell dividers and a playhead pin', () => {
+  it('renders "timeline" as a container with three track insets', () => {
     const root = render(<CreatorGlyph name="timeline" size={24} color="#FFF" />);
-    const rect = root.findByType('Rect');
-    expect(rect.props.width).toBe('18');
+    const rects = root.findAllByType('Rect');
+    expect(rects.length).toBe(3);
+    expect(rects.every((r: any) => r.props.stroke === 'currentColor')).toBe(true);
+    // The container shell is the shared 20x20 r5 box.
     const dValues = root.findAllByType('Path').map((p: any) => p.props.d);
-    expect(dValues).toContain('M9 8v10M15 8v10');
-    expect(dValues).toContain('M10 3.5h4l-2 3z');
+    expect(dValues.length).toBe(1);
+    expect(dValues[0]).toContain('M7 2h10a5');
   });
 
-  it('renders "timeline" selected with a filled strip and knocked dividers', () => {
+  it('renders "timeline" selected as a solid strip with knocked tracks', () => {
     const root = render(<CreatorGlyph name="timeline" size={24} color="#FFF" selected />);
-    expect(root.findByType('Rect').props.fill).toBe('currentColor');
-    const divider = root.findAllByType('Path').find((p: any) => p.props.d === 'M9 8v10M15 8v10');
-    expect(divider?.props.strokeOpacity).toBe(0.4);
+    const path = root.findByType('Path');
+    expect(path.props.fill).toBe('currentColor');
+    expect(path.props.fillRule).toBe('evenodd');
+    // Three track slots survive as knockouts in the one silhouette.
+    expect((path.props.d as string).match(/z/g)?.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('renders "transition" as a frame with a diagonal wipe seam', () => {
+  it('renders "transition" as two overlapping frames', () => {
     const root = render(<CreatorGlyph name="transition" size={24} color="#FFF" />);
-    expect(root.findByType('Rect').props.width).toBe('16');
-    const dValues = root.findAllByType('Path').map((p: any) => p.props.d);
-    expect(dValues).toContain('M14 6l-8 12');
-    // The wiped half is hinted at low opacity in the outline variant.
-    expect(dValues).toContain('M14 6l-8 12H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h8z');
+    const rects = root.findAllByType('Rect');
+    expect(rects.length).toBe(2);
+    expect(rects.every((r: any) => r.props.stroke === 'currentColor')).toBe(true);
   });
 
-  it('fills the wiped half of "transition" when selected', () => {
+  it('renders "transition" selected as the merged silhouette', () => {
     const root = render(<CreatorGlyph name="transition" size={24} color="#FFF" selected />);
-    const wedge = root
-      .findAllByType('Path')
-      .find((p: any) => p.props.d === 'M14 6l-8 12H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h8z');
-    expect(wedge?.props.fill).toBe('currentColor');
-    expect(wedge?.props.fillOpacity).toBeUndefined();
+    const path = root.findByType('Path');
+    expect(path.props.fill).toBe('currentColor');
+    expect(path.props.fillRule).toBe('evenodd');
   });
 
   it('renders "audio-muted" as the speaker body plus a mute cross', () => {
     const root = render(<CreatorGlyph name="audio-muted" size={24} color="#FFF" />);
     const dValues = root.findAllByType('Path').map((p: any) => p.props.d);
-    expect(dValues).toContain('M4 9v6h4l5 4V5L8 9H4z');
-    expect(dValues).toContain('M16.5 9.5l5 5M21.5 9.5l-5 5');
+    expect(dValues).toContain('M3.5 9v6h4l5.5 4.4V4.6L7.5 9H3.5z');
+    expect(dValues).toContain('M15.5 9.5l6 6M21.5 9.5l-6 6');
   });
 
   it('renders "audio-muted" selected with a filled speaker', () => {
     const root = render(<CreatorGlyph name="audio-muted" size={24} color="#FFF" selected />);
     const speaker = root
       .findAllByType('Path')
-      .find((p: any) => p.props.d === 'M4 9v6h4l5 4V5L8 9H4z');
+      .find((p: any) => p.props.d === 'M3.5 9v6h4l5.5 4.4V4.6L7.5 9H3.5z');
     expect(speaker?.props.fill).toBe('currentColor');
   });
 });

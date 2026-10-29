@@ -199,7 +199,10 @@ export function useTradeWorkflow({
   const izeAvailable = wallet?.ize
     ? round2(wallet.ize.settled - wallet.ize.reserved)
     : null;
-  const requiredIze = round2(plan.requiredGbp / GBP_PER_USD);
+  // A fixture FX rate must never price or gate a live token reservation.
+  const requiredIze = DATA_MODE === 'live'
+    ? prepared ? prepared.reservation.reserved1zeUnits / 1000 : null
+    : round2(plan.requiredGbp / GBP_PER_USD);
 
   const { canSubmit, reason, requireHold, holdReason } = evaluateTradeGate({
     units,
@@ -215,6 +218,7 @@ export function useTradeWorkflow({
     filledUnits: plan.filledUnits,
     izeAvailable,
     requiredIze,
+    deferFundingToServer: DATA_MODE === 'live',
     totalUnits: asset.totalUnits,
   });
 

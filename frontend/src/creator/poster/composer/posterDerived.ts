@@ -97,7 +97,12 @@ export function derivePosterToolContext({
     case 'media':
       return 'poster-media-selected';
     case 'text':
-      return 'poster-text-selected';
+      // Emoji glyphs placed via the sticker browser are stickers, not
+      // authored prose — route them to the sticker rail so font/align
+      // tools are not offered on them.
+      return selectedLayer.payload.isEmojiSticker
+        ? 'poster-sticker-selected'
+        : 'poster-text-selected';
     case 'product':
       return 'poster-product-selected';
     case 'decorative':

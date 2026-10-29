@@ -13,8 +13,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import {
   IconGrammar,
-  HitSlop
-} from '../../../theme/designTokens';
+  Control, HitSlop } from '../../../theme/designTokens';
 import {
   useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -50,7 +49,23 @@ import { MediaPickerPreview } from './MediaPickerPreview';
 // MediaPickerAlbumList.tsx, MediaPickerGrid.tsx, MediaPickerStates.tsx,
 // MediaPickerPreview.tsx) — same split conventions as tools/MediaBrowser.
 
-export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
+export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer, placement = 'frame', canvasAspect = 0.5625 }: {
+  onClose: () => void;
+  onAddLayer: (layer: CreatorLayer) => void;
+  /**
+   * 'frame' (default): picked media becomes a full-bleed frame layer —
+   * the add-as-frame / replace-media grammar.
+   * 'overlay': picked photos become sub-frame media layers (the IG
+   * "photo sticker" grammar) — aspect-preserved, centered, user
+   * repositions afterwards. Images only: a secondary video layer can
+   * neither bake into a still export nor play inside the preview
+   * without audio bleed.
+   */
+  placement?: 'frame' | 'overlay';
+  /** Canvas aspect (width/height) used to preserve the photo's aspect
+   *  in normalized layer bounds. */
+  canvasAspect?: number;
+}) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { show: showToast } = useToast();
@@ -214,6 +229,11 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
     // Video preflight — reject videos exceeding the max supported duration
     // before they enter the selection (see MAX_VIDEO_DURATION_MS).
     if (asset.mediaType === 'video') {
+      if (placement === 'overlay') {
+        haptic.error();
+        showToast('Photo stickers are images only', 'error');
+        return;
+      }
       if (asset.durationMs != null && asset.durationMs > MAX_VIDEO_DURATION_MS) {
         haptic.error();
         showToast(`Video is ${Math.floor(asset.durationMs / 1000)}s — max 60s`, 'error');
@@ -228,7 +248,23 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
       if (prev.length >= 10) return prev;
       return [...prev, asset.id];
     });
-  }, [haptic, showToast]);
+  }, [haptic, showToast, placement]);
+
+  // Aspect-preserved overlay bounds: renderedW = width·canvasW,
+  // renderedH = height·canvasH, so keeping the photo's own aspect means
+  // height = width · canvasAspect · (assetH / assetW). The 0.55 default
+  // matches the IG photo-sticker drop size; each extra pick lands
+  // slightly offset so a stack of photos is readable before dragging.
+  const overlayBounds = useCallback((asset: MediaAsset, index: number) => {
+    let width = 0.55;
+    let height = width * canvasAspect * (asset.height > 0 && asset.width > 0 ? asset.height / asset.width : 1);
+    if (height > 0.85) {
+      height = 0.85;
+      width = height / (canvasAspect * (asset.height > 0 && asset.width > 0 ? asset.height / asset.width : 1));
+    }
+    const offset = Math.min(index, 4) * 0.03;
+    return { width, height, x: 0.5 + offset, y: 0.5 + offset };
+  }, [canvasAspect]);
 
   const handleAddSelected = useCallback(() => {
     if (selectedIds.length === 0) return;
@@ -239,11 +275,16 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
       .map((id) => assets.find((a) => a.id === id))
       .filter((a): a is MediaAsset => !!a);
     selected.forEach((asset, i) => {
+      const bounds = placement === 'overlay'
+        ? overlayBounds(asset, i)
+        : { width: 1, height: 1, x: 0.5, y: 0.5 };
       onAddLayer({
         ...baseLayer(createStableId('media'), i),
         type: 'media',
-        width: 1,
-        height: 1,
+        width: bounds.width,
+        height: bounds.height,
+        x: bounds.x,
+        y: bounds.y,
         payload: {
           mediaUri: asset.uri,
           mediaType: asset.mediaType,
@@ -252,7 +293,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
           opacity: 1 } });
     });
     onClose();
-  }, [selectedIds, assets, onAddLayer, onClose, haptic]);
+  }, [selectedIds, assets, onAddLayer, onClose, haptic, placement, overlayBounds]);
 
   const handleTakePhoto = useCallback(async () => {
     haptic.light();
@@ -262,19 +303,25 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.9 });
     if (!result.canceled && result.assets.length > 0) {
+      const shot = result.assets[0];
+      const bounds = placement === 'overlay'
+        ? overlayBounds({ id: shot.assetId ?? shot.uri, uri: shot.uri, mediaType: 'image', width: shot.width, height: shot.height }, 0)
+        : { width: 1, height: 1, x: 0.5, y: 0.5 };
       onAddLayer({
         ...baseLayer(createStableId('media'), 0),
         type: 'media',
-        width: 1,
-        height: 1,
+        width: bounds.width,
+        height: bounds.height,
+        x: bounds.x,
+        y: bounds.y,
         payload: {
-          mediaUri: result.assets[0].uri,
+          mediaUri: shot.uri,
           mediaType: 'image',
           contentFit: 'cover',
           opacity: 1 } });
       onClose();
     }
-  }, [onAddLayer, onClose, haptic]);
+  }, [onAddLayer, onClose, haptic, placement, overlayBounds]);
 
   const handleOpenSettings = useCallback(async () => {
     const { Linking } = await import('react-native');
@@ -333,7 +380,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
       accessibilityLabel="Take photo with camera"
       accessibilityHint="Opens the camera to capture a new photo"
       accessibilityRole="button"
-      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      
     >
       <AppIcon name="camera-outline" size={IconGrammar.hero} color="textPrimary" opticalCenter={true} accessible={false} />
       <Text style={[styles.mediaCameraHeroLabel, { color: colors.textPrimary }]}>
@@ -363,10 +410,10 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
           </Text>
           <PressScale
             onPress={selectedCount > 0 ? handleAddSelected : onClose}
-            style={styles.doneBtn}
+            style={styles.doneBtn} hitSlop={HitSlop.around(Control.hit)}
             accessibilityLabel={selectedCount > 0 ? `Add ${selectedCount} selected media` : 'Done'}
             accessibilityHint={selectedCount > 0 ? 'Adds the selected media to the canvas' : 'Closes the picker'}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            
           >
             <Text style={[styles.doneBtnText, { color: selectedCount > 0 ? colors.brand : colors.textMuted }]}>
               Done

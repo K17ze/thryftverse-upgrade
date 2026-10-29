@@ -29,7 +29,7 @@ export const LookLayoutPanel = React.memo(function LookLayoutPanel({
           style={styles.effectsSheetDone}
           accessibilityLabel="Done"
           accessibilityHint="Close layout panel"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
         >
           <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
             Done

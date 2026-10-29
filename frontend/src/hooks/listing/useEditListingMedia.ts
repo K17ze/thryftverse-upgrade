@@ -159,18 +159,12 @@ export function useEditListingMedia(
     }
   }, [appendPhotoAsset, mediaItems, mediaSpec, setErrorMsg, t]);
 
-  const handlePickFromCamera = useCallback(async () => {
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        setErrorMsg(t('listing:edit.allowCamera'));
-        return;
-      }
-      setCameraSheetVisible(true);
-    } catch {
-      setErrorMsg(t('listing:edit.couldNotOpenCamera'));
-    }
-  }, [setErrorMsg, t]);
+  const handlePickFromCamera = useCallback(() => {
+    // No ImagePicker camera pre-request here: ListingCameraSheet's inner
+    // CreatorCamera owns the permission UX (its PermissionState flow asks
+    // and explains) — pre-requesting would double-prompt.
+    setCameraSheetVisible(true);
+  }, []);
 
   const handleCameraCapture = useCallback((uris: string[]) => {
     if (uris.length === 0) return;

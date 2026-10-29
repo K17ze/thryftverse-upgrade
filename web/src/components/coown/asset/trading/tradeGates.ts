@@ -17,7 +17,9 @@ export interface EvaluateTradeGateParams {
   holdingUnits: number;
   filledUnits: number;
   izeAvailable: number | null;
-  requiredIze: number;
+  requiredIze: number | null;
+  /** Live reservation checks funding using the backend FX snapshot. */
+  deferFundingToServer?: boolean;
   totalUnits: number;
 }
 
@@ -42,6 +44,7 @@ export function evaluateTradeGate({
   filledUnits,
   izeAvailable,
   requiredIze,
+  deferFundingToServer = false,
   totalUnits,
 }: EvaluateTradeGateParams): TradeGateResult {
   let canSubmit = false;
@@ -59,9 +62,9 @@ export function evaluateTradeGate({
     reason = eligibility.reason ?? "This order isn't available for your account";
   } else if (isGuest) {
     canSubmit = true;
-  } else if (!wallet) {
+  } else if (!wallet && !deferFundingToServer) {
     reason = 'Checking your 1ZE balance…';
-  } else if (side === 'buy' && wallet.ize == null) {
+  } else if (side === 'buy' && !deferFundingToServer && wallet?.ize == null) {
     reason = "Your 1ZE balance couldn't be loaded — buys are unavailable";
   } else if (side === 'sell' && units > holdingUnits) {
     reason =
@@ -78,8 +81,8 @@ export function evaluateTradeGate({
               : ' on the book'
           }`;
   } else if (
-    side === 'buy' &&
-    (izeAvailable == null || requiredIze > izeAvailable + 0.005)
+    side === 'buy' && !deferFundingToServer &&
+    (izeAvailable == null || requiredIze == null || requiredIze > izeAvailable + 0.005)
   ) {
     reason =
       izeAvailable == null
@@ -89,7 +92,7 @@ export function evaluateTradeGate({
     canSubmit = true;
   }
 
-  const exceedsValueBand = side === 'buy' && requiredIze > HOLD_NOTIONAL_IZE;
+  const exceedsValueBand = side === 'buy' && requiredIze != null && requiredIze > HOLD_NOTIONAL_IZE;
   const exceedsFloatBand =
     totalUnits > 0 && units / totalUnits > HOLD_FLOAT_PCT;
   const requireHold = exceedsValueBand || exceedsFloatBand;

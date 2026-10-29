@@ -12,6 +12,8 @@ import { useCallback, useState } from 'react';
 
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { AssetPickerMode } from '../../surfaces/CreatorAssetPicker';
+import type { CreatorInitialMedia } from '../../../navigation/types';
+import type { ToastOptions, ToastType } from '../../../context/ToastContext';
 import { LAYER_TYPE_TO_PICKER_MODE } from '../../shared/layerEditModes';
 import { buildReplacedMediaLayer } from './replaceMediaLayer';
 
@@ -29,10 +31,15 @@ type UpdateLayerFn = (
 export interface UsePosterLayerEditFlowInput {
   /** Updates a layer (history-pushing). From CreatorContext. */
   updateLayer: UpdateLayerFn;
-  /** Adds a layer. From CreatorContext. */
-  addLayer: (layer: CreatorLayer) => void;
+  /** Adds a layer. From CreatorContext. Returns false when the add was
+   *  rejected (a second media layer on the poster page). */
+  addLayer: (layer: CreatorLayer) => boolean;
   /** Enters in-place text editing for a text layer id. */
   setEditingTextLayerId: (id: string | null) => void;
+  /** Toast presenter (ToastContext.show). */
+  showToast?: (message: string, type?: ToastType, options?: ToastOptions) => void;
+  /** Adds picked media as a NEW poster frame (CreatorContext). */
+  addPosterFrames?: (media: CreatorInitialMedia[]) => void;
 }
 
 // ── Hook ─────────────────────────────────────────────────────────────
@@ -41,6 +48,8 @@ export function usePosterLayerEditFlow({
   updateLayer,
   addLayer,
   setEditingTextLayerId,
+  showToast,
+  addPosterFrames,
 }: UsePosterLayerEditFlowInput) {
   const [pickerMode, setPickerMode] = useState<AssetPickerMode | null>(null);
   const [editingLayer, setEditingLayer] = useState<CreatorLayer | null>(null);
@@ -81,9 +90,33 @@ export function usePosterLayerEditFlow({
         }, 'Edit layer');
       }
     } else {
-      addLayer(layer);
+      const added = addLayer(layer);
+      // A second media layer is rejected on a poster page (one media per
+      // frame). Surface the rejection with the flagship escape hatch:
+      // the media becomes its own frame instead of vanishing silently.
+      if (!added && layer.type === 'media') {
+        showToast?.(
+          'Each frame holds one photo or clip',
+          'info',
+          addPosterFrames
+            ? {
+                action: {
+                  label: 'Add as new frame',
+                  onPress: () => {
+                    addPosterFrames([{
+                      id: layer.id,
+                      uri: layer.payload.mediaUri,
+                      kind: layer.payload.mediaType,
+                      durationMs: layer.payload.videoDurationMs ?? undefined,
+                    }]);
+                  },
+                },
+              }
+            : undefined,
+        );
+      }
     }
-  }, [editingLayer, updateLayer, addLayer]);
+  }, [editingLayer, updateLayer, addLayer, showToast, addPosterFrames]);
 
   const handleEditLayer = useCallback((layer: CreatorLayer) => {
     if (layer.type === 'text') {

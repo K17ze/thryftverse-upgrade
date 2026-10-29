@@ -3,7 +3,7 @@ import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Control, Stroke, HitSlop } from '../../../theme/designTokens';
+import { Space, Control, Stroke } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
@@ -49,7 +49,6 @@ export function CommerceIdentityBlock({
   priceIzeText,
   attributeLine,
   socialProofLine,
-  conditionMeta,
   isCompactScreen,
   onConditionPress,
   onSizeGuidePress,
@@ -98,12 +97,10 @@ export function CommerceIdentityBlock({
             {item.condition ? (
               <AnimatedPressable
                 onPress={onConditionPress}
-                hitSlop={HitSlop.around(IconSize.xs)}
                 style={[
                   styles.conditionChip,
                   {
-                    borderColor: conditionMeta ? `${conditionMeta.color}66` : colors.borderSubtle,
-                    backgroundColor: conditionMeta ? `${conditionMeta.color}14` : 'transparent',
+                    borderColor: colors.borderSubtle,
                   },
                 ]}
                 scaleValue={0.98}
@@ -111,12 +108,11 @@ export function CommerceIdentityBlock({
                 accessibilityLabel={`Condition: ${item.condition}. Tap for definition.`}
                 accessibilityRole="button"
               >
-                <View style={[styles.conditionDot, { backgroundColor: conditionMeta?.color ?? colors.textMuted }]} />
                 <Text style={[styles.conditionChipText, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>
                   {item.condition}
                 </Text>
                 <AppIcon
-                  name="information-circle-outline"
+                  name="chevron-forward"
                   size={IconSize.xs}
                   color={colors.textMuted}
                   decorative
@@ -164,11 +160,8 @@ export function CommerceIdentityBlock({
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   editorialIdentityChapter: {
-    // Between-group spacing after full-bleed media. 16px (Space.md)
-    // creates a deliberate chapter break without excessive white space.
-    // The media is the product; the canvas is the author — the
-    // transition should feel deliberate but not distant.
-    paddingTop: Space.md,
+    // CommerceDetailIdentity owns the single media-to-text inset.
+    paddingTop: 0,
     paddingBottom: Space.sm,
   },
   // ── Attribute row ──
@@ -191,27 +184,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     flexWrap: 'wrap',
   },
-  // Condition chip — condition gets a distinct visual treatment
-  // (small surface-alt pill) instead of blending into muted text.
-  // It's the most important attribute for second-hand buyers.
-  // Compact contained control, 32px visible chrome inside 44px hit
-  // target. paddingVertical 5 gives a 26px visible height with 12px
-  // caption text — premium pill proportion.
+  // Neutral condition disclosure, with a full-height touch target.
   conditionChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.xs + 1,
+    minHeight: Control.row,
+    paddingVertical: Space.sm,
     borderRadius: RadiusRoleValue.mediaThumbnail,
     borderWidth: Stroke.standard,
     borderColor: 'transparent', // overridden inline with theme color
-    flexShrink: 0,
-  },
-  conditionDot: {
-    width: Space.xs + 2,
-    height: Space.xs + 2,
-    borderRadius: (Space.xs + 2) / 2,
     flexShrink: 0,
   },
   conditionChipText: {

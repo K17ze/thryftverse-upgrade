@@ -1,3 +1,4 @@
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React, {
   useState,
   useCallback } from 'react';
@@ -110,7 +111,7 @@ export const QuestionPicker = React.memo(function QuestionPicker({ onClose, onAd
               accessibilityHint="Sets the background color"
               accessibilityRole="button"
               accessibilityState={{ selected: bgColor === c }}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(Control.hit)}
             />
           ))}
         </View>
@@ -122,7 +123,6 @@ export const QuestionPicker = React.memo(function QuestionPicker({ onClose, onAd
           accessibilityHint="Saves the question sticker"
           accessibilityRole="button"
           accessibilityState={{ disabled: !prompt.trim() }}
-          hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
         >
           <Text style={styles.saveBtnText}>{isEditing ? 'Update' : 'Add Question'}</Text>
         </Pressable>

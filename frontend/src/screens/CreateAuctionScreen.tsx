@@ -161,14 +161,20 @@ export default function CreateAuctionScreen() {
     [selectedListingId, sellerListings]
   );
 
+  // The piece the current bid/buy-now defaults were computed for. A piece
+  // switch through the picker sheet must recompute them — otherwise the old
+  // listing's prices silently ride onto the new selection.
+  const defaultsForRef = useRef<string | null>(null);
   useEffect(() => {
     if (!selectedListing) return;
-    if (!startingBidInput) {
+    const pieceChanged = defaultsForRef.current !== selectedListing.id;
+    if (pieceChanged) defaultsForRef.current = selectedListing.id;
+    if (pieceChanged || !startingBidInput) {
       const defaultStartingBid = Math.max(1, Math.round(selectedListing.price * 0.7));
       const defaultStartingBidDisplay = fromGbpToDisplay(defaultStartingBid);
       setStartingBidInput((Number.isFinite(defaultStartingBidDisplay) ? defaultStartingBidDisplay : defaultStartingBid).toFixed(2));
     }
-    if (!buyNowInput) {
+    if (pieceChanged || !buyNowInput) {
       const buyNowDisplay = fromGbpToDisplay(selectedListing.price);
       setBuyNowInput((Number.isFinite(buyNowDisplay) ? buyNowDisplay : selectedListing.price).toFixed(2));
     }
@@ -874,9 +880,11 @@ export default function CreateAuctionScreen() {
             />
           ) : (
             <View style={styles.dockActionCol}>
-              {/* First blocking field named above the CTA — a disabled button
-                  alone never explains itself (Depop offer-drawer pattern). */}
-              {!isSubmitting && launchAttempted && draftCheck.firstError ? (
+              {/* First blocking field named above the CTA, from first render —
+                  the launch button stays enabled, so the reason must be
+                  visible before a failed attempt, not only after one
+                  (Depop offer-drawer pattern). */}
+              {!isSubmitting && draftCheck.firstError ? (
                 <Text style={styles.dockBlockReason} accessibilityLiveRegion="polite">
                   {draftErrorText(draftCheck.firstError.key)}
                 </Text>
@@ -1168,22 +1176,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       width: '100%',
       height: '100%',
     },
-    pieceConditionBadge: {
-      position: 'absolute',
-      bottom: 4,
-      left: 4,
-      right: 4,
-      backgroundColor: colors.mediaOverlayScrim,
-      borderRadius: Radius.sm,
-      paddingVertical: Space.xxs,
-      alignItems: 'center',
-    },
-    pieceConditionText: {
-      fontSize: TypographyV2.label.size,
-      fontFamily: Typography.family.bold,
-      color: colors.scrimTextPrimary,
-      letterSpacing: 0.5,
-    },
     pieceHeroMeta: {
       flex: 1,
       justifyContent: 'center',
@@ -1218,68 +1210,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.semibold,
       color: colors.brand,
-    },
-
-    // ── Item Picker ──
-    itemPickerContainer: {
-      marginTop: Space.sm,
-      backgroundColor: colors.surfaceAlt,
-      borderRadius: Radius.lg,
-      padding: Space.sm,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-    },
-    pickerSectionLabel: {
-      fontSize: TypographyV2.label.size,
-      fontFamily: Typography.family.bold,
-      color: colors.textMuted,
-      letterSpacing: 0.8,
-      marginBottom: Space.xs,
-    },
-    pickerScroll: {
-      gap: Space.sm,
-    },
-    pickerItem: {
-      width: 120,
-      backgroundColor: colors.surface,
-      borderRadius: Radius.md,
-      overflow: 'hidden',
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    pickerItemSelected: {
-      borderColor: colors.brand,
-      borderWidth: Stroke.emphasis,
-    },
-    pickerItemImage: {
-      width: '100%',
-      height: 90,
-    },
-    pickerItemMeta: {
-      padding: Space.xs,
-    },
-    pickerItemTitle: {
-      fontSize: TypographyV2.captionElevated.size,
-      fontFamily: Typography.family.semibold,
-      color: colors.textPrimary,
-    },
-    pickerItemPrice: {
-      fontSize: TypographyV2.numericMeta.size,
-      fontFamily: Typography.family.bold,
-      color: colors.textSecondary,
-      fontVariant: ['tabular-nums'],
-      marginTop: Space.xxs,
-    },
-    pickerItemCheck: {
-      position: 'absolute',
-      top: 4,
-      right: 4,
-      width: 18,
-      height: 18,
-      borderRadius: Radius.full,
-      backgroundColor: colors.brand,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
 
     // ── Launch Timing Grid ──

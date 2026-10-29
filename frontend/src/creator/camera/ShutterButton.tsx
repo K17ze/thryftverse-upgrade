@@ -18,8 +18,9 @@ import { RecordingRing } from './RecordingRing';
 // is scrim-white, not accent-tinted — an accent ring disappears against
 // the dark viewfinder whenever the accent resolves dark). Large enough
 // to dominate the bottom bar, small enough to leave the viewfinder
-// unobstructed.
-const SHUTTER_SIZE = 78;
+// unobstructed. Exported: the lens strip anchors its leading edge to the
+// shutter's right edge and needs this diameter (see CameraLensStrip).
+export const SHUTTER_SIZE = 78;
 const SHUTTER_INNER = 60;
 const SHUTTER_RING_WIDTH = Stroke.emphasis;
 
@@ -118,7 +119,8 @@ export function ShutterButton({
       onTouchStart={(e) => onHoldTouchStart?.(e.nativeEvent.pageX, e.nativeEvent.pageY)}
       onTouchMove={(e) => onHoldTouchMove?.(e.nativeEvent.pageX, e.nativeEvent.pageY)}
       delayLongPress={250}
-      hitSlop={24}
+      // The 78pt ring already clears the 48pt preferred target — no slop.
+      // (It used to pad to 126pt, overlapping the rail and gallery thumb.)
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={isRecording
         ? 'Stops the recording'
@@ -176,7 +178,7 @@ const styles = StyleSheet.create({
   outer: {
     width: SHUTTER_SIZE,
     height: SHUTTER_SIZE,
-    borderRadius: SHUTTER_SIZE / 2,
+    borderRadius: Radius.full,
     borderWidth: SHUTTER_RING_WIDTH,
     // borderColor applied inline via colors.brand (theme token)
     alignItems: 'center',
@@ -186,7 +188,7 @@ const styles = StyleSheet.create({
   inner: {
     width: SHUTTER_INNER,
     height: SHUTTER_INNER,
-    borderRadius: SHUTTER_INNER / 2,
+    borderRadius: Radius.full,
     // backgroundColor applied inline via colors.scrimTextPrimary (theme token)
   },
   innerRecording: {

@@ -6,6 +6,7 @@
 import React from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { PressScale } from '../../shared/CreatorAnimations';
@@ -55,7 +56,7 @@ export function CropTopBar({
           accessibilityRole="button"
           accessibilityState={{ disabled: !canUndo }}
         >
-          <AppIcon name="arrow-undo-outline" size={22} color="textPrimary" opticalCenter={true} accessible={false} />
+          <CreatorGlyph name="undo" size={22} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
         </PressScale>
       </View>
 

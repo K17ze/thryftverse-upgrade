@@ -31,7 +31,7 @@ import Reanimated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { IconGrammar, EditorCanvas, HitSlop } from '../../../theme/designTokens';
+import { Control, IconGrammar, EditorCanvas, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -134,6 +134,7 @@ export interface PosterTimelineDockProps {
   clipPageIndices: number[];
   /** Transition preset IDs for each clip boundary. */
   clipTransitionIds: (string | null)[];
+  clipTransitionWindowsMs: number[];
   /** Clip-anchored overlay resolution (timed overlay layers). */
   timelineOverlays: OverlayLayer[];
   /** The PosterClip matching the transient selectedClipId, or null. */
@@ -195,6 +196,7 @@ export function PosterTimelineDock({
   timelineClips,
   clipPageIndices,
   clipTransitionIds,
+  clipTransitionWindowsMs,
   timelineOverlays,
   selectedClip,
   selectedClipId,
@@ -233,7 +235,7 @@ export function PosterTimelineDock({
           style={styles.timelinePlayBtn}
           accessibilityLabel={playbackState.isPlaying ? t('composer.timelinePause') : t('composer.timelinePlay')}
           accessibilityHint={t('composer.playbackHint')}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={HitSlop.around(Control.chrome)}
         >
           <AppIcon
             name={playbackState.isPlaying ? 'pause' : 'play'}
@@ -258,7 +260,7 @@ export function PosterTimelineDock({
           accessibilityHint={undoLabel ? t('composer.undoNamed', { label: undoLabel }) : t('composer.undoHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canUndo }}
-          hitSlop={HitSlop.around(32)}
+          hitSlop={HitSlop.around(Control.chromeCompact)}
         >
           <CreatorGlyph name="undo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
         </PressScale>
@@ -270,7 +272,7 @@ export function PosterTimelineDock({
           accessibilityHint={redoLabel ? t('composer.redoNamed', { label: redoLabel }) : t('composer.redoHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canRedo }}
-          hitSlop={HitSlop.around(32)}
+          hitSlop={HitSlop.around(Control.chromeCompact)}
         >
           <CreatorGlyph name="redo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
         </PressScale>
@@ -281,7 +283,7 @@ export function PosterTimelineDock({
           style={styles.timelineDoneBtn}
           accessibilityLabel={t('common:buttons.done')}
           accessibilityHint={t('composer.collapseTimelineHint')}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          
         >
           <Text style={[styles.timelineDoneText, { color: colors.brand }]}>{t('common:buttons.done')}</Text>
         </PressScale>
@@ -349,6 +351,7 @@ export function PosterTimelineDock({
                   handleTimelineOperation({ type: 'slip', clipId, deltaMs })
                 }
                 transitionIds={clipTransitionIds}
+                transitionWindowsMs={clipTransitionWindowsMs}
                 onSelectTransition={handleTimelineTransitionTap}
                 edgeScroll={{ scrollRef: timelineScrollRef, scrollXSV: timelineScrollXSV, viewportWidth: screenWidth }}
                 onReorderClip={(clipId, translationX) => {

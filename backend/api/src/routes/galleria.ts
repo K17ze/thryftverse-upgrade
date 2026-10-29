@@ -156,6 +156,12 @@ function mapEditorial(row: GalleriaEditorialRow) {
     bodyBlocks: body,
     bodyContent: flatBodyFromBlocks(body),
     theme: row.theme,
+    // The author's own desk needs the lifecycle facts the public reader never
+    // sees: whether the piece is a draft, and when it last changed. Public
+    // consumers simply ignore both fields — a published list only ever
+    // carries 'published'.
+    status: row.status,
+    updatedAt: row.updated_at ?? row.published_at ?? row.created_at,
     isDemo: false,
   };
 }
@@ -354,7 +360,7 @@ export function registerGalleriaRoutes({
     const result = await readDb.query<GalleriaEditorialRow>(
       `SELECT id, title, excerpt, hero_image_url, author_name, author_avatar,
               body_content, body_blocks, read_time_minutes, status, theme,
-              created_at, published_at
+              created_at, published_at, updated_at
        FROM galleria_editorials
        WHERE id = $1`,
       [id]
@@ -375,7 +381,7 @@ export function registerGalleriaRoutes({
     const result = await readDb.query<GalleriaEditorialRow>(
       `SELECT id, title, excerpt, hero_image_url, author_name, author_avatar,
               body_content, body_blocks, read_time_minutes, status, theme,
-              created_at, published_at
+              created_at, published_at, updated_at
        FROM galleria_editorials
        WHERE status = 'published'
        ORDER BY published_at DESC NULLS LAST, created_at DESC

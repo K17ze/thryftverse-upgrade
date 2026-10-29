@@ -98,16 +98,7 @@ export function CoOwnGuideView() {
           </span>
           <Icon name="forward" size={18} className="shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5" />
         </Link>
-        <Link
-          href="/co-own/ledger"
-          className="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-row lg:px-5 lg:py-6 lg:first:pl-0 lg:last:pr-0"
-        >
-          <span>
-            <span className="block text-body font-semibold text-text-primary">Market tape</span>
-            <span className="mt-0.5 block text-meta text-text-secondary">Every execution across Co-Own, newest first</span>
-          </span>
-          <Icon name="forward" size={18} className="shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5" />
-        </Link>
+
       </nav>
     </div>
   );

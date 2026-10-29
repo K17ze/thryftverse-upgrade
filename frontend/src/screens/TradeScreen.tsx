@@ -19,11 +19,9 @@ import {
   CO_OWN_MAX_UNITS,
   TradeSide,
   TradeEligibility,
-  computeReservation,
   estimateFill,
   computeDepthWithinBand,
-  isBookFresh,
-  DEFAULT_FEE_SCHEDULE } from '../utils/tradeFlow';
+  isBookFresh } from '../utils/tradeFlow';
 import { parseApiError } from '../lib/apiClient';
 import {
   fetchCoOwnAssetById,
@@ -60,7 +58,7 @@ import { CoOwnNumericText } from '../components/ui/CoOwnNumericText';
 import { createStableId } from '../utils/createStableId';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { useConnectivity } from '../hooks/useConnectivity';
-import { formatCoOwnIze } from '../utils/currency';
+import { formatCoOwnGbp } from '../utils/currency';
 import { parseGbpToMinor, minorToGbp } from '../utils/money';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useCoOwnFeatureFlags } from '../hooks/useCoOwnFeatureFlags';
@@ -308,11 +306,6 @@ export default function TradeScreen() {
   );
 
   const protectionPrice = quote.hasLimitPrice ? quote.limitPrice : 0;
-
-  const reservation = React.useMemo(
-    () => computeReservation(side, quote.quantity, protectionPrice, { ...DEFAULT_FEE_SCHEDULE, rate: feeRate }, 0),
-    [feeRate, side, quote.quantity, protectionPrice]
-  );
 
   const depthContext = React.useMemo(() => {
     const { depthUnits, midPrice } = computeDepthWithinBand(side, visibleBook);
@@ -728,10 +721,10 @@ export default function TradeScreen() {
             side={side}
             mode={orderMode}
             units={quote.quantity}
-            unitPriceLabel={formatCoOwnIze(headlineMarketPrice)}
-            grossLabel={<CoOwnNumericText value={quote.grossValue} unit="1ZE" size="priceList" align="right" showUnit={false} />}
-            feeLabel={<CoOwnNumericText value={quote.fee} unit="1ZE" size="priceList" align="right" showUnit={false} />}
-            totalLabel={<CoOwnNumericText value={quote.netValue} unit="1ZE" size="priceLarge" align="right" showUnit={false} />}
+            unitPriceLabel={formatCoOwnGbp(orderMode === 'limit' ? effectiveLimitPrice : headlineMarketPrice)}
+            grossLabel={<CoOwnNumericText value={quote.grossValue} unit="GBP" size="priceList" align="right" />}
+            feeLabel={<CoOwnNumericText value={quote.fee} unit="GBP" size="priceList" align="right" />}
+            totalLabel={<CoOwnNumericText value={quote.netValue} unit="GBP" size="priceLarge" align="right" />}
             totalCaption={side === 'buy' ? `Including ${(feeRate * 100).toFixed(2).replace(/\.00$/, '')}% fee` : `After ${(feeRate * 100).toFixed(2).replace(/\.00$/, '')}% fee`}
             feeRate={feeRate}
             settlementLabel={settlementLabel}
@@ -743,9 +736,6 @@ export default function TradeScreen() {
             maxUnits={maxUnits}
             orderType={ticketOrderType}
             protectionPrice={protectionPrice}
-            reservation={{
-              totalReserve1ZE: reservation.totalReserve1ZE,
-              totalReserveUnits: reservation.totalReserveUnits }}
             fillEstimate={{
               avgFillPrice: fillEstimate.avgFillPrice,
               worstPrice: fillEstimate.worstPrice,
@@ -875,8 +865,8 @@ export default function TradeScreen() {
             <View style={styles.limitRow}>
               <Text style={[styles.inputLabel, { color: colors.textMuted }]} numberOfLines={1}>
                 {ticketOrderType === 'protected_instant'
-                  ? (side === 'buy' ? 'Maximum price per unit' : 'Minimum price per unit')
-                  : 'Limit price'}
+                  ? (side === 'buy' ? 'Maximum price per unit · GBP' : 'Minimum price per unit · GBP')
+                  : 'Limit price · GBP'}
               </Text>
               <View style={[styles.modePill, { backgroundColor: colors.brand }]}>
                 <Text style={[styles.modePillText, { color: colors.background }]} numberOfLines={1}>
@@ -893,15 +883,15 @@ export default function TradeScreen() {
               placeholder={ticketOrderType === 'protected_instant' ? 'Waiting for live ask or bid' : 'Enter limit price'}
               editable={ticketOrderType === 'limit'}
               accessibilityLabel={ticketOrderType === 'protected_instant'
-                ? (side === 'buy' ? 'Maximum price per unit' : 'Minimum price per unit')
-                : 'Limit price'}
+                ? (side === 'buy' ? 'Maximum price per unit in GBP' : 'Minimum price per unit in GBP')
+                : 'Limit price in GBP'}
             />
             <Text style={[styles.marketHint, { color: colors.textMuted }]} numberOfLines={3}>
               {ticketOrderType === 'protected_instant'
                 ? (protectedLimitPrice > 0
-                  ? `${side === 'buy' ? 'Buy up to' : 'Sell up to'} ${quantityInput || 1} units. Maximum price per unit: ${protectedLimitPrice.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 1ZE. Any unfilled quantity is cancelled immediately.`
+                  ? `${side === 'buy' ? 'Buy up to' : 'Sell up to'} ${quantityInput || 1} units. ${side === 'buy' ? 'Maximum' : 'Minimum'} price per unit: ${formatCoOwnGbp(protectedLimitPrice)}. Any unfilled quantity is cancelled immediately.`
                   : 'Waiting for a live quote to set your price limit.')
-                : `${side === 'buy' ? 'Buy' : 'Sell'} ${quantityInput || 1} units at ${effectiveLimitPrice.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 1ZE or ${side === 'buy' ? 'lower' : 'higher'}. The order stays open until expiry.`}
+                : `${side === 'buy' ? 'Buy' : 'Sell'} ${quantityInput || 1} units at ${formatCoOwnGbp(effectiveLimitPrice)} or ${side === 'buy' ? 'lower' : 'higher'}. The order stays open until expiry.`}
             </Text>
 
             {/* Duration — only for limit orders */}

@@ -82,7 +82,7 @@ function FontChoice({ font, text, selected, onSelect, colors, styles }: {
       accessibilityHint={readiness.failed ? 'Loads this font again' : 'Applies this typeface'}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: !readiness.ready && !readiness.failed, busy: !readiness.ready && !readiness.failed }}
-      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
+      >
       {readiness.ready ? <Text style={[styles.itemText,
         { color: selected ? colors.brand : colors.textPrimary, fontFamily: previewStyle.fontFamily }]}
         allowFontScaling={false} numberOfLines={1}>{text.length > 6 ? `${text.slice(0, 6)}…` : text}</Text>

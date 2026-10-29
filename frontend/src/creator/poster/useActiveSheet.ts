@@ -37,6 +37,7 @@ export type ActiveSheet =
   | 'reverse'
   | 'freezeFrame'
   | 'audioFade'
+  | 'motion'
   | null;
 
 type SheetAction =

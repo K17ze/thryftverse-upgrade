@@ -181,6 +181,10 @@ export function useCreateGroupChat({ navigation, route }: Props) {
 
       upsertConversation(conversation);
       show('Group chat created.', 'success');
+      // Reset the draft (fields, selection, staged media and the
+      // idempotency key) before navigating away so re-entering the
+      // flow starts clean instead of showing the previous group's data.
+      handleNewDraft();
       navigation.replace('Chat', { conversationId: conversation.id });
     } catch (err) {
       setCreateError(parseApiError(err, 'Could not create the group. Check your connection and try again.').message);
@@ -233,7 +237,6 @@ export function useCreateGroupChat({ navigation, route }: Props) {
     onBackToSelect: handleBackToSelect,
     onCreateGroup: () => void handleCreateGroup(),
     onRetryCreate: handleRetryCreate,
-    onNewDraft: handleNewDraft,
     onRetrySearch: handleRetrySearch,
     onBack: handleGoBack,
   };

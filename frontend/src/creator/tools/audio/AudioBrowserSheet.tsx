@@ -31,7 +31,7 @@ import {
   Typography,
   FontFamily,
   Control,
-  Stroke } from '../../../theme/designTokens';
+  Stroke, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
@@ -183,8 +183,18 @@ export function AudioBrowserSheet({
 
   const handleConfirm = useCallback(() => {
     if (!reducedMotion) haptic.medium();
-    onConfirm(config);
-  }, [config, haptic, onConfirm, reducedMotion]);
+    // Merge the resolved track's real metadata so the music layer payload
+    // carries the authored track — not placeholders. `selectedTrack` is
+    // null today (the library has no backend) but the wiring is complete.
+    onConfirm({
+      ...config,
+      trackId: selectedTrack?.id ?? config.trackId,
+      trackName: selectedTrack?.title,
+      artistName: selectedTrack?.artist,
+      previewUrl: selectedTrack?.uri,
+      durationMs: selectedTrack?.durationMs,
+    });
+  }, [config, haptic, onConfirm, reducedMotion, selectedTrack]);
 
   const handleClose = useCallback(() => {
     if (!reducedMotion) haptic.light();
@@ -505,7 +515,7 @@ function OriginalAudioTabBody({
         accessibilityHint="Uses the video's original audio"
         accessibilityRole="switch"
         accessibilityState={{ checked: keepOriginal }}
-        hitSlop={{ top: 8, bottom: 8, left: 0, right: 0 }}
+        
       >
         <View style={styles.toggleTextWrap}>
           <Text style={[styles.toggleTitle, { color: colors.textPrimary }]}>
@@ -578,7 +588,7 @@ function PreviewButton({ colors, disabled, haptic, reducedMotion }: PreviewButto
     <Pressable
       onPress={handlePress}
       disabled={disabled}
-      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      hitSlop={HitSlop.around(Control.hit)}
       style={[
         styles.previewBtn,
         { borderColor: disabled ? colors.border : colors.brand },

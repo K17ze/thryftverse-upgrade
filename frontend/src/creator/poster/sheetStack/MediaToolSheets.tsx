@@ -18,6 +18,10 @@ import { SpeedCurveEditor } from '../speedcurves/SpeedCurveEditor';
 import type { SpeedCurve } from '../speedcurves/SpeedCurveTypes';
 import { DEFAULT_SPEED_CURVE } from '../speedcurves/SpeedCurveTypes';
 import { ReverseToggle, FreezeFramePicker, AudioFadeControls } from '../tools';
+import { MotionEffectPicker } from '../../tools/effects/MotionEffectPicker';
+import { GridLayoutPicker } from '../../tools/effects/GridLayoutPicker';
+import type { MotionEffectId } from '../../../../modules/thryft-media-export/src/motionEffects';
+import type { GridLayout } from '../../../../modules/thryft-media-export/src/gridLayout';
 import {
   CreatorColorPicker,
   toHexString,
@@ -25,7 +29,7 @@ import {
   type CreatorColor,
   type RecentColor,
 } from '../../color';
-import type { CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
+import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
 import type { PosterSheetStackStyles } from '../PosterSheetStack';
 
 type Haptic = ReturnType<typeof useHaptic>;
@@ -38,6 +42,7 @@ interface MediaToolSheetsProps {
   closeSheet: () => void;
   selectedLayer: CreatorLayer | null;
   page: CreatorPage | undefined;
+  document: CreatorDocument;
   updateLayer: (id: string, updates: Partial<CreatorLayer>, label?: string) => void;
   // Transitions
   showTransitions: boolean;
@@ -53,15 +58,24 @@ interface MediaToolSheetsProps {
   showSpeedCurve: boolean;
   selectedMediaSpeedCurve: SpeedCurve | null;
   handleSpeedCurveChange: (nextCurve: SpeedCurve) => void;
-  // Reverse / freeze frame / audio fade
+  // Reverse / freeze frame / audio fade / motion
   showReverse: boolean;
   showFreezeFrame: boolean;
   showAudioFade: boolean;
+  showMotion: boolean;
   // Text color picker
   showTextColorPicker: boolean;
   setShowTextColorPicker: (v: boolean) => void;
   colorRecents: RecentColor[];
   commitRecentColor: (color: CreatorColor) => void;
+}
+
+/** A page's media thumbnail for the rail's frame-pair preview: the video
+ *  poster frame, else the image itself. */
+function pageThumbnailUri(p: CreatorPage | undefined): string | undefined {
+  const m = p?.layers.find((l) => l.type === 'media' && !l.hidden);
+  if (m?.type !== 'media') return undefined;
+  return m.payload.thumbnailUri ?? (m.payload.mediaType === 'image' ? m.payload.mediaUri : undefined);
 }
 
 export function MediaToolSheets({
@@ -72,6 +86,7 @@ export function MediaToolSheets({
   closeSheet,
   selectedLayer,
   page,
+  document,
   updateLayer,
   showTransitions,
   currentTransitionId,
@@ -87,10 +102,18 @@ export function MediaToolSheets({
   showReverse,
   showFreezeFrame,
   showAudioFade,
+  showMotion,
   showTextColorPicker,
   setShowTextColorPicker,
   colorRecents,
   commitRecentColor }: MediaToolSheetsProps) {
+  // Frame-pair thumbnails for the transition rail's live previews — the
+  // tile animates the user's own outgoing/incoming frames when both exist.
+  const pageIndex = document.pages.findIndex((p) => p.id === page?.id);
+  const fromThumbnailUri = pageThumbnailUri(page);
+  const toThumbnailUri = pageThumbnailUri(
+    pageIndex >= 0 ? document.pages[pageIndex + 1] : undefined,
+  );
   return (
     <>
       {/* ── Transitions sheet (Phase 9) ─────────────────────────────── */}
@@ -112,6 +135,8 @@ export function MediaToolSheets({
               presets={TRANSITION_PRESETS}
               selectedId={currentTransitionId}
               onSelect={handleTransitionSelect}
+              fromThumbnailUri={fromThumbnailUri}
+              toThumbnailUri={toThumbnailUri}
             />
             <View style={{ height: Space.md }} />
           </ScrollView>
@@ -143,7 +168,7 @@ export function MediaToolSheets({
                 : (page?.durationMs ?? 5000)
             }
             keyframes={selectedLayerKeyframes}
-            layerDefaults={{ x: selectedLayer.x, rotation: selectedLayer.rotation }}
+            layerDefaults={{ x: selectedLayer.x, y: selectedLayer.y, rotation: selectedLayer.rotation }}
             onAddKeyframe={handleAddKeyframe}
             onUpdateKeyframe={handleUpdateKeyframe}
             onRemoveKeyframe={handleRemoveKeyframe}
@@ -269,6 +294,122 @@ export function MediaToolSheets({
               haptic.medium();
             }}
           />
+        </GlassSheet>
+      )}
+      {/* ── Motion effect picker sheet ──────────────────────────────── */}
+      {/* The "Motion" family — animated transform overlays (handheld,
+          ken-burns, zoom bursts, sway, settle) on the media layer. The
+          swatches play the layer's own thumbnail through the shared
+          evaluator; the same evaluator drives the canvas preview and the
+          backend FFmpeg staircase. */}
+      {showMotion && selectedLayer && selectedLayer.type === 'media' && (
+        <GlassSheet
+          title="Motion"
+          onClose={closeSheet}
+          doneHint="Closes the motion effect picker"
+          paddingBottom={sheetPaddingBottom}
+        >
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            style={styles.effectsSheetScroll}
+          >
+            <MotionEffectPicker
+              sourceUri={
+                selectedLayer.payload.thumbnailUri
+                ?? (selectedLayer.payload.mediaType === 'image' ? selectedLayer.payload.mediaUri : '')
+              }
+              selectedId={selectedLayer.payload.motionEffect?.id ?? null}
+              intensity={selectedLayer.payload.motionEffect?.intensity ?? 1}
+              onSelect={(id: MotionEffectId | null) => {
+                updateLayer(selectedLayer.id, {
+                  type: 'media',
+                  payload: {
+                    ...selectedLayer.payload,
+                    motionEffect: id ? { id, intensity: selectedLayer.payload.motionEffect?.intensity ?? 1 } : undefined,
+                    // grid-zoom IS a grid — picking it retires any
+                    // authored collage so the two tilings never stack
+                    // (the evaluator also prefers an authored gridLayout).
+                    gridLayout: id === 'grid-zoom' ? undefined : selectedLayer.payload.gridLayout,
+                  },
+                }, id ? 'Apply motion effect' : 'Remove motion effect');
+                haptic.medium();
+              }}
+              onIntensityChange={(value) => {
+                if (!selectedLayer.payload.motionEffect) return;
+                updateLayer(selectedLayer.id, {
+                  type: 'media',
+                  payload: {
+                    ...selectedLayer.payload,
+                    motionEffect: { id: selectedLayer.payload.motionEffect.id, intensity: value },
+                  },
+                }, 'Set motion intensity');
+              }}
+            />
+            {/* ── Grid collage — the tiled layout family (IG
+                video_grid_collage / static_grid). Same tool surface as
+                motion: the layer tiles into N×N cells, every cell showing
+                the whole media, with the manifest's linear zoom-out
+                intro. Rendered by the shared gridLayout evaluator on the
+                Skia preview, the still exporters, and the FFmpeg xstack
+                stage — never a fake. */}
+            <View style={{ height: Space.md }} />
+            <Text style={{ color: colors.textMuted, paddingHorizontal: Space.md, marginBottom: Space.xs }}>
+              Grid collage
+            </Text>
+            <GridLayoutPicker
+              sourceUri={
+                selectedLayer.payload.thumbnailUri
+                ?? (selectedLayer.payload.mediaType === 'image' ? selectedLayer.payload.mediaUri : '')
+              }
+              value={selectedLayer.payload.gridLayout ?? null}
+              onSelect={(layout: GridLayout | null) => {
+                updateLayer(selectedLayer.id, {
+                  type: 'media',
+                  payload: {
+                    ...selectedLayer.payload,
+                    gridLayout: layout ?? undefined,
+                    // An authored collage wins over the grid-zoom motion
+                    // preset — clear it so the layer never stacks both.
+                    motionEffect: layout && selectedLayer.payload.motionEffect?.id === 'grid-zoom'
+                      ? undefined
+                      : selectedLayer.payload.motionEffect,
+                  },
+                }, layout ? 'Apply grid collage' : 'Remove grid collage');
+                haptic.medium();
+              }}
+              onIntroCommit={(introMs) => {
+                if (!selectedLayer.payload.gridLayout) return;
+                updateLayer(selectedLayer.id, {
+                  type: 'media',
+                  payload: {
+                    ...selectedLayer.payload,
+                    gridLayout: { ...selectedLayer.payload.gridLayout, introMs },
+                  },
+                }, 'Set grid intro');
+              }}
+            />
+            {/* Honest-degrade note — the same grammar the reverse/freeze
+                sheets use. The native VideoView cannot be sampled
+                per-pixel (skiaVideoFrames is a hidden capability), so a
+                grid on a VIDEO layer — authored collage or the grid-zoom
+                preset — previews as the poster-frame grid; FFmpeg's
+                split→scale→xstack export tiles the real moving video.
+                The layout is real; only the cell motion waits for
+                export. */}
+            {selectedLayer.payload.mediaType === 'video'
+              && (selectedLayer.payload.gridLayout
+                || selectedLayer.payload.motionEffect?.id === 'grid-zoom') && (
+              <Text
+                style={[
+                  styles.previewNotReflectedNote,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Preview tiles the video's poster frame — cells stay still. Each cell plays the video when exported.
+              </Text>
+            )}
+            <View style={{ height: Space.md }} />
+          </ScrollView>
         </GlassSheet>
       )}
       {/* ── Text color picker sheet ──────────────────────────────────── */}

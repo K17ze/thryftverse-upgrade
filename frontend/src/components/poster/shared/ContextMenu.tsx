@@ -81,6 +81,16 @@ export interface ContextMenuProps {
   /** Optional title shown in the sheet header. Defaults to "Options". */
   title?: string;
   /**
+   * Accessibility announcement spoken when the sheet opens. Defaults to
+   * `${title} menu opened` — pass a translated string for non-English UIs.
+   */
+  openedAnnouncement?: string;
+  /**
+   * Accessibility label for the tap-to-dismiss backdrop. Defaults to
+   * "Close menu" — pass a translated string for non-English UIs.
+   */
+  closeMenuLabel?: string;
+  /**
    * Accent colour for non-destructive action icons. Defaults to the theme
    * brand colour. Pass a layer accent colour to match the selected layer.
    */
@@ -98,6 +108,8 @@ export function ContextMenu({
   visible,
   children,
   title = 'Options',
+  openedAnnouncement,
+  closeMenuLabel = 'Close menu',
   accentColor,
   enabled = true }: ContextMenuProps) {
   const { colors } = useAppTheme();
@@ -129,7 +141,7 @@ export function ContextMenu({
           easing: Easing.out(Easing.cubic) });
       }
       runOnJS(haptic.medium)();
-      runOnJS(AccessibilityInfo.announceForAccessibility)(`${title} menu opened`);
+      runOnJS(AccessibilityInfo.announceForAccessibility)(openedAnnouncement ?? `${title} menu opened`);
     } else {
       if (reducedMotion) {
         slideSV.value = 0;
@@ -192,7 +204,7 @@ export function ContextMenu({
             <Pressable
               style={StyleSheet.absoluteFill}
               onPress={onDismiss}
-              accessibilityLabel="Close menu"
+              accessibilityLabel={closeMenuLabel}
               accessibilityRole="button"
             />
           </Reanimated.View>

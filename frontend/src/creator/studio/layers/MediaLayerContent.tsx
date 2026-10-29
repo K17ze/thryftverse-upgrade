@@ -5,16 +5,16 @@ import { AppIcon } from '../../../components/common/AppIcon';
 import {
   Canvas as SkiaCanvas,
   Image as SkiaImage,
-  ColorMatrix as SkiaColorMatrix,
   Mask as SkiaMask,
   useImage as useSkiaImage,
   Fit as SkiaFit,
   Blur as SkiaBlur,
   Rect as SkiaRect,
-  RadialGradient as SkiaRadialGradient,
-  Turbulence as SkiaTurbulence,
   Group as SkiaGroup,
-  vec } from '@shopify/react-native-skia';
+  Paint as SkiaPaint,
+  Shader as SkiaShader,
+  ImageShader as SkiaImageShader,
+  FilterMode } from '@shopify/react-native-skia';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Video, ResizeMode } from '../../../components/compat/Video';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -24,9 +24,25 @@ import { computeVolumeAtTime } from '../../core/audio';
 import type { ProjectedClip } from '../../core/playback';
 import { isInFreezeWindow, useFreezeFramePreview } from '../../poster/useFreezeFramePreview';
 import {
-  evaluateCompositionEffectStack,
-  multiplyMatrix,
-  type EvaluatedEffect } from '../../core/playback/EffectEvaluator';
+  evaluateSegmentedEffectStack } from '../../core/playback/EffectEvaluator';
+import type { CompiledEffects } from '../../../../modules/thryft-media-export/src/colorPipeline';
+import { seedFromId } from '../../../../modules/thryft-media-export/src/colorPipeline';
+import {
+  developUniforms,
+  getChromaKeyEffect,
+  getDevelopEffect,
+  getLutImage,
+  needsDevelopShader } from '../../../../modules/thryft-media-export/src/effectShader';
+import {
+  chromaKeyUniforms,
+  type GreenScreenRecipe } from '../../../../modules/thryft-media-export/src/chromaKey';
+import {
+  GRID_ZOOM_SIZE,
+  gridCellRects,
+  gridPatternScale,
+  gridZoomPatternScale,
+  normalizeGridLayout } from '../../../../modules/thryft-media-export/src/gridLayout';
+import { normalizeMotionEffect } from '../../../../modules/thryft-media-export/src/motionEffects';
 import {
   getActiveAdjustmentLayers,
   applyAdjustmentLayersToClip } from '../../core/playback/AdjustmentLayerEvaluator';
@@ -111,6 +127,33 @@ export function MediaLayerContent({
   const useSkiaVideoFrames = resolvedLayer?.useSkiaVideoFrames ?? false;
   const resolvedEffectGraph = resolvedLayer?.effectGraph;
 
+  // ── Grid collage / grid zoom ──────────────────────────────────────
+  // payload.gridLayout: the layer tiles into an N×N grid — every cell
+  // shows the whole layer content (`fract(uv*N)` semantics, IG
+  // video_grid_collage/static_grid family). The `grid-zoom` motion
+  // preset (IG video_grid_zoom) resolves the same way through a
+  // synthetic 3×3 grid — the evaluator carries it on resolvedLayer;
+  // absent the resolved layer we evaluate the shared module directly.
+  // An authored gridLayout wins when both are set (the sheet keeps them
+  // mutually exclusive). Renderers degrade per gridLayout.ts's contract:
+  // Skia paths tile the sampling shader in repeat mode; the native
+  // video path (no Skia frame access) tiles the poster frame in a view
+  // grid — the authored LAYOUT is real, only the per-cell frames are
+  // static there.
+  const authoredGrid = normalizeGridLayout(payload.gridLayout);
+  const gridZoomEffect = !authoredGrid ? normalizeMotionEffect(payload.motionEffect) : undefined;
+  const isGridZoom = gridZoomEffect?.id === 'grid-zoom' && gridZoomEffect.intensity > 0;
+  const gridSize = authoredGrid?.size ?? (isGridZoom ? GRID_ZOOM_SIZE : 0);
+  const patternScale = authoredGrid
+    ? (resolvedLayer?.gridLayout?.patternScale
+        ?? gridPatternScale(authoredGrid, clipRelMs))
+    : isGridZoom
+      ? (resolvedLayer?.gridLayout?.patternScale
+          ?? (gridZoomPatternScale(clipRelMs) * gridZoomEffect!.intensity
+            + (1 - gridZoomEffect!.intensity)))
+      : 1;
+  const hasGrid = gridSize > 0 && patternScale < 1;
+
   // ── Effect evaluation ───────────────────────────────────────────
   // Evaluate the clip's own effect stack, then merge any active adjustment
   // layers (Meta Edits August 2026). Adjustment layers apply a global grade
@@ -121,10 +164,10 @@ export function MediaLayerContent({
   //   - color matrices are multiplied (composes the grades)
   //   - blur radii take the maximum
   //   - vignette / grain amounts are summed (clamped to 0..1)
-  const evaluatedEffect = useMemo<EvaluatedEffect>(() => {
+  const compiled = useMemo<CompiledEffects>(() => {
     // Compare-to-original: when the user long-presses the canvas background,
     // skip all effect evaluation so they see the ungraded image.
-    if (compareOriginal) return {};
+    if (compareOriginal) return evaluateSegmentedEffectStack([]).compiled;
     const clipEffects = payload.effects ?? [];
     // Resolve active adjustment layers from the sibling set at the current
     // time. siblingLayers excludes this clip but includes adjustment layers
@@ -137,8 +180,8 @@ export function MediaLayerContent({
     // No adjustment layers -> evaluate the clip's own effects directly
     // (preserves the original fast path).
     if (adjustmentLayers.length === 0) {
-      if (clipEffects.length === 0) return {};
-      return evaluateCompositionEffectStack(clipEffects, 1);
+      if (clipEffects.length === 0) return evaluateSegmentedEffectStack([]).compiled;
+      return evaluateSegmentedEffectStack([{ effects: clipEffects, intensity: 1 }]).compiled;
     }
 
     // Build the combined segment stack: clip effects first, then each
@@ -149,48 +192,10 @@ export function MediaLayerContent({
       clipRelMs,
     );
 
-    // Evaluate each segment with its own intensity and merge.
-    let colorMatrix: number[] | undefined;
-    let blurRadius = 0;
-    let vignetteAmount = 0;
-    let grainAmount = 0;
-    let hasBlur = false;
-    let hasVignette = false;
-    let hasGrain = false;
-
-    for (const segment of combined.segments) {
-      const segResult = evaluateCompositionEffectStack(segment.effects, segment.intensity);
-      if (segResult.colorMatrix) {
-        if (colorMatrix) {
-          // Multiply matrices to compose the grades.
-          colorMatrix = multiplyMatrix(colorMatrix, segResult.colorMatrix);
-        } else {
-          colorMatrix = [...segResult.colorMatrix];
-        }
-      }
-      if (segResult.blurRadius !== undefined && segResult.blurRadius > 0) {
-        blurRadius = Math.max(blurRadius, segResult.blurRadius);
-        hasBlur = true;
-      }
-      if (segResult.vignetteAmount !== undefined && segResult.vignetteAmount > 0) {
-        vignetteAmount += segResult.vignetteAmount;
-        hasVignette = true;
-      }
-      if (segResult.grainAmount !== undefined && segResult.grainAmount > 0) {
-        grainAmount += segResult.grainAmount;
-        hasGrain = true;
-      }
-    }
-
-    const result: EvaluatedEffect = {};
-    if (colorMatrix) result.colorMatrix = colorMatrix;
-    if (hasBlur && blurRadius > 0) result.blurRadius = blurRadius;
-    if (hasVignette && vignetteAmount > 0) result.vignetteAmount = Math.min(1, vignetteAmount);
-    if (hasGrain && grainAmount > 0) result.grainAmount = Math.min(1, grainAmount);
-    return result;
+    return evaluateSegmentedEffectStack(
+      combined.segments.map((s) => ({ effects: s.effects, intensity: s.intensity })),
+    ).compiled;
   }, [payload.effects, siblingLayers, clipRelMs, layer.id, compareOriginal]);
-
-  const hasColorMatrix = !!evaluatedEffect?.colorMatrix && evaluatedEffect.colorMatrix.length === 20;
 
   // ── Mask evaluation ──────────────────────────────────────────────
   // If the layer has a maskRef, we composite the media with the mask
@@ -204,15 +209,38 @@ export function MediaLayerContent({
   // ── Skia image for effect/mask rendering ─────────────────────────
   // For images with effects or masks, we load the image via Skia's
   // useImage hook so we can render it inside a Skia Canvas with
-  // ColorMatrix and Mask components.
-  const hasBlur = (evaluatedEffect?.blurRadius ?? 0) > 0;
-  const hasVignette = (evaluatedEffect?.vignetteAmount ?? 0) > 0;
-  const hasGrain = (evaluatedEffect?.grainAmount ?? 0) > 0;
+  // develop shader and Mask components.
+  const hasBlur = compiled.blurRadius > 0;
   const skiaImage = useSkiaImage(payload.mediaUri);
-  // Every evaluated channel must reach pixels — gating on only
-  // colorMatrix/mask silently dropped blur, vignette, and grain
-  // (the evaluator produced values nothing rendered).
-  const useSkiaRendering = (hasColorMatrix || hasMask || hasBlur || hasVignette || hasGrain) && !!skiaImage;
+  const useDevelop = needsDevelopShader(compiled);
+  const developEffect = useDevelop ? getDevelopEffect() : null;
+  const lutImage = useDevelop && developEffect ? getLutImage(compiled) : null;
+
+  // ── Green screen (chroma key) ────────────────────────────────────
+  // The capture-time recipe lands on payload.greenScreen: key the media's
+  // keyColor out of its own pixels, despill the surviving edge, and
+  // composite the authored backdrop underneath — the same maths the
+  // backend bakes (shared chromaKey.ts module). The keyed result feeds
+  // the develop shader as its `image` child when a grade is also applied,
+  // so keying happens on the captured pixels and grading on the despilled
+  // survivors — identical ordering to the backend raster pass.
+  const greenScreen: GreenScreenRecipe | undefined = payload.greenScreen;
+  const gsBgImage = useSkiaImage(greenScreen?.backgroundUri || null);
+  const chromaEffect = greenScreen ? getChromaKeyEffect() : null;
+  // The recipe only exists with a backdrop — the backend's parseGreenScreen
+  // requires backgroundUri + keyColor, so an empty URI keys nothing anywhere.
+  const useChromaKey = !!greenScreen?.backgroundUri && !!greenScreen.keyColor && !!chromaEffect;
+  const chromaUniforms = useMemo(
+    () => (greenScreen ? chromaKeyUniforms(greenScreen) : null),
+    [greenScreen],
+  );
+
+  // Every evaluated channel must reach pixels — the develop shader covers
+  // colour grade, sharpness, vignette, and grain; the chroma-key shader
+  // cuts the alpha mask; blur stays an image filter; masks still use the
+  // alpha Mask path.
+  const useSkiaRendering = (useDevelop || hasMask || hasBlur || useChromaKey || hasGrid) && !!skiaImage;
+  const shaderReady = useDevelop && !!developEffect && !!lutImage;
 
   // ── Skia fit + focal-point transform ─────────────────────────────
   // Computed unconditionally (rules-of-hooks) — used only when
@@ -240,6 +268,28 @@ export function MediaLayerContent({
     const dy = (0.5 - payload.focalPoint.y) * overflowY;
     return [{ translateX: dx }, { translateY: dy }];
   }, [fit, payload.focalPoint, skiaImage, width, height]);
+
+  // ── Grid collage sampling transform ────────────────────────────────
+  // A repeat-tile ImageShader whose local matrix scales the layer-fitted
+  // image by `patternScale` about the layer centre: s = 1/N paints the
+  // N×N grid (`fract(uv*N)` semantics — every cell shows the whole
+  // layer content); the intro animates s 1 → 1/N, the same read as the
+  // iglu's centre-cell zoom. Focal art direction composes after the
+  // tile scale (the shifted pattern is what tiles).
+  const gridShaderTransform = useMemo(() => {
+    if (!hasGrid) return focalTransform;
+    const cx = width / 2;
+    const cy = height / 2;
+    return [
+      { translateX: cx }, { translateY: cy },
+      { scaleX: patternScale }, { scaleY: patternScale },
+      { translateX: -cx }, { translateY: -cy },
+      ...(focalTransform ?? []),
+    ];
+  }, [hasGrid, patternScale, focalTransform, width, height]);
+  const gridTileMode = hasGrid
+    ? ({ tx: 'repeat', ty: 'repeat' } as const)
+    : ({ tx: 'clamp', ty: 'clamp' } as const);
 
   // ── Video playback state ─────────────────────────────────────────
   // When a playback clock is provided, video play/pause follows the clock.
@@ -280,7 +330,7 @@ export function MediaLayerContent({
     // Skia video frame path: when the render profile supports
     // skiaVideoFrames, decode the video via useVideo and render the
     // current frame as a Skia image inside a Canvas — the same
-    // ColorMatrix / Mask / shader pipeline used for images. This is
+    // develop shader / Mask pipeline used for images. This is
     // gated by the capability registry (skiaVideoFrames + videoEffect
     // both hidden today), so the native VideoView path below remains
     // the live path until the capabilities are flipped to supported.
@@ -297,7 +347,74 @@ export function MediaLayerContent({
           volume={volume}
           onError={() => setVideoError(true)}
           colors={colors}
+          gridLayout={resolvedLayer?.gridLayout}
         />
+      );
+    }
+    // Grid collage / grid zoom on the native video path: the VideoView
+    // cannot be sampled per-pixel, so the preview tiles the layer's
+    // POSTER FRAME — the authored N×N layout and the container zoom are
+    // real, only the per-cell frames are static (gridLayout.ts degrade
+    // contract). `zoom = size·patternScale` magnifies the fixed cell
+    // arrangement about the centre: collage runs size → 1 (one cell →
+    // full grid); grid-zoom runs 1 → size (full grid → centre cell) and
+    // falls through to the live Video at patternScale ≥ 1 — the zoom's
+    // end pose IS the untiled stream. The VideoView stays mounted
+    // invisibly so the layer's audio still auditions. When no poster
+    // frame exists the video renders untiled — an honest no-op, never
+    // a fake.
+    if (gridSize > 0 && payload.thumbnailUri && patternScale < 1) {
+      const zoom = gridSize * patternScale;
+      const cells = gridCellRects(gridSize, width, height);
+      return (
+        <>
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <View
+              style={{
+                position: 'absolute',
+                left: width / 2 - (width * zoom) / 2,
+                top: height / 2 - (height * zoom) / 2,
+                width: width * zoom,
+                height: height * zoom,
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+              }}
+            >
+              {cells.map((cell, i) => (
+                <CachedImage
+                  key={i}
+                  uri={payload.thumbnailUri!}
+                  style={{
+                    position: 'absolute',
+                    left: cell.x * zoom,
+                    top: cell.y * zoom,
+                    width: cell.width * zoom + 0.5,
+                    height: cell.height * zoom + 0.5,
+                  }}
+                  contentFit="cover"
+                  focalPoint={payload.focalPoint}
+                />
+              ))}
+            </View>
+          </View>
+          <View style={[StyleSheet.absoluteFill, { opacity: 0 }]} pointerEvents="none">
+            <Video
+              key={`${layer.id}-${payload.mediaUri}`}
+              source={{ uri: payload.mediaUri }}
+              style={StyleSheet.absoluteFill}
+              resizeMode={ResizeMode.COVER}
+              shouldPlay={shouldPlay}
+              isMuted={isMuted}
+              volume={effectiveVolume}
+              isLooping={isLooping}
+              onError={() => setVideoError(true)}
+            />
+          </View>
+          <View style={[mediaStyles.videoBadge, { backgroundColor: colors.mediaOverlayScrim }]} pointerEvents="none" accessibilityLabel="Video media layer with grid collage"
+          accessibilityHint="Shows the video as a tiled grid using its poster frame" accessibilityRole="image">
+            <AppIcon name="videocam" variant="filled" size="micro" color="scrimTextPrimary" decorative />
+          </View>
+        </>
       );
     }
     return (
@@ -354,12 +471,107 @@ export function MediaLayerContent({
 
   // ── Image rendering with Skia effects/mask ───────────────────────
   // When the image has effects (color matrix) or a mask, render it via
-  // a Skia Canvas with ColorMatrix and Mask components. Otherwise, use
+  // a Skia Canvas with the develop shader and Mask. Otherwise, use
   // the standard CachedImage for memory/disk caching and BlurHash support.
   if (useSkiaRendering) {
+    // The keyed foreground: the media image through the chroma-key shader,
+    // cutting alpha by CbCr distance to the key colour. When a develop
+    // grade is also present the keyed output becomes the develop shader's
+    // `image` child — key on captured pixels, grade the despilled
+    // survivors (the backend's key → LUT ordering).
+    const keyedSource = useChromaKey ? (
+      <SkiaShader
+        source={chromaEffect!}
+        uniforms={chromaUniforms!}
+      >
+        <SkiaImageShader
+          image={skiaImage}
+          fit={fit}
+          rect={{ x: 0, y: 0, width, height }}
+          transform={gridShaderTransform}
+          {...gridTileMode}
+          sampling={{ filter: FilterMode.Linear }}
+        />
+      </SkiaShader>
+    ) : null;
+
+    const mediaContent = shaderReady ? (
+      <SkiaRect x={0} y={0} width={width} height={height}>
+        <SkiaShader
+          source={developEffect!}
+          uniforms={developUniforms(compiled, 0, 0, width, height, seedFromId(layer.id))}
+        >
+          {keyedSource ?? (
+            <SkiaImageShader
+              image={skiaImage}
+              fit={fit}
+              rect={{ x: 0, y: 0, width, height }}
+              transform={gridShaderTransform}
+              {...gridTileMode}
+              sampling={{ filter: FilterMode.Linear }}
+            />
+          )}
+          <SkiaImageShader
+            image={lutImage}
+            fit="fill"
+            rect={{ x: 0, y: 0, width: lutImage!.width(), height: lutImage!.height() }}
+            tx="clamp"
+            ty="clamp"
+            sampling={{ filter: FilterMode.Linear }}
+          />
+        </SkiaShader>
+      </SkiaRect>
+    ) : keyedSource ? (
+      <SkiaRect x={0} y={0} width={width} height={height}>
+        {keyedSource}
+      </SkiaRect>
+    ) : hasGrid ? (
+      // Grid collage on an uneffected image — a bare repeat-tile
+      // ImageShader inside a rect paint. Same sampling as the develop
+      // path, just without the grade stage in front of it.
+      <SkiaRect x={0} y={0} width={width} height={height}>
+        <SkiaImageShader
+          image={skiaImage!}
+          fit={fit}
+          rect={{ x: 0, y: 0, width, height }}
+          transform={gridShaderTransform}
+          {...gridTileMode}
+          sampling={{ filter: FilterMode.Linear }}
+        />
+      </SkiaRect>
+    ) : (
+      <SkiaImage
+        image={skiaImage!}
+        x={0}
+        y={0}
+        width={width}
+        height={height}
+        fit={fit}
+        transform={focalTransform}
+      />
+    );
+    const blurred = hasBlur ? (
+      <SkiaGroup layer={<SkiaPaint><SkiaBlur blur={compiled.blurRadius} /></SkiaPaint>}>
+        {mediaContent}
+      </SkiaGroup>
+    ) : mediaContent;
     return (
       <SkiaCanvas style={{ width, height }} accessibilityLabel="Media layer with effects"
       accessibilityHint="Renders the media with applied effects" accessibilityRole="image">
+        {/* Chroma-key backdrop — cover-fills the layer bounds UNDER the
+            keyed foreground, exactly as the backend composites it. When
+            the backdrop fails to decode the keyed alpha still reads
+            through to the canvas, matching a missing-background export. */}
+        {useChromaKey && gsBgImage ? (
+          <SkiaImage
+            image={gsBgImage}
+            x={0}
+            y={0}
+            width={width}
+            height={height}
+            fit="cover"
+          />
+        ) : null}
         {hasMask && skiaMaskImage ? (
           <SkiaMask
             mode="alpha"
@@ -375,52 +587,10 @@ export function MediaLayerContent({
               />
             }
           >
-            <SkiaImage
-              image={skiaImage!}
-              x={0}
-              y={0}
-              width={width}
-              height={height}
-              fit={fit}
-              transform={focalTransform}
-            >
-              {hasBlur && <SkiaBlur blur={evaluatedEffect!.blurRadius!} />}
-              {hasColorMatrix && (
-                <SkiaColorMatrix matrix={evaluatedEffect!.colorMatrix!} />
-              )}
-            </SkiaImage>
+            {blurred}
           </SkiaMask>
         ) : (
-          <SkiaImage
-            image={skiaImage!}
-            x={0}
-            y={0}
-            width={width}
-            height={height}
-            fit={fit}
-            transform={focalTransform}
-          >
-            {hasBlur && <SkiaBlur blur={evaluatedEffect!.blurRadius!} />}
-            {hasColorMatrix && (
-              <SkiaColorMatrix matrix={evaluatedEffect!.colorMatrix!} />
-            )}
-          </SkiaImage>
-        )}
-        {hasVignette && (
-          <SkiaRect x={0} y={0} width={width} height={height}>
-            <SkiaRadialGradient
-              c={vec(width / 2, height / 2)}
-              r={Math.max(width, height) * 0.75}
-              colors={['transparent', `rgba(0,0,0,${Math.min(1, evaluatedEffect!.vignetteAmount!)})`]}
-            />
-          </SkiaRect>
-        )}
-        {hasGrain && (
-          <SkiaGroup blendMode="overlay" opacity={Math.min(1, evaluatedEffect!.grainAmount!) * 0.4}>
-            <SkiaRect x={0} y={0} width={width} height={height}>
-              <SkiaTurbulence freqX={0.9} freqY={0.9} octaves={2} />
-            </SkiaRect>
-          </SkiaGroup>
+          blurred
         )}
       </SkiaCanvas>
     );

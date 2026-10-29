@@ -24,6 +24,7 @@
 import type { CreatorDocument, CreatorPage, CreatorLayer } from '../projectStore/composition';
 import type { SpeedCurve } from '../../poster/speedcurves/SpeedCurveTypes';
 import { averageSpeed } from '../../poster/speedcurves/SpeedCurveTypes';
+import { effectiveBoundaryWindowMs } from '../../poster/transitions/engine/transitionTiming';
 
 // ── Projected types ─────────────────────────────────────────────────
 
@@ -89,29 +90,63 @@ export type ProjectedTimeline = {
  *    - Use trimStartMs/trimEndMs from payload (default to 0..videoDurationMs)
  *    - Compute durationMs = (trimEnd - trimStart) / speed
  *    - If speedCurve present, use averageSpeed() for duration
- *    - timelineStartMs = cumulative sum of previous clip durations
+ *    - timelineStartMs = cumulative position, MINUS the window the
+ *      preceding boundary's transition consumes (see below)
  * 3. For each page, find non-media layers → create ProjectedOverlays:
  *    - Use layer.timeRange if present, otherwise assign to the clip's range
- * 4. Compute totalDurationMs = sum of all clip durations
+ * 4. Compute totalDurationMs = folded accumulation end (sum of clip
+ *    durations minus consumed transition windows)
+ *
+ * Page-boundary transitions consume real timeline — the same window math
+ * the backend `buildXfadeChain` emits as `xfade offset/duration`: the
+ * blend overlaps the outgoing page's tail with the incoming page's head,
+ * so each boundary shortens the sequence by its effective window
+ * (`effectiveBoundaryWindowMs` — the strict `< accumulated` / `< incoming
+ * span` gate mirrors the chain's concat degrade). Clip starts therefore
+ * equal the chain's input offsets and `totalDurationMs` equals its
+ * `totalDurationSec` — the preview timeline and the exported sequence are
+ * the same math, never a divergence. During a window both boundary clips
+ * are on the timeline (overlapping): `findActiveClip` returns the
+ * outgoing clip first, so its video keeps advancing through its tail
+ * until the solo hand-off at the outgoing end — xfade's exact beat.
  */
 export function projectTimeline(document: CreatorDocument): ProjectedTimeline {
+  // Pass 1 — each page's own span (media clip duration, else authored
+  // durationMs). The boundary fold needs the incoming span before the
+  // page can be placed, so spans are computed ahead of placement.
+  const pageSpans = document.pages.map((page) => {
+    const mediaLayer = findMediaLayer(page);
+    const clip = mediaLayer ? projectClip(mediaLayer, page, 0) : null;
+    return {
+      page,
+      clip,
+      span: clip ? clip.durationMs : (page.durationMs ?? 0),
+    };
+  });
+
+  // Pass 2 — place pages with the boundary fold. `acc` is the folded
+  // output end of the previous page (the chain's accumulated stream
+  // length); the boundary's effective window pulls the incoming start
+  // back by exactly the consumed overlap.
   const clips: ProjectedClip[] = [];
   const overlays: ProjectedOverlay[] = [];
-  let cumulativeMs = 0;
+  let acc = 0;
 
-  for (const page of document.pages) {
-    const mediaLayer = findMediaLayer(page);
-    let clipDurationMs = 0;
-    let clipStartMs = cumulativeMs;
+  pageSpans.forEach(({ page, clip, span }, i) => {
+    const outgoing = document.pages[i - 1];
+    const consumed = i === 0
+      ? 0
+      : effectiveBoundaryWindowMs({
+          transitionId: outgoing?.transitionId,
+          transitionDurationMs: outgoing?.transitionDurationMs,
+          accumulatedOutputMs: acc,
+          incomingSpanMs: span,
+        });
+    const clipStartMs = acc - consumed;
+    acc = clipStartMs + span;
 
-    if (mediaLayer) {
-      const clip = projectClip(mediaLayer, page, cumulativeMs);
-      clips.push(clip);
-      clipDurationMs = clip.durationMs;
-      clipStartMs = clip.timelineStartMs;
-    } else {
-      // No media layer — use page duration if available, else 0
-      clipDurationMs = page.durationMs ?? 0;
+    if (clip) {
+      clips.push({ ...clip, timelineStartMs: clipStartMs });
     }
 
     // Project non-media layers as overlays
@@ -119,19 +154,17 @@ export function projectTimeline(document: CreatorDocument): ProjectedTimeline {
       if (layer.type === 'media') continue;
       if (layer.hidden) continue;
 
-      const overlay = projectOverlay(layer, page, clipStartMs, clipDurationMs);
+      const overlay = projectOverlay(layer, page, clipStartMs, span);
       if (overlay) {
         overlays.push(overlay);
       }
     }
-
-    cumulativeMs += clipDurationMs;
-  }
+  });
 
   return {
     clips,
     overlays,
-    totalDurationMs: cumulativeMs,
+    totalDurationMs: acc,
   };
 }
 

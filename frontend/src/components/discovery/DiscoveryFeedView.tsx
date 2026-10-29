@@ -190,7 +190,7 @@ export function DiscoveryFeedView({
           {heroEditorial.title}
         </Text>
         <Text style={styles.heroMeta} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-          {heroEditorial.author} · {heroEditorial.readTime}
+          {[heroEditorial.author, heroEditorial.readTime].filter(Boolean).join(' · ')}
         </Text>
       </View>
     </>

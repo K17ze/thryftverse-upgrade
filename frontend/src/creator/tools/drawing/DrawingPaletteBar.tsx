@@ -49,6 +49,7 @@ import {
 import { DrawingGradientPicker } from './DrawingGradientPicker';
 import type { DrawingGradientMode } from './drawingGradient';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { IconSize } from '../../../theme/iconTokens';
 
 // ── Props ──────────────────────────────────────────────────────────────
@@ -227,12 +228,10 @@ export function DrawingPaletteBar({
               borderColor: showColorPicker ? colors.brand : colors.borderSubtle },
           ]}
         >
-          <AppIcon
-            name="color-palette-outline"
+          <CreatorGlyph
+            name="eyedropper"
             size={IconSize.sm}
-            color={showColorPicker ? 'brand' : 'textSecondary'}
-            opticalCenter={true}
-            accessible={false}
+            color={showColorPicker ? colors.brand : colors.textSecondary}
           />
         </PressScale>
 
@@ -250,12 +249,10 @@ export function DrawingPaletteBar({
               borderColor: colors.borderSubtle },
           ]}
         >
-          <AppIcon
-            name="grid-outline"
+          <CreatorGlyph
+            name="palette"
             size={IconSize.sm}
-            color="textSecondary"
-            opticalCenter={true}
-            accessible={false}
+            color={colors.textSecondary}
           />
           <Text style={styles.paletteSwitchLabel} numberOfLines={1}>
             {getPaletteLabel(activePalette)}
@@ -280,12 +277,10 @@ export function DrawingPaletteBar({
               borderColor: showGradientPicker ? colors.brand : colors.borderSubtle },
           ]}
         >
-          <AppIcon
-            name="contrast-outline"
+          <CreatorGlyph
+            name="gradient"
             size={IconSize.sm}
-            color={showGradientPicker ? 'brand' : 'textSecondary'}
-            opticalCenter={true}
-            accessible={false}
+            color={showGradientPicker ? colors.brand : colors.textSecondary}
           />
         </PressScale>
       </ScrollView>

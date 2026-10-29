@@ -31,6 +31,7 @@ import { getLayerCategoryLabel } from '../../../components/poster/shared/layerAc
 import { GestureBadge } from '../../surfaces/GestureBadge';
 import type { VideoPlayerRef } from './layerContentShared';
 import { normaliseDegrees } from './layerGeometry';
+import { motionClipDurationMs } from '../../../../modules/thryft-media-export/src/motionEffects';
 import { renderLayerContent, getLayerRadius } from './renderLayerContent';
 import { useLayerTransformSync } from './useLayerTransformSync';
 import { useLayerGestures, type MultiDragChannel, type LayerPositionRegistry } from './useLayerGestures';
@@ -67,6 +68,13 @@ export interface LayerRendererProps {
   onTransformChange?: (layerId: string, updates: Partial<CreatorLayer>) => void;
   onDoubleTap?: (layerId: string) => void;
   onLongPress?: (layerId: string) => void;
+  /** Fires when a base-media hold ends — the host releases
+   *  compare-to-original. Only meaningful with `isBaseMedia`. */
+  onLongPressEnd?: () => void;
+  /** True when this layer is the page's full-bleed base media — the
+   *  canvas surface itself. Its gesture grammar is reduced to tap +
+   *  hold (no pan/pinch/rotate/trash, no selection handles). */
+  isBaseMedia?: boolean;
   onMultiDragStart?: () => void;
   onMultiDragCommit?: MultiDragCommit;
   /** Canvas-level multi-drag channel — the gesture owner writes its pixel
@@ -93,6 +101,10 @@ export interface LayerRendererProps {
    *  render a truthful freeze-frame overlay when the playhead is inside the
    *  active clip's freeze window. */
   activeClip?: ProjectedClip | null;
+  /** The page's authored duration (ms) — the window progress-keyed motion
+   *  effects span on image pages (video clips use their output window via
+   *  motionClipDurationMs on the layer payload). */
+  pageDurationMs?: number;
   /** Ref populated with the active video layer's expo-video player instance. */
   videoPlayerRef?: React.MutableRefObject<VideoPlayerRef | null>;
   /** Shared value set to 1 during active gesture, 0 when idle. */
@@ -126,6 +138,8 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   onTransformChange,
   onDoubleTap,
   onLongPress,
+  onLongPressEnd,
+  isBaseMedia = false,
   onMultiDragStart,
   onMultiDragCommit,
   multiDrag,
@@ -136,6 +150,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   currentTimeMs,
   clipTimeMs,
   activeClip,
+  pageDurationMs,
   videoPlayerRef,
   manipulationActiveSV,
   onManipulationChange,
@@ -193,17 +208,19 @@ export const LayerRenderer = React.memo(function LayerRenderer({
 
   // All manipulation gestures (pan/pinch/rotate/tap/double-tap/long-press)
   // plus their commit handlers — extracted to useLayerGestures.
-  const { composedGesture, gestureBadge, beginManipulation, finishManipulation, session, pendingTransform } = useLayerGestures({
+  const { composedGesture, panGesture, gestureBadge, beginManipulation, finishManipulation, session, pendingTransform } = useLayerGestures({
     layer,
     siblingLayers,
     mode,
     canvasWidth,
     canvasHeight,
     isMultiSelectActive,
+    baseMedia: isBaseMedia,
     onPress,
     onTransformChange,
     onDoubleTap,
     onLongPress,
+    onLongPressEnd,
     onContextMenu,
     onDelete,
     onMultiDragStart,
@@ -263,16 +280,21 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   // Temporal visibility + keyframe evaluation — two time bases preserved:
   // `currentTimeMs` (absolute) gates timeRange; `clipTimeMs` (clip-relative)
   // feeds keyframe interpolation. See useLayerTemporalPlayback.
-  const { effectiveOpacity, keyframeValues } = useLayerTemporalPlayback({
+  const { effectiveOpacity, keyframeValues, isTemporallyVisible, motionTransform } = useLayerTemporalPlayback({
     layer,
     playbackClock,
     currentTimeMs,
     clipTimeMs,
+    clipDurationMs: layer.type === 'media'
+      ? motionClipDurationMs(layer.payload, pageDurationMs ?? 5000)
+      : undefined,
     canvasWidth,
     canvasHeight,
     reducedMotion,
     spring,
+    session,
     translateX,
+    translateY,
     scaleSV,
     rotationSV,
   });
@@ -284,12 +306,23 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   // the editor canvas goes down (observed on emulator-5554, Android 15).
   const layerScales = layerScalesContent(layer);
 
+  // Motion-effect overlay — plain JS numbers evaluated on the JS thread
+  // by useLayerTemporalPlayback (the shared evaluator is a remote call in
+  // worklet space; it must NOT be invoked inside useAnimatedStyle — the
+  // same remote-call constraint as layerScalesContent above). The Reanimated
+  // dependency tracker refreshes these captures every quantised tick, so the
+  // wobble advances with the clip clock like every other playback state.
+  const motionDX = motionTransform.dx * canvasWidth;
+  const motionDY = motionTransform.dy * canvasHeight;
+  const motionRot = motionTransform.rotationDeg;
+  const motionScale = motionTransform.scale;
+
   const animatedStyle = useAnimatedStyle(() => {
     const baseWidth = layer.width * canvasWidth;
     const baseHeight = layer.height * canvasHeight;
     const scalesContent = layerScales;
-    const w = baseWidth * (scalesContent ? 1 : scaleSV.value);
-    const h = baseHeight * (scalesContent ? 1 : scaleSV.value);
+    const w = baseWidth * (scalesContent ? 1 : scaleSV.value * motionScale);
+    const h = baseHeight * (scalesContent ? 1 : scaleSV.value * motionScale);
     const lift = liftSV.value;
     // Selected peers follow the multi-drag delta on the UI thread. The
     // gesture owner already includes the translation in its own SVs.
@@ -300,13 +333,13 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     const peerDY = followPeer ? multiDrag.dy.value : 0;
     return {
       position: 'absolute' as const,
-      left: translateX.value + peerDX - w / 2,
-      top: translateY.value + peerDY - h / 2,
+      left: translateX.value + peerDX + motionDX - w / 2,
+      top: translateY.value + peerDY + motionDY - h / 2,
       width: w,
       height: h,
       transform: [
-        { rotate: `${rotationSV.value}deg` },
-        { scale: (scalesContent ? scaleSV.value : 1) * (1 + lift * 0.02) },
+        { rotate: `${rotationSV.value + motionRot}deg` },
+        { scale: (scalesContent ? scaleSV.value * motionScale : 1) * (1 + lift * 0.02) },
       ],
       opacity: effectiveOpacity,
       shadowColor: colors.shadow,
@@ -367,7 +400,10 @@ export const LayerRenderer = React.memo(function LayerRenderer({
 
   if (mode === 'edit') {
     return (
-      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      // Temporally-invisible layers render at opacity 0 during playback —
+      // they must not keep their GestureDetector and steal taps while
+      // invisible.
+      <View style={StyleSheet.absoluteFill} pointerEvents={isTemporallyVisible ? 'box-none' : 'none'}>
         <GestureDetector gesture={composedGesture}>
           <Reanimated.View
             style={[animatedStyle, { zIndex: layer.zIndex }]}
@@ -389,8 +425,11 @@ export const LayerRenderer = React.memo(function LayerRenderer({
               </View>
             )}
             {/* Selection handles — draggable corner + rotation handles.
-                Hidden in multi-select mode; only the primary shows handles. */}
-            {isSelected && !isMultiSelectActive && (
+                Hidden in multi-select mode (only the primary shows
+                handles) and on base media (the canvas surface has no
+                on-canvas transform affordances — its tools live in the
+                rail). */}
+            {isSelected && !isMultiSelectActive && !isBaseMedia && (
               <SelectionHandles
                 handleScaleSV={handleScale}
                 colors={colors}
@@ -399,9 +438,11 @@ export const LayerRenderer = React.memo(function LayerRenderer({
                 rotationSV={rotationSV}
                 layerWidth={layer.width * canvasWidth}
                 layerHeight={layer.height * canvasHeight}
+                scalesContent={layerScales}
                 session={session}
                 beginManipulation={beginManipulation}
                 finishManipulation={finishManipulation}
+                layerPan={panGesture}
               />
             )}
             {/* Locked badge */}
@@ -426,11 +467,13 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   }
 
   // Non-edit (preview/view) render path — apply keyframe-driven transform
-  // and temporal opacity when a playback clock is present.
-  const previewScale = keyframeValues?.scale ?? layer.scale;
-  const previewRotation = keyframeValues?.rotation ?? layer.rotation;
-  const previewLeft = (keyframeValues?.position !== undefined ? keyframeValues.position : layer.x) * canvasWidth;
-  const previewTop = layer.y * canvasHeight;
+  // and temporal opacity when a playback clock is present. The motion
+  // overlay composes the same way it does in evaluateScene: dx/dy added to
+  // the normalized centre, scale multiplied, rotation added.
+  const previewScale = (keyframeValues?.scale ?? layer.scale) * motionTransform.scale;
+  const previewRotation = (keyframeValues?.rotation ?? layer.rotation) + motionTransform.rotationDeg;
+  const previewLeft = (keyframeValues?.positionX ?? keyframeValues?.position ?? layer.x) * canvasWidth + motionDX;
+  const previewTop = (keyframeValues?.positionY ?? layer.y) * canvasHeight + motionDY;
   const scalesContent = layerScalesContent(layer);
   const width = layer.width * canvasWidth * (scalesContent ? 1 : previewScale);
   const height = layer.height * canvasHeight * (scalesContent ? 1 : previewScale);

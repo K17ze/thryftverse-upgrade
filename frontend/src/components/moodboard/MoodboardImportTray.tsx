@@ -16,7 +16,7 @@ import {
 import { CachedImage } from '../CachedImage';
 
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Control, GlyphShadow, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, Control, Stroke, Elevation, GlyphShadow, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -73,7 +73,14 @@ function JobTile({
   return (
     <View style={styles.jobTile}>
       <AnimatedPressable
-        style={styles.jobThumbWrap}
+        style={[
+          styles.jobThumbWrap,
+          {
+            backgroundColor: colors.surfaceAlt,
+            // A failed job rings itself in danger — the retry affordance reads
+            // before the stage caption does.
+            borderColor: failed ? colors.dangerBorder : colors.borderSubtle },
+        ]}
         onPress={failed ? () => onRetry(job.id) : undefined}
         disabled={!failed}
         activeOpacity={0.85}
@@ -189,23 +196,30 @@ const styles = StyleSheet.create({
     gap: Space.sm },
   jobTile: {
     width: IMPORT_TRAY_TILE,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
+  // Shadow host — carries elevation + hairline ring; stays unclipped so the
+  // iOS shadow isn't buried (the image inside clips itself at the same radius).
   jobThumbWrap: {
     width: IMPORT_TRAY_TILE,
     height: IMPORT_TRAY_TILE,
-    borderRadius: Radius.md,
-    overflow: 'hidden' },
+    borderRadius: Radius.lg,
+    borderWidth: Stroke.hairline,
+    ...Elevation.subtle },
+  // Image fills the padding box so the hairline ring stays visible at the edge.
   jobThumb: {
-    width: IMPORT_TRAY_TILE,
-    height: IMPORT_TRAY_TILE },
+    width: '100%',
+    height: '100%',
+    borderRadius: Radius.lg },
+  // Scrim overlay matches the tile radius so it doesn't square off the host.
   jobOverlay: {
     ...StyleSheet.absoluteFill,
+    borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center' },
   jobDismiss: {
     position: 'absolute',
-    top: Space.xs / 2,
-    right: Space.xs / 2,
+    top: Space.xxs,
+    right: Space.xxs,
     width: Control.iconCompact,
     height: Control.iconCompact,
     borderRadius: Radius.full,

@@ -1,152 +1,135 @@
 import React from 'react';
 import { Path, Rect } from 'react-native-svg';
-import { STROKE_WIDTH, STROKE_LINECAP, STROKE_LINEJOIN, type GlyphRenderProps } from './glyphShared';
+import { STROKE_WIDTH, STROKE_LINECAP, STROKE_LINEJOIN, CONTAINER_D, type GlyphRenderProps } from './glyphShared';
 
-// ── Text ──
+// ── Text tools and alignment ────────────────────────────────────────────
 
 export function TextGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Iconic Story "Aa" typography glyph (Instagram / Snapchat standard)
+  // A bold "Aa" built from strokes — reads at 24 px.
+  const cap = 'M4 19.5 8 5l4 14.5M5.5 15h5';
+  const low = 'M17.2 12.6a3.3 3.4 0 1 0 0 6.8 3.3 3.4 0 0 0 0-6.8zM20.5 12.8v6.7';
   if (selected) {
     return (
-      <>
-        {/* Capital A filled */}
-        <Path
-          d="M8.5 4L3 19h2.8l1.3-3.7h4.8L13.2 19H16L10.5 4H8.5zm.5 4.5l1.6 4.6H7.9L9 8.5z"
-          fill="currentColor"
-        />
-        {/* Lowercase a filled */}
-        <Path
-          d="M18.8 10.5h2v8.5h-2v-1.1c-.8.8-1.8 1.3-2.9 1.3-2.4 0-4.1-1.8-4.1-4.1 0-2.4 1.8-4.1 4.1-4.1 1.1 0 2.1.5 2.9 1.3v-1.8zm-2.8 2.2c-1.4 0-2.3 1.1-2.3 2.3s.9 2.3 2.3 2.3 2.3-1.1 2.3-2.3-.9-2.3-2.3-2.3z"
-          fill="currentColor"
-        />
-      </>
+      <Path
+        d="M7 3.5 12.6 20h-2.7l-1-3.6H5.1l-1 3.6H1.4L7 3.5zM6.1 14.2h2.8l-1.4-5z
+           M16.9 11.4a4.4 4.6 0 1 0 0 9.2c1.2 0 2.2-.5 2.9-1.2v1h2.4v-8.7h-2.4v1c-.7-.8-1.7-1.3-2.9-1.3z
+           M17.1 13.6a2.2 2.4 0 1 0 0 4.8 2.2 2.4 0 0 0 0-4.8z"
+        fill="currentColor" fillRule="evenodd"
+      />
     );
   }
   return (
     <>
-      {/* Capital A stroke */}
-      <Path
-        d="M3.5 19L8.5 5h.2L13.7 19"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
-        strokeLinecap={STROKE_LINECAP}
-        strokeLinejoin={STROKE_LINEJOIN}
-        fill="none"
-      />
-      <Path
-        d="M5.8 14.2h5.8"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
-        strokeLinecap={STROKE_LINECAP}
-        fill="none"
-      />
-      {/* Lowercase a stroke */}
-      <Path
-        d="M19.5 11v8"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
-        strokeLinecap={STROKE_LINECAP}
-        fill="none"
-      />
-      <Path
-        d="M19.5 13.5c-.9-1-2.2-1.5-3.5-1.5-2.2 0-3.8 1.6-3.8 3.5s1.6 3.5 3.8 3.5c1.3 0 2.6-.5 3.5-1.5"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
-        strokeLinecap={STROKE_LINECAP}
-        fill="none"
-      />
+      <Path d={cap} stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
+      <Path d={low} stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
     </>
   );
 }
 
 export function TextBackgroundGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // T inside a rounded rectangle — text background
+  // The container tile with a text line inside — text over a background.
   if (selected) {
     return (
-      <>
-        <Rect x="2" y="4" width="20" height="16" rx="3" fill="currentColor" />
-        <Path d="M8 10h8M12 10v6" stroke="currentColor" strokeOpacity={0.4} strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-      </>
+      <Path
+        d={`${CONTAINER_D} M5.5 9.5h13v2H5.5z M5.5 13.5h9v2h-9z`}
+        fill="currentColor" fillRule="evenodd"
+      />
     );
   }
   return (
     <>
-      <Rect x="2" y="4" width="20" height="16" rx="3" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Path d="M8 10h8M12 10v6" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
+      <Path d={CONTAINER_D} stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinejoin={STROKE_LINEJOIN} fill="none" />
+      <Path d="M6.5 10.5h11M6.5 14.5h7" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} fill="none" />
     </>
   );
 }
 
 export function CaptionGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Rectangle with text lines — caption/subtitle
+  // A speech-bubble band with caption lines — the caption noun.
   if (selected) {
     return (
-      <>
-        <Rect x="2" y="5" width="20" height="14" rx="2" fill="currentColor" />
-        <Path d="M6 10h7M6 14h10" stroke="currentColor" strokeOpacity={0.4} strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-      </>
+      <Path
+        d="M2 6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4 4.2V17H5a3 3 0 0 1-3-3V6z
+           M6 8.4h12v2H6z M6 12.4h8v2H6z"
+        fill="currentColor" fillRule="evenodd"
+      />
     );
   }
   return (
     <>
-      <Rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" strokeWidth={strokeWidth} fill="none" />
-      <Path d="M6 10h7M6 14h10" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
+      <Path d="M2 6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4 4.2V17H5a3 3 0 0 1-3-3V6z"
+        stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
+      <Path d="M6.5 9.3h11M6.5 13.3h7" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap={STROKE_LINECAP} fill="none" />
     </>
   );
 }
 
 export function AlignLeftGlyph({ strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Three text lines aligned to the left edge
   return (
-    <>
-      <Path d="M4 6h16M4 12h12M4 18h16" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-    </>
+    <Path d="M4 4.5h16M4 9.5h10M4 14.5h16M4 19.5h10"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
   );
 }
 
 export function AlignCenterGlyph({ strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Three text lines aligned to the center
   return (
-    <>
-      <Path d="M4 6h16M6 12h12M4 18h16" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-    </>
+    <Path d="M4 4.5h16M7 9.5h10M4 14.5h16M7 19.5h10"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
   );
 }
 
 export function AlignRightGlyph({ strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
-  // Three text lines aligned to the right edge
   return (
-    <>
-      <Path d="M4 6h16M8 12h12M4 18h16" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-    </>
+    <Path d="M4 4.5h16M10 9.5h10M4 14.5h16M10 19.5h10"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} fill="none" />
   );
 }
 
 export function BoldGlyph({ strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
+  // A "B" — vertical stem, two lobes.
   return (
-    <>
-      <Path d="M8 5v14" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-      <Path d="M8 5h6c3 0 3 6 0 6H8" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M8 11h7c3 0 3 8 0 8H8" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-    </>
+    <Path d="M7 3h6a4.5 4.5 0 0 1 0 9H7zM7 12h7a4.5 4.5 0 0 1 0 9H7zM7 3v18"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP}
+      strokeLinejoin={STROKE_LINEJOIN} fill="none" />
   );
 }
 
 export function ItalicGlyph({ strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
+  // A slanted "I" — top bar, slanted stem, bottom bar.
   return (
-    <>
-      <Path d="M10 6h6" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-      <Path d="M14 6l-4 12" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-      <Path d="M8 18h6" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-    </>
+    <Path d="M9 3.5h8M14.5 3.5 9.5 20.5M7 20.5h8"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP}
+      strokeLinejoin={STROKE_LINEJOIN} fill="none" />
   );
 }
 
 export function UnderlineGlyph({ strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
+  // A "U" with a baseline.
   return (
-    <>
-      <Path d="M7 5v10c0 3 10 3 10 0V5" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} strokeLinejoin={STROKE_LINEJOIN} fill="none" />
-      <Path d="M5 21h14" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP} />
-    </>
+    <Path d="M7 3v8a5 5 0 0 0 10 0V3M5 21h14"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP}
+      strokeLinejoin={STROKE_LINEJOIN} fill="none" />
+  );
+}
+
+export function FontGlyph({ selected, strokeWidth = STROKE_WIDTH }: GlyphRenderProps) {
+  // A serif "A" — the font noun, distinct from Text's "Aa".
+  if (selected) {
+    return (
+      <Path
+        d="M12 2.5 21 21.5h-3l-1.6-4.6H7.6L6 21.5H3L12 2.5zM8.7 14.1h6.6l-3.3-9z"
+        fill="currentColor" fillRule="evenodd"
+      />
+    );
+  }
+  return (
+    <Path d="M12 2.5 21 21.5M3 21.5 12 2.5M7.6 16h8.8"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap={STROKE_LINECAP}
+      strokeLinejoin={STROKE_LINEJOIN} fill="none" />
   );
 }

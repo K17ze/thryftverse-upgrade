@@ -19,7 +19,7 @@ export interface CoOwnCompactPositionCardProps {
   unitPriceLabel: string;
   localReferenceLabel: string;
   unitsOwned: number;
-  ownershipPct: number;
+  ownershipPct?: number | null;
   positionValueLabel: string;
   gainLossLabel?: string;
   gainLossPct?: number | null;
@@ -63,7 +63,8 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
       ? colors.coownDown
       : colors.textSecondary;
   // Progress tracks portfolio weight when available, otherwise ownership share.
-  const progress = Math.min(100, Math.max(2, portfolioWeightPct ?? ownershipPct));
+  const share = portfolioWeightPct ?? ownershipPct;
+  const progress = share != null && Number.isFinite(share) ? Math.min(100, Math.max(0, share)) : null;
 
   return (
     <AnimatedPressable
@@ -72,7 +73,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
       scaleValue={0.985}
       activeOpacity={0.94}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${unitsOwned} units, ${ownershipPct.toFixed(2)} percent ownership, position value ${positionValueLabel}${hasGainLoss ? `, ${gainDirection} ${gainLossLabel}, ${Math.abs(gainLossPct ?? 0).toFixed(2)} percent` : ''}${attentionLabel ? `, ${attentionLabel}` : ''}`}
+      accessibilityLabel={`${title}, ${unitsOwned} units, ${ownershipPct != null ? `${ownershipPct.toFixed(2)} percent ownership, ` : ''} position value ${positionValueLabel}${hasGainLoss ? `, ${gainDirection} ${gainLossLabel}, ${Math.abs(gainLossPct ?? 0).toFixed(2)} percent` : ''}${attentionLabel ? `, ${attentionLabel}` : ''}`}
       accessibilityHint="Opens your position"
     >
       <View style={styles.topRow}>
@@ -102,10 +103,10 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
           <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Units</Text>
           <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{unitsOwned}</Text>
         </View>
-        <View style={styles.metric}>
+        {ownershipPct != null ? <View style={styles.metric}>
           <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Ownership</Text>
           <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{ownershipPct.toFixed(2)}%</Text>
-        </View>
+        </View> : null}
         <View style={[styles.metric, styles.valueMetric]}>
           <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Value</Text>
           <Text style={[styles.positionValue, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.25}>{positionValueLabel}</Text>
@@ -137,9 +138,9 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
           ) : (
             <Text style={[styles.performanceText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Performance unavailable</Text>
           )}
-          <View style={[styles.progressTrack, { backgroundColor: colors.surfaceAlt }]}>
+          {progress != null ? <View style={[styles.progressTrack, { backgroundColor: colors.surfaceAlt }]}>
             <View style={[styles.progressFill, { width: `${progress}%`, backgroundColor: colors.textSecondary }]} />
-          </View>
+          </View> : null}
         </View>
         <View style={styles.viewAffordance}>
           <Text style={[styles.viewText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.25}>View position</Text>

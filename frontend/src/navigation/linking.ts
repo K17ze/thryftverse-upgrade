@@ -23,6 +23,8 @@ import type { RootStackParamList } from './types';
  */
 const LEGACY_PATH_REWRITES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^wallet\/activity$/, 'wallet/history'],
+  [/^market$/, 'co-own'],
+  [/^co-own\/pools(?:\/.*)?$/, 'co-own'],
   [/^auctions\/all$/, 'auctions'],
 ];
 
@@ -150,6 +152,9 @@ export const linking: LinkingOptions<RootStackParamList> = {
       // Discovery (root stack — cross-tab)
       UnifiedDiscovery: 'search',
       GalleriaEditorial: 'galleria/editorials/:editorialId',
+      // The desk sits beside the reader paths — a member-only surface, so
+      // an unsigned deep link lands on the sign-in gate inside the screen.
+      GalleriaDesk: 'galleria/desk',
 
       // Settings & account (root stack — cross-tab)
       EditProfile: 'me/edit',
@@ -178,14 +183,10 @@ export const linking: LinkingOptions<RootStackParamList> = {
       AssetDueDiligence: 'asset/:assetId/due-diligence',
       Portfolio: 'portfolio',
       CoOwnOrderHistory: 'co-own/orders',
-      MarketLedger: 'market',
       AssetLeaderboard: 'leaderboard',
       // Co-Own group-buy pools (web parity: /co-own/pools). 'create' is
       // declared before the :syndicateId pattern so the literal segment
       // can't be captured as a pool id.
-      SyndicatePools: 'co-own/pools',
-      CreateSyndicatePool: 'co-own/pools/create',
-      SyndicatePoolDetail: 'co-own/pools/:syndicateId',
 
       // Chat / social
       Chat: 'chat/:conversationId',

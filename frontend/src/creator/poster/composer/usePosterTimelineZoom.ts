@@ -9,7 +9,7 @@
  * the timeline-visibility flag, and the auto-expand effect that opens
  * the timeline when video or a second clip appears.
  */
-import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { ScrollView } from 'react-native';
 import {
   useSharedValue,
@@ -208,8 +208,15 @@ export function usePosterTimelineZoom({
   // multi-clip, the timeline auto-expands without requiring a user tap.
   // This sets bottomSurface to 'timeline' so the tool rail is replaced
   // (not stacked underneath) — one bottom surface at a time.
+  //
+  // ONE-SHOT per session: the effect re-fires on every document edit
+  // while the predicate holds, so without the latch it would re-open a
+  // timeline the user deliberately collapsed (Done / Escape / back).
+  const didAutoExpandRef = useRef(false);
   useEffect(() => {
+    if (didAutoExpandRef.current) return;
     if (hasVideoContent || timelineClipCount > 1) {
+      didAutoExpandRef.current = true;
       setUserRequestedTimeline(true);
       setBottomSurface('timeline');
     }

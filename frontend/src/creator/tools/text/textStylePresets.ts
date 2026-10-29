@@ -1,5 +1,6 @@
 import { textStyleDefinition } from '../../../../modules/thryft-media-export/src/textTypography';
 import type { TextColorRange } from '../../../../modules/thryft-media-export/src/textColorRanges';
+import type { TextAnimationId, TextTreatmentId } from '../../../../modules/thryft-media-export/src/textTreatments';
 /**
  * textStylePresets — curated text style families for the creator text editor.
  *
@@ -115,7 +116,10 @@ export interface TextStyleConfig {
   underline?: boolean;
   // Legacy effect (backward compat) — migrated to stroke/shadow on load
   textEffect: 'none' | 'shadow' | 'neon' | 'outline' | 'glow';
-  textAnimation: 'none' | 'typewriter' | 'bounce' | 'fade' | 'slide';
+  // Composed glyph treatment — the IG text_* catalog. Omitted when unset;
+  // distinct from the legacy textEffect enum, which keeps its migration.
+  textTreatment?: TextTreatmentId;
+  textAnimation: TextAnimationId;
 }
 
 /**

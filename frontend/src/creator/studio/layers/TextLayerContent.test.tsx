@@ -9,10 +9,11 @@ import { TextLayerContent } from './TextLayerContent';
 const motion = vi.hoisted(() => ({ reduced: false }));
 vi.mock('react-native', () => ({ View: 'View', Text: 'Text', Pressable: 'Pressable',
   StyleSheet: { create: (styles: unknown) => styles } }));
-vi.mock('react-native-reanimated', () => ({ default: { View: 'AnimatedView' },
+vi.mock('react-native-reanimated', () => ({ default: { View: 'AnimatedView', Text: 'AnimatedText' },
   useSharedValue: (value: number) => ({ value }), useAnimatedStyle: (style: () => unknown) => style(),
   useAnimatedReaction: vi.fn(), runOnJS: (fn: (...args: unknown[]) => void) => fn,
   withTiming: (value: number) => value, withSpring: (value: number) => value,
+  withRepeat: (value: number) => value,
   Easing: { linear: (value: number) => value, ease: (value: number) => value, cubic: (value: number) => value,
     quad: (value: number) => value, in: (fn: (value: number) => number) => fn,
     out: (fn: (value: number) => number) => fn, inOut: (fn: (value: number) => number) => fn } }));
@@ -82,5 +83,49 @@ describe('TextLayerContent color ranges', () => {
       colorRanges: [{ start: 5, end: 7, fill: red }] }));
     expect(() => tree.root.findAllByType(Text)).not.toThrow();
     expect(tree.root.findAllByType(Text).length).toBeGreaterThan(0);
+  });
+});
+
+describe('round-2 catalog rendering', () => {
+  beforeEach(() => { motion.reduced = false; });
+
+  it('renders the matcha treatment as blurred silhouette copies under the fill', () => {
+    const tree = render(layer({ textTreatment: 'matcha' }));
+    const textNodes = tree.root.findAllByType(Text);
+    const copies = textNodes.filter(node => flattenStyle(node.props.style).position === 'absolute');
+    // 11 matcha silhouette copies + the 8 stroke copies the fixture carries.
+    expect(copies).toHaveLength(19);
+    expect(copies.every(node => flattenStyle(node.props.style).color === 'transparent')).toBe(true);
+  });
+
+  it('fans out one animated node per glyph for the soft mask wipe', () => {
+    const tree = render(layer({
+      text: 'abc', textAnimation: 'softMaskIn',
+      stroke: undefined, shadow: undefined, colorRanges: undefined }));
+    // The reanimated mock types Animated.Text as the host string
+    // 'AnimatedText' — a valid lookup at runtime; cast for ElementType.
+    const animated = tree.root.findAllByType(
+      'AnimatedText' as unknown as React.ElementType);
+    expect(animated).toHaveLength(3);
+    expect(animated.map(node => node.children.join(''))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('renders two marquee copies inside the path clip', () => {
+    const tree = render(layer({
+      text: 'ab', textAnimation: 'path',
+      stroke: undefined, shadow: undefined, colorRanges: undefined }));
+    const fills = tree.root.findAllByType(Text).filter(
+      node => node.children.join('') === 'ab' && flattenStyle(node.props.style).position !== 'absolute');
+    expect(fills).toHaveLength(2);
+  });
+
+  it('keeps plain text when a new animation id meets Reduce Motion', () => {
+    motion.reduced = true;
+    const tree = render(layer({
+      text: 'abc', textAnimation: 'spooky',
+      stroke: undefined, shadow: undefined, colorRanges: undefined }));
+    const fills = tree.root.findAllByType(Text).filter(
+      node => node.children.join('') === 'abc');
+    expect(fills).toHaveLength(1);
   });
 });

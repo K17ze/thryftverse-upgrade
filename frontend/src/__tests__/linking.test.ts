@@ -24,3 +24,19 @@ describe('deep-link path rewrites', () => {
     expect(screens?.UserProfileResolve).toBe('user-resolve/:username');
   });
 });
+
+
+it('does not expose retired pool or market-wide tape routes', () => {
+  const screens = linking.config?.screens as Record<string, unknown>;
+  for (const route of ['MarketLedger', 'SyndicatePools', 'SyndicatePoolDetail', 'CreateSyndicatePool']) {
+    expect(screens).not.toHaveProperty(route);
+  }
+});
+
+
+it('lands retired pool and tape links in the active Co-Own hub', () => {
+  for (const path of ['market', 'co-own/pools', 'co-own/pools/create', 'co-own/pools/old-id']) {
+    expect(rewriteLegacyPath(path)).toBe('co-own');
+  }
+  expect(rewriteLegacyPath('co-own/asset-id')).toBe('co-own/asset-id');
+});

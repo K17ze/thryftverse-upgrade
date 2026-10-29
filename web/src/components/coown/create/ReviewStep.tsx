@@ -41,7 +41,7 @@ export function ReviewStep({ draft, listing }: ReviewStepProps) {
     ? units * unitPrice
     : null;
   const unitStable = unitPriceStableFor(unitPrice);
-  const poolTitle = draft.title.trim() || `${listing.title} Fraction Pool`;
+  const poolTitle = draft.title.trim() || `${listing.title}`;
 
   const vehicleBits = [
     LEGAL_VEHICLE_LABELS[draft.legalVehicleType] ?? draft.legalVehicleType,
@@ -171,7 +171,7 @@ export function ReviewStep({ draft, listing }: ReviewStepProps) {
 
       <div className="flex flex-col gap-1.5 border-t border-border-subtle pt-4">
         <p className="text-caption text-text-secondary">
-          Issuing pauses the listing while the pool is open — the item can&apos;t sell
+          Issuing pauses the listing while the Co-Own offering is open — the item can&apos;t sell
           twice. Units trade against the 1ZE balance, quoted at 1 1ZE = $
           1 (indicative £{GBP_PER_USD.toFixed(2)} per $1).
         </p>

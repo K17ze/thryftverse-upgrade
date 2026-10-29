@@ -3,7 +3,7 @@ import { CreatorDocumentSchema, createEmptyDocument, type CreatorLayer } from '.
 import { walkMediaReferences } from './mediaReferenceWalker';
 import { replaceMediaReference } from './mediaReferenceReplacement';
 import { backgroundImageUri } from '../../../../modules/thryft-media-export/src/imageResources';
-import { serialiseToLookPayload, validateForPublish } from './compositionContract';
+import { serialiseToLookPayload, serialiseToPosterPayload, validateForPublish } from './compositionContract';
 
 describe('media receipt paths', () => {
   it('resolves local background and mask assets and replaces them with finalized URLs', () => {
@@ -62,5 +62,67 @@ describe('media receipt paths', () => {
     const validated = CreatorDocumentSchema.parse(replaced);
     expect(walkMediaReferences(validated)).toMatchObject([{ role: 'gif-still', uri: 'https://cdn.example/still.png',
       finalizationId: 'still-final', mediaAssetId: 'still-asset' }]);
+  });
+
+  it('walks music preview/artwork assets and binds their upload receipts', () => {
+    const document = createEmptyDocument('poster');
+    document.pages[0].layers = [
+      { id: 'photo', type: 'media', x: 0.5, y: 0.5, width: 1, height: 1,
+        rotation: 0, scale: 1, zIndex: 0, hidden: false, locked: false, opacity: 1,
+        payload: { mediaUri: 'https://cdn.example/photo.jpg', mediaType: 'image', contentFit: 'cover', opacity: 1 } },
+      { id: 'music_1', type: 'music', x: 0.5, y: 0.5, width: 0.5, height: 0.1,
+        rotation: 0, scale: 1, zIndex: 1, hidden: false, locked: false, opacity: 1,
+        payload: { trackName: 'Slow Burn', artistName: 'The Lanes',
+          previewUrl: 'file:///track.m4a', artworkUrl: 'file:///cover.png' } } as CreatorLayer,
+    ];
+
+    // Both music assets are media-bearing: the audio track and the cover art.
+    expect(walkMediaReferences(document).map((ref) => [ref.role, ref.uri, ref.mediaType])).toEqual([
+      ['primary', 'https://cdn.example/photo.jpg', 'image'],
+      ['music-audio', 'file:///track.m4a', 'audio'],
+      ['music-artwork', 'file:///cover.png', 'image'],
+    ]);
+
+    // Upload substitution binds a receipt per field.
+    const withAudio = replaceMediaReference(document, 'music_1', 'previewUrl', 'https://cdn.example/track.m4a',
+      { finalizationId: 'audio-final', mediaAssetId: 'audio-asset' });
+    const replaced = replaceMediaReference(withAudio, 'music_1', 'artworkUrl', 'https://cdn.example/cover.png',
+      { finalizationId: 'art-final', mediaAssetId: 'art-asset' });
+    const validated = CreatorDocumentSchema.parse(replaced);
+    expect(walkMediaReferences(validated)).toMatchObject([
+      { role: 'primary', uri: 'https://cdn.example/photo.jpg' },
+      { role: 'music-audio', uri: 'https://cdn.example/track.m4a',
+        finalizationId: 'audio-final', mediaAssetId: 'audio-asset' },
+      { role: 'music-artwork', uri: 'https://cdn.example/cover.png',
+        finalizationId: 'art-final', mediaAssetId: 'art-asset' },
+    ]);
+    expect(validateForPublish(validated).valid).toBe(true);
+  });
+
+  it('publishes link/location/hashtag/music layers as poster sticker rows', () => {
+    const document = createEmptyDocument('poster');
+    const chip = (type: string, id: string, payload: Record<string, unknown>) =>
+      ({ id, type, x: 0.5, y: 0.5, width: 0.4, height: 0.1,
+        rotation: 0, scale: 1, zIndex: 1, hidden: false, locked: false, opacity: 1, payload }) as CreatorLayer;
+    document.pages[0].layers = [
+      { id: 'photo', type: 'media', x: 0.5, y: 0.5, width: 1, height: 1,
+        rotation: 0, scale: 1, zIndex: 0, hidden: false, locked: false, opacity: 1,
+        payload: { mediaUri: 'https://cdn.example/photo.jpg', mediaType: 'image', contentFit: 'cover', opacity: 1 } },
+      chip('link', 'link_1', { url: 'https://example.com/shop', ctaText: 'Shop' }),
+      chip('location', 'loc_1', { placeName: 'Kyoto' }),
+      chip('hashtag', 'tag_1', { tag: 'thryft' }),
+      chip('music', 'music_1', { trackName: 'Slow Burn', artistName: 'The Lanes' }),
+    ];
+
+    // All four publish — no 'not supported for publication' rejection.
+    const validated = validateForPublish(document);
+    expect(validated.errors).toEqual([]);
+    expect(validated.valid).toBe(true);
+
+    // …and each maps to its own poster_stickers wire type.
+    const frame = serialiseToPosterPayload(document).payload.frames[0];
+    expect(frame.stickers.map((s) => [s.id, s.type])).toEqual([
+      ['link_1', 'link'], ['loc_1', 'location'], ['tag_1', 'hashtag'], ['music_1', 'music'],
+    ]);
   });
 });

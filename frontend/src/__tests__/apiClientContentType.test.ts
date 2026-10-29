@@ -7,7 +7,8 @@ vi.mock('expo-secure-store', () => ({
   isAvailableAsync: vi.fn().mockResolvedValue(true), getItemAsync: vi.fn().mockResolvedValue(null),
   setItemAsync: vi.fn(), deleteItemAsync: vi.fn(),
 }));
-import { fetchJson, fetchWithAuth } from '../lib/apiClient';
+import { Platform } from 'react-native';
+import { fetchJson, fetchWithAuth, getApiBaseUrl } from '../lib/apiClient';
 import { useOfflineQueue } from '../lib/offlineQueue';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -50,4 +51,21 @@ it('retains the JSON media type when an offline write is queued', async () => {
     options: RequestInit;
   };
   expect(new Headers(queued.options.headers).get('Content-Type')).toBe('application/json');
+});
+
+
+it('honors the configured backend host on a physical Android release, including an explicit reverse tunnel', () => {
+  const originalOS = Platform.OS;
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+  vi.stubGlobal('__DEV__', false);
+  try {
+    vi.stubEnv('EXPO_PUBLIC_API_BASE_URL', 'http://localhost:4000');
+    expect(getApiBaseUrl()).toBe('http://localhost:4000/api/v1');
+    vi.stubEnv('EXPO_PUBLIC_API_BASE_URL', 'http://192.168.0.162:4000');
+    expect(getApiBaseUrl()).toBe('http://192.168.0.162:4000/api/v1');
+    vi.stubEnv('EXPO_PUBLIC_API_BASE_URL', 'https://api.example.test/api/v1');
+    expect(getApiBaseUrl()).toBe('https://api.example.test/api/v1');
+  } finally {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
+  }
 });

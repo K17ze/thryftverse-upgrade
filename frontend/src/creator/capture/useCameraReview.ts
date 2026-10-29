@@ -20,6 +20,7 @@ import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { type GreenScreenSettings } from '../camera/GreenScreenSheet';
 import type { CameraEffectId } from '../camera/CameraEffectBar';
 import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
+import type { GridLayout } from '../../../modules/thryft-media-export/src/gridLayout';
 import { DEFAULT_SPEED } from './captureConstants';
 
 export type CapturedMediaMetadata = Pick<
@@ -38,6 +39,9 @@ export interface UseCameraReviewOptions {
   speedMode: string;
   cameraEffect: CameraEffectId;
   greenScreenSettings: GreenScreenSettings | null;
+  /** Camera layout mode (N×N collage) — attached to built media so the
+   *  seeded layer tiles via the shared `gridLayout` payload field. */
+  captureGridLayout: GridLayout | null;
   onCapture: (uri: string) => void;
   onCaptureBatch?: (captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => void;
 }
@@ -69,6 +73,7 @@ export function useCameraReview({
   speedMode,
   cameraEffect,
   greenScreenSettings,
+  captureGridLayout,
   onCapture,
   onCaptureBatch,
 }: UseCameraReviewOptions): UseCameraReviewResult {
@@ -151,10 +156,16 @@ export function useCameraReview({
         backgroundUri: greenScreenSettings.backgroundUri,
         keyColor: greenScreenSettings.keyColor,
         tolerance: greenScreenSettings.tolerance,
-        feather: greenScreenSettings.feather };
+        feather: greenScreenSettings.feather,
+        despill: greenScreenSettings.despill };
+    }
+    // Camera layout mode — the seeded layer tiles N×N via the shared
+    // gridLayout payload field (IG Layout-in-camera grammar).
+    if (captureGridLayout) {
+      media.gridLayout = { ...captureGridLayout };
     }
     return media;
-  }, [speedMode, greenScreenSettings, cameraEffect]);
+  }, [speedMode, greenScreenSettings, cameraEffect, captureGridLayout]);
 
   const handleConfirmCapture = useCallback((intent: CreatorEntryIntent = 'edit') => {
     if (!capturedUri) return;

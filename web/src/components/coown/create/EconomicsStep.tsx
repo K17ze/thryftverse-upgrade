@@ -105,7 +105,7 @@ export function EconomicsStep({
         hint={
           unitStable != null
             ? `≈ ${formatIze(unitStable)} 1ZE per unit — 1ZE is USD-par, priced at the indicative £${GBP_PER_USD.toFixed(2)} per $1.`
-            : 'What one unit of the pool costs.'
+            : 'What one unit of the asset costs.'
         }
       >
         <div className="relative">

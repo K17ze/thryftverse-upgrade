@@ -50,6 +50,9 @@ vi.mock('../../../components/compat/Video', () => ({
   Video: () => null,
   ResizeMode: { COVER: 'cover', CONTAIN: 'contain' },
 }));
+// The graded-capture overlay pulls @shopify/react-native-skia into the
+// module graph — outside this suite's overlay-behaviour scope.
+vi.mock('../../camera/GradedReviewImage', () => ({ GradedReviewImage: () => null }));
 
 // Real i18n — the assertions below pin the real 'creator.capture.*'
 // strings ('Send', 'Use', 'Retake photo'), so a missing key fails here.

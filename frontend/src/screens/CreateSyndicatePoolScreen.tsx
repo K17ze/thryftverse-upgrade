@@ -344,7 +344,10 @@ export default function CreateSyndicatePoolScreen() {
             {
               label: 'Create pool',
               onPress: () => void handleCreate(),
-              disabled: !canCreate || isCreating,
+              // Stay tappable when invalid — handleCreate reveals the rule
+              // list via setErrorsVisible so validation shows on press,
+              // not only on blur.
+              disabled: isCreating,
               loading: isCreating,
               size: 'lg',
             },

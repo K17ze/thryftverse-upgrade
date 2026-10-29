@@ -30,18 +30,19 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
-import { Radius, Space, Stroke} from '../../theme/designTokens';
+import { Control, PressScale, Radius, Space, Stroke} from '../../theme/designTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { FontFamily } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 
 // ── Constants ────────────────────────────────────────────────────────
 
-const MIN_HEIGHT = 48;
-const PRESS_SCALE = 0.97;
+const MIN_HEIGHT = Control.row;
+const PRESS_SCALE = PressScale.tap;
 const DISABLED_OPACITY = 0.4;
-const LABEL_SIZE = 15;
+const LABEL_SIZE = TypographyV2.bodyStrong.size;
 const CONFIRM_TIMEOUT_MS = 3000;
 const CONFIRM_LABEL = 'Are you sure?';
 

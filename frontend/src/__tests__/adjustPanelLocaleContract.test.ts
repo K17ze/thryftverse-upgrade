@@ -1,5 +1,5 @@
 /**
- * The image-adjustment panel in the poster and Look editors exposes seven
+ * The image-adjustment panel in the poster and Look editors exposes twelve
  * sliders. Their names used to come from English strings inside the parameter
  * list, and the panel's own reset button and screen-reader hints were inline
  * English, so the whole panel rendered English in the twelve non-English
@@ -26,7 +26,7 @@ const PANEL = resolve(HERE, '../creator/tools/effects/AdjustPanel.tsx');
 const LOCALES = ['en', 'es', 'fr', 'de', 'hi', 'pt', 'ar', 'ja', 'ko', 'ru', 'tr', 'zh', 'id'];
 
 /** Parameters whose labels the panel renders. Order is the on-screen order. */
-const PARAMETER_IDS = ['exposure', 'contrast', 'saturation', 'temperature', 'tint', 'fade', 'vignette'];
+const PARAMETER_IDS = ['exposure', 'contrast', 'highlights', 'shadows', 'temperature', 'tint', 'saturation', 'vibrance', 'fade', 'vignette', 'sharpness', 'grain'];
 
 /** Panel-level copy the panel renders alongside the sliders. */
 const PANEL_KEYS = ['reset', 'resetControl', 'resetControlHint', 'sliderHint'];
@@ -96,7 +96,7 @@ describe('adjustment parameters describe controls, not English words', () => {
     for (const id of PARAMETER_IDS) {
       const line = block.split('\n').find((entry) => entry.includes(`id: '${id}'`));
       expect(line, `parameter "${id}" is missing from the list`).toBeTruthy();
-      const bidirectional = ['exposure', 'contrast', 'saturation', 'temperature', 'tint'].includes(id);
+      const bidirectional = ['exposure', 'contrast', 'highlights', 'shadows', 'temperature', 'tint', 'saturation', 'vibrance'].includes(id);
       if (bidirectional) {
         expect(line).toContain('min: -1, max: 1, default: 0');
       } else {
@@ -105,14 +105,14 @@ describe('adjustment parameters describe controls, not English words', () => {
     }
   });
 
-  it('still states why highlights, shadows and sharpness are withheld', () => {
-    // The honest reason is documented, and it is the reason these three are not
-    // offered as sliders: a color matrix cannot express them. Losing that note
-    // is how they would come back as controls that render nothing.
+  it('states that every parameter renders through the LUT pipeline', () => {
+    // Highlights, shadows and sharpness are offered now — they render through
+    // the canonical colour pipeline (colorPipeline -> baked 3D LUT -> develop
+    // shader), not a color matrix. The file must keep saying so.
     expect(presets).toContain('highlights');
     expect(presets).toContain('shadows');
     expect(presets).toContain('sharpness');
-    expect(presets).toContain('matrix cannot express luminance-conditional');
+    expect(presets).toContain('NAMED_FILTER_RECIPES');
   });
 });
 

@@ -62,7 +62,10 @@ import { registerPublishVeto } from '../publish/publishGuards';
 // frame-native composer.
 // ────────────────────────────────────────────────────────────────────
 
-function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void }) {
+function PosterComposerInner({ onEntryTypeChange, openEntry }: {
+  onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
+  openEntry?: boolean;
+}) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'CreatorStudio'>>();
   const route = useRoute<RouteProp<RootStackParamList, 'CreatorStudio'>>();
   const { colors } = useAppTheme();
@@ -236,6 +239,8 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
     updateLayer,
     addLayer,
     setEditingTextLayerId,
+    showToast: show,
+    addPosterFrames,
   });
 
   // ── Dismissal keys (extracted to usePosterComposerKeys) ────────────
@@ -253,7 +258,7 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
 
   // ── Media-derived values (extracted to usePosterMediaDerived) ──────
   // The hook owns content presence, video/audio detection and waveform URI.
-  const media = usePosterMediaDerived({ document });
+  const media = usePosterMediaDerived({ document, entryMediaSeeding: creator.entryMediaSeeding });
 
   // ── Entry / camera→editor crossfade (usePosterEntryTransition) ─────
   // The hook owns entry completion, pinned media for the crossfade, the
@@ -264,6 +269,9 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
     startBlank: Boolean(route.params?.startBlank),
     hasContent: media.hasContent,
     isLoadingDraft,
+    // The shell passes the param explicitly; the route read is the
+    // fallback for direct mounts that never went through the shell.
+    openEntry: openEntry ?? Boolean(route.params?.openEntry),
     addPosterFrames,
     navigation,
   });
@@ -435,7 +443,7 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
   // swipe-to-filter HUD animation. It is called here (before the frame
   // swipe gesture) so the returned `cycleFilter` is in scope for the
   // single-frame swipe-to-filter gesture.
-  const effects = usePosterEffects(selectedLayer, page, bottomSurface, updateLayer, updateLayerLive, haptic);
+  const effects = usePosterEffects(selectedLayer, page, bottomSurface, updateLayer, updateLayerLive, haptic, ui.manipulationActiveSV);
 
   // ── Frame navigation & Filter gesture (swipe horizontal) ───────────
   // One current frame fills the viewport.
@@ -448,13 +456,15 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
       frameSwipeStartXSV: ui.frameSwipeStartXSV,
       frameSwipeStartYSV: ui.frameSwipeStartYSV,
       frameSwipeLockedDirSV: ui.frameSwipeLockedDirSV,
+      manipulationActiveSV: ui.manipulationActiveSV,
+      frameSwipeVetoSV: ui.frameSwipeVetoSV,
       screenWidth,
       hasMultipleFrames,
       activePageIndex,
       goToPage,
       cycleFilter: effects.cycleFilter,
     });
-  }, [screenWidth, hasMultipleFrames, activePageIndex, goToPage, effects.cycleFilter, ui.frameSwipeStartXSV, ui.frameSwipeStartYSV, ui.frameSwipeLockedDirSV]);
+  }, [screenWidth, hasMultipleFrames, activePageIndex, goToPage, effects.cycleFilter, ui.frameSwipeStartXSV, ui.frameSwipeStartYSV, ui.frameSwipeLockedDirSV, ui.manipulationActiveSV, ui.frameSwipeVetoSV]);
 
   // ── Tool rail action handlers (extracted to usePosterToolActions) ──
   // The hook owns the object action handlers (delete/duplicate/reorder),
@@ -618,6 +628,7 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
       editorElement={editorContent}
       pinnedMediaUri={entry.entryPinnedUri}
       pinnedMediaKind={entry.entryPinnedKind}
+      pinnedMediaAspect={entry.entryPinnedAspect}
       pinnedMediaDestination={{
         left: canvasHorizontalOffset,
         top: canvasVerticalOffset,
@@ -646,6 +657,7 @@ export function PosterComposerScreen(props: {
   initialMedia?: CreatorInitialMedia[];
   startBlank?: boolean;
   openTemplates?: boolean;
+  openEntry?: boolean;
   onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
 }) {
   return (
@@ -664,6 +676,7 @@ function PosterComposerScreenWithProvider(props: {
   initialMedia?: CreatorInitialMedia[];
   startBlank?: boolean;
   openTemplates?: boolean;
+  openEntry?: boolean;
   onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
 }) {
   // Lazy import to avoid circular dependency at module load time
@@ -677,7 +690,7 @@ function PosterComposerScreenWithProvider(props: {
       initialMediaUri={props.initialMediaUri}
       initialMedia={props.initialMedia}
     >
-      <PosterComposerInner onEntryTypeChange={props.onEntryTypeChange} />
+      <PosterComposerInner onEntryTypeChange={props.onEntryTypeChange} openEntry={props.openEntry} />
     </CreatorProvider>
   );
 }

@@ -16,8 +16,11 @@ import type { BrushType } from './DrawingTypes';
 export interface BrushSpec {
   /** Brush identity — matches `Stroke.brushType` and the draw-layer `tool`. */
   type: BrushType;
-  /** Short label for the brush pill. */
+  /** Short label for the brush pill (animated pills also carry a live swatch). */
   label: string;
+  /** Animated-doodle brushes show a live stroke swatch in the picker
+   * instead of a static text label. */
+  animated?: boolean;
   /** Authored stroke size slider bounds (pt). */
   minSize: number;
   maxSize: number;
@@ -60,7 +63,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
     defaultOpacity: 100,
     usesColor: true,
     previewWidthFactor: 1,
-    previewAlphaFactor: 0.6,
+    previewAlphaFactor: 0.9,
   },
   highlighter: {
     type: 'highlighter',
@@ -82,6 +85,91 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
     defaultOpacity: 100,
     usesColor: true,
     previewWidthFactor: 1,
+    previewAlphaFactor: 1,
+  },
+  glow: {
+    type: 'glow',
+    label: 'Glow',
+    minSize: 1,
+    maxSize: 50,
+    defaultSize: 8,
+    defaultOpacity: 100,
+    usesColor: true,
+    previewWidthFactor: 1,
+    previewAlphaFactor: 1,
+  },
+  chalk: {
+    type: 'chalk',
+    label: 'Chalk',
+    minSize: 1,
+    maxSize: 50,
+    defaultSize: 8,
+    defaultOpacity: 100,
+    usesColor: true,
+    previewWidthFactor: 1,
+    previewAlphaFactor: 1,
+  },
+  // ── Animated doodle family — strokes whose layout animates against the
+  // shared timeSec clock (IG `doodle_*` set). The picker renders a live
+  // preview swatch per brush, not a static icon.
+  wiggle: {
+    type: 'wiggle',
+    label: 'Wiggle',
+    animated: true,
+    minSize: 1,
+    maxSize: 50,
+    defaultSize: 8,
+    defaultOpacity: 100,
+    usesColor: true,
+    previewWidthFactor: 1,
+    previewAlphaFactor: 1,
+  },
+  electricity: {
+    type: 'electricity',
+    label: 'Electric',
+    animated: true,
+    minSize: 1,
+    maxSize: 50,
+    defaultSize: 8,
+    defaultOpacity: 100,
+    usesColor: true,
+    previewWidthFactor: 0.9,
+    previewAlphaFactor: 1,
+  },
+  glitter: {
+    type: 'glitter',
+    label: 'Glitter',
+    animated: true,
+    minSize: 1,
+    maxSize: 50,
+    defaultSize: 8,
+    defaultOpacity: 100,
+    usesColor: true,
+    previewWidthFactor: 0.9,
+    previewAlphaFactor: 1,
+  },
+  water: {
+    type: 'water',
+    label: 'Water',
+    animated: true,
+    minSize: 1,
+    maxSize: 50,
+    defaultSize: 8,
+    defaultOpacity: 85,
+    usesColor: true,
+    previewWidthFactor: 1.1,
+    previewAlphaFactor: 0.85,
+  },
+  pixelate: {
+    type: 'pixelate',
+    label: 'Pixel',
+    animated: true,
+    minSize: 4,
+    maxSize: 60,
+    defaultSize: 12,
+    defaultOpacity: 100,
+    usesColor: true,
+    previewWidthFactor: 1.4,
     previewAlphaFactor: 1,
   },
   eraser: {
@@ -116,6 +204,14 @@ export const SELECTABLE_BRUSHES: readonly BrushSpec[] = [
   BRUSH_SPECS.marker,
   BRUSH_SPECS.highlighter,
   BRUSH_SPECS.neon,
+  BRUSH_SPECS.glow,
+  BRUSH_SPECS.chalk,
+  // Animated doodle family — live swatch pills (IG `doodle_*` order).
+  BRUSH_SPECS.wiggle,
+  BRUSH_SPECS.electricity,
+  BRUSH_SPECS.glitter,
+  BRUSH_SPECS.water,
+  BRUSH_SPECS.pixelate,
   BRUSH_SPECS.eraser,
   BRUSH_SPECS.emoji,
 ];

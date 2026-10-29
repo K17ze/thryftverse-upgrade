@@ -2153,6 +2153,11 @@
    "adjust": {
       "exposure": "التعريض",
       "contrast": "التباين",
+      "highlights": "الإضاءات",
+      "shadows": "الظلال",
+      "vibrance": "الحيوية",
+      "sharpness": "الحدة",
+      "grain": "الحبيبات",
       "saturation": "التشبّع",
       "temperature": "حرارة اللون",
       "tint": "الدرجة اللونية",

@@ -462,18 +462,9 @@ describe('single-PUT intent checkpoint', () => {
     sizeBytes: 1024, expiresAt: new Date(Date.now() + 600_000).toISOString(),
   };
 
-  it.each([404, 410])('clears the dead uploadedObject on finalize %i so the retry re-presigns', async (status) => {
+  it.each([404, 410])('repairs the dead uploadedObject on finalize %i once, then manual retry finalizes the fresh checkpoint', async (status) => {
     const small = { ...job(), sizeBytes: 1024, mimeType: 'image/jpeg', fileName: 'photo.jpg' };
     const manager = createManager(seed([{ ...small, uploadedObject }]));
-    vi.mocked(fetchJson).mockRejectedValueOnce(new ApiRequestError('Gone', status));
-
-    await manager.processQueue();
-    await vi.advanceTimersByTimeAsync(10_000);
-    const [failed] = await manager.getJobs('project-1');
-    expect(failed.status).toBe('failed');
-    expect(failed.uploadedObject).toBeUndefined();
-
-    // Manual retry must re-presign (a fresh intent) rather than replay the dead one.
     vi.mocked(fetchJson).mockImplementation(async (url) => {
       if (url === '/uploads/presign') {
         return {
@@ -483,6 +474,26 @@ describe('single-PUT intent checkpoint', () => {
           expiresAt: new Date(Date.now() + 600_000).toISOString(),
         } as never;
       }
+      if (url === '/uploads/finalize') {
+        throw new ApiRequestError('Gone', status);
+      }
+      return { asset: { id: 'media-9', status: 'published', publishable: true, canonicalUrl } } as never;
+    });
+
+    await manager.processQueue();
+    await vi.advanceTimersByTimeAsync(10_000);
+    const [failed] = await manager.getJobs('project-1');
+    expect(failed.status).toBe('failed');
+    // The one-shot repair ran inline: the dead intent was replaced by the
+    // fresh checkpoint (re-presign + re-PUT), and the second dead finalize
+    // let the failure stand — no infinite repair loop.
+    expect(failed.uploadedObject).toMatchObject({
+      uploadIntentId: 'intent-2',
+      key: 'looks/user/photo-2.jpg',
+    });
+
+    // Manual retry finalizes the fresh checkpoint — no third upload.
+    vi.mocked(fetchJson).mockImplementation(async (url) => {
       if (url === '/uploads/finalize') {
         return {
           ok: true,

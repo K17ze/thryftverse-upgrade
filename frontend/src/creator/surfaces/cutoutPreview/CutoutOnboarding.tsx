@@ -17,20 +17,23 @@ import { View, Text } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { IconSize } from '../../../theme/iconTokens';
+import { IconSize, type IoniconsGlyphName } from '../../../theme/iconTokens';
 import { Space } from '../../../theme/designTokens';
 import { PressScale } from '../../shared/CreatorAnimations';
+import { CreatorGlyph, type CreatorGlyphName } from '../../controls/CreatorGlyph';
 import { styles } from './cutoutPreviewStyles';
-import type { IoniconsGlyphName } from '../../../theme/iconTokens';
 
 interface OnboardingRow {
-  icon: IoniconsGlyphName;
+  glyph?: CreatorGlyphName;
+  icon?: IoniconsGlyphName;
   labelKey: 'onboarding.brush' | 'onboarding.refine' | 'onboarding.original';
 }
 
 const ROWS: OnboardingRow[] = [
-  { icon: 'brush-outline', labelKey: 'onboarding.brush' },
-  { icon: 'color-filter-outline', labelKey: 'onboarding.refine' },
+  { glyph: 'drawing', labelKey: 'onboarding.brush' },
+  { glyph: 'enhance', labelKey: 'onboarding.refine' },
+  // "Original" is the untouched-source promise — the shield noun stays
+  // Ionicons; no creator glyph owns that metaphor.
   { icon: 'shield-checkmark-outline', labelKey: 'onboarding.original' },
 ];
 
@@ -45,12 +48,10 @@ export function CutoutOnboarding({ onStart }: CutoutOnboardingProps) {
 
   return (
     <View style={styles.onboarding}>
-      <AppIcon
-        name="cut-outline"
+      <CreatorGlyph
+        name="cutout"
         size={IconSize.xl}
-        color="brand"
-        opticalCenter={false}
-        accessible={false}
+        color={colors.brand}
       />
       <Text style={[styles.onboardingTitle, { color: colors.textPrimary }]}>
         {t('onboarding.title')}
@@ -58,13 +59,21 @@ export function CutoutOnboarding({ onStart }: CutoutOnboardingProps) {
       <View style={styles.onboardingRows}>
         {ROWS.map((row) => (
           <View key={row.labelKey} style={styles.onboardingRow}>
-            <AppIcon
-              name={row.icon}
-              size={IconSize.md}
-              color="textSecondary"
-              opticalCenter={false}
-              accessible={false}
-            />
+            {row.glyph ? (
+              <CreatorGlyph
+                name={row.glyph}
+                size={IconSize.md}
+                color={colors.textSecondary}
+              />
+            ) : (
+              <AppIcon
+                name={row.icon ?? 'ellipse-outline'}
+                size={IconSize.md}
+                color="textSecondary"
+                opticalCenter={false}
+                accessible={false}
+              />
+            )}
             <Text style={[styles.onboardingRowText, { color: colors.textSecondary }]}>
               {t(row.labelKey)}
             </Text>

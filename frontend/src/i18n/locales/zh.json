@@ -2137,6 +2137,11 @@
    "adjust": {
       "exposure": "曝光",
       "contrast": "对比度",
+      "highlights": "高光",
+      "shadows": "阴影",
+      "vibrance": "鲜艳度",
+      "sharpness": "锐度",
+      "grain": "颗粒",
       "saturation": "饱和度",
       "temperature": "色温",
       "tint": "色调",

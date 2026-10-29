@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { BRUSH_SPECS, SELECTABLE_BRUSHES, brushSpec } from './DrawingBrushes';
 import type { BrushType } from './DrawingTypes';
 
-const ALL_BRUSHES: BrushType[] = ['pen', 'marker', 'highlighter', 'neon', 'eraser', 'emoji'];
+const ALL_BRUSHES: BrushType[] = [
+  'pen', 'marker', 'highlighter', 'neon', 'glow', 'chalk',
+  'wiggle', 'electricity', 'glitter', 'water', 'pixelate',
+  'eraser', 'emoji',
+];
 
 describe('DrawingBrushes — parametric brush metadata', () => {
   it('ships a spec for every brush type the stroke schema accepts', () => {
@@ -34,7 +38,7 @@ describe('DrawingBrushes — parametric brush metadata', () => {
   it('mirrors the rasterizer: highlighter previews wider and fainter, marker fainter', () => {
     expect(brushSpec('highlighter').previewWidthFactor).toBeCloseTo(1.8);
     expect(brushSpec('highlighter').previewAlphaFactor).toBeCloseTo(0.3);
-    expect(brushSpec('marker').previewAlphaFactor).toBeCloseTo(0.6);
+    expect(brushSpec('marker').previewAlphaFactor).toBeCloseTo(0.9);
     expect(brushSpec('pen').previewAlphaFactor).toBe(1);
     for (const spec of Object.values(BRUSH_SPECS)) {
       expect(spec.previewWidthFactor).toBeGreaterThan(0);

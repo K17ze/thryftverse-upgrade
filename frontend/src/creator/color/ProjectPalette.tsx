@@ -11,7 +11,7 @@
 
 import React from 'react';
 import { StyleSheet, ScrollView, Pressable, ViewStyle } from 'react-native';
-import { Space, Radius, Stroke } from '../../theme/designTokens';
+import { Control, Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { toHexString } from './ColorMath';
@@ -61,7 +61,7 @@ export function ProjectPalette({
             accessibilityLabel={`${entry.source} color ${hex}`}
             accessibilityHint="Selects this color"
             accessibilityRole="button"
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            hitSlop={HitSlop.around(Control.chrome)}
           />
         );
       })}

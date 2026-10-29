@@ -12,12 +12,17 @@ import { derivePosterAudioUri } from './posterDerived';
 export interface UsePosterMediaDerivedInput {
   /** The composition document. */
   document: CreatorDocument;
+  /** True while a route-param media seed is still localizing + landing —
+   *  treated as content so entry overlays and empty states don't flash. */
+  entryMediaSeeding?: boolean;
 }
 
 export function usePosterMediaDerived({
   document,
+  entryMediaSeeding,
 }: UsePosterMediaDerivedInput) {
-  const hasContent = document.pages.some((p) => p.layers.length > 0);
+  const hasContent = document.pages.some((p) => p.layers.length > 0)
+    || Boolean(entryMediaSeeding);
 
   // ── Video detection — any page with video media ────────────────────
   // When video content exists, the editor enters "video mode": the

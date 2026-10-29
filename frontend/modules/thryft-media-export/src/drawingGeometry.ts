@@ -1,8 +1,11 @@
+import { resolveBrushLook, type ResolvedBrush } from './brushGraph';
+
 export interface DrawingStroke {
   points: Array<{ x: number; y: number }>;
   color: string;
   width: number;
-  tool: 'pen' | 'marker' | 'highlighter' | 'neon' | 'eraser' | 'emoji';
+  tool: 'pen' | 'marker' | 'highlighter' | 'neon' | 'glow' | 'chalk' | 'eraser' | 'emoji'
+    | 'wiggle' | 'electricity' | 'glitter' | 'water' | 'pixelate';
   opacity?: number;
   sourceWidth?: number;
   sourceHeight?: number;
@@ -43,14 +46,32 @@ export function drawingWidthScale(sourceWidth: number | undefined, renderedWidth
   return sourceWidth && Number.isFinite(sourceWidth) && sourceWidth > 0 ? renderedWidth / sourceWidth : 1;
 }
 
-export function drawingPaintPasses(tool: DrawingStroke['tool'], opacity = 1) {
+/**
+ * Resolve a stroke's paint passes through the canonical brush graph
+ * (`./brushGraph` — the same table the backend vendors). `strokeWidthPx`
+ * is the authored width in this renderer's units; `canvasHeightPx` is the
+ * drawing layer's rendered height in the same units.
+ *
+ * Returns the resolved core pass, an optional halo pass (dilated + blurred
+ * — drawn UNDER the core), and an optional roughen graph (per-stroke
+ * displacement/tooth/erode layer) — no more stacked plus-blend neon.
+ */
+export function drawingPaintPasses(
+  tool: DrawingStroke['tool'],
+  strokeWidthPx: number,
+  canvasHeightPx: number,
+  opacity = 1,
+): ResolvedBrush {
+  const resolved = resolveBrushLook(tool, strokeWidthPx, canvasHeightPx);
+  // Eraser semantics: a dstOut stroke clears at full strength regardless of
+  // the author's opacity slider.
+  if (resolved.core.blend === 'dstOut') return resolved;
   const alpha = Math.max(0, Math.min(1, opacity));
-  type Pass = { width: number; alpha: number; blend: 'srcOver' | 'multiply' | 'plus' | 'dstOut' };
-  const passes: Pass[] = tool === 'eraser' ? [{ width: 2, alpha: 1, blend: 'dstOut' }]
-    : tool === 'neon' ? [{ width: 3, alpha: 0.15 * alpha, blend: 'plus' },
-      { width: 2, alpha: 0.3 * alpha, blend: 'plus' }, { width: 1, alpha, blend: 'srcOver' }]
-    : tool === 'highlighter' ? [{ width: 1.8, alpha: 0.3 * alpha, blend: 'multiply' }]
-    : tool === 'marker' ? [{ width: 1.25, alpha: 0.6 * alpha, blend: 'srcOver' }]
-    : [{ width: 1, alpha, blend: 'srcOver' }];
-  return passes;
+  return {
+    ...resolved,
+    core: { ...resolved.core, alpha: resolved.core.alpha * alpha },
+    halo: resolved.halo
+      ? { ...resolved.halo, alpha: resolved.halo.alpha * alpha }
+      : undefined,
+  };
 }

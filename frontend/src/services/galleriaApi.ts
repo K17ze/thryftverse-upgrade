@@ -57,6 +57,53 @@ export interface GalleriaEditorial {
   isDemo: boolean;
 }
 
+/**
+ * A structured body block — identical to the backend's `editorialBlockSchema`
+ * (backend/api/src/routes/galleria.ts) and the web desk's block model. The
+ * desk composes paragraphs, subheads, checklists and credited pull quotes;
+ * the backend derives the flat `bodyContent` column from these.
+ */
+export type GalleriaEditorialBlock =
+  | { kind: 'p'; text: string }
+  | { kind: 'h2'; text: string }
+  | { kind: 'list'; items: string[] }
+  | { kind: 'quote'; text: string; credit?: string };
+
+/**
+ * A desk post — the member's own editorial as `GET /galleria/editorials/mine`
+ * serves it. Drafts are included (they never appear on the public routes),
+ * and `updatedAt` is the edited-at timestamp the desk list sorts by.
+ */
+export interface GalleriaDeskPost {
+  id: string;
+  title: string;
+  excerpt: string;
+  /** Desk section — the wire's `theme`, rendered as the story kicker. */
+  theme: string;
+  heroImageUrl: string;
+  blocks: GalleriaEditorialBlock[];
+  status: 'draft' | 'published';
+  publishedAt: string;
+  updatedAt: string;
+}
+
+/**
+ * What the desk composer submits, in the wire's own vocabulary. The backend
+ * re-derives read time, the flat body column and (when omitted) the excerpt
+ * from `blocks`, so a client only has to get the story itself right.
+ */
+export interface GalleriaEditorialDraftInput {
+  title: string;
+  excerpt: string;
+  theme: string;
+  heroImageUrl: string;
+  authorName: string;
+  authorAvatar: string;
+  blocks: GalleriaEditorialBlock[];
+  readTimeMinutes: number;
+  status: 'draft' | 'published';
+}
+
 /** A featured Co-Own asset surfaced in the Galleria discovery grid. */
 export interface GalleriaFeaturedAsset {
   id: string;
@@ -398,37 +445,41 @@ function mapApiAsset(raw: ApiCollectionDetailResponse['items'][number]): Galleri
   };
 }
 
+/** The wire shape of one editorial row — shared by the list, single-fetch
+ *  and `/editorials/mine` responses (all map through the same backend
+ *  `mapEditorial`). `status`/`updatedAt` are only meaningful on the desk's
+ *  own list; the public reader ignores them. */
+interface ApiEditorialItem {
+  id: string;
+  title: string;
+  excerpt: string;
+  heroImageUrl: string;
+  authorName: string;
+  authorAvatar: string;
+  /** The backend stamps `created_at` for drafts — never null on the wire. */
+  publishedAt: string;
+  readTimeMinutes: number;
+  bodyContent: string[];
+  /** The structured body, when the row has one. */
+  bodyBlocks?: GalleriaEditorialBlock[] | null;
+  theme: string;
+  status?: string;
+  updatedAt?: string;
+}
+
 interface ApiEditorialSingleResponse {
-  editorial: {
-    id: string;
-    title: string;
-    excerpt: string;
-    heroImageUrl: string;
-    authorName: string;
-    authorAvatar: string;
-    publishedAt: string;
-    readTimeMinutes: number;
-    bodyContent: string[];
-    theme: string;
-  };
+  editorial: ApiEditorialItem;
 }
 
 interface ApiEditorialResponse {
-  items: Array<{
-    id: string;
-    title: string;
-    excerpt: string;
-    heroImageUrl: string;
-    authorName: string;
-    authorAvatar: string;
-    publishedAt: string;
-    readTimeMinutes: number;
-    bodyContent: string[];
-    theme: string;
-  }>;
+  items: ApiEditorialItem[];
 }
 
 function mapApiEditorial(raw: ApiEditorialResponse['items'][number]): GalleriaEditorial {
+  // Read time is a display string here, so a missing/zero minutes value must
+  // degrade to no byline segment — "0 min read" / "null min read" is a lie
+  // about the article, not a shorter version of the truth.
+  const minutes = Number(raw.readTimeMinutes);
   return {
     id: raw.id,
     title: raw.title,
@@ -437,7 +488,7 @@ function mapApiEditorial(raw: ApiEditorialResponse['items'][number]): GalleriaEd
     author: raw.authorName,
     authorAvatar: raw.authorAvatar,
     publishedAt: raw.publishedAt,
-    readTime: `${raw.readTimeMinutes} min read`,
+    readTime: Number.isFinite(minutes) && minutes > 0 ? `${minutes} min read` : '',
     content: raw.bodyContent,
     isDemo: false,
   };
@@ -559,6 +610,174 @@ export async function fetchFeaturedAssets(): Promise<GalleriaFeaturedAsset[]> {
     GALLERIA_DEMO_MODE = false;
     throw err;
   }
+}
+
+// ---------------------------------------------------------------------------
+// The desk — member editorial authoring (web parity: /galleria/desk)
+// ---------------------------------------------------------------------------
+// These four calls are the whole write path for the department, and they
+// speak the backend's rules directly: any signed-in member may hold a
+// draft, publishing is the editorial desk's call (403 when a member tries),
+// and only the author or the desk may edit or withdraw a piece. Write calls
+// have no mock fallback — a fabricated save would be the one lie this
+// service must never tell.
+
+/**
+ * The narrow flat→structured reading, identical to the backend's
+ * `blocksFromFlatBody` (backend/api/src/lib/galleriaEditorial.ts): a row
+ * with no stored blocks is read under one documented rule — `## ` is a
+ * subhead, consecutive `- ` lines are a list, `> ` is a quote. Nothing else
+ * is guessed. Used so an old flat row reopens in the composer as the blocks
+ * it always meant to be rather than losing its structure to a rewrite.
+ */
+function blocksFromFlatBody(content: readonly string[]): GalleriaEditorialBlock[] {
+  const out: GalleriaEditorialBlock[] = [];
+  let list: string[] | null = null;
+  const flushList = () => {
+    if (list?.length) out.push({ kind: 'list', items: list });
+    list = null;
+  };
+  for (const raw of content) {
+    const line = (raw ?? '').trim();
+    if (!line) continue;
+    if (line.startsWith('## ')) {
+      flushList();
+      out.push({ kind: 'h2', text: line.slice(3).trim() });
+      continue;
+    }
+    if (line.startsWith('- ')) {
+      (list ??= []).push(line.slice(2).trim());
+      continue;
+    }
+    flushList();
+    if (line.startsWith('> ')) {
+      out.push({ kind: 'quote', text: line.slice(2).trim() });
+      continue;
+    }
+    out.push({ kind: 'p', text: line });
+  }
+  flushList();
+  return out;
+}
+
+/** Wire JSON is not a promise: blocks written by another client arrive as
+ *  whatever they arrive as. Anything that is not a paragraph-shaped object
+ *  falls back to the flat body under the documented line rules. */
+function wireBlocks(raw: ApiEditorialItem): GalleriaEditorialBlock[] {
+  if (Array.isArray(raw.bodyBlocks) && raw.bodyBlocks.length > 0) {
+    const blocks: GalleriaEditorialBlock[] = [];
+    for (const block of raw.bodyBlocks) {
+      if (!block || typeof block !== 'object') continue;
+      if (block.kind === 'p' || block.kind === 'h2') {
+        const text = typeof block.text === 'string' ? block.text.trim() : '';
+        if (text) blocks.push({ kind: block.kind, text });
+      } else if (block.kind === 'list' && Array.isArray(block.items)) {
+        const items = block.items
+          .map((item) => (typeof item === 'string' ? item.trim() : ''))
+          .filter(Boolean);
+        if (items.length > 0) blocks.push({ kind: 'list', items });
+      } else if (block.kind === 'quote') {
+        const text = typeof block.text === 'string' ? block.text.trim() : '';
+        if (text) blocks.push({ kind: 'quote', text, credit: block.credit ?? '' });
+      }
+    }
+    if (blocks.length > 0) return blocks;
+  }
+  return blocksFromFlatBody(raw.bodyContent ?? []);
+}
+
+function mapApiDeskPost(raw: ApiEditorialItem): GalleriaDeskPost {
+  return {
+    id: raw.id,
+    title: raw.title,
+    excerpt: raw.excerpt,
+    theme: raw.theme ?? '',
+    heroImageUrl: raw.heroImageUrl ?? '',
+    blocks: wireBlocks(raw),
+    status: raw.status === 'published' ? 'published' : 'draft',
+    publishedAt: raw.publishedAt ?? '',
+    updatedAt: raw.updatedAt ?? raw.publishedAt ?? '',
+  };
+}
+
+/**
+ * GET /galleria/editorials/mine — the caller's own pieces, draft or
+ * published, newest edit first. Requires auth (401 for guests — callers
+ * render the sign-in gate). In fixture-design mode an unreachable API
+ * resolves to an honest empty desk rather than fabricated member writing.
+ */
+export async function fetchMyEditorials(): Promise<GalleriaDeskPost[]> {
+  try {
+    const data = await fetchJson<ApiEditorialResponse>('/galleria/editorials/mine');
+    GALLERIA_DEMO_MODE = false;
+    return (data.items ?? []).map(mapApiDeskPost);
+  } catch (err) {
+    if (ENABLE_RUNTIME_MOCKS) {
+      GALLERIA_DEMO_MODE = true;
+      return [];
+    }
+    throw err;
+  }
+}
+
+function draftPayload(draft: GalleriaEditorialDraftInput) {
+  return {
+    title: draft.title,
+    excerpt: draft.excerpt,
+    theme: draft.theme,
+    heroImageUrl: draft.heroImageUrl,
+    authorName: draft.authorName,
+    authorAvatar: draft.authorAvatar,
+    bodyBlocks: draft.blocks,
+    readTimeMinutes: draft.readTimeMinutes,
+    status: draft.status,
+  };
+}
+
+/**
+ * POST /galleria/editorials — returns the new row's id. A member can create
+ * a draft; `status: 'published'` from a non-desk account comes back as the
+ * backend's honest 403, which callers surface rather than smooth over.
+ */
+export async function createEditorial(draft: GalleriaEditorialDraftInput): Promise<string> {
+  const payload = await fetchJson<{ ok: true; id: string }>('/galleria/editorials', {
+    method: 'POST',
+    body: JSON.stringify(draftPayload(draft)),
+  });
+  return payload.id;
+}
+
+/**
+ * PATCH /galleria/editorials/:id — a partial edit by the author or the desk.
+ * Only the fields the caller actually changed are sent; an empty patch is a
+ * client bug the backend rightly rejects.
+ */
+export async function updateEditorial(
+  id: string,
+  patch: Partial<GalleriaEditorialDraftInput>,
+): Promise<void> {
+  const body: Record<string, unknown> = {};
+  if (patch.title !== undefined) body.title = patch.title;
+  if (patch.excerpt !== undefined) body.excerpt = patch.excerpt;
+  if (patch.theme !== undefined) body.theme = patch.theme;
+  if (patch.heroImageUrl !== undefined) body.heroImageUrl = patch.heroImageUrl;
+  if (patch.authorName !== undefined) body.authorName = patch.authorName;
+  if (patch.authorAvatar !== undefined) body.authorAvatar = patch.authorAvatar;
+  if (patch.blocks !== undefined) body.bodyBlocks = patch.blocks;
+  if (patch.readTimeMinutes !== undefined) body.readTimeMinutes = patch.readTimeMinutes;
+  if (patch.status !== undefined) body.status = patch.status;
+  await fetchJson<{ ok: true; id: string }>(
+    `/galleria/editorials/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(body) },
+  );
+}
+
+/** DELETE /galleria/editorials/:id — withdraw the piece. */
+export async function deleteEditorial(id: string): Promise<void> {
+  await fetchJson<{ ok: true; id: string }>(
+    `/galleria/editorials/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
 }
 
 /**

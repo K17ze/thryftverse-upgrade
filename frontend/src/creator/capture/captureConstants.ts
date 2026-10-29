@@ -23,3 +23,19 @@ export const HANDS_FREE_MAX_DURATION = 30000; // 30s max
 // can apply it at playback, and the native recording fps is adjusted
 // for true slow-motion (high fps) or fast-motion (low fps).
 export const DEFAULT_SPEED = '1';
+
+// ── Photobooth ──
+// IG's photobooth fires a fixed strip of stills on one shutter tap — a
+// short beat between shots so the user can recompose, then the whole
+// strip lands in the composer at once (same path as a gallery multi-pick).
+export const PHOTOBOOTH_FRAME_COUNT = 4;
+// Beat between shots: long enough to recompose (~1s tick), short enough
+// that a 4-shot strip finishes before the pose drifts.
+export const PHOTOBOOTH_BEAT_MS = 1100;
+
+// ── Boomerang ──
+// A short clip handed to the entry flow as a forward+reverse pair — the
+// existing `payload.reversed` pipeline (preview seek, FFmpeg reverse+concat)
+// renders the bounce on every surface, so the capture side only needs a
+// capped take length. IG boomerang bursts are ~1–2s.
+export const BOOMERANG_DURATION_MS = 1600;

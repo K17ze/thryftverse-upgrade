@@ -35,7 +35,7 @@ export interface CoOwnTradeReceiptProps {
   status: CoOwnReceiptStatus;
   timestamp?: string;
   // ── Phase 2.5: exchange-grade additions (all optional — fail closed) ──
-  /** Prominent max-reserved amount (full obligation from computeReservation). */
+  /** Prominent max-reserved amount (full obligation confirmed by the backend). */
   maxReservedLabel?: string;
   /** Estimated average fill price. */
   avgFillPriceLabel?: string;
@@ -259,7 +259,7 @@ export function CoOwnTradeReceipt({
           <Text style={[styles.totalValue, { color: colors.textPrimary }]} numberOfLines={1}>{totalLabel}</Text>
         </View>
 
-        {/* Max reserved — prominent (full obligation from computeReservation) */}
+        {/* Max reserved — prominent (full obligation confirmed by the backend) */}
         {maxReservedLabel && (
           <View style={[styles.maxReservedRow, { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder }]}>
             <AppIcon concept="lock" variant="filled" size="xs" color="brand" decorative />

@@ -1,7 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Typography, FontFamily, FontSize, Control, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, FontSize, Control, Stroke, Elevation } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 
 // ── Look composer styles ────────────────────────────────────────────
 // Extracted from LookComposerScreen.tsx — pure relocation, no changes.
@@ -35,68 +34,8 @@ export const lookComposerStyles = StyleSheet.create({
   // ── Canvas stage ──
   canvasStage: {
     ...StyleSheet.absoluteFill },
-  // ── Top bar ──
-  topBarContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 100 },
-  topBar: {
-    height: 52,
-    paddingHorizontal: Space.sm },
-  topBarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between' },
-  topBtn: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: RadiusRoleValue.pillAvatar },
-  topCenter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xsSm,
-    flex: 1,
-    justifyContent: 'center' },
-  doneText: {
-    fontFamily: Typography.family.semibold,
-    fontSize: TypographyV2.bodyStrong.size },
-  topRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs },
-  topLeftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs },
-  topCenterGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs,
-    flex: 1,
-    justifyContent: 'center' },
-  topRightGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm },
-  publishBtn: {
-    height: 36,
-    borderRadius: RadiusRoleValue.pillAvatar,
-    paddingHorizontal: Space.md,
-    justifyContent: 'center',
-    alignItems: 'center' },
-  publishBtnText: {
-    fontFamily: Typography.family.semibold,
-    fontSize: TypographyV2.bodyStrong.size },
-  unsavedDot: {
-    width: 7,
-    height: 7,
-    borderRadius: RadiusRoleValue.pillAvatar,
-    marginLeft: -Space.xs,
-    marginTop: Space.xs + 2 },
+  // ── Top bar chrome lives in creator/shared/ComposerTopBar.tsx — the
+  // one standard template Poster shares. ──
   // ── Canvas loading overlay ──
   canvasLoadingOverlay: {
     ...StyleSheet.absoluteFill,
@@ -160,10 +99,11 @@ export const lookComposerStyles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: Space.lg,
     paddingHorizontal: Space.md },
-  // ── Effects surface ──
+  // ── Effects surface — a bottom-anchored panel, so it takes the named
+  //    sheet radius, same as every other sheet that covers the page ──
   effectsSurface: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+    borderTopLeftRadius: Radius.sheet,
+    borderTopRightRadius: Radius.sheet,
     maxHeight: '85%',
     overflow: 'hidden' },
   // ── Overflow menu ──
@@ -172,11 +112,14 @@ export const lookComposerStyles = StyleSheet.create({
     right: Space.sm,
     zIndex: 120 },
   overflowMenu: {
-    borderRadius: Radius.md,
+    // A menu that floats above the page: elevatedPanel radius + floating
+    // elevation, matching the studio overflow and the layer pill.
+    borderRadius: Radius.xl,
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: Space.xs,
     minWidth: 180,
-    overflow: 'hidden' },
+    overflow: 'hidden',
+    ...Elevation.floating },
   overflowBackdrop: {
     ...StyleSheet.absoluteFill,
     zIndex: -1 },
@@ -222,14 +165,6 @@ export const lookComposerStyles = StyleSheet.create({
   effectsAutoRow: {
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs },
-  // ── Multi-select ──
-  selectionCountBadge: {
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.xs,
-    borderRadius: RadiusRoleValue.pillAvatar },
-  selectionCountText: {
-    fontFamily: Typography.family.semibold,
-    fontSize: TypographyV2.body.size },
   canvasDimOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.25)',

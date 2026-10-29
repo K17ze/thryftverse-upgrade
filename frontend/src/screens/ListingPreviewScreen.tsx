@@ -112,7 +112,6 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
             <ImageViewer
               images={photos}
               height={HERO_HEIGHT}
-              onIndexChange={() => {}}
             />
           ) : (
             <View style={styles.heroEmpty}>

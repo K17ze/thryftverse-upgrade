@@ -1,51 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import { useCoOwnAssets } from '@/lib/hooks/coown-queries';
-import { coOwnMarkGbp, deriveLifecycleState } from '@/lib/contracts/coown';
-import { formatPrice } from '@/lib/utils/format';
 
-/** Education band — a statement on the left, the three mechanics as a numbered
- *  sequence on the right, closed by the risk line. The entry price is the
- *  cheapest unit actually on sale across the loaded market data (shared cache,
- *  no extra read); no real minimum → no figure.
- *
- *  The sequence carries its own numbers instead of a rule between each item:
- *  "Buy units / Earn distributions / Exit" is an order, and an ordered list
- *  only needs to look ordered. Rules around prose and around a legal line are
- *  decoration, and decoration that repeats on every surface is what reads as
- *  generated. */
+/** Published asset terms determine rights, income and exit options. */
 export function EducationBand() {
-  const { data: assets } = useCoOwnAssets();
-  const fromPrice = useMemo(() => {
-    let min: number | null = null;
-    for (const a of assets ?? []) {
-      const state = deriveLifecycleState(a);
-      // Only units you can actually buy set the floor — paused and
-      // exiting markets aren't entry points.
-      if (state === 'tradingPaused' || state === 'exitUnderway') continue;
-      const mark = coOwnMarkGbp(a);
-      if (mark > 0 && (min == null || mark < min)) min = mark;
-    }
-    return min;
-  }, [assets]);
-
   const steps = [
     {
       title: 'Buy units',
-      copy: `Claim a fraction of a verified, vaulted asset${
-        fromPrice != null ? ` — units from ${formatPrice(fromPrice)}` : ''
-      }.`,
+      copy: 'Review the asset’s published rights, fees and custody information before choosing units.',
     },
     {
-      title: 'Earn distributions',
-      copy: 'Rental, resale and licensing income is paid per unit, straight to your wallet.',
+      title: 'Check income terms',
+      copy: 'Distributions depend on the asset’s rights and declared events; they are not guaranteed.',
     },
     {
       title: 'Exit by vote or sale',
-      copy: 'Holders vote on exits together, or sell units on the market at any time.',
+      copy: 'Selling depends on market availability, buyer demand and transfer restrictions. Some exits require a holder vote.',
     },
   ] as const;
 
@@ -56,7 +27,7 @@ export function EducationBand() {
           How Co-Own works
         </h2>
         <p className="mt-2 max-w-bubble text-body text-text-secondary">
-          Verified assets, split into tradable units.
+          Understand what each unit represents.
         </p>
         {/* The explainer is a page you can come back to, not a gate you have
             to sit through once. */}
@@ -89,7 +60,7 @@ export function EducationBand() {
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2 text-meta text-text-muted">
           <Icon name="warning" size={14} className="shrink-0 text-warning-text" />
           <span>
-            Capital at risk. Unit prices can fall as well as rise, and exits depend on holder votes.
+            Capital at risk. Unit prices can fall, and a buyer or exit may not be available.
           </span>
           <Link
             href="/help"

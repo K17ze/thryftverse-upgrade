@@ -20,7 +20,7 @@ import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { Scrim } from '../../../theme/designTokens';
+import { Control, HitSlop, Scrim } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -128,9 +128,9 @@ export function PosterToolRailDock({
           accessibilityLabel={t('composer.shareStory')}
           accessibilityHint={t('composer.shareStoryHint')}
           scale={0.94}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={HitSlop.around(Control.hit)}
         >
-          <AppIcon name="paper-plane" size="standard" color="textInverse" decorative />
+          <AppIcon name="paper-plane" size="lg" color="textInverse" decorative />
         </PressScale>
       </View>
     </Reanimated.View>

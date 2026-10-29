@@ -53,7 +53,8 @@ export const publishCommandSchema = z.object({
     layerId: z.string().min(1).max(120),
     finalizationId: z.string().min(2).max(160),
     assetId: z.string().min(2).max(160).optional(),
-    mediaType: z.enum(['image', 'video']).default('image'),
+    // 'audio' covers music-sticker track assets (payload.previewUrl receipts).
+    mediaType: z.enum(['image', 'video', 'audio']).default('image'),
     suppliedUrl: z.string().min(3).max(2048),
     role: z.string().min(1).max(60).default('primary'),
   })).default([]),
@@ -139,7 +140,7 @@ async function verifyMediaReceipt(
   finalizationId: string,
   actorUserId: string,
   publicationId: string,
-  expectedMediaType: 'image' | 'video',
+  expectedMediaType: 'image' | 'video' | 'audio',
   suppliedUrl: string,
   layerId: string,
   field: string,
@@ -181,7 +182,7 @@ async function verifyMediaReceipt(
   );
 
   const receipt = result.rows[0];
-  const expectedPrefix = expectedMediaType === 'video' ? 'video/' : 'image/';
+  const expectedPrefix = `${expectedMediaType}/`;
   const suppliedUrlMatches = receipt
     && (receipt.public_url === suppliedUrl || receipt.canonical_url === suppliedUrl);
   const suppliedAssetMatches = !suppliedAssetId
@@ -459,6 +460,10 @@ interface MediaReference {
  *  - look:    snapshotImageUrl (→ snapshotMediaFinalizationId / snapshotMediaAssetId)
  *  - gif:     stillUrl (→ stillFinalizationId / stillMediaAssetId) —
  *             the still frame the server renderer burns for the sticker.
+ *  - music:   previewUrl (→ previewFinalizationId / previewMediaAssetId) —
+ *             the audio track the viewer plays for the music sticker.
+ *             artworkUrl (→ artworkFinalizationId / artworkMediaAssetId) —
+ *             the cover image on the music chip.
  *  - any:     maskRef (→ maskFinalizationId / maskMediaAssetId)
  *  - canvas:  background.value (→ mediaFinalizationId / mediaAssetId)
  *
@@ -554,6 +559,28 @@ function extractMediaReferences(doc: unknown): MediaReference[] {
             mediaAssetId: typeof p['thumbnailMediaAssetId'] === 'string' ? p['thumbnailMediaAssetId'] : undefined,
           });
         }
+        // Green-screen background — the chroma-key backdrop image carried
+        // on the media layer payload. Must mirror the frontend walker
+        // (mediaReferenceWalker.ts) exactly — coverage is keyed on
+        // (layerId, role), so a missing entry causes MEDIA_COVERAGE_MISMATCH.
+        const greenScreen = p['greenScreen'];
+        const gsBackgroundUri = greenScreen && typeof greenScreen === 'object'
+          ? (greenScreen as Record<string, unknown>)['backgroundUri']
+          : undefined;
+        if (
+          typeof gsBackgroundUri === 'string'
+          || p['greenScreenBackgroundFinalizationId'] !== undefined
+          || p['greenScreenBackgroundMediaAssetId'] !== undefined
+        ) {
+          refs.push({
+            layerId,
+            field: 'greenScreenBackgroundUri',
+            role: 'green-screen-background',
+            uri: typeof gsBackgroundUri === 'string' ? gsBackgroundUri : undefined,
+            finalizationId: typeof p['greenScreenBackgroundFinalizationId'] === 'string' ? p['greenScreenBackgroundFinalizationId'] : undefined,
+            mediaAssetId: typeof p['greenScreenBackgroundMediaAssetId'] === 'string' ? p['greenScreenBackgroundMediaAssetId'] : undefined,
+          });
+        }
       } else if (layerType === 'product' || layerType === 'look') {
         // Product / Look snapshot image. The role must match the frontend
         // walker (mediaReferenceWalker.ts) exactly — coverage is keyed on
@@ -581,6 +608,33 @@ function extractMediaReferences(doc: unknown): MediaReference[] {
             uri: typeof p['stillUrl'] === 'string' ? p['stillUrl'] : undefined,
             finalizationId: typeof p['stillFinalizationId'] === 'string' ? p['stillFinalizationId'] : undefined,
             mediaAssetId: typeof p['stillMediaAssetId'] === 'string' ? p['stillMediaAssetId'] : undefined,
+          });
+        }
+      } else if (layerType === 'music') {
+        // Music sticker track audio — the previewUrl the viewer plays.
+        // Client-side playback only, but the asset must persist with the
+        // publication like every other media-bearing field. Must mirror
+        // the frontend walker (mediaReferenceWalker.ts) — coverage is
+        // keyed on (layerId, role).
+        if (typeof p['previewUrl'] === 'string' || p['previewFinalizationId'] !== undefined || p['previewMediaAssetId'] !== undefined) {
+          refs.push({
+            layerId,
+            field: 'previewUrl',
+            role: 'music-audio',
+            uri: typeof p['previewUrl'] === 'string' ? p['previewUrl'] : undefined,
+            finalizationId: typeof p['previewFinalizationId'] === 'string' ? p['previewFinalizationId'] : undefined,
+            mediaAssetId: typeof p['previewMediaAssetId'] === 'string' ? p['previewMediaAssetId'] : undefined,
+          });
+        }
+        // Music artwork — the cover image shown on the sticker chip.
+        if (typeof p['artworkUrl'] === 'string' || p['artworkFinalizationId'] !== undefined || p['artworkMediaAssetId'] !== undefined) {
+          refs.push({
+            layerId,
+            field: 'artworkUrl',
+            role: 'music-artwork',
+            uri: typeof p['artworkUrl'] === 'string' ? p['artworkUrl'] : undefined,
+            finalizationId: typeof p['artworkFinalizationId'] === 'string' ? p['artworkFinalizationId'] : undefined,
+            mediaAssetId: typeof p['artworkMediaAssetId'] === 'string' ? p['artworkMediaAssetId'] : undefined,
           });
         }
       }
@@ -946,7 +1000,7 @@ async function renderPosterFrameCompositions(
   expectedMedia: ReadonlyArray<{
     layerId: string;
     role: string;
-    mediaType: 'image' | 'video';
+    mediaType: 'image' | 'video' | 'audio';
     suppliedUrl: string;
   }>,
 ): Promise<PosterFrameRenderOutcome> {
@@ -964,7 +1018,7 @@ async function renderPosterFrameCompositions(
   // must resolve to one of these or it is refused (SSRF hardening).
   const expectedByKey = new Map<
     string,
-    { mediaType: 'image' | 'video'; suppliedUrl: string }
+    { mediaType: 'image' | 'video' | 'audio'; suppliedUrl: string }
   >();
   const receiptBoundUrls = new Set<string>();
   for (const e of expectedMedia) {
@@ -980,6 +1034,11 @@ async function renderPosterFrameCompositions(
     const expected = expectedByKey.get(`${page.mediaLayerId}::primary`);
     if (!expected) {
       // Text frames have no media.
+      return { pageIndex, renderedUrl: null, renderFailed: false, nonTrivial: false };
+    }
+    if (expected.mediaType === 'audio') {
+      // Audio receipts (music sticker tracks) are never a frame's
+      // renderable primary media — nothing to burn into the page.
       return { pageIndex, renderedUrl: null, renderFailed: false, nonTrivial: false };
     }
     if (expected.mediaType === 'video') {
@@ -1158,6 +1217,24 @@ function posterStickerTypeForLayer(layerType: string): string | null {
     case 'product': return 'listing';
     case 'look': return 'look';
     case 'vote': return 'style_vote';
+    // Interactive stickers whose poster_stickers wire types have live
+    // endpoints or viewer renderers: quiz-vote, question answers, and the
+    // countdown/emojiSlider display types declared in the client
+    // PosterStickerType contract. Mirrors the client serializer's
+    // mapLayerTypeToStickerType.
+    case 'quiz': return 'quiz';
+    case 'question': return 'question';
+    case 'countdown': return 'countdown';
+    case 'emojiSlider': return 'emojiSlider';
+    // Chip stickers — link/location/hashtag pills and the music card. The
+    // server compositionRenderer draws all four (the same chrome grammar
+    // the client exports), so the published frame shows what the composer
+    // drew; the rows carry the payloads viewers read for tap affordances
+    // (url/placeName/tag) and music playback (previewUrl/trackId).
+    case 'link': return 'link';
+    case 'location': return 'location';
+    case 'hashtag': return 'hashtag';
+    case 'music': return 'music';
     default: return null;
   }
 }
@@ -1262,9 +1339,10 @@ async function createPosterProjection(
   }
 
   // Interactive sticker rows — every layer with a backend projection
-  // (text, mention, product→listing, look, vote→style_vote) needs a
-  // poster_stickers row or the sticker endpoints (vote casting,
-  // aggregations, mention surfaces) 404 against the published story.
+  // (text, mention, product→listing, look, vote→style_vote, quiz,
+  // question, countdown, emojiSlider, and the link/location/hashtag/music
+  // chips) needs a poster_stickers row or the sticker endpoints (vote
+  // casting, aggregations, mention surfaces) 404 against the published story.
   // Mirrors the client serializer: hidden layers and caption text
   // layers are excluded; decorative-only types have no projection.
   const docPages = input.docPages ?? [];
@@ -1290,9 +1368,18 @@ async function createPosterProjection(
       const y = Math.min(1, Math.max(0, typeof layer['y'] === 'number' ? layer['y'] : 0.5));
       const scale = Math.min(3, Math.max(0.4, typeof layer['scale'] === 'number' ? layer['scale'] : 1));
       const rotation = typeof layer['rotation'] === 'number' ? layer['rotation'] : 0;
+      // Wire-field normalisation — mirrors the client serializer's
+      // extractStickerPayload. The document stores the editor's field
+      // names; the sticker rows store the wire contract the viewers and
+      // interaction endpoints read (question-box: prompt→question;
+      // countdown: endDateTime→targetDate).
       const stickerPayload = layerType === 'vote'
         ? { question: payload['question'], options: payload['options'] }
-        : payload;
+        : layerType === 'question'
+          ? { ...payload, question: payload['question'] ?? payload['prompt'] }
+          : layerType === 'countdown'
+            ? { ...payload, targetDate: payload['targetDate'] ?? payload['endDateTime'] }
+            : payload;
       await client.query(
         `INSERT INTO poster_stickers (id, frame_id, type, x, y, scale, rotation, payload, sort_order)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
@@ -1460,6 +1547,7 @@ export async function publishCreatorDocumentTransaction(
   // unreceipted URL, pinned or otherwise.
   const receiptBoundUrls = renderAuthorization.urls;
   const compositionRender = command.destination === 'look' && primaryExpected
+    && primaryExpected.mediaType !== 'audio'
     ? await renderCompositionMedia(
         documentId,
         command.compositionDocument,
@@ -2037,4 +2125,4 @@ export async function publishCreatorDocumentTransaction(
 }
 
 /** Test seam — internal render helpers. Not part of the public API. */
-export const __testables = { renderCompositionMedia, renderPosterFrameCompositions, videoPageRenderPath, extractMediaReferences, validateMediaCoverage };
+export const __testables = { renderCompositionMedia, renderPosterFrameCompositions, videoPageRenderPath, extractMediaReferences, validateMediaCoverage, posterStickerTypeForLayer };

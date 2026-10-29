@@ -548,6 +548,7 @@ describe('advanced text revision preservation', () => {
     const preview = (text: string) => <TextEditorPreview previewText={text}
       previewTextBase={{ fontSize: 24, textAlign: 'left' }} previewShadow={{}}
       strokeEnabled={false} strokeColor={{ space: 'srgb', r: 0, g: 0, b: 0, a: 1 }} strokeOffsets={[]}
+      fillColor={{ space: 'srgb', r: 1, g: 1, b: 1, a: 1 }}
       bgEnabled bgStyle="highlight" bgColor={{ space: 'srgb', r: 0, g: 0, b: 0, a: 1 }}
       bgRadius={4} bgPaddingX={8} bgPaddingY={4} colors={LIGHT_COLORS} />;
     let tree!: TestRenderer.ReactTestRenderer;
@@ -572,6 +573,7 @@ describe('advanced text revision preservation', () => {
       previewTextBase={{ fontSize: 24, textAlign: 'left', color: '#fff' }} previewShadow={{}}
       strokeEnabled strokeColor={{ space: 'srgb', r: 0, g: 0, b: 0, a: 1 }}
       strokeOffsets={[{ width: 2, height: 0 }, { width: -2, height: 0 }]}
+      fillColor={{ space: 'srgb', r: 1, g: 1, b: 1, a: 1 }}
       bgEnabled={false} bgColor={{ space: 'srgb', r: 0, g: 0, b: 0, a: 1 }}
       bgRadius={4} bgPaddingX={8} bgPaddingY={4} colors={LIGHT_COLORS} />); });
     const fill = tree.root.findAll(node => node.type === ('Text' as unknown) && !!node.props.onTextLayout)[0];

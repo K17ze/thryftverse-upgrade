@@ -175,7 +175,7 @@ export const WaveformTrack = React.memo(function WaveformTrack({
           <Pressable
             onPress={handleRetryExtraction}
             style={waveStyles.errorRetry}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            
             accessibilityLabel={t('composer.waveformRetry')}
             accessibilityHint={t('composer.waveformRetryHint')}
             accessibilityRole="button"

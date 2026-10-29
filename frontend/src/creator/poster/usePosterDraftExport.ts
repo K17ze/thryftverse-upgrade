@@ -37,6 +37,8 @@ import {
   serverFrameFailureCopy,
   serverFramePreconditions,
 } from '../export/serverFrameExport';
+import { saveWorkingDocumentToServer } from '../publish/publishExecution';
+import type { CreatorDocumentSaveResult } from '../../services/creatorDocumentsApi';
 import {
   getExportability,
   exportabilityBlockCopy,
@@ -105,6 +107,11 @@ export function usePosterDraftExport({
     return gate.exportable && isImageExportAvailable(document, page.id);
   }, [document, page]);
   const isExportingRef = useRef(false);
+  // Server-document save bookkeeping for the server-frame render path.
+  // The render reads the persisted creator_documents row — it can never
+  // see unsaved local edits — so the working document is synced before
+  // the request, hash-gated inside saveWorkingDocumentToServer.
+  const serverDocMetaRef = useRef<CreatorDocumentSaveResult | null>(null);
 
   const handleExportDraftImage = useCallback(async () => {
     if (!page || isExportingRef.current) return;
@@ -149,6 +156,18 @@ export function usePosterDraftExport({
       // that exists solely on this device has no server-side frame, and the
       // local refusal is then the true answer.
       if (isUnsupportedLayerRefusal(err) && serverFramePreconditions(document, page.id).possible) {
+        // The server renderer frames the persisted creator_documents row.
+        // If the working document has unsaved edits, exporting it as-is
+        // would return the last-saved pixels — silently not what is on
+        // screen. Sync first; if the sync cannot complete, decline rather
+        // than ship a stale frame.
+        try {
+          await saveWorkingDocumentToServer(document, serverDocMetaRef);
+        } catch (syncError) {
+          console.warn('[PosterComposer] could not sync document for server frame render', syncError);
+          show('Could not export frame', 'error');
+          return;
+        }
         const frame = await renderDraftFrameOnServer({ document, pageId: page.id });
         if (frame.ok) {
           await MediaLibrary.saveToLibraryAsync(frame.savedUri);

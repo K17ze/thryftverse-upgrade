@@ -29,6 +29,14 @@ import { MULTIPART_THRESHOLD_BYTES, STALL_THRESHOLD_MS } from './UploadTypes';
  *  last update is this old — they carry no recovery value beyond it. */
 const TERMINAL_JOB_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** Deadline for one prepare-phase operation. Normalization produces no
+ *  byte progress to judge a stall by (the stall checker skips
+ *  'preparing'), so a hung native decode/stat would otherwise pin the job
+ *  in 'uploading' forever — the deadline turns it into a 'timeout'
+ *  failure the phase retry policy can re-attempt. Generous enough that a
+ *  legitimately slow decode on a large HEIC never false-fires. */
+const PREPARE_TIMEOUT_MS = 120_000;
+
 /** Default maximum concurrent uploads. */
 const DEFAULT_MAX_CONCURRENT = 2;
 /** Default maximum retry attempts per job. */
@@ -865,7 +873,7 @@ export class UploadManager {
       await this.setPhase(job.id, 'preparing');
       let uploadSource: PreparedUploadSource;
       try {
-        uploadSource = await this.prepareUploadSource(current);
+        uploadSource = await this.prepareUploadSource(current, signal);
       } catch (err: unknown) {
         if (signal.aborted) {
           return { ok: false, error: 'Aborted', errorCode: 'aborted' };
@@ -979,16 +987,23 @@ export class UploadManager {
    * the original bytes with `outcome: 'failed'` persisted — never fatal,
    * never fake. Returns the source the transports must send.
    */
-  private async prepareUploadSource(job: UploadJob): Promise<PreparedUploadSource> {
+  private async prepareUploadSource(
+    job: UploadJob,
+    signal: AbortSignal,
+  ): Promise<PreparedUploadSource> {
     const persisted = job.preparedSource;
-    if (persisted && (await preparedSourceUsable(persisted.uri))) {
+    if (persisted
+      && (await this.withPrepareDeadline(preparedSourceUsable(persisted.uri), signal))) {
       return persisted;
     }
-    const { prepared, normalization } = await normalizeUploadSource({
-      localPath: job.localPath,
-      fileName: job.fileName,
-      mimeType: job.mimeType,
-    });
+    const { prepared, normalization } = await this.withPrepareDeadline(
+      normalizeUploadSource({
+        localPath: job.localPath,
+        fileName: job.fileName,
+        mimeType: job.mimeType,
+      }),
+      signal,
+    );
     await this.persistState(job.id, { preparedSource: prepared, normalization });
     return prepared ?? {
       uri: job.localPath,
@@ -996,6 +1011,28 @@ export class UploadManager {
       sizeBytes: job.sizeBytes,
       fileName: job.fileName,
     };
+  }
+
+  /**
+   * Bound one prepare-phase operation against {@link PREPARE_TIMEOUT_MS}.
+   * A hung native decode leaves no progress ticks for the stall checker
+   * to see ('preparing' is deliberately skipped there), so the deadline
+   * is the only truthful failure signal — it rejects with a 'timeout'-
+   * classified error the phase retry policy re-attempts inside the
+   * bounded budget, and a signal abort surfaces the AbortError
+   * immediately so pause/cancel unwinds promptly. The losing branch of
+   * the race still settles later; its outcome is detached so a late
+   * rejection is never reported unhandled.
+   */
+  private async withPrepareDeadline<T>(
+    work: Promise<T>,
+    signal: AbortSignal,
+  ): Promise<T> {
+    const timeout = abortableSleep(PREPARE_TIMEOUT_MS, signal).then<T>(() => {
+      throw new Error('Media preparation timed out before any bytes moved');
+    });
+    timeout.catch(() => {});
+    return Promise.race([work, timeout]);
   }
 
   // ── Single-PUT transport (retryable, real byte progress) ──────────
@@ -1017,6 +1054,10 @@ export class UploadManager {
     uploadSource: PreparedUploadSource,
     signal: AbortSignal,
   ): Promise<UploadAttemptResult> {
+    // Whether this attempt entered with a persisted post-PUT checkpoint.
+    // Only a checkpoint that predates the attempt can be stale — a fresh
+    // PUT→finalize rejection is a live verdict, not dead evidence.
+    const hadCheckpoint = Boolean(job.uploadedObject);
     let presign: PresignResponse;
     if (job.uploadedObject) {
       // A prior PUT completed but finalization was interrupted. Reconcile the
@@ -1031,40 +1072,7 @@ export class UploadManager {
         ),
       };
     } else {
-      // Step 1 — presign via the backend (with auth + base URL).
-      presign = await fetchJson<PresignResponse>('/uploads/presign', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fileName: uploadSource.fileName,
-          contentType: uploadSource.mimeType,
-          folder: job.folder,
-          sizeBytes: uploadSource.sizeBytes,
-        }),
-        signal,
-      });
-
-      // Step 2 — PUT the prepared file to S3 via the shared XHR transport
-      // for real byte progress. RN's send({ uri }) can report event.total
-      // as 0, so the prepared size is the progress denominator.
-      await putFile(presign.url, uploadSource.uri, uploadSource.mimeType, {
-        signal,
-        onProgress: (loadedBytes, _totalBytes) => this.emitProgress(job.id, loadedBytes, uploadSource.sizeBytes),
-      });
-
-      // Persist the post-PUT checkpoint before finalization. If the response
-      // to finalize is lost, retrying uses the same idempotent object key.
-      await this.persistState(job.id, {
-        uploadedObject: {
-          uploadIntentId: presign.uploadIntentId,
-          bucket: presign.bucket,
-          key: presign.key,
-          publicUrl: presign.publicUrl,
-          contentType: presign.contentType,
-          sizeBytes: presign.sizeBytes,
-          expiresAt: presign.expiresAt,
-        },
-      });
+      presign = await this.presignAndPut(job, uploadSource, signal);
     }
 
     // The bytes have landed, but the job is not complete until the backend
@@ -1078,26 +1086,48 @@ export class UploadManager {
       this.emit({ type: 'jobConfirming', job: confirming });
       this.emit({ type: 'jobPhaseChanged', job: confirming, phase: 'finalizing' });
     }
+    const finalize = (receipt: PresignResponse) => finalizePresignedMedia({
+      presign: receipt,
+      fileName: uploadSource.fileName,
+      folder: job.folder,
+      scopeRefId: job.projectId,
+      metadata: { clientAssetId: job.assetId },
+      signal,
+    });
     let uploaded: Awaited<ReturnType<typeof finalizePresignedMedia>>;
     try {
-      uploaded = await finalizePresignedMedia({
-        presign,
-        fileName: uploadSource.fileName,
-        folder: job.folder,
-        scopeRefId: job.projectId,
-        metadata: { clientAssetId: job.assetId },
-        signal,
-      });
+      uploaded = await finalize(presign);
     } catch (err) {
       // A persisted `uploadedObject` checkpoint is only useful while the
-      // server's upload intent survives. A 404/410 means the intent is
-      // gone — replaying the checkpoint fails forever. Drop it so the next
-      // attempt re-presigns and re-uploads instead of re-finalizing a dead
-      // intent on every retry.
-      if (err instanceof ApiRequestError && (err.status === 404 || err.status === 410)) {
-        await this.persistState(job.id, { uploadedObject: undefined });
+      // server's upload intent survives and the stored object verifies.
+      // 404/410 — the intent is gone; 422 — the object fails the server's
+      // own HEAD verification. Replaying the checkpoint fails forever, so
+      // drop it: the next attempt re-presigns instead of re-finalizing a
+      // dead intent on every retry.
+      const status = err instanceof ApiRequestError ? err.status : undefined;
+      const deadCheckpoint = status === 404 || status === 410 || status === 422;
+      if (!deadCheckpoint) throw err;
+      await this.persistState(job.id, { uploadedObject: undefined });
+      // Dead-checkpoint repair — the same one-shot policy the multipart
+      // path applies to a dead session (re-initiate once, then let the
+      // failure stand). Without it, a job killed between PUT and finalize
+      // and resumed past the intent TTL fails 'client' even though a
+      // re-upload recovers — divergent honesty from the segmented path.
+      if (!hadCheckpoint || signal.aborted) throw err;
+      await this.persistState(job.id, { status: 'uploading', phase: 'transferring' });
+      const retransferring = this.jobsCache.get(job.id);
+      if (retransferring) {
+        this.emit({ type: 'jobPhaseChanged', job: retransferring, phase: 'transferring' });
       }
-      throw err;
+      presign = await this.presignAndPut(job, uploadSource, signal);
+      this.emitProgress(job.id, uploadSource.sizeBytes, uploadSource.sizeBytes);
+      await this.persistState(job.id, { status: 'confirming', phase: 'finalizing' });
+      const reconfirming = this.jobsCache.get(job.id);
+      if (reconfirming) {
+        this.emit({ type: 'jobConfirming', job: reconfirming });
+        this.emit({ type: 'jobPhaseChanged', job: reconfirming, phase: 'finalizing' });
+      }
+      uploaded = await finalize(presign);
     }
 
     return {
@@ -1107,6 +1137,53 @@ export class UploadManager {
       mediaAssetId: uploaded.mediaAssetId,
       uploadedBytes: uploadSource.sizeBytes,
     };
+  }
+
+  /**
+   * Presign a fresh object, PUT the prepared bytes to it, and persist the
+   * post-PUT checkpoint so an interrupted finalize reconciles the same
+   * idempotent object key instead of creating an orphan on retry.
+   */
+  private async presignAndPut(
+    job: UploadJob,
+    uploadSource: PreparedUploadSource,
+    signal: AbortSignal,
+  ): Promise<PresignResponse> {
+    // Step 1 — presign via the backend (with auth + base URL).
+    const presign = await fetchJson<PresignResponse>('/uploads/presign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: uploadSource.fileName,
+        contentType: uploadSource.mimeType,
+        folder: job.folder,
+        sizeBytes: uploadSource.sizeBytes,
+      }),
+      signal,
+    });
+
+    // Step 2 — PUT the prepared file to S3 via the shared XHR transport
+    // for real byte progress. RN's send({ uri }) can report event.total
+    // as 0, so the prepared size is the progress denominator.
+    await putFile(presign.url, uploadSource.uri, uploadSource.mimeType, {
+      signal,
+      onProgress: (loadedBytes, _totalBytes) => this.emitProgress(job.id, loadedBytes, uploadSource.sizeBytes),
+    });
+
+    // Persist the post-PUT checkpoint before finalization. If the response
+    // to finalize is lost, retrying uses the same idempotent object key.
+    await this.persistState(job.id, {
+      uploadedObject: {
+        uploadIntentId: presign.uploadIntentId,
+        bucket: presign.bucket,
+        key: presign.key,
+        publicUrl: presign.publicUrl,
+        contentType: presign.contentType,
+        sizeBytes: presign.sizeBytes,
+        expiresAt: presign.expiresAt,
+      },
+    });
+    return presign;
   }
 
   // ── Multipart transport (resumable, per-part progress) ────────────

@@ -44,11 +44,19 @@ export interface LayoutDefinition {
   name: string;
   minAssets: number;
   maxAssets: number;
-  /** Compute transforms for N assets in this layout. */
+  /** Compute transforms for N assets in this layout.
+   *
+   * `cellGap` is the inter-cell gutter as a fraction of canvas width —
+   * the spacing control from the layout panel. Layouts whose cells abut
+   * (grid, pair, editorial, magazine, mosaic, split-screen, vertical-strip)
+   * derive both edge margins and gutters from it; overlapping/freeform
+   * layouts (scatter, stack, polaroid, hero, minimal) have no gutters and
+   * ignore it. When undefined, each layout uses its authored default. */
   computeTransforms: (
     assetCount: number,
     canvasWidth: number,
     canvasHeight: number,
+    cellGap?: number,
   ) => AssetTransform[];
 }
 

@@ -327,15 +327,6 @@ export function getCommands(navigation: CommandNavigation): Command[] {
       keywords: ['purchases', 'orders', 'buying'],
       action: nav('MyOrders'),
     },
-    {
-      id: 'nav-marketledger',
-      label: 'Market Ledger',
-      subtitle: 'Order history',
-      category: 'navigation',
-      icon: 'receipt-outline',
-      keywords: ['orders', 'ledger', 'history'],
-      action: nav('MarketLedger'),
-    },
   ];
 
   const actionCommands: Command[] = [

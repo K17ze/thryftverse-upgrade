@@ -41,9 +41,11 @@ export function useEditListingForm() {
   const setOriginalPrice = useCallback((v: string) => { setOriginalPriceRaw(v); setErrorMsg(''); }, []);
   const setMinOfferPct = useCallback((v: string) => { setMinOfferPctRaw(v); setErrorMsg(''); }, []);
 
-  /** Hydrate every field slot from a freshly fetched listing record. */
-  const hydrate = useCallback((l: ListingApiItem) => {
-    const f = hydrateEditListingFields(l);
+  /** Hydrate every field slot from a freshly fetched listing record. The
+   *  taxonomy category names let the hydration resolve a stored raw value
+   *  to the canonical display name (case-insensitive). */
+  const hydrate = useCallback((l: ListingApiItem, categoryNames: string[] = []) => {
+    const f = hydrateEditListingFields(l, categoryNames);
     setTitleRaw(f.title);
     setDescriptionRaw(f.description);
     setPriceRaw(f.price);

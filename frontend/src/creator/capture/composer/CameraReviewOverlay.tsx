@@ -11,8 +11,11 @@ import { useToast } from '../../../context/ToastContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
+import { Control, HitSlop } from '../../../theme/designTokens';
 import type { CreatorEntryIntent } from '../../../navigation/types';
 import { Video, ResizeMode } from '../../../components/compat/Video';
+import { GradedReviewImage } from '../../camera/GradedReviewImage';
+import type { CameraEffectId } from '../../camera/CameraEffectBar';
 import { styles } from '../CreatorCameraStyles';
 
 // ── Quick-review overlay ─────────────────────────────────────────────
@@ -35,6 +38,9 @@ export interface CameraReviewOverlayProps {
   isVisualSearch: boolean;
   /** Show the composer-entry verbs: tap-to-caption + Send alongside Use. */
   composerActions?: boolean;
+  /** The lens active when the still was captured — the review shows the
+   *  same grade the viewfinder previewed and the editor will persist. */
+  cameraEffect?: CameraEffectId;
   onRetake: () => void;
   onConfirm: (intent?: CreatorEntryIntent) => void;
 }
@@ -46,6 +52,7 @@ export function CameraReviewOverlay({
   insets,
   isVisualSearch,
   composerActions = false,
+  cameraEffect = 'none',
   onRetake,
   onConfirm }: CameraReviewOverlayProps) {
   const { colors } = useAppTheme();
@@ -130,7 +137,15 @@ export function CameraReviewOverlay({
           />
         </View>
       ) : (
-        <Image source={{ uri }} style={styles.reviewImage} />
+        <>
+          <Image source={{ uri }} style={styles.reviewImage} />
+          {/* Snap review grammar: the preview shows the graded capture —
+              the same LUT the viewfinder previewed and the editor will
+              persist. Sits over the raw frame; fades in when decoded. */}
+          {cameraEffect !== 'none' && (
+            <GradedReviewImage uri={uri} effect={cameraEffect} />
+          )}
+        </>
       )}
 
       {/* Top scrim for close-area legibility over bright captures */}
@@ -171,7 +186,7 @@ export function CameraReviewOverlay({
       <Pressable
         style={({ pressed }) => [styles.reviewRetakeBtn, { top: Math.max(insets.top, 16) + 8 }, pressed && styles.reviewRetakePressed]}
         onPress={onRetake}
-        hitSlop={12}
+        hitSlop={HitSlop.around(Control.hit)}
         accessibilityLabel={t('capture.reviewRetakeLabel')}
         accessibilityHint={t('capture.reviewRetakeHint')}
         accessibilityRole="button"
@@ -217,7 +232,6 @@ export function CameraReviewOverlay({
               style={({ pressed }) => [styles.reviewSecondaryPill, { borderColor: colors.scrimTextPrimary }, pressed && styles.reviewPrimaryPressed, confirmedIntent !== null && styles.reviewRetakePressed]}
               onPress={() => confirmOnce('edit')}
               disabled={confirmedIntent !== null}
-              hitSlop={8}
               accessibilityLabel={t('capture.reviewUse')}
               accessibilityHint={t('capture.reviewUseHint')}
               accessibilityRole="button"
@@ -247,7 +261,6 @@ export function CameraReviewOverlay({
             style={({ pressed }) => [styles.reviewPrimaryFullBtn, { flex: 1, backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed, confirmedIntent !== null && styles.reviewRetakePressed]}
             onPress={() => confirmOnce('edit')}
             disabled={confirmedIntent !== null}
-            hitSlop={16}
             accessibilityLabel={isVisualSearch ? t('capture.reviewSearch') : t('capture.reviewUse')}
             accessibilityHint={isVisualSearch ? t('capture.reviewSearchHint') : t('capture.reviewUseHint')}
             accessibilityRole="button"

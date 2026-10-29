@@ -3,8 +3,10 @@ import { View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import { Space, Scrim } from '../../../theme/designTokens';
+import { IconSize } from '../../../theme/iconTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorLayer } from '../../core/projectStore/composition';
@@ -15,6 +17,8 @@ import { LookEdgeToolRail } from './LookEdgeToolRail';
 import { type ToolContext, type ToolGroup } from '../../core/toolRegistry';
 import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton } from '../../tools/effects';
 import { LayoutPreviewRail } from '../layout/LayoutPreviewRail';
+import { LOOK_CELL_GAP_MAX, LOOK_CELL_GAP_MIN } from '../layout/autoCompose';
+import { CreatorSlider } from '../../controls/CreatorSlider';
 import type { LayoutPreview, LayoutId } from '../layout/layoutTypes';
 import { SlideUpSurface } from './SlideUpSurface';
 import { LookLayoutPanel } from './LookLayoutPanel';
@@ -64,6 +68,9 @@ export function LookBottomSurfaces({
   mediaFocalPoints,
   allLayouts,
   selectedLayoutId,
+  layoutSpacing,
+  setLayoutSpacing,
+  handleLayoutSpacingCommit,
   handleLayoutSelect,
   handleLayoutPreview,
   handleLayoutPreviewEnd,
@@ -103,6 +110,12 @@ export function LookBottomSurfaces({
   mediaFocalPoints: React.ComponentProps<typeof LayoutPreviewRail>['assetFocalPoints'];
   allLayouts: LayoutPreview[];
   selectedLayoutId: LayoutId | null;
+  /** Cell-gutter spacing (fraction of canvas width) the previews are drawn at. */
+  layoutSpacing: number;
+  /** Live slider feedback — re-derives every preview thumbnail at the value. */
+  setLayoutSpacing: (value: number) => void;
+  /** Gesture-end commit — re-applies the document's layout at the new gap. */
+  handleLayoutSpacingCommit: (value: number) => void;
   handleLayoutSelect: (id: LayoutId) => void;
   handleLayoutPreview: (id: LayoutId) => void;
   handleLayoutPreviewEnd: () => void;
@@ -257,7 +270,7 @@ export function LookBottomSurfaces({
                   style={styles.effectsSheetDone}
                   accessibilityLabel={t('effects.done')}
                   accessibilityHint={t('effects.doneHint')}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  
                 >
                   <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
                     {t('effects.done')}
@@ -290,7 +303,7 @@ export function LookBottomSurfaces({
                 accessibilityHint={t('effects.styleEntryHint')}
                 scale={0.97}
               >
-                <AppIcon name="sparkles" size="sm" color="textPrimary" decorative />
+                <CreatorGlyph name="filter" size={IconSize.sm} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
                 <Text style={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}>
                   Style effects
                 </Text>
@@ -332,7 +345,7 @@ export function LookBottomSurfaces({
                   style={styles.effectsSheetDone}
                   accessibilityLabel={t('effects.done')}
                   accessibilityHint={t('effects.doneHint')}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  
                 >
                   <Text style={[styles.effectsSheetDoneText, { color: colors.brand }]}>
                     {t('effects.done')}

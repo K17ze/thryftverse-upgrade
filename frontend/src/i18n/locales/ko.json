@@ -2137,6 +2137,11 @@
    "adjust": {
       "exposure": "노출",
       "contrast": "대비",
+      "highlights": "하이라이트",
+      "shadows": "섀도",
+      "vibrance": "비브런스",
+      "sharpness": "선명도",
+      "grain": "그레인",
       "saturation": "채도",
       "temperature": "색온도",
       "tint": "색조",

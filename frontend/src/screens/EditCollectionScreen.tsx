@@ -20,7 +20,6 @@ import { EmptyState } from '../components/EmptyState';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useHaptic } from '../hooks/useHaptic';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
-import { useBackendData } from '../context/BackendDataContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditCollection'>;
 
@@ -32,11 +31,8 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
   const haptic = useHaptic();
 
   const collections = useStore((state) => state.collections);
-  const renameCollection = useStore((state) => state.renameCollection);
-  const deleteCollection = useStore((state) => state.deleteCollection);
   const updateCollectionOnApi = useStore((state) => state.updateCollectionOnApi);
   const deleteCollectionOnApi = useStore((state) => state.deleteCollectionOnApi);
-  const { listings } = useBackendData();
 
   const collection = useMemo(
     () => collections.find((c) => c.id === collectionId),
@@ -111,6 +107,23 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
       } });
   }, [collection, collectionId, deleteCollectionOnApi, haptic, show, navigation]);
 
+  // Unsaved-changes guard — same discard-confirm pattern as EditGroupScreen:
+  // edits in flight get a danger-variant sheet before navigation drops them.
+  const handleBack = useCallback(() => {
+    if (hasChanges) {
+      setConfirmSheet({
+        visible: true,
+        title: 'Discard changes?',
+        message: 'Your collection edits have not been saved.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep editing',
+        variant: 'danger',
+        onConfirm: () => navigation.goBack() });
+      return;
+    }
+    navigation.goBack();
+  }, [hasChanges, navigation]);
+
   if (!collection) {
     return (
       <FlagshipScreen
@@ -136,7 +149,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
       header={
         <FlagshipHeader
           title="Edit collection"
-          onBack={() => navigation.goBack()}
+          onBack={handleBack}
           rightAction={
             <AnimatedPressable
               onPress={handleSave}
@@ -283,7 +296,6 @@ function createStyles(colors: ThemeColors) {
   headerActionDisabled: {
     color: colors.textMuted },
   flatSection: {
-    paddingHorizontal: Space.md,
     paddingVertical: Space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border },
@@ -332,12 +344,7 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.background,
     ...Elevation.card },
   toggleKnobActive: {
-    transform: [{ translateX: 20 }] },
-  dangerCard: {
-    backgroundColor: colors.surface,
-    borderRadius: Radius.lg,
-    padding: Space.md,
-    marginTop: Space.md },
+    alignSelf: 'flex-end' },
   manageItemsRow: {
     flexDirection: 'row',
     alignItems: 'center',

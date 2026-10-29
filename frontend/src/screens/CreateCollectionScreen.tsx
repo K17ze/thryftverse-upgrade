@@ -244,6 +244,14 @@ export default function CreateCollectionScreen() {
               <Text style={[styles.emptyItemsTitle, { color: colors.textSecondary }]}>
                 No saved items yet
               </Text>
+              <AppButton
+                title="Browse listings"
+                variant="secondary"
+                size="sm"
+                onPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
+                hapticFeedback="light"
+                accessibilityLabel="Browse listings to save items"
+              />
             </View>
           ) : (
             <ScrollView
@@ -351,7 +359,6 @@ function createStyles(colors: ThemeColors) {
   // Flat section — no card background, hairline separator.
   // Anti-AI-slop: avoids generic dashboard silhouette of stacked equal-weight cards.
   flatSection: {
-    paddingHorizontal: Space.md,
     paddingVertical: Space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border },

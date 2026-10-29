@@ -1,3 +1,4 @@
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React, {
   useState,
   useCallback,
@@ -94,7 +95,7 @@ export const MentionPicker = React.memo(function MentionPicker({ onClose, onAddL
 
   const renderMentionItem = useCallback<ListRenderItem<UserSearchResult>>(({ item }) => (
     <Pressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={`Select @${item.username}`}
-    accessibilityHint="Adds this mention to the canvas" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+    accessibilityHint="Adds this mention to the canvas" accessibilityRole="button" >
       <View style={styles.resultAvatar}>
         {item.avatar ? <Image source={{ uri: item.avatar }} style={styles.resultThumbImg} /> : <Text style={styles.resultAvatarText}>{item.username[0]?.toUpperCase()}</Text>}
       </View>
@@ -127,7 +128,7 @@ export const MentionPicker = React.memo(function MentionPicker({ onClose, onAddL
         <View style={styles.errorBody}>
           <Text style={styles.errorText}>Couldn't search users</Text>
           <Pressable onPress={handleRetry} style={styles.retryBtn} accessibilityLabel="Retry search"
-          accessibilityHint="Retries the user search" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          accessibilityHint="Retries the user search" accessibilityRole="button" hitSlop={HitSlop.around(Control.chrome)} >
             <Text style={styles.retryBtnText}>Retry</Text>
           </Pressable>
         </View>

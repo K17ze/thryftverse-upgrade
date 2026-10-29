@@ -17,6 +17,10 @@ import type {
 import type { Keyframe } from '../keyframes/KeyframeTypes';
 import type { SpeedCurve } from '../speedcurves/SpeedCurveTypes';
 import { DEFAULT_SPEED_CURVE } from '../speedcurves/SpeedCurveTypes';
+import {
+  resolveTransitionDurationMs,
+  resolveTransitionSpec,
+} from '../transitions/engine/transitionGraph';
 import { makeStableId } from '../../../utils/createStableId';
 import type { useHaptic } from '../../../hooks/useHaptic';
 
@@ -69,14 +73,22 @@ export function usePosterLayerSheetOps({
   // page's `transitionId` field.
   const currentTransitionId = page?.transitionId ?? null;
   const handleTransitionSelect = useCallback((presetId: string) => {
+    const spec = resolveTransitionSpec(presetId);
+    if (!spec) return;
     const newPages = [...document.pages];
+    // 'cut' is the explicit no-transition preset — selecting it clears the
+    // boundary rather than storing an inert id. Other presets write the
+    // resolved duration onto the page so the window length serializes with
+    // the document (preset default — the engine clamps to preset bounds).
+    const isCut = spec.family === 'cut';
     newPages[activePageIndex] = {
       ...newPages[activePageIndex],
-      transitionId: presetId,
+      transitionId: isCut ? undefined : presetId,
+      transitionDurationMs: isCut ? undefined : resolveTransitionDurationMs(presetId),
     };
     commitDocument(
       { ...document, pages: newPages, updatedAt: new Date().toISOString() },
-      'Apply transition',
+      isCut ? 'Clear transition' : 'Apply transition',
     );
     haptic.selection();
   }, [activePageIndex, document, commitDocument, haptic]);

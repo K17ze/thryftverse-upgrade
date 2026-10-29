@@ -16,7 +16,49 @@ import {
 // Mirrors the layout logic in CreatorContext.autoArrangeLook but is a
 // pure function usable during document seeding (before state settles).
 
-export function computeLookLayout(layers: CreatorLayer[]): CreatorLayer[] {
+/** Natural pixel dimensions of the source media behind a layer. */
+export interface MediaSourceDims {
+  width: number;
+  height: number;
+}
+
+/**
+ * Resizes a positioned layer box so it matches the source image's natural
+ * aspect FITTED INSIDE the allotted cell, centered on the cell center.
+ * Canvas-fraction units: a fraction box (w, h) on a canvas of aspect
+ * `canvasAspect` (canvasW/canvasH) has real aspect (w·canvasW)/(h·canvasH),
+ * so matching it to imgAspect is `w/h = imgAspect / canvasAspect`.
+ * contentFit 'cover' on an aspect-matched box crops nothing — the letterbox
+ * space that remains is canvas background.
+ */
+function fitLayerToSourceAspect(
+  layer: CreatorLayer,
+  dims: MediaSourceDims | null | undefined,
+): CreatorLayer {
+  if (!dims || !(dims.width > 0) || !(dims.height > 0)) return layer;
+  const imgAspect = dims.width / dims.height;
+  const cellAspect = (layer.width / layer.height) * LOOK_DEFAULT_ASPECT_RATIO;
+  if (imgAspect >= cellAspect) {
+    // Wider than the cell — keep the full cell width, shrink height.
+    return { ...layer, height: (layer.width * LOOK_DEFAULT_ASPECT_RATIO) / imgAspect };
+  }
+  // Taller than the cell — keep the full cell height, shrink width.
+  return { ...layer, width: (layer.height * imgAspect) / LOOK_DEFAULT_ASPECT_RATIO };
+}
+
+/**
+ * Positions/sizes N media layers on a Look canvas.
+ *
+ * `mediaSourceDims` (optional) is aligned with the MEDIA-LAYER order —
+ * entry i describes the i-th media layer, not the i-th layer overall.
+ * Callers pass dims only for assets whose natural aspect should be
+ * preserved (gallery picks flagged `fitNatural`); layers without dims keep
+ * their existing cell box unchanged.
+ */
+export function computeLookLayout(
+  layers: CreatorLayer[],
+  mediaSourceDims?: ReadonlyArray<MediaSourceDims | null | undefined>,
+): CreatorLayer[] {
   const mediaLayers = layers.filter((l) => l.type === 'media');
   const otherLayers = layers.filter((l) => l.type !== 'media');
   if (mediaLayers.length === 0) return layers;
@@ -61,6 +103,12 @@ export function computeLookLayout(layers: CreatorLayer[]): CreatorLayer[] {
       };
     });
   }
+
+  // Aspect-fit each media layer inside its allotted cell. Cell geometry is
+  // unchanged — the box shrinks to the image's natural aspect centered on
+  // the cell center, so 'cover' renders the whole image with the remainder
+  // of the cell left to the canvas background.
+  arranged = arranged.map((layer, i) => fitLayerToSourceAspect(layer, mediaSourceDims?.[i]));
 
   // Reassign zIndex in order, preserve non-media layers
   return [...arranged, ...otherLayers].map((l, i) => ({ ...l, zIndex: i }));

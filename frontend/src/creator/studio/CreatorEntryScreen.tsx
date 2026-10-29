@@ -22,6 +22,7 @@ import { MediaBrowserSheet, type SelectedAsset } from '../tools/MediaBrowser';
 import { CreatorDraftService, type DraftMeta } from '../core/projectStore/drafts';
 import { useHaptic } from '../../hooks/useHaptic';
 import { CreatorModeSwitch, type CreatorCaptureMode } from '../capture/CreatorModeSwitch';
+import { localizeEntryMedia } from './context/entryMediaLocalize';
 import { bandFor } from '../shared/creatorBands';
 
 // ── Relative time formatter for draft "Last edited" timestamps ────────
@@ -221,15 +222,25 @@ export function CreatorEntryScreen({
       onVisualSearchCapture?.(assets[0].uri);
       return;
     }
+    // Gallery-picked assets are flagged `fitNatural` so the composer seeds
+    // them at their natural aspect (letterboxed inside their cell/frame)
+    // instead of cover-cropping them into a fixed box. Camera captures
+    // intentionally do NOT carry this flag — they keep authored full-bleed
+    // framing from the viewfinder guide.
     const media: CreatorInitialMedia[] = assets.map((a, i) => ({
       id: `entry_${i}_${a.uri}`,
       uri: a.uri,
       kind: a.mediaType,
       width: a.width,
       height: a.height,
-      durationMs: a.durationMs }));
+      durationMs: a.durationMs,
+      fitNatural: true }));
     haptic.light();
-    onMediaSelected(media);
+    // Imported media is copied into app-owned storage before seeding —
+    // IG/Snap grammar: the composer, Skia effects, export, and drafts all
+    // see a durable file:// URI rather than a transient content:// grant.
+    // localizeEntryMedia passes file:// captures/picks straight through.
+    void localizeEntryMedia(media).then(onMediaSelected);
   }, [mode, onMediaSelected, onVisualSearchCapture, haptic]);
 
   // ── System picker (zero-permission path) ──
@@ -324,7 +335,7 @@ export function CreatorEntryScreen({
       {hasDrafts && (
         <Pressable
           style={[styles.draftsBtn, { top: insets.top + 8, left: 60 }]}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={HitSlop.around(Control.hit)}
           onPress={() => { haptic.light(); setShowDrafts(true); }}
           accessibilityLabel="Open drafts"
           accessibilityHint="Shows your saved creator drafts"

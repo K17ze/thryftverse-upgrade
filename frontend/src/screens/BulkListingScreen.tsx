@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import Reanimated, {
   withTiming,
   useSharedValue } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NativeStackScreenProps, type RootStackParamList } from '../navigation/types';
@@ -42,6 +43,18 @@ import {
   validateBulkListing,
   submitBulkListings,
   type BulkListingItem } from '../services/bulkListingApi';
+import {
+  getListingMediaSpec,
+  pickerMediaKindFilter,
+  resolveListingMediaSpec,
+  specValidationOptions,
+  type ListingMediaSpec,
+} from '../services/listingMediaSpec';
+import {
+  convertPickerAsset,
+  validateMediaAssets,
+  type MediaUploadAsset,
+} from '../utils/mediaUploadAsset';
 import { t } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BulkListing'>;
@@ -82,6 +95,12 @@ function statusLabelFor(status: ItemStatus): string {
   }
 }
 
+// Local draft persistence — an in-progress batch survives leaving the
+// screen or an app restart (same AsyncStorage convention as
+// `@thryftverse_recently_viewed_listings`).
+const BULK_DRAFT_STORAGE_KEY = '@thryftverse_bulk_listing_draft';
+const DRAFT_SAVE_DEBOUNCE_MS = 500;
+
 export default function BulkListingScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -97,6 +116,74 @@ export default function BulkListingScreen({ navigation }: Props) {
   const conditionOptions = useMemo(() => conditions.map((n) => n.name), [conditions]);
 
   const [items, setItems] = useState<BulkListingItem[]>([]);
+  // Hydrate the persisted batch once on mount; the save effect below is
+  // gated on this ref so hydration can never overwrite the store with the
+  // empty initial state.
+  const draftHydratedRef = useRef(false);
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(BULK_DRAFT_STORAGE_KEY);
+        if (!mounted || !raw) return;
+        const parsed: unknown = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return;
+        const restored = parsed
+          .filter(
+            (it): it is BulkListingItem =>
+              it != null && typeof it === 'object' &&
+              typeof (it as BulkListingItem).tempId === 'string' &&
+              typeof (it as BulkListingItem).title === 'string',
+          )
+          .map((it) => ({
+            ...it,
+            // A persisted 'validating' is stale — the check is no longer in
+            // flight, so the restored item goes back to pending.
+            status: it.status === 'validating' ? 'pending' as const : it.status,
+          }));
+        if (restored.length > 0) setItems(restored);
+      } catch {
+        // A corrupt or unreadable draft must not break the batch screen.
+      } finally {
+        draftHydratedRef.current = true;
+      }
+    })();
+    return () => { mounted = false; };
+  }, []);
+
+  // Debounced save — every keystroke rewrites state, so writes batch up
+  // rather than hammering storage on each character.
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+    const timer = setTimeout(() => {
+      const write = items.length === 0
+        ? AsyncStorage.removeItem(BULK_DRAFT_STORAGE_KEY)
+        : AsyncStorage.setItem(BULK_DRAFT_STORAGE_KEY, JSON.stringify(items));
+      write.catch(() => undefined);
+    }, DRAFT_SAVE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [items]);
+
+  // Server-driven media spec (same contract SellScreen uses — docs 121
+  // §C.2 / D14): the picker cap and validation rules come from
+  // GET /uploads/policy, falling back to the pinned defaults — never a
+  // hardcoded photo count.
+  const [mediaSpec, setMediaSpec] = useState<ListingMediaSpec>(resolveListingMediaSpec);
+  useEffect(() => {
+    let alive = true;
+    void getListingMediaSpec().then((spec) => {
+      if (alive) setMediaSpec(spec);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  // Lets the 'validating' row state actually paint before the synchronous
+  // per-item checks resolve it (see validateAll).
+  const validateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (validateTimerRef.current) clearTimeout(validateTimerRef.current);
+  }, []);
+
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -148,19 +235,44 @@ export default function BulkListingScreen({ navigation }: Props) {
         show(t('bulkListing.galleryPermission'), 'error');
         return;
       }
+      // The spec drives what the picker even offers — a policy that accepts
+      // only images must not present videos for the validator to reject.
+      const kindFilter = pickerMediaKindFilter(mediaSpec);
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: kindFilter === 'images'
+          ? ImagePicker.MediaTypeOptions.Images
+          : kindFilter === 'videos'
+            ? ImagePicker.MediaTypeOptions.Videos
+            : ImagePicker.MediaTypeOptions.All,
         allowsMultipleSelection: true,
         allowsEditing: false,
+        selectionLimit: Math.max(1, mediaSpec.maxCount - form.images.length),
         quality: 0.9 });
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        const uris = result.assets.map((a) => a.uri);
-        setForm((prev) => ({ ...prev, images: [...prev.images, ...uris].slice(0, 10) }));
+        const assets = result.assets.map(convertPickerAsset);
+        // validateMediaAssets enforces the spec's accepted formats, byte /
+        // dimension / duration caps and the maxCount budget including the
+        // photos already on the draft — the same gate SellScreen uses.
+        const existing: MediaUploadAsset[] = form.images.map((uri, i) => ({
+          id: `existing_${i}`,
+          uri,
+          fileName: 'existing',
+          mimeType: 'image/jpeg',
+          kind: 'image' }));
+        const validation = validateMediaAssets(assets, existing, specValidationOptions(mediaSpec));
+        if (validation.errors.length > 0) {
+          show(validation.errors.map((e) => e.message).join('. '), 'error');
+        }
+        if (validation.assets.length > 0) {
+          const uris = validation.assets.map((a) => a.uri);
+          setForm((prev) => ({ ...prev, images: [...prev.images, ...uris] }));
+          haptics.success();
+        }
       }
     } catch {
       show(t('bulkListing.pickerFailed'), 'error');
     }
-  }, [show]);
+  }, [show, form.images, mediaSpec]);
 
   const removePhoto = useCallback((index: number) => {
     setForm((prev) => ({ ...prev, images: prev.images.filter((_, i) => i !== index) }));
@@ -186,16 +298,24 @@ export default function BulkListingScreen({ navigation }: Props) {
 
   const validateAll = useCallback(() => {
     haptics.selection();
-    // Compute the failing count from the validation just run — the
-    // pre-render `errorCount` is stale by one pass and would report the
-    // previous state (e.g. "all ready" while items still fail).
-    const validated = items.map((it) => {
-      const result = validateBulkListing(it);
-      return { ...it, status: (result.valid ? 'ready' : 'error') as BulkListingItem['status'], errors: result.errors };
-    });
-    setItems(validated);
-    const failing = validated.filter((it) => it.status === 'error').length;
-    show(failing > 0 ? t('bulkListing.someNeedAttention') : t('bulkListing.allReady'), failing > 0 ? 'error' : 'success');
+    // Mark every item 'validating' first so the row status reports the
+    // pass is in flight, then run the checks after a short delay so the
+    // intermediate state actually paints — the alternative (validate
+    // synchronously) resolves before 'validating' can ever render.
+    const checking = items.map((it) => ({ ...it, status: 'validating' as const }));
+    setItems(checking);
+    validateTimerRef.current = setTimeout(() => {
+      // Compute the failing count from the validation just run — the
+      // pre-render `errorCount` is stale by one pass and would report the
+      // previous state (e.g. "all ready" while items still fail).
+      const validated = checking.map((it) => {
+        const result = validateBulkListing(it);
+        return { ...it, status: (result.valid ? 'ready' : 'error') as BulkListingItem['status'], errors: result.errors };
+      });
+      setItems(validated);
+      const failing = validated.filter((it) => it.status === 'error').length;
+      show(failing > 0 ? t('bulkListing.someNeedAttention') : t('bulkListing.allReady'), failing > 0 ? 'error' : 'success');
+    }, 250);
   }, [items, show]);
 
   const publishAll = useCallback(async () => {
@@ -244,8 +364,10 @@ export default function BulkListingScreen({ navigation }: Props) {
           'success',
         );
         haptics.success();
-        // Clear published drafts on full success
-        setItems([]);
+        // Clear only items the server accepted — drafts that failed local
+        // validation were never submitted and must stay for the user to fix.
+        const succeededIds = new Set(succeeded.map((r) => r.tempId));
+        setItems((prev) => prev.filter((it) => !succeededIds.has(it.tempId)));
       } else {
         show(t('bulkListing.publishedPartial', { successes: succeeded.length, failures }), 'error');
         haptics.error();
@@ -295,10 +417,14 @@ export default function BulkListingScreen({ navigation }: Props) {
         colors={colors}
         styles={styles}
         onToggleExpand={() => setExpandedId((cur) => (cur === item.tempId ? null : item.tempId))}
-        onTitleChange={(text) => updateItem(item.tempId, { title: text })}
+        // Inline edits invalidate the last validation pass — a row that
+        // was 'ready' must not keep that status once its fields changed.
+        onTitleChange={(text) => updateItem(item.tempId, { title: text, status: 'pending', errors: [] })}
         onPriceChange={(text) => {
-          const numeric = parseFloat(text.replace(/[^0-9.]/g, ''));
-          updateItem(item.tempId, { price: Number.isFinite(numeric) ? numeric : 0 });
+          // Strict single parse — "12.5.4" is NaN, never silently
+          // truncated by parseFloat into a price the seller didn't type.
+          const numeric = Number(text.replace(/[^0-9.]/g, ''));
+          updateItem(item.tempId, { price: Number.isFinite(numeric) ? numeric : 0, status: 'pending', errors: [] });
         }}
         onEdit={() => openEditSheet(item)}
         onDelete={() => removeItem(item.tempId)}
@@ -433,6 +559,7 @@ export default function BulkListingScreen({ navigation }: Props) {
           colors={colors}
           styles={styles}
           onPickPhotos={handlePickPhotos}
+          maxPhotos={mediaSpec.maxCount}
           onRemovePhoto={removePhoto}
           onOpenPicker={(mode) => setPickerMode(mode)}
           onSave={saveForm}
@@ -499,7 +626,7 @@ const BulkRow = React.memo(function BulkRow({
   onPriceChange,
   onEdit,
   onDelete }: RowProps) {
-  const { formatFromFiat, currencyCode } = useFormattedPrice();
+  const { currencySymbol } = useFormattedPrice();
   const statusLabel = statusLabelFor(item.status);
   const statusColor = colors[STATUS_COLOR[item.status]];
   const reducedMotion = useReducedMotion();
@@ -543,7 +670,7 @@ const BulkRow = React.memo(function BulkRow({
             />
           </View>
           <View style={styles.rowPriceRow}>
-            <Text style={[styles.pricePrefix, { color: colors.textMuted }]}>{formatFromFiat(0, 'GBP').replace(/[0-9.,]/g, '').trim()}</Text>
+            <Text style={[styles.pricePrefix, { color: colors.textMuted }]}>{currencySymbol}</Text>
             <TextInput
               style={[styles.rowPriceInput, { color: colors.textPrimary }]}
               value={item.price > 0 ? String(item.price) : ''}
@@ -631,6 +758,8 @@ interface DraftFormProps {
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
   onPickPhotos: () => void;
+  /** Server media spec's maxCount — the photo cap, never hardcoded. */
+  maxPhotos: number;
   onRemovePhoto: (index: number) => void;
   onOpenPicker: (mode: 'Category' | 'Condition') => void;
   onSave: () => void;
@@ -644,12 +773,13 @@ function DraftForm({
   colors,
   styles,
   onPickPhotos,
+  maxPhotos,
   onRemovePhoto,
   onOpenPicker,
   onSave,
   onCancel,
   isEditing }: DraftFormProps) {
-  const { formatFromFiat, currencyCode } = useFormattedPrice();
+  const { currencySymbol, currencyCode } = useFormattedPrice();
   const validation = validateBulkListing(form);
 
   return (
@@ -674,7 +804,7 @@ function DraftForm({
               </AnimatedPressable>
             </View>
           ))}
-          {form.images.length < 10 && (
+          {form.images.length < maxPhotos && (
             <AnimatedPressable
               style={[styles.photoAdd, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
               onPress={onPickPhotos}
@@ -711,12 +841,14 @@ function DraftForm({
           label={t('bulkListing.field.price', { code: currencyCode })}
           value={form.price > 0 ? String(form.price) : ''}
           onChangeText={(text) => {
-            const numeric = parseFloat(text.replace(/[^0-9.]/g, ''));
+            // Strict single parse — a multi-dot entry is NaN, never
+            // silently truncated into a price the seller didn't type.
+            const numeric = Number(text.replace(/[^0-9.]/g, ''));
             setForm((prev) => ({ ...prev, price: Number.isFinite(numeric) ? numeric : 0 }));
           }}
           placeholder="0.00"
           keyboardType="decimal-pad"
-          prefix={formatFromFiat(0, 'GBP').replace(/[0-9.,]/g, '').trim()}
+          prefix={currencySymbol}
           containerStyle={[styles.field, { flex: 1 }]}
         />
         <AppInput

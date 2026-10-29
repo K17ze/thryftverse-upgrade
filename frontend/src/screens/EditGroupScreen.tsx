@@ -148,6 +148,7 @@ export default function EditGroupScreen({ navigation, route }: Props) {
     <FlagshipScreen
       header={<FlagshipHeader title="Edit group" onBack={handleBack} />}
       scrollEnabled={false}
+      keyboardAvoiding
     >
       <ScrollView
         showsVerticalScrollIndicator={false}

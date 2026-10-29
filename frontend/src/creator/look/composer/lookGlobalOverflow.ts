@@ -58,8 +58,8 @@ export function buildLookGlobalOverflow({
     {
       id: 'canvas',
       items: [
-        { id: 'look-background', icon: 'color-palette-outline', label: 'Background', onPress: () => { setShowBackground(true); setShowOverflow(false); } },
-        { id: 'look-safe-area', icon: showSafeZone ? 'scan-circle-outline' : 'scan-outline', label: showSafeZone ? 'Safe Area On' : 'Safe Area', onPress: () => { setShowSafeZone(!showSafeZone); setShowOverflow(false); } },
+        { id: 'look-background', icon: 'color-palette-outline', glyph: 'palette', label: 'Background', onPress: () => { setShowBackground(true); setShowOverflow(false); } },
+        { id: 'look-safe-area', icon: showSafeZone ? 'scan-circle-outline' : 'scan-outline', glyph: 'safe-zone', selected: showSafeZone, label: showSafeZone ? 'Safe Area On' : 'Safe Area', onPress: () => { setShowSafeZone(!showSafeZone); setShowOverflow(false); } },
       ],
     },
     {
@@ -106,9 +106,9 @@ export function buildLookGlobalOverflow({
     {
       id: 'accessibility',
       items: [
-        { id: 'look-layers', icon: 'layers-outline', label: 'Layers', onPress: () => { setShowLayers(true); setShowOverflow(false); } },
+        { id: 'look-layers', icon: 'layers-outline', glyph: 'layers', label: 'Layers', onPress: () => { setShowLayers(true); setShowOverflow(false); } },
         { id: 'look-a11y-move', icon: 'accessibility-outline', label: 'Move', onPress: () => { setShowA11yMove(true); setShowOverflow(false); } },
-        { id: 'look-a11y-arrange', icon: 'swap-vertical-outline', label: 'Arrange', onPress: () => { setShowA11yZOrder(true); setShowOverflow(false); } },
+        { id: 'look-a11y-arrange', icon: 'swap-vertical-outline', glyph: 'arrange', label: 'Arrange', onPress: () => { setShowA11yZOrder(true); setShowOverflow(false); } },
         { id: 'look-a11y-transform', icon: 'resize-outline', label: 'Resize & rotate', onPress: () => { setShowA11yTransform(true); setShowOverflow(false); } },
       ],
     },

@@ -16,7 +16,7 @@ import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { ListingMediaStudio } from '../components/listing/ListingMediaStudio';
 import { ListingCameraSheet } from '../components/listing/ListingCameraSheet';
-import { EditListingFooter } from '../components/listing/EditListingFooter';
+import { EditListingFooter, type EditListingSaveState } from '../components/listing/EditListingFooter';
 import { EditListingLoadingState, EditListingErrorState } from '../components/listing/EditListingStates';
 import { EditListingStatusStrip } from '../components/listing/EditListingStatusStrip';
 import { EditListingDetailsSection } from '../components/listing/EditListingDetailsSection';
@@ -62,11 +62,24 @@ export default function EditListingScreen() {
   const route = useRoute<RouteT>();
   const { itemId, focus } = route.params as EditListingRouteParams;
 
+  /* ── taxonomy options for the picker sheet ── */
+  const { categories, conditions, sizes, brands } = useTaxonomy();
+  const categoryOptions = useMemo(
+    () => categories.filter((n) => n.parentId === null).map((n) => n.name),
+    [categories],
+  );
+
   /* ── domain hooks ── */
   const form = useEditListingForm();
   const media = useEditListingMedia(itemId, form.setErrorMsg);
+  // Read the taxonomy through a ref so the hydrate callback (and the fetch
+  // effect that depends on it) stays stable when the async taxonomy arrives
+  // — otherwise a late taxonomy load would re-trigger the listing fetch
+  // and clobber in-progress edits.
+  const categoryOptionsRef = useRef(categoryOptions);
+  categoryOptionsRef.current = categoryOptions;
   const hydrate = useCallback((l: ListingApiItem) => {
-    form.hydrate(l);
+    form.hydrate(l, categoryOptionsRef.current);
     media.hydrate(l);
   }, [form.hydrate, media.hydrate]);
   const { listing, isLoading, loadError, retry } = useEditListingData({ itemId, onHydrate: hydrate });
@@ -78,6 +91,7 @@ export default function EditListingScreen() {
     removedRemoteIds: media.removedRemoteIds,
     remoteMediaOrder: media.remoteMediaOrder,
     initialRemoteOrder: media.initialRemoteOrder,
+    categoryNames: categoryOptions,
   });
   const { isSaving, saveStage, handleSave } = useEditListingSave({
     itemId,
@@ -96,12 +110,6 @@ export default function EditListingScreen() {
     hasDiscount, discountPercent, soldComps, hasValidPrice, priceVsMarket,
     listingStatusLabel, isEditingRestricted } = derived;
 
-  /* ── taxonomy options for the picker sheet ── */
-  const { categories, conditions, sizes, brands } = useTaxonomy();
-  const categoryOptions = useMemo(
-    () => categories.filter((n) => n.parentId === null).map((n) => n.name),
-    [categories],
-  );
   const conditionOptions = useMemo(() => conditions.map((n) => n.name), [conditions]);
   // Guided condition copy (eBay listing_form_condition_definitions): each
   // grade carries its definition inside the picker so it teaches the scale.
@@ -213,6 +221,15 @@ export default function EditListingScreen() {
   }, [pickerMode, form.setCategory, form.setBrand, form.setSize, form.setCondition, setPickerMode]);
 
   const saveDisabled = !hasChanges || isSaving;
+  // Coarse footer affordance — clean forms rest on "Saved", unsaved edits
+  // made offline read as amber "Offline changes" instead of a dead Save.
+  const saveState: EditListingSaveState = isSaving
+    ? 'saving'
+    : isOffline && hasChanges
+      ? 'offline'
+      : hasChanges
+        ? 'dirty'
+        : 'saved';
 
   /* ── loading state ── */
   if (isLoading) {
@@ -275,16 +292,13 @@ export default function EditListingScreen() {
               isOffline={isOffline}
             />
           ) : (
+            /* Read-only studio — a non-owner has no footer to persist with,
+               so no pick/reorder/remove/retry handlers are wired at all. */
             <ListingMediaStudio
               items={media.mediaItems}
               queueItems={media.queueState.items}
               maxCount={media.mediaSpec.maxCount}
-              onReorder={media.handleReorder}
-              onRemoveItem={media.handleRemoveItem}
-              onRetryItem={media.handleRetryItem}
-              onPickFromLibrary={media.handlePickFromLibrary}
-              onPickFromCamera={media.handlePickFromCamera}
-              reorderEnabled={true}
+              reorderEnabled={false}
               canRemoveItem={() => false}
               lockedNote={t('listing:edit.noPermission')}
               isOffline={isOffline}
@@ -367,6 +381,7 @@ export default function EditListingScreen() {
           isSaving={isSaving}
           saveDisabled={saveDisabled}
           saveStage={saveStage}
+          saveState={saveState}
           errorMsg={form.errorMsg || null}
           onPreview={handlePreview}
           onSave={handleSave}

@@ -6,6 +6,7 @@
 import { StyleSheet } from 'react-native';
 import { Control, Space, Radius, FontFamily, Stroke, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { SheetChrome } from '../../../theme/sheetChrome';
 
 export const styles = StyleSheet.create({
   backdrop: {
@@ -16,24 +17,33 @@ export const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: SheetChrome.radius,
+    borderTopRightRadius: SheetChrome.radius,
     paddingTop: Space.sm,
     zIndex: 301,
     elevation: 24 },
+  grabberWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Space.xs },
+  grabber: {
+    width: SheetChrome.grabber.width,
+    height: SheetChrome.grabber.height,
+    borderRadius: SheetChrome.grabber.borderRadius,
+    opacity: 0.3 },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
-    height: 44 },
+    height: Control.hit },
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: Typography.family.semibold,
     textAlign: 'center' },
   closeBtn: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     justifyContent: 'center',
     alignItems: 'center' },
   instructions: {

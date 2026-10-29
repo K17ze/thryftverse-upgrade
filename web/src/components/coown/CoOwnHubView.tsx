@@ -12,10 +12,9 @@
  */
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { DATA_MODE } from '@/lib/api/client';
-import { useCoOwnAssets, useCoOwnPositions } from '@/lib/hooks/coown-queries';
+import { useCoOwnAssets, useCoOwnPositions, useCoOwnPortfolioMeta } from '@/lib/hooks/coown-queries';
 import {
   useCoOwnMarkets,
   useCoOwnWatchlistAssets,
@@ -27,7 +26,6 @@ import type { CoOwnAsset } from '@/lib/contracts/coown';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useCoOwnWatchlist } from '@/lib/store/coownWatchlist';
 import { useHydrated } from '@/lib/store/useStore';
-import { HubSkeleton } from './HubSkeleton';
 import { EducationBand } from './EducationBand';
 import { FeaturedHero } from './FeaturedHero';
 import { useEvaluateCoOwnAlerts } from './alertStore';
@@ -49,8 +47,9 @@ export function CoOwnHubView() {
   // and tab counts span every loaded payload (universe + paged market
   // rows + watchlist) since no endpoint reports global totals. The
   // browsable list paginates through useCoOwnMarkets.
-  const { data: assets, isLoading, isError, refetch } = useCoOwnAssets();
+  const { data: assets } = useCoOwnAssets();
   const positionsQ = useCoOwnPositions();
+  const portfolioMeta = useCoOwnPortfolioMeta();
   const { user } = useSession();
 
   // Live + signed-in: hydrate the star store off GET /co-own/watchlist
@@ -65,7 +64,7 @@ export function CoOwnHubView() {
   const [segment, setSegment] = useState<string>(ALL_SEGMENTS);
   const [view, setView] = useState<HubView>('offerings');
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<HubSortKey>('volume');
+  const [sort, setSort] = useState<HubSortKey>('newest');
   const hydrated = useHydrated();
   const tabsId = useId();
 
@@ -83,6 +82,7 @@ export function CoOwnHubView() {
   const debouncedQuery = useDebouncedValue(query, 300);
   const marketsQ = useCoOwnMarkets({
     search: debouncedQuery,
+    category: segment === ALL_SEGMENTS ? undefined : segment,
     tab: view,
     sort,
     enabled: view !== 'watchlist',
@@ -126,29 +126,23 @@ export function CoOwnHubView() {
   }, [knownAssets]);
 
   const inScope = useMemo(() => {
-    const scoped = marketRows
-      .filter((a) =>
-        view === 'offerings'
-          ? deriveLifecycleState(a) === 'initialOffering'
-          : deriveLifecycleState(a) !== 'initialOffering',
-      )
-      .filter((a) => segment === ALL_SEGMENTS || a.category === segment);
-    const searched =
-      DATA_MODE === 'live' ? scoped : scoped.filter((a) => matchesQuery(a, query));
-    return DATA_MODE === 'live' ? searched : sortMarkets(searched, sort);
+    if (DATA_MODE === 'live') return marketRows;
+    return sortMarkets(marketRows.filter((asset) =>
+      (view === 'offerings' ? asset.offeringStatus === 'offering' : asset.marketStatus === 'trading') &&
+      (segment === ALL_SEGMENTS || asset.category === segment) && matchesQuery(asset, query)), sort);
   }, [marketRows, view, segment, query, sort]);
 
   // Tab counts cover every loaded payload
   const offeringCount = useMemo(
     () =>
-      knownAssets.filter((a) => deriveLifecycleState(a) === 'initialOffering')
+      knownAssets.filter((a) => a.offeringStatus === 'offering')
         .length,
     [knownAssets],
   );
-  const tradingCount = knownAssets.length - offeringCount;
+  const tradingCount = knownAssets.filter(asset => asset.marketStatus === 'trading').length;
 
   // Watched markets — the watchlist is a personal queue
-  const watchedRows = useMemo(() => {
+  const allWatchedRows = useMemo(() => {
     if (!hydrated) return [];
     if (DATA_MODE === 'live' && user) {
       const serverRows = (watchlistQ.data ?? []).filter((a) => watched.has(a.id));
@@ -166,34 +160,20 @@ export function CoOwnHubView() {
     });
   }, [hydrated, storedWatchedIds, watchlistQ.data, knownById, user, watched]);
 
+  const watchedRows = useMemo(() => sortMarkets(allWatchedRows.filter((asset) =>
+    (segment === ALL_SEGMENTS || asset.category === segment) && matchesQuery(asset, query)), sort),
+    [allWatchedRows, segment, query, sort]);
+
   // Editorial hero — resolved before the sort control touches anything.
   const heroAsset = useMemo(() => {
-    if (view === 'watchlist') return watchedRows[0] ?? null;
+    if (view !== 'offerings' || query.trim() || segment !== ALL_SEGMENTS) return null;
     if ((positionsQ.data?.length ?? 0) > 0) return null;
     let best: CoOwnAsset | null = null;
     for (const a of assets ?? []) {
       if (!best || (a.volume24hGbp ?? -1) > (best.volume24hGbp ?? -1)) best = a;
     }
     return best;
-  }, [view, assets, watchedRows, positionsQ.data]);
-
-  if (isLoading || (view !== 'watchlist' && marketsQ.isPending)) {
-    return <HubSkeleton />;
-  }
-
-  if (isError || !assets || assets.length === 0) {
-    return (
-      <div className="mx-auto w-full max-w-board px-4 py-8 sm:px-6 lg:max-w-shell">
-        <EmptyState
-          icon="trending"
-          title="Markets unavailable"
-          subtitle="We couldn't load the Co-Own market. Check your connection and try again."
-          actionLabel="Retry"
-          onAction={() => void refetch()}
-        />
-      </div>
-    );
-  }
+  }, [view, assets, query, segment, positionsQ.data]);
 
   const pausedCount = knownAssets.filter(
     (a) => deriveLifecycleState(a) === 'tradingPaused',
@@ -212,23 +192,13 @@ export function CoOwnHubView() {
         totalCount={knownAssets.length}
       />
 
-      {positionsQ.data ? (
-        <HubPositionsRail positions={positionsQ.data} assets={knownAssets} />
-      ) : null}
-
-      {heroAsset ? (
-        <section className="mt-10">
-          <FeaturedHero asset={heroAsset} />
-        </section>
-      ) : null}
-
       <Tabs<HubView>
-        className="-mx-4 mt-12 sm:-mx-6"
+        className="-mx-4 mt-6 sm:-mx-6"
         railClassName="px-1 sm:px-3"
         tabs={[
-          { key: 'offerings', label: 'Offerings', count: offeringCount },
-          { key: 'trading', label: 'Trading', count: tradingCount },
-          { key: 'watchlist', label: 'Watchlist', count: watchedRows.length },
+          { key: 'offerings', label: 'Offerings', count: DATA_MODE === 'fixture' ? offeringCount : undefined },
+          { key: 'trading', label: 'Trading', count: DATA_MODE === 'fixture' ? tradingCount : undefined },
+          { key: 'watchlist', label: 'Watchlist', count: allWatchedRows.length },
         ]}
         active={view}
         onChange={(v) => {
@@ -247,8 +217,7 @@ export function CoOwnHubView() {
         id={tabPanelId(tabsId, view)}
         aria-labelledby={tabId(tabsId, view)}
       >
-      {view !== 'watchlist' ? (
-        <HubMarketControls
+      <HubMarketControls
           view={view}
           query={query}
           onQueryChange={setQuery}
@@ -257,8 +226,31 @@ export function CoOwnHubView() {
           onSegmentChange={setSegment}
           sort={sort}
           onSortChange={setSort}
-          count={inScope.length}
+          count={view === 'watchlist' ? watchedRows.length : inScope.length}
+          hasMore={view !== 'watchlist' && marketsQ.hasNextPage}
+          isLoading={view === 'watchlist' ? Boolean(user) && watchlistQ.isPending && DATA_MODE === 'live' : marketsQ.isPending}
+          resultsUnavailable={view === 'watchlist' ? watchlistQ.isError : marketsQ.isError && marketRows.length === 0}
         />
+
+      {view === 'offerings' && !query.trim() && segment === ALL_SEGMENTS ? (
+        <>
+          {user && (positionsQ.isError || portfolioMeta.data?.partial) ? (
+            <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y border-border-subtle py-3 text-meta text-text-secondary">
+              <p>Your positions could not be fully refreshed. Previously loaded holdings remain visible.</p>
+              <button type="button" onClick={() => void positionsQ.refetch()} disabled={positionsQ.isFetching}
+                className="min-h-11 underline underline-offset-4 disabled:opacity-50">
+                {positionsQ.isFetching ? 'Refreshing…' : 'Retry positions'}
+              </button>
+            </div>
+          ) : null}
+          {positionsQ.data ? <HubPositionsRail positions={positionsQ.data} assets={knownAssets} /> : null}
+        </>
+      ) : null}
+
+      {heroAsset ? (
+        <section className="mt-10">
+          <FeaturedHero asset={heroAsset} />
+        </section>
       ) : null}
 
       <div className="mt-2">
@@ -266,13 +258,15 @@ export function CoOwnHubView() {
           view={view}
           user={user}
           query={query}
-          onClearQuery={() => setQuery('')}
+          onClearQuery={() => { setQuery(''); setSegment(ALL_SEGMENTS); }}
+          hasRefinements={Boolean(query.trim()) || segment !== ALL_SEGMENTS}
           onSwitchView={setView}
           inScope={inScope}
           marketRows={marketRows}
           watchedRows={watchedRows}
           watched={watched}
           onToggleWatch={toggleWatch}
+          isMarketsPending={marketsQ.isPending}
           isMarketsError={marketsQ.isError}
           onRetryMarkets={() => void marketsQ.refetch()}
           hasNextPage={marketsQ.hasNextPage}

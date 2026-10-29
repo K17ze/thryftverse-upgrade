@@ -20,8 +20,25 @@ import type {
 // corner of the asset rectangle. The preview renderer multiplies by the
 // thumbnail width/height; the canvas commit multiplies by the real canvas.
 
-/** Gap between cells, as a fraction of canvas width. */
+/** Gap between cells, as a fraction of canvas width — the authored default. */
 const GAP = 0.04;
+
+/**
+ * Authored cell-gutter defaults and the spacing control's range. The
+ * layout panel's Spacing slider passes `cellGap` into computeTransforms;
+ * guttered layouts derive margins and gutters from it, overlapping
+ * layouts ignore it (their overlap is the design, not a gutter).
+ */
+export const LOOK_CELL_GAP_DEFAULT = GAP;
+export const LOOK_CELL_GAP_MIN = 0;
+export const LOOK_CELL_GAP_MAX = 0.12;
+
+/** Clamp a user-chosen spacing into the range every layout keeps cells
+ *  positive-sized under (pair's w = (1 - 3g)/2 stays ≥ 0.32 at the max). */
+export function clampCellGap(gap: number): number {
+  if (!Number.isFinite(gap)) return LOOK_CELL_GAP_DEFAULT;
+  return Math.max(LOOK_CELL_GAP_MIN, Math.min(LOOK_CELL_GAP_MAX, gap));
+}
 
 /** hero: 1 large image centered, 80% of canvas. */
 const heroLayout: LayoutDefinition = {
@@ -50,14 +67,19 @@ const pairLayout: LayoutDefinition = {
   name: 'Pair',
   minAssets: 2,
   maxAssets: 2,
-  computeTransforms: (assetCount) => {
-    const w = 0.48;
+  computeTransforms: (assetCount, _canvasWidth, _canvasHeight, cellGap) => {
+    // Authored pair: fixed 0.48 cells with a slight (GAP-derived) overlap.
+    // Explicit spacing makes margin = gutter = cellGap so the slider
+    // monotonically separates the cells — widening margins on a fixed
+    // cell width would invert the control.
+    const w = cellGap === undefined ? 0.48 : (1 - 3 * cellGap) / 2;
+    const g = cellGap === undefined ? GAP : cellGap;
     const h = 0.9;
     const yTop = (1 - h) / 2;
     const transforms: AssetTransform[] = [];
     for (let i = 0; i < Math.min(assetCount, 2); i++) {
       transforms.push({
-        x: i === 0 ? GAP : 1 - w - GAP,
+        x: i === 0 ? g : 1 - w - g,
         y: yTop,
         width: w,
         height: h,
@@ -75,17 +97,18 @@ const gridLayout: LayoutDefinition = {
   name: 'Grid',
   minAssets: 3,
   maxAssets: 9,
-  computeTransforms: (assetCount) => {
+  computeTransforms: (assetCount, _canvasWidth, _canvasHeight, cellGap) => {
+    const g = cellGap ?? GAP;
     const { rows, cols } = pickGridDimensions(assetCount);
-    const cellW = (1 - GAP * (cols + 1)) / cols;
-    const cellH = (1 - GAP * (rows + 1)) / rows;
+    const cellW = (1 - g * (cols + 1)) / cols;
+    const cellH = (1 - g * (rows + 1)) / rows;
     const transforms: AssetTransform[] = [];
     for (let i = 0; i < assetCount; i++) {
       const row = Math.floor(i / cols);
       const col = i % cols;
       transforms.push({
-        x: GAP + col * (cellW + GAP),
-        y: GAP + row * (cellH + GAP),
+        x: g + col * (cellW + g),
+        y: g + row * (cellH + g),
         width: cellW,
         height: cellH,
         rotation: 0,
@@ -112,7 +135,8 @@ const editorialLayout: LayoutDefinition = {
   name: 'Editorial',
   minAssets: 1,
   maxAssets: 6,
-  computeTransforms: (assetCount) => {
+  computeTransforms: (assetCount, _canvasWidth, _canvasHeight, cellGap) => {
+    const g = cellGap ?? GAP;
     const transforms: AssetTransform[] = [];
     if (assetCount === 0) return transforms;
 
@@ -120,7 +144,7 @@ const editorialLayout: LayoutDefinition = {
     const heroW = 0.6;
     const heroH = 0.92;
     transforms.push({
-      x: GAP,
+      x: g,
       y: (1 - heroH) / 2,
       width: heroW,
       height: heroH,
@@ -131,13 +155,13 @@ const editorialLayout: LayoutDefinition = {
     // Remaining assets stack in the right column.
     const remaining = assetCount - 1;
     if (remaining > 0) {
-      const colX = heroW + GAP * 2;
-      const colW = 1 - colX - GAP;
-      const slotH = (heroH - GAP * (remaining - 1)) / remaining;
+      const colX = heroW + g * 2;
+      const colW = 1 - colX - g;
+      const slotH = (heroH - g * (remaining - 1)) / remaining;
       for (let i = 0; i < remaining; i++) {
         transforms.push({
           x: colX,
-          y: (1 - heroH) / 2 + i * (slotH + GAP),
+          y: (1 - heroH) / 2 + i * (slotH + g),
           width: colW,
           height: slotH,
           rotation: 0,
@@ -219,14 +243,15 @@ const magazineLayout: LayoutDefinition = {
   name: 'Magazine',
   minAssets: 3,
   maxAssets: 7,
-  computeTransforms: (assetCount) => {
+  computeTransforms: (assetCount, _canvasWidth, _canvasHeight, cellGap) => {
+    const g = cellGap ?? GAP;
     const transforms: AssetTransform[] = [];
     if (assetCount === 0) return transforms;
 
     const heroW = 0.55;
     const heroH = 0.96;
     transforms.push({
-      x: GAP,
+      x: g,
       y: (1 - heroH) / 2,
       width: heroW,
       height: heroH,
@@ -236,13 +261,13 @@ const magazineLayout: LayoutDefinition = {
 
     const remaining = assetCount - 1;
     if (remaining > 0) {
-      const colX = heroW + GAP * 1.5;
-      const colW = 1 - colX - GAP;
-      const slotH = (heroH - GAP * (remaining - 1)) / remaining;
+      const colX = heroW + g * 1.5;
+      const colW = 1 - colX - g;
+      const slotH = (heroH - g * (remaining - 1)) / remaining;
       for (let i = 0; i < remaining; i++) {
         transforms.push({
           x: colX,
-          y: (1 - heroH) / 2 + i * (slotH + GAP),
+          y: (1 - heroH) / 2 + i * (slotH + g),
           width: colW,
           height: slotH,
           rotation: 0,
@@ -302,13 +327,14 @@ const splitScreenLayout: LayoutDefinition = {
   name: 'Split Screen',
   minAssets: 2,
   maxAssets: 2,
-  computeTransforms: (assetCount) => {
-    const h = 0.49;
+  computeTransforms: (assetCount, _canvasWidth, _canvasHeight, cellGap) => {
+    const g = cellGap ?? 0.02;
+    const h = (1 - g) / 2;
     const transforms: AssetTransform[] = [];
     for (let i = 0; i < Math.min(assetCount, 2); i++) {
       transforms.push({
         x: 0,
-        y: i === 0 ? 0 : 0.51,
+        y: i === 0 ? 0 : h + g,
         width: 1,
         height: h,
         rotation: 0,
@@ -354,9 +380,9 @@ const verticalStripLayout: LayoutDefinition = {
   name: 'Vertical Strip',
   minAssets: 2,
   maxAssets: 4,
-  computeTransforms: (assetCount) => {
+  computeTransforms: (assetCount, _canvasWidth, _canvasHeight, cellGap) => {
     const n = Math.min(assetCount, 4);
-    const gap = 0.02;
+    const gap = cellGap ?? 0.02;
     const cellH = (1 - gap * (n - 1)) / n;
     const transforms: AssetTransform[] = [];
     for (let i = 0; i < n; i++) {
@@ -378,7 +404,8 @@ const mosaicLayout: LayoutDefinition = {
   name: 'Mosaic',
   minAssets: 3,
   maxAssets: 5,
-  computeTransforms: (assetCount) => {
+  computeTransforms: (assetCount, _canvasWidth, _canvasHeight, cellGap) => {
+    const g = cellGap ?? GAP;
     const transforms: AssetTransform[] = [];
     if (assetCount === 0) return transforms;
 
@@ -394,13 +421,13 @@ const mosaicLayout: LayoutDefinition = {
 
     const remaining = Math.min(assetCount - 1, 4);
     if (remaining > 0) {
-      const colX = heroW + GAP;
-      const colW = 1 - colX - GAP;
-      const slotH = (1 - GAP * (remaining - 1)) / remaining;
+      const colX = heroW + g;
+      const colW = 1 - colX - g;
+      const slotH = (1 - g * (remaining - 1)) / remaining;
       for (let i = 0; i < remaining; i++) {
         transforms.push({
           x: colX,
-          y: i * (slotH + GAP),
+          y: i * (slotH + g),
           width: colW,
           height: slotH,
           rotation: 0,
@@ -459,10 +486,11 @@ function buildPreview(
   assetCount: number,
   canvasWidth: number,
   canvasHeight: number,
+  cellGap?: number,
 ): LayoutPreview {
   const def = LAYOUT_DEFINITIONS[id];
   const cappedCount = Math.min(assetCount, def.maxAssets);
-  const transforms = def.computeTransforms(cappedCount, canvasWidth, canvasHeight);
+  const transforms = def.computeTransforms(cappedCount, canvasWidth, canvasHeight, cellGap);
   const overflow = computeOverflow(assetCount, def.maxAssets);
   if (overflow > 0 && transforms.length > 0) {
     const last = transforms[transforms.length - 1];
@@ -646,25 +674,31 @@ export function autoCompose(
   assetUris: string[],
   canvasWidth: number,
   canvasHeight: number,
+  options?: {
+    /** Inter-cell gutter (fraction of canvas width) for guttered layouts.
+     *  Clamped to the range the panel's Spacing slider emits. */
+    cellGap?: number;
+  },
 ): { defaultLayout: LayoutPreview; alternatives: LayoutPreview[] } {
   const assetCount = assetUris.length;
+  const cellGap = options?.cellGap === undefined ? undefined : clampCellGap(options.cellGap);
 
   if (assetCount === 0) {
     // Degenerate case — return hero with an empty transform set so callers
     // can still render an empty preview rail without crashing.
-    const empty = buildPreview('hero', 0, canvasWidth, canvasHeight);
+    const empty = buildPreview('hero', 0, canvasWidth, canvasHeight, cellGap);
     return { defaultLayout: empty, alternatives: [] };
   }
 
   const defaultId = pickDefaultId(assetCount);
-  const defaultLayout = buildPreview(defaultId, assetCount, canvasWidth, canvasHeight);
+  const defaultLayout = buildPreview(defaultId, assetCount, canvasWidth, canvasHeight, cellGap);
 
   const alternatives: LayoutPreview[] = [];
   for (const id of ALL_LAYOUT_IDS) {
     if (id === defaultId) continue;
     const def = LAYOUT_DEFINITIONS[id];
     if (!layoutFits(def, assetCount)) continue;
-    alternatives.push(buildPreview(id, assetCount, canvasWidth, canvasHeight));
+    alternatives.push(buildPreview(id, assetCount, canvasWidth, canvasHeight, cellGap));
   }
 
   // Sort alternatives by score (highest first) so the best-fitting

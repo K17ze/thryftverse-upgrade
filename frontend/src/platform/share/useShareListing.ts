@@ -23,6 +23,7 @@
 
 import { useCallback, useRef } from 'react';
 import { File, Paths } from 'expo-file-system';
+import { buildListingShareUrl } from '../../components/share/shareLinks';
 import { shareToInstagramStory } from './SocialShare';
 import { useToast } from '../../context/ToastContext';
 import type { ListingShareData, ShareSheetParams } from './types';
@@ -400,7 +401,9 @@ async function composeStickerImage(
 function toListingShareData(
   listing: ListingLike,
 ): ListingShareData {
-  const deepLink = `https://thryftverse.com/listing/${listing.id}`;
+  // Canonical universal link — the /listing/ path resolved to nothing in
+  // navigation/linking.ts (only product/:itemId + item/:itemId exist).
+  const deepLink = buildListingShareUrl(listing.id);
   const imageUri = listing.images[0] ?? '';
   return {
     listingId: listing.id,

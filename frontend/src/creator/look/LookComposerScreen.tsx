@@ -46,8 +46,11 @@ import { LookComposerWorkspace } from './composer/LookComposerWorkspace';
 // hooks under composer/). JSX lives in composer/LookComposerWorkspace.tsx.
 // This file is the thin shell: controller → workspace.
 
-function LookComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void }) {
-  const vm = useLookComposerController();
+function LookComposerInner({ onEntryTypeChange, openEntry }: {
+  onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
+  openEntry?: boolean;
+}) {
+  const vm = useLookComposerController({ openEntry });
   return <LookComposerWorkspace vm={vm} onEntryTypeChange={onEntryTypeChange} />;
 }
 
@@ -65,6 +68,7 @@ export function LookComposerScreen(props: {
   initialMedia?: CreatorInitialMedia[];
   startBlank?: boolean;
   openTemplates?: boolean;
+  openEntry?: boolean;
   onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
 }) {
   // Lazy import to avoid circular dependency at module load time
@@ -78,7 +82,7 @@ export function LookComposerScreen(props: {
       initialMediaUri={props.initialMediaUri}
       initialMedia={props.initialMedia}
     >
-      <LookComposerInner onEntryTypeChange={props.onEntryTypeChange} />
+      <LookComposerInner onEntryTypeChange={props.onEntryTypeChange} openEntry={props.openEntry} />
     </CreatorProvider>
   );
 }

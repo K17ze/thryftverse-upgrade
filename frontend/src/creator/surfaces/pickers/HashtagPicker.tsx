@@ -75,7 +75,7 @@ export const HashtagPicker = React.memo(function HashtagPicker({ onClose, onAddL
           accessibilityHint="Type the hashtag"
         />
         <Pressable onPress={handleAdd} style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]} disabled={!canSave} accessibilityLabel={isEditing ? 'Update hashtag' : 'Add hashtag'}
-        accessibilityHint="Saves the hashtag sticker" accessibilityRole="button" accessibilityState={{ disabled: !canSave }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        accessibilityHint="Saves the hashtag sticker" accessibilityRole="button" accessibilityState={{ disabled: !canSave }}>
           <Text style={styles.saveBtnText}>{isEditing ? 'Update' : 'Add Hashtag'}</Text>
         </Pressable>
       </View>

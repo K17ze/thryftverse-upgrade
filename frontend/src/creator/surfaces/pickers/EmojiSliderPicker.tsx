@@ -1,3 +1,4 @@
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React, {
   useState,
   useCallback } from 'react';
@@ -108,7 +109,7 @@ export const EmojiSliderPicker = React.memo(function EmojiSliderPicker({ onClose
               accessibilityHint="Selects this emoji"
               accessibilityRole="button"
               accessibilityState={{ selected: emoji === e }}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(Control.chrome)}
             >
               <Text style={{ fontSize: TypographyV2.screenTitle.size }}>{e}</Text>
             </Pressable>
@@ -125,7 +126,7 @@ export const EmojiSliderPicker = React.memo(function EmojiSliderPicker({ onClose
               accessibilityHint="Sets the slider color"
               accessibilityRole="button"
               accessibilityState={{ selected: sliderColor === c }}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(Control.hit)}
             />
           ))}
         </View>
@@ -137,7 +138,6 @@ export const EmojiSliderPicker = React.memo(function EmojiSliderPicker({ onClose
           accessibilityHint="Saves the emoji slider"
           accessibilityRole="button"
           accessibilityState={{ disabled: !question.trim() }}
-          hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
         >
           <Text style={styles.saveBtnText}>{isEditing ? 'Update' : 'Add Slider'}</Text>
         </Pressable>

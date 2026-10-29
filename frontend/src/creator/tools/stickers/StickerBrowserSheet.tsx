@@ -49,6 +49,7 @@ import { useSheetContentWidth } from '../../shared/sheetChrome';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { IconSize } from '../../../theme/iconTokens';
 import {
   STICKER_CATEGORIES,
@@ -320,13 +321,17 @@ export function StickerBrowserSheet({
                 style={styles.quickTile}
               >
                 <View style={styles.quickTileIcon}>
-                  <AppIcon
-                    name={sticker.iconRef ?? 'shapes-outline'}
-                    size={IconSize.lg}
-                    color="brand"
-                    opticalCenter={true}
-                    accessible={false}
-                  />
+                  {sticker.glyphRef ? (
+                    <CreatorGlyph name={sticker.glyphRef} size={IconSize.lg} colorRole="brand" />
+                  ) : (
+                    <AppIcon
+                      name={sticker.iconRef ?? 'shapes-outline'}
+                      size={IconSize.lg}
+                      color="brand"
+                      opticalCenter={true}
+                      accessible={false}
+                    />
+                  )}
                 </View>
                 <Text style={styles.quickTileLabel} numberOfLines={1}>
                   {sticker.name}
@@ -395,6 +400,12 @@ const StickerCell = React.memo(function StickerCell({
       <View style={styles.cellInner}>
         {sticker.emoji ? (
           <Text style={styles.emoji}>{sticker.emoji}</Text>
+        ) : sticker.glyphRef ? (
+          <CreatorGlyph
+            name={sticker.glyphRef}
+            size={IconSize.hero}
+            colorRole={isInteractive ? 'brand' : 'default'}
+          />
         ) : sticker.iconRef ? (
           <AppIcon
             name={sticker.iconRef}

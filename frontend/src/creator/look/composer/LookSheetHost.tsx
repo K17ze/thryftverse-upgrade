@@ -100,6 +100,7 @@ export function LookSheetHost({
   setEditingLayer,
   swapLookAsset,
   addLayer,
+  addLookMedia,
   confirmSheet,
   setConfirmSheet }: {
   state: LookEditorState;
@@ -151,6 +152,7 @@ export function LookSheetHost({
   setEditingLayer: React.Dispatch<React.SetStateAction<CreatorLayer | null>>;
   swapLookAsset: CreatorContextValue['swapLookAsset'];
   addLayer: CreatorContextValue['addLayer'];
+  addLookMedia: CreatorContextValue['addLookMedia'];
   confirmSheet: ConfirmSheetState;
   setConfirmSheet: React.Dispatch<React.SetStateAction<ConfirmSheetState>>;
 }) {
@@ -416,6 +418,11 @@ export function LookSheetHost({
             } else {
               updateLayer(editingLayer.id, layer, 'Edit object');
             }
+          } else if (layer.type === 'media') {
+            // Picker URIs are transient grants (content://, ph://) —
+            // localize before the layer enters the document or it
+            // reopens as a blank cell (same grammar as entry seeding).
+            addLookMedia(layer);
           } else {
             addLayer(layer);
           }

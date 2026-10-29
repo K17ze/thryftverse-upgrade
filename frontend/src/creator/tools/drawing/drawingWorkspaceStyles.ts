@@ -4,6 +4,7 @@ import {
   Radius,
   FontFamily,
   Elevation,
+  Control,
   Stroke as StrokeToken,
 } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
@@ -69,8 +70,8 @@ export function createDrawingWorkspaceStyles(colors: ReturnType<typeof useAppThe
       right: 0,
       bottom: 0,
       borderTopWidth: StrokeToken.standard,
-      borderTopLeftRadius: Radius.xl,
-      borderTopRightRadius: Radius.xl,
+      borderTopLeftRadius: Radius.sheet,
+      borderTopRightRadius: Radius.sheet,
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
       gap: Space.sm,
@@ -118,7 +119,8 @@ export function createDrawingWorkspaceStyles(colors: ReturnType<typeof useAppThe
     overflowMenu: {
       position: 'absolute',
       right: Space.md,
-      borderRadius: Radius.md,
+      // Menu that floats above the page = the named elevatedPanel shape.
+      borderRadius: Radius.xl,
       borderWidth: StrokeToken.standard,
       ...Elevation.floating,
     },
@@ -128,6 +130,7 @@ export function createDrawingWorkspaceStyles(colors: ReturnType<typeof useAppThe
       gap: Space.sm,
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
+      minHeight: Control.row,
     },
     overflowItemText: {
       fontFamily: FontFamily.medium,

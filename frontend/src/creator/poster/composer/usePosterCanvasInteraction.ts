@@ -12,7 +12,7 @@ import { Keyboard } from 'react-native';
 
 import { Space } from '../../../theme/designTokens';
 import type { CreatorPage } from '../../core/projectStore/composition';
-import type { LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
+import { LAYER_MENU_BAR_HEIGHT, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import { buildLayerFloatingMenuActions } from './layerFloatingMenuActions';
 
@@ -117,7 +117,8 @@ export function usePosterCanvasInteraction({
       x: canvasHorizontalOffset + selectedLayer.x * canvasWidth,
       y: Math.max(
         canvasVerticalOffset + Space.sm,
-        canvasVerticalOffset + (selectedLayer.y - (selectedLayer.height * selectedLayer.scale) / 2) * canvasHeight - 48,
+        // The pill clears the layer's top edge by exactly its own height.
+        canvasVerticalOffset + (selectedLayer.y - (selectedLayer.height * selectedLayer.scale) / 2) * canvasHeight - LAYER_MENU_BAR_HEIGHT,
       ),
     };
   }, [selectedLayer, canvasWidth, canvasHeight, canvasVerticalOffset, canvasHorizontalOffset]);

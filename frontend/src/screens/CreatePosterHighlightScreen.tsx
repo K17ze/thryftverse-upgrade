@@ -26,10 +26,17 @@ import { IconSize } from '../theme/iconTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useStore } from '../store/useStore';
 import { makeStableId } from '../utils/createStableId';
+import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import {
   fetchPosterStoryArchive,
   createPosterHighlight,
-  type PosterStory } from '../services/postersApi';
+  fetchPosterHighlightById,
+  updatePosterHighlight,
+  addFrameToHighlight,
+  removeFrameFromHighlight,
+  POSTER_HIGHLIGHT_TITLE_MAX,
+  type PosterStory,
+  type PosterHighlight } from '../services/postersApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreatePosterHighlight'>;
 
@@ -61,6 +68,27 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
   // the same id (idempotency) instead of creating a duplicate highlight.
   const highlightIdRef = React.useRef<string>(makeStableId('hl'));
 
+  // ── Edit mode ──────────────────────────────────────────────────────
+  // Opened from the archive's highlight "…" sheet with a highlightId.
+  // Loads the highlight, preselects its frames, and on save diffs the
+  // selection into add/remove-frame calls plus a PATCH for title/cover.
+  const editHighlightId = route.params?.highlightId ?? null;
+  const [editHighlight, setEditHighlight] = React.useState<PosterHighlight | null>(null);
+  const editInitRef = React.useRef(false);
+  // Baseline for the discard-confirm dirty check — create mode starts
+  // empty; edit mode snapshots whatever the init effect prefilled.
+  const initialSelectionRef = React.useRef<ReadonlySet<string>>(new Set());
+  const initialTitleRef = React.useRef('');
+  const initialCoverRef = React.useRef<string | null>(null);
+  const [confirmSheet, setConfirmSheet] = React.useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    confirmLabel?: string;
+    variant?: 'default' | 'danger';
+  }>({ visible: false, title: '', message: '', onConfirm: () => {} });
+
   // Load all archived stories to pick frames from. A failed fetch surfaces
   // a real error state — without it a network failure reads as "no
   // stories", which is dishonest.
@@ -69,9 +97,20 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetchPosterStoryArchive({ includeActive: true });
+        const [res, highlight] = await Promise.all([
+          fetchPosterStoryArchive({ includeActive: true }),
+          editHighlightId ? fetchPosterHighlightById(editHighlightId) : Promise.resolve(null),
+        ]);
         if (!cancelled) {
+          // In edit mode a missing highlight is a real load failure, not an
+          // empty picker — the screen has nothing honest to edit.
+          if (editHighlightId && !highlight) {
+            setLoadError(true);
+            show(t('highlightCreate.loadFailed'), 'error');
+            return;
+          }
           setStories(res.items);
+          setEditHighlight(highlight);
           setLoadError(false);
         }
       } catch {
@@ -84,7 +123,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
       }
     })();
     return () => { cancelled = true; };
-  }, [show, reloadKey, t]);
+  }, [show, reloadKey, t, editHighlightId]);
 
   // Flatten all frames from all stories into a selectable list
   const allFrames = React.useMemo(() => {
@@ -123,29 +162,65 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
       .filter((f): f is NonNullable<typeof f> => f !== undefined);
   }, [selectedFrames, allFrames]);
 
+  // Edit-mode prefill — once the highlight and the frame pool are both
+  // loaded, select the highlight's existing frames (matched by frameId;
+  // frames from deleted stories simply can't be re-picked) and seed the
+  // dirty-check baseline.
+  React.useEffect(() => {
+    if (!editHighlight || editInitRef.current || allFrames.length === 0) return;
+    editInitRef.current = true;
+    const keyByFrameId = new Map(allFrames.map((f) => [f.frameId, f.key]));
+    const next = new Map<string, string>();
+    for (const hf of editHighlight.frames) {
+      const key = keyByFrameId.get(hf.frameId);
+      if (key) next.set(key, hf.frameId);
+    }
+    const firstSelected = next.values().next().value as string | undefined;
+    const initialCover =
+      editHighlight.coverFrameId && Array.from(next.values()).includes(editHighlight.coverFrameId)
+        ? editHighlight.coverFrameId
+        : firstSelected ?? null;
+    setSelectedFrames(next);
+    setCoverFrameId(initialCover);
+    setTitle(editHighlight.title);
+    initialSelectionRef.current = new Set(next.keys());
+    initialTitleRef.current = editHighlight.title;
+    initialCoverRef.current = initialCover;
+  }, [editHighlight, allFrames]);
+
   const toggleFrame = (key: string, frameId: string) => {
     haptic.selection();
-    setSelectedFrames((prev) => {
-      const next = new Map(prev);
-      if (next.has(key)) {
-        next.delete(key);
-        // If the removed frame was the cover, pick a new cover from remaining frames
-        setCoverFrameId((currCover) => {
-          if (currCover === frameId) {
-            const remaining = Array.from(next.values());
-            return remaining.length > 0 ? remaining[0] : null;
-          }
-          return currCover;
-        });
-        AccessibilityInfo.announceForAccessibility(t('highlightCreate.frameDeselected', { count: next.size }));
-      } else {
-        next.set(key, frameId);
-        // If this is the first selected frame, set it as the cover
-        setCoverFrameId((currCover) => currCover ?? frameId);
-        AccessibilityInfo.announceForAccessibility(t('highlightCreate.frameSelected', { count: next.size }));
+    // Compute the next map outside the updater — side effects inside a
+    // functional updater run twice under StrictMode's double invocation,
+    // which double-announces and can race the cover update.
+    const wasSelected = selectedFrames.has(key);
+    const next = new Map(selectedFrames);
+    if (wasSelected) {
+      next.delete(key);
+    } else {
+      next.set(key, frameId);
+    }
+    setSelectedFrames(next);
+    // Pure state computations may stay inside an updater — only the
+    // announcement is a side effect, and it runs after the sets below.
+    setCoverFrameId((currCover) => {
+      if (!wasSelected) {
+        // Adding — first selected frame becomes the cover by default.
+        return currCover ?? frameId;
       }
-      return next;
+      // Removing — if the removed frame was the cover, fall back to the
+      // first remaining frame.
+      if (currCover === frameId) {
+        const remaining = Array.from(next.values());
+        return remaining.length > 0 ? remaining[0] : null;
+      }
+      return currCover;
     });
+    AccessibilityInfo.announceForAccessibility(
+      wasSelected
+        ? t('highlightCreate.frameDeselected', { count: next.size })
+        : t('highlightCreate.frameSelected', { count: next.size })
+    );
   };
 
   // Set a specific selected frame as the cover
@@ -174,13 +249,46 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
 
     setIsSaving(true);
     try {
-      const highlightId = highlightIdRef.current;
       const frameIds = Array.from(selectedFrames.values());
       // Use the user-selected cover frame (falls back to first selected frame)
       const resolvedCoverFrameId = coverFrameId ?? frameIds[0];
 
+      if (editHighlight) {
+        // Edit mode — diff the selection into add/remove calls and PATCH
+        // title/cover only when they actually changed.
+        const originalIds = new Set(editHighlight.frames.map((f) => f.frameId));
+        const pickableIds = new Set(allFrames.map((f) => f.frameId));
+        const selectedIds = new Set(frameIds);
+        const toAdd = frameIds.filter((id) => !originalIds.has(id));
+        // Only frames that are still pickable can be managed here — a frame
+        // whose story was deleted stays on the highlight rather than being
+        // removed as a side effect of an unrelated edit.
+        const toRemove = editHighlight.frames
+          .map((f) => f.frameId)
+          .filter((id) => pickableIds.has(id) && !selectedIds.has(id));
+
+        const ops: Promise<unknown>[] = [];
+        const patch: { title?: string; coverFrameId?: string } = {};
+        if (title.trim() !== editHighlight.title) patch.title = title.trim();
+        if (resolvedCoverFrameId && resolvedCoverFrameId !== editHighlight.coverFrameId) {
+          patch.coverFrameId = resolvedCoverFrameId;
+        }
+        if (Object.keys(patch).length > 0) {
+          ops.push(updatePosterHighlight(editHighlight.id, patch));
+        }
+        for (const id of toAdd) ops.push(addFrameToHighlight(editHighlight.id, id));
+        for (const id of toRemove) ops.push(removeFrameFromHighlight(editHighlight.id, id));
+        await Promise.all(ops);
+
+        haptic.success();
+        AccessibilityInfo.announceForAccessibility(t('highlightCreate.updated'));
+        show(t('highlightCreate.updated'), 'success');
+        navigation.goBack();
+        return;
+      }
+
       await createPosterHighlight({
-        id: highlightId,
+        id: highlightIdRef.current,
         title: title.trim(),
         coverFrameId: resolvedCoverFrameId,
         frameIds });
@@ -191,10 +299,40 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
       navigation.goBack();
     } catch {
       haptic.error();
-      show(t('highlightCreate.createFailed'), 'error');
+      show(t(editHighlight ? 'highlightCreate.updateFailed' : 'highlightCreate.createFailed'), 'error');
     } finally {
       setIsSaving(false);
     }
+  };
+
+  // Dirty check for the discard-confirm — compares against the baseline
+  // captured at mount (create) or prefill (edit).
+  const isDirty = (() => {
+    if (title !== initialTitleRef.current) return true;
+    if (coverFrameId !== initialCoverRef.current) return true;
+    if (selectedFrames.size !== initialSelectionRef.current.size) return true;
+    for (const key of selectedFrames.keys()) {
+      if (!initialSelectionRef.current.has(key)) return true;
+    }
+    return false;
+  })();
+
+  const handleClose = () => {
+    if (isDirty) {
+      haptic.light();
+      setConfirmSheet({
+        visible: true,
+        title: t('highlightCreate.discardTitle'),
+        message: t('highlightCreate.discardMessage'),
+        confirmLabel: t('highlightCreate.discardConfirm'),
+        variant: 'danger',
+        onConfirm: () => {
+          setConfirmSheet((s) => ({ ...s, visible: false }));
+          navigation.goBack();
+        } });
+      return;
+    }
+    navigation.goBack();
   };
 
   const renderFrame = ({ item }: { item: typeof allFrames[0] }) => {
@@ -269,7 +407,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
           >
             <AppIcon name="close" size={IconSize.lg} color="textPrimary" accessible={false} />
           </AnimatedPressable>
-          <Text style={styles.topTitle}>{t('highlightCreate.title')}</Text>
+          <Text style={styles.topTitle}>{editHighlightId ? t('highlightCreate.editTitle') : t('highlightCreate.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         {/* Skeleton title input */}
@@ -308,7 +446,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
           >
             <AppIcon name="close" size={IconSize.lg} color="textPrimary" accessible={false} />
           </AnimatedPressable>
-          <Text style={styles.topTitle}>{t('highlightCreate.title')}</Text>
+          <Text style={styles.topTitle}>{editHighlightId ? t('highlightCreate.editTitle') : t('highlightCreate.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.errorBody}>
@@ -342,7 +480,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
 
       <View style={styles.topBar}>
         <AnimatedPressable
-          onPress={() => navigation.goBack()}
+          onPress={handleClose}
           style={styles.iconBtn}
           activeOpacity={0.7}
           scaleValue={0.97}
@@ -353,7 +491,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
         >
           <AppIcon name="close" size={IconSize.lg} color="textPrimary" accessible={false} />
         </AnimatedPressable>
-        <Text style={styles.topTitle}>{t('highlightCreate.title')}</Text>
+        <Text style={styles.topTitle}>{editHighlight ? t('highlightCreate.editTitle') : t('highlightCreate.title')}</Text>
         <AnimatedPressable
           onPress={handleCreate}
           style={[styles.saveBtn, (!title.trim() || selectedFrames.size === 0 || isSaving) && styles.saveBtnDisabled]}
@@ -361,14 +499,14 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
           scaleValue={0.97}
           hapticFeedback="medium"
           disabled={!title.trim() || selectedFrames.size === 0 || isSaving}
-          accessibilityLabel={t('highlightCreate.createLabel')}
+          accessibilityLabel={editHighlight ? t('common:buttons.save') : t('highlightCreate.createLabel')}
           accessibilityHint={t('highlightCreate.createHint')}
           accessibilityRole="button"
         >
           {isSaving ? (
             <ActivityIndicator size="small" color={colors.textInverse} />
           ) : (
-            <Text style={styles.saveBtnText}>{t('highlightCreate.createBtn')}</Text>
+            <Text style={styles.saveBtnText}>{editHighlight ? t('common:buttons.save') : t('highlightCreate.createBtn')}</Text>
           )}
         </AnimatedPressable>
       </View>
@@ -381,13 +519,13 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
           placeholderTextColor={colors.textMuted}
           value={title}
           onChangeText={setTitle}
-          maxLength={40}
+          maxLength={POSTER_HIGHLIGHT_TITLE_MAX}
           onFocus={() => setIsTitleFocused(true)}
           onBlur={() => setIsTitleFocused(false)}
           accessibilityLabel={t('highlightCreate.nameLabel')}
           accessibilityHint={t('highlightCreate.nameHint')}
         />
-        <Text style={styles.titleCount}>{title.length}/40</Text>
+        <Text style={styles.titleCount}>{title.length}/{POSTER_HIGHLIGHT_TITLE_MAX}</Text>
       </View>
 
       {/* Cover preview — shows the selected cover frame.
@@ -483,6 +621,16 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
             <Text style={styles.emptyHint}>{t('highlightCreate.emptyHint')}</Text>
           </View>
         }
+      />
+
+      <ConfirmationSheet
+        visible={confirmSheet.visible}
+        onDismiss={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
+        title={confirmSheet.title}
+        message={confirmSheet.message}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
+        variant={confirmSheet.variant ?? 'default'}
+        onConfirm={confirmSheet.onConfirm}
       />
     </SafeAreaView>
   );

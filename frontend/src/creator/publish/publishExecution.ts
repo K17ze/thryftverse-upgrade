@@ -145,9 +145,13 @@ export async function uploadLocalMediaForPublish({
           );
     }
 
-    // Replace local URIs in the document with remote URLs
+    // Replace local URIs in the document with remote URLs. Only the jobs
+    // this send owns may substitute — a stale completed job from a
+    // previous session shares the assetId (layerId::field) but points at
+    // media the document no longer references, and applying it would
+    // overwrite a swapped layer URI with the old upload.
     let workingDoc = document;
-    for (const job of finalJobs) {
+    for (const job of ownedJobs) {
       if (job.status === 'completed' && job.remoteUrl) {
         // Parse layerId and field from assetId
         const sepIdx = job.assetId.lastIndexOf('::');

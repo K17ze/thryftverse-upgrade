@@ -123,7 +123,9 @@ export const POSTER_TEMPLATES: CreatorTemplate[] = [
         canvas: { aspectRatio: 0.5625, background: { type: 'color', value: '#1a1a2e' } },
         pages: [page([
           { ...baseLayer(createStableId('text'), 1), type: 'text', width: 0.8, height: 0.1, y: 0.2, payload: { text: 'Coming Soon', textStyle: 'headline', textColor: '#C9A46A', alignment: 'center', opacity: 1 } },
-          { ...baseLayer(createStableId('text'), 2), type: 'text', width: 0.6, height: 0.09, y: 0.5, payload: { text: `Drops ${endDate.toLocaleDateString('en-GB', { weekday: 'long' })}`, textStyle: 'compact', textColor: '#1a1a2e', backgroundColor: '#C9A46A', alignment: 'center', opacity: 1 } },
+          // Real countdown layer (was a static text approximation) — it
+          // ticks live in the editor, the viewer, and the baked frame.
+          { ...baseLayer(createStableId('countdown'), 2), type: 'countdown', width: 0.6, height: 0.09, y: 0.5, payload: { label: 'Drop day', endDateTime: endDate.toISOString(), color: '#C9A46A', textColor: '#1a1a2e' } },
           { ...baseLayer(createStableId('text'), 3), type: 'text', width: 0.7, height: 0.08, y: 0.8, payload: { text: 'Don\'t miss it', textStyle: 'compact', textColor: '#ffffff', alignment: 'center', opacity: 1 } },
         ], 7000)],
         metadata: { title: 'Countdown Drop', caption: '', visibility: 'public', allowReplies: true, allowReactions: true, expiresInHours: 72, allowRemix: false },
@@ -138,23 +140,28 @@ export const POSTER_TEMPLATES: CreatorTemplate[] = [
     type: 'poster',
     description: 'Engage with a style quiz',
     category: 'interactive',
-    build: () => ({
-      id: createStableId('doc'),
-      type: 'poster',
-      version: 1,
-      canvas: { aspectRatio: 0.5625, background: { type: 'color', value: '#1a1a1a' } },
-      pages: [page([
-        { ...baseLayer(createStableId('text'), 1), type: 'text', width: 0.8, height: 0.08, y: 0.15, payload: { text: 'Guess the era', textStyle: 'headline', textColor: '#C9A46A', alignment: 'center', opacity: 1 } },
-        { ...baseLayer(createStableId('vote'), 2), type: 'vote', width: 0.75, height: 0.3, y: 0.55, payload: { question: 'When was this look popular?', options: [
-          { id: createStableId('opt'), label: '1960s' },
-          { id: createStableId('opt'), label: '1980s' },
-          { id: createStableId('opt'), label: '2000s' },
-        ] } },
-      ], 8000)],
-      metadata: { title: 'Style Quiz', caption: '', visibility: 'public', allowReplies: true, allowReactions: true, expiresInHours: 24, allowRemix: false },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }),
+    build: () => {
+      // Real quiz layer (was a plain vote) — quizzes carry a marked
+      // correct option; the author edits both the options and the key.
+      const correctId = createStableId('opt');
+      return {
+        id: createStableId('doc'),
+        type: 'poster',
+        version: 1,
+        canvas: { aspectRatio: 0.5625, background: { type: 'color', value: '#1a1a1a' } },
+        pages: [page([
+          { ...baseLayer(createStableId('text'), 1), type: 'text', width: 0.8, height: 0.08, y: 0.15, payload: { text: 'Guess the era', textStyle: 'headline', textColor: '#C9A46A', alignment: 'center', opacity: 1 } },
+          { ...baseLayer(createStableId('quiz'), 2), type: 'quiz', width: 0.75, height: 0.3, y: 0.55, payload: { question: 'When was this look popular?', options: [
+            { id: createStableId('opt'), label: '1960s' },
+            { id: correctId, label: '1980s' },
+            { id: createStableId('opt'), label: '2000s' },
+          ], correctOptionId: correctId, emoji: '🎯' } },
+        ], 8000)],
+        metadata: { title: 'Style Quiz', caption: '', visibility: 'public', allowReplies: true, allowReactions: true, expiresInHours: 24, allowRemix: false },
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+    },
   },
   {
     id: 'tpl_poster_qa_session',
@@ -169,7 +176,9 @@ export const POSTER_TEMPLATES: CreatorTemplate[] = [
       canvas: { aspectRatio: 0.5625, background: { type: 'color', value: '#9b0202' } },
       pages: [page([
         { ...baseLayer(createStableId('text'), 1), type: 'text', width: 0.8, height: 0.1, y: 0.25, payload: { text: 'Ask Me Anything', textStyle: 'headline', textColor: '#ffffff', alignment: 'center', opacity: 1 } },
-        { ...baseLayer(createStableId('text'), 2), type: 'text', width: 0.7, height: 0.09, y: 0.6, payload: { text: 'Drop your questions in replies', textStyle: 'compact', textColor: '#ffffff', backgroundColor: '#6B3245', alignment: 'center', opacity: 1 } },
+        // Real question-box layer (was a static text approximation) —
+        // viewers answer through the question sticker endpoint.
+        { ...baseLayer(createStableId('question'), 2), type: 'question', width: 0.7, height: 0.09, y: 0.6, payload: { prompt: 'Drop your questions', placeholder: 'Type something...', backgroundColor: '#6B3245', textColor: '#ffffff' } },
       ], 10000)],
       metadata: { title: 'Q&A Session', caption: '', visibility: 'public', allowReplies: true, allowReactions: true, expiresInHours: 24, allowRemix: false },
       createdAt: new Date().toISOString(),
@@ -190,10 +199,9 @@ export const POSTER_TEMPLATES: CreatorTemplate[] = [
       pages: [page([
         { ...baseLayer(createStableId('media'), 1), type: 'media', width: 0.85, height: 0.5, y: 0.28, payload: { mediaUri: '', mediaType: 'image', contentFit: 'cover', opacity: 1 } },
         { ...baseLayer(createStableId('text'), 2), type: 'text', width: 0.7, height: 0.06, y: 0.62, payload: { text: 'How much do you love it?', textStyle: 'clean', textColor: '#ffffff', alignment: 'center', opacity: 1 } },
-        { ...baseLayer(createStableId('vote'), 3), type: 'vote', width: 0.7, height: 0.18, y: 0.78, payload: { question: 'Rate this look', options: [
-          { id: createStableId('opt'), label: '😍 Obsessed' },
-          { id: createStableId('opt'), label: '😐 Meh' },
-        ] } },
+        // Real emoji-slider layer (was a 2-option poll approximation) —
+        // the slider is a real intensity control in the published viewer.
+        { ...baseLayer(createStableId('emojiSlider'), 3), type: 'emojiSlider', width: 0.7, height: 0.18, y: 0.78, payload: { question: 'Rate this look', emoji: '😍', endLabel: '', sliderColor: '#C9A46A' } },
       ], 6000)],
       metadata: { title: 'React Slider', caption: '', visibility: 'public', allowReplies: true, allowReactions: true, expiresInHours: 24, allowRemix: false },
       createdAt: new Date().toISOString(),
@@ -295,7 +303,8 @@ export const POSTER_TEMPLATES: CreatorTemplate[] = [
         canvas: { aspectRatio: 0.5625, background: { type: 'color', value: '#1a1a2e' } },
         pages: [page([
           { ...baseLayer(createStableId('text'), 1), type: 'text', width: 0.8, height: 0.1, y: 0.18, payload: { text: 'Event Night', textStyle: 'headline', textColor: '#C9A46A', alignment: 'center', opacity: 1 } },
-          { ...baseLayer(createStableId('text'), 2), type: 'text', width: 0.65, height: 0.1, y: 0.5, payload: { text: `Starts ${endDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}`, textStyle: 'compact', textColor: '#1a1a2e', backgroundColor: '#C9A46A', alignment: 'center', opacity: 1 } },
+          // Real countdown layer — ticks to the event date everywhere.
+          { ...baseLayer(createStableId('countdown'), 2), type: 'countdown', width: 0.65, height: 0.1, y: 0.5, payload: { label: 'Event night', endDateTime: endDate.toISOString(), color: '#C9A46A', textColor: '#1a1a2e' } },
           { ...baseLayer(createStableId('text'), 3), type: 'text', width: 0.7, height: 0.08, y: 0.82, payload: { text: 'Save the date', textStyle: 'compact', textColor: '#ffffff', alignment: 'center', opacity: 1 } },
         ], 7000)],
         metadata: { title: 'Countdown Event', caption: '', visibility: 'public', allowReplies: true, allowReactions: true, expiresInHours: 168, allowRemix: false },

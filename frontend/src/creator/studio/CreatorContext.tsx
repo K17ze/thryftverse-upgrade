@@ -34,6 +34,9 @@ export interface CreatorContextValue {
   isDirty: boolean;
   autosaveStatus: 'idle' | 'saving' | 'saved' | 'failed';
   isLoadingDraft: boolean;
+  /** True while a route-param media seed is still localizing + landing —
+   *  entry overlays must treat the doc as having content during the hop. */
+  entryMediaSeeding: boolean;
   /** Set when a draft load failed on mount (corrupt/missing). null otherwise. */
   draftError: string | null;
   /** Clear the draft error and retry loading the given draft id. */
@@ -45,7 +48,9 @@ export interface CreatorContextValue {
   setActivePageIndex: (index: number) => void;
   selectLayer: (id: string | null) => void;
 
-  addLayer: (layer: CreatorLayer) => void;
+  /** Adds a layer. Returns false when the add was rejected (e.g. a second
+   *  media layer on a poster page) so callers can offer a fallback. */
+  addLayer: (layer: CreatorLayer) => boolean;
   updateLayer: (id: string, updates: Partial<CreatorLayer>, label?: string) => void;
   /** Live (no-history) layer update — mutates document state without pushing
    *  to the undo/redo stack. Used for transient previews (e.g. live filter
@@ -133,6 +138,9 @@ export interface CreatorContextValue {
     sourceLayerId?: string;
     contentFit?: 'cover' | 'contain' | 'fill';
   }) => void;
+  /** Adds a media layer after localizing its picker URI — the add path
+   *  for transient-grant URIs (content://, ph://). */
+  addLookMedia: (layer: CreatorLayer) => void;
   addLookProduct: (params: {
     listingId: string;
     snapshotTitle: string;
@@ -307,7 +315,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     }
   }, [redoHistory, applyHistoryContext, document.type]);
 
-  useEntryMediaSeeding({
+  const entryMediaSeeding = useEntryMediaSeeding({
     initialType,
     initialMediaUri,
     initialMedia,
@@ -453,6 +461,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     reorderPosterFrames,
   } = usePosterFrames({
     document,
+    documentRef,
     setDocumentState,
     pushHistory,
     setIsDirty,
@@ -463,11 +472,13 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
 
   const {
     addLookCutout,
+    addLookMedia,
     addLookProduct,
     swapLookAsset,
     autoArrangeLook,
   } = useLookIntents({
     document,
+    documentRef,
     setDocumentState,
     pushHistory,
     setIsDirty,
@@ -516,6 +527,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       isDirty,
       autosaveStatus,
       isLoadingDraft,
+      entryMediaSeeding,
       draftError,
       retryDraftLoad,
       setDocument,
@@ -570,6 +582,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       replacePosterFrameMedia,
       reorderPosterFrames,
       addLookCutout,
+      addLookMedia,
       addLookProduct,
       swapLookAsset,
       autoArrangeLook,
@@ -594,6 +607,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       isDirty,
       autosaveStatus,
       isLoadingDraft,
+      entryMediaSeeding,
       draftError,
       retryDraftLoad,
       setDocument,
@@ -648,6 +662,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       replacePosterFrameMedia,
       reorderPosterFrames,
       addLookCutout,
+      addLookMedia,
       addLookProduct,
       swapLookAsset,
       autoArrangeLook,

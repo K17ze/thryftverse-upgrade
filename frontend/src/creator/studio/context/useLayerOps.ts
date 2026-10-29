@@ -26,7 +26,11 @@ export interface UseLayerOpsOptions {
 }
 
 export interface UseLayerOps {
-  addLayer: (layer: CreatorLayer) => void;
+  /** Adds a layer. Returns false when the add was rejected — currently
+   *  a second media layer on a poster page that is not an image
+   *  photo-overlay — so the caller can offer a fallback (e.g. "add as
+   *  new frame") instead of failing silently. */
+  addLayer: (layer: CreatorLayer) => boolean;
   updateLayer: (id: string, updates: Partial<CreatorLayer>, label?: string) => void;
   /** Live (no-history) layer update — mutates document state without pushing
       to the undo/redo stack. */
@@ -56,14 +60,33 @@ export function useLayerOps({
   setIsDirty,
   setSelectedLayerId,
 }: UseLayerOpsOptions): UseLayerOps {
-  const addLayer = useCallback((layer: CreatorLayer) => {
-    // One media layer per page on poster documents — the timeline
-    // projector and export bake only the FIRST media layer, so a second
-    // would render on canvas as an invisible ghost the timeline never
-    // shows (and bleeds audio while decoding). Reject at write time.
-    if (layer.type === 'media' && document.type === 'poster'
-      && (document.pages[activePageIndex]?.layers.some((l) => l.type === 'media') ?? false)) {
-      return;
+  const addLayer = useCallback((layer: CreatorLayer): boolean => {
+    // Secondary media on poster pages is allowed only in the photo-overlay
+    // grammar: a sub-frame IMAGE layer on an image-primary page. That
+    // combination is real end-to-end — the canvas and preview render it
+    // like any layer, the still export (jsExportImage + backend
+    // compositionRenderer) composites every visible media layer, and the
+    // baked-viewer adapter drops the duplicate live copy.
+    //
+    // Everything else stays rejected:
+    //  - a full-bleed second media would silently cover the primary;
+    //  - a secondary VIDEO layer bleeds audio in preview and renders only
+    //    its thumbnail in the still path;
+    //  - a video-primary page refuses ANY secondary media at the backend
+    //    renderer (renderComposition returns null), so publishing it would
+    //    fail.
+    // Reject at write time; the caller is told so the rejection is never
+    // silent ("add as new frame" escape hatch).
+    if (layer.type === 'media' && document.type === 'poster') {
+      const pageMedia = document.pages[activePageIndex]?.layers.filter((l) => l.type === 'media') ?? [];
+      if (pageMedia.length > 0) {
+        const isOverlayImage = layer.payload.mediaType === 'image'
+          && (layer.width < 1 || layer.height < 1);
+        const pageHasVideoMedia = pageMedia.some(
+          (l) => l.type === 'media' && l.payload.mediaType === 'video',
+        );
+        if (!isOverlayImage || pageHasVideoMedia) return false;
+      }
     }
     setDocumentState((prev) => {
       const doc = addLayerToPage(prev, activePageIndex, layer);
@@ -73,6 +96,7 @@ export function useLayerOps({
     });
     setSelectedLayerId(layer.id);
     CreatorAnalytics.layerAdd(document.type, layer.type);
+    return true;
   }, [activePageIndex, pushHistory, document.type, document.pages, setDocumentState, setIsDirty, setSelectedLayerId]);
 
   const updateLayer = useCallback((id: string, updates: Partial<CreatorLayer>, label?: string) => {

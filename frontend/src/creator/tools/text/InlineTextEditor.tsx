@@ -130,6 +130,13 @@ export function InlineTextEditor({
   const [colorScope, setColorScope] = useState<'text' | 'box'>('text');
   const selectionRef = useRef({ start: 0, end: 0 });
   const [selection, setSelection] = useState(selectionRef.current);
+  /** Whether the caption input owns focus. While the color controls are
+      open, selection events that arrive after the input blurred are
+      focus-handoff artifacts (the HEX field stealing focus, native blur
+      resets) — honoring them would silently re-target the range the user
+      is coloring. Events while the input still owns focus are genuine
+      re-selections and must keep updating selectionRef. */
+  const inputFocusedRef = useRef(false);
   const keyboardHeight = useKeyboardState(state => state.height);
 
   const { draft, update, finish } = useInlineTextSession(layer);
@@ -462,8 +469,12 @@ export function InlineTextEditor({
               testID="inline-text-input"
               ref={inputRef}
               value={draft.colorRanges?.length ? undefined : value}
+              onFocus={() => { inputFocusedRef.current = true; }}
+              onBlur={() => { inputFocusedRef.current = false; }}
               onSelectionChange={event => {
-                if (colorModeRef.current) return;
+                // In color mode, only trust selection changes while the
+                // input is focused — blurred-input events are artifacts.
+                if (colorModeRef.current && !inputFocusedRef.current) return;
                 selectionRef.current = event.nativeEvent.selection;
                 setSelection(event.nativeEvent.selection);
               }}

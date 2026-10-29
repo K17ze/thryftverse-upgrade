@@ -47,6 +47,11 @@ export interface UsePosterEntryTransitionInput {
   hasContent: boolean;
   /** Whether a draft is currently loading. */
   isLoadingDraft: boolean;
+  /** Route intent (CreatorStudio `openEntry`): force the entry overlay
+   *  even when the document already has content. Consumed once the user
+   *  completes entry — `entryComplete` latches true, so a sticky param
+   *  cannot re-show the overlay after selection or blank start. */
+  openEntry?: boolean;
   /** Adds the selected media as poster frames (from CreatorContext). */
   addPosterFrames: (media: CreatorInitialMedia[]) => void;
   /** Stack navigation prop. */
@@ -60,6 +65,10 @@ export interface UsePosterEntryTransitionResult {
   entryPinnedUri: string | null;
   /** The kind of the pinned media ('image' | 'video'). */
   entryPinnedKind: 'image' | 'video';
+  /** Natural aspect (width/height) of the first selected media, when
+   *  known — forwarded to the crossfade as pinnedMediaAspect so gallery
+   *  picks (no camera viewport) pin as a contain-fit band. */
+  entryPinnedAspect: number | null;
   /** The source content transform (camera viewport guide rect), or null. */
   entrySourceTransform: CreatorContentTransform | null;
   /** Ref the camera reports its measured viewport into. */
@@ -85,6 +94,7 @@ export function usePosterEntryTransition({
   startBlank,
   hasContent,
   isLoadingDraft,
+  openEntry,
   addPosterFrames,
   navigation,
 }: UsePosterEntryTransitionInput): UsePosterEntryTransitionResult {
@@ -101,6 +111,11 @@ export function usePosterEntryTransition({
   // surface contract).
   const [entryPinnedUri, setEntryPinnedUri] = useState<string | null>(null);
   const [entryPinnedKind, setEntryPinnedKind] = useState<'image' | 'video'>('image');
+  // Natural aspect (width/height) of the first selected media — the
+  // crossfade uses it to contain-fit the pinned frame when no camera
+  // viewport transform exists (gallery picks), so imported media isn't
+  // pinned as a stretched fullscreen cover crop.
+  const [entryPinnedAspect, setEntryPinnedAspect] = useState<number | null>(null);
   // Source content transform — the camera viewport guide rect captured at
   // the moment of capture. The transition animates the pinned media from
   // this frame to the editor canvas frame, preserving the focal point.
@@ -119,6 +134,9 @@ export function usePosterEntryTransition({
     setPendingEntryAction(intent === 'edit' ? null : intent);
     setEntryPinnedUri(media[0]?.uri ?? null);
     setEntryPinnedKind(media[0]?.kind ?? 'image');
+    setEntryPinnedAspect(media[0]?.width && media[0]?.height
+      ? media[0].width / media[0].height
+      : null);
     // Build the source content transform from the measured camera viewport
     // so the transition animates from the guide frame, not full-screen.
     const vp = cameraViewportRef.current;
@@ -142,6 +160,7 @@ export function usePosterEntryTransition({
   const handleEntryBlankStart = useCallback(() => {
     setEntryPinnedUri(null);
     setEntryPinnedKind('image');
+    setEntryPinnedAspect(null);
     setEntrySourceTransform(null);
     setEntryComplete(true);
   }, []);
@@ -151,12 +170,16 @@ export function usePosterEntryTransition({
   }, [navigation]);
 
   // ── Derived: entry screen visibility ────────────────────────────────
-  const showEntryScreen = !entryComplete && !hasContent && !isLoadingDraft;
+  // `openEntry` is an explicit route intent to land on the capture
+  // surface — it overrides the no-content gate (the Create tab contract).
+  // Once entry completes the latch holds, so the param is consumed.
+  const showEntryScreen = !entryComplete && (openEntry || !hasContent) && !isLoadingDraft;
 
   return {
     entryComplete,
     entryPinnedUri,
     entryPinnedKind,
+    entryPinnedAspect,
     entrySourceTransform,
     cameraViewportRef,
     pendingEntryAction,

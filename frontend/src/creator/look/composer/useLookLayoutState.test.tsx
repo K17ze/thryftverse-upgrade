@@ -138,6 +138,41 @@ describe('Look layout proposal and document transactions', () => {
     editor.unmount();
   });
 
+  it('re-derives the applied layout at a committed spacing as one undoable edit', () => {
+    const editor = mount();
+    // Two eligible media layers → default layout is 'pair'.
+    act(() => editor.read().layout.handleLayoutSelect('pair'));
+    const applied = editor.read().document;
+    expect(applied.pages[0].layers[0].width).toBeCloseTo(0.48, 5);
+    // Committing zero spacing re-derives pair with flush cells.
+    act(() => editor.read().layout.handleLayoutSpacingCommit(0));
+    const spaced = editor.read().document;
+    expect(spaced).not.toBe(applied);
+    expect(spaced.pages[0].layers[0].width).toBeCloseTo(0.5, 5);
+    expect(spaced.pages[0].layers[0].x).toBeCloseTo(0.25, 5);
+    // Protected layers are untouched by the spacing commit.
+    expect(spaced.pages[0].layers[2]).toBe(applied.pages[0].layers[2]);
+    expect(spaced.pages[0].layers[3]).toBe(applied.pages[0].layers[3]);
+    // One undo returns to the applied layout, not to the pre-layout doc.
+    act(() => editor.read().undo());
+    expect(editor.read().document).toBe(applied);
+    editor.unmount();
+  });
+
+  it('commits nothing on spacing release before any layout is applied', () => {
+    const editor = mount();
+    const before = editor.read().document;
+    act(() => editor.read().layout.handleLayoutSpacingCommit(0.1));
+    expect(editor.read().document).toBe(before);
+    // …but the previews now describe the new spacing, so the next layout
+    // tap applies it (pair cells at margin=gutter=0.1).
+    const pair = editor.read().layout.allLayouts.find(l => l.id === 'pair')!;
+    expect(pair.transforms[0].width).toBeCloseTo(0.35, 5);
+    act(() => editor.read().layout.handleLayoutSelect('pair'));
+    expect(editor.read().document.pages[0].layers[0].width).toBeCloseTo(0.35, 5);
+    editor.unmount();
+  });
+
   it('expires previews on page replacement and rejects an old page layout request', () => {
     const editor = mount(); const oldPage = editor.read().document.pages[0];
     act(() => editor.read().layout.handleLayoutPreview(editor.read().layout.allLayouts[0].id));

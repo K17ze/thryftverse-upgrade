@@ -43,6 +43,15 @@ const TRIM_HIT_WIDTH = 44;
 export interface ClipThumbProps {
   clip: PosterClip;
   width: number;
+  /**
+   * Track's pixel-per-ms scale. When provided, gesture px↔ms calibration
+   * uses it directly — required when the drawn width no longer equals
+   * `durationMs * pxPerMs` (transition windows fold the strip, so a
+   * clip's drawn segment is its solo runway, shorter than its duration).
+   * Absent = legacy calibration from `width`/`durationMs` (identical
+   * math when the segment is the clip's full span).
+   */
+  pxPerMs?: number;
   isSelected: boolean;
   onPress: () => void;
   /** Fired once when a trim gesture ends, with the total delta in ms. */
@@ -91,6 +100,7 @@ const EDGE_SCROLL_STEP = 16;
 export const ClipThumb = React.memo(function ClipThumb({
   clip,
   width,
+  pxPerMs,
   isSelected,
   onPress,
   onTrimCommit,
@@ -129,9 +139,12 @@ export const ClipThumb = React.memo(function ClipThumb({
   // compute the final committed delta.
   const pxToMs = useCallback((px: number) => {
     'worklet';
+    if (pxPerMs !== undefined) {
+      return pxPerMs > 0 ? px / pxPerMs : 0;
+    }
     if (width <= 0 || clip.durationMs <= 0) return 0;
     return (px / width) * clip.durationMs;
-  }, [width, clip.durationMs]);
+  }, [width, clip.durationMs, pxPerMs]);
 
   // ── Slip gesture state ──────────────────────────────────────────────
   // Slip shifts the source window [trimStart, trimEnd] without changing
@@ -143,7 +156,9 @@ export const ClipThumb = React.memo(function ClipThumb({
   // Trim worklet bounds in px: source-time headroom converted through the
   // wall-clock px→ms factor (source is consumed `speed`× faster than the
   // wall clock for a constant-speed clip).
-  const trimWallMsPerPx = width > 0 ? clip.durationMs / width : 0;
+  const trimWallMsPerPx = pxPerMs !== undefined
+    ? (pxPerMs > 0 ? 1 / pxPerMs : 0)
+    : width > 0 ? clip.durationMs / width : 0;
   const trimSpeed = clip.speed > 0 ? clip.speed : 1;
   // Start handle: leftward extension limited by trimStartMs headroom;
   // rightward shrink limited by the minimum window.
@@ -273,10 +288,15 @@ export const ClipThumb = React.memo(function ClipThumb({
   // translates opposite the finger (content slides under a fixed window),
   // clamped to real headroom so the preview never implies phantom media.
   const slipGesture = React.useMemo(() => {
-    if (!canSlip || width <= 0 || sourceWindowMs <= 0) return null;
+    if (!canSlip || width <= 0 || sourceWindowMs <= 0 || clip.durationMs <= 0) return null;
     // Headroom in px: source-ms headroom mapped through the clip's
-    // source-window scale.
-    const msPerPx = sourceWindowMs / width;
+    // source-window scale. Under a folded strip the drawn segment is the
+    // solo runway, so calibrate on pxPerMs directly — the source window
+    // still slides 1:1 with the finger in output time.
+    const msPerPx = pxPerMs !== undefined
+      ? (pxPerMs > 0 ? sourceWindowMs / clip.durationMs / pxPerMs : 0)
+      : sourceWindowMs / width;
+    if (msPerPx <= 0) return null;
     const minPx = -slipHeadStartMs / msPerPx;
     const maxPx = slipHeadEndMs / msPerPx;
     return Gesture.Pan()
@@ -302,7 +322,7 @@ export const ClipThumb = React.memo(function ClipThumb({
       })
       .onEnd(() => {
         'worklet';
-        const deltaMs = (slipDeltaSV.value / width) * sourceWindowMs;
+        const deltaMs = slipDeltaSV.value * msPerPx;
         if (onSlipCommit && Math.abs(deltaMs) > 1) runOnJS(onSlipCommit)(deltaMs);
         runOnJS(haptic.light)();
         slipDeltaSV.value = 0;

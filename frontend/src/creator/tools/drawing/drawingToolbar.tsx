@@ -22,8 +22,13 @@ import {
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { CreatorIconButton } from '../../controls';
+import { IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import type { BrushType } from './DrawingTypes';
 import { SELECTABLE_BRUSHES } from './DrawingBrushes';
+import { DoodleBrushSwatch } from './doodleBrushSwatch';
+import { skiaAvailable } from './drawingSkia';
+import { DoodleClockContext, useCanvasDoodleClock } from './useDoodleClock';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tool bar — primary tools, 44pt targets, no labels
@@ -63,36 +68,40 @@ export function DrawingToolBar({
   return (
     <View style={styles.toolBar}>
       <CreatorIconButton
-        icon="brush-outline"
+        glyph="drawing"
         size={24}
         hitTarget={Control.hit}
+        strokeWidth={IONICONS_MATCH_STROKE}
         selected={isDrawBrush}
         onPress={onBrushTool}
         accessibilityLabel="Brush tool"
         accessibilityHint="Switches to the brush tool"
       />
       <CreatorIconButton
-        icon="backspace-outline"
+        glyph="eraser"
         size={24}
         hitTarget={Control.hit}
+        strokeWidth={IONICONS_MATCH_STROKE}
         selected={eraserSelected}
         onPress={onEraserTool}
         accessibilityLabel="Eraser tool"
         accessibilityHint="Switches to the eraser tool"
       />
       <CreatorIconButton
-        icon="color-palette-outline"
+        glyph="palette"
         size={24}
         hitTarget={Control.hit}
+        strokeWidth={IONICONS_MATCH_STROKE}
         selected={colorPickerSelected}
         onPress={onColorTool}
         accessibilityLabel="Color picker"
         accessibilityHint="Shows stroke color options"
       />
       <CreatorIconButton
-        icon="arrow-undo"
+        glyph="undo"
         size={20}
         hitTarget={Control.hit}
+        strokeWidth={IONICONS_MATCH_STROKE}
         color={colors.textPrimary}
         disabled={undoDisabled}
         onPress={onUndo}
@@ -100,9 +109,10 @@ export function DrawingToolBar({
         accessibilityHint="Undo the last stroke"
       />
       <CreatorIconButton
-        icon="arrow-redo"
+        glyph="redo"
         size={20}
         hitTarget={Control.hit}
+        strokeWidth={IONICONS_MATCH_STROKE}
         color={colors.textPrimary}
         disabled={redoDisabled}
         onPress={onRedo}
@@ -133,8 +143,14 @@ export interface DrawingBrushPillsProps {
 export function DrawingBrushPills({ brushType, onSelectBrush }: DrawingBrushPillsProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const reducedMotion = useReducedMotion();
+  // One doodle clock for the whole pills row — every animated swatch
+  // subscribes to the same instant, and Reduce Motion pins them at t = 0.
+  const hasDoodlePills = SELECTABLE_BRUSHES.some((spec) => spec.animated);
+  const doodleClock = useCanvasDoodleClock(hasDoodlePills && !reducedMotion);
 
   return (
+    <DoodleClockContext.Provider value={doodleClock}>
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
@@ -156,19 +172,27 @@ export function DrawingBrushPills({ brushType, onSelectBrush }: DrawingBrushPill
                 backgroundColor: selected ? colors.surfaceAlt : 'transparent' },
             ]}
           >
-            <Text
-              style={[
-                styles.brushPillText,
-                { color: selected ? colors.textPrimary : colors.textSecondary },
-              ]}
-              numberOfLines={1}
-            >
-              {spec.label}
-            </Text>
+            {spec.animated && skiaAvailable ? (
+              <DoodleBrushSwatch
+                brushType={spec.type}
+                color={selected ? colors.textPrimary : colors.textSecondary}
+              />
+            ) : (
+              <Text
+                style={[
+                  styles.brushPillText,
+                  { color: selected ? colors.textPrimary : colors.textSecondary },
+                ]}
+                numberOfLines={1}
+              >
+                {spec.label}
+              </Text>
+            )}
           </Pressable>
         );
       })}
     </ScrollView>
+    </DoodleClockContext.Provider>
   );
 }
 

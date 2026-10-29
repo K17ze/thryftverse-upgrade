@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, LayoutChangeEvent } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../../controls/CreatorGlyph';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSharedValue, runOnJS } from 'react-native-reanimated';
 import { Space, FontFamily, Radius, HitSlop } from '../../../theme/designTokens';
@@ -144,7 +144,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
       </View>
 
       <View style={toolbarStyles.toolsRow}>
-        <ToolButton icon="cut-outline" label={t('composer.splitClip')} a11yLabel={getToolLabel('split')} onPress={onSplit} haptic={haptic} disabled={isLocked} />
+        <ToolButton glyph="split" icon="cut-outline" label={t('composer.splitClip')} a11yLabel={getToolLabel('split')} onPress={onSplit} haptic={haptic} disabled={isLocked} />
         <ToolButton icon="copy-outline" label={t('composer.duplicateClip')} a11yLabel={getToolLabel('duplicate')} onPress={onDuplicate} haptic={haptic} disabled={isLocked} />
         <ToolButton icon="swap-horizontal-outline" label={t('composer.replaceClip')} a11yLabel={getToolLabel('replace')} onPress={onReplace} haptic={haptic} disabled={isLocked} />
         {onToggleLock && (
@@ -161,6 +161,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
         <View style={toolbarStyles.sliderWithActionRow}>
           <View style={toolbarStyles.sliderFlex}>
             <SliderRow
+              glyph="speed-curve"
               icon="speedometer-outline"
               label={t('composer.speed')}
               value={selectedClip.speed}
@@ -189,6 +190,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
           )}
         </View>
         <SliderRow
+          glyph="audio"
           icon="volume-medium-outline"
           label={t('composer.volume')}
           value={selectedClip.volume}
@@ -223,6 +225,8 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
 // ── Tool button ───────────────────────────────────────────────────────
 interface ToolButtonProps {
   icon: string;
+  /** Purpose-built glyph — wins over `icon` when set (creator tool family). */
+  glyph?: CreatorGlyphName;
   label: string;
   a11yLabel?: string;
   onPress: () => void;
@@ -233,6 +237,7 @@ interface ToolButtonProps {
 
 const ToolButton = React.memo(function ToolButton({
   icon,
+  glyph,
   label,
   a11yLabel,
   onPress,
@@ -258,7 +263,11 @@ const ToolButton = React.memo(function ToolButton({
       accessibilityState={{ disabled: !!disabled }}
       hitSlop={HitSlop.around(IconSize.lg)}
     >
-      <AppIcon name={icon} size={IconSize.lg} color={danger ? 'dangerText' : 'scrimTextPrimary'} opticalCenter={true} accessible={false} />
+      {glyph ? (
+        <CreatorGlyph name={glyph} size={IconSize.lg} color={tint} strokeWidth={IONICONS_MATCH_STROKE} />
+      ) : (
+        <AppIcon name={icon} size={IconSize.lg} color={danger ? 'dangerText' : 'scrimTextPrimary'} opticalCenter={true} accessible={false} />
+      )}
       <Text style={[toolbarStyles.toolLabel, { color: tint }]} numberOfLines={1}>
         {label}
       </Text>
@@ -269,6 +278,8 @@ const ToolButton = React.memo(function ToolButton({
 // ── Slider row (speed / volume) ───────────────────────────────────────
 interface SliderRowProps {
   icon: string;
+  /** Purpose-built glyph — wins over `icon` when set (creator tool family). */
+  glyph?: CreatorGlyphName;
   label: string;
   value: number;
   min: number;
@@ -284,6 +295,7 @@ interface SliderRowProps {
 
 const SliderRow = React.memo(function SliderRow({
   icon,
+  glyph,
   label,
   value,
   min,
@@ -349,7 +361,11 @@ const SliderRow = React.memo(function SliderRow({
 
   return (
     <View style={[toolbarStyles.sliderRow, disabled && toolbarStyles.disabledOpacity]}>
-      <AppIcon name={icon} size={IconSize.sm} color="scrimTextSecondary" opticalCenter={true} accessible={false} />
+      {glyph ? (
+        <CreatorGlyph name={glyph} size={IconSize.sm} color={colors.scrimTextSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
+      ) : (
+        <AppIcon name={icon} size={IconSize.sm} color="scrimTextSecondary" opticalCenter={true} accessible={false} />
+      )}
       <Text style={[toolbarStyles.sliderLabel, { color: colors.scrimTextSecondary }]}>{label}</Text>
       <GestureDetector gesture={disabled ? Gesture.Pan().enabled(false) : panGesture}>
         <View

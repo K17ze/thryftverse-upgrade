@@ -484,3 +484,145 @@ describe('uploadAllLocalMedia truthful states', () => {
     });
   });
 });
+
+// ── Dead-checkpoint repair (single-PUT) ─────────────────────────────
+// The multipart path re-initiates once when a persisted session is dead
+// server-side; the single-PUT path must do the same for a persisted
+// `uploadedObject` checkpoint — a job killed between PUT and finalize
+// and resumed past the intent TTL would otherwise fail 'client' even
+// though a re-upload recovers.
+
+const checkpoint = () => ({
+  uploadIntentId: 'intent-dead',
+  bucket: 'media',
+  key: 'looks/user/job_1.jpg',
+  publicUrl: 'https://cdn.example.test/job_1.jpg',
+  contentType: 'image/jpeg',
+  sizeBytes: 1024,
+  expiresAt: new Date(Date.now() + 600_000).toISOString(),
+});
+
+const presignResponse = () => ({
+  uploadIntentId: 'intent-fresh',
+  bucket: 'media',
+  key: 'looks/user/job_1_new.jpg',
+  url: 'https://storage.example.test/put',
+  publicUrl: 'https://cdn.example.test/job_1_new.jpg',
+  contentType: 'image/jpeg',
+  sizeBytes: 1024,
+  maxSizeBytes: 1024,
+  expiresInSeconds: 600,
+  expiresAt: new Date(Date.now() + 600_000).toISOString(),
+});
+
+describe('single-PUT dead-checkpoint repair', () => {
+  it.each([404, 410, 422])(
+    're-presigns and re-PUTs once when a persisted checkpoint finalize rejects %i',
+    async (status) => {
+      const { fetchJson } = await import('../../../../lib/apiClient');
+      const { putFile } = await import('../../../../platform/media/nativeUploadTransport');
+      vi.mocked(fetchJson).mockResolvedValue(presignResponse());
+      vi.mocked(putFile).mockResolvedValue(null);
+      vi.mocked(finalizePresignedMedia)
+        .mockRejectedValueOnce(new ApiRequestError('Intent gone', status))
+        .mockResolvedValue({
+          publicUrl: 'https://cdn.example.test/published.jpg',
+          objectKey: 'looks/user/job_1_new.jpg',
+          finalizationId: 'fin-repaired',
+          mediaAssetId: 'media-1',
+          sizeBytes: 1024,
+          contentType: 'image/jpeg',
+        });
+
+      const seeded = makeJob('job_1', 'queued', { uploadedObject: checkpoint() });
+      const store = createMockStore([seeded]);
+      const manager = createManager(store);
+
+      await manager.processQueue();
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      const job = store.records.get('job_1')?.job;
+      expect(job?.status).toBe('completed');
+      expect(job?.finalizationId).toBe('fin-repaired');
+      // Exactly one repair: one fresh presign, one fresh PUT, two finalize calls.
+      expect(fetchJson).toHaveBeenCalledTimes(1);
+      expect(putFile).toHaveBeenCalledTimes(1);
+      expect(finalizePresignedMedia).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('does not repair a fresh PUT→finalize rejection (no checkpoint existed)', async () => {
+    const { fetchJson } = await import('../../../../lib/apiClient');
+    const { putFile } = await import('../../../../platform/media/nativeUploadTransport');
+    vi.mocked(fetchJson).mockResolvedValue(presignResponse());
+    vi.mocked(putFile).mockResolvedValue(null);
+    vi.mocked(finalizePresignedMedia)
+      .mockRejectedValue(new ApiRequestError('Verification failed', 422));
+
+    const store = createMockStore([makeJob('job_1', 'queued')]);
+    const manager = createManager(store);
+
+    await manager.processQueue();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    const job = store.records.get('job_1')?.job;
+    expect(job?.status).toBe('failed');
+    expect(job?.errorCode).toBe('client');
+    // One presign + one PUT, no replay.
+    expect(fetchJson).toHaveBeenCalledTimes(1);
+    expect(putFile).toHaveBeenCalledTimes(1);
+    expect(finalizePresignedMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not loop the repair — a second dead finalize lets the failure stand', async () => {
+    const { fetchJson } = await import('../../../../lib/apiClient');
+    const { putFile } = await import('../../../../platform/media/nativeUploadTransport');
+    vi.mocked(fetchJson).mockResolvedValue(presignResponse());
+    vi.mocked(putFile).mockResolvedValue(null);
+    vi.mocked(finalizePresignedMedia)
+      .mockRejectedValue(new ApiRequestError('Gone', 410));
+
+    const seeded = makeJob('job_1', 'queued', { uploadedObject: checkpoint() });
+    const store = createMockStore([seeded]);
+    const manager = createManager(store);
+
+    await manager.processQueue();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    const job = store.records.get('job_1')?.job;
+    expect(job?.status).toBe('failed');
+    expect(job?.errorCode).toBe('client');
+    expect(putFile).toHaveBeenCalledTimes(1);
+    expect(finalizePresignedMedia).toHaveBeenCalledTimes(2);
+  });
+});
+
+// ── Prepare-phase deadline ──────────────────────────────────────────
+// Normalization produces no byte progress, so the stall checker skips
+// 'preparing'. A hung native decode must still fail honestly — bounded
+// by the prepare deadline, retried inside the phase budget, then a
+// typed 'timeout' failure, never a silent pin in 'uploading'.
+
+describe('prepare-phase deadline', () => {
+  it('fails a job whose normalization hangs instead of pinning it forever', async () => {
+    const { manipulateAsync } = await import('expo-image-manipulator');
+    vi.mocked(manipulateAsync).mockReturnValue(new Promise(() => {}) as never);
+
+    const store = createMockStore([makeJob('job_1', 'queued', { maxRetries: 2 })]);
+    const manager = createManager(store);
+
+    const events: UploadEvent[] = [];
+    manager.subscribe((e) => events.push(e));
+
+    await manager.processQueue();
+    // Two prepare attempts at the 120s deadline each, plus backoff.
+    await vi.advanceTimersByTimeAsync(300_000);
+
+    const job = store.records.get('job_1')?.job;
+    expect(job?.status).toBe('failed');
+    expect(job?.errorCode).toBe('timeout');
+    // Never misreported as a byte stall — 'preparing' is not a stall state.
+    expect(events.some((e) => e.type === 'jobStalled')).toBe(false);
+    expect(events.some((e) => e.type === 'jobFailed')).toBe(true);
+  });
+});

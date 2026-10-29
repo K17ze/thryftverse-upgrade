@@ -13,6 +13,17 @@
 //   - progress for video frames tracks real playback position, not a
 //     decorative timer.
 
+import type { CreatorDocument } from '../creator/core/projectStore/composition';
+import type {
+  ProjectedClip,
+  ProjectedTimeline,
+} from '../creator/core/playback/TimelineProjector';
+import {
+  computeActiveTransition,
+  type ActiveTransition,
+} from '../creator/poster/transitions/engine/transitionTiming';
+import { evaluateTransition } from '../creator/poster/transitions/engine/transitionGraph';
+
 /** End-of-video tolerance: timeUpdate ticks every ~200ms, so the last
  *  reported position can land a tick before the true duration. */
 export const VIDEO_END_EPSILON_MS = 250;
@@ -71,4 +82,119 @@ export function computeCompletionRate(
   if (viewers.length === 0) return 0;
   const completed = viewers.filter((v) => v.viewedFrameCount >= totalFrameCount).length;
   return Math.round((completed / viewers.length) * 100);
+}
+
+// ── Viewer page transitions ─────────────────────────────────────────
+// The published-story viewer doesn't run a PlaybackClock — image/text
+// frames advance on a wall-clock durationMs timer and video frames on
+// playback end. `computeViewerActiveTransition` mirrors the composer's
+// `computeActiveTransition` for that frame-local clock so the SAME
+// engine (same preset table, same xfade tail-window semantics, same
+// evaluated spec) drives the viewer's composite.
+
+/**
+ * Resolve the authored transition active at `elapsedMs` inside the
+ * outgoing frame's window, or null outside it.
+ *
+ * The viewer's clock is frame-local — there is no absolute timeline —
+ * so the boundary between `pageIndex` and `pageIndex + 1` is evaluated
+ * as a two-page slice whose outgoing span starts at 0 and equals the
+ * viewer's effective frame duration (`outgoingSpanMs`). Window math
+ * (preset duration clamping, the span cap, the tail window, progress)
+ * is delegated to the shared `computeActiveTransition`, then the
+ * slice-local indices are remapped onto the real page pair.
+ *
+ * Reduced motion keeps the boundary and the authored window but
+ * collapses every preset's evaluated spec to the fade family's
+ * opacity cross-fade — no directional travel, rotation, strobe, or
+ * displacement under the OS reduce-motion flag.
+ */
+export function computeViewerActiveTransition(params: {
+  /** Parsed composition document (safeValidateDocument result). */
+  document: CreatorDocument;
+  /** Index of the outgoing page — the frame currently on screen. */
+  pageIndex: number;
+  /** Effective viewer span of the outgoing frame (ms) — the same value
+   *  the progress segments advance on (`durationMs || 5000`). */
+  outgoingSpanMs: number;
+  /** Unblocked elapsed time inside the outgoing frame (ms). */
+  elapsedMs: number;
+  /** Collapse the motion vocabulary to an opacity cross-fade. */
+  reducedMotion?: boolean;
+}): ActiveTransition | null {
+  const { document, pageIndex, outgoingSpanMs, elapsedMs, reducedMotion } = params;
+  const pages = document.pages;
+  if (pageIndex < 0 || pageIndex >= pages.length - 1) return null;
+  if (!Number.isFinite(outgoingSpanMs) || outgoingSpanMs <= 0) return null;
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return null;
+  const outgoing = pages[pageIndex];
+  const incoming = pages[pageIndex + 1];
+  // A two-page slice pins the outgoing span at 0 — the shared window
+  // math is absolute-time based, and a slice makes the frame-local
+  // elapsed value the correct absolute position.
+  const sliceDocument: CreatorDocument = {
+    ...document,
+    pages: [outgoing, incoming],
+  };
+  const clip: ProjectedClip = {
+    layerId: `viewer_${outgoing.id}`,
+    assetId: `viewer_${outgoing.id}`,
+    sourceUri: '',
+    mediaType: 'image',
+    sourceStartMs: 0,
+    sourceEndMs: outgoingSpanMs,
+    sourceDurationMs: outgoingSpanMs,
+    timelineStartMs: 0,
+    durationMs: outgoingSpanMs,
+    speed: 1,
+    volume: 1,
+    reversed: false,
+    pageId: outgoing.id,
+  };
+  // The effective-window rule the export chain applies gates the window
+  // on the incoming span too (`duration < incoming clip`). The viewer
+  // plays every frame in full, so the honest incoming span is the next
+  // frame's own wall-clock length — authored durationMs, else the
+  // media's projected length — never a fabricated bound.
+  const incomingMedia = incoming.layers.find(
+    (l) => l.type === 'media' && !l.hidden,
+  );
+  const incomingSpanMs = incomingMedia?.type === 'media'
+    ? Math.max(
+        0,
+        ((incomingMedia.payload.trimEndMs ?? incomingMedia.payload.videoDurationMs ?? 0)
+          - (incomingMedia.payload.trimStartMs ?? 0))
+          / Math.max(incomingMedia.payload.speed ?? 1, 0.001),
+      )
+    : (incoming.durationMs ?? outgoingSpanMs);
+  const incomingClip: ProjectedClip = {
+    layerId: `viewer_${incoming.id}`,
+    assetId: `viewer_${incoming.id}`,
+    sourceUri: '',
+    mediaType: 'image',
+    sourceStartMs: 0,
+    sourceEndMs: incomingSpanMs,
+    sourceDurationMs: incomingSpanMs,
+    timelineStartMs: outgoingSpanMs,
+    durationMs: incomingSpanMs,
+    speed: 1,
+    volume: 1,
+    reversed: false,
+    pageId: incoming.id,
+  };
+  const sliceTimeline: ProjectedTimeline = {
+    clips: [clip, incomingClip],
+    overlays: [],
+    totalDurationMs: outgoingSpanMs + incomingSpanMs,
+  };
+  const active = computeActiveTransition(sliceDocument, sliceTimeline, elapsedMs);
+  if (!active) return null;
+  return {
+    ...active,
+    fromPageIndex: pageIndex,
+    toPageIndex: pageIndex + 1,
+    spec: reducedMotion
+      ? evaluateTransition('fade', active.progress)
+      : active.spec,
+  };
 }

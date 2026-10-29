@@ -70,6 +70,7 @@ export function usePosterComposerUiState({
   const showReverse = activeSheet === 'reverse';
   const showFreezeFrame = activeSheet === 'freezeFrame';
   const showAudioFade = activeSheet === 'audioFade';
+  const showMotion = activeSheet === 'motion';
   // Text color picker sheet (local state — not in useActiveSheet).
   // Opens a CreatorColorPicker sheet for the selected text layer's fill
   // color. Replaces the former hardcoded palette cycling.
@@ -99,6 +100,10 @@ export function usePosterComposerUiState({
   const frameSwipeStartXSV = useSharedValue(0);
   const frameSwipeStartYSV = useSharedValue(0);
   const frameSwipeLockedDirSV = useSharedValue<'horizontal' | 'vertical' | null>(null);
+  // Frame-swipe veto: latched by the swipe worklet the moment a layer
+  // manipulation claims the touch — the swipe then cannot navigate
+  // frames or cycle filters on release (see buildFrameSwipeGesture).
+  const frameSwipeVetoSV = useSharedValue(0);
   const [showTemplates, setShowTemplates] = useState(openTemplates);
   const [showPreview, setShowPreview] = useState(false);
   const [showSafeZone, setShowSafeZone] = useState(false);
@@ -113,7 +118,9 @@ export function usePosterComposerUiState({
   // User explicitly requested the timeline (Edit Clip / Timeline button).
   // For single-photo posters the timeline is hidden by default; this flag
   // records the user's intent so the timeline stays open until dismissed.
-  const [, setUserRequestedTimeline] = useState(false);
+  // The getter is part of the contract — the timeline auto-expand reads
+  // it to avoid re-opening a timeline the user deliberately closed.
+  const [userRequestedTimeline, setUserRequestedTimeline] = useState(false);
   // Compare-to-original (Lightroom long-press pattern).
   // While the user long-presses the canvas background, the selected media
   // layer renders without its effect stack — the user sees the original
@@ -153,6 +160,7 @@ export function usePosterComposerUiState({
     showReverse,
     showFreezeFrame,
     showAudioFade,
+    showMotion,
     showTextColorPicker,
     setShowTextColorPicker,
     colorRecents,
@@ -166,6 +174,7 @@ export function usePosterComposerUiState({
     frameSwipeStartXSV,
     frameSwipeStartYSV,
     frameSwipeLockedDirSV,
+    frameSwipeVetoSV,
     showTemplates,
     setShowTemplates,
     showPreview,
@@ -182,6 +191,7 @@ export function usePosterComposerUiState({
     setVideoInfoFrameIndex,
     bottomSurface,
     setBottomSurface,
+    userRequestedTimeline,
     setUserRequestedTimeline,
     compareOriginal,
     setCompareOriginal,

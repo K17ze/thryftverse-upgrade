@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { OverflowItem } from '../../studio/OverflowMenu';
 import type { getOverflowTools } from '../../core/toolRegistry';
+import type { CreatorGlyphName } from '../../controls/CreatorGlyph';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
 
 // ── Global overflow groups ────────────────────────────────────────────
@@ -12,6 +13,12 @@ import { lookComposerStyles as styles } from '../LookComposerStyles';
 export type GlobalOverflowItem = {
   id: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
+  /** Purpose-built creator glyph — wins over `icon` when present, same as
+   *  the context-tool rows above. */
+  glyph?: CreatorGlyphName;
+  /** Truthful selected state (e.g. Safe Area on) — draws the glyph's filled
+   *  variant and the trailing check. */
+  selected?: boolean;
   label: string;
   /**
    * Rows whose work the sheet itself has to show — a running save and its
@@ -58,7 +65,11 @@ export function LookOverflowMenu({
             ]}
           >
             <ScrollView showsVerticalScrollIndicator={false}>
-              {overflowContextTools.map((tool) => (
+              {/* Danger-last ordering inside the section: the destructive
+                  row always lands at the bottom of its group (IG/Depop menu
+                  grammar), regardless of where the registry listed it. */}
+              {[...overflowContextTools.filter((tool) => !tool.id.endsWith('-delete')),
+                ...overflowContextTools.filter((tool) => tool.id.endsWith('-delete'))].map((tool) => (
                 <OverflowItem
                   key={tool.id}
                   icon={tool.icon}
@@ -82,6 +93,8 @@ export function LookOverflowMenu({
                     <OverflowItem
                       key={item.id}
                       icon={item.icon}
+                      glyph={item.glyph}
+                      selected={item.selected}
                       label={item.label}
                       onPress={() => {
                         // Read the intent before the press: a row that keeps the

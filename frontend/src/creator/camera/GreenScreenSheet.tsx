@@ -13,7 +13,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   ScrollView,
   Linking } from 'react-native';
 import { Image } from 'expo-image';
@@ -23,9 +22,10 @@ import { Space, Radius, FontFamily, Control, Stroke } from '../../theme/designTo
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { PressScale } from '../shared/CreatorAnimations';
+import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
 import { ConfirmationSheet } from '../../components/ConfirmationSheet';
+import { localizeEntryMedia } from '../studio/context/entryMediaLocalize';
 
 // ── Settings type ────────────────────────────────────────────────────
 
@@ -38,6 +38,12 @@ export interface GreenScreenSettings {
   tolerance: number;
   /** Edge feathering in pixels — softens the boundary between subject and background. */
   feather: number;
+  /**
+   * Spill suppression 0–1 — how hard the key colour's dominant channel is
+   * clamped back on surviving pixels (removes colour fringing on edges).
+   * The renderers resolve `chromaKey.ts` DEFAULT_DESPILL when absent.
+   */
+  despill?: number;
 }
 
 // ── Props ────────────────────────────────────────────────────────────
@@ -54,6 +60,8 @@ export interface GreenScreenSheetProps {
 const DEFAULT_KEY_COLOR = '#00ff00';
 const DEFAULT_TOLERANCE = 0.4;
 const DEFAULT_FEATHER = 2;
+// Mirrors chromaKey.ts DEFAULT_DESPILL — full spill clamp by default.
+const DEFAULT_DESPILL = 1;
 
 const KEY_COLOR_PRESETS = [
   { label: 'Green', value: '#00ff00' },
@@ -84,6 +92,9 @@ export function GreenScreenSheet({
   const [feather, setFeather] = useState(
     initialSettings?.feather ?? DEFAULT_FEATHER,
   );
+  const [despill, setDespill] = useState(
+    initialSettings?.despill ?? DEFAULT_DESPILL,
+  );
   const [isPickingBackground, setIsPickingBackground] = useState(false);
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
@@ -93,8 +104,6 @@ export function GreenScreenSheet({
     variant?: 'default' | 'danger';
     onConfirm: () => void;
   }>({ visible: false, title: '', message: '', onConfirm: () => {} });
-
-  if (!visible) return null;
 
   // ── Background image picker ────────────────────────────────────────
   // Opens the native media library via expo-image-picker. Permission is
@@ -126,7 +135,16 @@ export function GreenScreenSheet({
         quality: 0.9 });
       if (!result.canceled && result.assets?.[0]?.uri) {
         haptic.medium();
-        setBackgroundUri(result.assets[0].uri);
+        // Localize the picked background — the green-screen recipe
+        // re-decodes this URI at capture and export time, long after the
+        // picker's content:// grant can expire.
+        const [asset] = await localizeEntryMedia([{
+          uri: result.assets[0].uri,
+          kind: 'image',
+          width: result.assets[0].width,
+          height: result.assets[0].height,
+        }]);
+        setBackgroundUri(asset.uri);
       }
     } catch {
       setConfirmSheet({
@@ -148,7 +166,7 @@ export function GreenScreenSheet({
 
   const handleApply = () => {
     haptic.light();
-    onApply({ backgroundUri, keyColor, tolerance, feather });
+    onApply({ backgroundUri, keyColor, tolerance, feather, despill });
   };
 
   const handleCancel = () => {
@@ -156,10 +174,15 @@ export function GreenScreenSheet({
     onCancel();
   };
 
+  // Sheet chrome is the shared template: SheetChrome.radius top corners,
+  // the 32x4 grabber, the themed overlay scrim, the slide-up entrance and
+  // swipe-to-dismiss — this surface previously hand-rolled all of it (16px
+  // radius, mediaOverlayScrim backdrop, no handle, no animation).
+  // onClose stays the raw onCancel: the in-sheet buttons already fire the
+  // cancel haptic, and a backdrop dismissal is the quiet path.
   return (
-    <View style={styles.overlay}>
-      <Pressable style={[styles.backdrop, { backgroundColor: colors.mediaOverlayScrim }]} onPress={handleCancel} />
-      <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+    <>
+      <SheetContainer visible={visible} onClose={onCancel} maxHeight={0.85}>
         {/* Header */}
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
@@ -350,6 +373,42 @@ export function GreenScreenSheet({
               );
             })}
           </View>
+
+          {/* Spill cleanup — dominant-channel despill clamp. Removes the
+              colour fringe the backdrop bounces onto the subject's edges;
+              0 leaves colours untouched (matte still keys). */}
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            Spill Cleanup: {despill === 0 ? 'Off' : `${Math.round(despill * 100)}%`}
+          </Text>
+          <View style={styles.chipRow}>
+            {[0, 0.5, 1].map((d) => {
+              const isActive = despill === d;
+              return (
+                <PressScale
+                  key={d}
+                  accessibilityLabel={`Set spill cleanup to ${d === 0 ? 'off' : `${d * 100}%`}`}
+                  accessibilityHint="Sets the spill suppression strength"
+                  accessibilityRole="button"
+                  onPress={() => {
+                    haptic.selection();
+                    setDespill(d);
+                  }}
+                  style={styles.chip}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      {
+                        color: isActive ? colors.brand : colors.textSecondary,
+                        textDecorationLine: isActive ? 'underline' : 'none' },
+                    ]}
+                  >
+                    {d === 0 ? 'Off' : `${d * 100}%`}
+                  </Text>
+                </PressScale>
+              );
+            })}
+          </View>
         </ScrollView>
 
         {/* Footer actions */}
@@ -377,37 +436,25 @@ export function GreenScreenSheet({
             </Text>
           </PressScale>
         </View>
-      </View>
-      <ConfirmationSheet
-        visible={confirmSheet.visible}
-        onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
-        title={confirmSheet.title}
-        message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
-        variant={confirmSheet.variant ?? 'default'}
-        onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
-      />
-    </View>
+      </SheetContainer>
+      {visible && (
+        <ConfirmationSheet
+          visible={confirmSheet.visible}
+          onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
+          title={confirmSheet.title}
+          message={confirmSheet.message}
+          confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+          variant={confirmSheet.variant ?? 'default'}
+          onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
+        />
+      )}
+    </>
   );
 }
 
 // ── Styles ───────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'flex-end',
-    zIndex: 100 },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    // backgroundColor applied inline via colors.mediaOverlayScrim (theme token)
-  },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    maxHeight: '85%',
-    paddingBottom: Space.xl, // safe area
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -452,7 +499,7 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
     textTransform: 'uppercase' },
   bgChooseBtn: {
-    height: 50,
+    height: Control.row,
     borderRadius: Radius.lg,
     borderWidth: Stroke.standard,
     alignItems: 'center',
@@ -515,7 +562,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth },
   actionButton: {
     flex: 1,
-    height: 50,
+    height: Control.row,
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',

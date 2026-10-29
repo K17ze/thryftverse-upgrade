@@ -2,12 +2,13 @@
  * CreatorGlyph — purpose-built SVG glyph system for creator-specific concepts.
  *
  * Editorial/creative tools (trim, split, crop, keyframe, speed-curve, waveform,
- * layers, etc.) get custom SVG paths with a consistent optical system:
- *   - 24×24 viewBox
- *   - 1.9 stroke width (within the 1.75–2.0 spec band)
- *   - round caps and joins
- *   - matched optical weight across all glyphs
- *   - selected/filled variants where meaningful
+ * layers, etc.) get custom SVG paths with a consistent optical system, the
+ * house grammar:
+ *   - 24×24 viewBox, 2.0 stroke width, round caps and joins
+ *   - container nouns draw the shared 20×20 @2..22 r5 box (22×22 outer live)
+ *   - open glyphs span ≥18 on the major axis inside the [1,23] live area
+ *   - selected variants are solid silhouettes whose interior meaning is
+ *     kept as evenodd knockouts — never a filled blob
  *   - pixel-aligned at common DPR
  *
  * Universally understood actions (close, back, play, pause, search, delete,
@@ -55,6 +56,18 @@ import {
   SafeZoneGlyph,
   ProductTagGlyph,
   MultiSelectGlyph,
+  LinkGlyph,
+  TimerGlyph,
+  HashtagGlyph,
+  AlignHCenterGlyph,
+  AlignVCenterGlyph,
+  DistributeHGlyph,
+  DistributeVGlyph,
+  DuplicateGlyph,
+  CopyGlyph,
+  PasteGlyph,
+  ReplaceGlyph,
+  MoreGlyph,
 } from './glyphs/arrangementGlyphs';
 import {
   GradientGlyph,
@@ -62,6 +75,7 @@ import {
   OpacityGlyph,
   StrokeGlyph,
   ShadowGlyph,
+  PaletteGlyph,
   EnhanceGlyph,
   AdjustGlyph,
   FilterGlyph,
@@ -76,9 +90,12 @@ import {
   BoldGlyph,
   ItalicGlyph,
   UnderlineGlyph,
+  FontGlyph,
 } from './glyphs/textGlyphs';
 import {
   DrawingGlyph,
+  EditGlyph,
+  EraserGlyph,
   StickerGlyph,
   AudioGlyph,
   AudioMutedGlyph,
@@ -86,6 +103,16 @@ import {
   VoiceoverGlyph,
   UndoGlyph,
   RedoGlyph,
+  PreviewGlyph,
+  TemplatesGlyph,
+  MoodboardGlyph,
+  DraftsGlyph,
+  SettingsGlyph,
+  AddFrameGlyph,
+  AddPhotoGlyph,
+  GifGlyph,
+  ShapeGlyph,
+  DeleteGlyph,
 } from './glyphs/toolGlyphs';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -115,16 +142,27 @@ export type CreatorGlyphName =
   | 'arrange'
   | 'bring-forward'
   | 'bring-back'
+  | 'align-h-center'
+  | 'align-v-center'
+  | 'distribute-h'
+  | 'distribute-v'
+  | 'duplicate'
+  | 'copy'
+  | 'paste'
+  | 'replace'
+  | 'more'
   // Color / style
   | 'gradient'
   | 'eyedropper'
   | 'opacity'
   | 'stroke'
   | 'shadow'
+  | 'palette'
   // Text
   | 'text'
   | 'text-background'
   | 'caption'
+  | 'font'
   | 'align-left'
   | 'align-center'
   | 'align-right'
@@ -135,13 +173,29 @@ export type CreatorGlyphName =
   | 'safe-zone'
   | 'product-tag'
   | 'multi-select'
+  | 'link'
+  | 'timer'
+  | 'hashtag'
   // Adjust / enhance
   | 'enhance'
   | 'adjust'
   | 'filter'
   // Creative tools
   | 'drawing'
+  | 'edit'
+  | 'eraser'
   | 'sticker'
+  // Rail glyphs — one family across the tool rails
+  | 'preview'
+  | 'templates'
+  | 'moodboard'
+  | 'drafts'
+  | 'settings'
+  | 'add-frame'
+  | 'add-photo'
+  | 'gif'
+  | 'shape'
+  | 'delete'
   // Audio
   | 'audio'
   | 'audio-muted'
@@ -163,9 +217,9 @@ export interface CreatorGlyphProps {
   /** When true, renders the filled/selected variant where meaningful. */
   selected?: boolean;
   /**
-   * Stroke weight in 24-grid units (default 1.9 — the house weight).
-   * Pass `IONICONS_MATCH_STROKE` (1.5) on surfaces that co-render Ionicons
-   * so the two families render at one optical weight.
+   * Stroke weight in 24-grid units (default 2.0 — the house weight).
+   * Only plugin tools that still fall back to an AppIcon pass
+   * `IONICONS_MATCH_STROKE` to keep the mixed row at one weight.
    */
   strokeWidth?: number;
   /**
@@ -209,14 +263,25 @@ const GLYPH_REGISTRY: Record<CreatorGlyphName, (props: GlyphRenderProps) => Reac
   arrange: ArrangeGlyph,
   'bring-forward': BringForwardGlyph,
   'bring-back': BringBackGlyph,
+  'align-h-center': AlignHCenterGlyph,
+  'align-v-center': AlignVCenterGlyph,
+  'distribute-h': DistributeHGlyph,
+  'distribute-v': DistributeVGlyph,
+  duplicate: DuplicateGlyph,
+  copy: CopyGlyph,
+  paste: PasteGlyph,
+  replace: ReplaceGlyph,
+  more: MoreGlyph,
   gradient: GradientGlyph,
   eyedropper: EyedropperGlyph,
   opacity: OpacityGlyph,
   stroke: StrokeGlyph,
   shadow: ShadowGlyph,
+  palette: PaletteGlyph,
   text: TextGlyph,
   'text-background': TextBackgroundGlyph,
   caption: CaptionGlyph,
+  font: FontGlyph,
   'align-left': AlignLeftGlyph,
   'align-center': AlignCenterGlyph,
   'align-right': AlignRightGlyph,
@@ -226,10 +291,15 @@ const GLYPH_REGISTRY: Record<CreatorGlyphName, (props: GlyphRenderProps) => Reac
   'safe-zone': SafeZoneGlyph,
   'product-tag': ProductTagGlyph,
   'multi-select': MultiSelectGlyph,
+  link: LinkGlyph,
+  timer: TimerGlyph,
+  hashtag: HashtagGlyph,
   enhance: EnhanceGlyph,
   adjust: AdjustGlyph,
   filter: FilterGlyph,
   drawing: DrawingGlyph,
+  edit: EditGlyph,
+  eraser: EraserGlyph,
   sticker: StickerGlyph,
   audio: AudioGlyph,
   'audio-muted': AudioMutedGlyph,
@@ -237,6 +307,16 @@ const GLYPH_REGISTRY: Record<CreatorGlyphName, (props: GlyphRenderProps) => Reac
   voiceover: VoiceoverGlyph,
   undo: UndoGlyph,
   redo: RedoGlyph,
+  preview: PreviewGlyph,
+  templates: TemplatesGlyph,
+  moodboard: MoodboardGlyph,
+  drafts: DraftsGlyph,
+  settings: SettingsGlyph,
+  'add-frame': AddFrameGlyph,
+  'add-photo': AddPhotoGlyph,
+  gif: GifGlyph,
+  shape: ShapeGlyph,
+  delete: DeleteGlyph,
 };
 
 // ── Component ────────────────────────────────────────────────────────
@@ -244,9 +324,9 @@ const GLYPH_REGISTRY: Record<CreatorGlyphName, (props: GlyphRenderProps) => Reac
 /**
  * Renders a purpose-built creator glyph at the given size and color.
  *
- * All custom glyphs use a 24×24 viewBox with consistent 1.9 stroke width,
+ * All custom glyphs use a 24×24 viewBox with the house 2.0 stroke weight,
  * round caps and joins, and matched optical weight. When `selected` is true,
- * glyphs that have a meaningful filled variant render as filled shapes.
+ * glyphs render a solid silhouette with interior detail kept as knockouts.
  *
  * For universally understood actions (close, back, play, pause, search,
  * delete, share, camera-flip, chevron, plus, check, settings), use Ionicons

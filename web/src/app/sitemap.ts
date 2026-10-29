@@ -16,7 +16,6 @@ const STATIC_ROUTES = [
   '/galleria',
   '/live',
   '/co-own',
-  '/co-own/pools',
   '/sell',
   '/about',
   '/help',

@@ -2141,6 +2141,11 @@
    "adjust": {
       "exposure": "एक्सपोज़र",
       "contrast": "कंट्रास्ट",
+      "highlights": "हाइलाइट",
+      "shadows": "शैडो",
+      "vibrance": "वाइब्रेंस",
+      "sharpness": "शार्पनेस",
+      "grain": "ग्रेन",
       "saturation": "संतृप्ति",
       "temperature": "रंग तापमान",
       "tint": "टिंट",

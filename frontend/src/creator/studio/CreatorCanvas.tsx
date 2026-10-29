@@ -37,6 +37,15 @@ export type { VideoPlayerRef };
 // the memoised sibling map — avoids allocating a fresh [] on each render.
 const EMPTY_LAYERS: CreatorLayer[] = [];
 
+// React-visible playback clock granularity in edit mode (see renderTimeMs).
+const EDIT_TIME_QUANTUM_MS = 100;
+
+// A media layer that fills the canvas IS the canvas surface (posters put
+// one full-bleed media behind everything). It must not intercept layer
+// grammar — its tap is a canvas tap, its hold is compare-to-original.
+const isFullBleedMediaLayer = (layer: CreatorLayer): boolean =>
+  layer.type === 'media' && layer.width >= 1 && layer.height >= 1;
+
 // ── Layer type accent colors ───────────────────────────────────────
 // Premium selection visuals use distinct accent colors per layer category.
 // Now imported from shared/layerAccents.ts so the poster composition
@@ -269,20 +278,28 @@ export function CreatorCanvas({
   // absolute clock for temporal visibility, clip time for interpolation.
   // activeClip is null for single-page/legacy callers, where currentTimeMs
   // is already page-relative.
-  const clipTimeMs = activeClip
-    ? Math.max(0, Math.min((currentTimeMs ?? 0) - activeClip.timelineStartMs, activeClip.durationMs))
+  // Edit-mode time quantisation: the playback clock ticks at ~60fps and
+  // currentTimeMs flows through the scene memo + every layer's props, so
+  // an unquantised clock re-renders the whole layer tree every frame.
+  // In edit mode the React-visible clock is quantised to ~10fps; live
+  // motion still comes from the clock + shared values, not from React.
+  const renderTimeMs = mode === 'edit' && currentTimeMs !== undefined
+    ? Math.floor(currentTimeMs / EDIT_TIME_QUANTUM_MS) * EDIT_TIME_QUANTUM_MS
     : currentTimeMs;
+  const clipTimeMs = activeClip
+    ? Math.max(0, Math.min((renderTimeMs ?? 0) - activeClip.timelineStartMs, activeClip.durationMs))
+    : renderTimeMs;
   const resolvedScene: ResolvedScene = useMemo(
     () =>
       evaluateScene({
         document,
         page,
-        timeMs: currentTimeMs,
+        timeMs: renderTimeMs,
         clipTimeMs,
         viewport: { width: canvasWidth, height: canvasHeight },
         profile: renderProfile,
         compareOriginal }),
-    [document, page, currentTimeMs, clipTimeMs, canvasWidth, canvasHeight, renderProfile, compareOriginal],
+    [document, page, renderTimeMs, clipTimeMs, canvasWidth, canvasHeight, renderProfile, compareOriginal],
   );
   // Lookup: layerId → resolved layer, so LayerRenderer/MediaLayerContent
   // can read their effect graph and Skia-video gating without re-evaluating.
@@ -416,9 +433,14 @@ export function CreatorCanvas({
         const multiSelectIndex = isInMultiSelect
           ? selectedLayerIds.indexOf(layer.id) + 1
           : 0;
+        // Full-bleed base media is the canvas surface itself, not a
+        // selectable sticker: its tap deselects (canvas press), its hold
+        // runs compare-to-original — the host's layer-tap/multi-select
+        // grammar never sees it. Overlay layers keep the full grammar.
+        const isBaseMedia = mode === 'edit' && interactionEnabled && isFullBleedMediaLayer(layer);
         return (
         <LayerRenderer
-          key={JSON.stringify([document.id, page.id, layer.id])}
+          key={`${document.id}:${page.id}:${layer.id}`}
           layer={layer}
           siblingLayers={siblingLayersByLayerId.get(layer.id) ?? EMPTY_LAYERS}
           documentType={document.type}
@@ -431,10 +453,12 @@ export function CreatorCanvas({
           isPrimarySelected={isPrimarySelected}
           isMultiSelectActive={isInMultiSelect && isSelected && (selectedLayerIds?.length ?? 0) > 1}
           multiSelectIndex={multiSelectIndex}
-          onPress={onLayerPress}
+          isBaseMedia={isBaseMedia}
+          onPress={isBaseMedia ? () => onCanvasPress?.() : onLayerPress}
           onTransformChange={onLayerTransformChange}
           onDoubleTap={onLayerDoubleTap}
-          onLongPress={onLayerLongPress}
+          onLongPress={isBaseMedia && onCanvasLongPress ? () => onCanvasLongPress() : onLayerLongPress}
+          onLongPressEnd={isBaseMedia ? onCanvasLongPressEnd : undefined}
           onMultiDragStart={onMultiDragStart}
           onMultiDragCommit={onMultiDragCommit}
           multiDrag={multiDrag}
@@ -444,9 +468,10 @@ export function CreatorCanvas({
           onReorder={onLayerReorder}
           onToggleLock={onLayerToggleLock}
           playbackClock={playbackClock}
-          currentTimeMs={currentTimeMs}
+          currentTimeMs={renderTimeMs}
           clipTimeMs={clipTimeMs}
           activeClip={activeClip}
+          pageDurationMs={page.durationMs}
           videoPlayerRef={videoPlayerRef}
           manipulationActiveSV={canvasManipulationActiveSV}
           onManipulationChange={onManipulationChange}

@@ -4,7 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import type { EditListingPickerMode } from './editListingViewModels';
+import { EDIT_LISTING_TITLE_MAX, type EditListingPickerMode } from './editListingViewModels';
 import {
   EditListingHairline,
   EditListingFieldLabel,
@@ -90,6 +90,7 @@ export function EditListingDetailsSection({
           placeholder={t('listing:edit.titlePlaceholder')}
           placeholderTextColor={colors.textMuted}
           returnKeyType="next"
+          maxLength={EDIT_LISTING_TITLE_MAX}
           editable={!isEditingRestricted}
         />
         <EditListingHairline />

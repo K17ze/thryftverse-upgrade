@@ -125,6 +125,22 @@ export const styles = StyleSheet.create({
     height: 1,
     // backgroundColor applied inline via colors.scrimTextTertiary
   },
+  // Layout-mode guide lines — N×N cell boundaries drawn at fractional
+  // positions injected inline (`left`/`top` as percentages).
+  layoutGuideLineV: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 1,
+    // backgroundColor applied inline via colors.scrimTextTertiary
+  },
+  layoutGuideLineH: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 1,
+    // backgroundColor applied inline via colors.scrimTextTertiary
+  },
   // Capture flash — full-screen white overlay
   captureFlash: {
     ...StyleSheet.absoluteFill,
@@ -220,10 +236,10 @@ export const styles = StyleSheet.create({
   topRightControls: {
     flexDirection: 'row',
     gap: Space.sm },
-  // Top bar buttons — transparent 44pt targets
+  // Top bar buttons — transparent Control.hit (44pt) targets
   topIconBtn: {
-    width: 44,
-    height: 44,
+    width: Control.hit,
+    height: Control.hit,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -343,18 +359,20 @@ export const styles = StyleSheet.create({
     // the overlay's empty regions still reach the viewfinder.
   },
   // Lens strip — overlay from the shutter's right edge to the screen
-  // edge. 51pt = half the 78pt shutter ring + 12pt gap (Snap's strip
-  // starts flush at the shutter bounds). Vertically centered on the
-  // shutter (top/bottom bounded to the bar's content box at the call
-  // site); content scrolls off the right edge.
+  // edge. `left` is injected numerically at the call site (dp from the
+  // screen's left edge — see lensStripLeft in CameraLensStrip): Yoga
+  // resolves `left: '50%'` against the parent's *inner* size under the
+  // AbsolutePercentAgainstInnerSize errata, which on device placed the
+  // first tile 63px too far left and collided with the shutter ring.
+  // Vertically centered on the shutter (top/bottom bounded to the bar's
+  // content box at the call site); content scrolls off the right edge.
   lensStrip: {
     position: 'absolute',
     top: 0,
     bottom: 0,
-    left: '50%',
-    marginLeft: Space.xxl,
     right: 0,
-    justifyContent: 'center' },
+    justifyContent: 'center',
+    overflow: 'hidden' },
   // Slide-to-lock pill — floats up-left of the shutter while a hold
   // recording is live (Snap grammar). pointerEvents none; hit-tested
   // against the held finger's screen coordinates.

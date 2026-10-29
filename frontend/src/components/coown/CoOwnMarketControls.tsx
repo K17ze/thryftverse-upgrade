@@ -3,16 +3,17 @@ import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { BottomSheet } from '../BottomSheet';
+import { ModalBottomSheet } from '../ModalBottomSheet';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Space } from '../../theme/designTokens';
 import { AppInput } from '../ui/AppInput';
 import { AnimatedPressable } from '../AnimatedPressable';
 
-export type CoOwnSortOption = 'newest' | 'price' | 'activity' | 'movers';
+export type CoOwnSortOption = 'newest' | 'price' | 'price_desc' | 'activity' | 'movers';
 const OPTIONS: Array<{ value: CoOwnSortOption; label: string; description: string }> = [
   { value: 'newest', label: 'Newest', description: 'Most recently listed' },
-  { value: 'price', label: 'Unit price: low to high', description: 'Lowest reference price first' },
+  { value: 'price', label: 'Reference price: low to high', description: 'Lowest reference price first' },
+  { value: 'price_desc', label: 'Reference price: high to low', description: 'Highest reference price first' },
   { value: 'activity', label: 'Most active', description: 'Highest settled trading volume in 24 hours' },
   { value: 'movers', label: 'Largest 24h move', description: 'Largest reported price change, up or down' },
 ];
@@ -49,7 +50,7 @@ export function CoOwnMarketControls({ query, onQueryChange, sort, onSortChange, 
         <Text style={[styles.sortLabel, { color: colors.textPrimary }]}>Sort</Text>
         <AppIcon concept="chevron-down" size="sm" color="textSecondary" decorative />
       </AnimatedPressable>
-      <BottomSheet visible={open} onDismiss={() => setOpen(false)} snapPoint={0.8} scrollable={false}>
+      <ModalBottomSheet visible={open} onDismiss={() => setOpen(false)} snapPoint={0.8} scrollable={false}>
           <View accessibilityViewIsModal style={[styles.content, { paddingBottom: Math.max(insets.bottom, Space.md) }]}>
             <View style={styles.sheetHeader}>
               <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>Sort markets</Text>
@@ -71,7 +72,7 @@ export function CoOwnMarketControls({ query, onQueryChange, sort, onSortChange, 
               </AnimatedPressable>)}
             </ScrollView>
           </View>
-      </BottomSheet>
+      </ModalBottomSheet>
     </View>
   );
 }

@@ -8,7 +8,7 @@
  * stack. All state/handlers arrive pre-built via the composer hooks.
  */
 import React from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
 import type { PanGesture } from 'react-native-gesture-handler';
@@ -33,6 +33,7 @@ import type { UsePosterTimelineResult } from '../usePosterTimeline';
 import { PosterRecoveryBanner } from './PosterRecoveryBanner';
 import { DraftSaveFailure } from '../../shared/DraftSaveFailure';
 import { PosterCanvasStage } from './PosterCanvasStage';
+import { usePosterPageTransition } from '../transitions/engine/usePosterPageTransition';
 import { PosterPageSegments } from './PosterPageSegments';
 import { PosterTimelineDock, PosterTimelineEmptyDock } from './PosterTimelineDock';
 import { PosterToolRailDock } from './PosterToolRailDock';
@@ -175,6 +176,22 @@ export function PosterEditorSurface({
 
   const { selectedLayer } = canvas;
 
+  // The page transition inside its window — derived from the same
+  // PlaybackClock snapshot that drives media/overlay/keyframe playback, so
+  // the composite can never drift from the playhead.
+  const activeTransition = usePosterPageTransition({
+    document,
+    projectedTimeline: playback.projectedTimeline,
+    currentTimeMs: playback.playbackState.currentTimeMs,
+  });
+  // The incoming page's clip during the window — the B composite plays
+  // its head through the blend (xfade consumes the incoming head).
+  const transitionIncomingClip = React.useMemo(() => {
+    if (!activeTransition) return null;
+    const toPage = document.pages[activeTransition.toPageIndex];
+    return playback.projectedTimeline.clips.find((c) => c.pageId === toPage?.id) ?? null;
+  }, [activeTransition, document.pages, playback.projectedTimeline]);
+
   return (
     <View style={styles.container}>
       {creator.autosaveStatus === 'failed' && <DraftSaveFailure onRetry={creator.retryAutosave} />}
@@ -211,6 +228,7 @@ export function PosterEditorSurface({
         handleLayerPress={canvas.handleLayerPress}
         handleCanvasPress={canvas.handleCanvasPress}
         commitLayerTransform={commitLayerTransform}
+        handleEditLayer={edit.handleEditLayer}
         handleOverlapCycle={multi.handleOverlapCycle}
         setEditingTextLayerId={ui.setEditingTextLayerId}
         setMultiSelectMode={ui.setMultiSelectMode}
@@ -220,7 +238,9 @@ export function PosterEditorSurface({
         removeLayer={removeLayer}
         playbackClock={playback.playbackClock}
         playbackState={playback.playbackState}
+        activeTransition={activeTransition}
         canvasActiveClip={zoom.canvasActiveClip}
+        transitionIncomingClip={transitionIncomingClip}
         videoPlayerRef={ui.videoPlayerRef}
         manipulationActiveSV={ui.manipulationActiveSV}
         setIsManipulating={ui.setIsManipulating}
@@ -258,7 +278,6 @@ export function PosterEditorSurface({
           recedes (fades to 0.15 opacity) during active layer manipulation,
           making the canvas feel infinite (Snapchat/Instagram pattern). */}
       <PosterTopBar
-        styles={styles}
         colors={colors}
         topInset={insets.top}
         chromeFadeStyle={chromeFadeStyle}
@@ -286,7 +305,12 @@ export function PosterEditorSurface({
         multiSelectCount={ui.multiSelectMode ? selectedLayerIds.length : undefined}
         onExitMultiSelect={multi.exitMultiSelect}
         onSelectAll={() => {
-          const visible = (page?.layers ?? []).filter((l) => !l.hidden);
+          // The full-bleed base media is the canvas surface, not a
+          // sticker — it never joins a multi-selection (it has no
+          // on-canvas transform grammar for the group to share).
+          const visible = (page?.layers ?? []).filter(
+            (l) => !l.hidden && !(l.type === 'media' && l.width >= 1 && l.height >= 1),
+          );
           selectLayers(visible.map((l) => l.id));
         }}
       />
@@ -345,6 +369,7 @@ export function PosterEditorSurface({
           timelineClips={timeline.timelineClips}
           clipPageIndices={timeline.clipPageIndices}
           clipTransitionIds={timeline.clipTransitionIds}
+          clipTransitionWindowsMs={timeline.clipTransitionWindowsMs}
           timelineOverlays={timeline.timelineOverlays}
           selectedClip={timeline.selectedClip}
           selectedClipId={ui.selectedClipId}
@@ -439,12 +464,15 @@ export function PosterEditorSurface({
           groups. This replaces the former hardcoded list that ignored the
           ContextToolRail's overflowTools array — tools moved to overflow are
           now actually accessible. */}
+      {/* Sheet + overflow chrome shares the manipulation gate with the
+          top bar and rail: while a layer gesture is live these surfaces
+          must not eat touches (box-none = transparent to the canvas
+          underneath when idle, none = fully gated mid-drag). */}
+      <View style={StyleSheet.absoluteFill} pointerEvents={ui.isManipulating ? 'none' : 'box-none'}>
       {ui.showOverflow && (
         <PosterOverflowSurface
           styles={styles}
           colors={colors}
-          screenHeight={screenHeight}
-          bottomInset={insets.bottom}
           closeSheet={ui.closeSheet}
           openSheet={ui.openSheet}
           overflowSections={toolRail.overflowSections}
@@ -481,6 +509,7 @@ export function PosterEditorSurface({
         showReverse={ui.showReverse}
         showFreezeFrame={ui.showFreezeFrame}
         showAudioFade={ui.showAudioFade}
+        showMotion={ui.showMotion}
         showTextColorPicker={ui.showTextColorPicker}
         showTemplates={ui.showTemplates}
         setShowPreview={ui.setShowPreview}
@@ -536,6 +565,7 @@ export function PosterEditorSurface({
         confirmSheet={topBar.confirmSheet}
         setConfirmSheet={topBar.setConfirmSheet}
       />
+      </View>
     </View>
   );
 }

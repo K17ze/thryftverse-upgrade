@@ -1,3 +1,4 @@
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React, {
   useState,
   useCallback,
@@ -90,7 +91,7 @@ export const LookPicker = React.memo(function LookPicker({ onClose, onAddLayer }
 
   const renderLookItem = useCallback<ListRenderItem<{ id: string; caption: string; mediaUrl: string; posterUrl: string | null; mediaType?: string; creatorId: string }>>(({ item }) => (
     <Pressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={`Select look ${item.caption}`}
-    accessibilityHint="Adds this look to the canvas" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+    accessibilityHint="Adds this look to the canvas" accessibilityRole="button" >
       <View style={styles.resultAvatar}><AppIcon name="shirt-outline" size="sm" color="textSecondary" decorative /></View>
       <View style={styles.resultInfo}>
         <Text style={styles.resultName} numberOfLines={2}>{item.caption}</Text>
@@ -120,7 +121,7 @@ export const LookPicker = React.memo(function LookPicker({ onClose, onAddLayer }
         <View style={styles.errorBody}>
           <Text style={styles.errorText}>Couldn't load looks</Text>
           <Pressable onPress={loadLooks} style={styles.retryBtn} accessibilityLabel="Retry loading looks"
-          accessibilityHint="Reloads the look list" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          accessibilityHint="Reloads the look list" accessibilityRole="button" hitSlop={HitSlop.around(Control.chrome)} >
             <Text style={styles.retryBtnText}>Retry</Text>
           </Pressable>
         </View>

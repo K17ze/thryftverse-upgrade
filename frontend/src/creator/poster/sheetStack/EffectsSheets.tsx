@@ -7,6 +7,8 @@
 import React from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
+import { IconSize } from '../../../theme/iconTokens';
 import type { SharedValue } from 'react-native-reanimated';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { useHaptic } from '../../../hooks/useHaptic';
@@ -111,7 +113,7 @@ export function EffectsSheets({
               accessibilityHint={t('effects.styleEntryHint')}
               scale={0.97}
             >
-              <AppIcon name="sparkles" size="sm" color="textPrimary" decorative />
+              <CreatorGlyph name="filter" size={IconSize.sm} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
               <Text style={[styles.aiEffectsBtnText, { color: colors.textPrimary }]}>
                 {t('effects.styleEntry')}
               </Text>

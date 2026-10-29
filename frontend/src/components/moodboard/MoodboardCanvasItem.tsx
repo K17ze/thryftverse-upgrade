@@ -18,7 +18,7 @@ import Reanimated, {
   runOnJS } from 'react-native-reanimated';
 
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, PressScale, Radius, Stroke, Space } from '../../theme/designTokens';
+import { Control, Elevation, PressScale, Radius, Stroke, Space } from '../../theme/designTokens';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -36,8 +36,19 @@ export const MAX_SCALE = 2.5;
 // aspectRatio within this band so extreme crops never break the gesture math.
 const MIN_ASPECT = 0.5;
 const MAX_ASPECT = 2;
-// Minimum touch target for the selected-item playback control.
-const PLAY_HIT_TARGET = 44;
+// Minimum touch target for the selected-item playback control — the 44pt
+// floor every glyph-only control meets (Pinterest `closeup_action_button_size`).
+const PLAY_HIT_TARGET = Control.hit;
+
+// Tile elevation. Resting tiles get the card lift (Pinterest's own
+// `cardview_default_elevation` is 2dp; the board action toolbar is 4-6dp —
+// `board_action_toolbar_elevation`/`board_tool_bar_elevation`). The selected
+// tile deepens its shadow to `floating` but KEEPS the same Android
+// `elevation` value: on Android elevation participates in sibling z-order, so
+// a deeper elevation would silently lift a selected back-item above the items
+// in front of it and contradict the layer-order controls until deselect.
+const TILE_SHADOW = Elevation.card;
+const TILE_SHADOW_SELECTED = { ...Elevation.floating, elevation: Elevation.card.elevation };
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -329,8 +340,18 @@ export const CanvasItem = React.memo(function CanvasItem({
 
   return (
     <GestureDetector gesture={composedGesture}>
+      {/* The Reanimated view doubles as the shadow plate: shadow lives on the
+          unclipped outer view (overflow:'hidden' on the inner clip would bury
+          the iOS shadow), follows the gesture transform, and reads as the
+          tile's own rounded silhouette via the matching Radius.xl. */}
       <Reanimated.View
-        style={[styles.canvasItem, animatedStyle]}
+        style={[
+          styles.canvasItem,
+          styles.canvasItemPlate,
+          { backgroundColor: colors.surfaceAlt },
+          isSelected ? TILE_SHADOW_SELECTED : TILE_SHADOW,
+          animatedStyle,
+        ]}
         accessibilityLabel={a11yLabel}
         accessibilityRole="button"
         accessibilityHint={multiSelectMode ? 'Tap to toggle selection.' : 'Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.'}
@@ -340,7 +361,7 @@ export const CanvasItem = React.memo(function CanvasItem({
           style={[
             styles.canvasItemInner,
             mediaBoxStyle,
-            { backgroundColor: colors.surfaceAlt },
+            { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle },
             isSelected && [
               styles.canvasItemInnerSelected,
               { borderColor: colors.textPrimary },
@@ -353,7 +374,7 @@ export const CanvasItem = React.memo(function CanvasItem({
                   while the paused player holds no rendered frame yet. */}
               <CachedImage
                 uri={item.imageUri}
-                style={mediaBoxStyle as ImageStyle}
+                style={styles.mediaFill as ImageStyle}
                 contentFit="cover"
                 blurhash={item.blurhash ?? undefined}
                 previewUri={item.lqip ?? undefined}
@@ -410,7 +431,7 @@ export const CanvasItem = React.memo(function CanvasItem({
           ) : (
             <CachedImage
               uri={item.imageUri}
-              style={mediaBoxStyle as ImageStyle}
+              style={styles.mediaFill as ImageStyle}
               contentFit="cover"
               blurhash={item.blurhash ?? undefined}
               previewUri={item.lqip ?? undefined}
@@ -433,11 +454,24 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0 },
+  // Shadow plate — same rounded silhouette the clip draws, so the drop shadow
+  // is the tile's real shape rather than a rectangle behind a rounded image.
+  canvasItemPlate: {
+    borderRadius: Radius.xl },
   canvasItemInner: {
-    borderRadius: Radius.md,
+    // 16pt — Pinterest's board tile radius (board_selection_image_corner_radius
+    // = 16dp, board_rep_pin_preview_corner_radius → sema_rounding_400 = 16dp).
+    borderRadius: Radius.xl,
+    // Hairline keeps the tile legible against a same-tone canvas background.
+    borderWidth: Stroke.hairline,
     overflow: 'hidden' },
   canvasItemInnerSelected: {
     borderWidth: Stroke.emphasis },
+  // Media fills the padding box so the hairline/emphasis border stays visible
+  // as a real ring instead of being painted over by a full-bleed edge.
+  mediaFill: {
+    width: '100%',
+    height: '100%' } as ImageStyle,
   // Player surface fills the media box, layered over the poster frame.
   mediaSurface: {
     position: 'absolute',
@@ -458,6 +492,6 @@ const styles = StyleSheet.create({
     paddingBottom: Space.sm },
   videoIndicator: {
     position: 'absolute',
-    right: 9,
-    bottom: 9,
+    right: Space.smMd,
+    bottom: Space.smMd,
     opacity: 0.7 } });

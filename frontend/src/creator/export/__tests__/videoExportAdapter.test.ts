@@ -24,7 +24,9 @@ import {
   planSingleClipVideo,
   type OnDeviceVideoSaveCause,
 } from '../videoExportAdapter';
+import type { VideoTextOverlay } from '../../../../modules/thryft-video-export/src/VideoExportModule.nitro';
 import { isJsExportAvailable } from '../../../../modules/thryft-media-export/src';
+import { treatmentCopies } from '../../../../modules/thryft-media-export/src/textTreatments';
 import type { CreatorDocument, CreatorLayer } from '../../core/projectStore/composition';
 
 const OUTPUT = { width: 1080, height: 1920 };
@@ -317,5 +319,116 @@ describe('buildSingleClipVideoRequest — timed overlay windows', () => {
     } finally {
       vi.mocked(isJsExportAvailable).mockReturnValue(true);
     }
+  });
+});
+
+/**
+ * Treated text on the flat overlay path — `textTreatment` is a silhouette
+ * stack, and the overlay record already carries everything a stack member
+ * needs (a run of glyphs, a colour, a position, an alpha). The request
+ * therefore expands a treated layer into one text overlay per copy beneath
+ * the fill rather than refusing it — the same back-to-front order the
+ * canvas underlay, the Skia raster and the server renderer paint. A copy's
+ * gaussian blur is the one attribute the flat run cannot carry and is the
+ * documented degrade; the layer itself always renders.
+ */
+describe('buildSingleClipVideoRequest — treated text without Skia', () => {
+  beforeEach(() => {
+    jsExportImageMock.mockReset();
+    jsExportImageMock.mockResolvedValue({ uri: 'file:///cache/overlay.png' });
+  });
+
+  function treated(treatment: string, extra: Record<string, unknown> = {}): CreatorLayer {
+    return {
+      ...textLayer('text_1'),
+      payload: { ...textLayer().payload, textTreatment: treatment, ...extra },
+    } as CreatorLayer;
+  }
+
+  function withoutSkia<T>(fn: () => T): T {
+    vi.mocked(isJsExportAvailable).mockReturnValue(false);
+    try {
+      return fn();
+    } finally {
+      vi.mocked(isJsExportAvailable).mockReturnValue(true);
+    }
+  }
+
+  it('plans a treated text layer instead of refusing it', () => {
+    withoutSkia(() => {
+      const plan = planSingleClipVideo(doc([mediaLayer(), treated('offset')]), 'page_1');
+      expect(plan.ok).toBe(true);
+    });
+  });
+
+  it('accepts a treated layer on the rasterised path too', () => {
+    const plan = planSingleClipVideo(doc([mediaLayer(), treated('extrude')]), 'page_1');
+    expect(plan.ok).toBe(true);
+  });
+
+  it('expands the treatment into copy overlays beneath the fill run', async () => {
+    await withoutSkia(async () => {
+      const built = await buildSingleClipVideoRequest(
+        doc([mediaLayer(), treated('offset')]), 'page_1', OUTPUT, 's20');
+      expect(built.ok).toBe(true);
+      if (!built.ok) return;
+      const ovs = built.request.overlays! as VideoTextOverlay[];
+      // 'offset' = an 8-copy dilation ring plus a centre copy beneath the
+      // fill run — nine flat overlays, the fill last in painter's order.
+      expect(ovs).toHaveLength(10);
+      const fill = ovs[9]!;
+      expect(fill).toMatchObject({ id: 'text_1', kind: 'text', textColor: '#ffffff' });
+      for (const copy of ovs.slice(0, 9)) {
+        expect(copy).toMatchObject({ kind: 'text', text: 'Hello', textColor: '#000000' });
+        expect(copy.fontSize).toBe(fill.fontSize);
+        // The offset copies share the fill's box, moved by their own dx/dy.
+        expect(copy.width).toBe(fill.width);
+        expect(copy.height).toBe(fill.height);
+      }
+      // A white fill's 'offset' edge is near-black — the copies are the
+      // silhouette the flat overlay path used to refuse outright.
+      const moved = ovs.slice(0, 9).some((c) => c.x !== fill.x || c.y !== fill.y);
+      expect(moved).toBe(true);
+    });
+  });
+
+  it('places copies at the evaluator offsets in output-frame space and carries the window', async () => {
+    await withoutSkia(async () => {
+      const layer = { ...treated('chromatic'), timeRange: { startMs: 1000, endMs: 3000 } } as CreatorLayer;
+      const built = await buildSingleClipVideoRequest(
+        doc([mediaLayer(), layer]), 'page_1', OUTPUT, 's21');
+      expect(built.ok).toBe(true);
+      if (!built.ok) return;
+      const ovs = built.request.overlays! as VideoTextOverlay[];
+      // 'chromatic' = one complementary-hue copy plus the fill.
+      expect(ovs).toHaveLength(2);
+      const [copy, fill] = ovs as [typeof ovs[number], typeof ovs[number]];
+      const [expected] = treatmentCopies(
+        'chromatic',
+        { space: 'srgb', r: 1, g: 1, b: 1, a: 1 },
+        fill.fontSize,
+      );
+      expect(copy.x).toBeCloseTo(fill.x + expected!.dx / OUTPUT.width, 6);
+      expect(copy.y).toBeCloseTo(fill.y + expected!.dy / OUTPUT.height, 6);
+      expect(copy).toMatchObject({ kind: 'text', startMs: 1000, endMs: 3000 });
+      expect(fill).toMatchObject({ startMs: 1000, endMs: 3000 });
+    });
+  });
+
+  it('still refuses a treated layer the flat path cannot draw (underline)', () => {
+    withoutSkia(() => {
+      decline(doc([mediaLayer(), treated('offset', { underline: true })]), 'overlay_unsupported');
+    });
+  });
+
+  it('draws an animated text layer at its rest state, like every other path', () => {
+    withoutSkia(() => {
+      const animated = {
+        ...textLayer(),
+        payload: { ...textLayer().payload, textAnimation: 'wave' },
+      } as CreatorLayer;
+      const plan = planSingleClipVideo(doc([mediaLayer(), animated]), 'page_1');
+      expect(plan.ok).toBe(true);
+    });
   });
 });

@@ -144,3 +144,51 @@ describe('parseCreatorDocument', () => {
     expect(result.droppedPageCount).toBe(2);
   });
 });
+
+describe('recipe lut node persistence', () => {
+  // Registry (ai:) effects bake inline 3-D LUT tables onto the filter
+  // node's recipe. Before the `lut` RecipeNodeSchema variant existed the
+  // whole media layer dropped in salvage — the authored grade vanished.
+  it('keeps a media layer whose filter recipe carries a lut node', () => {
+    const doc = createEmptyDocument('look');
+    const layer = mediaLayer('lut_layer');
+    (layer.payload as Record<string, unknown>).effects = [{
+      type: 'filter',
+      id: 'ai:ludwig',
+      amount: 1,
+      recipe: [
+        { type: 'lut', size: 33, data: 'QUJD' },
+        { type: 'adjust', saturation: 0.12 },
+      ],
+    }];
+    doc.pages[0].layers.push(layer);
+    const result = parseCreatorDocument(JSON.parse(JSON.stringify(doc)));
+    expect(result.status).toBe('success');
+    expect(result.droppedLayerCount).toBe(0);
+    const restored = result.document!.pages[0].layers[0]!;
+    expect((restored.payload as Record<string, unknown>).effects).toMatchObject([{
+      type: 'filter',
+      id: 'ai:ludwig',
+      recipe: [
+        { type: 'lut', size: 33, data: 'QUJD' },
+        { type: 'adjust', saturation: 0.12 },
+      ],
+    }]);
+  });
+
+  it('still drops a media layer whose lut node is malformed', () => {
+    const doc = createEmptyDocument('look');
+    const layer = mediaLayer('bad_lut');
+    (layer.payload as Record<string, unknown>).effects = [{
+      type: 'filter',
+      id: 'ai:ludwig',
+      amount: 1,
+      recipe: [{ type: 'lut', size: 1.5, data: '' }],
+    }];
+    doc.pages[0].layers.push(layer, mediaLayer('good'));
+    const result = parseCreatorDocument(JSON.parse(JSON.stringify(doc)));
+    expect(result.status).toBe('partial');
+    expect(result.droppedLayerCount).toBe(1);
+    expect(result.document!.pages[0].layers.map((l) => l.id)).toEqual(['good']);
+  });
+});

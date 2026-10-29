@@ -22,6 +22,7 @@ import {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { Motion } from '../../theme/motionTokens';
 import type { CreatorLayer, CreatorPage, EffectNode } from '../core/projectStore/composition';
@@ -81,6 +82,10 @@ export function usePosterEffects(
   updateLayer: UpdateLayerFn,
   updateLayerLive: UpdateLayerLiveFn,
   haptic: Haptic,
+  /** Canvas manipulation flag — a stray frame swipe arriving while a
+   *  layer gesture is live must never write a filter onto the media
+   *  layer (defence-in-depth behind the swipe's UI-thread veto). */
+  manipulationActiveSV?: SharedValue<number>,
 ) {
   // ── Derived media layer & effect state ────────────────────────────
   const selectedMediaLayer: MediaLayer | null =
@@ -367,6 +372,9 @@ export function usePosterEffects(
   // frame. Applies the filter to the selected media layer (or the first media
   // layer on the page when nothing is selected) and animates the HUD pill.
   const cycleFilter = useCallback((direction: 'next' | 'prev') => {
+    // A layer manipulation owns this touch — never treat it as a
+    // swipe-to-filter (e.g. a stray pan finalizing on release).
+    if (manipulationActiveSV && manipulationActiveSV.value === 1) return;
     const targetMedia = (selectedLayer?.type === 'media' ? selectedLayer : page?.layers?.find((l) => l.type === 'media')) ?? null;
     if (!targetMedia || targetMedia.type !== 'media') return;
     const layerEffects: EffectNode[] = targetMedia.payload.effects ?? [];
@@ -395,7 +403,7 @@ export function usePosterEffects(
       filterHudOpacitySV.value = withTiming(0, { duration: Motion.duration.slow });
       filterHudScaleSV.value = withTiming(0.9, { duration: Motion.duration.slow });
     }, 900);
-  }, [selectedLayer, page, updateLayer, haptic, filterHudOpacitySV, filterHudScaleSV]);
+  }, [selectedLayer, page, updateLayer, haptic, filterHudOpacitySV, filterHudScaleSV, manipulationActiveSV]);
 
   return {
     selectedMediaLayer,

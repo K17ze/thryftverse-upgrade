@@ -12,8 +12,8 @@
  *
  * Per AGENTS.md §4 (Separate hit area from visible shape): each tile is
  * a 44pt+ transparent target showing a circular glyph plate — no
- * bordered chips. Per AGENTS.md §11 (truthful UI): the effects are real
- * ColorMatrix definitions reused from the filter system — no stubs.
+ * bordered chips. Per AGENTS.md §11 (truthful UI): the effects resolve
+ * to the canonical NAMED_FILTER_RECIPES (cameraEffectMap) — no stubs.
  * Per AGENTS.md §4 (label discipline): only the selected tile shows a
  * text label — labeling every circular tile is label-everything disease.
  */
@@ -26,17 +26,18 @@ import {
   Pressable,
   type LayoutChangeEvent,
   type ViewStyle } from 'react-native';
-import { AppIcon } from '../../components/common/AppIcon';
-import { Space, Radius, FontFamily, FontSize, Control, Stroke } from '../../theme/designTokens';
-import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { Space, FontFamily, FontSize, Control } from '../../theme/designTokens';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { CameraLensPreview } from './CameraLensPreview';
 
 // ── Effect type ──────────────────────────────────────────────────────
 
 /**
- * The set of camera preview effects. Each maps to a ColorMatrix from the
- * filter system (see filterConfig.ts). 'none' is the identity (no effect).
+ * The set of camera preview effects. Each maps to a named recipe in
+ * `colorPipeline.NAMED_FILTER_RECIPES` (see cameraEffectMap.ts). 'none'
+ * is the identity (no effect).
  */
 export type CameraEffectId =
   | 'none'
@@ -45,7 +46,10 @@ export type CameraEffectId =
   | 'vivid'
   | 'warm'
   | 'cool'
-  | 'fade';
+  | 'fade'
+  | 'clarendon'
+  | 'moon'
+  | 'gingham';
 
 /** Literal union of the `creator.camera.effects*` label keys — keeps the
  *  `t()` template key literal so the return type stays `string`. */
@@ -56,27 +60,26 @@ export type CameraEffectLabelKey =
   | 'effectsVivid'
   | 'effectsWarm'
   | 'effectsCool'
-  | 'effectsFade';
+  | 'effectsFade'
+  | 'effectsClarendon'
+  | 'effectsMoon'
+  | 'effectsGingham';
 
 export interface CameraEffectDef {
   id: CameraEffectId;
   /** i18n key under `creator.camera.*` (e.g. 'effectsVintage'). */
   labelKey: CameraEffectLabelKey;
-  /** Ionicons icon name for the effect. */
+  /** Legacy glyph metadata — tiles now render real effect previews
+   *  (CameraLensPreview) instead of an icon; kept on the def so the
+   *  exported record shape is unchanged. */
   icon: string;
 }
 
 /**
- * The canonical camera effect set. The ColorMatrix for each effect is
- * resolved at render time via `resolveColorMatrix` from filterConfig.
- * The icon names are chosen to communicate the effect's character:
- *   none     → close-circle-outline (the "Original" no-lens signal)
- *   vintage  → color-filter-outline (warm, faded, nostalgic)
- *   noir     → contrast-outline (high-contrast B&W)
- *   vivid    → sunny-outline (punchy, saturated)
- *   warm     → sunny-outline (warm tone)
- *   cool     → snow-outline (cool tone)
- *   fade     → cloud-outline (muted, lifted blacks)
+ * The canonical camera effect set. Each effect resolves to a named
+ * recipe via `EFFECT_TO_FILTER` (cameraEffectMap) — the same recipes the
+ * editor/export bake to a LUT. The icon names are legacy glyph metadata
+ * retained on the record shape.
  */
 export const CAMERA_EFFECTS: CameraEffectDef[] = [
   { id: 'none', labelKey: 'effectsNone', icon: 'close-circle-outline' },
@@ -86,6 +89,10 @@ export const CAMERA_EFFECTS: CameraEffectDef[] = [
   { id: 'warm', labelKey: 'effectsWarm', icon: 'sunny-outline' },
   { id: 'cool', labelKey: 'effectsCool', icon: 'snow-outline' },
   { id: 'fade', labelKey: 'effectsFade', icon: 'cloud-outline' },
+  // IG classic catalog ports — same NAMED_FILTER_RECIPES ids.
+  { id: 'clarendon', labelKey: 'effectsClarendon', icon: 'contrast-outline' },
+  { id: 'moon', labelKey: 'effectsMoon', icon: 'moon-outline' },
+  { id: 'gingham', labelKey: 'effectsGingham', icon: 'color-filter-outline' },
 ];
 
 /**
@@ -128,7 +135,7 @@ export function CameraEffectBar({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = React.useMemo(() => createStyles(), []);
   const scrollRef = useRef<ScrollView>(null);
   // Item x-offsets measured via onLayout so the rail can center the
   // selected tile (Snap lens-carousel behavior).
@@ -200,33 +207,30 @@ export function CameraEffectBar({
               }
               testID={`camera-effect-${effect.id}`}
             >
-              <View
-                style={[
-                  styles.tile,
-                  selected && styles.tileSelected,
-                  selected && { borderColor: colors.brand },
-                  disabled && styles.tileDisabled,
-                ]}
-              >
-                <AppIcon
-                  name={effect.icon}
-                  size="standard"
-                  color={selected ? 'brand' : 'textSecondary'}
-                  decorative
+              {/* Disc slot — fixed LENS-size square so the 48 and 56
+                  discs share one midline across tiles. Real look preview:
+                  the same CameraLensPreview disc the per-shutter lens
+                  strip renders; the sheet surface keeps its brand ring +
+                  text label grammar. */}
+              <View style={[styles.tileSlot, disabled && styles.tileDisabled]}>
+                <CameraLensPreview
+                  effect={effect.id}
+                  size={selected ? TILE_SIZE_SELECTED : TILE_SIZE}
+                  ringColor={selected ? colors.brand : undefined}
                 />
               </View>
               {/* Selected-only label — Snap carousel shows the name under
-                  the centered lens ("Original Lens"), never under every tile. */}
-              <Text
-                style={[
-                  styles.tileLabel,
-                  { color: selected ? colors.textPrimary : 'transparent' },
-                ]}
-                numberOfLines={1}
-                accessibilityElementsHidden={!selected}
-              >
-                {label}
-              </Text>
+                  the centered lens ("Original Lens"), never under every
+                  tile. Unselected tiles render no text; the fixed touch
+                  height reserves the slot so the midline never moves. */}
+              {selected && (
+                <Text
+                  style={[styles.tileLabel, { color: colors.textPrimary }]}
+                  numberOfLines={1}
+                >
+                  {label}
+                </Text>
+              )}
             </Pressable>
           );
         })}
@@ -237,7 +241,7 @@ export function CameraEffectBar({
 
 // ── Styles ───────────────────────────────────────────────────────────
 
-function createStyles(colors: ThemeColors) {
+function createStyles() {
   return StyleSheet.create({
     container: {
       // The bar sits above the bottom controls. It is a transparent
@@ -249,24 +253,17 @@ function createStyles(colors: ThemeColors) {
       gap: Space.sm,
       alignItems: 'center' },
     tileTouch: {
-      // ≥44pt touch target; the visible circle is the smaller glyph plate.
+      // ≥44pt touch target. Fixed height: the label slot is always
+      // reserved so only the selected tile needs to draw text and every
+      // disc shares one midline.
       minWidth: Control.hit + Space.sm,
-      minHeight: TILE_SIZE_SELECTED + FontSize.micro + Space.xs,
-      alignItems: 'center',
-      justifyContent: 'center' },
-    tile: {
-      width: TILE_SIZE,
-      height: TILE_SIZE,
-      borderRadius: Radius.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-      // Hairline plate so the glyph reads on any media — same grammar as
-      // the rail's circular lens tiles.
-      backgroundColor: colors.surfaceAlt },
-    tileSelected: {
+      height: TILE_SIZE_SELECTED + FontSize.micro + Space.xs,
+      alignItems: 'center' },
+    tileSlot: {
       width: TILE_SIZE_SELECTED,
       height: TILE_SIZE_SELECTED,
-      borderWidth: Stroke.emphasis },
+      alignItems: 'center',
+      justifyContent: 'center' },
     tileDisabled: {
       opacity: 0.4 },
     tileLabel: {

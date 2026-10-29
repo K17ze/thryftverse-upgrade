@@ -27,6 +27,10 @@ interface UseEditListingDerivedParams {
   removedRemoteIds: string[];
   remoteMediaOrder: string[];
   initialRemoteOrder: string[];
+  /** Taxonomy category display names — used to normalise the stored raw
+   *  category the same way hydration does, so dirty-tracking compares
+   *  canonical values. */
+  categoryNames?: string[];
 }
 
 /**
@@ -44,6 +48,7 @@ export function useEditListingDerived({
   removedRemoteIds,
   remoteMediaOrder,
   initialRemoteOrder,
+  categoryNames = [],
 }: UseEditListingDerivedParams) {
   /* ── ownership ── */
   const currentUser = useStore((s) => s.currentUser);
@@ -58,7 +63,7 @@ export function useEditListingDerived({
     removedRemoteIds,
     remoteMediaOrder,
     initialRemoteOrder,
-  }), [listing, values, mediaItems, removedRemoteIds, remoteMediaOrder, initialRemoteOrder]);
+  }, categoryNames), [listing, values, mediaItems, removedRemoteIds, remoteMediaOrder, initialRemoteOrder, categoryNames]);
 
   /* ── category-aware completeness ── */
   const completeness = useMemo(

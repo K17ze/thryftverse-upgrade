@@ -17,15 +17,16 @@ import Reanimated, {
   withTiming,
   runOnJS,
   type SharedValue } from 'react-native-reanimated';
-import { HitSlop } from '../../../theme/designTokens';
+import { HitSlop, IconGrammar } from '../../../theme/designTokens';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { SwipeableRow } from '../../../components/SwipeableRow';
 import { Motion } from '../../../theme/motionTokens';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { getLayerAccentColor } from '../../../components/poster/shared/layerAccents';
-import { LAYER_ICONS, getLayerColor, getLayerDisplayName } from './layersSheetShared';
+import { LAYER_GLYPHS, LAYER_ICONS, getLayerColor, getLayerDisplayName } from './layersSheetShared';
 import { styles } from './layersSheetStyles';
 
 export interface LayerRowLayout { id: string; pageId: string; index: number; y: number; height: number }
@@ -211,11 +212,18 @@ export function LayerRow({
         accessibilityLabel={`Layer ${getLayerDisplayName(layer)}, ${index + 1} of ${total}${layer.locked ? ', locked' : ''}${layer.hidden ? ', hidden' : ''}${isSelected ? ', selected' : ''}`}
         accessibilityHint={reorderMode ? 'Use arrows to reorder this layer' : 'Double tap to select, long press to reorder'}
         accessibilityRole="button"
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        
       >
         <Reanimated.View style={[styles.thumbnail, { backgroundColor: `${getLayerColor(layer.type, colors)}20` }, layer.hidden && styles.thumbnailHidden, thumbAnimatedStyle]}>
           {thumbSource ? (
             <ExpoImage source={thumbSource} style={styles.thumbnailImage} contentFit="cover" cachePolicy="memory-disk" recyclingKey={thumbSource.uri} enforceEarlyResizing />
+          ) : LAYER_GLYPHS[layer.type] ? (
+            <CreatorGlyph
+              name={LAYER_GLYPHS[layer.type]!}
+              size={IconGrammar.standard}
+              color={layer.hidden ? colors.textMuted : getLayerAccentColor(layer.type)}
+              strokeWidth={IONICONS_MATCH_STROKE}
+            />
           ) : (
             <AppIcon name={LAYER_ICONS[layer.type]} size="standard" color={layer.hidden ? 'textMuted' : getLayerAccentColor(layer.type)} decorative />
           )}
@@ -249,7 +257,7 @@ export function LayerRow({
               accessibilityLabel="Move layer up"
               accessibilityHint="Raises the layer one step"
               accessibilityRole="button"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              
             >
               <AppIcon concept="chevron-up" size="standard" color={layer.locked || index === 0 ? 'textMuted' : 'brand'} decorative />
             </PressScale>
@@ -261,7 +269,7 @@ export function LayerRow({
               accessibilityLabel="Move layer down"
               accessibilityHint="Lowers the layer one step"
               accessibilityRole="button"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              
             >
               <AppIcon concept="chevron-down" size="standard" color={layer.locked || index === total - 1 ? 'textMuted' : 'brand'} decorative />
             </PressScale>

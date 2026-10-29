@@ -57,6 +57,8 @@ import {
   Skia,
   BlendMode,
   TileMode,
+  FilterMode,
+  MipmapMode,
   ImageFormat,
   PaintStyle,
   ClipOp,
@@ -161,9 +163,9 @@ export type {
   ThumbnailResult,
 } from './ThryftMediaExport.nitro';
 
-// Canonical JS-side filter color matrices. Shared source of truth across
-// the JS export renderer, the backend SVG renderer, and the Skia preview.
-// See `./filterMatrices.ts` for the cross-renderer agreement contract.
+// Canonical colour pipeline — the single source of truth for every
+// renderer (preview, JS export, backend). `filterMatrices.ts` re-exports
+// the derived matrix table for backward compatibility.
 export {
   IDENTITY_MATRIX,
   FILTER_PRESET_MATRICES,
@@ -171,18 +173,41 @@ export {
   isIdentityMatrix,
   multiplyMatrix,
 } from './filterMatrices';
+export {
+  compileEffectStack,
+  NAMED_FILTER_RECIPES,
+  bakeLut,
+  sampleLut,
+  applyColor,
+  vignetteFactor,
+  grainOffset,
+  seedFromId,
+  LUT_SIZE,
+} from './colorPipeline';
 
-// Internal imports for the JS Skia fallback path below. The re-export
-// above is the public API; these imports are private to this module so
-// the offscreen renderer can use the same matrices without redefining
-// them (single source of truth enforced by filterMatrixAgreement.test.ts).
 import {
-  IDENTITY_MATRIX as _IDENTITY,
-  FILTER_PRESET_MATRICES as _FILTERS,
-  interpolateMatrix as _interpolate,
-  isIdentityMatrix as _isIdentity,
-  multiplyMatrix as _multiply,
-} from './filterMatrices';
+  compileEffectStack,
+  seedFromId,
+  type CompiledEffects,
+  type EffectNodeLike,
+} from './colorPipeline';
+import {
+  developUniformArray,
+  getChromaKeyEffect,
+  getDevelopEffect,
+  getLutImage,
+  needsDevelopShader,
+} from './effectShader';
+import {
+  chromaKeyUniformArray,
+  type ChromaKeySettings,
+} from './chromaKey';
+import {
+  GRID_ZOOM_SIZE,
+  gridCellRects,
+  normalizeGridLayout,
+} from './gridLayout';
+import { normalizeMotionEffect } from './motionEffects';
 
 // Lazy proxy — throws on use if native module is not linked, but allows
 // imports at module load time without crashing.
@@ -208,40 +233,7 @@ export const ThryftMediaExportModule = new Proxy(
 // import from the app's creator domain, preserving the dependency
 // direction (app → module, never module → app).
 
-interface JsRecipeNode {
-  type: 'matrix' | 'adjust' | 'blur' | 'grain' | 'vignette';
-  matrix?: number[];
-  amount?: number;
-  radius?: number;
-  exposure?: number;
-  contrast?: number;
-  highlights?: number;
-  shadows?: number;
-  saturation?: number;
-  temperature?: number;
-  tint?: number;
-  fade?: number;
-  vignette?: number;
-  sharpness?: number;
-}
-
-interface JsEffectNode {
-  type: 'filter' | 'adjust' | 'blur' | 'vignette';
-  id?: string;
-  amount?: number;
-  recipe?: JsRecipeNode[];
-  exposure?: number;
-  contrast?: number;
-  highlights?: number;
-  shadows?: number;
-  saturation?: number;
-  temperature?: number;
-  tint?: number;
-  fade?: number;
-  vignette?: number;
-  sharpness?: number;
-  radius?: number;
-}
+type JsEffectNode = EffectNodeLike;
 
 interface JsLayerPayload {
   // media
@@ -251,6 +243,15 @@ interface JsLayerPayload {
   opacity?: number;
   filterId?: string;
   focalPoint?: { x: number; y: number };
+  // Green-screen (chroma key) recipe from capture — backdrop composited
+  // under the keyed media via CHROMA_KEY_SKSL.
+  greenScreen?: {
+    backgroundUri?: string;
+    keyColor?: string;
+    tolerance?: number;
+    feather?: number;
+    despill?: number;
+  };
   effects?: JsEffectNode[];
   // text
   text?: string;
@@ -332,206 +333,22 @@ interface JsDocument {
   assetRegistry?: Record<string, { uri: string }>;
 }
 
-// ── Color matrix math ─────────────────────────────────────────────
-// IDENTITY_MATRIX, FILTER_PRESET_MATRICES, interpolateMatrix,
-// isIdentityMatrix, and multiplyMatrix are imported from
-// `./filterMatrices` (see the re-export block above). The inline
-// definitions were removed to preserve a single source of truth
-// across the JS export renderer, the backend SVG renderer, and the
-// Skia preview. The cross-renderer agreement test
-// (`filterMatrixAgreement.test.ts`) fails loudly if any copy drifts.
+// ── Colour pipeline ─────────────────────────────────────────────────
+// Effect stacks compile through `compileEffectStack` (./colorPipeline) —
+// the same module the backend vendors verbatim and the RN preview calls —
+// then render through the develop RuntimeEffect (./effectShader) with a
+// baked 3D LUT. There is no matrix fold or overlay duplication: every
+// renderer produces the same pixels.
 
-function makeScaleMatrix(r: number, g: number, b: number, a: number): number[] {
-  return [r, 0, 0, 0, 0, 0, g, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, a, 0];
-}
-
-function makeContrastMatrix(factor: number): number[] {
-  const offset = 0.5 * (1 - factor);
-  return [
-    factor, 0, 0, 0, offset,
-    0, factor, 0, 0, offset,
-    0, 0, factor, 0, offset,
-    0, 0, 0, 1, 0,
-  ];
-}
-
-function makeSaturationMatrix(s: number): number[] {
-  const sr = (1 - s) * 0.213;
-  const sg = (1 - s) * 0.715;
-  const sb = (1 - s) * 0.072;
-  return [
-    sr + s, sg, sb, 0, 0,
-    sr, sg + s, sb, 0, 0,
-    sr, sg, sb + s, 0, 0,
-    0, 0, 0, 1, 0,
-  ];
-}
-
-function makeTemperatureMatrix(t: number): number[] {
-  return [
-    1 + t, 0, 0, 0, 0,
-    0, 1, 0, 0, 0,
-    0, 0, 1 - t, 0, 0,
-    0, 0, 0, 1, 0,
-  ];
-}
-
-function makeTintMatrix(t: number): number[] {
-  return [
-    1 + t, 0, 0, 0, 0,
-    0, 1 - t, 0, 0, 0,
-    0, 0, 1 + t, 0, 0,
-    0, 0, 0, 1, 0,
-  ];
-}
-
-function makeFadeMatrix(fade: number): number[] {
-  const lift = fade * 0.15;
-  return [
-    1 - lift, 0, 0, 0, lift,
-    0, 1 - lift, 0, 0, lift,
-    0, 0, 1 - lift, 0, lift,
-    0, 0, 0, 1, 0,
-  ];
-}
-
-// isIdentityMatrix, FILTER_PRESET_MATRICES, and interpolateMatrix are
-// imported from ./filterMatrices (see the re-export block near the top
-// of this file). The inline copies were removed to preserve a single
-// source of truth — the cross-renderer agreement test enforces parity.
-
-/**
- * Build a 4×5 color matrix from a composition adjust effect node.
- * Mirrors `buildAdjustmentMatrix` in EffectEvaluator.ts so the JS export
- * produces the same color grading as the live preview.
- */
-function buildAdjustmentMatrix(adjust: Omit<JsRecipeNode, 'type'>): number[] {
-  let matrix = [..._IDENTITY];
-  if (adjust.exposure) {
-    const gain = Math.pow(2, adjust.exposure);
-    matrix = _multiply(matrix, makeScaleMatrix(gain, gain, gain, 1));
-  }
-  if (adjust.contrast) {
-    matrix = _multiply(matrix, makeContrastMatrix(1 + adjust.contrast));
-  }
-  if (adjust.saturation) {
-    matrix = _multiply(matrix, makeSaturationMatrix(1 + adjust.saturation));
-  }
-  if (adjust.temperature) {
-    matrix = _multiply(matrix, makeTemperatureMatrix(adjust.temperature * 0.15));
-  }
-  if (adjust.tint) {
-    matrix = _multiply(matrix, makeTintMatrix(adjust.tint * 0.1));
-  }
-  if (adjust.fade && adjust.fade > 0) {
-    matrix = _multiply(matrix, makeFadeMatrix(adjust.fade));
-  }
-  return matrix;
-}
-
-interface JsEvaluatedEffects {
-  colorMatrix?: number[];
-  blurRadius?: number;
-  vignetteAmount?: number;
-  grainAmount?: number;
-}
-
-/**
- * Evaluate a composition effect stack into renderable parameters.
- * Mirrors `evaluateCompositionEffectStack` in
- * src/creator/core/playback/EffectEvaluator.ts — the two must agree so a
- * published export matches the authored preview (WYSIWYG).
- *
- * `filter` nodes: named presets resolve by `id` against the inlined
- * FILTER_PRESET_MATRICES; registry effects (e.g. `ai:<id>`) persist their
- * baked `recipe` (render(1) nodes) which is folded here — previously the
- * recipe was ignored and registry effects exported as identity.
- * `blur` produces an image-filter radius; `vignette`/`grain` produce
- * overlay amounts drawn over the layer rect.
- */
-function evaluateEffects(effects: JsEffectNode[] | undefined): JsEvaluatedEffects {
-  if (!effects || effects.length === 0) return {};
-  let colorMatrix: number[] | undefined;
-  let blurRadius = 0;
-  let vignetteAmount = 0;
-  let grainAmount = 0;
-  let hasBlur = false;
-  let hasVignette = false;
-  let hasGrain = false;
-
-  const foldRecipe = (recipe: JsRecipeNode[], amount: number): void => {
-    for (const rn of recipe) {
-      switch (rn.type) {
-        case 'matrix': {
-          if (!rn.matrix) break;
-          const m = _interpolate(rn.matrix, amount);
-          colorMatrix = colorMatrix ? _multiply(colorMatrix, m) : m;
-          break;
-        }
-        case 'adjust': {
-          const m = buildAdjustmentMatrix(rn);
-          colorMatrix = colorMatrix ? _multiply(colorMatrix, m) : m;
-          if (rn.vignette !== undefined && rn.vignette > 0) {
-            vignetteAmount += rn.vignette * amount;
-            hasVignette = true;
-          }
-          break;
-        }
-        case 'blur': {
-          blurRadius = Math.max(blurRadius, (rn.radius ?? 0) * amount);
-          hasBlur = true;
-          break;
-        }
-        case 'grain': {
-          grainAmount += (rn.amount ?? 0) * amount;
-          hasGrain = true;
-          break;
-        }
-        case 'vignette': {
-          vignetteAmount += (rn.amount ?? 0) * amount;
-          hasVignette = true;
-          break;
-        }
-      }
-    }
-  };
-
-  for (const node of effects) {
-    if (node.type === 'adjust') {
-      const m = buildAdjustmentMatrix(node);
-      colorMatrix = colorMatrix ? _multiply(colorMatrix, m) : m;
-      if (node.vignette !== undefined && node.vignette > 0) {
-        vignetteAmount += node.vignette;
-        hasVignette = true;
-      }
-    } else if (node.type === 'filter') {
-      const amount = clamp(node.amount ?? 0, 0, 1);
-      if (node.recipe && node.recipe.length > 0) {
-        foldRecipe(node.recipe, amount);
-      } else {
-        // Named preset: resolve by id. Unknown/retired IDs fail closed
-        // to identity (no effect).
-        const target = node.id ? _FILTERS[node.id] : undefined;
-        if (target) {
-          const m = _interpolate(target, amount);
-          colorMatrix = colorMatrix ? _multiply(colorMatrix, m) : m;
-        }
-      }
-    } else if (node.type === 'blur') {
-      blurRadius = Math.max(blurRadius, node.radius ?? 0);
-      hasBlur = true;
-    } else if (node.type === 'vignette') {
-      vignetteAmount += node.amount ?? 0;
-      hasVignette = true;
-    }
-  }
-
-  const result: JsEvaluatedEffects = {};
-  if (colorMatrix && !_isIdentity(colorMatrix)) result.colorMatrix = colorMatrix;
-  if (hasBlur && blurRadius > 0) result.blurRadius = blurRadius;
-  if (hasVignette && vignetteAmount > 0) result.vignetteAmount = Math.min(1, vignetteAmount);
-  if (hasGrain && grainAmount > 0) result.grainAmount = Math.min(1, grainAmount);
-  return result;
+/** Compute the localMatrix mapping dest-space shader coords → src texels. */
+function srcToDestMatrix(
+  sx: number, sy: number, sw: number, sh: number,
+  dx: number, dy: number, dw: number, dh: number,
+): ReturnType<typeof Skia.Matrix> {
+  return Skia.Matrix()
+    .translate(sx, sy)
+    .scale(sw / dw, sh / dh)
+    .translate(-dx, -dy);
 }
 
 // ── Helpers ──
@@ -604,6 +421,7 @@ function drawMediaLayer(
   canvasH: number,
   image: SkImage | null,
   mask?: SkImage,
+  greenScreenBg?: SkImage,
 ): void {
   if (!image) return;
   const p = layer.payload;
@@ -621,22 +439,27 @@ function drawMediaLayer(
   paint.setBlendMode(BlendMode.SrcOver);
   paint.setAlphaf(layerOpacity);
 
-  // Full effect-stack evaluation — color matrix + blur + vignette + grain,
-  // including baked recipes for registry (ai:) effects.
-  const evaluated = evaluateEffects(p.effects);
-  if (evaluated.colorMatrix) {
-    const cf = Skia.ColorFilter.MakeMatrix(evaluated.colorMatrix);
-    if (cf) paint.setColorFilter(cf);
-  }
-  if (evaluated.blurRadius && evaluated.blurRadius > 0) {
+  // Compile the effect stack through the canonical pipeline — the same
+  // compiled ops drive the develop RuntimeEffect here, the studio preview,
+  // and the backend pixel pass.
+  const compiled: CompiledEffects = compileEffectStack(p.effects);
+  if (compiled.blurRadius > 0) {
     const blur = Skia.ImageFilter.MakeBlur(
-      evaluated.blurRadius, evaluated.blurRadius, TileMode.Clamp, null);
+      compiled.blurRadius, compiled.blurRadius, TileMode.Clamp, null);
     if (blur) paint.setImageFilter(blur);
   }
 
   const srcW = image.width();
   const srcH = image.height();
   const fit = p.contentFit ?? 'cover';
+  const destRect = { x: dx, y: dy, width: dw, height: dh };
+
+  // Develop-shader path: any colour grade, sharpness, vignette, or grain
+  // renders through the RuntimeEffect with the baked 3D LUT — identical
+  // maths to the studio preview and the backend.
+  const useDevelop = needsDevelopShader(compiled);
+  const developEffect = useDevelop ? getDevelopEffect() : null;
+  const lutImage = useDevelop && developEffect ? getLutImage(compiled) : null;
 
   canvas.save();
   // Rotate around the layer center.
@@ -644,61 +467,135 @@ function drawMediaLayer(
     canvas.rotate(layer.rotation, layer.x * canvasW, layer.y * canvasH);
   }
 
+  // ── Green-screen composite ──
+  // The chroma-key recipe: the backdrop cover-fills the layer bounds
+  // UNDER the keyed media — painted before the mask saveLayer so a cutout
+  // mask shapes only the foreground, matching the backend's
+  // mask → composite-over-backdrop ordering. The recipe only exists when
+  // the authored fields and the decoded backdrop are all present.
+  const gs = p.greenScreen;
+  const useChromaKey = !!gs?.backgroundUri && !!gs?.keyColor && !!greenScreenBg;
+  const chromaEffect = useChromaKey ? getChromaKeyEffect() : null;
+  if (useChromaKey) {
+    // Layer opacity fades the WHOLE composite (backdrop included) — the
+    // backend scales alpha after compositing — so the group draws into a
+    // saveLayer that carries the alpha and the media paint draws opaque.
+    const groupPaint = Skia.Paint();
+    groupPaint.setAlphaf(layerOpacity);
+    canvas.saveLayer(groupPaint);
+    paint.setAlphaf(1);
+    const bgPaint = Skia.Paint();
+    bgPaint.setAntiAlias(true);
+    drawFittedImage(canvas, greenScreenBg!, bgPaint, destRect, 'cover');
+  }
+
   if (mask) {
     canvas.saveLayer();
     canvas.clipRect({ x: dx, y: dy, width: dw, height: dh }, ClipOp.Intersect, true);
   }
 
-  if (fit === 'fill') {
-    canvas.drawImageRect(
-      image,
-      { x: 0, y: 0, width: srcW, height: srcH },
-      { x: dx, y: dy, width: dw, height: dh },
-      paint,
-    );
-  } else if (fit === 'contain') {
-    const fitted = containDestRect(srcW, srcH, dx, dy, dw, dh);
-    canvas.drawImageRect(
-      image,
-      { x: 0, y: 0, width: srcW, height: srcH },
-      { x: fitted.x, y: fitted.y, width: fitted.width, height: fitted.height },
-      paint,
-    );
+  // Grid collage — `payload.gridLayout`: the layer tiles into an N×N
+  // grid where EVERY cell shows the whole layer content (IG
+  // `fract(uv*N)` semantics). Each cell draws the same fitted source
+  // rect into its own destination — the still carries the settled
+  // layout (the intro is motion; see gridLayout.ts's degrade contract).
+  // The `grid-zoom` motion preset rests on a 3×3 grid at t = 0 — the
+  // frame-0 pose is what a still can honestly carry (the zoom itself
+  // needs a moving canvas).
+  const grid = normalizeGridLayout(p.gridLayout);
+  const gridZoomFx = !grid ? normalizeMotionEffect(p.motionEffect) : undefined;
+  const gridZoom = gridZoomFx?.id === 'grid-zoom' && gridZoomFx.intensity > 0;
+  const destRects = grid
+    ? gridCellRects(grid.size, dw, dh).map((c) => ({
+        x: dx + c.x, y: dy + c.y, width: c.width, height: c.height,
+      }))
+    : gridZoom
+      ? gridCellRects(GRID_ZOOM_SIZE, dw, dh).map((c) => ({
+          x: dx + c.x, y: dy + c.y, width: c.width, height: c.height,
+        }))
+      : [destRect];
+
+  // Source rect for the fit mode, then map dest-space shader coords →
+  // src texels via the image shader's localMatrix. Needed by the develop
+  // shader AND the chroma-key shader (which wraps the same sampling).
+  const needsShaderDraw = (developEffect && lutImage) || (useChromaKey && chromaEffect);
+  if (needsShaderDraw) {
+    let src = { x: 0, y: 0, width: srcW, height: srcH };
+    if (fit === 'cover') {
+      src = coverSrcRect(srcW, srcH, dw, dh, p.focalPoint);
+    }
+    for (const cellRect of destRects) {
+      let dest = cellRect;
+      if (fit === 'contain') {
+        dest = containDestRect(srcW, srcH, cellRect.x, cellRect.y, cellRect.width, cellRect.height);
+      }
+      const imageShader = image.makeShaderOptions(
+        TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None,
+        srcToDestMatrix(src.x, src.y, src.width, src.height, dest.x, dest.y, dest.width, dest.height),
+      );
+      // Keyed foreground: the media sampled through CHROMA_KEY_SKSL — the
+      // same maths the backend raster pass and the editor preview run.
+      const fgShader = useChromaKey && chromaEffect
+        ? chromaEffect.makeShaderWithChildren(
+            chromaKeyUniformArray({
+              keyColor: gs!.keyColor!,
+              tolerance: gs!.tolerance ?? 0.4,
+              feather: gs!.feather ?? 2,
+              despill: gs!.despill,
+            } as ChromaKeySettings),
+            [imageShader],
+          )
+        : imageShader;
+      if (developEffect && lutImage) {
+        const lutShader = lutImage.makeShaderOptions(
+          TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None,
+        );
+        // The keyed output becomes the develop shader's `image` child —
+        // key on captured pixels, grade the despilled survivors. Uniforms
+        // carry the LAYER rect, not the cell rect: vignette/grain evaluate
+        // over the whole frame once (the preview's tiled develop shader
+        // does the same — a per-cell vignette would be a different look).
+        const shader = developEffect.makeShaderWithChildren(
+          developUniformArray(compiled, destRect.x, destRect.y, destRect.width, destRect.height, seedFromId(layer.id)),
+          [fgShader, lutShader],
+        );
+        paint.setShader(shader);
+      } else {
+        paint.setShader(fgShader);
+      }
+      canvas.drawRect(cellRect, paint);
+    }
   } else {
-    // cover
-    const src = coverSrcRect(srcW, srcH, dw, dh, p.focalPoint);
-    canvas.drawImageRect(
-      image,
-      { x: src.x, y: src.y, width: src.width, height: src.height },
-      { x: dx, y: dy, width: dw, height: dh },
-      paint,
-    );
+    for (const cellRect of destRects) {
+      if (fit === 'fill') {
+        canvas.drawImageRect(
+          image,
+          { x: 0, y: 0, width: srcW, height: srcH },
+          cellRect,
+          paint,
+        );
+      } else if (fit === 'contain') {
+        const fitted = containDestRect(srcW, srcH, cellRect.x, cellRect.y, cellRect.width, cellRect.height);
+        canvas.drawImageRect(
+          image,
+          { x: 0, y: 0, width: srcW, height: srcH },
+          { x: fitted.x, y: fitted.y, width: fitted.width, height: fitted.height },
+          paint,
+        );
+      } else {
+        // cover — every cell draws the SAME layer-level crop: each cell
+        // shows the whole layer content at 1/N, the fract-tile grammar.
+        const src = coverSrcRect(srcW, srcH, dw, dh, p.focalPoint);
+        canvas.drawImageRect(
+          image,
+          { x: src.x, y: src.y, width: src.width, height: src.height },
+          cellRect,
+          paint,
+        );
+      }
+    }
   }
 
-  // Vignette + grain overlays — same parameters as the preview renderer
-  // (MediaLayerContent): radial gradient darkening toward the edges, and
-  // turbulence noise at overlay blend capped at 40% alpha.
-  if (evaluated.vignetteAmount && evaluated.vignetteAmount > 0) {
-    const vp = Skia.Paint();
-    const shader = Skia.Shader.MakeRadialGradient(
-      { x: dx + dw / 2, y: dy + dh / 2 },
-      Math.max(dw, dh) * 0.75,
-      [Skia.Color('rgba(0,0,0,0)'), Skia.Color('rgba(0,0,0,1)')],
-      null,
-      TileMode.Clamp,
-    );
-    vp.setShader(shader);
-    vp.setAlphaf(Math.min(1, evaluated.vignetteAmount) * layerOpacity);
-    canvas.drawRect({ x: dx, y: dy, width: dw, height: dh }, vp);
-  }
-  if (evaluated.grainAmount && evaluated.grainAmount > 0) {
-    const gp = Skia.Paint();
-    const shader = Skia.Shader.MakeTurbulence(0.9, 0.9, 2, 0, 0, 0);
-    gp.setShader(shader);
-    gp.setBlendMode(BlendMode.Overlay);
-    gp.setAlphaf(Math.min(1, evaluated.grainAmount) * 0.4 * layerOpacity);
-    canvas.drawRect({ x: dx, y: dy, width: dw, height: dh }, gp);
-  }
   if (mask) {
     const composite = Skia.Paint();
     composite.setBlendMode(BlendMode.DstIn);
@@ -709,6 +606,10 @@ function drawMediaLayer(
     maskPaint.setAntiAlias(true);
     drawFittedImage(canvas, mask, maskPaint, { x: dx, y: dy, width: dw, height: dh }, fit, p.focalPoint);
     canvas.restore();
+    canvas.restore();
+  }
+  if (useChromaKey) {
+    // Close the opacity-carrying group opened for the keyed composite.
     canvas.restore();
   }
   canvas.restore();
@@ -1123,7 +1024,8 @@ export async function jsExportImage(
       switch (layer.type) {
         case 'media': {
           const image = images.get(`media:${layer.id}`) ?? null;
-          drawMediaLayer(canvas, layer, canvasW, canvasH, image, images.get(`mask:${layer.id}`));
+          drawMediaLayer(canvas, layer, canvasW, canvasH, image, images.get(`mask:${layer.id}`),
+            images.get(`greenScreenBg:${layer.id}`));
           break;
         }
         case 'gif': {

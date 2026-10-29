@@ -8,6 +8,7 @@
  *
  * @module filterConfig
  */
+import { FILTER_PRESET_MATRICES } from '../../../../modules/thryft-media-export/src/filterMatrices';
 
 // ── Filter types ───────────────────────────────────────────────────
 // The union includes the 10 flagship named filters while retaining legacy
@@ -34,7 +35,30 @@ export type ImageFilter =
   | 'crema'
   | 'ludwig'
   | 'aden'
-  | 'perpetua';
+  | 'perpetua'
+  // IG catalog ports — all resolve through NAMED_FILTER_RECIPES
+  | 'amaro'
+  | 'hefe'
+  | 'hudson'
+  | 'inkwell'
+  | 'nashville'
+  | 'sierra'
+  | 'valencia'
+  | 'willow'
+  | 'xpro2'
+  | 'lo_fi'
+  | 'mayfair'
+  | 'rise'
+  | 'tritone'
+  | 'grainy'
+  | 'color_leak'
+  | 'cinema_blue'
+  | 'cinema_red'
+  | 'boost'
+  | 'boost_cool'
+  | 'boost_warm'
+  | 'anti_lux'
+  | 'ayra_starr';
 
 /**
  * Real filter effect definition.
@@ -69,9 +93,11 @@ export interface FilterConfig {
   /** New flagship real-effect definition */
   effect?: FilterEffect;
   /**
-   * Skia ColorMatrix — 4x5 row-major array of 20 floats for GPU-accelerated
-   * filter processing. Represents the full filter effect at intensity 1.
-   * At intensity 0 the identity matrix is used (original image).
+   * Skia ColorMatrix — 4x5 row-major array of 20 floats. APPROXIMATION of
+   * the named recipe in `colorPipeline.NAMED_FILTER_RECIPES` (derived via
+   * `deriveApproxMatrix`), kept ONLY for the live camera frame processor,
+   * which cannot run the LUT pipeline. Every other surface renders the
+   * recipe through the develop shader/LUT — never this matrix.
    *
    * Format: [R', G', B', A', offset] per row
    *   R' = R*m[0] + G*m[1] + B*m[2] + A*m[3] + m[4]
@@ -126,115 +152,70 @@ export const FILTERS: FilterConfig[] = [
     name: 'normal',
     label: 'Normal',
     effect: {},
-    colorMatrix: IDENTITY_MATRIX,
+    colorMatrix: FILTER_PRESET_MATRICES['normal'],
   },
   {
     name: 'warm',
     label: 'Warm',
     effect: { warmth: 20, saturation: 10 },
     // Increase R, decrease B, slight G lift — warm orange tone
-    colorMatrix: [
-      1.12, 0, 0, 0, 0.02,
-      0, 1.02, 0, 0, 0,
-      0, 0, 0.88, 0, -0.02,
-      0, 0, 0, 1, 0,
-    ],
+    colorMatrix: FILTER_PRESET_MATRICES['warm'],
   },
   {
     name: 'cool',
     label: 'Cool',
     effect: { warmth: -20, saturation: 10 },
     // Increase B, decrease R — cool blue tone
-    colorMatrix: [
-      0.88, 0, 0, 0, -0.02,
-      0, 1.02, 0, 0, 0,
-      0, 0, 1.12, 0, 0.02,
-      0, 0, 0, 1, 0,
-    ],
+    colorMatrix: FILTER_PRESET_MATRICES['cool'],
   },
   {
     name: 'vintage',
     label: 'Vintage',
     effect: { contrast: -10, warmth: 15, saturation: -20, vignette: 0.3 },
     // Sepia-blended with identity (~70%) + reduced saturation
-    colorMatrix: [
-      0.575, 0.538, 0.132, 0, 0,
-      0.544, 0.480, 0.118, 0, 0,
-      0.390, 0.374, 0.092, 0, 0,
-      0, 0, 0, 1, 0,
-    ],
+    colorMatrix: FILTER_PRESET_MATRICES['vintage'],
   },
   {
     name: 'bw',
     label: 'B&W',
     effect: { saturation: -100, contrast: 10 },
     // Grayscale (luminance weights) + slight contrast boost
-    colorMatrix: [
-      0.329, 0.646, 0.125, 0, -0.05,
-      0.329, 0.646, 0.125, 0, -0.05,
-      0.329, 0.646, 0.125, 0, -0.05,
-      0, 0, 0, 1, 0,
-    ],
+    colorMatrix: FILTER_PRESET_MATRICES['bw'],
   },
   {
     name: 'cinematic',
     label: 'Cinematic',
     effect: { contrast: 15, saturation: -5, warmth: -5, vignette: 0.2 },
     // High contrast + slight cool tint in shadows
-    colorMatrix: [
-      1.15, 0, 0, 0, -0.075,
-      0, 1.15, 0, 0, -0.075,
-      0, 0, 1.20, 0, -0.10,
-      0, 0, 0, 1, 0,
-    ],
+    colorMatrix: FILTER_PRESET_MATRICES['cinematic'],
   },
   {
     name: 'fade',
     label: 'Fade',
     effect: { contrast: -15, saturation: -10, brightness: 5 },
     // Reduced contrast + desaturated + lifted blacks
-    colorMatrix: [
-      0.82, 0.08, 0.08, 0, 0.06,
-      0.08, 0.82, 0.08, 0, 0.06,
-      0.08, 0.08, 0.82, 0, 0.06,
-      0, 0, 0, 1, 0,
-    ],
+    colorMatrix: FILTER_PRESET_MATRICES['fade'],
   },
   {
     name: 'vivid',
     label: 'Vivid',
     effect: { saturation: 25, contrast: 10 },
     // High saturation (s≈1.3) + contrast boost (1.1)
-    colorMatrix: [
-      1.331, -0.194, -0.038, 0, -0.05,
-      -0.099, 1.236, -0.038, 0, -0.05,
-      -0.099, -0.194, 1.392, 0, -0.05,
-      0, 0, 0, 1, 0,
-    ],
+    colorMatrix: FILTER_PRESET_MATRICES['vivid'],
   },
   {
     name: 'noir',
     label: 'Noir',
     effect: { saturation: -100, contrast: 25, vignette: 0.4 },
     // High-contrast grayscale — deep blacks, bright whites
-    colorMatrix: [
-      0.389, 0.763, 0.148, 0, -0.15,
-      0.389, 0.763, 0.148, 0, -0.15,
-      0.389, 0.763, 0.148, 0, -0.15,
-      0, 0, 0, 1, 0,
-    ],
+    colorMatrix: FILTER_PRESET_MATRICES['noir'],
   },
   {
     name: 'golden',
     label: 'Golden',
     effect: { warmth: 25, brightness: 5, saturation: 10 },
     // Warm golden tone + slight saturation + brightness lift
-    colorMatrix: [
-      1.15, 0.05, 0, 0, 0.03,
-      0.05, 1.05, 0.02, 0, 0.01,
-      0, 0.02, 0.82, 0, -0.02,
-      0, 0, 0, 1, 0,
-    ],
+    colorMatrix: FILTER_PRESET_MATRICES['golden'],
   },
 ];
 

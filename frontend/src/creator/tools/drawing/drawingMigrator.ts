@@ -28,7 +28,10 @@ export const DRAWING_DOC_VERSION = 1;
 type DrawPayload = Extract<CreatorLayer, { type: 'draw' }>['payload'];
 type DrawStrokePayload = DrawPayload['strokes'][number];
 
-const VALID_TOOLS = new Set<BrushType>(['pen', 'marker', 'highlighter', 'neon', 'eraser', 'emoji']);
+const VALID_TOOLS = new Set<BrushType>([
+  'pen', 'marker', 'highlighter', 'neon', 'glow', 'chalk', 'eraser', 'emoji',
+  'wiggle', 'electricity', 'glitter', 'water', 'pixelate',
+]);
 const HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 function finite(value: unknown): value is number {

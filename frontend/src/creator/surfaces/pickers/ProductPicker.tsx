@@ -16,7 +16,8 @@ import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { IconGrammar } from '../../../theme/designTokens';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
+import { IconGrammar, Control, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -328,9 +329,9 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
 
   const renderProductItem = useCallback<ListRenderItem<ListingSearchResult>>(({ item }) => (
     <Pressable onPress={() => handleSelect(item)} style={styles.resultRow} accessibilityLabel={`Select ${item.title}`}
-    accessibilityHint="Adds this listing to the canvas" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+    accessibilityHint="Adds this listing to the canvas" accessibilityRole="button" >
       <View style={styles.resultThumb}>
-        {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.resultThumbImg} /> : <AppIcon name="bag-handle-outline" size={IconGrammar.metadata} color="textSecondary" opticalCenter={true} accessible={false} />}
+        {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.resultThumbImg} /> : <CreatorGlyph name="product-tag" size={IconGrammar.metadata} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />}
       </View>
       <View style={styles.resultInfo}>
         <Text style={styles.resultName} numberOfLines={1}>{item.title}</Text>
@@ -395,7 +396,7 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
         <View style={styles.errorBody}>
           <Text style={styles.errorText}>Couldn't load items</Text>
           <Pressable onPress={handleRetry} style={styles.retryBtn} accessibilityLabel="Retry"
-          accessibilityHint="Retries loading listings" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          accessibilityHint="Retries loading listings" accessibilityRole="button" hitSlop={HitSlop.around(Control.chrome)} >
             <Text style={styles.retryBtnText}>Retry</Text>
           </Pressable>
         </View>

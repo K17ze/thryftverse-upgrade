@@ -40,7 +40,7 @@ import {
   useInvalidateCoOwnAsset,
 } from '../platform/server/useCoOwnQueries';
 import { CO_OWN_FEE_RATE } from '../utils/tradeFlow';
-import { formatCoOwnIze } from '../utils/currency';
+import { formatCoOwnGbp } from '../utils/currency';
 import {
   CommerceMediaStage,
   CommerceStateCanvas,
@@ -240,9 +240,10 @@ export default function AssetDetailScreen() {
   // segmented nav back into view. Wire the context to the ScrollView
   // ref so the call is live instead of a no-op default.
   const scrollRef = React.useRef<Reanimated.ScrollView>(null);
+  const [sectionNavOffsetY, setSectionNavOffsetY] = React.useState(0);
   const scrollToY = React.useCallback((y: number) => {
-    scrollRef.current?.scrollTo({ y, animated: true });
-  }, []);
+    scrollRef.current?.scrollTo({ y, animated: !reducedMotion });
+  }, [reducedMotion]);
   const coOwnScrollValue = React.useMemo(() => ({ scrollToY }), [scrollToY]);
 
   // ── Last distribution fetch — most recent distribution for this asset.
@@ -1043,6 +1044,9 @@ export default function AssetDetailScreen() {
           isFav={social.isLiked}
           isSaved={social.isSavedToCollection}
           showDefaultControls={false}
+          thumbnailPlacement="below"
+          showThumbnailStrip={images.length > 1}
+          showPageIndicator={false}
           heightFraction={isVeryCompact ? 0.42 : isCompact ? 0.40 : 0.38}
           initialIndex={fullscreenIndex}
           onActiveIndexChange={setFullscreenIndex}
@@ -1119,9 +1123,11 @@ export default function AssetDetailScreen() {
             scrolling content does not show through the transparent
             nav background.
             ════════════════════════════════════════════════════════════ */}
-        <View style={[styles.stickyNavContainer, { backgroundColor: colors.background }]}>
+        <View style={[styles.stickyNavContainer, { backgroundColor: colors.background }]}
+          onLayout={(event) => setSectionNavOffsetY(event.nativeEvent.layout.y)}>
           <CoOwnSegmentNav
             activeTab={activeTab}
+            contentOffsetY={sectionNavOffsetY}
             onTabChange={setActiveTab}
             hasActiveOrders={hasActiveOrders}
             hasUnclaimedDistributions={lastDistribution != null && lastDistribution.status !== 'settled'}
@@ -1279,7 +1285,7 @@ export default function AssetDetailScreen() {
         hasIncompleteRights={hasIncompleteRights}
         availableUnits={availableUnits}
         priceLabel={dominantPriceLabel}
-        priceValue={formatCoOwnIze(dominantPriceValue)}
+        priceValue={formatCoOwnGbp(dominantPriceValue)}
         showProtectionStrip={Boolean(asset.buyerProtection && asset.buyerProtectionTermsUrl)}
         onRetryHoldings={retryHoldings}
         onRetryOrderBook={retryOrderBook}

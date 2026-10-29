@@ -28,7 +28,7 @@ import {
   StyleSheet,
   ScrollView } from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
-import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
+import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../controls/CreatorGlyph';
 import {
   Space,
   Radius,
@@ -82,6 +82,15 @@ export interface CaptureToolsSheetProps {
   onToggleMultiCapture: () => void;
   multiCaptureCount: number;
   hasCapturedUri: boolean;
+  // ── Photobooth (N-shot strip) ──
+  photoboothMode: boolean;
+  onTogglePhotobooth: () => void;
+  // ── Boomerang (forward+reverse clip) ──
+  boomerangMode: boolean;
+  onToggleBoomerang: () => void;
+  // ── Layout mode (grid collage capture) ──
+  layoutSize: number | null;
+  onLayoutChange: (size: number | null) => void;
   // ── Mode gating ──
   isVisualSearch: boolean;
   // ── Recording state (disables some tools while recording) ──
@@ -109,7 +118,15 @@ const SPEED_MODES = [
   { label: '3×', value: '3' },
 ];
 
-const ROW_HEIGHT = 52; // ≥44pt touch target
+// Layout grid sizes offered in the camera (IG `LAYOUT` grammar: 2×2,
+// 3×3, 4×4 — the payload schema and every renderer accept up to 8,
+// but denser grids read as noise at capture-guide scale).
+const LAYOUT_SIZES = [2, 3, 4] as const;
+
+// Menu/tool rows share the one named 48pt row box (Depop's
+// `simple_list_item_height` = 52dp and `category_list_item_height` = 48dp
+// straddle it; the token is the value all four references publish).
+const ROW_HEIGHT = Control.row;
 const ROW_ICON_SIZE = IconGrammar.standard;
 
 // ── Component ──────────────────────────────────────────────────────
@@ -135,6 +152,12 @@ export function CaptureToolsSheet({
   onToggleMultiCapture,
   multiCaptureCount,
   hasCapturedUri,
+  photoboothMode,
+  onTogglePhotobooth,
+  boomerangMode,
+  onToggleBoomerang,
+  layoutSize,
+  onLayoutChange,
   isVisualSearch,
   isRecording,
   videoCaptureEnabled = true }: CaptureToolsSheetProps): React.ReactElement {
@@ -182,9 +205,27 @@ export function CaptureToolsSheet({
     onToggleMultiCapture();
   }, [onToggleMultiCapture]);
 
+  const handlePhotoboothToggle = useCallback(() => {
+    onTogglePhotobooth();
+  }, [onTogglePhotobooth]);
+
+  const handleBoomerangToggle = useCallback(() => {
+    onToggleBoomerang();
+  }, [onToggleBoomerang]);
+
+  const handleLayoutSelect = useCallback(
+    (size: number | null) => {
+      onLayoutChange(size);
+    },
+    [onLayoutChange],
+  );
+
   // Tools that are not applicable in visual-search mode
   const showMultiCapture = !isVisualSearch;
   const showHandsFree = !isVisualSearch && videoCaptureEnabled;
+  const showPhotobooth = !isVisualSearch;
+  const showBoomerang = !isVisualSearch && videoCaptureEnabled;
+  const showLayout = !isVisualSearch;
   // Gate dormant tools by the capability registry — the registry is the
   // single source of truth for which capabilities have verified edit,
   // viewer, export, and backend support. Green screen and speed control
@@ -216,7 +257,7 @@ export function CaptureToolsSheet({
         {/* ── Timer ───────────────────────────────────────────────── */}
         <View style={styles.section}>
           <View style={styles.rowLabelWrap}>
-            <AppIcon name="timer-outline" size="standard" color="textSecondary" decorative />
+            <CreatorGlyph name="timer" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
             <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t('camera.toolsTimer')}</Text>
           </View>
           <View style={styles.chipRow}>
@@ -271,6 +312,7 @@ export function CaptureToolsSheet({
         {!isVisualSearch ? (
           <ToggleRow
             icon="crop-outline"
+            glyph="safe-zone"
             label={t('camera.toolsFramingGuide')}
             active={framingMode}
             onPress={handleFramingModeToggle}
@@ -335,7 +377,7 @@ export function CaptureToolsSheet({
         {/* ── Green screen ────────────────────────────────────────── */}
         {showGreenScreen && (
           <NavRow
-            icon={greenScreenActive ? 'color-fill' : 'color-fill-outline'}
+            icon="color-fill"
             label={t('camera.toolsGreenScreen')}
             value={greenScreenActive ? t('camera.toolsOn') : t('camera.toolsOff')}
             active={greenScreenActive}
@@ -349,7 +391,7 @@ export function CaptureToolsSheet({
         {/* ── Multi-capture ───────────────────────────────────────── */}
         {showMultiCapture && (
           <ToggleRow
-            icon={multiCaptureMode ? 'albums' : 'albums-outline'}
+            icon="albums"
             label={t('camera.toolsMultiCapture')}
             description={
               multiCaptureMode
@@ -363,6 +405,97 @@ export function CaptureToolsSheet({
             styles={styles}
           />
         )}
+
+        {/* ── Photobooth (N-shot strip) ──────────────────────────── */}
+        {showPhotobooth && (
+          <ToggleRow
+            icon="copy-outline"
+            label={t('camera.toolsPhotobooth')}
+            description={t('camera.toolsPhotoboothHint')}
+            active={photoboothMode}
+            onPress={handlePhotoboothToggle}
+            colors={colors}
+            styles={styles}
+            disabled={isRecording}
+          />
+        )}
+
+        {/* ── Boomerang (forward+reverse clip) ────────────────────── */}
+        {showBoomerang && (
+          <ToggleRow
+            icon="infinite-outline"
+            label={t('camera.toolsBoomerang')}
+            description={t('camera.toolsBoomerangHint')}
+            active={boomerangMode}
+            onPress={handleBoomerangToggle}
+            colors={colors}
+            styles={styles}
+            disabled={isRecording}
+          />
+        )}
+
+        {/* ── Layout mode (grid collage capture) ──────────────────── */}
+        {showLayout && (
+          <View style={styles.section}>
+            <View style={styles.rowLabelWrap}>
+              <AppIcon name="grid-outline" size="standard" color="textSecondary" decorative />
+              <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t('camera.toolsLayout')}</Text>
+            </View>
+            <View style={styles.chipRow}>
+              <PressScale
+                onPress={() => handleLayoutSelect(null)}
+                style={[
+                  styles.chip,
+                  ...(layoutSize === null ? [{
+                    backgroundColor: colors.brandSubtle,
+                    borderRadius: Radius.full }] : []),
+                ]}
+                accessibilityLabel={`${t('camera.toolsLayout')} ${t('camera.toolsTimerOff')}`}
+                accessibilityHint={t('camera.toolsLayoutHint')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: layoutSize === null }}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: layoutSize === null ? colors.brand : colors.textSecondary },
+                  ]}
+                >
+                  {t('camera.toolsTimerOff')}
+                </Text>
+              </PressScale>
+              {LAYOUT_SIZES.map((size) => {
+                const isActive = layoutSize === size;
+                const label = `${size}×${size}`;
+                return (
+                  <PressScale
+                    key={size}
+                    onPress={() => handleLayoutSelect(size)}
+                    style={[
+                      styles.chip,
+                      ...(isActive ? [{
+                        backgroundColor: colors.brandSubtle,
+                        borderRadius: Radius.full }] : []),
+                    ]}
+                    accessibilityLabel={`${t('camera.toolsLayout')} ${label}`}
+                    accessibilityHint={t('camera.toolsLayoutHint')}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: isActive ? colors.brand : colors.textSecondary },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </PressScale>
+                );
+              })}
+            </View>
+          </View>
+        )}
       </ScrollView>
     </SheetContainer>
   );
@@ -372,6 +505,8 @@ export function CaptureToolsSheet({
 
 interface ToggleRowProps {
   icon: string;
+  /** Purpose-built creator glyph — wins over `icon` when set. */
+  glyph?: CreatorGlyphName;
   label: string;
   description?: string;
   active: boolean;
@@ -383,6 +518,7 @@ interface ToggleRowProps {
 
 function ToggleRow({
   icon,
+  glyph,
   label,
   description,
   active,
@@ -401,12 +537,23 @@ function ToggleRow({
       disabled={disabled}
     >
       <View style={styles.rowLabelWrap}>
-        <AppIcon
-          name={icon}
-          size="standard"
-          color={active ? 'brand' : 'textSecondary'}
-          decorative
-        />
+        {glyph ? (
+          <CreatorGlyph
+            name={glyph}
+            size={IconGrammar.standard}
+            color={active ? colors.brand : colors.textSecondary}
+            strokeWidth={IONICONS_MATCH_STROKE}
+            selected={active}
+          />
+        ) : (
+          <AppIcon
+            name={icon}
+            size="standard"
+            color={active ? 'brand' : 'textSecondary'}
+            focused={active}
+            decorative
+          />
+        )}
         <View style={styles.rowTextWrap}>
           <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{label}</Text>
           {description ? (
@@ -472,6 +619,7 @@ function NavRow({
           name={icon}
           size="standard"
           color={active ? 'brand' : 'textSecondary'}
+          focused={active}
           decorative
         />
         <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{label}</Text>

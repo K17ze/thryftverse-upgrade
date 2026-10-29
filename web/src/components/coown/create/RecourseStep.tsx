@@ -35,7 +35,7 @@ export function RecourseStep({ asset, listingTitle, accepted, onAccept }: Recour
           {listingTitle} stays yours to custody, but you are personally liable
           for it: safeguard it, prove authenticity on demand, produce it on
           demand, and repay the traded value if you fail. The maximum liability
-          is the full pool value —{' '}
+          is the full issued value —{' '}
           <span className="tnum font-medium text-text-primary">
             {gbp(maxLiability)}
           </span>{' '}

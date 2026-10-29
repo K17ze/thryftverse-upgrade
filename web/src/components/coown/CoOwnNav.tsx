@@ -13,9 +13,6 @@ import { usePathname } from 'next/navigation';
 
 const DESTINATIONS: { href: string; label: string; primary?: boolean }[] = [
   { href: '/co-own', label: 'Markets' },
-  { href: '/co-own/pools', label: 'Pools' },
-  { href: '/co-own/leaderboard', label: 'Leaderboard' },
-  { href: '/co-own/ledger', label: 'Tape' },
   { href: '/co-own/portfolio', label: 'Portfolio' },
   { href: '/co-own/orders', label: 'Orders' },
   { href: '/co-own/distributions', label: 'Income' },
@@ -27,7 +24,7 @@ const DESTINATIONS: { href: string; label: string; primary?: boolean }[] = [
 export function CoOwnNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Co-Own" className="flex items-center gap-5">
+    <nav aria-label="Co-Own" className="no-scrollbar flex max-w-full items-center gap-5 overflow-x-auto">
       {DESTINATIONS.map((d) => {
         // The hub index is exact-match only; subroutes mark themselves
         // current while anywhere inside the destination.
@@ -46,7 +43,7 @@ export function CoOwnNav() {
             key={d.href}
             href={d.href}
             aria-current={active ? 'page' : undefined}
-            className={cls}
+            className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap ${cls}`}
           >
             {d.label}
           </Link>

@@ -35,11 +35,16 @@ interface ListingMediaStudioProps {
   queueItems: UploadQueueItem[];
   maxCount: number;
   errorText?: string;
-  onPickFromLibrary: () => void;
-  onPickFromCamera: () => void;
-  onReorder: (newOrderedIds: string[]) => void;
-  onRemoveItem: (itemId: string) => void;
-  onRetryItem: (itemId: string) => void;
+  /**
+   * Mutation handlers are all optional: omitting them renders a read-only
+   * studio (no add/camera buttons, no remove glyphs, reorder dead) — the
+   * non-owner branch of EditListingScreen uses exactly this shape.
+   */
+  onPickFromLibrary?: () => void;
+  onPickFromCamera?: () => void;
+  onReorder?: (newOrderedIds: string[]) => void;
+  onRemoveItem?: (itemId: string) => void;
+  onRetryItem?: (itemId: string) => void;
   /** Edit-Listing: label for the remove action (default: 'Remove') */
   removeLabel?: string;
   /** Edit-Listing: returns true if the item can be removed (default: true for all) */
@@ -178,26 +183,31 @@ export function ListingMediaStudio({
   }, [queueItems]);
 
   const handlePickLibrary = useCallback(() => {
+    if (!onPickFromLibrary) return;
     haptic.light();
     onPickFromLibrary();
   }, [haptic, onPickFromLibrary]);
 
   const handlePickCamera = useCallback(() => {
+    if (!onPickFromCamera) return;
     haptic.light();
     onPickFromCamera();
   }, [haptic, onPickFromCamera]);
 
   const handleRemove = useCallback((itemId: string) => {
+    if (!onRemoveItem) return;
     haptic.medium();
     onRemoveItem(itemId);
   }, [haptic, onRemoveItem]);
 
   const handleReorder = useCallback((newOrderedIds: string[]) => {
+    if (!onReorder) return;
     haptic.selection();
     onReorder(newOrderedIds);
   }, [haptic, onReorder]);
 
   const handleRetry = useCallback((itemId: string) => {
+    if (!onRetryItem) return;
     haptic.light();
     onRetryItem(itemId);
   }, [haptic, onRetryItem]);
@@ -234,7 +244,9 @@ export function ListingMediaStudio({
   const coverDisplayUri = coverItem ? getDisplayUri(coverItem) : '';
   const coverStatus = coverItem ? getItemStatus(coverItem, queueItemMap) : 'draft';
   const isCoverVideo = isVideoUri(coverDisplayUri);
-  const coverCanRemove = coverItem ? (canRemoveItem ? canRemoveItem(coverItem.id) : true) : true;
+  const coverCanRemove = coverItem
+    ? !!onRemoveItem && (canRemoveItem ? canRemoveItem(coverItem.id) : true)
+    : true;
   const photoUris = items.map(getDisplayUri);
   const itemIds = items.map((m) => m.id);
 
@@ -296,6 +308,7 @@ export function ListingMediaStudio({
         <Pressable
           style={styles.emptySurface}
           onPress={handlePickLibrary}
+          disabled={!onPickFromLibrary}
           accessibilityRole="button"
           accessibilityLabel="Add photos from library"
         >
@@ -303,17 +316,19 @@ export function ListingMediaStudio({
           <Text style={styles.emptyLabel}>Add photos</Text>
         </Pressable>
 
-        <View style={styles.emptyActions}>
-          <Pressable
-            style={styles.emptyCameraBtn}
-            onPress={handlePickCamera}
-            accessibilityRole="button"
-            accessibilityLabel="Take photo with camera"
-          >
-            <AppIcon name="camera" size={IconSize.sm} color="textMuted" accessible={false} />
-            <Text style={styles.emptyCameraText}>Take photo</Text>
-          </Pressable>
-        </View>
+        {onPickFromCamera && (
+          <View style={styles.emptyActions}>
+            <Pressable
+              style={styles.emptyCameraBtn}
+              onPress={handlePickCamera}
+              accessibilityRole="button"
+              accessibilityLabel="Take photo with camera"
+            >
+              <AppIcon name="camera" size={IconSize.sm} color="textMuted" accessible={false} />
+              <Text style={styles.emptyCameraText}>Take photo</Text>
+            </Pressable>
+          </View>
+        )}
 
         {errorText ? (
           <Text style={styles.errorText}>{errorText}</Text>
@@ -329,7 +344,7 @@ export function ListingMediaStudio({
     const displayUri = getDisplayUri(item);
     const status = getItemStatus(item, queueItemMap);
     const isVideo = isVideoUri(displayUri);
-    const canRemove = canRemoveItem ? canRemoveItem(item.id) : true;
+    const canRemove = !!onRemoveItem && (canRemoveItem ? canRemoveItem(item.id) : true);
     const editable = canEditItem(item, status);
 
     return (
@@ -455,7 +470,7 @@ export function ListingMediaStudio({
         onReorder={handleReorder}
         renderItem={renderThumbItem}
         showAddButton={false}
-        reorderEnabled={reorderEnabled}
+        reorderEnabled={reorderEnabled && !!onReorder}
       />
 
       {/* Locked note for immutable remote media */}
@@ -481,7 +496,7 @@ export function ListingMediaStudio({
           "Add more" retires and the hint below states the remedy, matching
           eBay's "Delete a photo to add more" limit copy. */}
       <View style={styles.studioActions}>
-        {items.length < maxCount && (
+        {items.length < maxCount && onPickFromLibrary && (
           <Pressable
             style={styles.studioActionBtn}
             onPress={handlePickLibrary}
@@ -493,16 +508,18 @@ export function ListingMediaStudio({
             <Text style={styles.studioActionText}>Add more</Text>
           </Pressable>
         )}
-        <Pressable
-          style={styles.studioActionBtn}
-          onPress={handlePickCamera}
-          hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel="Take photo with camera"
-        >
-          <AppIcon name="camera" size={IconSize.sm} color="textMuted" accessible={false} />
-          <Text style={styles.studioActionText}>Take photo</Text>
-        </Pressable>
+        {onPickFromCamera && (
+          <Pressable
+            style={styles.studioActionBtn}
+            onPress={handlePickCamera}
+            hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Take photo with camera"
+          >
+            <AppIcon name="camera" size={IconSize.sm} color="textMuted" accessible={false} />
+            <Text style={styles.studioActionText}>Take photo</Text>
+          </Pressable>
+        )}
         <View style={styles.studioActionsSpacer} />
         <Text
           style={styles.photoCount}

@@ -35,6 +35,14 @@ export interface LayerFloatingMenuAction {
   disabled?: boolean;
 }
 
+/**
+ * Height of the single-row floating bar — one `Control.hit` target plus the
+ * container's `Space.xs` padding on both sides (44 + 8 = 52). The anchor
+ * hooks in both composers use it to place the pill flush above the selected
+ * layer's top edge instead of burying the number inline.
+ */
+export const LAYER_MENU_BAR_HEIGHT = Control.hit + Space.xs * 2;
+
 interface LayerFloatingMenuProps {
   visible: boolean;
   actions: LayerFloatingMenuAction[];
@@ -112,7 +120,14 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.xs,
       paddingVertical: Space.xs,
       backgroundColor: colors.surfaceElevated,
-      borderRadius: Radius.lg,
+      // Compact pill: the reference grammar (M3 floating toolbar, IG/Snap
+      // selection menu) is a capsule of icon buttons, so the bar takes the
+      // named pill shape, not the panel radius. RN clamps the corner to
+      // half the shorter side, which keeps a wrapped second row rounded.
+      borderRadius: Radius.full,
+      // Same hairline edge the other floating menus draw (studio overflow).
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
       ...Elevation.floating,
       shadowColor: colors.shadow,
     },

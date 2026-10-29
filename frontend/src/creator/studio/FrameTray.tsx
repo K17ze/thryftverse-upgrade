@@ -250,7 +250,7 @@ function FrameThumb({
       <Animated.View style={[styles.thumbTarget, animStyle]}>
         <Pressable
           onPress={() => onSelect(index)}
-          hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+          
           accessibilityLabel={`Frame ${index + 1}${isActive ? ', active' : ''}`}
           accessibilityHint="Switch frame. Hold and drag to reorder, or hold for options."
           accessibilityRole="button"
@@ -496,7 +496,7 @@ export function FrameTray({
           <Pressable
             style={[styles.addBtn, { borderColor: colors.scrimTextTertiary }]}
             onPress={() => { haptic.light(); onAddPage(); }}
-            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            
             accessibilityLabel="Add frame"
             accessibilityHint="Adds a new frame to the story"
             accessibilityRole="button"

@@ -21,6 +21,18 @@ export const DRAFT_UNDO_WINDOW_MS = 5000;
 interface DraftRemoval { token: string; expiresAt: number }
 const removalTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+/**
+ * Thrown by saveDraft when the draft sits inside the delete-undo window
+ * (REMOVAL_PREFIX marker). Typed so the autosave loop can treat the skip
+ * as expected — the draft is leaving — instead of reporting 'failed'.
+ */
+export class DraftPendingDeletionError extends Error {
+  constructor(id: string) {
+    super(`Draft ${id} is pending deletion`);
+    this.name = 'DraftPendingDeletionError';
+  }
+}
+
 function scheduleRemoval(id: string, removal: DraftRemoval) {
   const previous = removalTimers.get(id);
   if (previous) clearTimeout(previous);
@@ -135,7 +147,7 @@ export class CreatorDraftService {
     if (!/^[A-Za-z0-9_-]+$/.test(snapshot.id)) throw new Error('Invalid draft ID');
     return mutate(async () => {
       if (await AsyncStorage.getItem(`${REMOVAL_PREFIX}${snapshot.id}`)) {
-        throw new Error('Draft is pending deletion');
+        throw new DraftPendingDeletionError(snapshot.id);
       }
       const queue = await getRecoveryWriteQueue();
       // The journal entry doubles as the recovery model

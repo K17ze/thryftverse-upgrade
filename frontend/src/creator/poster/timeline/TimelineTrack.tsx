@@ -10,6 +10,7 @@ import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { ScrimChrome } from '../../shared/scrimChrome';
 import { ClipThumb, type ClipThumbProps } from './ClipThumb';
 import { Playhead } from './Playhead';
+import { getPresetById } from '../transitions/TransitionPresets';
 import type { PosterClip } from './TimelineTypes';
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -45,6 +46,15 @@ export interface TimelineTrackProps {
    * source page of clip[i].
    */
   transitionIds?: (string | null)[];
+  /**
+   * Effective consumed window (ms) per clip boundary — the xfade overlap
+   * the projector folds into clip positions. Each clip's drawn width is
+   * `durationMs − leadingWindow` (its solo runway plus outgoing blend
+   * tail), so segment widths still sum to the folded total duration and
+   * the playhead lands exactly where each clip goes solo. Absent = no
+   * fold (legacy non-overlap strip).
+   */
+  transitionWindowsMs?: number[];
   onSelectTransition?: (boundaryIndex: number) => void;
   /**
    * Drag-to-reorder callback. Fired when a clip is long-pressed and dragged
@@ -70,6 +80,7 @@ export const TimelineTrack = React.memo(function TimelineTrack({
   onTrimClip,
   onSlipClip,
   transitionIds,
+  transitionWindowsMs,
   onSelectTransition,
   onReorderClip,
   edgeScroll,
@@ -89,6 +100,16 @@ export const TimelineTrack = React.memo(function TimelineTrack({
 
   const pxPerMs = trackWidth > 0 && totalDurationMs > 0 ? trackWidth / totalDurationMs : 0;
 
+  // Drawn footprint per clip: its full duration minus the leading
+  // boundary window the blend consumes (xfade overlap). Segment i then
+  // spans [end(i−1), end(i)) on the folded timeline — the honest solo +
+  // blend-out runway — and widths still sum to the track width.
+  const displayMsOf = React.useCallback(
+    (i: number) =>
+      Math.max(1, clips[i].durationMs - (transitionWindowsMs?.[i - 1] ?? 0)),
+    [clips, transitionWindowsMs],
+  );
+
   // ── Transition boundary positions ──────────────────────────────────
   // Compute the x-center of each clip boundary so transition icons can be
   // overlaid on the track without disturbing the proportional clip layout.
@@ -104,12 +125,12 @@ export const TimelineTrack = React.memo(function TimelineTrack({
     const centers: number[] = [];
     let cumWidth = 0;
     for (let i = 0; i < clips.length - 1; i++) {
-      const w = Math.max(24, clips[i].durationMs * pxPerMs - CLIP_GAP);
+      const w = Math.max(24, displayMsOf(i) * pxPerMs - CLIP_GAP);
       cumWidth += w;
       centers.push(padX + cumWidth + i * CLIP_GAP + CLIP_GAP / 2);
     }
     return centers;
-  }, [clips, pxPerMs]);
+  }, [clips, pxPerMs, displayMsOf]);
 
   const handleTransitionPress = useCallback(
     (boundaryIndex: number) => {
@@ -136,12 +157,13 @@ export const TimelineTrack = React.memo(function TimelineTrack({
     >
       <View style={trackStyles.clipsRow}>
         {clips.map((clip, i) => {
-          const width = Math.max(24, clip.durationMs * pxPerMs - CLIP_GAP);
+          const width = Math.max(24, displayMsOf(i) * pxPerMs - CLIP_GAP);
           return (
             <ClipThumb
               key={clip.id}
               clip={clip}
               width={width}
+              pxPerMs={pxPerMs}
               isSelected={clip.id === selectedClipId}
               onPress={() => onSelectClip(clip.id)}
               onTrimCommit={(edge, deltaMs) => onTrimClip(clip.id, edge, deltaMs)}
@@ -176,7 +198,9 @@ export const TimelineTrack = React.memo(function TimelineTrack({
                   right: (Control.hit - TRANSITION_ICON_SIZE) / 2,
                 }}
                 accessibilityLabel={
-                  hasTransition ? t('composer.transitionSet', { preset: presetId }) : t('composer.addTransition')
+                  hasTransition
+                    ? t('composer.transitionSet', { preset: getPresetById(presetId!)?.name ?? presetId })
+                    : t('composer.addTransition')
                 }
                 accessibilityHint={t('composer.transitionHint')}
                 accessibilityRole="button"

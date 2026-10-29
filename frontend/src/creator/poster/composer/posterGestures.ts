@@ -63,6 +63,15 @@ export interface PosterFrameSwipeGestureInput {
   frameSwipeStartYSV: SharedValue<number>;
   /** Directional lock (UI thread): null until the gesture commits. */
   frameSwipeLockedDirSV: SharedValue<'horizontal' | 'vertical' | null>;
+  /** Canvas-level "a layer manipulation is live" flag (UI thread). A
+   *  layer pan/pinch/rotate sets this to 1 — the swipe must then veto
+   *  itself so a layer drag can never navigate frames or cycle filters. */
+  manipulationActiveSV: SharedValue<number>;
+  /** Sticky veto for the CURRENT swipe (UI thread): latched the moment
+   *  manipulationActiveSV is observed set while this gesture tracks the
+   *  finger. Reading the flag only at onEnd would race the layer pan's
+   *  own finalize (whichever resets first wins). */
+  frameSwipeVetoSV: SharedValue<number>;
   /** Viewport width — the swipe threshold is 18% of it. */
   screenWidth: number;
   /** Multi-frame → swipe navigates frames; single → swipe cycles filters. */
@@ -78,6 +87,8 @@ export function buildFrameSwipeGesture({
   frameSwipeStartXSV,
   frameSwipeStartYSV,
   frameSwipeLockedDirSV,
+  manipulationActiveSV,
+  frameSwipeVetoSV,
   screenWidth,
   hasMultipleFrames,
   activePageIndex,
@@ -91,9 +102,15 @@ export function buildFrameSwipeGesture({
       frameSwipeStartXSV.value = e.x;
       frameSwipeStartYSV.value = e.y;
       frameSwipeLockedDirSV.value = null;
+      frameSwipeVetoSV.value = manipulationActiveSV.value === 1 ? 1 : 0;
     })
     .onUpdate((e) => {
       'worklet';
+      // Layer-manipulation veto: if a layer gesture claimed this touch
+      // stream at ANY point, the swipe is dead — no mid-drag frame nav
+      // and no stray filter application on release. Latched because the
+      // two recognizers finalize in undefined order.
+      if (manipulationActiveSV.value === 1) frameSwipeVetoSV.value = 1;
       // Directional lock: once the gesture commits to horizontal or
       // vertical, stay locked. This prevents diagonal jitter from
       // triggering frame swipe when the user is trying to interact
@@ -112,6 +129,8 @@ export function buildFrameSwipeGesture({
       // Only trigger frame swipe for horizontal-dominant gestures.
       // Vertical gestures (scroll, layer drag) are ignored.
       if (frameSwipeLockedDirSV.value !== 'horizontal') return;
+      // A layer manipulation happened during this touch — veto.
+      if (frameSwipeVetoSV.value === 1) return;
       const dx = e.x - frameSwipeStartXSV.value;
       const threshold = screenWidth * 0.18;
       if (Math.abs(dx) < threshold) return;

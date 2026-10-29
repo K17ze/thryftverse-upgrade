@@ -36,7 +36,7 @@ export class PosterApiError extends Error {
 
 // ── Types: Stickers ─────────────────────────────────────────────────
 
-export type PosterStickerType = 'text' | 'mention' | 'listing' | 'look' | 'style_vote' | 'poll' | 'quiz' | 'question' | 'countdown' | 'emojiSlider';
+export type PosterStickerType = 'text' | 'mention' | 'listing' | 'look' | 'style_vote' | 'poll' | 'quiz' | 'question' | 'countdown' | 'emojiSlider' | 'link' | 'location' | 'hashtag' | 'music';
 
 export type PosterTextStyle = 'headline' | 'editorial' | 'clean' | 'compact' | 'handwritten' | 'bubble' | 'deco' | 'poster' | 'squeeze' | 'signature' | 'minimal' | 'label' | 'outline';
 
@@ -87,6 +87,21 @@ export interface PosterStickerPayload {
   targetDate?: string;
   endLabel?: string;
   emoji?: string;
+  // Link chip
+  url?: string;
+  ctaText?: string;
+  // Location chip
+  placeName?: string;
+  placeId?: string;
+  countryCode?: string;
+  // Hashtag chip
+  tag?: string;
+  // Music card — previewUrl is the audio asset the viewer plays.
+  trackId?: string;
+  trackName?: string;
+  artistName?: string;
+  artworkUrl?: string;
+  previewUrl?: string;
 }
 
 export interface PosterSticker {
@@ -174,6 +189,27 @@ export interface PosterStory {
 
 export interface PosterStoryListResponse {
   items: PosterStory[];
+}
+
+// ── Sticker registry ────────────────────────────────────────────────
+// Runtime-mock votes need the sticker's real option ids/labels so result
+// bars can align — a vote response with made-up option ids can't be joined
+// to the sticker the user tapped. Story fetches index every sticker they
+// see here so the mocks below can echo the true payload.
+const posterStickerRegistry = new Map<string, PosterSticker>();
+
+function registerPosterStickers(stories: PosterStory[]): void {
+  for (const story of stories) {
+    for (const frame of story.frames) {
+      for (const sticker of frame.stickers) {
+        posterStickerRegistry.set(sticker.id, sticker);
+      }
+    }
+  }
+}
+
+function getRegisteredSticker(stickerId: string): PosterSticker | undefined {
+  return posterStickerRegistry.get(stickerId);
 }
 
 function getDevelopmentPosterStories(): PosterStory[] {
@@ -471,6 +507,7 @@ export async function fetchPosterStories(options?: {
   const qs = params.toString();
   try {
     const response = await fetchJson<PosterStoryListResponse>(`/poster-stories${qs ? `?${qs}` : ''}`);
+    registerPosterStickers(response.items);
     if (!options?.creatorId && options?.active !== false && response.items.length > 0) {
       void writeCachedPosterStories(response.items);
     }
@@ -481,10 +518,16 @@ export async function fetchPosterStories(options?: {
     // trust signals). Cache fallback is dev-only via ENABLE_RUNTIME_MOCKS.
     if (ENABLE_RUNTIME_MOCKS) {
       const cached = filterPosterStories(await readCachedPosterStories(), options);
-      if (cached.length > 0) return { items: cached };
+      if (cached.length > 0) {
+        registerPosterStickers(cached);
+        return { items: cached };
+      }
 
       const developmentStories = filterPosterStories(getDevelopmentPosterStories(), options);
-      if (developmentStories.length > 0) return { items: developmentStories };
+      if (developmentStories.length > 0) {
+        registerPosterStickers(developmentStories);
+        return { items: developmentStories };
+      }
     }
 
     throw error;
@@ -493,7 +536,9 @@ export async function fetchPosterStories(options?: {
 
 export async function fetchPosterStoryById(storyId: string): Promise<PosterStory> {
   try {
-    return await fetchJson<PosterStory>(`/poster-stories/${storyId}`);
+    const story = await fetchJson<PosterStory>(`/poster-stories/${storyId}`);
+    registerPosterStickers([story]);
+    return story;
   } catch (error) {
     // In production, surface API errors honestly instead of serving stale
     // cached data that may be deleted or expired (AGENTS.md §11 — fail-closed
@@ -504,7 +549,10 @@ export async function fetchPosterStoryById(storyId: string): Promise<PosterStory
         ...getDevelopmentPosterStories(),
       ];
       const fallback = fallbackStories.find((story) => story.id === storyId);
-      if (fallback) return fallback;
+      if (fallback) {
+        registerPosterStickers([fallback]);
+        return fallback;
+      }
     }
     throw error;
   }
@@ -522,6 +570,8 @@ export async function archivePosterStory(storyId: string): Promise<{ ok: boolean
   return result;
 }
 
+// unwired: no management surface yet — the archive deletes whole stories,
+// and no screen offers per-frame management.
 export async function deletePosterFrame(frameId: string): Promise<{ ok: boolean }> {
   return fetchJson<{ ok: boolean }>(`/poster-frames/${frameId}`, { method: 'DELETE' });
 }
@@ -573,6 +623,8 @@ export async function createPosterReply(
   );
 }
 
+// unwired: no management surface yet — creator replies are surfaced through
+// the activity endpoint; nothing calls this per-story reply list.
 export async function fetchPosterStoryReplies(storyId: string): Promise<PosterReplyListResponse> {
   return fetchJson<PosterReplyListResponse>(`/poster-stories/${storyId}/replies`);
 }
@@ -636,11 +688,13 @@ export async function votePosterQuiz(
 export async function answerPosterQuestion(
   stickerId: string,
   answer: string
-): Promise<{ ok: true }> {
+): Promise<{ ok: true; answer?: string }> {
   if (ENABLE_RUNTIME_MOCKS) {
-    return { ok: true };
+    // Echo the submitted answer so the mock dev path reflects what the
+    // caller sent instead of silently swallowing it.
+    return { ok: true, answer };
   }
-  return fetchJson<{ ok: true }>(
+  return fetchJson<{ ok: true; answer?: string }>(
     `/poster-stickers/${stickerId}/answer`,
     {
       method: 'POST',
@@ -653,59 +707,71 @@ export async function answerPosterQuestion(
 // ── Mock Implementations (runtime mock fallbacks) ───────────────────
 
 function mockVotePosterPoll(
-  _stickerId: string,
+  stickerId: string,
   optionId: string
 ): Promise<PollVoteResult> {
-  const mockVotes = Math.floor(Math.random() * 50) + 10;
-  const otherVotes = Math.floor(Math.random() * 40) + 5;
-  const total = mockVotes + otherVotes;
+  // Echo the sticker's real options so the result bars line up with the
+  // option ids the sticker actually renders. When the sticker isn't in the
+  // registry (e.g. voted on before any story fetch), fall back to a
+  // two-option shape built around the real selected id rather than a
+  // fabricated 'other' id.
+  const sticker = getRegisteredSticker(stickerId);
+  const realOptions = sticker?.payload.options ?? [];
+  const options =
+    realOptions.length > 0
+      ? realOptions.map((o) => ({ id: o.id, label: o.label }))
+      : [
+          { id: optionId, label: 'Option A' },
+          { id: `${optionId}_other`, label: 'Option B' },
+        ];
+  const voteCounts = options.map(() => Math.floor(Math.random() * 40) + 5);
+  const selectedIndex = Math.max(0, options.findIndex((o) => o.id === optionId));
+  voteCounts[selectedIndex] += 1; // the voter's own vote lands on the tally
+  const total = voteCounts.reduce((sum, n) => sum + n, 0);
   return Promise.resolve({
     selectedOptionId: optionId,
-    options: [
-      {
-        id: optionId,
-        label: 'Option A',
-        voteCount: mockVotes,
-        percentage: Math.round((mockVotes / total) * 100),
-      },
-      {
-        id: 'other',
-        label: 'Option B',
-        voteCount: otherVotes,
-        percentage: Math.round((otherVotes / total) * 100),
-      },
-    ],
+    options: options.map((o, i) => ({
+      id: o.id,
+      label: o.label,
+      voteCount: voteCounts[i],
+      percentage: Math.round((voteCounts[i] / total) * 100),
+    })),
     totalVotes: total,
   });
 }
 
 function mockVotePosterQuiz(
-  _stickerId: string,
+  stickerId: string,
   optionId: string
 ): Promise<QuizVoteResult> {
-  const correctId = 'correct';
-  const isCorrect = optionId === correctId;
-  const correctVotes = Math.floor(Math.random() * 40) + 15;
-  const wrongVotes = Math.floor(Math.random() * 30) + 5;
-  const total = correctVotes + wrongVotes;
+  // Same honesty fix as the poll mock — echo the sticker's real options and
+  // its real correctOptionId so the reveal and result bars align with what
+  // the sticker renders.
+  const sticker = getRegisteredSticker(stickerId);
+  const realOptions = sticker?.payload.options ?? [];
+  const options =
+    realOptions.length > 0
+      ? realOptions.map((o) => ({ id: o.id, label: o.label }))
+      : [
+          { id: optionId, label: 'Option A' },
+          { id: `${optionId}_other`, label: 'Option B' },
+        ];
+  const correctId =
+    sticker?.payload.correctOptionId ?? options[0]?.id ?? optionId;
+  const voteCounts = options.map(() => Math.floor(Math.random() * 30) + 5);
+  const selectedIndex = Math.max(0, options.findIndex((o) => o.id === optionId));
+  voteCounts[selectedIndex] += 1;
+  const total = voteCounts.reduce((sum, n) => sum + n, 0);
   return Promise.resolve({
     selectedOptionId: optionId,
-    isCorrect,
+    isCorrect: optionId === correctId,
     correctOptionId: correctId,
-    options: [
-      {
-        id: correctId,
-        label: 'Correct answer',
-        voteCount: correctVotes,
-        percentage: Math.round((correctVotes / total) * 100),
-      },
-      {
-        id: 'wrong',
-        label: 'Wrong answer',
-        voteCount: wrongVotes,
-        percentage: Math.round((wrongVotes / total) * 100),
-      },
-    ],
+    options: options.map((o, i) => ({
+      id: o.id,
+      label: o.label,
+      voteCount: voteCounts[i],
+      percentage: Math.round((voteCounts[i] / total) * 100),
+    })),
     totalVotes: total,
   });
 }
@@ -819,6 +885,8 @@ export interface PosterTagCreateBody {
   y: number;
 }
 
+// unwired: no management surface yet — product tags are rendered read-only
+// in the viewer; no composer/screen creates them.
 export async function addPosterTag(posterId: string, body: PosterTagCreateBody): Promise<{ ok: boolean; tagId: string }> {
   return fetchJson<{ ok: boolean; tagId: string }>(`/posters/${posterId}/tags`, {
     method: 'POST',
@@ -831,6 +899,7 @@ export async function fetchPosterTags(posterId: string): Promise<PosterTagListRe
   return fetchJson<PosterTagListResponse>(`/posters/${posterId}/tags`);
 }
 
+// unwired: no management surface yet — see addPosterTag above.
 export async function deletePosterTag(posterId: string, tagId: string): Promise<{ ok: boolean }> {
   return fetchJson<{ ok: boolean }>(`/posters/${posterId}/tags/${tagId}`, { method: 'DELETE' });
 }
@@ -879,6 +948,10 @@ export interface PosterHighlight {
   createdAt: string;
   frames: PosterHighlightFrame[];
 }
+
+/** Max highlight title length — shared by the create screen's counter and
+ *  the rename sheet so both enforce the same API contract. */
+export const POSTER_HIGHLIGHT_TITLE_MAX = 40;
 
 export async function fetchPosterHighlights(userId: string): Promise<{ items: PosterHighlight[] }> {
   return fetchJson<{ items: PosterHighlight[] }>(`/users/${userId}/poster-highlights`);

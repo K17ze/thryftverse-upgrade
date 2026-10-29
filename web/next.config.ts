@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { resolveDataMode } from './src/lib/dataMode';
 
 // ── Environment boundary — fail the build on misconfiguration rather
 // than ship a silently-degraded deployment.
@@ -8,13 +9,8 @@ import type { NextConfig } from 'next';
 //     every request would fall through to localhost.
 // Fixture mode remains a legitimate production choice (demo/showcase
 // deploys) — it is an explicit value, not the absence of config.
-const dataMode = process.env.NEXT_PUBLIC_DATA_MODE ?? 'fixture';
-if (dataMode !== 'fixture' && dataMode !== 'live') {
-  throw new Error(
-    `NEXT_PUBLIC_DATA_MODE must be "fixture" or "live" — got "${dataMode}".`,
-  );
-}
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+const dataMode = resolveDataMode(process.env.NEXT_PUBLIC_DATA_MODE, apiBase);
 if (
   process.env.NODE_ENV === 'production' &&
   dataMode === 'live' &&
@@ -119,12 +115,12 @@ const nextConfig: NextConfig = {
     // Vocabulary move: syndicates → pools. The segment was renamed, so
     // legacy /co-own/syndicate URLs resolve permanently to /co-own/pools.
     return [
-      { source: '/co-own/syndicate', destination: '/co-own/pools', permanent: true },
-      { source: '/co-own/syndicate/:path*', destination: '/co-own/pools/:path*', permanent: true },
+      { source: '/co-own/syndicate', destination: '/co-own', permanent: true },
+      { source: '/co-own/syndicate/:path*', destination: '/co-own', permanent: true },
       // Defensive plural variant — the backend/domain contract spells the
       // segment /co-own/syndicates/:id, so cover the plural legacy URL too.
-      { source: '/co-own/syndicates', destination: '/co-own/pools', permanent: true },
-      { source: '/co-own/syndicates/:path*', destination: '/co-own/pools/:path*', permanent: true },
+      { source: '/co-own/syndicates', destination: '/co-own', permanent: true },
+      { source: '/co-own/syndicates/:path*', destination: '/co-own', permanent: true },
     ];
   },
 };

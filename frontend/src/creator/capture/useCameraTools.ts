@@ -13,6 +13,7 @@ import { type TimerOption as SheetTimerOption } from '../camera/CaptureToolsShee
 import type { CameraEffectId } from '../camera/CameraEffectBar';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
 import { DEFAULT_SPEED } from './captureConstants';
+import type { GridLayout } from '../../../modules/thryft-media-export/src/gridLayout';
 
 export interface UseCameraToolsOptions {
   haptic: ReturnType<typeof useHaptic>;
@@ -43,6 +44,15 @@ export interface UseCameraToolsResult {
   handleGreenScreenCancel: () => void;
   handleOpenGreenScreen: () => void;
   handleEffectChange: (nextEffect: CameraEffectId) => void;
+  /** Camera layout mode — the selected collage grid size (IG `LAYOUT`
+   *  grammar). null = ordinary single-frame capture. When set, captured
+   *  media carries `gridLayout` so the seeded layer tiles N×N on every
+   *  renderer that already evaluates the payload field. */
+  layoutSize: number | null;
+  /** The seedable layout payload derived from `layoutSize` (static grid —
+   *  the intro reveal is an editor polish, not a capture-time choice). */
+  captureGridLayout: GridLayout | null;
+  handleLayoutChange: (size: number | null) => void;
 }
 
 export function useCameraTools({
@@ -71,6 +81,17 @@ export function useCameraTools({
   // timeline can re-render the composite.
   const [showGreenScreenSheet, setShowGreenScreenSheet] = useState(false);
   const [greenScreenSettings, setGreenScreenSettings] = useState<GreenScreenSettings | null>(null);
+
+  // ── Layout mode (grid collage capture) ──
+  // IG offers grid layouts directly in the camera: the capture lands
+  // already tiled. Ours seeds `payload.gridLayout` (the shared gridLayout
+  // field every renderer evaluates) instead of inventing a second
+  // representation — capture sets the authored size, the viewfinder draws
+  // the same N×N guide, and the editor/export render the real tiling.
+  const [layoutSize, setLayoutSize] = useState<number | null>(null);
+  const captureGridLayout: GridLayout | null = layoutSize === null
+    ? null
+    : { size: layoutSize, introMs: 0 };
 
   // ── Tools sheet open/close ──
   const openToolsSheet = useCallback(() => {
@@ -109,19 +130,33 @@ export function useCameraTools({
   const toggleGreenScreen = useCallback(() => {
     haptic.selection();
     if (greenScreenSettings) {
-      // Toggle off — clear settings
+      // Toggle off — clear settings. Leaving green-screen mode drops the
+      // SkiaCamera surface for the plain Camera — block the shutter until
+      // the replacement preview reports ready (same boundary grammar as
+      // handleEffectChange).
+      if (greenScreenSettings.backgroundUri) {
+        setCameraReady(false);
+        setCameraInitError(false);
+      }
       setGreenScreenSettings(null);
     } else {
       // Open the sheet to configure
       setShowGreenScreenSheet(true);
     }
-  }, [haptic, greenScreenSettings]);
+  }, [haptic, greenScreenSettings, setCameraReady, setCameraInitError]);
 
   const handleGreenScreenApply = useCallback((settings: GreenScreenSettings) => {
     haptic.light();
+    // A picked backdrop mounts the SkiaCamera surface (or demounts it when
+    // the backdrop is removed) — block the shutter until the reconfigured
+    // preview reports ready.
+    if ((!!greenScreenSettings?.backgroundUri) !== (!!settings.backgroundUri)) {
+      setCameraReady(false);
+      setCameraInitError(false);
+    }
     setGreenScreenSettings(settings);
     setShowGreenScreenSheet(false);
-  }, [haptic]);
+  }, [haptic, greenScreenSettings, setCameraReady, setCameraInitError]);
 
   const handleGreenScreenCancel = useCallback(() => {
     haptic.light();
@@ -152,6 +187,12 @@ export function useCameraTools({
     setFramingMode((p) => !p);
   }, [haptic]);
 
+  // ── Layout mode change ──
+  const handleLayoutChange = useCallback((size: number | null) => {
+    haptic.selection();
+    setLayoutSize(size);
+  }, [haptic]);
+
   return {
     showToolsSheet,
     setShowToolsSheet,
@@ -173,5 +214,8 @@ export function useCameraTools({
     handleGreenScreenCancel,
     handleOpenGreenScreen,
     handleEffectChange,
+    layoutSize,
+    captureGridLayout,
+    handleLayoutChange,
   };
 }

@@ -22,6 +22,10 @@ import { lookupPublicationByKey, lookupScheduleByKey } from '../../services/crea
 const STORAGE_KEY = '@thryftverse/creator/publication_attempts';
 /** Attempts older than this in 'sending' state are treated as 'unknown'. */
 const SENDING_TIMEOUT_MS = 30_000;
+/** Terminal attempts older than this are pruned during reconciliation —
+ *  recovery evidence has a shelf life; diagnostics older than a month
+ *  belong to logs, not the resumable-attempt store. */
+const TERMINAL_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
 
 export type PublicationAttemptState = 'sending' | 'unknown' | 'committed' | 'failed';
 
@@ -40,6 +44,40 @@ export interface PublicationAttempt {
   failureCode: string | null;
   /** Distinguishes publish commands from schedule commands. */
   commandType: AttemptCommandType;
+  /**
+   * ISO dueAt for a genuine scheduled post (the schedule branch writes
+   * it). Absent on publish-now attempts — including the async path that
+   * shares commandType 'schedule' — so a committed attempt labelled
+   * "Scheduled" is always a real future slot, never a render worker
+   * finishing early.
+   */
+  scheduledFor?: string | null;
+}
+
+// ── Reactive surface ───────────────────────────────────────────────
+// The feed-level PostingIndicator subscribes so a mid-publish attempt
+// persisted while the sheet was dismissed (or in a previous session)
+// surfaces without a poll loop. Listeners are notified after every
+// persisted write — they receive no payload; readers re-query.
+type AttemptStoreListener = () => void;
+const listeners = new Set<AttemptStoreListener>();
+
+/** Subscribe to attempt-store mutations. Returns the unsubscribe fn. */
+export function subscribePublicationAttempts(listener: AttemptStoreListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notifyAttemptStoreChanged(): void {
+  for (const listener of listeners) {
+    try {
+      listener();
+    } catch {
+      // A throwing listener must not break persistence for the others.
+    }
+  }
 }
 
 async function readAll(): Promise<PublicationAttempt[]> {
@@ -54,6 +92,7 @@ async function readAll(): Promise<PublicationAttempt[]> {
 
 async function writeAll(attempts: PublicationAttempt[]): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(attempts));
+  notifyAttemptStoreChanged();
 }
 
 /** Persist a new publication attempt before sending the publish request. */
@@ -97,6 +136,24 @@ export async function getPendingAttemptForDocument(documentId: string): Promise<
 }
 
 /**
+ * Get attempts that reached a terminal state ('committed' | 'failed')
+ * within `windowMs` of now. Drives the indicator's brief "Published" /
+ * "Couldn't publish" beats after the active phase ends — the pending
+ * feed goes silent the moment a post lands, so the settled window is
+ * the only evidence the outcome ever happened.
+ */
+export async function getSettledAttemptsSince(windowMs: number): Promise<PublicationAttempt[]> {
+  const all = await readAll();
+  const cutoff = Date.now() - windowMs;
+  return all.filter((a) => {
+    if (a.state !== 'committed' && a.state !== 'failed') return false;
+    const stamp = a.lastCheckedAt ?? a.requestStartedAt;
+    const t = new Date(stamp).getTime();
+    return Number.isFinite(t) && t >= cutoff;
+  });
+}
+
+/**
  * Resolve ambiguous publication outcomes.
  *
  * Reads all 'sending'/'unknown' attempts, transitions stale 'sending'
@@ -111,6 +168,21 @@ export async function reconcilePublicationAttempts(): Promise<void> {
   const all = await readAll();
   const now = Date.now();
   let changed = false;
+
+  // Prune long-settled terminal attempts. Nothing else ever removed
+  // records (removePublicationAttempt had no callers), so the store grew
+  // unboundedly — and every reconcile re-touched dead evidence. Keep the
+  // retention horizon long enough that recovery is never destroyed by
+  // routine launches.
+  for (let i = all.length - 1; i >= 0; i -= 1) {
+    const a = all[i];
+    if (a.state !== 'committed' && a.state !== 'failed') continue;
+    const stamp = new Date(a.lastCheckedAt ?? a.requestStartedAt).getTime();
+    if (Number.isFinite(stamp) && now - stamp > TERMINAL_RETENTION_MS) {
+      all.splice(i, 1);
+      changed = true;
+    }
+  }
 
   // Transition stale 'sending' → 'unknown'
   for (const attempt of all) {

@@ -8,6 +8,8 @@
  * endpoints (`{NEXT_PUBLIC_API_BASE_URL}/api/v1/*`) the mobile app uses.
  */
 
+import { resolveDataMode } from '../dataMode';
+
 import type {
   Conversation,
   DiscoveryFeedUnit,
@@ -44,16 +46,10 @@ import * as notificationsService from './services/notifications';
 import * as commerceService from './services/commerce';
 import * as socialService from './services/social';
 
-const envDataMode = process.env.NEXT_PUBLIC_DATA_MODE ?? 'fixture';
-// Defensive mirror of the next.config.ts check — this module is also
-// imported outside the Next runtime (tests, scripts), where the config
-// guard never runs.
-if (envDataMode !== 'fixture' && envDataMode !== 'live') {
-  throw new Error(
-    `NEXT_PUBLIC_DATA_MODE must be "fixture" or "live" — got "${envDataMode}".`,
-  );
-}
-export const DATA_MODE = envDataMode as 'fixture' | 'live';
+export const DATA_MODE = resolveDataMode(
+  process.env.NEXT_PUBLIC_DATA_MODE,
+  process.env.NEXT_PUBLIC_API_BASE_URL,
+);
 
 // Fixture latency — opt-in via NEXT_PUBLIC_SIMULATE_LATENCY=1. It keeps
 // skeleton states honest in dev/demo, but the default fixture read must

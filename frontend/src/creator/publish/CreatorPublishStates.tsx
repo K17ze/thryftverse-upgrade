@@ -90,7 +90,7 @@ export function SharingStateView({
           accessibilityLabel={t('publish.cancelUpload')}
           accessibilityHint={t('publish.cancelUploadHint')}
           accessibilityRole="button"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
         >
           <Text style={localStyles.cancelUploadText}>{t('common:buttons.cancel')}</Text>
         </Pressable>
@@ -141,7 +141,7 @@ export function ErrorStateView({
         accessibilityLabel={t('publish.retryPublish')}
         accessibilityHint={t('publish.retryPublishHint')}
         scale={0.95}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        
       >
         <Text style={localStyles.retryBtnText}>{t('common:buttons.retry')}</Text>
       </PressScale>
@@ -151,7 +151,7 @@ export function ErrorStateView({
         accessibilityLabel={t('publish.saveAsDraft')}
         accessibilityHint={t('publish.saveAsDraftHint')}
         accessibilityRole="button"
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        
       >
         <Text style={localStyles.saveDraftLinkText}>{t('publish.saveAsDraft')}</Text>
       </Pressable>
@@ -206,7 +206,7 @@ export function SuccessView({
         accessibilityLabel={t('common:buttons.done')}
         accessibilityHint={t('publish.doneHint')}
         scale={0.97}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        
       >
         <Text style={localStyles.doneBtnText}>{t('common:buttons.done')}</Text>
       </PressScale>
@@ -218,7 +218,7 @@ export function SuccessView({
             accessibilityRole="button"
             accessibilityLabel={t('publish.viewPost')}
             accessibilityHint={t('publish.viewPostHint')}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            
           >
             <Text style={localStyles.viewLinkText}>{t('publish.view')}</Text>
           </Pressable>
@@ -230,7 +230,7 @@ export function SuccessView({
             accessibilityRole="button"
             accessibilityLabel={t('publish.sharePost')}
             accessibilityHint={t('publish.sharePostHint')}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            
           >
             <Text style={localStyles.viewLinkText}>{t('common:buttons.share')}</Text>
           </Pressable>
@@ -294,7 +294,7 @@ export function UnknownOutcomeView({
         accessibilityHint={t('publish.checkServerHint')}
         accessibilityState={{ disabled: isChecking, busy: isChecking }}
         scale={0.97}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        
       >
         <AppIcon name="refresh-outline" size="sm" color="textInverse" style={{ marginRight: Space.sm }} decorative />
         <Text style={localStyles.retryBtnText}>{isChecking ? t('publish.checking') : checkLabelText}</Text>
@@ -346,7 +346,7 @@ export function ConflictStateView({
           accessibilityLabel={t('publish.reloadFromServer')}
           accessibilityHint={t('publish.reloadFromServerHint')}
           scale={0.97}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
         >
           <Text style={localStyles.viewBtnText}>{t('publish.reload')}</Text>
         </PressScale>
@@ -356,7 +356,7 @@ export function ConflictStateView({
           accessibilityLabel={t('publish.duplicateAsDraft')}
           accessibilityHint={t('publish.duplicateAsDraftHint')}
           scale={0.97}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
         >
           <Text style={localStyles.createBtnText}>{t('publish.duplicate')}</Text>
         </PressScale>
@@ -419,7 +419,7 @@ export function ScheduleFailedView({
           accessibilityLabel={t('publish.retryScheduling')}
           accessibilityHint={t('publish.retrySchedulingHint')}
           scale={0.97}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
         >
           <Text style={localStyles.viewBtnText}>{t('publish.retrySchedule')}</Text>
         </PressScale>
@@ -429,7 +429,7 @@ export function ScheduleFailedView({
           accessibilityLabel={t('publish.publishNowInstead')}
           accessibilityHint={t('publish.publishNowInsteadHint')}
           scale={0.97}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
         >
           <Text style={localStyles.createBtnText}>{t('publish.publishNow')}</Text>
         </PressScale>
@@ -439,7 +439,7 @@ export function ScheduleFailedView({
           accessibilityLabel={t('publish.backToPublish')}
           accessibilityHint={t('publish.backToPublishHint')}
           scale={0.97}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
         >
           <Text style={localStyles.scheduleFailedViewText}>{t('common:navigation.back')}</Text>
         </PressScale>
@@ -515,7 +515,7 @@ export function ConfirmationView({
           accessibilityLabel={primaryAction.accessibilityLabel}
           accessibilityHint={primaryAction.accessibilityHint}
           scale={0.97}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
         >
           <Text style={styles.viewBtnText}>{primaryAction.label}</Text>
         </PressScale>
@@ -525,7 +525,7 @@ export function ConfirmationView({
           accessibilityLabel={secondaryAction.accessibilityLabel}
           accessibilityHint={secondaryAction.accessibilityHint}
           scale={0.97}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          
         >
           <Text style={styles.createBtnText}>{secondaryAction.label}</Text>
         </PressScale>

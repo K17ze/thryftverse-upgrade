@@ -11,6 +11,9 @@ export const CreatorPageSchema = z.object({
   // Transition applied between this page and the next (Phase 9).
   // References a TransitionPreset id from TransitionPresets.ts.
   transitionId: z.string().optional(),
+  // Optional transition window length (ms). When absent the preset's
+  // default duration applies; the engine clamps to the preset's bounds.
+  transitionDurationMs: z.number().min(80).max(2000).optional(),
 });
 
 export type CreatorPage = z.infer<typeof CreatorPageSchema>;

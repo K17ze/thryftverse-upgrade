@@ -30,8 +30,9 @@ import type {
 } from '../core/projectStore/composition';
 import { evaluateAllKeyframes } from '../core/playback/KeyframeEvaluator';
 import {
-  evaluateCompositionEffectStack,
+  evaluateSegmentedEffectStack,
 } from '../core/playback/EffectEvaluator';
+import type { CompiledEffects } from '../../../modules/thryft-media-export/src/colorPipeline';
 import {
   getActiveAdjustmentLayers,
   applyAdjustmentLayersToClip,
@@ -44,6 +45,17 @@ import {
 import type { RenderProfile } from './renderProfiles';
 import { isCapabilityActive } from './renderProfiles';
 import { resolveAssetUri } from '../../../modules/thryft-media-export/src/imageResources';
+import {
+  evaluateMotionEffect,
+  motionClipDurationMs,
+  normalizeMotionEffect,
+} from '../../../modules/thryft-media-export/src/motionEffects';
+import {
+  GRID_ZOOM_SIZE,
+  gridPatternScale,
+  gridZoomPatternScale,
+  normalizeGridLayout,
+} from '../../../modules/thryft-media-export/src/gridLayout';
 
 // ── Viewport ────────────────────────────────────────────────────────
 
@@ -93,12 +105,8 @@ export interface ResolvedTransform {
 export interface ResolvedEffectGraph {
   /** Whether the effect graph should be applied by the renderer. */
   applicable: boolean;
-  /** Combined 4×5 color matrix (20 numbers) or undefined if none. */
-  colorMatrix?: number[];
-  /** Gaussian blur radius in pixels, or undefined if none. */
-  blurRadius?: number;
-  /** Vignette strength 0..1, or undefined if none. */
-  vignetteAmount?: number;
+  /** The compiled develop pipeline (LUT ops + spatial parameters). */
+  compiled?: CompiledEffects;
   /** Alpha mask URI (maskRef), or undefined if no mask. */
   maskUri?: string;
 }
@@ -139,6 +147,18 @@ export interface ResolvedLayer {
    * native VideoView fallback.
    */
   useSkiaVideoFrames: boolean;
+  /**
+   * For media layers carrying `payload.gridLayout` OR the `grid-zoom`
+   * motion effect: the resolved grid at this scene's clip time — the
+   * cell dimension and the pattern scale (1/size = full grid revealed;
+   * the collage intro animates 1 → 1/size, the grid-zoom intro animates
+   * 1/3 → 1 and lands on the untiled frame). Absent when the layer
+   * carries neither. Renderers honour it per the degrade contract in
+   * thryft-media-export/gridLayout.ts: Skia paths tile the sampling
+   * shader, the native video path tiles the poster frame, and stills
+   * render the frame-0 pose.
+   */
+  gridLayout?: { size: number; patternScale: number };
 }
 
 // ── Resolved scene ──────────────────────────────────────────────────
@@ -187,6 +207,7 @@ function resolveTransform(
   layer: CreatorLayer,
   timeMs: number | undefined,
   viewport: Viewport,
+  motionDurationMs?: number,
 ): ResolvedTransform {
   // Keyframe interpolation — only when a playback time is provided.
   const keyframed =
@@ -194,10 +215,34 @@ function resolveTransform(
       ? evaluateAllKeyframes(layer.keyframes, timeMs)
       : null;
 
-  const scale = keyframed?.scale ?? layer.scale;
-  const rotationDeg = keyframed?.rotation ?? layer.rotation;
-  const xNorm = keyframed?.position !== undefined ? keyframed.position : layer.x;
-  const yNorm = layer.y;
+  let scale = keyframed?.scale ?? layer.scale;
+  let rotationDeg = keyframed?.rotation ?? layer.rotation;
+  // Same grammar as the canvas renderer (useLayerTemporalPlayback /
+  // LayerRenderer): `positionX` wins over the legacy X-only `position`
+  // track when both are authored, and `positionY` drives the vertical
+  // axis so keyframed motion travels in both directions on export too.
+  let xNorm = keyframed?.positionX ?? keyframed?.position ?? layer.x;
+  let yNorm = keyframed?.positionY ?? layer.y;
+
+  // Motion effect — the animated transform overlay for media layers
+  // (payload.motionEffect). Evaluated on the same clip-relative clock as
+  // keyframes and composed ON TOP of the authored/keyframed transform:
+  // a handheld clip keeps its authored scale while wobbling around it.
+  // The overlay is seeded by layer.id, so every renderer performs the
+  // identical curve — the backend samples this evaluator per output
+  // frame for its FFmpeg staircase expressions.
+  if (layer.type === 'media' && timeMs !== undefined) {
+    const motion = evaluateMotionEffect(
+      layer.payload.motionEffect,
+      timeMs,
+      motionDurationMs ?? 1,
+      layer.id,
+    );
+    xNorm += motion.dx;
+    yNorm += motion.dy;
+    scale *= motion.scale;
+    rotationDeg += motion.rotationDeg;
+  }
 
   // Opacity: layer opacity × keyframe opacity.
   let opacity = layer.opacity;
@@ -270,12 +315,12 @@ function resolveEffectGraph(
     if (clipEffects.length === 0 && !maskUri) {
       return { applicable: false };
     }
-    const evaluated = evaluateCompositionEffectStack(clipEffects, 1);
+    const evaluated = evaluateSegmentedEffectStack([
+      { effects: clipEffects, intensity: 1 },
+    ]);
     return {
       applicable: true,
-      colorMatrix: evaluated.colorMatrix,
-      blurRadius: evaluated.blurRadius,
-      vignetteAmount: evaluated.vignetteAmount,
+      compiled: evaluated.compiled,
       maskUri,
     };
   }
@@ -287,54 +332,15 @@ function resolveEffectGraph(
     t,
   );
 
-  let colorMatrix: number[] | undefined;
-  let blurRadius = 0;
-  let vignetteAmount = 0;
-  let hasBlur = false;
-  let hasVignette = false;
-
-  for (const segment of combined.segments) {
-    const segResult = evaluateCompositionEffectStack(segment.effects, segment.intensity);
-    if (segResult.colorMatrix) {
-      // Multiply matrices to compose the grades.
-      colorMatrix = colorMatrix
-        ? multiplyColorMatrices(colorMatrix, segResult.colorMatrix)
-        : [...segResult.colorMatrix];
-    }
-    if (segResult.blurRadius !== undefined && segResult.blurRadius > 0) {
-      blurRadius = Math.max(blurRadius, segResult.blurRadius);
-      hasBlur = true;
-    }
-    if (segResult.vignetteAmount !== undefined && segResult.vignetteAmount > 0) {
-      vignetteAmount += segResult.vignetteAmount;
-      hasVignette = true;
-    }
-  }
+  const evaluated = evaluateSegmentedEffectStack(
+    combined.segments.map((s) => ({ effects: s.effects, intensity: s.intensity })),
+  );
 
   return {
     applicable: true,
-    colorMatrix,
-    blurRadius: hasBlur ? blurRadius : undefined,
-    vignetteAmount: hasVignette ? Math.min(1, vignetteAmount) : undefined,
+    compiled: evaluated.compiled,
     maskUri,
   };
-}
-
-// Local matrix multiply — avoids importing the full EffectEvaluator surface
-// into the evaluator's dependency graph. Identical algorithm.
-function multiplyColorMatrices(a: readonly number[], b: readonly number[]): number[] {
-  const result = new Array(20).fill(0);
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 5; col++) {
-      let sum = 0;
-      for (let k = 0; k < 4; k++) {
-        sum += a[row * 5 + k] * b[k * 5 + col];
-      }
-      if (col === 4) sum += a[row * 5 + 4];
-      result[row * 5 + col] = sum;
-    }
-  }
-  return result;
 }
 
 // ── Interaction metadata resolution ─────────────────────────────────
@@ -412,7 +418,14 @@ export function evaluateScene(options: EvaluateSceneOptions): ResolvedScene {
     .sort((a, b) => a.zIndex - b.zIndex);
 
   const resolved: ResolvedLayer[] = visibleLayers.map((layer) => {
-    const transform = resolveTransform(layer, clipTimeMs ?? timeMs, viewport);
+    // Progress-keyed motion effects span the clip's output window: the
+    // trimmed/speed-adjusted video duration, else the page's authored
+    // duration (image media and the 5s default share the grammar the
+    // keyframe editor uses).
+    const motionDurationMs = layer.type === 'media'
+      ? motionClipDurationMs(layer.payload, page.durationMs ?? 5000)
+      : undefined;
+    const transform = resolveTransform(layer, clipTimeMs ?? timeMs, viewport, motionDurationMs);
     const interaction = resolveInteraction(layer, profile);
 
     // Effect graph is only meaningful for media layers.
@@ -433,7 +446,40 @@ export function evaluateScene(options: EvaluateSceneOptions): ResolvedScene {
       effectGraph = { applicable: false };
     }
 
-    return { layer, transform, effectGraph, interaction, useSkiaVideoFrames };
+    // Grid collage — the layout evaluates on the clip clock like motion:
+    // the intro zoom runs patternScale 1 → 1/size over `introMs` then
+    // holds the settled N×N grid. Static contexts (no clock) evaluate at
+    // clip time 0 — the settled grid for a static layout, or the intro's
+    // first pose; still export renders the settled state by passing the
+    // layout's own rest (renderers degrade per gridLayout.ts's contract).
+    let gridLayout: ResolvedLayer['gridLayout'];
+    if (layer.type === 'media') {
+      const grid = normalizeGridLayout(layer.payload.gridLayout);
+      if (grid) {
+        const clipMs = clipTimeMs ?? timeMs ?? grid.introMs;
+        gridLayout = { size: grid.size, patternScale: gridPatternScale(grid, clipMs) };
+      } else {
+        // grid-zoom (`video_grid_zoom` fixedIntro) — the one motion
+        // effect that is a layout, not a transform: resolves as a
+        // synthetic 3×3 grid whose pattern scale runs 1/3 → 1 over the
+        // 750 ms exponentialInOut intro, landing on the untiled frame
+        // (the transform overlay stays identity so there is no
+        // double-zoom). An authored gridLayout wins when both are set.
+        const motion = normalizeMotionEffect(layer.payload.motionEffect);
+        if (motion?.id === 'grid-zoom' && motion.intensity > 0) {
+          const clipMs = clipTimeMs ?? timeMs ?? 0;
+          const s = gridZoomPatternScale(clipMs);
+          gridLayout = {
+            size: GRID_ZOOM_SIZE,
+            // Intensity lerps the pattern toward the untiled frame —
+            // written s·i + (1−i) so the endpoints are float-exact.
+            patternScale: s * motion.intensity + (1 - motion.intensity),
+          };
+        }
+      }
+    }
+
+    return { layer, transform, effectGraph, interaction, useSkiaVideoFrames, gridLayout };
   });
 
   return {

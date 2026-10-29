@@ -525,3 +525,16 @@ export function evaluateTradeSubmit(input: TradeSubmitInput): TradeSubmitDecisio
     message: 'Order can execute',
   };
 }
+
+
+/** Confirmation policy uses the server's reserved tokens, never a GBP quotation. */
+export function tradeConfirmationHold(input: { side: TradeSide; reservedIze: number; units: number; totalUnits: number }) {
+  const exceedsValueBand = input.side === 'buy' && Number.isFinite(input.reservedIze) && input.reservedIze > 5000;
+  const exceedsFloatBand = input.totalUnits > 0 && input.units > 0.05 * input.totalUnits;
+  return {
+    requireHold: exceedsValueBand || exceedsFloatBand,
+    reason: exceedsFloatBand
+      ? 'Large order relative to asset supply — press and hold to confirm.'
+      : 'High-value order — press and hold to confirm.',
+  };
+}

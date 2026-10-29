@@ -256,6 +256,7 @@ function createFeedbackStyles(colors: ThemeColorsType) {
       alignItems: 'center',
       gap: Space.xs,
       marginTop: Space.md,
+      minHeight: Control.hit,
       paddingVertical: Space.xs,
       paddingHorizontal: Space.md,
       alignSelf: 'center' },
@@ -316,6 +317,7 @@ function createErrorStateStyles(colors: ThemeColorsType) {
       fontSize: TypographyV2.bodyStrong.size,
       letterSpacing: TypographyV2.bodyStrong.letterSpacing },
     saveDraftLink: {
+      minHeight: Control.hit,
       paddingVertical: Space.sm,
       marginTop: Space.xs,
       alignItems: 'center',
@@ -363,6 +365,7 @@ function createSuccessStateStyles(colors: ThemeColorsType) {
     },
     viewLink: {
       marginTop: Space.sm,
+      minHeight: Control.hit,
       paddingVertical: Space.xs,
       paddingHorizontal: Space.md,
     },

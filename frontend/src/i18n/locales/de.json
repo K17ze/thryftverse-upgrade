@@ -2141,6 +2141,11 @@
    "adjust": {
       "exposure": "Belichtung",
       "contrast": "Kontrast",
+      "highlights": "Lichter",
+      "shadows": "Tiefen",
+      "vibrance": "Dynamik",
+      "sharpness": "Schärfe",
+      "grain": "Körnung",
       "saturation": "Sättigung",
       "temperature": "Farbtemperatur",
       "tint": "Farbton",

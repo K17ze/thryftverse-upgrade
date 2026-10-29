@@ -72,8 +72,29 @@ export function resolveApiMediaKind(
   return 'image';
 }
 
+/**
+ * Resolve a stored category value to the taxonomy's canonical display
+ * name via a case-insensitive match. Legacy rows hold a lowercased key
+ * ('kids & baby') while the picker contract is the display name
+ * ('Kids & Baby'); matching against the taxonomy keeps hydration,
+ * dirty-tracking and the PATCH on one canonical value — the same shape
+ * the create path sends. Falls back to first-letter capitalisation when
+ * the stored value isn't in the current taxonomy.
+ */
+export function resolveEditCategoryName(
+  raw: string | null | undefined,
+  categoryNames: string[],
+): string {
+  if (!raw) return '';
+  const match = categoryNames.find((n) => n.toLowerCase() === raw.toLowerCase());
+  return match ?? raw.charAt(0).toUpperCase() + raw.slice(1);
+}
+
 /** Map a fetched listing onto the edit form's string-backed field bag. */
-export function hydrateEditListingFields(l: ListingApiItem): EditListingFieldValues {
+export function hydrateEditListingFields(
+  l: ListingApiItem,
+  categoryNames: string[] = [],
+): EditListingFieldValues {
   return {
     title: l.title ?? '',
     description: l.description ?? '',
@@ -83,7 +104,7 @@ export function hydrateEditListingFields(l: ListingApiItem): EditListingFieldVal
     // Pre-378 rows never carry the flag — absent means the platform
     // default (accepting), never a synthesized "off".
     acceptsOffers: l.acceptsOffers !== false,
-    category: l.category ? l.category.charAt(0).toUpperCase() + l.category.slice(1) : '',
+    category: resolveEditCategoryName(l.category, categoryNames),
     brand: l.brand ?? '',
     size: l.size ?? '',
     condition: l.condition ?? '',
@@ -134,11 +155,10 @@ export function computeEditListingHasChanges(
   listing: ListingApiItem | null,
   fields: EditListingFieldValues,
   media: EditListingMediaDirtyFlags,
+  categoryNames: string[] = [],
 ): boolean {
   if (!listing) return false;
-  const originalCategory = listing.category
-    ? listing.category.charAt(0).toUpperCase() + listing.category.slice(1)
-    : '';
+  const originalCategory = resolveEditCategoryName(listing.category, categoryNames);
   const originalOriginalPrice = listing.originalPriceGbp ? String(listing.originalPriceGbp) : '';
   const originalMinOfferPct = listing.minOfferPct != null ? String(listing.minOfferPct) : '';
   const originalShippingMethod = listing.shippingMethod ?? null;
@@ -151,7 +171,7 @@ export function computeEditListingHasChanges(
     fields.originalPrice !== originalOriginalPrice ||
     fields.minOfferPct !== originalMinOfferPct ||
     fields.acceptsOffers !== (listing.acceptsOffers !== false) ||
-    fields.category !== originalCategory ||
+    resolveEditCategoryName(fields.category, categoryNames) !== originalCategory ||
     fields.brand !== (listing.brand ?? '') ||
     fields.size !== (listing.size ?? '') ||
     fields.condition !== (listing.condition ?? '') ||
@@ -184,6 +204,12 @@ export function buildEditListingPolicyValues(
     shippingMethod: fields.shippingMethod || null,
     shippingPayer: fields.shippingPayer || null };
 }
+
+/** Field caps matching the create form's contract (the sell surface caps
+ *  title at 80 and description at 600) so an edit can't grow a field past
+ *  what the create flow would allow. */
+export const EDIT_LISTING_TITLE_MAX = 80;
+export const EDIT_LISTING_DESCRIPTION_MAX = 600;
 
 export const EDIT_LISTING_FIELD_LABELS: Record<ListingFieldKey, string> = {
   title: 'title',
@@ -241,6 +267,17 @@ export function validateEditListingFields(
         break;
       default: break;
     }
+  }
+
+  // Create/patch contract minimums (POST /listings + listingPatchSchema:
+  // title >= 3 chars, description >= 10 chars). A short-but-non-empty
+  // value isn't "missing" so the loop above can't catch it — without this
+  // the PATCH fails a 400 the client could have explained.
+  if (trimmedTitle.length > 0 && trimmedTitle.length < 3) {
+    return t('listing.create.errorTitleTooShort');
+  }
+  if (trimmedDesc.length > 0 && trimmedDesc.length < 10) {
+    return t('listing.create.errorAddDescription');
   }
 
   // Offer floor — the contract is an integer 0–100 or unset (null clears).

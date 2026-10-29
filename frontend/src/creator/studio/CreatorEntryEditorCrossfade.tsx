@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import Reanimated, {
@@ -41,6 +41,12 @@ import { Motion } from '../../theme/motionTokens';
 const TRANSITION_MS = Motion.transitions.mediaLoad.duration;
 const PIN_HOLD_MS = Math.round(TRANSITION_MS * 0.6);
 const PIN_FADE_MS = TRANSITION_MS - PIN_HOLD_MS;
+// JS-side completion guard: if a `finished` callback from withTiming /
+// withDelay is ever dropped (observed on Android — the pinned layer stayed
+// at full opacity covering the whole screen with no way out but system
+// back), this timer forces the transition's terminal state. It is a no-op
+// when the animation callbacks already ran.
+const TRANSITION_GUARD_MS = TRANSITION_MS + 400;
 
 export interface CreatorTransitionFrame {
   left: number;
@@ -70,6 +76,31 @@ export interface CreatorContentTransform {
   /** The authored aspect ratio (width / height) of the capture crop.
    *  Used to preserve the focal point across the transition. */
   aspectRatio?: number;
+}
+
+/**
+ * Contain-fit frame: the largest rect of aspect `aspect` (width/height)
+ * that fits inside the viewport, centered. Used as the pinned media's
+ * source frame for gallery sources — a landscape image enters as a
+ * letterboxed band instead of a stretched fullscreen cover crop.
+ */
+export function containFitFrame(
+  aspect: number,
+  viewportWidth: number,
+  viewportHeight: number,
+): CreatorTransitionFrame {
+  let width = viewportWidth;
+  let height = width / aspect;
+  if (height > viewportHeight) {
+    height = viewportHeight;
+    width = height * aspect;
+  }
+  return {
+    left: (viewportWidth - width) / 2,
+    top: (viewportHeight - height) / 2,
+    width,
+    height,
+  };
 }
 
 export interface CreatorEntryEditorCrossfadeProps {
@@ -104,6 +135,12 @@ export interface CreatorEntryEditorCrossfadeProps {
    *  pinnedMediaDestination for the animation target, and carries the
    *  authored aspect ratio so the destination can calculate its crop. */
   destinationContentTransform?: CreatorContentTransform | null;
+  /** Natural aspect ratio (width/height) of the pinned media, when known.
+   *  Used only when `sourceContentTransform` is absent (gallery picks have
+   *  no camera viewport): the pinned layer then starts from a contain-fit
+   *  frame so a landscape image reads as a letterboxed band rather than a
+   *  fullscreen cover crop. Unknown → fullscreen fallback. */
+  pinnedMediaAspect?: number | null;
 }
 
 export function CreatorEntryEditorCrossfade({
@@ -115,6 +152,7 @@ export function CreatorEntryEditorCrossfade({
   pinnedMediaDestination,
   sourceContentTransform,
   destinationContentTransform,
+  pinnedMediaAspect,
 }: CreatorEntryEditorCrossfadeProps) {
   const reducedMotion = useReducedMotion();
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
@@ -136,6 +174,11 @@ export function CreatorEntryEditorCrossfade({
   // frame, preserving the focal point across the screen change.
   const [mountedSourceTransform, setMountedSourceTransform] = useState<CreatorContentTransform | null>(null);
   const [mountedDestinationTransform, setMountedDestinationTransform] = useState<CreatorContentTransform | null>(null);
+  // Natural aspect of the pinned media captured at transition start —
+  // drives the contain-fit source frame for gallery picks (no camera
+  // viewport transform) so imported media isn't pinned as a fullscreen
+  // cover crop.
+  const [mountedPinnedAspect, setMountedPinnedAspect] = useState<number | null>(null);
 
   // The parent stops producing `entryElement` as soon as showEntry flips.
   // Retain the last live camera tree until its exit animation completes;
@@ -153,11 +196,21 @@ export function CreatorEntryEditorCrossfade({
   const pinnedProgress = useSharedValue(showEntry ? 0 : 1);
 
   const prevShowEntry = useRef(showEntry);
+  // Guard timer — see TRANSITION_GUARD_MS. Stored in a ref so direction
+  // changes cancel the pending guard before a new one is scheduled.
+  const transitionGuardRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearTransitionGuard = useCallback(() => {
+    if (transitionGuardRef.current) {
+      clearTimeout(transitionGuardRef.current);
+      transitionGuardRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     if (prevShowEntry.current === showEntry) return;
     const goingToEditor = !showEntry;
     prevShowEntry.current = showEntry;
+    clearTransitionGuard();
 
     if (goingToEditor) {
       // Entry → Editor: mount editor, crossfade entry out / editor in.
@@ -174,6 +227,7 @@ export function CreatorEntryEditorCrossfade({
         // destination frame (editor canvas), preserving the focal point.
         setMountedSourceTransform(sourceContentTransform ?? null);
         setMountedDestinationTransform(destinationContentTransform ?? null);
+        setMountedPinnedAspect(pinnedMediaAspect ?? null);
       }
       cancelAnimation(entryOpacity);
       cancelAnimation(editorOpacity);
@@ -254,6 +308,24 @@ export function CreatorEntryEditorCrossfade({
         );
       }
     }
+    // Completion guard — a missed worklet callback must never trap the UI
+    // under the pinned layer (device-reproduced: pinned layer stuck at
+    // full opacity over everything, editor unreachable without system
+    // back). Fires after the transition's full window; idempotent — the
+    // state writes below are the same terminal values the animation
+    // callbacks write, so it is harmless when callbacks delivered first.
+    transitionGuardRef.current = setTimeout(() => {
+      transitionGuardRef.current = null;
+      if (goingToEditor) {
+        setMountedEditor(true);
+        setMountedEntry(false);
+        setMountedPinnedUri(null);
+      } else {
+        setMountedEntry(true);
+        setMountedEditor(false);
+        setMountedPinnedUri(null);
+      }
+    }, TRANSITION_GUARD_MS);
   }, [
     showEntry,
     reducedMotion,
@@ -266,7 +338,12 @@ export function CreatorEntryEditorCrossfade({
     pinnedMediaDestination,
     sourceContentTransform,
     destinationContentTransform,
+    pinnedMediaAspect,
+    clearTransitionGuard,
   ]);
+
+  // A pending guard must not fire after unmount.
+  useEffect(() => clearTransitionGuard, [clearTransitionGuard]);
 
   const entryStyle = useAnimatedStyle(() => ({
     opacity: entryOpacity.value,
@@ -274,11 +351,17 @@ export function CreatorEntryEditorCrossfade({
   const editorStyle = useAnimatedStyle(() => ({
     opacity: editorOpacity.value,
   }));
-  // Source frame: the camera viewport guide rect (or full-screen fallback).
+  // Source frame: the camera viewport guide rect when the camera supplied
+  // one; otherwise a contain-fit frame from the media's natural aspect so
+  // gallery imports enter as a letterboxed band rather than a stretched
+  // fullscreen crop; fullscreen only when nothing is known.
   // Destination frame: the editor canvas frame (from content transform or
   // pinnedMediaDestination fallback). The pinned media animates from source
   // to destination so the content reads as staying in place.
-  const sourceFrame = mountedSourceTransform?.frame;
+  const sourceFrame = mountedSourceTransform?.frame
+    ?? (mountedPinnedAspect && mountedPinnedAspect > 0
+      ? containFitFrame(mountedPinnedAspect, viewportWidth, viewportHeight)
+      : undefined);
   const destFrame = mountedDestinationTransform?.frame ?? mountedDestination;
   const pinnedStyle = useAnimatedStyle(() => ({
     opacity: pinnedOpacity.value,
@@ -302,7 +385,7 @@ export function CreatorEntryEditorCrossfade({
       [0, 1],
       [sourceFrame?.height ?? viewportHeight, destFrame?.height ?? viewportHeight],
     ),
-  }), [mountedDestination, mountedSourceTransform, mountedDestinationTransform, viewportHeight, viewportWidth]);
+  }), [mountedDestination, mountedSourceTransform, mountedDestinationTransform, mountedPinnedAspect, viewportHeight, viewportWidth]);
 
   return (
     <Reanimated.View style={styles.container} pointerEvents="box-none">

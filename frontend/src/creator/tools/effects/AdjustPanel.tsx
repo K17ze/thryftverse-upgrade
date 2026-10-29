@@ -15,7 +15,7 @@ import {
   FontSize,
   FontFamily,
   Control,
-} from '../../../theme/designTokens';
+  HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -55,7 +55,7 @@ export interface AdjustPanelProps {
       <View style={styles.header}>
         <Pressable
           onPress={handleReset}
-          hitSlop={Space.sm}
+          hitSlop={HitSlop.around(Control.hit)}
           accessibilityRole="button"
           accessibilityLabel={t('adjust.resetControl')}
           accessibilityHint={t('adjust.resetControlHint')}

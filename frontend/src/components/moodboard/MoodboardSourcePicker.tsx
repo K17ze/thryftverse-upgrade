@@ -27,8 +27,8 @@ import type { ImageContentFit } from 'expo-image';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
   Space,
-  Radius,
   Stroke,
+  Elevation,
   GlyphShadow,
   HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -52,7 +52,8 @@ import {
 import {
   PickerTile,
   PICKER_TILE_SIZE,
-  PICKER_TILE_GAP } from './MoodboardPickerTile';
+  PICKER_TILE_GAP,
+  PICKER_TILE_RADIUS } from './MoodboardPickerTile';
 import { MoodboardImportTray } from './MoodboardImportTray';
 import type { MoodboardImportController } from './useMoodboardImport';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -152,6 +153,12 @@ function ListingsPane({
   if (items.length === 0) {
     return (
       <View style={styles.paneEmpty}>
+        <AppIcon
+          name="images"
+          size={IconSize.lg}
+          color={colors.textMuted}
+          accessible={false}
+        />
         <Text style={[styles.paneEmptyText, { color: colors.textMuted }]}>
           {t('source.listingsEmpty')}
         </Text>
@@ -186,7 +193,10 @@ function LookTile({
   );
   return (
     <AnimatedPressable
-      style={styles.lookTile}
+      style={[
+        styles.lookTile,
+        { width, backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle },
+      ]}
       onPress={onPress}
       disabled={pending}
       activeOpacity={0.85}
@@ -201,7 +211,7 @@ function LookTile({
     >
       <CachedImage
         uri={lookCoverUri(look)}
-        style={[styles.lookCover, { width, height: LOOK_TILE_HEIGHT }]}
+        style={styles.lookCover}
         contentFit={COVER_FIT}
         accessible={false}
       />
@@ -246,6 +256,12 @@ function LooksPane({
   if (state.status === 'error') {
     return (
       <View style={styles.paneEmpty}>
+        <AppIcon
+          name="alert"
+          size={IconSize.lg}
+          color={colors.textMuted}
+          accessible={false}
+        />
         <Text style={[styles.paneEmptyText, { color: colors.textMuted }]}>
           {t('source.looksError')}
         </Text>
@@ -275,7 +291,7 @@ function LooksPane({
             key={index}
             width={PICKER_TILE_SIZE}
             height={LOOK_TILE_HEIGHT}
-            borderRadius={Radius.md}
+            borderRadius={PICKER_TILE_RADIUS}
           />
         ))}
       </View>
@@ -284,6 +300,12 @@ function LooksPane({
   if (state.items.length === 0) {
     return (
       <View style={styles.paneEmpty}>
+        <AppIcon
+          name="layers"
+          size={IconSize.lg}
+          color={colors.textMuted}
+          accessible={false}
+        />
         <Text style={[styles.paneEmptyText, { color: colors.textMuted }]}>
           {t('source.looksEmpty')}
         </Text>
@@ -555,17 +577,25 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     paddingHorizontal: Space.md,
     paddingBottom: Space.xs },
+  // Shadow host — carries the rail-tile elevation + hairline ring; the cover
+  // inside clips itself, so the host stays unclipped and the iOS shadow lives.
   lookTile: {
-    position: 'relative' },
+    position: 'relative',
+    height: LOOK_TILE_HEIGHT,
+    borderRadius: PICKER_TILE_RADIUS,
+    borderWidth: Stroke.hairline,
+    ...Elevation.subtle },
   lookCover: {
-    borderRadius: Radius.md },
+    width: '100%',
+    height: '100%',
+    borderRadius: PICKER_TILE_RADIUS },
   playGlyph: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center' },
   lookPending: {
     ...StyleSheet.absoluteFill,
-    borderRadius: Radius.md,
+    borderRadius: PICKER_TILE_RADIUS,
     alignItems: 'center',
     justifyContent: 'center' },
   photosPane: {
@@ -577,11 +607,11 @@ const styles = StyleSheet.create({
     paddingBottom: Space.sm },
   importTile: {
     alignItems: 'flex-start',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   importTileInner: {
     width: PICKER_TILE_SIZE,
     height: PICKER_TILE_SIZE,
-    borderRadius: Radius.md,
+    borderRadius: PICKER_TILE_RADIUS,
     borderWidth: Stroke.standard,
     alignItems: 'center',
     justifyContent: 'center' },

@@ -67,7 +67,7 @@ export function MediaTabBar({
             accessibilityHint="Shows this media tab"
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            
           >
             <Text
               style={[

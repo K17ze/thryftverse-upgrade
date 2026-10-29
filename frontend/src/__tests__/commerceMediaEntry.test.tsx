@@ -60,4 +60,42 @@ describe('product gallery entry and scrolling', () => {
     expect(cancel).toHaveBeenCalledWith(pendingFrame);
     expect(frames.has(pendingFrame)).toBe(false);
   });
+  it('keeps inspection controls outside photography and follows paging and thumbnail selection', async () => {
+    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    const pagerScroll = vi.fn();
+    const thumbnailScroll = vi.fn();
+    const onActiveIndexChange = vi.fn();
+    function Screen({ images }: { images: string[] }) {
+      const scrollY = useSharedValue(0);
+      return <CommerceMediaStage objectId="inspection-item" topInset={0} scrollY={scrollY} images={images}
+        onBack={vi.fn()} onShare={vi.fn()} onOpenFullscreen={vi.fn()}
+        showDefaultControls={false} showPageIndicator={false} showThumbnailStrip
+        thumbnailPlacement="below" onActiveIndexChange={onActiveIndexChange} />;
+    }
+    const images = Array.from({ length: 12 }, (_, index) => `item-${index}.jpg`);
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(<Screen images={images} />, {
+        createNodeMock: element => element.type === 'detail-gallery'
+          ? { scrollToIndex: (element.props as { testID?: string }).testID === 'commerce-photo-thumbnails' ? thumbnailScroll : pagerScroll }
+          : null,
+      });
+    });
+    const pager = () => tree.root.findAllByType('detail-gallery' as never).find(node => node.props.pagingEnabled)!;
+    const rail = () => tree.root.findAllByType('detail-gallery' as never).find(node => node.props.testID === 'commerce-photo-thumbnails')!;
+    expect(pager().parent!.findAllByProps({ testID: 'commerce-photo-thumbnails' })).toHaveLength(0);
+    const lastThumbnail = () => rail().props.renderItem({ item: rail().props.data[11], index: 11 });
+    expect(lastThumbnail().props.accessibilityState.selected).toBe(false);
+    await act(async () => lastThumbnail().props.onPress());
+    expect(pagerScroll).toHaveBeenLastCalledWith({ index: 11, animated: false });
+    await act(async () => pager().props.onViewableItemsChanged({ viewableItems: [{ index: 11 }] }));
+    expect(onActiveIndexChange).toHaveBeenLastCalledWith(11);
+    expect(lastThumbnail().props.accessibilityState.selected).toBe(true);
+    expect(thumbnailScroll).toHaveBeenLastCalledWith({ index: 11, viewPosition: 0.5, animated: false });
+    expect(rail().props.getItemLayout(null, 11)).toEqual({ length: 60, offset: 660, index: 11 });
+    await act(async () => tree.update(<Screen images={['only.jpg']} />));
+    expect(tree.root.findAllByProps({ testID: 'commerce-photo-thumbnails' })).toHaveLength(0);
+    await act(async () => tree.unmount());
+  });
 });

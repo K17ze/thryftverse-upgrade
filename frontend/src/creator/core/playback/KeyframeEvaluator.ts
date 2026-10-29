@@ -205,7 +205,11 @@ export function evaluateAllKeyframes(
 ): Partial<Record<KeyframeProperty, number>> {
   if (!keyframes || keyframes.length === 0) return {};
 
-  const properties: KeyframeProperty[] = ['position', 'scale', 'rotation', 'opacity'];
+  // `position` is the legacy X-only track; `positionX`/`positionY` are the
+  // split pair — the same set the canvas renderer evaluates
+  // (useLayerTemporalPlayback.KEYFRAMED_PROPS), kept identical here so the
+  // export/still-render path applies the same values the preview shows.
+  const properties: KeyframeProperty[] = ['position', 'positionX', 'positionY', 'scale', 'rotation', 'opacity'];
   const result: Partial<Record<KeyframeProperty, number>> = {};
 
   for (const prop of properties) {

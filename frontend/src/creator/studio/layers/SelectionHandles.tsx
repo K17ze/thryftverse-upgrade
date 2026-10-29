@@ -11,12 +11,13 @@
 //
 // Resize is 1:1: the new scale is derived from the actual
 // finger-to-centre distance ratio, not a fixed multiplier, so the
-// corner tracks the finger exactly. Rotation is 1:1: translationX
-// maps directly to degrees; 15° snap is applied only on commit.
+// corner tracks the finger exactly. Rotation follows the arc swept by
+// the finger around the layer centre (not a fixed px→deg map); the 15°
+// snap is applied only on commit.
 //
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -30,7 +31,7 @@ import { ScrimChrome } from '../../shared/scrimChrome';
 import { TransformChrome } from '../../shared/transformChrome';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
-import { normaliseDegrees } from './layerGeometry';
+import { normaliseDegrees, RAD_TO_DEG } from './layerGeometry';
 import { clampScale } from './layerTransformSnap';
 import { HANDLE_PARTS, HANDLE_RESIZE_PARTS, HANDLE_ROTATION_PART, type LayerManipulation } from './layerManipulation';
 
@@ -45,15 +46,24 @@ interface CornerPanOptions {
   touchDuration: number;
   releaseDuration: number;
   onActivate: () => void;
+  /** The layer body's pan gesture — a handle activation must fail it so a
+   *  corner-resize can never translate the layer underneath the finger. */
+  layerPan?: PanGesture;
 }
 
 function useCornerPan({ layerLocked, scaleSV, session, beginManipulation, finishManipulation,
-  layerWidth, layerHeight, touchDuration, releaseDuration, onActivate }: CornerPanOptions,
+  layerWidth, layerHeight, touchDuration, releaseDuration, onActivate, layerPan }: CornerPanOptions,
 signX: number, signY: number, part: number, touchSV: SharedValue<number>) {
   const startScale = useSharedValue(1);
-  return useMemo(() => Gesture.Pan()
+  return useMemo(() => {
+    const gesture = Gesture.Pan()
     .enabled(!layerLocked)
-    .minDistance(3)
+    .minDistance(3);
+    // A handle lives INSIDE the layer's own GestureDetector. Without an
+    // explicit relation the two pans can co-activate (minDistance 3 beats
+    // the body pan's 5), which dragged the layer while resizing.
+    if (layerPan) gesture.blocksExternalGesture(layerPan);
+    return gesture
     .onStart(() => {
       if (!beginManipulation(part)) return;
       startScale.value = scaleSV.value;
@@ -74,8 +84,9 @@ signX: number, signY: number, part: number, touchSV: SharedValue<number>) {
     .onFinalize((_event, success) => {
       touchSV.value = withTiming(1, { duration: releaseDuration });
       finishManipulation(part, success);
-    }), [layerLocked, scaleSV, session, beginManipulation, finishManipulation, layerWidth, layerHeight,
-    touchDuration, releaseDuration, onActivate, signX, signY, part, touchSV, startScale]);
+    });
+  }, [layerLocked, scaleSV, session, beginManipulation, finishManipulation, layerWidth, layerHeight,
+    touchDuration, releaseDuration, onActivate, layerPan, signX, signY, part, touchSV, startScale]);
 }
 
 export function SelectionHandles({
@@ -86,9 +97,11 @@ export function SelectionHandles({
   rotationSV,
   layerWidth,
   layerHeight,
+  scalesContent = false,
   session,
   beginManipulation,
-  finishManipulation }: {
+  finishManipulation,
+  layerPan }: {
   handleScaleSV: ReturnType<typeof useSharedValue<number>>;
   colors: Pick<ReturnType<typeof useAppTheme>['colors'], 'warningText' | 'brand' | 'scrimTextPrimary'>;
   layerLocked: boolean;
@@ -98,10 +111,17 @@ export function SelectionHandles({
   layerWidth: number;
   /** Rendered layer height in pixels (base, before scale). */
   layerHeight: number;
+  /** True when the layer's content scales itself (text-style layers): the
+   *  container keeps its base layout size and the transform scale applies
+   *  visually. Needed so the rotation arc maps around the real centre. */
+  scalesContent?: boolean;
   session: SharedValue<LayerManipulation>;
   /** UI-thread callbacks owned by the layer's document transaction engine. */
   beginManipulation: (part: number) => boolean;
   finishManipulation: (part: number, success: boolean, allowScaleSnap?: boolean) => void;
+  /** The layer body pan — handle pans block it so resize/rotation never
+   *  translates the layer under the finger. */
+  layerPan?: PanGesture;
 }) {
   // A locked layer's handles keep warning ink, but on the fixed scrim value:
   // the editor canvas is dark in both app themes and colors.warningText flips
@@ -161,19 +181,24 @@ export function SelectionHandles({
   //   bottom-left:  -X / +Y  (centre is top-right;    drag down-left enlarges)
   //   bottom-right: +X / +Y  (centre is top-left;     drag down-right enlarges)
   const cornerOptions = { layerLocked, scaleSV, session, beginManipulation, finishManipulation, layerWidth, layerHeight,
-    touchDuration: duration.touch, releaseDuration: duration.pressRelease, onActivate: haptic.selection };
+    touchDuration: duration.touch, releaseDuration: duration.pressRelease, onActivate: haptic.selection, layerPan };
   const cornerPanTL = useCornerPan(cornerOptions, -1, -1, HANDLE_RESIZE_PARTS[0], touchTL);
   const cornerPanTR = useCornerPan(cornerOptions, 1, -1, HANDLE_RESIZE_PARTS[1], touchTR);
   const cornerPanBL = useCornerPan(cornerOptions, -1, 1, HANDLE_RESIZE_PARTS[2], touchBL);
   const cornerPanBR = useCornerPan(cornerOptions, 1, 1, HANDLE_RESIZE_PARTS[3], touchBR);
 
-  // Rotation: 1:1 finger tracking — translationX maps directly to
-  // degrees. The transaction engine applies the 15° snap on completion.
+  // Rotation: arc tracking — the rotation delta is the angle the finger
+  // sweeps around the layer's centre, computed from the handle's local
+  // translation relative to the handle-to-centre radius. This replaces
+  // the old translationX→degrees 1:1 map (~1°/px, hyper-sensitive).
+  // The transaction engine applies the 15° snap on completion.
   const rotationPan = useMemo(
-    () =>
-      Gesture.Pan()
+    () => {
+      const gesture = Gesture.Pan()
         .enabled(!layerLocked)
-        .minDistance(3)
+        .minDistance(3);
+      if (layerPan) gesture.blocksExternalGesture(layerPan);
+      return gesture
         .onStart(() => {
           if (!beginManipulation(HANDLE_ROTATION_PART)) return;
           startRotation.value = rotationSV.value;
@@ -183,15 +208,24 @@ export function SelectionHandles({
         })
         .onUpdate((e) => {
           if (session.value.cancelled || (session.value.active & HANDLE_ROTATION_PART) === 0) return;
-          const newRotation = normaliseDegrees(startRotation.value + e.translationX);
-          rotationSV.value = newRotation;
+          // The handle sits 16px above the layer's top edge, centred.
+          // Radius from the handle to the layer centre in the handle's
+          // local coords — the rendered height is the base height for
+          // self-scaling content, base×scale otherwise.
+          const renderedH = layerHeight * (scalesContent ? 1 : scaleSV.value);
+          const radius = Math.max(24, 16 + renderedH / 2);
+          // Angle swept from straight-up (the handle's rest direction):
+          // atan2(dx, radius − dy) — rightward sweeps rotate clockwise.
+          const angle = Math.atan2(e.translationX, Math.max(8, radius - e.translationY)) * RAD_TO_DEG;
+          rotationSV.value = normaliseDegrees(startRotation.value + angle);
         })
         .onFinalize((_event, success) => {
           touchRot.value = withTiming(1, { duration: duration.pressRelease });
           rotationChrome.value = withTiming(TransformChrome.handleStem.idleAlpha, { duration: duration.pressRelease });
           finishManipulation(HANDLE_ROTATION_PART, success);
-        }),
-    [layerLocked, rotationSV, startRotation, beginManipulation, finishManipulation, session, touchRot, rotationChrome, haptic, duration.touch, duration.pressRelease]
+        });
+    },
+    [layerLocked, layerPan, rotationSV, startRotation, beginManipulation, finishManipulation, session, touchRot, rotationChrome, haptic, duration.touch, duration.pressRelease, layerHeight, scalesContent, scaleSV]
   );
 
   const adjust = useCallback((part: number, action: string) => {

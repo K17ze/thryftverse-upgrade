@@ -345,6 +345,9 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
           targetId: null,
           failureCode: null,
           commandType: 'schedule',
+          // Genuine scheduled post — the feed indicator labels a
+          // committed outcome "Scheduled", never "Published".
+          scheduledFor: workingDoc.metadata.scheduledFor ?? null,
         });
 
         await schedulePublication(workingDoc.id, {

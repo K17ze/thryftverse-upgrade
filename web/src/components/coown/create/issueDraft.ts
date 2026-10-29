@@ -55,8 +55,8 @@ export const LEGAL_VEHICLE_LABELS: Record<string, string> = {
 
 export interface IssueDraft {
   listingId: string | null;
-  /** Optional pool title — blank lets the server name it
-   *  "<listing> Fraction Pool". */
+  /** Optional asset title — blank lets the server name it
+   *  "<listing>". */
   title: string;
   /** Optional issuer jurisdiction (schema: 2–10 chars — a country code). */
   issuerJurisdiction: string;
@@ -158,7 +158,7 @@ export function validateListingStep(draft: IssueDraft, eligible: readonly Listin
     return { listingId: 'Pick one of your active listings' };
   }
   if (draft.title.trim() && draft.title.trim().length < 3) {
-    return { title: 'Pool title needs at least 3 characters' };
+    return { title: 'Asset title needs at least 3 characters' };
   }
   return {};
 }

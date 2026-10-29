@@ -379,19 +379,21 @@ const bgBlur: EffectDefinition = {
   },
 };
 
-// 4. bgRemove — colour-key background suppression.
-//    A chroma-key approximation: a green-dominance suppression via a
-//    channel-scale matrix that drops green-heavy pixels toward
-//    transparency-equivalent desaturation. This is a colour-key
-//    transform, not subject segmentation or a true alpha cutout.
+// 4. bgRemove — green-channel suppression.
+//    A channel-scale matrix that pulls down green-dominant pixels plus a
+//    desaturation pass. 4×5 colour matrices cannot write the alpha
+//    channel and the persisted recipe schema has no mask/shader node
+//    (filterNode drops mask/lut nodes), so no stack in this pipeline can
+//    produce a real chroma-key cutout — the effect is honestly labelled
+//    as a colour filter, not a background removal.
 const bgRemove: EffectDefinition = {
   id: 'bgRemove',
-  name: 'Colour-Key Remove',
+  name: 'Green Suppression',
   description:
-    'A chroma-key approximation that suppresses green-dominant regions via a colour-key transform. Not a true subject cutout — a manual colour-range suppression.',
+    'Suppresses green-dominant regions and desaturates the background. A deterministic colour filter — it cannot remove the background or produce a cutout.',
   category: 'portrait',
   requiresML: false,
-  capabilityClass: 'manual',
+  capabilityClass: 'filter',
   render: (intensity: number): EffectNode[] => {
     const t = Math.max(0, Math.min(1, intensity));
     // Fallback chroma-key approximation: reduce green dominance and

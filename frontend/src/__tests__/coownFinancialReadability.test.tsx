@@ -151,6 +151,8 @@ vi.mock('../components/commerce/detail', () => {
 // module outright avoids loading apiClient → sentry → expo Flow source. ──
 const listCoOwnExecutions = vi.fn();
 vi.mock('../services/marketApi', () => ({
+  fetchCoOwnAssetById: vi.fn().mockResolvedValue({ totalUnits: 1000, unitPriceGbp: 10, tradingFeeRate: 0.01, bestAskGbp: 10 }),
+  cancelCoOwnOrderReservation: vi.fn().mockResolvedValue({ ok: true }),
   listCoOwnExecutions: (...args: unknown[]) => listCoOwnExecutions(...args),
 }));
 
@@ -165,6 +167,8 @@ vi.mock('../components/coown', async () => {
     React.createElement(name, props);
   return {
     CoOwnOrderBook: real.CoOwnOrderBook,
+    CoOwnTradeReceipt: (await import('../components/coown/CoOwnTradeReceipt')).CoOwnTradeReceipt,
+    CoOwnStickyActionDock: ({ children }: { children: React.ReactNode }) => children,
     CoOwnDepthChart: (props: Record<string, unknown>) =>
       React.createElement('CoOwnDepthChartStub', props),
     // AssetDetailModals re-exports its sheet bodies through the barrel —
@@ -210,6 +214,25 @@ import { AssetMarketSection } from '../components/coown/asset-detail/AssetMarket
 import { AssetDetailIdentity } from '../components/coown/asset-detail/AssetDetailIdentity';
 import { AssetDetailModals } from '../components/coown/asset-detail/AssetDetailModals';
 import { CoOwnValueStrip } from '../components/coown/CoOwnValueStrip';
+
+
+vi.mock('../components/CachedImage', () => ({ CachedImage: () => null }));
+vi.mock('../components/flagship', () => ({
+  FlagshipScreen: ({ children }: { children: React.ReactNode }) => children, FlagshipHeader: () => null,
+}));
+vi.mock('../components/ui/AppButton', () => ({ AppButton: (props: Record<string, unknown>) => React.createElement('AppButton', props) }));
+vi.mock('../components/ui/HoldToSubmitButton', () => ({ HoldToSubmitButton: (props: Record<string, unknown>) => React.createElement('HoldToSubmitButton', props) }));
+vi.mock('../hooks/useHaptic', () => ({ useHaptic: () => ({ medium: vi.fn(), success: vi.fn() }) }));
+vi.mock('../hooks/useBiometricGate', () => ({ useBiometricGate: () => ({}) }));
+vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: vi.fn() }) }));
+vi.mock('../store/useStore', () => ({ useStore: (select: (state: unknown) => unknown) => select({ currentUser: { id: 'reader' } }) }));
+vi.mock('../platform/screenCapture', () => ({ useScreenCaptureProtection: () => {} }));
+vi.mock('../platform/server', () => ({ useInvalidateCoOwnAsset: () => vi.fn() }));
+vi.mock('../analytics/track', () => ({ track: vi.fn() }));
+vi.mock('../lib/apiClient', () => ({ parseApiError: vi.fn() }));
+
+import TradeConfirmScreen from '../screens/TradeConfirmScreen';
+import { CoOwnTradeComposer } from '../components/coown/CoOwnTradeComposer';
 
 // ── Render helpers (same pattern as the existing coown suites) ──
 function renderTree(el: React.ReactElement): TestRenderer.ReactTestRenderer {
@@ -460,7 +483,7 @@ describe('CoOwnOrderBook — responsive financial layout', () => {
     const row = renderer.root.findAll(
       (n) => typeof n.props.onPress === 'function'
         && typeof n.props.accessibilityLabel === 'string'
-        && n.props.accessibilityLabel.startsWith('Bid 10.00 1ZE')
+        && n.props.accessibilityLabel.startsWith('Bid 10.00 GBP')
     )[0];
     expect(row).toBeDefined();
     act(() => row.props.onPress());
@@ -513,10 +536,10 @@ describe('AssetMarketSection — quote strip division of labor', () => {
     await act(async () => {});
     // The strip carries only what the band lacks — resting units.
     expect(hasText(renderer, '150 units at best bid · 40 units at best ask')).toBe(true);
-    // The section-level formatted quote ("10.00 1ZE") is not repeated —
+    // The section-level formatted quote ("£10.00") is not repeated —
     // the band's bare "10.00"/"10.50" values carry the quote.
-    expect(hasText(renderer, '10.00 1ZE')).toBe(false);
-    expect(hasText(renderer, '10.50 1ZE')).toBe(false);
+    expect(hasText(renderer, '£10.00')).toBe(false);
+    expect(hasText(renderer, '£10.50')).toBe(false);
     // "Spread" appears exactly once — inside the canonical band.
     const spreadCount = getAllText(renderer).filter((t) => t === 'Spread').length;
     expect(spreadCount).toBe(1);
@@ -531,15 +554,15 @@ describe('AssetMarketSection — quote strip division of labor', () => {
     });
     await act(async () => {});
     act(() => {
-      renderer.root.findByProps({ accessibilityLabel: 'Order book view: tape' }).props.onPress();
+      renderer.root.findByProps({ accessibilityLabel: 'Order book view: Trades' }).props.onPress();
     });
     // No band on screen → the strip is the only quote surface.
-    expect(hasText(renderer, '10.00 1ZE')).toBe(true);
-    expect(hasText(renderer, '10.50 1ZE')).toBe(true);
+    expect(hasText(renderer, '£10.00')).toBe(true);
+    expect(hasText(renderer, '£10.50')).toBe(true);
     // Quote values are unclamped — no numberOfLines prop on the value text.
     const quoteValue = renderer.root.findAll(
       (n) => (n.type as unknown) === 'Text'
-        && findTextInstances(n).join('') === '10.00 1ZE'
+        && findTextInstances(n).join('') === '£10.00'
     )[0];
     expect(quoteValue).toBeDefined();
     expect(quoteValue.props.numberOfLines).toBeUndefined();
@@ -553,7 +576,7 @@ describe('AssetDetailIdentity — dominant price large-text strategy', () => {
   it('renders the exact price with no shrink clamps or font caps', () => {
     const renderer = renderIdentity();
     const price = renderer.root.findAll(
-      (n) => (n.type as unknown) === 'Text' && findTextInstances(n).join('').includes('42.00 1ZE')
+      (n) => (n.type as unknown) === 'Text' && findTextInstances(n).join('').includes('£42.00')
     )[0];
     expect(price).toBeDefined();
     expect(price.props.adjustsFontSizeToFit).toBeUndefined();
@@ -802,7 +825,7 @@ describe('CoOwnOrderBook — the spread band states a gap in basis points', () =
         && n.props.accessibilityLabel.startsWith('Best bid'),
     )[0];
     expect(band).toBeDefined();
-    expect(band.props.accessibilityLabel).toContain('spread 2.40 1ZE');
+    expect(band.props.accessibilityLabel).toContain('spread 2.40 GBP');
     expect(band.props.accessibilityLabel).toContain('2,143 basis points');
     // An abbreviation is for the eye; a sentence says the unit.
     expect(band.props.accessibilityLabel).not.toContain('bps');
@@ -818,5 +841,57 @@ describe('CoOwnOrderBook — the spread band states a gap in basis points', () =
     // the case `toFixed(0)` got wrong: the band drew "1240bps".
     expect(hasText(renderer, '1,240 bps')).toBe(true);
     expect(hasText(renderer, '1240bps')).toBe(false);
+  });
+});
+
+
+describe('trade denomination follows the shared backend contract', () => {
+  it('renders composer fills as GBP and leaves token reservation to server review', () => {
+    const tree = renderTree(<CoOwnTradeComposer title="Archive" side="buy" mode="market" units={3}
+      unitPriceLabel="£10.00" grossLabel="£30.00" feeLabel="£0.30" totalLabel="£30.30"
+      totalCaption="Including fee" settlementLabel="1ZE" availableUnits={10} sellableUnits={0} maxUnits={20}
+      bookSource="live" fillEstimate={{ avgFillPrice: 10, worstPrice: 11, unitsFilled: 3, slippageBeyondDepth: false, gross: 30 }} />);
+    act(() => tree.root.findByProps({ accessibilityLabel: 'Expand details' }).props.onPress());
+    const output = getAllText(tree).join(' ');
+    expect(output).toContain('£10.00');
+    expect(output).toContain('£11.00');
+    expect(output).toContain('The server confirms your 1ZE reservation at review.');
+    expect(output).not.toContain('10.00 1ZE');
+    act(() => tree.unmount());
+  });
+
+  async function renderConfirmation(maxReserved1ze = 41.267) {
+    const future = new Date(Date.now() + 60000).toISOString();
+    const props = { navigation: { navigate: vi.fn(), goBack: vi.fn() }, route: { params: {
+      assetId: 'asset', assetTitle: 'Archive', side: 'buy', quantity: 5, totalValue: 30, fee: 0.3, netValue: 30.3,
+      orderMode: 'market', ticketOrderType: 'protected_instant', backendOrderType: 'protected_market',
+      limitPriceGbp: 11, protectionPriceGbp: 11, averageFillPriceGbp: 10, worstPriceGbp: 11,
+      estimatedFilledUnits: 3, estimatedRemainingUnits: 2, reservationId: 'confirmed',
+      reservationExpiresAt: future, previewValidUntil: future, maxReserved1ze, feeRate: 0.01,
+    } } } as unknown as React.ComponentProps<typeof TradeConfirmScreen>;
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<TradeConfirmScreen {...props} />); });
+    return tree;
+  }
+
+  it('keeps backend GBP totals distinct from the exact 1ZE reservation, including partial fills', async () => {
+    const tree = await renderConfirmation();
+    try {
+      const output = getAllText(tree).join(' ');
+      expect(output).toContain('£30.30');
+      expect(output).toContain('£10.00');
+      expect(output).not.toContain('£6.00');
+      expect(output).toContain('41.267 1ZE');
+      expect(output).not.toContain('30.30 1ZE');
+    } finally { act(() => tree.unmount()); }
+  });
+
+  it('blocks commitment if the backend token reservation is missing', async () => {
+    const tree = await renderConfirmation(NaN);
+    try {
+      expect(getAllText(tree).join(' ')).toContain('Quote incomplete');
+      const commit = tree.root.find(node => String(node.type) === 'HoldToSubmitButton' && node.props.title === 'Confirm buy');
+      expect(commit.props.disabled).toBe(true);
+    } finally { act(() => tree.unmount()); }
   });
 });

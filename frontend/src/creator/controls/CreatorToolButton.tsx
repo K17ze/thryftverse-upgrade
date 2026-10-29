@@ -27,9 +27,9 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
 
-import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
-import { Control, EditorRadius, Space, HitSlop } from '../../theme/designTokens';
+import { Control, PressScale, Radius, Space, HitSlop } from '../../theme/designTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -40,10 +40,10 @@ import { ScrimChrome } from '../shared/scrimChrome';
 
 // ── Constants ────────────────────────────────────────────────────────
 
-const HIT_TARGET = 48;
+const HIT_TARGET = HitSlop.target;
 const HIT_MIN = Control.hit;
-const BACKPLATE_SIZE = 32;
-const PRESS_SCALE = 0.97;
+const BACKPLATE_SIZE = Control.chromeCompact;
+const PRESS_SCALE = PressScale.tap;
 const DISABLED_OPACITY = 0.4;
 const SELECTED_BACKPLATE_ALPHA = 0.12;
 const INDICATOR_DOT_SIZE = 4;
@@ -206,7 +206,7 @@ export function CreatorToolButton({
             width: BACKPLATE_SIZE,
             height: BACKPLATE_SIZE,
             top: (targetSize - BACKPLATE_SIZE) / 2,
-            borderRadius: EditorRadius.plate,
+            borderRadius: Radius.plate,
             // Selected plate — translucent white scrim plate (IG/Snap grammar):
             // a filled shape + brand glyph = selection readable by shape, not
             // color alone, and stays authored on any media.
@@ -236,7 +236,6 @@ export function CreatorToolButton({
             size={IconSize.lg}
             colorRole={glyphColorRole}
             selected={active}
-            strokeWidth={IONICONS_MATCH_STROKE}
           />
         ) : icon ? (
           <AppIcon
@@ -283,11 +282,11 @@ const styles = StyleSheet.create({
   },
   pin: {
     position: 'absolute',
-    top: 2,
-    right: 2,
+    top: Space.xxs,
+    right: Space.xxs,
     width: PIN_SIZE,
     height: PIN_SIZE,
-    borderRadius: PIN_SIZE / 2,
+    borderRadius: Radius.full,
   },
   content: {
     alignItems: 'center',
@@ -306,7 +305,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: INDICATOR_DOT_SIZE,
     height: INDICATOR_DOT_SIZE,
-    borderRadius: INDICATOR_DOT_SIZE / 2,
+    borderRadius: Radius.full,
     alignSelf: 'center',
   },
 });

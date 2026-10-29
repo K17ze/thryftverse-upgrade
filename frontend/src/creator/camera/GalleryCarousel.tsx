@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   galleryThumb: {
     width: GALLERY_THUMB_SIZE,
     height: GALLERY_THUMB_SIZE,
-    borderRadius: 2,
+    borderRadius: Radius.xs,
   },
   // Transparent 44pt target for the no-recent-image state. No fill, no border —
   // the glyph alone communicates "gallery" over the dark camera preview.
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   galleryGlyphTarget: {
     width: GALLERY_THUMB_SIZE,
     height: GALLERY_THUMB_SIZE,
-    borderRadius: 2,
+    borderRadius: Radius.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },

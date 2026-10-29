@@ -42,7 +42,7 @@ import { useLookLayoutState } from './useLookLayoutState';
 type LookComposerRouteProp = RouteProp<RootStackParamList, 'CreatorStudio'>;
 type LookComposerNavProp = NativeStackNavigationProp<RootStackParamList, 'CreatorStudio'>;
 
-export function useLookComposerController() {
+export function useLookComposerController({ openEntry }: { openEntry?: boolean } = {}) {
   const navigation = useNavigation<LookComposerNavProp>();
   const route = useRoute<LookComposerRouteProp>();
   const { colors } = useAppTheme();
@@ -70,9 +70,18 @@ export function useLookComposerController() {
     setSourceLookRetryNonce: cs.setSourceLookRetryNonce,
     sourceLookRetryNonce: cs.sourceLookRetryNonce });
 
-  // Show entry screen when document is empty and not loading
-  const hasContent = creator.document.pages.some((p) => p.layers.length > 0);
-  const showEntryScreen = !cs.entryComplete && !hasContent && !creator.isLoadingDraft && !cs.isLoadingSourceLook;
+  // Show entry screen when document is empty and not loading. The
+  // `openEntry` route intent (Create tab / CreateCamera redirect) forces
+  // the entry overlay even when the document already has content; once
+  // entry completes the cs.entryComplete latch consumes it, so the
+  // sticky param cannot re-show the overlay.
+  // A pending route seed counts as content — the localize hop is async,
+  // so document.pages is still empty while the copy is in flight and the
+  // entry overlay would otherwise flash over media that is about to land.
+  const hasContent = creator.document.pages.some((p) => p.layers.length > 0)
+    || creator.entryMediaSeeding;
+  const openEntryIntent = openEntry ?? Boolean(route.params?.openEntry);
+  const showEntryScreen = !cs.entryComplete && (openEntryIntent || !hasContent) && !creator.isLoadingDraft && !cs.isLoadingSourceLook;
 
   const page = creator.document.pages[0]; // Look is always single-page
 
@@ -128,7 +137,8 @@ export function useLookComposerController() {
     navigation,
     canvasWidth,
     canvasHeight,
-    canvasVerticalOffset, canvasHorizontalOffset });
+    canvasVerticalOffset, canvasHorizontalOffset,
+    screenWidth, screenHeight });
 
   // ── Review-surface landing action ──────────────────────────────────
   // Snap's preview preselects the plugin the verb implies (tap-to-caption

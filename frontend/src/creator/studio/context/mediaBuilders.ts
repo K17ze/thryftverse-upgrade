@@ -26,7 +26,7 @@ export interface CreateMediaLayerOptions {
  * layer shape (defaults, payload, capture metadata) has a single source.
  */
 export function createMediaLayer(
-  media: Pick<CreatorInitialMedia, 'uri' | 'kind' | 'durationMs' | 'speed' | 'cameraEffect'>,
+  media: Pick<CreatorInitialMedia, 'uri' | 'kind' | 'durationMs' | 'speed' | 'cameraEffect' | 'greenScreen' | 'reversed' | 'gridLayout'>,
   options: CreateMediaLayerOptions = {},
 ): Extract<CreatorLayer, { type: 'media' }> {
   return {
@@ -50,11 +50,65 @@ export function createMediaLayer(
       videoDurationMs: media.kind === 'video' ? media.durationMs : undefined,
       opacity: 1,
       ...(options.preserveCaptureMeta && media.speed ? { speed: media.speed } : {}),
+      // Boomerang's second leg — the reverse-half of a capture pair plays
+      // through the existing payload.reversed pipeline end-to-end.
+      ...(options.preserveCaptureMeta && media.reversed ? { reversed: true } : {}),
+      // Camera layout mode — N×N collage tiling authored at capture. The
+      // payload field is the same one the editor's Grid collage rail
+      // writes; every renderer already evaluates it.
+      ...(options.preserveCaptureMeta && media.gridLayout ? {
+        gridLayout: { size: media.gridLayout.size, introMs: media.gridLayout.introMs ?? 0 },
+      } : {}),
       ...(options.preserveCaptureMeta && media.cameraEffect ? {
         effects: [{ type: 'filter' as const, id: media.cameraEffect, amount: 1 }],
       } : {}),
+      // Chroma-key capture intent — same preservation grammar as
+      // speed/cameraEffect so the composite recipe survives into the
+      // document (and its backgroundUri uploads via the media walker).
+      ...(options.preserveCaptureMeta && media.greenScreen ? {
+        greenScreen: { ...media.greenScreen },
+      } : {}),
     },
   };
+}
+
+/**
+ * Natural source dims for aspect-preserving seeding. Returns dims only
+ * when the asset was flagged `fitNatural` by a gallery picker AND carries
+ * usable width/height — camera captures also carry dims but omit the flag,
+ * so they keep their authored full-bleed framing. This is the gallery-vs-
+ * capture gate: imported media letterboxes inside its cell/frame, captures
+ * fill it.
+ */
+export function naturalMediaDims(
+  media: Pick<CreatorInitialMedia, 'width' | 'height' | 'fitNatural'>,
+): { width: number; height: number } | undefined {
+  if (!media.fitNatural) return undefined;
+  if (!media.width || !media.height || media.width <= 0 || media.height <= 0) return undefined;
+  return { width: media.width, height: media.height };
+}
+
+/**
+ * Aspect-preserving layer box for imported media on the poster (9:16)
+ * canvas: the image's natural aspect fitted INSIDE the canvas, centered —
+ * landscape media lands as a full-width letterboxed band, taller-than-9:16
+ * media as a full-height pillarboxed column. Returns null when dims are
+ * absent or the asset isn't `fitNatural` (caller keeps the default
+ * full-bleed box). contentFit stays 'cover' — an aspect-matched box crops
+ * nothing, and the user can still pinch/drag the layer.
+ */
+export function posterNaturalFitBox(
+  media: Pick<CreatorInitialMedia, 'width' | 'height' | 'fitNatural'>,
+): { width: number; height: number } | null {
+  const dims = naturalMediaDims(media);
+  if (!dims) return null;
+  const imgAspect = dims.width / dims.height;
+  if (imgAspect >= POSTER_DEFAULT_ASPECT_RATIO) {
+    // Wider than the canvas — full width, letterboxed height.
+    return { width: 1, height: POSTER_DEFAULT_ASPECT_RATIO / imgAspect };
+  }
+  // Taller than the canvas — full height, pillarboxed width.
+  return { width: imgAspect / POSTER_DEFAULT_ASPECT_RATIO, height: 1 };
 }
 
 export interface LookProductParams {

@@ -1,13 +1,12 @@
 import React from 'react';
 import { View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   interpolate } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, PressScale, GlyphShadow } from '../../../theme/designTokens';
+import { Space, PressScale } from '../../../theme/designTokens';
 import { IconSize, type IoniconsGlyphName } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
 import { Motion } from '../../../theme/motionTokens';
@@ -22,10 +21,8 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
  *   right: Share and one saved-state action;
  *   overflow sheet contains lower-frequency actions.
  *
- * Controls are quiet glyph hit targets (44pt) with a subtle media-
- * contrast scrim — not large rounded-square grey containers. The
- * scrim exists for legibility over arbitrary imagery, not as
- * decorative chrome.
+ * Controls have a 44pt touch target and a smaller opaque circular surface.
+ * The contrast stays stable over both bright and dark product photography.
  */
 export interface CommerceDetailMediaAction {
   icon: IoniconsGlyphName;
@@ -83,6 +80,7 @@ function RailControl({
   reducedMotion: boolean;
   children: React.ReactNode;
 }) {
+  const { colors } = useAppTheme();
   const pressed = useSharedValue(0);
   const pressStyle = useAnimatedStyle(() => ({
     opacity: interpolate(pressed.value, [0, 1], [1, PRESS_OPACITY]),
@@ -108,7 +106,7 @@ function RailControl({
       accessibilityState={{ selected: !!isActive, busy: !!busy, disabled: !!busy }}
       style={styles.hitTarget}
     >
-      <Reanimated.View style={[styles.hitTarget, pressStyle]}>{children}</Reanimated.View>
+      <Reanimated.View style={[styles.controlDisc, { backgroundColor: colors.background }, pressStyle]}>{children}</Reanimated.View>
     </Pressable>
   );
 }
@@ -135,9 +133,8 @@ export function CommerceDetailMediaRail({
       <RailControl onPress={onBack} label="Go back" reducedMotion={reducedMotion}>
         <AppIcon
           name="chevron-back"
-          size={IconSize.xl}
-          color="mediaOverlayText"
-          glyphStyle={styles.scrimIcon}
+          size={IconSize.standard}
+          color="textPrimary"
           decorative
         />
       </RailControl>
@@ -157,13 +154,13 @@ export function CommerceDetailMediaRail({
               reducedMotion={reducedMotion}
             >
               {action.busy
-                ? <ActivityIndicator color={colors.mediaOverlayText} size="small" />
+                ? <ActivityIndicator color={colors.textPrimary} size="small" />
                 : (
                   // `focused` carries the state grammar: active renders the
                   // pair's filled member (a bare 'bookmark'/'heart' name used
                   // to resolve to the outline slot — the saved state never
                   // actually inked).
-                  <AppIcon name={icon} focused={Boolean(action.isActive)} size={IconSize.lg} color="mediaOverlayText" glyphStyle={styles.scrimIcon} decorative />
+                  <AppIcon name={icon} focused={Boolean(action.isActive)} size={IconSize.standard} color="textPrimary" decorative />
                 )}
             </RailControl>
           );
@@ -177,9 +174,8 @@ export function CommerceDetailMediaRail({
             <AppIcon
               name="ellipsis-horizontal"
               size={IconSize.standard}
-              color="mediaOverlayText"
-              glyphStyle={styles.scrimIcon}
-              decorative
+              color="textPrimary"
+                  decorative
             />
           </RailControl>
         ) : null}
@@ -211,8 +207,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Subtle media-contrast scrim behind the glyph. This is functional
-  // (legibility over arbitrary imagery), not decorative chrome.
-  scrimIcon: {
-    ...GlyphShadow.glyph },
+  controlDisc: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

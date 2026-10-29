@@ -18,6 +18,9 @@ interface HubMarketControlsProps {
   sort: HubSortKey;
   onSortChange: (sort: HubSortKey) => void;
   count: number;
+  hasMore?: boolean;
+  isLoading?: boolean;
+  resultsUnavailable?: boolean;
 }
 
 export function HubMarketControls({
@@ -30,13 +33,16 @@ export function HubMarketControls({
   sort,
   onSortChange,
   count,
+  hasMore,
+  isLoading,
+  resultsUnavailable,
 }: HubMarketControlsProps) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3">
       <ScopedSearchField
         value={query}
         onChange={onQueryChange}
-        placeholder={view === 'offerings' ? 'Search offerings' : 'Search markets'}
+        placeholder={view === 'watchlist' ? 'Search watchlist' : view === 'offerings' ? 'Search offerings' : 'Search markets'}
         aria-label="Search markets"
         className="min-w-44 flex-1"
       />
@@ -55,7 +61,7 @@ export function HubMarketControls({
         value={sort}
         onChange={(e) => onSortChange(e.target.value as HubSortKey)}
         aria-label="Sort markets"
-        className="h-9 rounded-md border border-border bg-transparent px-3 text-meta text-text-secondary focus:border-text-muted"
+        className="min-h-11 rounded-md border border-border bg-transparent px-3 text-meta text-text-secondary focus:border-text-muted"
       >
         {HUB_SORTS.map((s) => (
           <option key={s.value} value={s.value}>
@@ -64,7 +70,7 @@ export function HubMarketControls({
         ))}
       </select>
       <p className="text-meta text-text-muted tnum" aria-live="polite">
-        {count} {count === 1 ? 'market' : 'markets'}
+        {isLoading ? 'Loading markets…' : resultsUnavailable ? 'Results unavailable' : `${count}${hasMore ? '+' : ''} ${count === 1 && !hasMore ? 'market' : 'markets'}`}
       </p>
     </div>
   );

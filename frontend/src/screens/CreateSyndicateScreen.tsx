@@ -15,6 +15,8 @@ import { sanitizeDecimalInput, sanitizeIntegerInput } from '../utils/currencyAut
 import { getCreateCoOwnInitialState } from '../utils/syndicatePrefill';
 import { createCoOwnAsset, fetchIssuerVerification, signRecourseAgreement } from '../services/marketApi';
 import { fetchUserListingsFromApi, type ListingApiItem } from '../services/listingsApi';
+import { parseApiError } from '../lib/apiClient';
+import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
 import { AppButton } from '../components/ui/AppButton';
@@ -119,6 +121,10 @@ export default function CreateCoOwnScreen() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [recourseAccepted, setRecourseAccepted] = React.useState(false);
   const [createdAssetId, setCreatedAssetId] = React.useState<string | null>(null);
+  // Leaving the recourse stage strands a created-but-unsigned asset —
+  // confirm before navigating out so the issuer knows signing can
+  // resume later (same discard-confirm pattern as EditGroupScreen).
+  const [leaveConfirmVisible, setLeaveConfirmVisible] = React.useState(false);
 
   // ── WS2: Issuer KYC gate ──
   // The backend requires 'id' or 'seller' tier to issue. Fetch the
@@ -217,7 +223,7 @@ export default function CreateCoOwnScreen() {
       const result = await createCoOwnAsset({
         listingId: selectedListing.id,
         issuerId,
-        title: `${selectedListing.title} Split`,
+        title: selectedListing.title,
         imageUrl,
         totalUnits,
         unitPriceGbp: unitPriceGBP,
@@ -242,7 +248,7 @@ export default function CreateCoOwnScreen() {
       // Move to the recourse agreement signing stage
       setStage('recourse');
     } catch (err) {
-      show('Failed to issue co-own. Try again.', 'error');
+      show(parseApiError(err, 'Failed to issue co-own. Try again.').message, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -278,7 +284,8 @@ export default function CreateCoOwnScreen() {
       }
       navigation.goBack();
     } catch (err) {
-      show('Failed to sign recourse agreement. The asset was created but cannot be traded until signed.', 'error');
+      const { message } = parseApiError(err, 'Failed to sign recourse agreement.');
+      show(`${message} The asset was created but cannot be traded until signed.`, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -330,8 +337,10 @@ export default function CreateCoOwnScreen() {
       setStage('configure');
     } else if (stage === 'recourse') {
       // Don't go back to review — the asset is already created.
-      // Going back would create a duplicate. Navigate out instead.
-      navigation.goBack();
+      // Going back would create a duplicate. Confirm before navigating
+      // out: the asset stays unsigned (and untradeable) until the
+      // issuer returns to sign it.
+      setLeaveConfirmVisible(true);
     } else {
       navigation.goBack();
     }
@@ -466,6 +475,7 @@ export default function CreateCoOwnScreen() {
         />
       }
       scrollEnabled={false}
+      keyboardAvoiding
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]} showsVerticalScrollIndicator={false}>
@@ -474,7 +484,7 @@ export default function CreateCoOwnScreen() {
           <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.mediaLoad.duration)}>
             <CoOwnIssueStudioStep
               stepNumber={1}
-              totalSteps={3}
+              totalSteps={4}
               title="Select a listing"
               description="Choose one of your active listings to split into Co-Own units."
             >
@@ -520,6 +530,7 @@ export default function CreateCoOwnScreen() {
                   </View>
                 </View>
               )}
+              {/* FlashList v2 measures actual item heights — no estimatedItemSize needed. */}
               <FlashList
                 data={issuerListings}
                 horizontal
@@ -551,7 +562,7 @@ export default function CreateCoOwnScreen() {
           <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.mediaLoad.duration)}>
             <CoOwnIssueStudioStep
               stepNumber={2}
-              totalSteps={3}
+              totalSteps={4}
               title="Configure units & price"
               description="Set how many units to split the item into and the price per unit."
             >
@@ -746,7 +757,7 @@ export default function CreateCoOwnScreen() {
           <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.mediaLoad.duration)}>
             <CoOwnIssueStudioStep
               stepNumber={3}
-              totalSteps={3}
+              totalSteps={4}
               title="Review & issue"
               description="Confirm the details below. Once issued, the Co-Own will be available on the marketplace."
             >
@@ -941,6 +952,21 @@ export default function CreateCoOwnScreen() {
           />
         )}
       </CoOwnStickyActionDock>
+
+      {/* Unsigned-asset guard — leaving the recourse stage strands the
+          created asset; confirm so the issuer knows it can be signed later. */}
+      <ConfirmationSheet
+        visible={leaveConfirmVisible}
+        onDismiss={() => setLeaveConfirmVisible(false)}
+        title="Leave without signing?"
+        message="Your Co-Own asset was created but the seller liability agreement isn't signed yet. You can sign it later — the asset can't be traded until then."
+        confirmLabel="Leave"
+        cancelLabel="Keep signing"
+        onConfirm={() => {
+          setLeaveConfirmVisible(false);
+          navigation.goBack();
+        }}
+      />
     </FlagshipScreen>
   );
 }

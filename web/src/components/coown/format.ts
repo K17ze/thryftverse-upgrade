@@ -234,3 +234,10 @@ export function allocationRampColor(index: number, total: number): string {
   const strength = Math.round(100 - step * 62);
   return `color-mix(in oklab, var(--brand) ${strength}%, var(--surface-alt))`;
 }
+
+
+/** Server reservations are integer milli-1ZE; show every committed minor unit. */
+export function reservedIzeLabel(units: number): string {
+  if (!Number.isSafeInteger(units) || units < 0) return 'Reservation unavailable';
+  return `${Math.floor(units / 1000).toLocaleString('en-GB')}.${String(units % 1000).padStart(3, '0')} 1ZE`;
+}

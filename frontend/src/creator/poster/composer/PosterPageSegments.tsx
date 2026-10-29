@@ -8,6 +8,7 @@
  * Tapping a segment switches frames; long-press opens frame options. The
  * add-frame control sits at the end of the row.
  */
+import { HitSlop, Space } from '../../../theme/designTokens';
 import React from 'react';
 import { View, Pressable, type ViewStyle } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
@@ -86,7 +87,7 @@ export function PosterPageSegments({
             accessibilityHint={t('composer.frameHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: i === activePageIndex }}
-            hitSlop={{ top: 17, bottom: 17, left: 4, right: 4 }}
+            hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: Space.xs, right: Space.xs }}
           >
             <View style={styles.pageSegmentTrack}>
               <View

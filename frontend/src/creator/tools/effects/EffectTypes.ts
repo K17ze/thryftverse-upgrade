@@ -16,12 +16,13 @@
 /**
  * An adjustment node — per-channel tone and color controls.
  * Each value ranges from -1 to +1 (0 = neutral), except `fade`, `vignette`,
- * and `sharpness` which range from 0 to 1.
+ * `sharpness`, and `grain` which range from 0 to 1.
  *
- * This node is rendered via a Skia RuntimeEffect shader (SkSL) because
- * exposure (exponential), highlights/shadows (luminance-conditional), and
- * temperature/tint (color-space shift) are non-linear and cannot be
- * expressed as a single 4×5 color matrix.
+ * This node renders through the develop pipeline (colorPipeline → baked
+ * 3D LUT → develop SkSL shader) because exposure (exponential),
+ * highlights/shadows (luminance-conditional), and temperature/tint
+ * (color-space shift) are non-linear and cannot be expressed as a single
+ * 4×5 color matrix.
  */
 export interface AdjustNode {
   type: 'adjust';
@@ -30,11 +31,26 @@ export interface AdjustNode {
   highlights?: number;
   shadows?: number;
   saturation?: number;
+  vibrance?: number;
   temperature?: number;
   tint?: number;
   fade?: number;
   vignette?: number;
   sharpness?: number;
+  grain?: number;
+}
+
+/**
+ * A tone-curve node — Fritsch–Carlson monotone cubic through [x,y] points
+ * in 0..1, `master` applied first then the per-channel curves. Rendered
+ * through the LUT pipeline (colorPipeline), never a color matrix.
+ */
+export interface CurvesNode {
+  type: 'curves';
+  master?: [number, number][];
+  r?: [number, number][];
+  g?: [number, number][];
+  b?: [number, number][];
 }
 
 /**
@@ -48,13 +64,20 @@ export interface MatrixNode {
 }
 
 /**
- * A 3D LUT (lookup table) node — applies a color grading LUT asset.
+ * A 3D LUT (lookup table) node — applies a color grading LUT.
+ * Two forms: an `assetId` reference to a LUT asset (resolved by a LUT
+ * provider — not yet wired, fails closed to identity), or an inline
+ * `size`+`data` table baked onto the node (base64 RGB8, canonical
+ * lattice order — index (r,g,b) at (g·size²+b·size+r)·3), as emitted
+ * by the binary-derived IG recipes in `NAMED_FILTER_RECIPES`.
  * `amount` is 0..1 blend strength.
  */
 export interface LutNode {
   type: 'lut';
-  assetId: string;
-  amount: number;
+  assetId?: string;
+  amount?: number;
+  size?: number;
+  data?: string;
 }
 
 /**
@@ -95,6 +118,7 @@ export type EffectNode =
   | LutNode
   | BlurNode
   | GrainNode
+  | CurvesNode
   | MaskNode;
 
 // ── Preset & stack ──────────────────────────────────────────────────────

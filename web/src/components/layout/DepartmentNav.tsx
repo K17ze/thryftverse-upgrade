@@ -87,8 +87,6 @@ const FLYOUTS: Record<string, FlyoutSection[]> = {
       links: [
         { href: '/co-own', labelKey: 'browseAssets' },
         { href: '/co-own/portfolio', labelKey: 'yourPortfolio' },
-        { href: '/co-own/pools', labelKey: 'pools' },
-        { href: '/co-own/pools/create', labelKey: 'startPool' },
       ],
     },
     {

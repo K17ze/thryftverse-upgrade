@@ -11,7 +11,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
-import { Space, Radius, Typography } from '../../theme/designTokens';
+import { Space, Radius, Typography, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -76,7 +76,7 @@ export function PageMenu({
                 key={d.ms}
                 onPress={() => { haptic.selection(); onSetDuration(d.ms); }}
                 style={({ pressed }) => [styles.pageSheetDurationBtn, { backgroundColor: colors.surfaceAlt }, isActive && { backgroundColor: colors.brand }, pressed && { opacity: 0.7 }]}
-                hitSlop={4}
+                hitSlop={HitSlop.around(Control.hit)}
                 accessibilityLabel={`Set duration to ${d.label}`}
                 accessibilityHint="Sets the frame duration"
                 accessibilityRole="button"
@@ -97,7 +97,7 @@ export function PageMenu({
             onPress={() => { if (canMoveLeft) { haptic.selection(); onMoveLeft(); } }}
             disabled={!canMoveLeft}
             style={({ pressed }) => [styles.pageSheetActionBtn, { backgroundColor: colors.surfaceAlt }, !canMoveLeft && { opacity: 0.35 }, pressed && canMoveLeft && { opacity: 0.6 }]}
-            hitSlop={8}
+            
             accessibilityLabel="Move frame left"
             accessibilityHint="Moves this frame earlier"
             accessibilityRole="button"
@@ -110,7 +110,7 @@ export function PageMenu({
             onPress={() => { if (canMoveRight) { haptic.selection(); onMoveRight(); } }}
             disabled={!canMoveRight}
             style={({ pressed }) => [styles.pageSheetActionBtn, { backgroundColor: colors.surfaceAlt }, !canMoveRight && { opacity: 0.35 }, pressed && canMoveRight && { opacity: 0.6 }]}
-            hitSlop={8}
+            
             accessibilityLabel="Move frame right"
             accessibilityHint="Moves this frame later"
             accessibilityRole="button"
@@ -126,7 +126,7 @@ export function PageMenu({
           <Pressable
             onPress={() => { haptic.medium(); onDuplicate(); }}
             style={({ pressed }) => [styles.pageSheetActionBtn, { backgroundColor: colors.surfaceAlt }, pressed && { opacity: 0.6 }]}
-            hitSlop={8}
+            
             accessibilityLabel="Duplicate frame"
             accessibilityHint="Creates a copy of this frame"
             accessibilityRole="button"
@@ -138,7 +138,7 @@ export function PageMenu({
             onPress={() => { if (canDelete) { haptic.medium(); onDelete(); } }}
             disabled={!canDelete}
             style={({ pressed }) => [styles.pageSheetActionBtn, { backgroundColor: colors.surfaceAlt }, !canDelete && { opacity: 0.35 }, pressed && canDelete && { opacity: 0.6 }]}
-            hitSlop={8}
+            
             accessibilityLabel="Delete frame"
             accessibilityHint="Removes this frame"
             accessibilityRole="button"

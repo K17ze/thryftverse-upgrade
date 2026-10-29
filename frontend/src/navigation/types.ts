@@ -64,8 +64,11 @@ export type CreatorInitialMedia = {
     keyColor: string;
     /** Chroma key tolerance 0–1 (how far from the key color to mask). */
     tolerance: number;
-    /** Edge feather 0–1 (softness of the mask boundary). */
+    /** Edge feather in pixels (softness of the mask boundary). */
     feather: number;
+    /** Spill suppression 0–1 — clamps the key colour's dominant channel on
+     *  surviving pixels. Absent → DEFAULT_DESPILL in chromaKey.ts. */
+    despill?: number;
   };
   /**
    * Camera effect selected at capture time. Real-time color matrix filters
@@ -74,6 +77,32 @@ export type CreatorInitialMedia = {
    * 'fade'. Absent when 'none' (no effect).
    */
   cameraEffect?: string;
+  /**
+   * Set by gallery pickers (system picker + media browser) to mark the
+   * asset as imported media whose natural aspect should be preserved when
+   * it lands on the canvas — the layer box fits the image inside its
+   * allotted frame instead of cover-cropping into the cell. Camera
+   * captures leave this unset: they already carry authored full-bleed
+   * framing from the viewfinder guide, so seeding keeps them full-bleed
+   * even though they also carry width/height.
+   */
+  fitNatural?: boolean;
+  /**
+   * Reverse-playback intent (boomerang's second leg). Seeding writes it to
+   * `mediaLayer.payload.reversed` — the timeline preview, device export and
+   * backend FFmpeg pipeline already render that field, so a capture pair
+   * `[{uri}, {uri, reversed:true}]` plays the source forward then backward
+   * without new render machinery.
+   */
+  reversed?: boolean;
+  /**
+   * Camera layout mode — the capture was taken inside an N×N collage
+   * layout (IG `LAYOUT`/`video_static_grid` grammar). Seeding writes it to
+   * `mediaLayer.payload.gridLayout`; the Skia preview, still export and
+   * FFmpeg split→xstack video export already render that field. `introMs`
+   * stays a payload detail — the camera seeds a static grid (0).
+   */
+  gridLayout?: { size: number; introMs?: number };
 };
 
 /**
@@ -142,7 +171,7 @@ export type RootStackParamList = {
   PosterStoryActivity: { storyId: string };
   PosterArchive: undefined;
   PosterHighlightViewer: { highlightId: string };
-  CreatePosterHighlight: { storyId?: string; frameIds?: string[] } | undefined;
+  CreatePosterHighlight: { storyId?: string; frameIds?: string[]; highlightId?: string } | undefined;
 
   // ── Auctions & Trading ──
   AuctionHome: undefined;
@@ -586,6 +615,10 @@ export type RootStackParamList = {
   // Full editorial article reader — resolves the piece by ID and renders
   // its body (S21-02). Missing/unpublished IDs get an honest recovery state.
   GalleriaEditorial: { editorialId: string };
+  // The member's own editorial desk — drafts + published pieces, composer,
+  // withdraw (web parity: /galleria/desk). Members only; guests get a
+  // sign-in gate, publishing gets the backend's honest 403.
+  GalleriaDesk: undefined;
   // Algorithm transparency — "Your Algorithm" dashboard
   YourAlgorithm: undefined;
   // AI photo enhancement — Photoroom-equivalent editing surface
@@ -632,7 +665,6 @@ export const ROOT_STACK_ROUTES = [
   'CreateAuction',
   'AuctionDetail',
   'CreateCoOwn',
-  'MarketLedger',
   'CoOwnHub',
   'AssetDetail',
   'AssetDueDiligence',
@@ -645,9 +677,6 @@ export const ROOT_STACK_ROUTES = [
   'CorporateActionDetail',
   'CorporateActionVote',
   'DistributionHistory',
-  'SyndicatePools',
-  'SyndicatePoolDetail',
-  'CreateSyndicatePool',
   'Inbox',
   'Chat',
   'CreateGroupChat',
@@ -776,6 +805,7 @@ export const ROOT_STACK_ROUTES = [
   'Galleria',
   'GalleriaCollectionDetail',
   'GalleriaEditorial',
+  'GalleriaDesk',
   'UnifiedDiscovery',
   'YourAlgorithm',
   'AIPhotoEnhancement',

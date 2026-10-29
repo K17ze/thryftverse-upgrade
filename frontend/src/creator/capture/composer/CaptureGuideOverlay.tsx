@@ -22,6 +22,10 @@ export interface CaptureGuideOverlayProps {
   showGrid: boolean;
   showFramingGuides: boolean;
   viewport: CaptureViewport | null;
+  /** Camera layout mode — the N of the N×N collage the capture will be
+   *  seeded into. Draws the same grid the seeded layer tiles, so what the
+   *  viewfinder frames is what the layout produces. null = no layout. */
+  layoutGridSize?: number | null;
 }
 
 export function CaptureGuideOverlay({
@@ -32,7 +36,8 @@ export function CaptureGuideOverlay({
   onViewportLayout,
   showGrid,
   showFramingGuides,
-  viewport }: CaptureGuideOverlayProps) {
+  viewport,
+  layoutGridSize = null }: CaptureGuideOverlayProps) {
   const { colors } = useAppTheme();
   return (
     <View
@@ -55,6 +60,37 @@ export function CaptureGuideOverlay({
           <View style={[styles.gridLineV2, { backgroundColor: colors.scrimTextTertiary }]} />
           <View style={[styles.gridLineH1, { backgroundColor: colors.scrimTextTertiary }]} />
           <View style={[styles.gridLineH2, { backgroundColor: colors.scrimTextTertiary }]} />
+        </View>
+      ) : null}
+      {/* Layout-mode guide — the N×N cell boundaries the seeded layer
+          tiles into. The line sits ON each boundary so the capture frames
+          the same cells the renderer produces. */}
+      {layoutGridSize && layoutGridSize >= 2 ? (
+        <View style={styles.gridOverlay}>
+          {Array.from({ length: layoutGridSize - 1 }, (_, i) => {
+            const pos = `${((i + 1) / layoutGridSize) * 100}%`;
+            return (
+              <View
+                key={`v${i}`}
+                style={[
+                  styles.layoutGuideLineV,
+                  { left: pos as `${number}%`, backgroundColor: colors.scrimTextTertiary },
+                ]}
+              />
+            );
+          })}
+          {Array.from({ length: layoutGridSize - 1 }, (_, i) => {
+            const pos = `${((i + 1) / layoutGridSize) * 100}%`;
+            return (
+              <View
+                key={`h${i}`}
+                style={[
+                  styles.layoutGuideLineH,
+                  { top: pos as `${number}%`, backgroundColor: colors.scrimTextTertiary },
+                ]}
+              />
+            );
+          })}
         </View>
       ) : null}
       {/* Corner brackets + crosshair — Visual Search or explicit framing

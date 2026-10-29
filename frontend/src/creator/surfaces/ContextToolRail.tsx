@@ -3,6 +3,12 @@
  * creator department (Poster/Look composers). Adapts its visible tool
  * set based on the active ToolContext. Up to 4 primary actions are
  * visible; additional tools are revealed under a trailing "More" button.
+ *
+ * Icon-only, like the reference composer rails it mirrors: the Snap
+ * capture-review column (.flagship/oct13-snapchat/04-capture-review.xml)
+ * carries glyphs with no captions — labels live only inside the expanded
+ * tool drawer (our overflow sheet), and accessible names ride on
+ * `accessibilityLabel` instead. Same grammar as LookEdgeToolRail.
  */
 
 import React, { useCallback, useMemo } from 'react';
@@ -10,6 +16,7 @@ import { ScrollView, StyleSheet, View, Text, type ViewStyle } from 'react-native
 
 import { Space } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { ScrimChrome } from '../shared/scrimChrome';
 import {
   CreatorToolButton,
@@ -47,24 +54,6 @@ const BADGE_SIZE = 16;
 /** Badge text size. */
 const BADGE_FONT_SIZE = 10;
 
-/**
- * Tools that use universally understood Ionicons and should NOT show a
- * permanent label — icon-only is clearer for these familiar actions.
- */
-const ICON_ONLY_TOOLS = new Set<string>([
-  'close',
-  'back',
-  'play',
-  'pause',
-  'search',
-  'undo',
-  'redo',
-  'more',
-  'settings',
-  'share',
-  'delete',
-]);
-
 // ── Single tool button ──────────────────────────────────────────────
 // Wraps CreatorToolButton, wiring the tool definition's active state,
 // selectedStyle, glyph/icon, and label. Extracted as a memo component so
@@ -88,10 +77,10 @@ const RailToolButton = React.memo(function RailToolButton({
     if (onToolUsed) onToolUsed(tool.id);
   }, [tool, onToolUsed]);
 
-  // Determine whether to show the label. Universally familiar tools
-  // (close, back, play, etc.) are icon-only; ambiguous creative tools
-  // (trim, split, cutout, keyframe, speed-curve) keep their label.
-  const showLabel = !ICON_ONLY_TOOLS.has(tool.id) && tool.label.length > 0;
+  // Icon-only — the reference rail grammar carries no labels on the rail
+  // itself (04-capture-review.xml: captions exist only inside the expanded
+  // tool drawer). The tool's accessible name rides on `accessibilityLabel`;
+  // `tool.label` still labels the row in the overflow sheet.
 
   // Resolve the selected style — default to 'fill' (backplate) per spec.
   const selectedStyle: SelectedStyle = tool.selectedStyle ?? 'fill';
@@ -101,7 +90,6 @@ const RailToolButton = React.memo(function RailToolButton({
       <CreatorToolButton
         glyph={tool.glyph}
         icon={tool.glyph ? undefined : tool.icon}
-        label={showLabel ? tool.label : undefined}
         active={tool.active}
         selectedStyle={selectedStyle}
         disabled={tool.disabled}
@@ -144,18 +132,22 @@ function Badge({ badge }: BadgeProps) {
 
 interface MoreButtonProps {
   onPress: () => void;
+  accessibilityLabel: string;
+  accessibilityHint: string;
 }
 
 const MoreButton = React.memo(function MoreButton({
   onPress,
+  accessibilityLabel,
+  accessibilityHint,
 }: MoreButtonProps) {
+  // The overflow "more" dot — icon-only like every other cell on the rail.
   return (
     <CreatorToolButton
       icon="ellipsis-horizontal"
-      label="More"
       onPress={onPress}
-      accessibilityLabel="More tools"
-      accessibilityHint="More editing tools"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
     />
   );
 });
@@ -169,6 +161,7 @@ export function ContextToolRail({
   style,
 }: ContextToolRailProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const { pinned, recordUse } = usePinnedTools();
 
   // Resolve the active tool set from the registry.
@@ -250,8 +243,8 @@ export function ContextToolRail({
       style={[styles.rail, style]}
       contentContainerStyle={styles.railContent}
       accessibilityRole="toolbar"
-      accessibilityLabel="Creator tools"
-      accessibilityHint="Swipe to browse creator tools"
+      accessibilityLabel={t('composer.toolRail')}
+      accessibilityHint={t('composer.toolRailBottomHint')}
     >
       {weightedPrimary.map((tool) => (
         <RailToolButton
@@ -269,7 +262,11 @@ export function ContextToolRail({
         />
       ))}
       {showMore && (
-        <MoreButton onPress={handleOverflow} />
+        <MoreButton
+          onPress={handleOverflow}
+          accessibilityLabel={t('composer.moreOptions')}
+          accessibilityHint={t('composer.moreOptionsHint')}
+        />
       )}
     </ScrollView>
   );

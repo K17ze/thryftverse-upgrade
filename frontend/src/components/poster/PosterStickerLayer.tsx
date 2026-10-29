@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ViewStyle, AccessibilityInfo, Pressable, Image } from 'react-native';
+import type { AccessibilityActionEvent } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -26,6 +27,12 @@ import { listingPriceText } from '../../../modules/thryft-media-export/src/stick
 interface PosterStickerLayerProps {
   stickers: ApiPosterSticker[];
   onStickerPress?: (sticker: ApiPosterSticker) => void;
+  /**
+   * Edit mode: enables drag/pinch/rotate gestures, selection handles and the
+   * long-press context menu. NOTE: no consumer passes this today — every
+   * usage (PosterViewerScreen) renders view mode. The editable path is kept
+   * working for a future poster-composer consumer.
+   */
   editable?: boolean;
   selectedStickerId?: string | null;
   onStickerPositionChange?: (id: string, x: number, y: number) => void;
@@ -50,6 +57,16 @@ interface PosterStickerLayerProps {
 const CLAMP_MARGIN = 0.05;
 const STICKER_BASE_HALF_W = 22; // half of minWidth 44
 const STICKER_BASE_HALF_H = 22; // half of minHeight 44
+/** Fraction of the container height an a11y increment/decrement nudges a sticker. */
+const A11Y_NUDGE_FRACTION = 0.02;
+
+/**
+ * The layer persists the die-cut border flag on the sticker's payload object
+ * so the toggle survives remounts and composer save round-trips. The field is
+ * not declared on `PosterStickerPayload` in postersApi (owned elsewhere), so
+ * the shape is extended locally rather than widening the shared API type.
+ */
+type StickerPayloadWithBorder = ApiPosterSticker['payload'] & { hasBorder?: boolean };
 
 function clampNormalizedScaled(
   value: number,
@@ -94,6 +111,16 @@ export function PosterStickerLayer({
   // this; the shared <ContextMenu> sheet is then driven by `visible`.
   const [contextMenuSticker, setContextMenuSticker] = useState<ApiPosterSticker | null>(null);
 
+  // Border togglers registered by each mounted DraggableSticker. The shared
+  // context menu routes its "Border" action through these so the visual
+  // state, the payload flag and the parent callback all fire on the same
+  // code path — calling onToggleBorder(id) alone left the visual dead.
+  const borderTogglesRef = React.useRef<Map<string, () => void>>(new Map());
+  const registerBorderToggle = useCallback((id: string, toggle: (() => void) | null) => {
+    if (toggle) borderTogglesRef.current.set(id, toggle);
+    else borderTogglesRef.current.delete(id);
+  }, []);
+
   // Build the context-menu action list from the active sticker + callbacks.
   // Mirrors the previous inline StickerContextMenu action set (duplicate,
   // front/back, lock, flip, border, delete) but via the shared ContextMenu API.
@@ -115,7 +142,14 @@ export function PosterStickerLayer({
       actions.push({ id: 'flip', label: t('stickerLayer.flip'), icon: 'swap-horizontal-outline', onPress: () => onFlipSticker(id) });
     }
     if (onToggleBorder) {
-      actions.push({ id: 'border', label: t('stickerLayer.border'), icon: 'square-outline', onPress: () => onToggleBorder(id) });
+      actions.push({
+        id: 'border',
+        label: t('stickerLayer.border'),
+        icon: 'square-outline',
+        // Route through the DraggableSticker's own toggler so the die-cut
+        // border visual and payload flag update — the raw onToggleBorder(id)
+        // callback only notified the parent and never flipped the visual.
+        onPress: () => borderTogglesRef.current.get(id)?.() });
     }
     if (onDeleteSticker) {
       actions.push({ id: 'delete', label: t('common:buttons.delete'), icon: 'trash-outline', onPress: () => onDeleteSticker(id), danger: true });
@@ -157,6 +191,7 @@ export function PosterStickerLayer({
           onToggleLock={onToggleStickerLock}
           onFlip={onFlipSticker}
           onToggleBorder={onToggleBorder}
+          onRegisterToggleBorder={registerBorderToggle}
           onContextMenu={(s) => setContextMenuSticker(s)}
           reducedMotion={reducedMotion}
           shouldSpawn={spawnSet.has(sticker.id)}
@@ -176,6 +211,8 @@ export function PosterStickerLayer({
           onOpen={() => setContextMenuSticker(contextMenuSticker)}
           enabled={false}
           title={t('stickerLayer.menuTitle')}
+          openedAnnouncement={t('stickerLayer.menuOpened', { title: t('stickerLayer.menuTitle') })}
+          closeMenuLabel={t('stickerLayer.closeMenu')}
         >
           <View />
         </ContextMenu>
@@ -199,6 +236,11 @@ interface DraggableStickerProps {
   onToggleLock?: (id: string) => void;
   onFlip?: (id: string) => void;
   onToggleBorder?: (id: string) => void;
+  /**
+   * Registers this sticker's border toggler with the layer so the shared
+   * context menu can invoke it. Called with null on unmount.
+   */
+  onRegisterToggleBorder?: (id: string, toggle: (() => void) | null) => void;
   onContextMenu?: (sticker: ApiPosterSticker) => void;
   reducedMotion?: boolean;
   shouldSpawn?: boolean;
@@ -222,6 +264,7 @@ function DraggableSticker({
   onToggleLock,
   onFlip,
   onToggleBorder,
+  onRegisterToggleBorder,
   onContextMenu,
   reducedMotion = false,
   shouldSpawn = false }: DraggableStickerProps) {
@@ -252,9 +295,15 @@ function DraggableSticker({
   const grabShadowOpacity = useSharedValue(0);
   const grabShadowRadius = useSharedValue(5);
 
-  // Die-cut white border toggle
-  const [hasBorder, setHasBorder] = useState(false);
-  const borderOpacity = useSharedValue(0);
+  // Die-cut white border toggle — seeded from the persisted payload flag so a
+  // sticker that already carries hasBorder renders its border on mount (view
+  // mode included). handleToggleBorder writes the flag back to the payload.
+  const [hasBorder, setHasBorder] = useState(
+    () => Boolean((sticker.payload as StickerPayloadWithBorder).hasBorder)
+  );
+  const borderOpacity = useSharedValue(
+    (sticker.payload as StickerPayloadWithBorder).hasBorder ? 1 : 0
+  );
 
   const hapticLight = useCallback(() => haptic.light(), [haptic]);
   const hapticSelection = useCallback(() => haptic.selection(), [haptic]);
@@ -319,6 +368,25 @@ function DraggableSticker({
     }
   }, [hasBorder, reducedMotion, borderOpacity]);
 
+  // Keep the border visual in sync if the persisted payload flag changes
+  // externally (composer undo, model reload).
+  useEffect(() => {
+    setHasBorder(Boolean((sticker.payload as StickerPayloadWithBorder).hasBorder));
+  }, [sticker.payload]);
+
+  // ── Re-sync transform shared values with the sticker model ──────────
+  // translateX/Y/scale/rotation are only seeded once when the shared values
+  // are created above; without this effect an external model change (undo,
+  // parent re-position, container resize) diverges from what's drawn.
+  // Mid-gesture writes are unaffected — the sticker model only changes on
+  // gesture commit, to the same values.
+  useEffect(() => {
+    translateX.value = sticker.x * containerWidth;
+    translateY.value = sticker.y * containerHeight;
+    scale.value = sticker.scale;
+    rotation.value = sticker.rotation;
+  }, [sticker.x, sticker.y, sticker.scale, sticker.rotation, containerWidth, containerHeight, translateX, translateY, scale, rotation]);
+
   const selectionBorderStyle = useAnimatedStyle(() => ({
     opacity: selectionOpacity.value }));
 
@@ -346,8 +414,11 @@ function DraggableSticker({
 
   const handlePositionCommit = useCallback(
     (finalX: number, finalY: number) => {
-      const normX = clampNormalizedScaled(finalX / containerWidth, sticker.scale, containerWidth, STICKER_BASE_HALF_W);
-      const normY = clampNormalizedScaled(finalY / containerHeight, sticker.scale, containerHeight, STICKER_BASE_HALF_H);
+      // Clamp with the live shared-value scale — a pinch may have resized the
+      // sticker before `sticker.scale` catches up via onTransformChange, so
+      // the prop is stale here.
+      const normX = clampNormalizedScaled(finalX / containerWidth, scale.value, containerWidth, STICKER_BASE_HALF_W);
+      const normY = clampNormalizedScaled(finalY / containerHeight, scale.value, containerHeight, STICKER_BASE_HALF_H);
       if (reducedMotion) {
         translateX.value = normX * containerWidth;
         translateY.value = normY * containerHeight;
@@ -357,7 +428,7 @@ function DraggableSticker({
       }
       onPositionChange?.(sticker.id, normX, normY);
     },
-    [containerWidth, containerHeight, onPositionChange, sticker.id, translateX, translateY, reducedMotion]
+    [containerWidth, containerHeight, onPositionChange, sticker.id, translateX, translateY, scale, reducedMotion]
   );
 
   // ── Pan gesture with peel-off effect on grab ────────────────────────
@@ -517,16 +588,48 @@ function DraggableSticker({
     [panGesture, pinchGesture, rotationGesture, tapGesture, doubleTapGesture, longPressGesture]
   );
 
+  // ── VoiceOver/TalkBack "adjustable" actions ─────────────────────────
+  // The editable sticker exposes the `adjustable` role, so swipes announce
+  // increment/decrement — honour them by nudging position through the same
+  // clamp + persist path as a drag release.
+  const handleAccessibilityAction = useCallback(
+    (event: AccessibilityActionEvent) => {
+      const { actionName } = event.nativeEvent;
+      if (actionName !== 'increment' && actionName !== 'decrement') return;
+      const nudge = containerHeight * A11Y_NUDGE_FRACTION;
+      const nextY = translateY.value + (actionName === 'increment' ? -nudge : nudge);
+      handlePositionCommit(translateX.value, nextY);
+    },
+    [containerHeight, translateX, translateY, handlePositionCommit]
+  );
+
   // ── Context menu border toggle handler ──────────────────────────────
+  // Flips the local visual, persists the flag onto the sticker's payload
+  // object (so it survives remounts / model round-trips), then notifies the
+  // parent via onToggleBorder. Registered with the layer below so the shared
+  // context menu's "Border" action reaches this exact code path.
   const handleToggleBorder = useCallback(() => {
     haptic.light();
     setHasBorder((prev) => {
       const next = !prev;
-      if (onToggleBorder) onToggleBorder(sticker.id);
+      (sticker.payload as StickerPayloadWithBorder).hasBorder = next;
+      onToggleBorder?.(sticker.id);
       return next;
     });
-  }, [haptic, onToggleBorder, sticker.id]);
+  }, [haptic, onToggleBorder, sticker.id, sticker.payload]);
 
+  // Register the toggler with the layer for the shared context menu.
+  useEffect(() => {
+    onRegisterToggleBorder?.(sticker.id, handleToggleBorder);
+    return () => onRegisterToggleBorder?.(sticker.id, null);
+  }, [onRegisterToggleBorder, handleToggleBorder, sticker.id]);
+
+  // ── Editable branch ─────────────────────────────────────────────────
+  // Everything below (pan/pinch/rotate gestures, double-tap reset, long-press
+  // context menu, delete/duplicate/reorder/flip/border actions) is reachable
+  // only when `editable` is true — and no consumer passes it today:
+  // PosterViewerScreen renders this layer in view mode only. This branch is
+  // dormant-but-maintained code awaiting a poster-composer consumer.
   if (editable) {
     return (
       <GestureDetector gesture={composedGesture}>
@@ -542,6 +645,8 @@ function DraggableSticker({
           accessibilityLabel={t('stickerLayer.sticker')}
           accessibilityHint={t('stickerLayer.hint')}
           accessibilityRole="adjustable"
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={handleAccessibilityAction}
         >
           <View style={styles.stickerInner}>
             <StickerContent sticker={sticker} />
@@ -634,6 +739,7 @@ function DraggableSticker({
 
 function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('poster');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   switch (sticker.type) {
     case 'text':
@@ -721,8 +827,8 @@ function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
       return (
         <View
           style={styles.pollWrap}
-          accessibilityLabel="Poll sticker"
-          accessibilityHint="Tap to vote on this poll"
+          accessibilityLabel={t('stickers.pollStickerLabel')}
+          accessibilityHint={t('stickers.pollStickerHint')}
           accessibilityRole="button"
         >
           <Text style={styles.pollQuestion}>{sticker.payload.question}</Text>
@@ -738,8 +844,8 @@ function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
       return (
         <View
           style={styles.quizWrap}
-          accessibilityLabel="Quiz sticker"
-          accessibilityHint="Tap to answer this quiz"
+          accessibilityLabel={t('stickers.quizStickerLabel')}
+          accessibilityHint={t('stickers.quizStickerHint')}
           accessibilityRole="button"
         >
           <Text style={styles.quizQuestion}>{sticker.payload.question}</Text>
@@ -755,8 +861,8 @@ function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
       return (
         <View
           style={styles.questionWrap}
-          accessibilityLabel="Question sticker"
-          accessibilityHint="Tap to reply to this question"
+          accessibilityLabel={t('stickers.questionStickerLabel')}
+          accessibilityHint={t('stickers.questionStickerHint')}
           accessibilityRole="button"
         >
           <Text style={styles.questionText}>{sticker.payload.question}</Text>
@@ -767,8 +873,8 @@ function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
       return (
         <View
           style={styles.countdownWrap}
-          accessibilityLabel="Countdown sticker"
-          accessibilityHint="Shows time remaining until the countdown ends"
+          accessibilityLabel={t('stickers.countdownStickerLabel')}
+          accessibilityHint={t('stickers.countdownStickerHint')}
         >
           <Text style={styles.countdownLabel}>{sticker.payload.endLabel ?? 'Countdown'}</Text>
           {sticker.payload.targetDate && (

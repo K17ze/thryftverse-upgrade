@@ -13,7 +13,7 @@ import Reanimated, {
   withDelay,
   interpolate,
   Extrapolation } from 'react-native-reanimated';
-import { IconGrammar } from '../../../theme/designTokens';
+import { IconGrammar, Control, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { Motion } from '../../../theme/motionTokens';
@@ -82,7 +82,7 @@ export function PermissionDeniedState({
         style={[styles.stateBtn, { backgroundColor: colors.brand }]}
         accessibilityLabel={ctaLabel}
         accessibilityHint="Takes the suggested action"
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={HitSlop.around(Control.hit)}
       >
         <Text style={[styles.stateBtnText, { color: colors.textInverse }]}>{ctaLabel}</Text>
       </PressScale>
@@ -110,7 +110,7 @@ export function MediaLoadErrorState({ onRetry, colors, styles }: MediaLoadErrorS
         style={[styles.stateBtn, { backgroundColor: colors.brand }]}
         accessibilityLabel="Retry loading photos"
         accessibilityHint="Reloads the media library"
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={HitSlop.around(Control.hit)}
       >
         <Text style={[styles.stateBtnText, { color: colors.textInverse }]}>
           Retry
@@ -152,7 +152,7 @@ export function MediaEmptyState({
           style={[styles.stateBtn, { backgroundColor: colors.brand }]}
           accessibilityLabel="Take photo"
           accessibilityHint="Opens the camera to capture a new photo"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={HitSlop.around(Control.hit)}
         >
           <Text style={[styles.stateBtnText, { color: colors.textInverse }]}>
             Take photo

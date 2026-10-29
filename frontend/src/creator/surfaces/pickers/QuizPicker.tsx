@@ -9,7 +9,7 @@ import {
   TextInput,
   useWindowDimensions } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { HitSlop } from '../../../theme/designTokens';
+import { HitSlop, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -146,7 +146,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
                 accessibilityLabel={`Remove option ${i + 1}`}
                 accessibilityHint="Removes this option"
                 accessibilityRole="button"
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                hitSlop={HitSlop.around(Control.chrome)}
               >
                 <AppIcon name="close-circle" size="standard" color="dangerText" decorative />
               </Pressable>
@@ -160,7 +160,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
             accessibilityLabel="Add option"
             accessibilityHint="Adds another answer option"
             accessibilityRole="button"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HitSlop.around(Control.chrome)}
           >
             <AppIcon name="add-circle-outline" size="standard" color="brand" decorative />
             <Text style={styles.quizAddOptionText}>Add Option</Text>
@@ -177,7 +177,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
               accessibilityHint="Selects this emoji"
               accessibilityRole="button"
               accessibilityState={{ selected: emoji === e }}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(Control.chrome)}
             >
               <Text style={{ fontSize: TypographyV2.screenTitle.size }}>{e}</Text>
             </Pressable>
@@ -201,7 +201,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
                 accessibilityHint="Sets the answer timer"
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                hitSlop={HitSlop.around(Control.hit)}
               >
                 <Text style={[styles.timerChipText, isActive && { color: colors.scrimTextPrimary }]}>
                   {t.label}
@@ -218,7 +218,6 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
           accessibilityHint="Saves the quiz sticker"
           accessibilityRole="button"
           accessibilityState={{ disabled: !question.trim() || options.filter(o => o.trim()).length < 2 }}
-          hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
         >
           <Text style={styles.saveBtnText}>{isEditing ? 'Update' : 'Add Quiz'}</Text>
         </Pressable>

@@ -7,9 +7,7 @@
 import type { PublishCommand, ExpectedMediaEntry } from '../../services/creatorPublicationsApi';
 import type { CreatorDocumentSaveResult } from '../../services/creatorDocumentsApi';
 import type { CreatorDocument } from '../core/projectStore/composition';
-import {
-  serialiseToLookPayload,
-  serialiseToPosterPayload } from '../core/projectStore/compositionContract';
+import { serialiseCompositionDocument } from '../core/projectStore/compositionContract';
 import { walkMediaReferences, isLocalUri as isLocalUriWalker } from '../core/projectStore/mediaReferenceWalker';
 import { queryClient, queryKeys } from '../../platform/server';
 export { replaceMediaReference as replaceUriInDoc } from '../core/projectStore/mediaReferenceReplacement';
@@ -197,12 +195,13 @@ export function buildPublishCommand(
   chromeTheme: 'dark' | 'light',
 ): PublishCommand {
   const doc = withAuthoredChromeTheme(inputDoc, chromeTheme);
-  const { payload: lookPayload } = doc.type === 'look'
-    ? serialiseToLookPayload(doc)
-    : { payload: null as null };
-  const { payload: posterPayload } = doc.type === 'poster'
-    ? serialiseToPosterPayload(doc)
-    : { payload: null as null };
+  // The command carries only the composition document — the
+  // frames/stickers/tags half of the API payloads is dead work here:
+  // the server projection rebuilds it from the stored document inside
+  // the same transaction (createPosterProjection / createLookProjection).
+  // serialiseCompositionDocument is the single source so the command can
+  // never diverge from the projection through a second serialization.
+  const compositionDocument = serialiseCompositionDocument(doc);
 
   const allRefs = walkMediaReferences(doc);
   const expectedMedia: ExpectedMediaEntry[] = allRefs
@@ -225,9 +224,7 @@ export function buildPublishCommand(
       : (doc.metadata.visibility as 'public' | 'private'),
     expiresInHours: doc.metadata.expiresInHours ?? 24,
     expectedMedia,
-    compositionDocument: doc.type === 'look'
-      ? lookPayload?.compositionDocument
-      : posterPayload?.compositionDocument,
+    compositionDocument,
     expectedLockVersion: serverMeta.lockVersion,
     expectedDocumentHash: serverMeta.documentHash,
   };

@@ -1,3 +1,4 @@
+import { Control, HitSlop } from '../../theme/designTokens';
 import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, LayoutAnimation, UIManager, Platform } from 'react-native';
 import Reanimated, { useSharedValue, useAnimatedRef, useAnimatedScrollHandler } from 'react-native-reanimated';
@@ -176,11 +177,11 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
   return (
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.7}>
       <View style={styles.header}>
-        <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel="Close layers" accessibilityHint="Closes the layers panel" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel="Close layers" accessibilityHint="Closes the layers panel" accessibilityRole="button" hitSlop={HitSlop.around(Control.hit)}>
           <AppIcon concept="close" size="standard" color="textSecondary" decorative />
         </PressScale>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{reorderMode ? 'Reorder' : 'Layers'}</Text>
-        <PressScale onPress={reorderMode ? handleExitReorder : handleClose} style={styles.doneBtn} accessibilityLabel={reorderMode ? 'Done reordering' : 'Done'} accessibilityHint={reorderMode ? 'Exits reorder mode' : 'Closes the layers panel'} accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        <PressScale onPress={reorderMode ? handleExitReorder : handleClose} style={styles.doneBtn} accessibilityLabel={reorderMode ? 'Done reordering' : 'Done'} accessibilityHint={reorderMode ? 'Exits reorder mode' : 'Closes the layers panel'} accessibilityRole="button" hitSlop={HitSlop.around(Control.hit)}>
           <Text style={[styles.doneBtnText, { color: colors.brand }]}>Done</Text>
         </PressScale>
       </View>

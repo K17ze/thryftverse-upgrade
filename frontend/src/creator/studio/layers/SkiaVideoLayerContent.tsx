@@ -9,20 +9,29 @@ import {
 import {
   Canvas as SkiaCanvas,
   Image as SkiaImage,
-  ColorMatrix as SkiaColorMatrix,
   Mask as SkiaMask,
   useImage as useSkiaImage,
   useVideo as useSkiaVideo,
   Fit as SkiaFit,
+  Rect as SkiaRect,
+  Shader as SkiaShader,
+  ImageShader as SkiaImageShader,
+  FilterMode,
   fitbox as skiaFitbox,
   rect as skiaRect } from '@shopify/react-native-skia';
+import { seedFromId } from '../../../../modules/thryft-media-export/src/colorPipeline';
+import {
+  developUniforms,
+  getDevelopEffect,
+  getLutImage,
+  needsDevelopShader } from '../../../../modules/thryft-media-export/src/effectShader';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { mediaStyles } from './layerContentShared';
 
 // ── Skia video frame layer ──────────────────────────────────────────
 // Renders a video through Skia's useVideo hook so the current frame is a
-// SkImage inside a Canvas — enabling the same ColorMatrix / Mask / shader
+// SkImage inside a Canvas — enabling the same develop-shader / Mask
 // pipeline used for images. This path is gated by the render profile's
 // skiaVideoFrames + videoEffects capabilities (both hidden in the registry
 // today). useVideo is a React hook, so this must be its own component —
@@ -41,7 +50,8 @@ export function SkiaVideoLayerContent({
   isLooping,
   volume,
   onError,
-  colors }: {
+  colors,
+  gridLayout }: {
   layer: Extract<CreatorLayer, { type: 'media' }>;
   width: number;
   height: number;
@@ -52,6 +62,10 @@ export function SkiaVideoLayerContent({
   volume: number;
   onError: () => void;
   colors: ThemeColors;
+  /** Resolved grid-collage layout from evaluateScene — when present the
+   *  decoded frame samples through the same repeat-tile ImageShader the
+   *  image path uses (`fract(uv*N)` per cell). */
+  gridLayout?: { size: number; patternScale: number };
 }) {
   const { payload } = layer;
   const paused = useSharedValue(!shouldPlay);
@@ -82,7 +96,11 @@ export function SkiaVideoLayerContent({
     fill: 'fill' };
   const fit = contentFitMap[payload.contentFit] ?? 'cover';
 
-  const hasColorMatrix = !!effectGraph?.colorMatrix && effectGraph.colorMatrix.length === 20;
+  const compiled = effectGraph?.compiled;
+  const useDevelop = !!compiled && needsDevelopShader(compiled);
+  const developEffect = useDevelop ? getDevelopEffect() : null;
+  const lutImage = useDevelop && developEffect && compiled ? getLutImage(compiled) : null;
+  const shaderReady = useDevelop && !!developEffect && !!lutImage;
   const maskUri = effectGraph?.maskUri ?? layer.maskRef ?? null;
   const skiaMaskImage = useSkiaImage(maskUri);
   const hasMask = !!skiaMaskImage;
@@ -136,20 +154,56 @@ export function SkiaVideoLayerContent({
       )}
       <SkiaCanvas style={{ width, height }} accessibilityLabel="Video media layer with effects"
       accessibilityHint="Renders the video with applied effects" accessibilityRole="image">
-        {hasMask && skiaMaskImage ? (
-          <SkiaMask
-            mode="alpha"
-            mask={
-              <SkiaImage
-                image={skiaMaskImage}
-                x={0}
-                y={0}
-                width={width}
-                height={height}
+        {(() => {
+          // Grid collage: repeat-tile the sampling shader about the
+          // layer centre (patternScale 1/N = full N×N grid) — the same
+          // local-matrix grammar the image path uses.
+          const ps = gridLayout?.patternScale ?? 1;
+          const gridTransform = gridLayout ? [
+            { translateX: width / 2 }, { translateY: height / 2 },
+            { scaleX: ps }, { scaleY: ps },
+            { translateX: -width / 2 }, { translateY: -height / 2 },
+            ...(videoTransform ?? []),
+          ] : videoTransform;
+          const tileModes = gridLayout
+            ? ({ tx: 'repeat', ty: 'repeat' } as const)
+            : ({ tx: 'clamp', ty: 'clamp' } as const);
+          const frame = shaderReady ? (
+            <SkiaRect x={0} y={0} width={width} height={height}>
+              <SkiaShader
+                source={developEffect!}
+                uniforms={developUniforms(compiled!, 0, 0, width, height, seedFromId(layer.id))}
+              >
+                <SkiaImageShader
+                  image={currentFrame as never}
+                  fit={fit}
+                  rect={{ x: 0, y: 0, width, height }}
+                  transform={gridTransform}
+                  {...tileModes}
+                  sampling={{ filter: FilterMode.Linear }}
+                />
+                <SkiaImageShader
+                  image={lutImage}
+                  fit="fill"
+                  rect={{ x: 0, y: 0, width: lutImage!.width(), height: lutImage!.height() }}
+                  tx="clamp"
+                  ty="clamp"
+                  sampling={{ filter: FilterMode.Linear }}
+                />
+              </SkiaShader>
+            </SkiaRect>
+          ) : gridLayout ? (
+            <SkiaRect x={0} y={0} width={width} height={height}>
+              <SkiaImageShader
+                image={currentFrame as never}
                 fit={fit}
+                rect={{ x: 0, y: 0, width, height }}
+                transform={gridTransform}
+                {...tileModes}
+                sampling={{ filter: FilterMode.Linear }}
               />
-            }
-          >
+            </SkiaRect>
+          ) : (
             <SkiaImage
               image={currentFrame}
               x={0}
@@ -158,27 +212,28 @@ export function SkiaVideoLayerContent({
               height={height}
               fit={fit}
               transform={videoTransform}
+            />
+          );
+          return hasMask && skiaMaskImage ? (
+            <SkiaMask
+              mode="alpha"
+              mask={
+                <SkiaImage
+                  image={skiaMaskImage}
+                  x={0}
+                  y={0}
+                  width={width}
+                  height={height}
+                  fit={fit}
+                />
+              }
             >
-              {hasColorMatrix && (
-                <SkiaColorMatrix matrix={effectGraph!.colorMatrix!} />
-              )}
-            </SkiaImage>
-          </SkiaMask>
-        ) : (
-          <SkiaImage
-            image={currentFrame}
-            x={0}
-            y={0}
-            width={width}
-            height={height}
-            fit={fit}
-            transform={videoTransform}
-          >
-            {hasColorMatrix && (
-              <SkiaColorMatrix matrix={effectGraph!.colorMatrix!} />
-            )}
-          </SkiaImage>
-        )}
+              {frame}
+            </SkiaMask>
+          ) : (
+            frame
+          );
+        })()}
       </SkiaCanvas>
       <View style={[mediaStyles.videoBadge, { backgroundColor: colors.mediaOverlayScrim }]} pointerEvents="none" accessibilityLabel="Video media layer"
       accessibilityHint="Plays the video in the canvas" accessibilityRole="image">

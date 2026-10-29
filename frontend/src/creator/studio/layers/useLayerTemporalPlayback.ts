@@ -18,12 +18,27 @@ import {
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { PlaybackClock } from '../../core/playback/PlaybackClock';
 import { evaluateKeyframes } from '../../core/playback/KeyframeEvaluator';
-import { keyframeEasingToReanimated, type KeyframeEasing } from '../../poster/keyframes/KeyframeTypes';
+import {
+  evaluateMotionEffect,
+  IDENTITY_MOTION,
+  type MotionTransform,
+} from '../../../../modules/thryft-media-export/src/motionEffects';
+import { keyframeEasingToReanimated, type KeyframeEasing, type KeyframeProperty } from '../../poster/keyframes/KeyframeTypes';
 import { Motion } from '../../../theme/motionTokens';
 import type { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { KEYFRAME_SEEK_JUMP_MS } from './layerGeometry';
+import type { LayerManipulation } from './layerManipulation';
 
-export type KeyframedValues = Partial<Record<'position' | 'scale' | 'rotation' | 'opacity', number>>;
+// Position is evaluated as two independent tracks. `position` is the
+// legacy single-axis track (drives X — that was the authored semantic);
+// `positionX`/`positionY` are the split pair so a keyframe move can
+// finally travel vertically. Aliased to the schema type so the canvas
+// playback union can never drift from what the editor authors and the
+// evaluator evaluates (evaluateAllKeyframes iterates the same six).
+export type KeyframedProperty = KeyframeProperty;
+export type KeyframedValues = Partial<Record<KeyframedProperty, number>>;
+
+const KEYFRAMED_PROPS: KeyframeProperty[] = ['position', 'positionX', 'positionY', 'scale', 'rotation', 'opacity'];
 
 export interface LayerTemporalPlaybackParams {
   layer: CreatorLayer;
@@ -35,11 +50,21 @@ export interface LayerTemporalPlaybackParams {
   /** Clip-relative playback time (ms) — keyframes are authored against
    *  clip-local time, so keyframe evaluation uses this base. */
   clipTimeMs?: number;
+  /** The clip's output window (ms) — progress-keyed motion effects span
+   *  it (the same basis the backend exporter samples). Resolved by the
+   *  caller: the active clip's durationMs for video, else the page's
+   *  authored duration. */
+  clipDurationMs?: number;
   canvasWidth: number;
   canvasHeight: number;
   reducedMotion: boolean;
   spring: ReturnType<typeof useMotionConfig>['spring'];
+  /** The layer's manipulation session — keyframe writes are suspended
+   *  while a gesture owns the transform so playback never rubber-bands
+   *  the dragged layer. */
+  session?: SharedValue<LayerManipulation>;
   translateX: SharedValue<number>;
+  translateY: SharedValue<number>;
   scaleSV: SharedValue<number>;
   rotationSV: SharedValue<number>;
 }
@@ -49,11 +74,14 @@ export function useLayerTemporalPlayback({
   playbackClock,
   currentTimeMs,
   clipTimeMs,
+  clipDurationMs,
   canvasWidth,
   canvasHeight,
   reducedMotion,
   spring,
+  session,
   translateX,
+  translateY,
   scaleSV,
   rotationSV }: LayerTemporalPlaybackParams) {
   // When a playback clock is provided, layers with a timeRange are only
@@ -78,8 +106,7 @@ export function useLayerTemporalPlayback({
   const keyframeValues = useMemo(() => {
     if (!hasPlaybackClock || !layer.keyframes || layer.keyframes.length === 0) return null;
     const result: KeyframedValues = {};
-    const props: Array<'position' | 'scale' | 'rotation' | 'opacity'> = ['position', 'scale', 'rotation', 'opacity'];
-    for (const prop of props) {
+    for (const prop of KEYFRAMED_PROPS) {
       const val = evaluateKeyframes(layer.keyframes!, keyframeTimeMs, prop);
       if (val !== null) result[prop] = val;
     }
@@ -92,8 +119,8 @@ export function useLayerTemporalPlayback({
   // keyframe have no easing to honour).
   const activeKeyframeEasings = useMemo(() => {
     if (!hasPlaybackClock || !layer.keyframes || layer.keyframes.length === 0) return null;
-    const result: Partial<Record<'position' | 'scale' | 'rotation' | 'opacity', KeyframeEasing>> = {};
-    const props: Array<'position' | 'scale' | 'rotation' | 'opacity'> = ['position', 'scale', 'rotation', 'opacity'];
+    const result: Partial<Record<KeyframedProperty, KeyframeEasing>> = {};
+    const props = KEYFRAMED_PROPS;
     for (const prop of props) {
       const track = layer.keyframes.filter((k) => k.property === prop).sort((a, b) => a.timeMs - b.timeMs);
       if (track.length < 2) continue;
@@ -108,6 +135,11 @@ export function useLayerTemporalPlayback({
   const lastKeyframeTimeRef = useRef<number | null>(null);
   useEffect(() => {
     if (!hasPlaybackClock || !keyframeValues) return;
+    // Never fight a live gesture: while the user drags/pinches/rotates
+    // the layer (session.active !== 0), per-tick keyframe writes would
+    // rubber-band the transform out from under the finger. The canonical
+    // resync in useLayerTransformSync re-applies after the commit.
+    if (session && session.value.active !== 0) return;
     const prevTimeMs = lastKeyframeTimeRef.current;
     lastKeyframeTimeRef.current = timeMs;
     const isSeekJump = prevTimeMs !== null && Math.abs(timeMs - prevTimeMs) > KEYFRAME_SEEK_JUMP_MS;
@@ -121,10 +153,17 @@ export function useLayerTemporalPlayback({
         ? withTiming(target, { duration: Motion.duration.fast, easing: mapped })
         : withSpring(target, spring.settle);
     };
-    if (keyframeValues.position !== undefined) {
-      // Position keyframes drive the center position (normalized 0-1)
-      // The keyframe value is interpreted as a normalized position
-      applyKeyframed(translateX, keyframeValues.position * canvasWidth, activeKeyframeEasings?.position);
+    // Position is a two-axis track: `positionX` wins when present, and
+    // the legacy `position` track drives X for back-compat. `positionY`
+    // finally lets keyframed motion travel vertically — the old writer
+    // only ever touched translateX.
+    const positionX = keyframeValues.positionX ?? keyframeValues.position;
+    if (positionX !== undefined) {
+      applyKeyframed(translateX, positionX * canvasWidth,
+        activeKeyframeEasings?.positionX ?? activeKeyframeEasings?.position);
+    }
+    if (keyframeValues.positionY !== undefined) {
+      applyKeyframed(translateY, keyframeValues.positionY * canvasHeight, activeKeyframeEasings?.positionY);
     }
     if (keyframeValues.scale !== undefined) {
       applyKeyframed(scaleSV, keyframeValues.scale, activeKeyframeEasings?.scale);
@@ -132,7 +171,23 @@ export function useLayerTemporalPlayback({
     if (keyframeValues.rotation !== undefined) {
       applyKeyframed(rotationSV, keyframeValues.rotation, activeKeyframeEasings?.rotation);
     }
-  }, [hasPlaybackClock, keyframeValues, activeKeyframeEasings, timeMs, canvasWidth, canvasHeight, reducedMotion, spring, translateX, scaleSV, rotationSV]);
+  }, [hasPlaybackClock, keyframeValues, activeKeyframeEasings, timeMs, canvasWidth, canvasHeight, reducedMotion, spring, session, translateX, translateY, scaleSV, rotationSV]);
+
+  // Motion effect — the animated transform overlay for media layers
+  // (payload.motionEffect). Evaluated on the same clip-relative clock as
+  // keyframes and composed with them by the renderer (added to position/
+  // rotation, multiplied into scale) — an authored wobble never fights a
+  // gesture because it is applied INSIDE the transform composition, not
+  // written into the gesture-owned shared values.
+  const motionTransform: MotionTransform = useMemo(() => {
+    if (layer.type !== 'media' || !hasPlaybackClock) return IDENTITY_MOTION;
+    return evaluateMotionEffect(
+      layer.payload.motionEffect,
+      keyframeTimeMs,
+      clipDurationMs ?? 1,
+      layer.id,
+    );
+  }, [layer, hasPlaybackClock, keyframeTimeMs, clipDurationMs]);
 
   // Compute effective opacity (layer opacity * keyframe opacity * temporal visibility)
   const effectiveOpacity = useMemo(() => {
@@ -146,5 +201,5 @@ export function useLayerTemporalPlayback({
     return opacity;
   }, [layer.opacity, keyframeValues, hasPlaybackClock, isTemporallyVisible]);
 
-  return { effectiveOpacity, keyframeValues };
+  return { effectiveOpacity, keyframeValues, isTemporallyVisible, motionTransform };
 }

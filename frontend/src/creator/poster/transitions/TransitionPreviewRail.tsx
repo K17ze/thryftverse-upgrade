@@ -1,15 +1,19 @@
 /**
  * TransitionPreviewRail — horizontal scrollable rail of transition previews.
  *
- * Each item is a 64pt-wide cell showing the preset's icon and name. Selecting
- * a preset fires a light haptic and calls `onSelect`. The selected item gets a
- * 2pt brand border (Stroke.emphasis — selection grammar per designTokens).
+ * Each cell renders a LIVE mini-preview of the actual transition engine:
+ * the tile runs the same `evaluateTransition` spec (from
+ * `engine/transitionGraph.ts`) through the same `TransitionStage`
+ * compositor the canvas uses during playback — so what the rail shows is
+ * exactly what the transition does. Placeholder "frames" are two solid
+ * tiles; when `fromThumbnailUri`/`toThumbnailUri` are provided the tile
+ * previews the user's own frame pair. Reduced motion renders the spec at
+ * its midpoint instead of animating.
  *
- * When `fromThumbnailUri` / `toThumbnailUri` are provided, the cell renders a
- * looping two-layer micro-preview above the icon — crossfade, slide, zoom or
- * spin per preset type, timed from the preset's own durationMs (capped at
- * 600ms for the preview loop). Reduced motion renders the layers static;
- * otherwise the icon alone communicates the style.
+ * Selecting a preset fires a light haptic and calls `onSelect`. The
+ * selected item gets a 2pt brand border (Stroke.emphasis — selection
+ * grammar per designTokens). `cut` is the explicit no-transition option
+ * and shows selected when nothing else is set.
  *
  * Design references:
  *   - AGENTS.md §11: selecting a preset performs a real action via onSelect.
@@ -19,19 +23,12 @@
 
 import React from 'react';
 import { View, StyleSheet, ScrollView, Pressable, Image, Text } from 'react-native';
-import { AppIcon } from '../../../components/common/AppIcon';
-import Reanimated, {
-  cancelAnimation,
-  useSharedValue,
-  useAnimatedStyle,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 import type { TransitionPreset } from './TransitionTypes';
+import { evaluateTransition, type TransitionFrameSpec } from './engine/transitionGraph';
+import { TransitionStage } from './engine/TransitionStage';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
-import { Motion } from '../../../theme/motionTokens';
 import { Control, Space, Radius, Stroke, FontFamily, FontSize, LetterSpacing } from '../../../theme/designTokens';
 
 export interface TransitionPreviewRailProps {
@@ -42,103 +39,71 @@ export interface TransitionPreviewRailProps {
   toThumbnailUri?: string;
 }
 
-const CELL_WIDTH = 64;
-const THUMB_HEIGHT = 36;
-const PREVIEW_WIDTH = 44;
-const PREVIEW_MIN_LOOP_MS = Motion.duration.railSwap;
-const PREVIEW_MAX_LOOP_MS = Motion.duration.crawl;
+const CELL_WIDTH = 72;
+const PREVIEW_WIDTH = 52;
+const PREVIEW_HEIGHT = 34;
+/** Preview loop: hold the outgoing frame, run the transition, hold the
+ *  incoming frame, restart. */
+const LOOP_CYCLE_MS = 2400;
+const LOOP_RAMP_MS = 900;
+const LOOP_HOLD_LEAD_MS = 700;
+const TICK_MS = 50;
 
-type PreviewKind = 'none' | 'opacity' | 'translateX' | 'scale' | 'rotate';
-
-function previewKindFor(type: TransitionPreset['type']): PreviewKind {
-  switch (type) {
-    case 'fade':
-    case 'dissolve':
-    case 'flash':
-      return 'opacity';
-    case 'slide':
-    case 'wipe':
-      return 'translateX';
-    case 'zoom':
-      return 'scale';
-    case 'spin':
-      return 'rotate';
-    case 'cut':
-    default:
-      return 'none';
-  }
+/** Loop progress: dwell → ramp 0→1 → dwell → restart. */
+function loopPhase(elapsedMs: number): number {
+  const t = elapsedMs % LOOP_CYCLE_MS;
+  return Math.min(1, Math.max(0, (t - LOOP_HOLD_LEAD_MS) / LOOP_RAMP_MS));
 }
 
-// ── Per-cell looping micro-preview ────────────────────────────────────
-// Two stacked layers (from-frame + to-frame). The top layer loops per the
-// preset's motion family: opacity crossfade, translateX slide-in, scale
-// zoom, or rotation. One shared progress value drives every kind, so each
-// cell costs a single animated value and two views.
-const PresetPreview = React.memo(function PresetPreview({
+// ── Per-cell tile ────────────────────────────────────────────────────
+
+function TileFrame({ uri, color }: { uri?: string; color: string }) {
+  if (uri) {
+    return <Image source={{ uri }} style={styles.tileImage} />;
+  }
+  return <View style={[styles.tileFill, { backgroundColor: color }]} />;
+}
+
+const TransitionPreviewTile = React.memo(function TransitionPreviewTile({
   preset,
+  progress,
   fromUri,
   toUri,
+  fromColor,
+  toColor,
 }: {
   preset: TransitionPreset;
+  progress: number;
   fromUri?: string;
   toUri?: string;
+  fromColor: string;
+  toColor: string;
 }) {
-  const { colors } = useAppTheme();
-  const { isReducedMotion } = useMotionConfig();
-  const kind = previewKindFor(preset.type);
-  const loopMs = Math.min(Math.max(preset.durationMs, PREVIEW_MIN_LOOP_MS), PREVIEW_MAX_LOOP_MS);
-  const progressSV = useSharedValue(0);
-
-  React.useEffect(() => {
-    if (isReducedMotion || kind === 'none') return;
-    progressSV.value = 0;
-    progressSV.value = withRepeat(
-      withTiming(1, { duration: loopMs, easing: Motion.easing.smooth }),
-      -1,
-      true,
-    );
-    return () => {
-      cancelAnimation(progressSV);
-    };
-  }, [isReducedMotion, kind, loopMs, progressSV]);
-
-  const topLayerAnimStyle = useAnimatedStyle(() => {
-    const p = progressSV.value;
-    switch (kind) {
-      case 'opacity':
-        return { opacity: p };
-      case 'translateX':
-        return { transform: [{ translateX: -PREVIEW_WIDTH * (1 - p) }] };
-      case 'scale':
-        return { transform: [{ scale: 0.55 + 0.45 * p }] };
-      case 'rotate':
-        return { transform: [{ rotate: `${360 * p}deg` }] };
-      default:
-        return {};
-    }
-  });
-
-  const baseUri = fromUri ?? toUri;
-  const topUri = toUri ?? fromUri;
-  const animateTopLayer = kind !== 'none' && !isReducedMotion;
+  const spec: TransitionFrameSpec | null = React.useMemo(
+    () => (preset.family === 'cut' ? null : evaluateTransition(preset.id, progress)),
+    [preset.family, preset.id, progress],
+  );
 
   return (
-    <View
-      style={[
-        styles.previewFrame,
-        { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle },
-      ]}
-    >
-      <View style={styles.previewLayer}>
-        {baseUri ? <Image source={{ uri: baseUri }} style={styles.previewImage} /> : null}
-      </View>
-      {animateTopLayer ? (
-        <Reanimated.View style={[styles.previewLayer, topLayerAnimStyle]}>
-          {topUri ? <Image source={{ uri: topUri }} style={styles.previewImage} /> : null}
-        </Reanimated.View>
+    <View style={styles.previewFrame}>
+      {spec ? (
+        <TransitionStage
+          spec={spec}
+          width={PREVIEW_WIDTH}
+          height={PREVIEW_HEIGHT}
+          a={<TileFrame uri={fromUri} color={fromColor} />}
+          b={<TileFrame uri={toUri} color={toColor} />}
+        />
       ) : (
-        <View style={styles.previewLayer}>
-          {topUri ? <Image source={{ uri: topUri }} style={styles.previewImage} /> : null}
+        // 'cut' — a hard boundary: outgoing and incoming frames split the
+        // tile with no blend, the honest picture of "no transition".
+        <View style={styles.cutRow}>
+          <View style={styles.cutHalf}>
+            <TileFrame uri={fromUri} color={fromColor} />
+          </View>
+          <View style={styles.cutHalf}>
+            <TileFrame uri={toUri} color={toColor} />
+          </View>
         </View>
       )}
     </View>
@@ -154,7 +119,20 @@ export function TransitionPreviewRail({
 }: TransitionPreviewRailProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
-  const hasThumbs = Boolean(fromThumbnailUri || toThumbnailUri);
+  const { isReducedMotion } = useMotionConfig();
+
+  // One JS-thread ticker drives every tile's loop — the spec math is cheap
+  // and the rail is transient. Reduced motion pins the spec at its
+  // midpoint: still an honest picture of the preset.
+  const [elapsedMs, setElapsedMs] = React.useState(0);
+  React.useEffect(() => {
+    if (isReducedMotion) return;
+    const id = setInterval(() => setElapsedMs((t) => t + TICK_MS), TICK_MS);
+    return () => clearInterval(id);
+  }, [isReducedMotion]);
+  const progress = isReducedMotion ? 0.5 : loopPhase(elapsedMs);
+
+  const effectiveSelectedId = selectedId ?? 'cut';
 
   const handleSelect = (id: string) => {
     haptic.selection();
@@ -171,12 +149,13 @@ export function TransitionPreviewRail({
       accessibilityHint="Swipe horizontally to browse transitions"
     >
       {presets.map((preset) => {
-        const selected = preset.id === selectedId;
+        const selected = preset.id === effectiveSelectedId;
         return (
           <Pressable
             key={preset.id}
             onPress={() => handleSelect(preset.id)}
             accessibilityRole="button"
+            accessibilityState={{ selected }}
             accessibilityLabel={`${preset.name} transition${selected ? ', selected' : ''}`}
             accessibilityHint={`Apply the ${preset.name} transition to this frame boundary`}
             style={[
@@ -187,20 +166,14 @@ export function TransitionPreviewRail({
                 backgroundColor: selected ? colors.brandSubtle : colors.surface,
               },
             ]}
-          
             hitSlop={Control.glyphHitSlop}>
-            {hasThumbs && (
-              <PresetPreview
-                preset={preset}
-                fromUri={fromThumbnailUri}
-                toUri={toThumbnailUri}
-              />
-            )}
-            <AppIcon
-              name={preset.icon}
-              size="standard"
-              color={selected ? 'brand' : 'textPrimary'}
-              decorative
+            <TransitionPreviewTile
+              preset={preset}
+              progress={progress}
+              fromUri={fromThumbnailUri}
+              toUri={toThumbnailUri}
+              fromColor={colors.surfaceAlt}
+              toColor={colors.brand}
             />
             <Text
               style={[
@@ -238,23 +211,26 @@ const styles = StyleSheet.create({
   },
   previewFrame: {
     width: PREVIEW_WIDTH,
-    height: THUMB_HEIGHT,
+    height: PREVIEW_HEIGHT,
     marginBottom: Space.xs,
     borderRadius: Radius.sm,
-    borderWidth: Stroke.hairline,
     overflow: 'hidden',
   },
-  previewLayer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+  tileFill: {
+    flex: 1,
   },
-  previewImage: {
+  tileImage: {
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
+  },
+  cutRow: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  cutHalf: {
+    flex: 1,
+    overflow: 'hidden',
   },
   name: {
     marginTop: Space.xxs,

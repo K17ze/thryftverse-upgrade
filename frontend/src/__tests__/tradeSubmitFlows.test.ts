@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildTradeQuote,
+  tradeConfirmationHold,
   evaluateTradeSubmit,
   isTradeSubmitEnabled,
 } from '../utils/tradeFlow';
@@ -101,5 +102,21 @@ describe('trade submit flow decisions', () => {
       kind: 'error',
       message: 'Not enough units in holdings',
     });
+  });
+});
+
+describe('confirmation hold uses the same token and unit bands as web', () => {
+  it('uses the confirmed 1ZE reservation independently of GBP quote totals', () => {
+    expect(tradeConfirmationHold({ side: 'buy', reservedIze: 5000, units: 1, totalUnits: 100 }).requireHold).toBe(false);
+    expect(tradeConfirmationHold({ side: 'buy', reservedIze: 5000.001, units: 1, totalUnits: 100 }).requireHold).toBe(true);
+  });
+  it('requires a hold above 5% of supply on either side', () => {
+    for (const side of ['buy', 'sell'] as const) {
+      expect(tradeConfirmationHold({ side, reservedIze: 0, units: 5, totalUnits: 100 }).requireHold).toBe(false);
+      expect(tradeConfirmationHold({ side, reservedIze: 0, units: 6, totalUnits: 100 }).requireHold).toBe(true);
+    }
+  });
+  it('does not treat unavailable supply or a non-finite token amount as a fabricated band', () => {
+    expect(tradeConfirmationHold({ side: 'buy', reservedIze: NaN, units: 1, totalUnits: 0 }).requireHold).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ import {
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, Radius, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Stroke, Elevation } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -118,7 +118,8 @@ function useStyles() {
           paddingHorizontal: Space.md,
           paddingVertical: Space.sm,
           borderRadius: Radius.full,
-          backgroundColor: colors.brand },
+          backgroundColor: colors.brand,
+          ...Elevation.floating },
         savingText: {
           fontSize: TypographyV2.bodyStrong.size,
           fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -130,7 +131,8 @@ function useStyles() {
           paddingHorizontal: Space.md,
           paddingVertical: Space.sm,
           borderRadius: Radius.full,
-          backgroundColor: colors.success },
+          backgroundColor: colors.success,
+          ...Elevation.floating },
         errorRow: {
           flexDirection: 'row',
           alignItems: 'center',
@@ -142,7 +144,8 @@ function useStyles() {
           paddingHorizontal: Space.md,
           paddingVertical: Space.sm,
           borderRadius: Radius.full,
-          backgroundColor: colors.danger },
+          backgroundColor: colors.danger,
+          ...Elevation.floating },
         // Transparent 44pt text target — no pill or card chrome (AGENTS.md §4).
         retryTarget: {
           minHeight: 44,
@@ -164,7 +167,8 @@ function useStyles() {
           borderWidth: Stroke.standard,
           borderColor: colors.warningBorder,
           marginHorizontal: Space.md,
-          maxWidth: 320 },
+          maxWidth: 320,
+          ...Elevation.floating },
         conflictText: {
           flex: 1,
           fontSize: TypographyV2.meta.size,

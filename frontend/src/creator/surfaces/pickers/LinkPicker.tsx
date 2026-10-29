@@ -9,7 +9,7 @@ import {
   useWindowDimensions } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space } from '../../../theme/designTokens';
+import { Space, Control, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -140,13 +140,13 @@ export const LinkPicker = React.memo(function LinkPicker({ onClose, onAddLayer, 
                 accessibilityHint={t('stickers.link.colorA11yHint')}
                 accessibilityRole="button"
                 accessibilityState={{ selected: bgColor === c }}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                hitSlop={HitSlop.around(Control.hit)}
               />
             );
           })}
         </View>
         <Pressable onPress={handleAdd} style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]} disabled={!canSave} accessibilityLabel={isEditing ? t('stickers.link.saveA11yEdit') : t('stickers.link.saveA11yAdd')}
-        accessibilityHint={t('stickers.link.saveA11yHint')} accessibilityRole="button" accessibilityState={{ disabled: !canSave }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        accessibilityHint={t('stickers.link.saveA11yHint')} accessibilityRole="button" accessibilityState={{ disabled: !canSave }}>
           <Text style={styles.saveBtnText}>{isEditing ? t('stickers.link.update') : t('stickers.link.addTitle')}</Text>
         </Pressable>
       </View>

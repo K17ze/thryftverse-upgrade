@@ -5,15 +5,11 @@ import {
   Text,
   View,
   Pressable } from 'react-native';
-import { AppIcon } from '../../../components/common/AppIcon';
 import {
   Space,
-  Radius,
   FontFamily,
   FontSize,
-  Control,
-  Stroke,
-} from '../../../theme/designTokens';
+  Control } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -21,6 +17,8 @@ import {
   CAMERA_EFFECTS,
   cameraEffectLabelKey,
   type CameraEffectId } from '../../camera/CameraEffectBar';
+import { CameraLensPreview } from '../../camera/CameraLensPreview';
+import { SHUTTER_SIZE } from '../../camera/ShutterButton';
 
 // ── CameraLensStrip ──────────────────────────────────────────────────
 // The per-shutter effect strip (Snap 01-launch.xml: lenses_camera_carousel
@@ -30,17 +28,45 @@ import {
 // inside CaptureToolsSheet — one selection, two surfaces — so nothing
 // here is a second source of truth.
 //
-// Grammar mirrors CameraEffectBar (circular tiles, selected tile enlarged
-// with a ring, only the selected tile carries a label) but uses the scrim
-// token family — it overlays the live viewfinder where sheet-surface
-// colors would be illegible. 44pt transparent targets per AGENTS.md §4;
-// the visible plate is the smaller scrim circle.
+// Tiles are real effect previews (CameraLensPreview — the swatch graded
+// through the canonical LUT pipeline), not icon glyphs: Snap's carousel
+// shows the look itself. Selected tile enlarges with a scrim-white ring
+// and carries the only label. 44pt+ touch targets per AGENTS.md §4.
 
-// Snap's strip tiles measure ~52dp beside a ~100dp shutter; the selected
-// tile is enlarged. Kept one step under the shutter so the shutter stays
-// the dominant control.
-const LENS_TILE = 44;
-const LENS_TILE_SELECTED = 52;
+// Snap's strip tiles measure ~48dp beside a ~78dp shutter; the selected
+// tile enlarges to ~56dp — kept one step under the shutter so the shutter
+// stays the dominant control.
+const LENS_TILE = 48;
+const LENS_TILE_SELECTED = 56;
+// Room reserved under the disc for the selected tile's label — counted
+// into every tile's fixed touch height so unselected tiles stay on the
+// same disc midline without drawing invisible text.
+const LABEL_SLOT = FontSize.micro + Space.xs;
+const TILE_TOUCH_HEIGHT = LENS_TILE_SELECTED + LABEL_SLOT;
+
+/** Leading-edge gap between the shutter's right edge and the first tile
+ *  (the spec'd ≥8dp clearance). */
+export const LENS_STRIP_GAP = Space.sm;
+
+/**
+ * The strip's left inset in dp, measured from the screen's left edge:
+ * screen centre + half the shutter + the gap.
+ *
+ * Why a numeric anchor: Yoga resolves `left: '50%'` on an absolute child
+ * against the parent's *inner* (content-box) size under the
+ * AbsolutePercentAgainstInnerSize errata — on the measured 411.4dp-wide
+ * bar that placed the strip's first tile at 603px instead of the intended
+ * 666px, overlapping the shutter. A numeric `left` is applied from the
+ * containing block's border edge (AbsoluteLayout.cpp) regardless of the
+ * bottom bar's paddingHorizontal, so this value is stable across devices.
+ */
+export function lensStripLeft(
+  screenWidthDp: number,
+  shutterSizeDp: number = SHUTTER_SIZE,
+  gapDp: number = LENS_STRIP_GAP,
+): number {
+  return screenWidthDp / 2 + shutterSizeDp / 2 + gapDp;
+}
 
 export interface CameraLensStripProps {
   /** The currently active effect. */
@@ -83,7 +109,10 @@ export function CameraLensStrip({
             key={effect.id}
             onPress={() => handleSelect(effect.id)}
             disabled={disabled}
-            style={styles.tileTouch}
+            style={[
+              styles.tileTouch,
+              disabled && styles.tileDisabled,
+            ]}
             accessibilityRole="button"
             accessibilityState={{ selected, disabled }}
             accessibilityLabel={t('camera.effectA11y', { name: label })}
@@ -94,34 +123,30 @@ export function CameraLensStrip({
             }
             testID={`camera-lens-${effect.id}`}
           >
-            <View
-              style={[
-                styles.tile,
-                { backgroundColor: colors.mediaOverlayScrim },
-                selected && styles.tileSelected,
-                selected && { borderColor: colors.scrimTextPrimary },
-                disabled && styles.tileDisabled,
-              ]}
-            >
-              <AppIcon
-                name={effect.icon}
-                size="standard"
-                color="scrimTextPrimary"
-                decorative
+            {/* Disc slot — fixed LENS_TILE_SELECTED so the 48 and 56 discs
+                share one midline across selected and unselected tiles. */}
+            <View style={styles.discSlot}>
+              <CameraLensPreview
+                effect={effect.id}
+                size={selected ? LENS_TILE_SELECTED : LENS_TILE}
+                ringColor={selected ? colors.scrimTextPrimary : undefined}
               />
             </View>
             {/* Selected-only label — Snap's strip shows the active lens
-                name ("Original Lens"), never a label under every tile. */}
-            <Text
-              style={[
-                styles.tileLabel,
-                { color: selected ? colors.scrimTextPrimary : 'transparent' },
-              ]}
-              numberOfLines={1}
-              accessibilityElementsHidden={!selected}
-            >
-              {label}
-            </Text>
+                name ("Original Lens"), never a label under every tile.
+                Unselected tiles render no text at all; the fixed touch
+                height reserves the slot so the midline never moves. */}
+            {selected && (
+              <Text
+                style={[
+                  styles.tileLabel,
+                  { color: colors.scrimTextPrimary },
+                ]}
+                numberOfLines={1}
+              >
+                {label}
+              </Text>
+            )}
           </Pressable>
         );
       })}
@@ -137,28 +162,21 @@ function createStyles() {
       // Content starts flush against the strip's leading edge — the
       // container is positioned so the first tile sits beside the shutter
       // (Snap geometry), and the row clips off the screen's right edge.
-      gap: Space.xs,
+      gap: Space.smMd,
       paddingRight: Space.smMd,
       alignItems: 'center' },
     tileTouch: {
-      // ≥44pt touch target; the visible circle is the smaller scrim plate.
+      // Fixed height for every tile — the label slot is always reserved
+      // so only the selected tile needs to draw text, and every disc
+      // shares one vertical midline.
+      height: TILE_TOUCH_HEIGHT,
       minWidth: Control.hit,
-      minHeight: LENS_TILE_SELECTED + FontSize.micro + Space.xs,
-      alignItems: 'center',
-      justifyContent: 'center' },
-    tile: {
-      width: LENS_TILE,
-      height: LENS_TILE,
-      borderRadius: Radius.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-      // Translucent scrim plate — the same fill grammar as the gallery
-      // video tile and the staging order badge, legible on any preview.
-    },
-    tileSelected: {
+      alignItems: 'center' },
+    discSlot: {
       width: LENS_TILE_SELECTED,
       height: LENS_TILE_SELECTED,
-      borderWidth: Stroke.emphasis },
+      alignItems: 'center',
+      justifyContent: 'center' },
     tileDisabled: {
       opacity: 0.4 },
     tileLabel: {

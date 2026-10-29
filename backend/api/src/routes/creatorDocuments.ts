@@ -14,6 +14,8 @@ import {
 } from '../lib/mediaLifecycle.js';
 import { renderComposition } from '../lib/media/compositionRenderer.js';
 import { MAX_TEXT_COLOR_RANGES } from '../lib/media/textColorRanges.js';
+import { TEXT_ANIMATION_IDS, TEXT_TREATMENT_IDS } from '../lib/media/textTreatments.js';
+import { MOTION_EFFECT_IDS } from '../lib/media/motionEffects.js';
 
 type CreatorDocumentsRouteDependencies = {
   app: FastifyInstance;
@@ -42,12 +44,14 @@ const EffectNodeSchema = z.discriminatedUnion('type', [
     highlights: z.number().optional(),
     shadows: z.number().optional(),
     saturation: z.number().optional(),
+    vibrance: z.number().optional(),
     temperature: z.number().optional(),
     tint: z.number().optional(),
     fade: z.number().optional(),
     vignette: z.number().optional(),
     sharpness: z.number().optional(),
-  }),
+    grain: z.number().optional(),
+  }).passthrough(),
   z.object({
     type: z.literal('blur'),
     radius: z.number(),
@@ -108,6 +112,11 @@ const TextLayerPayloadSchema = z.object({
   }).optional(),
   // Backward compat: legacy textEffect enum
   textEffect: z.enum(['none', 'shadow', 'neon', 'outline', 'glow']).optional(),
+  // Composed glyph treatment (frontend textTreatment field). The id list
+  // is published once in lib/media/textTreatments.ts — mirrored verbatim
+  // from the thryft-media-export module — so the save schema accepts the
+  // same vocabulary the editor writes and the renderer consumes.
+  textTreatment: z.enum(TEXT_TREATMENT_IDS).optional(),
   // Typography
   fontFamilyId: z.string().optional(),
   // Explicit authoring width opts into proportional typography (frontend
@@ -122,7 +131,9 @@ const TextLayerPayloadSchema = z.object({
   lineHeight: z.number().min(0.8).max(3).optional(),
   alignment: z.enum(['left', 'center', 'right', 'justify']).default('center'),
   opacity: z.number().min(0).max(1).default(1),
-  textAnimation: z.enum(['none', 'typewriter', 'bounce', 'fade', 'slide']).optional(),
+  // Same published id list as the frontend schema — glitchIn/glitchOut,
+  // wave, karaoke, blurIn/blurOut, displaceIn/displaceOut included.
+  textAnimation: z.enum(TEXT_ANIMATION_IDS).optional(),
   // Animation timing for text layer entrance
   animation: z.object({
     type: z.enum(['fade', 'rise', 'type', 'pop', 'slide']),
@@ -166,6 +177,24 @@ const MediaLayerPayloadSchema = z.object({
   freezeDurationMs: z.number().min(0).max(10000).optional(),
   // Effect stack
   effects: z.array(EffectNodeSchema).optional(),
+  // Motion effect — animated transform overlay on the media layer
+  // (frontend motionEffect field). The id list is published once in
+  // lib/media/motionEffects.ts — mirrored verbatim from the
+  // thryft-media-export module — so the save schema accepts the same
+  // vocabulary the editor writes and the video renderer consumes.
+  motionEffect: z.object({
+    id: z.enum(MOTION_EFFECT_IDS),
+    intensity: z.number().min(0).max(1).default(1),
+  }).optional(),
+  // Grid collage — N×N tiling of the media layer (frontend gridLayout
+  // field). The bounds are published once in lib/media/gridLayout.ts —
+  // mirrored verbatim from the thryft-media-export module — so the save
+  // schema accepts the same vocabulary the editor writes and the video
+  // renderer (split→scale→xstack) consumes.
+  gridLayout: z.object({
+    size: z.number().int().min(2).max(8),
+    introMs: z.number().min(0).max(5000).default(0),
+  }).optional(),
 }).passthrough();
 
 const ProductLayerPayloadSchema = z.object({
@@ -248,6 +277,12 @@ const MusicLayerPayloadSchema = z.object({
   artistName: z.string().max(120).optional(),
   artworkUrl: z.string().optional(),
   previewUrl: z.string().optional(),
+  // Upload receipts for the audio + artwork assets - walked by the
+  // server's extractMediaReferences (roles 'music-audio'/'music-artwork').
+  previewFinalizationId: z.string().optional(),
+  previewMediaAssetId: z.string().optional(),
+  artworkFinalizationId: z.string().optional(),
+  artworkMediaAssetId: z.string().optional(),
   startTimeMs: z.number().min(0).optional(),
   durationMs: z.number().min(0).optional(),
   volume: z.number().min(0).max(1).default(1),

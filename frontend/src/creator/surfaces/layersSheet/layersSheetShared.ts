@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Space } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+import type { CreatorGlyphName } from '../../controls/CreatorGlyph';
 
 export const LAYER_ICONS: Record<CreatorLayer['type'], React.ComponentProps<typeof Ionicons>['name']> = {
   media: 'images-outline',
@@ -32,6 +33,24 @@ export const LAYER_ICONS: Record<CreatorLayer['type'], React.ComponentProps<type
   hashtag: 'bag-handle-outline',
   time: 'time-outline',
   weather: 'partly-sunny-outline' };
+
+/**
+ * Layer types with a purpose-built CreatorGlyph — the row renders the glyph
+ * instead of the LAYER_ICONS Ionicons name above (which stays as the table's
+ * Ionicon fallback and the sticker's exported font glyph). Note the sheet is
+ * chrome, not canvas: the layer-content components still render Ionicons
+ * because the export pipeline paints the same font glyph (stickerGlyphs.ts).
+ */
+export const LAYER_GLYPHS: Partial<Record<CreatorLayer['type'], CreatorGlyphName>> = {
+  text: 'text',
+  product: 'product-tag',
+  adjustment: 'adjust',
+  countdown: 'timer',
+  draw: 'drawing',
+  music: 'music',
+  link: 'link',
+  hashtag: 'hashtag',
+  time: 'timer' };
 
 export const THUMB = 48;
 export const ROW_HEIGHT = 64;

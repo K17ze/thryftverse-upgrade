@@ -25,6 +25,7 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { EffectPreviewThumb } from './EffectPreviewThumb';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { IconSize } from '../../../theme/iconTokens';
 import {
   type AIEffectCategory,
@@ -323,7 +324,7 @@ export function AIEffectGrid({
         contentContainerStyle={styles.gridContent}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <AppIcon name="sparkles" size={IconSize.hero} color="textMuted" opticalCenter={true} accessible={false} />
+            <CreatorGlyph name="filter" size={IconSize.hero} color={colors.textMuted} />
             <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
               No effects in this category
             </Text>

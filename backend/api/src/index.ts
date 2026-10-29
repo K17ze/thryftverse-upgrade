@@ -44403,7 +44403,13 @@ app.post('/poster-stories', async (request, reply) => {
 
   const stickerPayloadSchema = z.object({
     text: z.string().max(500).optional(),
-    textStyle: z.enum(['editorial', 'minimal', 'label', 'outline']).optional(),
+    // The client textStyle contract (PosterTextStyle) has 13 presets; the
+    // wire enum must accept all of them — published drafts in the wild
+    // already carry the full set.
+    textStyle: z.enum([
+      'headline', 'editorial', 'clean', 'compact', 'handwritten', 'bubble',
+      'deco', 'poster', 'squeeze', 'signature', 'minimal', 'label', 'outline',
+    ]).optional(),
     textColor: z.string().max(30).optional(),
     backgroundColor: z.string().max(30).optional(),
     alignment: z.enum(['left', 'center', 'right']).optional(),
@@ -44416,12 +44422,47 @@ app.post('/poster-stories', async (request, reply) => {
     lookId: z.string().min(2).max(120).optional(),
     snapshotCaption: z.string().max(2200).optional(),
     question: z.string().max(200).optional(),
-    options: z.array(z.object({ id: z.string().min(1).max(60), label: z.string().min(1).max(80) })).length(2).optional(),
+    // Poll is exactly 2 options; style_vote/quiz accept 2-4 (client
+    // VoteLayerPayloadSchema / QuizLayerPayloadSchema both allow 2-4).
+    options: z.array(z.object({ id: z.string().min(1).max(60), label: z.string().min(1).max(80) })).min(2).max(4).optional(),
+    correctOptionId: z.string().min(1).max(60).optional(),
+    // Question-box stickers carry `prompt` client-side; `question` is the
+    // wire/display field. Both are accepted so either spelling round-trips.
+    prompt: z.string().max(200).optional(),
+    placeholder: z.string().max(80).optional(),
+    // Countdown: `targetDate` is the wire field; `endDateTime` is the
+    // client payload field — accept both (serializers normalise to
+    // targetDate, drafts in the wild may carry endDateTime).
+    label: z.string().max(60).optional(),
+    targetDate: z.string().max(40).optional(),
+    endDateTime: z.string().max(40).optional(),
+    endLabel: z.string().max(60).optional(),
+    color: z.string().max(30).optional(),
+    // Emoji slider.
+    emoji: z.string().max(16).optional(),
+    sliderColor: z.string().max(30).optional(),
+    // Link chip — the CTA text is `ctaText` in the client payload.
+    url: z.string().url().optional(),
+    ctaText: z.string().max(40).optional(),
+    // Location chip.
+    placeName: z.string().max(80).optional(),
+    placeId: z.string().max(120).optional(),
+    countryCode: z.string().max(3).optional(),
+    // Hashtag chip.
+    tag: z.string().max(100).optional(),
+    // Music card — previewUrl/artworkUrl carry the uploaded track/art.
+    trackId: z.string().max(120).optional(),
+    trackName: z.string().max(120).optional(),
+    artistName: z.string().max(120).optional(),
+    artworkUrl: z.string().optional(),
+    previewUrl: z.string().optional(),
+    // Sticker expiry/countdown windows carried by interactive payloads.
+    timerMs: z.number().min(0).optional(),
   });
 
   const stickerSchema = z.object({
     id: z.string().min(2).max(120),
-    type: z.enum(['text', 'mention', 'listing', 'look', 'style_vote']),
+    type: z.enum(['text', 'mention', 'listing', 'look', 'style_vote', 'poll', 'quiz', 'question', 'countdown', 'emojiSlider', 'link', 'location', 'hashtag', 'music']),
     x: z.number().min(0).max(1),
     y: z.number().min(0).max(1),
     scale: z.number().min(0.4).max(3).default(1),
@@ -44503,6 +44544,42 @@ app.post('/poster-stories', async (request, reply) => {
       if (sticker.type === 'style_vote' && (!sticker.payload.question || !sticker.payload.options)) {
         reply.code(400);
         return { ok: false, error: `Style vote sticker requires question and two options` };
+      }
+      if (sticker.type === 'poll' && (!sticker.payload.question || !sticker.payload.options || sticker.payload.options.length !== 2)) {
+        reply.code(400);
+        return { ok: false, error: `Poll sticker requires question and exactly two options` };
+      }
+      if (sticker.type === 'quiz' && (!sticker.payload.question || !sticker.payload.options || !sticker.payload.correctOptionId)) {
+        reply.code(400);
+        return { ok: false, error: `Quiz sticker requires question, options and correctOptionId` };
+      }
+      if (sticker.type === 'question' && !sticker.payload.question && !sticker.payload.prompt) {
+        reply.code(400);
+        return { ok: false, error: `Question sticker requires a question or prompt` };
+      }
+      if (sticker.type === 'countdown' && !sticker.payload.targetDate && !sticker.payload.endDateTime) {
+        reply.code(400);
+        return { ok: false, error: `Countdown sticker requires targetDate` };
+      }
+      if (sticker.type === 'emojiSlider' && !sticker.payload.question) {
+        reply.code(400);
+        return { ok: false, error: `Emoji slider sticker requires a question` };
+      }
+      if (sticker.type === 'link' && !sticker.payload.url) {
+        reply.code(400);
+        return { ok: false, error: `Link sticker requires a url` };
+      }
+      if (sticker.type === 'location' && !sticker.payload.placeName) {
+        reply.code(400);
+        return { ok: false, error: `Location sticker requires a placeName` };
+      }
+      if (sticker.type === 'hashtag' && !sticker.payload.tag) {
+        reply.code(400);
+        return { ok: false, error: `Hashtag sticker requires a tag` };
+      }
+      if (sticker.type === 'music' && !sticker.payload.trackName) {
+        reply.code(400);
+        return { ok: false, error: `Music sticker requires a trackName` };
       }
     }
   }

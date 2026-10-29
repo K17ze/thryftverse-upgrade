@@ -16,12 +16,14 @@ import {
   Text,
   View } from 'react-native';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
-import { AppIcon } from '../../../components/common/AppIcon';
 import { Control, HitSlop, IconGrammar } from '../../../theme/designTokens';
-import { IconSize } from '../../../theme/iconTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useEditorStyles } from './textEditorStyles';
+import { AnimationSwatch } from './textAnimationSwatch';
+import { karaokeAccentColor } from '../../../../modules/thryft-media-export/src/textTreatments';
+import type { CreatorColor } from '../../color';
+import { colorToRgba } from './textEditorShared';
 import {
   ALIGNMENTS,
   ANIMATIONS,
@@ -102,6 +104,8 @@ export interface AnimationTabBarProps {
   underlineLeft: Animated.Value;
   underlineWidth: Animated.Value;
   animateUnderline: AnimateUnderline;
+  /** The fill the swatches animate in — the colour the user picked. */
+  fillColor: CreatorColor;
   colors: ThemeColors;
 }
 
@@ -112,9 +116,14 @@ export function AnimationTabBar({
   underlineLeft,
   underlineWidth,
   animateUnderline,
+  fillColor,
   colors }: AnimationTabBarProps) {
   const haptic = useHaptic();
   const styles = useEditorStyles(colors);
+  /* Every tile is a REAL animated preview — the swatch runs the same
+   * curve family the canvas driver plays, tinted by the user's fill. */
+  const swatchColor = colorToRgba(fillColor);
+  const swatchAccent = colorToRgba(karaokeAccentColor(fillColor));
 
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.animContent}>
@@ -140,7 +149,11 @@ export function AnimationTabBar({
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
             >
-              <AppIcon name={a.icon} size={IconSize.sm} color={isActive ? 'brand' : 'textSecondary'} opticalCenter={true} accessible={false} />
+              <AnimationSwatch
+                id={a.key}
+                color={swatchColor}
+                accentColor={swatchAccent}
+              />
               <Text
                 style={[
                   styles.animTabLabel,

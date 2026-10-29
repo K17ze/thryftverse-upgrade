@@ -55,6 +55,7 @@ import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { useDynamicAlgorithmSignals } from '../hooks/useDynamicAlgorithmSignals';
 import { matchesSignal, type DynamicSignalChip } from '../services/algorithmicSignalsService';
 import { HomeHeader } from '../components/home/HomeHeader';
+import { PostingIndicator } from '../creator/surfaces/PostingIndicator';
 import { HomeMasonryFeed, type FeedDataItem, type LookFeedMarker, extractFeedImageUri } from '../components/home/HomeMasonryFeed';
 import { composeHomeFeed } from '../presentation/homeFeedComposition';
 import { HomeSupportingRails, NO_RECENT_ENTRIES } from '../components/home/HomeSupportingRails';
@@ -735,6 +736,12 @@ export default function HomeScreen() {
         notificationCount={notificationCount}
         liveShoppingEnabled={liveShoppingEnabled}
       />
+
+      {/* IG background-posting grammar: while a creator publish runs
+          with the sheet dismissed, this slim row carries the real
+          upload/attempt state — progress, phase label, retry on
+          failure — pinned just under the collapsing header. */}
+      <PostingIndicator topOffset={headerHeightSV} />
 
       <HomeMasonryFeed
         ref={scrollRef}

@@ -44,3 +44,9 @@ export { computeAutoAdjust, isAutoAdjustNode, isRealAnalysis } from './AutoAdjus
 
 export { AutoAdjustButton } from './AutoAdjustButton';
 export type { AutoAdjustButtonProps } from './AutoAdjustButton';
+
+export { MotionEffectPicker, MOTION_EFFECT_PRESETS } from './MotionEffectPicker';
+export type { MotionEffectPickerProps, MotionEffectPreset } from './MotionEffectPicker';
+
+export { GridLayoutPicker, GRID_LAYOUT_SIZES } from './GridLayoutPicker';
+export type { GridLayoutPickerProps } from './GridLayoutPicker';

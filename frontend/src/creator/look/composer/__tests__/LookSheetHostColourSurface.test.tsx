@@ -149,6 +149,7 @@ function hostProps(showTextColorPicker: boolean, setShowTextColorPicker: (show: 
     setEditingLayer: vi.fn(),
     swapLookAsset: vi.fn(),
     addLayer: vi.fn(),
+    addLookMedia: vi.fn(),
     confirmSheet: { visible: false, title: '', message: '', onConfirm: vi.fn() },
     setConfirmSheet: vi.fn(),
   } as React.ComponentProps<typeof LookSheetHost>;

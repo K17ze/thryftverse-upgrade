@@ -8,7 +8,8 @@ import {
   FlatList,
   TextInput } from 'react-native';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
-import { Space, Radius, Typography, Control, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Typography, Control, Stroke, HitSlop } from '../../theme/designTokens';
+import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../../components/common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -66,7 +67,7 @@ function CategoryTab({ label, isActive, onPress, colors }: CategoryTabProps) {
       accessibilityLabel={`Filter by ${label}`}
       accessibilityHint={`Shows ${label} templates`}
       accessibilityRole="button"
-      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      hitSlop={HitSlop.around(Control.chrome)}
     >
       <Text
         style={{
@@ -234,7 +235,7 @@ export function CreatorTemplateBrowser({
           accessibilityLabel={`Apply featured template ${item.name}`}
           accessibilityHint={`Replaces the current canvas with the ${item.name} template`}
           accessibilityRole="button"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={HitSlop.around(Control.chrome)}
         >
           <View style={styles.featuredPreviewWrap}>
             <CreatorCanvas
@@ -272,7 +273,7 @@ export function CreatorTemplateBrowser({
           accessibilityLabel={`Apply template ${item.name}`}
           accessibilityHint={`Replaces the current canvas with the ${item.name} template`}
           accessibilityRole="button"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={HitSlop.around(Control.chrome)}
         >
           <View style={styles.previewContainer}>
             <CreatorCanvas
@@ -326,7 +327,7 @@ export function CreatorTemplateBrowser({
               accessibilityLabel="Clear search"
               accessibilityHint="Clears the search query"
               accessibilityRole="button"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(Control.chrome)}
             >
               <AppIcon name="close-circle" size="sm" color="textMuted" decorative />
             </Pressable>

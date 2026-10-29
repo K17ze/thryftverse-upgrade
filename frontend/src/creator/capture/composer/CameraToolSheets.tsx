@@ -41,6 +41,15 @@ export interface CameraToolSheetsProps {
   isVisualSearch: boolean;
   isRecording: boolean;
   videoCaptureEnabled: boolean;
+  // ── Photobooth (N-shot strip mode) ──
+  photoboothMode: boolean;
+  onTogglePhotobooth: () => void;
+  // ── Boomerang (forward+reverse clip mode) ──
+  boomerangMode: boolean;
+  onToggleBoomerang: () => void;
+  // ── Layout mode (grid collage capture) ──
+  layoutSize: number | null;
+  onLayoutChange: (size: number | null) => void;
 }
 
 export function CameraToolSheets({
@@ -69,7 +78,13 @@ export function CameraToolSheets({
   hasCapturedUri,
   isVisualSearch,
   isRecording,
-  videoCaptureEnabled }: CameraToolSheetsProps) {
+  videoCaptureEnabled,
+  photoboothMode,
+  onTogglePhotobooth,
+  boomerangMode,
+  onToggleBoomerang,
+  layoutSize,
+  onLayoutChange }: CameraToolSheetsProps) {
   return (
     <>
       <GreenScreenSheet
@@ -101,6 +116,12 @@ export function CameraToolSheets({
         isVisualSearch={isVisualSearch}
         isRecording={isRecording}
         videoCaptureEnabled={videoCaptureEnabled}
+        photoboothMode={photoboothMode}
+        onTogglePhotobooth={onTogglePhotobooth}
+        boomerangMode={boomerangMode}
+        onToggleBoomerang={onToggleBoomerang}
+        layoutSize={layoutSize}
+        onLayoutChange={onLayoutChange}
       />
     </>
   );

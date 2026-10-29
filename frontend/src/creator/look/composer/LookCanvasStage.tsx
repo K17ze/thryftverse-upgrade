@@ -9,7 +9,7 @@ import type { SharedValue } from 'react-native-reanimated';
 import { Control, Elevation, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
-import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
+import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
 import { CreatorCanvas, type CreatorCanvasProps } from '../../studio/CreatorCanvas';
 import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
 import { TrashZone } from '../../surfaces/TrashZone';
@@ -43,6 +43,7 @@ export function LookCanvasStage({
   multiSelectMode,
   videoPlayerRef,
   handleOverlapCycle,
+  handleEditLayer,
   setEditingTextLayerId,
   haptic,
   setMultiSelectMode,
@@ -87,6 +88,10 @@ export function LookCanvasStage({
   multiSelectMode: boolean;
   videoPlayerRef?: CreatorCanvasProps['videoPlayerRef'];
   handleOverlapCycle: (layerId: string) => void;
+  /** Opens the layer-type-mapped editor (picker-mapped stickers reopen
+   *  their picker, media opens swap/replace). From useLookObjectActions.
+   *  No-ops on types without an editor. */
+  handleEditLayer: (layer: CreatorLayer) => void;
   setEditingTextLayerId: React.Dispatch<React.SetStateAction<string | null>>;
   haptic: ReturnType<typeof useHaptic>;
   setMultiSelectMode: React.Dispatch<React.SetStateAction<boolean>>;
@@ -150,11 +155,18 @@ export function LookCanvasStage({
                 return;
               }
               const l = page?.layers.find((x) => x.id === layerId);
-              if (l?.type === 'text') {
+              if (!l) return;
+              if (l.type === 'text') {
                 // In-place content editing — the TextInput renders AT the
                 // layer's position on the canvas. The canvas stays visible.
                 setEditingTextLayerId(l.id);
+                return;
               }
+              // Every picker-mapped layer type gets double-tap-to-edit —
+              // the Poster-composer grammar: media reopens the swap picker,
+              // products/stickers reopen their editor. handleEditLayer
+              // no-ops on types without an editor.
+              handleEditLayer(l);
             }}
             onLayerLongPress={(layerId) => {
               // Long-press enters multi-select mode and selects the layer.

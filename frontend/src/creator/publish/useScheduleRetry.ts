@@ -81,6 +81,9 @@ export function useScheduleRetry({
         targetId: null,
         failureCode: null,
         commandType: 'schedule',
+        // Genuine scheduled post — feeds label the committed outcome
+        // "Scheduled", never "Published".
+        scheduledFor: document.metadata.scheduledFor ?? null,
       });
 
       scheduleRequestStarted = true;

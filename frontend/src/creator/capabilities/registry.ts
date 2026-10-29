@@ -85,14 +85,17 @@ export const CAPABILITY_REGISTRY: Record<string, CreatorCapability> = {
     backend: 'supported',
   },
 
-  // ── Camera tools (currently dormant — output path incomplete) ──
+  // ── Camera tools ──
   greenScreen: {
     id: 'greenScreen',
-    mediaKinds: ['image', 'video'],
-    editor: 'preview-only',
-    viewer: 'hidden', // native video path does not render chroma key
-    export: 'hidden',
-    backend: 'hidden', // no authoritative result
+    // Image media only: the shutter's video long-press is disabled while
+    // the recipe is active (same grammar as live lens effects), so no
+    // video layer can carry greenScreen through the capture flow.
+    mediaKinds: ['image'],
+    editor: 'supported', // Skia chroma-key composite (shared chromaKey maths)
+    viewer: 'supported', // shared canvas renders the keyed composite
+    export: 'supported', // jsExportImage keys + composites via CHROMA_KEY_SKSL
+    backend: 'supported', // compositionRenderer keys the raster / ffmpeg chromakey
   },
   speedControl: {
     id: 'speedControl',
@@ -173,70 +176,75 @@ export const CAPABILITY_REGISTRY: Record<string, CreatorCapability> = {
     export: 'supported',
     backend: 'supported', // 'style_vote' type
   },
-  // Interactive stickers with NO backend type — must be hidden
+  // Interactive stickers whose poster_stickers wire types are declared in
+  // PosterStickerType and persisted by the publication projection.
   stickerQuiz: {
     id: 'stickerQuiz',
     mediaKinds: ['image', 'video'],
     editor: 'supported',
-    viewer: 'hidden',
-    export: 'hidden',
-    backend: 'hidden', // no 'quiz' backend type
+    viewer: 'supported', // PosterStickerLayer 'quiz' case + quiz-vote tap panel
+    export: 'supported', // server compositionRenderer draws quiz cards
+    backend: 'supported', // 'quiz' type + POST /poster-stickers/:id/quiz-vote
   },
   stickerQuestion: {
     id: 'stickerQuestion',
     mediaKinds: ['image', 'video'],
     editor: 'supported',
-    viewer: 'hidden',
-    export: 'hidden',
-    backend: 'hidden', // no 'question' backend type
+    viewer: 'supported', // PosterStickerLayer 'question' case + answer panel
+    export: 'supported', // server compositionRenderer draws question cards
+    backend: 'supported', // 'question' type + POST /poster-stickers/:id/answer
   },
   stickerEmojiSlider: {
     id: 'stickerEmojiSlider',
     mediaKinds: ['image', 'video'],
     editor: 'supported',
-    viewer: 'hidden',
-    export: 'hidden',
-    backend: 'hidden', // no 'emoji_slider' backend type — do NOT coerce to poll
+    // Renders in the published viewer through the persisted composition
+    // document (WYSIWYG canvas); the 'emojiSlider' wire type is declared in
+    // PosterStickerType. The slide gesture is display-only — no vote
+    // endpoint exists — which the row projection reflects honestly.
+    viewer: 'supported',
+    export: 'supported', // server compositionRenderer draws the slider card
+    backend: 'supported', // 'emojiSlider' poster_stickers type
   },
   stickerCountdown: {
     id: 'stickerCountdown',
     mediaKinds: ['image', 'video'],
     editor: 'supported',
-    viewer: 'hidden',
-    export: 'hidden',
-    backend: 'hidden', // no 'countdown' backend type
+    viewer: 'supported', // PosterStickerLayer 'countdown' case (targetDate)
+    export: 'supported', // server compositionRenderer draws countdown cards
+    backend: 'supported', // 'countdown' poster_stickers type
   },
   stickerLink: {
     id: 'stickerLink',
     mediaKinds: ['image', 'video'],
     editor: 'supported',
-    viewer: 'hidden',
-    export: 'hidden',
-    backend: 'hidden', // no 'link' backend type
+    viewer: 'supported', // doc-path renders the chip; 'link' sticker row carries url/ctaText
+    export: 'supported', // server compositionRenderer draws the link pill
+    backend: 'supported', // 'link' poster_stickers type (migration 387)
   },
   stickerLocation: {
     id: 'stickerLocation',
     mediaKinds: ['image', 'video'],
     editor: 'supported',
-    viewer: 'hidden',
-    export: 'hidden',
-    backend: 'hidden', // no 'location' backend type
+    viewer: 'supported', // doc-path renders the chip; 'location' row carries placeName
+    export: 'supported', // server compositionRenderer draws the location chip
+    backend: 'supported', // 'location' poster_stickers type (migration 387)
   },
   stickerHashtag: {
     id: 'stickerHashtag',
     mediaKinds: ['image', 'video'],
     editor: 'supported',
-    viewer: 'hidden',
-    export: 'hidden',
-    backend: 'hidden', // no 'hashtag' backend type
+    viewer: 'supported', // doc-path renders the chip; 'hashtag' row carries the tag
+    export: 'supported', // server compositionRenderer draws the hashtag chip
+    backend: 'supported', // 'hashtag' poster_stickers type (migration 387)
   },
   stickerMusic: {
     id: 'stickerMusic',
     mediaKinds: ['image', 'video'],
     editor: 'supported',
-    viewer: 'hidden',
-    export: 'hidden',
-    backend: 'hidden', // no 'music' backend type
+    viewer: 'supported', // doc-path renders the card; 'music' row carries track + previewUrl
+    export: 'supported', // server compositionRenderer draws the music card
+    backend: 'supported', // 'music' poster_stickers type (migration 387)
   },
 
   // ── Decorative / visual layers (no backend sticker projection) ──
@@ -383,8 +391,8 @@ export function isCapabilitySupported(id: string): boolean {
   // Visual-only capabilities (editor + viewer 'supported', backend 'hidden')
   // are advertised — they render from the composition document and need no
   // backend sticker projection. Interactive capabilities with backend
-  // 'hidden' (quiz, question, music, etc.) are NOT advertised because
-  // their viewer support is also 'hidden'.
+  // 'hidden' are NOT advertised because their viewer support is also
+  // 'hidden'.
   if (cap.backend === 'blocked' || cap.backend === 'hidden') {
     // isVisualOnlyCapability checks backend='hidden' + editor='supported' +
     // viewer='supported'. If that's true, the capability renders from the
@@ -535,11 +543,9 @@ export function getCapabilityForLayerType(layerType: string): string | null {
 
 /**
  * Returns true if the layer type is interactive (requires backend support
- * for its interaction to work in the published viewer). This includes both
- * supported interactive stickers (vote, mention, product, look) and
- * unsupported ones (quiz, question, emojiSlider, countdown, link, location,
- * hashtag, music). Use `isCapabilitySupported()` to determine whether an
- * interactive layer type is actually advertisable.
+ * for its interaction to work in the published viewer). Every interactive
+ * sticker type projects to a poster_stickers wire type today; use
+ * `isCapabilitySupported()` to determine whether one is advertisable.
  */
 const INTERACTIVE_LAYER_TYPES = new Set([
   'vote', 'mention', 'product', 'look',

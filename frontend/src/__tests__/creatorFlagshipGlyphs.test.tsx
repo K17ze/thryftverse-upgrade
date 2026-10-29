@@ -38,13 +38,13 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
 
     const root = renderer.root;
     const paths = root.findAllByType('Path');
-    // Outline Aa has legs, crossbar, stem, and bowl
-    expect(paths.length).toBeGreaterThanOrEqual(3);
+    // Outline Aa: one capital-A path, one lowercase-a (bowl + stem) path.
+    expect(paths.length).toBe(2);
     const dValues = paths.map((p: any) => p.props.d);
     // Check for capital A coordinates
-    expect(dValues.some((d: string) => d.includes('M3.5 19L8.5 5'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M4 19.5 8 5'))).toBe(true);
     // Check for lowercase a stem/bowl
-    expect(dValues.some((d: string) => d.includes('M19.5 11v8'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M14.5 19.5v-7'))).toBe(true);
   });
 
   it('renders TextGlyph ("text") in selected filled state with solid Aa paths', () => {
@@ -57,9 +57,9 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
 
     const root = renderer.root;
     const paths = root.findAllByType('Path');
-    expect(paths.length).toBe(2);
+    expect(paths.length).toBe(1);
     expect(paths[0].props.fill).toBe('currentColor');
-    expect(paths[1].props.fill).toBe('currentColor');
+    expect(paths[0].props.fillRule).toBe('evenodd');
   });
 
   it('renders StickerGlyph ("sticker") as a peeled-corner sheet', () => {
@@ -73,12 +73,11 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
     const root = renderer.root;
     const paths = root.findAllByType('Path');
 
-    // Sheet outline + folded-corner crease, one stroke grammar — the simplified
-    // form the glyph pass shipped.
-    expect(paths.length).toBe(2);
+    // Sheet outline + folded-corner crease + face — the house grammar.
+    expect(paths.length).toBe(3);
     const dValues = paths.map((p: any) => p.props.d);
-    expect(dValues.some((d: string) => d.includes('M6 4h12a2 2 0 0 1 2 2v8l-6 6'))).toBe(true);
-    expect(dValues.some((d: string) => d.includes('M14 20v-4a2 2 0 0 1 2-2h4'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M15.8 22v-4.8'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M9 10.5h.01'))).toBe(true);
   });
 
   it('renders DrawingGlyph ("drawing") as a pen nib with a crease', () => {
@@ -94,8 +93,8 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
     // Pen body always draws; the crease only shows on the unselected outline.
     expect(paths.length).toBe(2);
     const dValues = paths.map((p: any) => p.props.d);
-    expect(dValues.some((d: string) => d.includes('M15.5 4.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L15.5 4.5z'))).toBe(true);
-    expect(dValues.some((d: string) => d.includes('m13.5 6.5 3 3'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M15.8 3.4a3.1 3.1'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M14 8l2 2'))).toBe(true);
   });
 
   it('renders FilterGlyph ("filter") with Instagram magic sparkles cluster', () => {
@@ -108,15 +107,10 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
 
     const root = renderer.root;
     const paths = root.findAllByType('Path');
-    // Cluster of 3 four-point stars
-    expect(paths.length).toBe(3);
-    const dValues = paths.map((p: any) => p.props.d);
-    // Dominant sparkle at center
-    expect(dValues.some((d: string) => d.includes('M12 2.5c0 3.6'))).toBe(true);
-    // Secondary lower-left sparkle
-    expect(dValues.some((d: string) => d.includes('M5.5 14c0 2'))).toBe(true);
-    // Accent right twinkle
-    expect(dValues.some((d: string) => d.includes('M19 15.5'))).toBe(true);
+    // Colour-filter cone — three overlapping circles.
+    const circles2 = root.findAllByType('Circle');
+    expect(circles2.length).toBe(3);
+    expect(paths.length).toBe(0);
   });
 
   it('renders ProductTagGlyph ("product-tag") as a luxury boutique fashion hangtag', () => {
@@ -133,13 +127,13 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
 
     // Eyelet hole punch
     expect(circles.length).toBe(1);
-    expect(circles[0].props.cx).toBe('15.5');
-    expect(circles[0].props.cy).toBe('8.5');
+    expect(circles[0].props.cx).toBe('16.5');
+    expect(circles[0].props.cy).toBe('7.9');
 
-    // Tag body and cord thread
-    expect(paths.length).toBe(2);
+    // Tag body
+    expect(paths.length).toBe(1);
     const dValues = paths.map((p: any) => p.props.d);
-    expect(dValues.some((d: string) => d.includes('M3.5 12.5L11 5'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M13.4 3.5H20'))).toBe(true);
   });
 
   it('renders MusicGlyph ("music") as beamed eighth notes with angled noteheads', () => {
@@ -155,7 +149,7 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
     const circles = root.findAllByType('Circle');
 
     expect(circles.length).toBe(2);
-    expect(paths.length).toBeGreaterThanOrEqual(2);
+    expect(paths.length).toBeGreaterThanOrEqual(1);
   });
 
   it('renders all core creative glyphs without throwing', () => {
@@ -193,10 +187,16 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
       'safe-zone',
       'product-tag',
       'multi-select',
+      'link',
+      'timer',
+      'hashtag',
       'enhance',
       'adjust',
       'filter',
+      'palette',
       'drawing',
+      'edit',
+      'eraser',
       'sticker',
       'audio',
       'music',

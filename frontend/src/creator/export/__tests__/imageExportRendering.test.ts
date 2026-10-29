@@ -6,6 +6,7 @@ import { collectImageResources, loadImageResources } from '../../../../modules/t
 import { writeImageArtifact } from '../../../../modules/thryft-media-export/src/writeImageArtifact';
 import { gradientEndpoints } from '../../../../modules/thryft-media-export/src/backgroundGeometry';
 import { drawingPaintPasses, traceDrawingPath } from '../../../../modules/thryft-media-export/src/drawingGeometry';
+import { resolveBrushLook } from '../../../../modules/thryft-media-export/src/brushGraph';
 
 const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
 
@@ -16,7 +17,7 @@ const state = vi.hoisted(() => ({
   truncateWrite: false,
   decode: vi.fn(),
   drawImageRect: vi.fn(), drawPaint: vi.fn(), saveLayer: vi.fn(), restore: vi.fn(), clipRect: vi.fn(),
-  drawPath: vi.fn(),
+  drawPath: vi.fn(), drawRect: vi.fn(),
   drawSvg: vi.fn(), svgDecode: vi.fn(), svgs: [] as Array<{ dispose: ReturnType<typeof vi.fn> }>,
   snapshotDispose: vi.fn(), surfaceDispose: vi.fn(), gradient: vi.fn(),
   paragraphLayout: vi.fn(), paragraphPaint: vi.fn(), paragraphStyle: vi.fn(), paragraphAddText: vi.fn(), fontRegister: vi.fn(),
@@ -32,34 +33,62 @@ vi.mock('@shopify/react-native-skia', () => {
   const paint = () => ({
     blend: 'srcOver',
     alpha: 1, strokeWidth: 0,
+    cap: undefined as unknown, maskFilter: undefined as unknown, imageFilter: undefined as unknown,
     setBlendMode(value: string) { this.blend = value; },
-    setAntiAlias: vi.fn(), setAlphaf(value: number) { this.alpha = value; }, setColor: vi.fn(), setShader: vi.fn(), setImageFilter: vi.fn(),
+    setAntiAlias: vi.fn(), setAlphaf(value: number) { this.alpha = value; }, setColor: vi.fn(), setShader: vi.fn(),
+    setImageFilter(value: unknown) { this.imageFilter = value; },
+    setMaskFilter(value: unknown) { this.maskFilter = value; },
+    setColorFilter: vi.fn(),
     setStyle: vi.fn(), setStrokeWidth(value: number) { this.strokeWidth = value; },
-    setStrokeCap: vi.fn(), setStrokeJoin: vi.fn(), dispose: vi.fn(),
+    setStrokeCap(value: unknown) { this.cap = value; }, setStrokeJoin: vi.fn(), dispose: vi.fn(),
   });
   const canvas = { save: vi.fn(), rotate: vi.fn(), restore: state.restore, saveLayer: state.saveLayer,
     clipRect: state.clipRect, drawImageRect: state.drawImageRect, drawPaint: state.drawPaint, drawRRect: vi.fn(), drawPath: state.drawPath,
-    drawSvg: state.drawSvg, translate: vi.fn() };
+    drawRect: state.drawRect, drawOval: vi.fn(), drawSvg: state.drawSvg, translate: vi.fn() };
   return {
     BlendMode: { Src: 'src', SrcOver: 'srcOver', DstIn: 'dstIn', DstOut: 'dstOut', Plus: 'plus', Multiply: 'multiply' }, TileMode: { Clamp: 'clamp' },
-    ImageFormat: { PNG: 'png' }, PaintStyle: {}, StrokeCap: {}, StrokeJoin: {}, ClipOp: { Intersect: 'intersect' },
+    FilterMode: { Nearest: 'nearest', Linear: 'linear' }, MipmapMode: { None: 'none' },
+    AlphaType: { Opaque: 'opaque', Premul: 'premul', Unpremul: 'unpremul' },
+    ColorType: { RGBA_8888: 'rgba8888', Alpha_8: 'alpha8' },
+    ImageFormat: { PNG: 'png' }, PaintStyle: {}, StrokeCap: { Butt: 'butt', Round: 'round' }, StrokeJoin: { Round: 'round' }, ClipOp: { Intersect: 'intersect' },
+    BlurStyle: { Normal: 'normal' }, ColorChannel: { R: 'r', G: 'g', B: 'b', A: 'a' },
     TextAlign: { Left: 'left', Center: 'center', Right: 'right', Justify: 'justify' },
     TextDecoration: { Underline: 'underline', NoDecoration: 'none' },
     Skia: {
       Paint: paint, Path: { Make: () => ({ moveTo: vi.fn(), lineTo: vi.fn(), cubicTo: vi.fn(), dispose: vi.fn() }) }, Color: (color: string) => color,
       SVG: { MakeFromString: state.svgDecode },
-      Data: { fromURI: state.decode },
+      Data: { fromURI: state.decode, fromBytes: vi.fn((bytes: Uint8Array) => ({ bytes })) },
       Typeface: { MakeFreeTypeFaceFromData: (uri: string) => ({ uri, dispose: vi.fn() }) },
       TypefaceFontProvider: { Make: () => ({ registerFont: state.fontRegister, dispose: state.providerDispose }) },
       ParagraphBuilder: { Make: () => ({ pushStyle: state.paragraphStyle, addText: state.paragraphAddText, pop: vi.fn(), dispose: vi.fn(),
         build: () => ({ layout: state.paragraphLayout, getHeight: () => 80, paint: state.paragraphPaint, dispose: state.paragraphDispose }) }) },
-      Image: { MakeImageFromEncoded: (uri: string) => {
-        const image = { uri, width: () => 400, height: () => 600, dispose: vi.fn() };
-        state.images.set(uri, image);
-        return image;
-      } },
-      ImageFilter: { MakeBlur: vi.fn(() => ({})) },
-      Shader: { MakeLinearGradient: state.gradient },
+      Image: {
+        MakeImageFromEncoded: (uri: string) => {
+          const image = { uri, width: () => 400, height: () => 600, dispose: vi.fn(),
+            makeShaderOptions: vi.fn(() => ({ kind: 'image-shader' })) };
+          state.images.set(uri, image);
+          return image;
+        },
+        MakeImage: (info: { width: number; height: number }, _d: unknown, _rb: number) => ({
+          width: () => info.width, height: () => info.height, dispose: vi.fn(),
+          makeShaderOptions: vi.fn(() => ({ kind: 'lut-shader' })),
+        }),
+      },
+      RuntimeEffect: { Make: vi.fn(() => ({
+        makeShaderWithChildren: vi.fn((_u: number[], children: unknown[]) => ({ children })),
+      })) },
+      Matrix: () => { const m = { translate: () => m, scale: () => m, concat: () => m, identity: () => m, rotate: () => m, skew: () => m }; return m; },
+      ImageFilter: { MakeBlur: vi.fn((sx: number, sy: number) => ({ kind: 'if-blur', sx, sy })),
+        MakeErode: (rx: number, ry: number) => ({ kind: 'if-erode', rx, ry }),
+        MakeDilate: (rx: number, ry: number) => ({ kind: 'if-dilate', rx, ry }),
+        MakeCompose: (outer: unknown, inner: unknown) => ({ kind: 'if-compose', outer, inner }),
+        MakeShader: (shader: unknown) => ({ kind: 'if-shader', shader }),
+        MakeDisplacementMap: (cx: unknown, cy: unknown, scale: number, source: unknown) => ({ kind: 'if-displace', cx, cy, scale, source }),
+      },
+      Shader: { MakeLinearGradient: state.gradient,
+        MakeTurbulence: (fx: number, fy: number, oct: number, s: number) => ({ kind: 'turbulence', fx, fy, oct, s }) },
+      MaskFilter: { MakeBlur: (_style: unknown, sigma: number, _r: unknown) => ({ kind: 'blur-mask', sigma }) },
+      ColorFilter: { MakeMatrix: (m: number[]) => ({ kind: 'cf', matrix: m }) },
       Surface: { MakeOffscreen: () => ({ getCanvas: () => canvas, flush: vi.fn(), dispose: state.surfaceDispose,
         makeImageSnapshot: () => ({ encodeToBytes: () => new Uint8Array([1, 2, 3]), dispose: state.snapshotDispose }) }) },
     },
@@ -391,45 +420,98 @@ describe('a stroke is painted with the same passes on every surface', () => {
   const preview = read('../../tools/drawing/drawingSkia.tsx');
   const renderer = read('../../../../modules/thryft-media-export/src/drawingRenderer.ts');
 
-  it('the export reads the shared table and the preview states it, pass for pass', () => {
-    expect(renderer).toContain('drawingPaintPasses(stroke.tool, stroke.opacity)');
-    expect(drawingPaintPasses('pen', 0.5)).toEqual([{ width: 1, alpha: 0.5, blend: 'srcOver' }]);
-    expect(drawingPaintPasses('marker', 1)).toEqual([{ width: 1.25, alpha: 0.6, blend: 'srcOver' }]);
-    expect(drawingPaintPasses('highlighter', 1)).toEqual([{ width: 1.8, alpha: 0.3, blend: 'multiply' }]);
-    expect(drawingPaintPasses('neon', 1)).toEqual([
-      { width: 3, alpha: 0.15, blend: 'plus' },
-      { width: 2, alpha: 0.3, blend: 'plus' },
-      { width: 1, alpha: 1, blend: 'srcOver' },
-    ]);
+  it('the export resolves every stroke through the canonical brush graph', () => {
+    expect(renderer).toContain('drawingPaintPasses(stroke.tool, strokeWidthPx, height, stroke.opacity)');
+    const pen = drawingPaintPasses('pen', 8, 1920, 0.5);
+    expect(pen.core.width).toBe(8);
+    expect(pen.core.alpha).toBe(0.5);
+    expect(pen.halo).toBeUndefined();
+    expect(pen.roughen).toBeUndefined();
+    const marker = drawingPaintPasses('marker', 8, 1920, 1);
+    expect(marker.core.width).toBe(10);
+    expect(marker.core.alpha).toBe(0.9);
+    expect(marker.roughen).toBeDefined();
+    const highlighter = drawingPaintPasses('highlighter', 8, 1920, 1);
+    expect(highlighter.core.width).toBeCloseTo(14.4);
+    expect(highlighter.core.blend).toBe('multiply');
+    expect(highlighter.roughen).toBeDefined();
+    const neon = drawingPaintPasses('neon', 8, 1920, 1);
+    expect(neon.halo).toBeDefined();
+    expect(neon.halo!.width).toBeCloseTo(8 + 2 * (10 + 0.5 * 8));
+    expect(neon.core.whiteMix).toBe(0.85);
     // An eraser ignores the author's opacity - it always clears at full strength.
-    expect(drawingPaintPasses('eraser', 0.4)).toEqual([{ width: 2, alpha: 1, blend: 'dstOut' }]);
+    const eraser = drawingPaintPasses('eraser', 8, 1920, 0.4);
+    expect(eraser.core.width).toBe(16);
+    expect(eraser.core.alpha).toBe(1);
+    expect(eraser.core.blend).toBe('dstOut');
 
-    // Each tuple above appears as literal JSX in the preview's two copies of the
-    // table - the committed stroke and the live one - so the counts are two.
-    for (const [variable, paint] of [['stroke', 'StrokePath'], ['meta', 'LiveStrokePath']] as const) {
-      expect(preview, paint).toContain(`strokeWidth={${variable}.size * 2}`);
-      expect(preview, paint).toContain(`strokeWidth={${variable}.size * 3}`);
-      expect(preview, paint).toContain(`strokeWidth={${variable}.size * 1.8}`);
-      expect(preview, paint).toContain(`strokeWidth={${variable}.size * 1.25}`);
-    }
-    expect(preview.match(/blendMode="dstOut"/g)).toHaveLength(2);
-    expect(preview.match(/blendMode="multiply"/g)).toHaveLength(2);
-    // Neon is three passes - two additive and the core - under a group that adds again.
-    expect(preview.match(/blendMode="plus"/g)).toHaveLength(6);
-    expect(preview.match(/opacity=\{0\.15 \* userOpacity\}/g)).toHaveLength(2);
-    // `0.3 * userOpacity` is the highlighter's whole pass *and* neon's middle one.
-    expect(preview.match(/opacity=\{0\.3 \* userOpacity\}/g)).toHaveLength(4);
-    expect(preview.match(/opacity=\{0\.6 \* userOpacity\}/g)).toHaveLength(2);
+    // Both preview paths - the committed StrokePath and the live
+    // LiveStrokePath - render through the one shared `brushStrokeElements`
+    // helper, which resolves the same canonical table the export reads.
+    expect(preview).toContain('resolveBrushLook');
+    expect(preview.match(/brushStrokeElements\(\{/g)!.length).toBeGreaterThanOrEqual(4);
+    // The old per-brush literal JSX is gone: widths come from the resolved
+    // core/halo, never a hand-written `size * k` literal.
+    expect(preview).not.toContain('strokeWidth={stroke.size *');
+    expect(preview).not.toContain('strokeWidth={meta.size *');
+    // A halo brush draws a blurred (BlurMask) dilated pass under the core;
+    // a roughened brush wraps its passes in displacement + DstIn tooth.
+    expect(preview).toContain('BlurMask');
+    expect(preview).toContain('DisplacementMap');
+    expect(preview).toContain('blendMode="dstIn"');
   });
 
-  it('the caps and joins the passes are stroked with are the same on both sides', () => {
-    // A highlighter is butt-capped so its chisel edge reads flat; everything
-    // else is round, and every join is round.
-    expect(renderer).toContain("stroke.tool === 'highlighter' ? StrokeCap.Butt : StrokeCap.Round");
+  it('a neon stroke draws a blurred halo then the white-mixed core', async () => {
+    // Draw layer height 0.6 * 1350 = 810 px; stroke width 10 @ sourceWidth
+    // 270 → 20 px on the 540 px-wide layer region.
+    const stroke = { tool: 'neon', color: '#22ff88', width: 10, sourceWidth: 270, opacity: 1,
+      points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] };
+    const drawing = { ...layer('draw'), type: 'draw',
+      payload: { strokes: [stroke], opacity: 1 } };
+    await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [drawing] }] }), 'page', intent, 'job');
+    const resolved = resolveBrushLook('neon', 20, 810);
+    const haloPaint = state.drawPath.mock.calls[0]?.[1] as { maskFilter?: { sigma: number }; strokeWidth?: number };
+    const corePaint = state.drawPath.mock.calls[1]?.[1] as { maskFilter?: unknown; strokeWidth?: number };
+    expect(state.drawPath).toHaveBeenCalledTimes(2);
+    expect(haloPaint.strokeWidth).toBeCloseTo(resolved.halo!.width);
+    expect(haloPaint.maskFilter).toMatchObject({ kind: 'blur-mask' });
+    expect((haloPaint.maskFilter as { sigma: number }).sigma).toBeCloseTo(resolved.halo!.blurSigma);
+    expect(corePaint.strokeWidth).toBeCloseTo(resolved.core.width);
+    expect(corePaint.maskFilter).toBeUndefined();
+  });
+
+  it('a marker stroke isolates a displacement + tooth filter layer, pen draws plain', async () => {
+    const stroke = (tool: string) => ({ tool, color: '#334455', width: 10, sourceWidth: 270, opacity: 1,
+      points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] });
+    const markerLayer = { ...layer('draw'), type: 'draw', payload: { strokes: [stroke('marker')], opacity: 1 } };
+    await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [markerLayer] }] }), 'page', intent, 'job');
+    // The roughen graph wraps the stroke in a saveLayer whose paint carries
+    // the erode→blur chain, and an inner layer carrying the displacement.
+    const saved = state.saveLayer.mock.calls.map(([p]) => p as { imageFilter?: { kind?: string } } | undefined);
+    const kinds = (p: { imageFilter?: { kind?: string } } | undefined) =>
+      JSON.stringify((p && p.imageFilter) ?? {});
+    expect(saved.some(p => kinds(p).includes('if-displace'))).toBe(true);
+    expect(saved.some(p => kinds(p).includes('if-erode'))).toBe(true);
+    expect(saved.some(p => kinds(p).includes('if-blur'))).toBe(true);
+    // The tooth: a DstIn turbulence rect drawn after the displaced stroke.
+    expect(state.drawRect).toHaveBeenCalled();
+
+    state.drawPath.mockClear(); state.saveLayer.mockClear(); (state.drawRect as unknown as { mockClear: () => void }).mockClear();
+    const penLayer = { ...layer('draw'), type: 'draw', payload: { strokes: [stroke('pen')], opacity: 1 } };
+    await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [penLayer] }] }), 'page', intent, 'job');
+    expect(state.drawPath).toHaveBeenCalledTimes(1);
+    const penPaint = state.drawPath.mock.calls[0]?.[1] as { maskFilter?: unknown; imageFilter?: unknown };
+    expect(penPaint.maskFilter).toBeUndefined();
+    expect(penPaint.imageFilter).toBeUndefined();
+  });
+
+  it('the caps and joins the passes are stroked with come from the look on both sides', () => {
+    // The cap lives on the look (`resolveBrushLook` → `resolved.cap`); both
+    // renderers map it, never key on the tool id for it.
+    expect(renderer).toContain("capOf(resolved.cap)");
     expect(renderer).toContain('setStrokeJoin(StrokeJoin.Round)');
-    expect(preview.match(/strokeCap="butt"/g)).toHaveLength(2);
-    expect(preview.match(/strokeCap="round"/g)).toHaveLength(12);
-    expect(preview.match(/strokeJoin="round"/g)).toHaveLength(14);
+    expect(preview).toContain('strokeCap={cap}');
+    expect(preview).toContain('strokeJoin="round"');
   });
 
   it('the path both sides smooth is one function, and a tap is a tap on every surface', () => {
@@ -437,7 +519,9 @@ describe('a stroke is painted with the same passes on every surface', () => {
     // calls it. The one-point lineTo is what makes a single tap visible on all three surfaces.
     expect(preview).toContain("from '../../../../modules/thryft-media-export/src/drawingGeometry'");
     expect(preview).toContain('traceDrawingPath(path, points, tension)');
-    expect(renderer).toContain('traceDrawingPath(path, points)');
+    // Export traces the stroke's drawn points — the raw list for still
+    // brushes, the t = 0 displaced frame for animated doodles.
+    expect(renderer).toContain('traceDrawingPath(path, drawPoints)');
     const traced: string[] = [];
     const writer = {
       moveTo: (x: number, y: number) => traced.push(`M${x},${y}`),

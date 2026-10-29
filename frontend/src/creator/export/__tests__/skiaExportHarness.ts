@@ -75,6 +75,29 @@ export interface ExportState {
   layouts: number[];
   paragraphStyles: Record<string, unknown>[];
   fontRegister: string[];
+  /** Times Skia.RuntimeEffect.Make ran — the develop shader compiles once. */
+  runtimeEffectMakes: number;
+  /** Every makeShaderWithChildren call: uniforms and child count. */
+  shaderCalls: { uniforms: number[]; children: number }[];
+  /** Every canvas.drawRect, with whether the paint carried the shader. */
+  rects: { x: number; y: number; width: number; height: number; hadShader: boolean }[];
+  /** Images asked for a shader child (makeShaderOptions calls). */
+  imageShaderCalls: number;
+  /** Every canvas.drawPath — the stroked paint is captured for assertions. */
+  paths: RecordedPaint[];
+  /** saveLayer calls — roughened brushes isolate their filter chain. */
+  saveLayerPaints: RecordedPaint[];
+}
+
+/** What the export painted a stroke with, as the stand-in recorded it. */
+export interface RecordedPaint {
+  color: string | undefined;
+  style: string | undefined;
+  strokeWidth: number | undefined;
+  alpha: number | undefined;
+  blend: unknown;
+  maskFilter: unknown;
+  imageFilter: unknown;
 }
 
 function newState(): ExportState {
@@ -88,6 +111,12 @@ function newState(): ExportState {
     layouts: [],
     paragraphStyles: [],
     fontRegister: [],
+    runtimeEffectMakes: 0,
+    shaderCalls: [],
+    rects: [],
+    imageShaderCalls: 0,
+    paths: [],
+    saveLayerPaints: [],
   };
 }
 
@@ -150,13 +179,25 @@ export function createExportHarness(): ExportHarness {
   const paint = () => {
     const p = {
       color: undefined as string | undefined,
+      alpha: undefined as number | undefined,
+      blend: undefined as unknown,
+      maskFilter: undefined as unknown,
+      imageFilter: undefined as unknown,
       style: undefined as string | undefined,
       strokeWidth: undefined as number | undefined,
+      shader: undefined as unknown,
       setAntiAlias: vi.fn(),
       setColor: (color: string) => { p.color = color; },
       setStyle: (style: string) => { p.style = style; },
       setStrokeWidth: (width: number) => { p.strokeWidth = width; },
-      setAlphaf: vi.fn(), setBlendMode: vi.fn(), dispose: vi.fn(),
+      setAlphaf: (a: number) => { p.alpha = a; },
+      setBlendMode: (m: unknown) => { p.blend = m; },
+      dispose: vi.fn(),
+      setColorFilter: vi.fn(),
+      setImageFilter: (f: unknown) => { p.imageFilter = f; },
+      setMaskFilter: (f: unknown) => { p.maskFilter = f; },
+      setShader: (shader: unknown) => { p.shader = shader; },
+      setStrokeCap: vi.fn(), setStrokeJoin: vi.fn(),
     };
     return p;
   };
@@ -164,7 +205,13 @@ export function createExportHarness(): ExportHarness {
   const canvas = {
     save: vi.fn(), restore: vi.fn(), rotate: vi.fn(), translate: vi.fn(),
     clipRect: (rect: { x: number; y: number; width: number; height: number }) => { state.clips.push({ ...rect }); },
-    saveLayer: vi.fn(), drawPaint: vi.fn(), drawImageRect: vi.fn(), drawPath: vi.fn(),
+    saveLayer: (p?: RecordedPaint) => { state.saveLayerPaints.push(p ? { ...p } : {} as RecordedPaint); },
+    drawPaint: vi.fn(), drawImageRect: vi.fn(),
+    drawPath: (_path: unknown, p?: RecordedPaint) => { state.paths.push(p ? { ...p } : {} as RecordedPaint); },
+    drawRect: (
+      rect: { x: number; y: number; width: number; height: number },
+      p?: { shader?: unknown },
+    ) => { state.rects.push({ ...rect, hadShader: p?.shader !== undefined }); },
     /* A sticker's album cover is clipped to its tile's corners; a canvas that
      * cannot answer a rounded clip fails the code it stands in for. */
     clipRRect: vi.fn(),
@@ -190,6 +237,12 @@ export function createExportHarness(): ExportHarness {
       state.layouts.length = 0;
       state.paragraphStyles.length = 0;
       state.fontRegister.length = 0;
+      state.runtimeEffectMakes = 0;
+      state.shaderCalls.length = 0;
+      state.rects.length = 0;
+      state.imageShaderCalls = 0;
+      state.paths.length = 0;
+      state.saveLayerPaints.length = 0;
     },
     reactNative: () => ({ Image: { resolveAssetSource: (id: number) => ({ uri: `font://${id}` }) } }),
     textFonts: () => ({
@@ -217,7 +270,14 @@ export function createExportHarness(): ExportHarness {
     skia: () => ({
       BlendMode: { Src: 'src', SrcOver: 'srcOver', DstIn: 'dstIn', DstOut: 'dstOut', Plus: 'plus', Multiply: 'multiply' },
       ClipOp: { Intersect: 'intersect' }, ImageFormat: { PNG: 'png' }, PaintStyle: { Fill: 'fill', Stroke: 'stroke' },
-      StrokeCap: {}, StrokeJoin: {},
+      StrokeCap: { Butt: 'butt', Round: 'round' }, StrokeJoin: { Round: 'round', Miter: 'miter', Bevel: 'bevel' },
+      BlurStyle: { Normal: 'normal', Solid: 'solid', Outer: 'outer', Inner: 'inner' },
+      ColorChannel: { R: 'r', G: 'g', B: 'b', A: 'a' },
+      TileMode: { Clamp: 'clamp', Repeat: 'repeat', Mirror: 'mirror', Decal: 'decal' },
+      FilterMode: { Nearest: 'nearest', Linear: 'linear' },
+      MipmapMode: { None: 'none', Nearest: 'nearest', Linear: 'linear' },
+      AlphaType: { Opaque: 'opaque', Premul: 'premul', Unpremul: 'unpremul' },
+      ColorType: { RGBA_8888: 'rgba8888', Alpha_8: 'alpha8' },
       TextAlign: { Left: 'left', Center: 'center', Right: 'right', Justify: 'justify' },
       TextDecoration: { Underline: 'underline', NoDecoration: 'none' },
       Skia: {
@@ -225,14 +285,59 @@ export function createExportHarness(): ExportHarness {
         // `checkJsAvailability` asks for these four before it will render at all.
         Path: { Make: () => ({ moveTo: vi.fn(), lineTo: vi.fn(), cubicTo: vi.fn(), close: vi.fn(), dispose: vi.fn() }) },
         Color: (color: string) => color,
-        Data: { fromURI: vi.fn((uri: string) => uri) },
+        ColorFilter: { MakeMatrix: (m: number[]) => ({ matrix: m }) },
+        MaskFilter: { MakeBlur: (style: unknown, sigma: number, _r: unknown) => ({ kind: 'blur-mask', sigma }) },
+        Shader: { MakeTurbulence: (fx: number, fy: number, oct: number, seed: number, _w: unknown, _h: unknown) => ({ kind: 'turbulence', fx, fy, oct, seed }) },
+        ImageFilter: {
+          MakeBlur: (sx: number, sy: number, _t: unknown, _i: unknown) => ({ kind: 'if-blur', sx, sy }),
+          MakeErode: (rx: number, ry: number, _i: unknown) => ({ kind: 'if-erode', rx, ry }),
+          MakeCompose: (outer: unknown, inner: unknown) => ({ kind: 'if-compose', outer, inner }),
+          MakeShader: (shader: unknown) => ({ kind: 'if-shader', shader }),
+          MakeDisplacementMap: (cx: unknown, cy: unknown, scale: number, source: unknown, _input: unknown) => ({ kind: 'if-displace', cx, cy, scale, source }),
+        },
+        /* The develop RuntimeEffect compiles once and hands back a shader
+         * factory — the tests count Make calls and the children each
+         * makeShaderWithChildren was handed (image + LUT = 2). */
+        RuntimeEffect: { Make: (_sksl: string) => {
+          state.runtimeEffectMakes += 1;
+          return {
+            makeShaderWithChildren: (uniforms: number[], children: unknown[]) => {
+              state.shaderCalls.push({ uniforms: [...uniforms], children: children.length });
+              return { kind: 'develop-shader' };
+            },
+          };
+        } },
+        Matrix: () => {
+          const m = {
+            translate: () => m, scale: () => m, concat: () => m,
+            identity: () => m, rotate: () => m, skew: () => m,
+          };
+          return m;
+        },
+        Data: {
+          fromURI: vi.fn((uri: string) => uri),
+          fromBytes: vi.fn((bytes: Uint8Array) => ({ bytes })),
+        },
         /* A decoded image has dimensions - a cover crop asks for them - so the
          * stand-in answers that question too. The numbers are arbitrary; the
          * ratio is not, because a 4:3 source cropped into a square is the case
          * the crop function is actually asked about. */
-        Image: { MakeImageFromEncoded: (uri: string) => ({
-          uri, width: () => 640, height: () => 480, dispose: vi.fn(),
-        }) },
+        Image: {
+          MakeImageFromEncoded: (uri: string) => ({
+            uri, width: () => 640, height: () => 480, dispose: vi.fn(),
+            makeShaderOptions: (..._args: unknown[]) => {
+              state.imageShaderCalls += 1;
+              return { kind: 'image-shader', uri };
+            },
+          }),
+          MakeImage: (info: { width: number; height: number }, _d: unknown, _rb: number) => ({
+            lut: true, width: () => info.width, height: () => info.height, dispose: vi.fn(),
+            makeShaderOptions: (..._args: unknown[]) => {
+              state.imageShaderCalls += 1;
+              return { kind: 'lut-shader' };
+            },
+          }),
+        },
         Typeface: { MakeFreeTypeFaceFromData: (uri: string) => ({ uri, dispose: vi.fn() }) },
         TypefaceFontProvider: { Make: () => ({
           registerFont: (_face: unknown, id: string) => { state.fontRegister.push(id); },

@@ -11,9 +11,9 @@ import {
   type HubView,
 } from './hubTypes';
 
-function WatchlistRowsSkeleton() {
+function MarketRowsSkeleton({ label = 'Loading watchlist' }: { label?: string }) {
   return (
-    <ul role="status" className="divide-y divide-border-subtle" aria-busy="true" aria-label="Loading watchlist">
+    <ul role="status" className="divide-y divide-border-subtle" aria-busy="true" aria-label={label}>
       {Array.from({ length: 4 }).map((_, i) => (
         <li key={i} className="flex items-center gap-4 px-1 py-4">
           <Skeleton className="h-12 w-12 shrink-0 rounded-lg" />
@@ -35,6 +35,7 @@ interface HubMarketBoardProps {
   view: HubView;
   user: User | null;
   query: string;
+  hasRefinements: boolean;
   onClearQuery: () => void;
   onSwitchView: (v: HubView) => void;
   inScope: CoOwnAsset[];
@@ -42,6 +43,7 @@ interface HubMarketBoardProps {
   watchedRows: CoOwnAsset[];
   watched: Set<string>;
   onToggleWatch: (assetId: string) => void;
+  isMarketsPending: boolean;
   isMarketsError: boolean;
   onRetryMarkets: () => void;
   hasNextPage?: boolean;
@@ -57,6 +59,7 @@ export function HubMarketBoard({
   view,
   user,
   query,
+  hasRefinements,
   onClearQuery,
   onSwitchView,
   inScope,
@@ -64,6 +67,7 @@ export function HubMarketBoard({
   watchedRows,
   watched,
   onToggleWatch,
+  isMarketsPending,
   isMarketsError,
   onRetryMarkets,
   hasNextPage,
@@ -75,6 +79,7 @@ export function HubMarketBoard({
   onRetryWatchlist,
 }: HubMarketBoardProps) {
   if (view !== 'watchlist') {
+    if (isMarketsPending) return <MarketRowsSkeleton label="Loading markets" />;
     if (isMarketsError && marketRows.length === 0) {
       return (
         <EmptyState
@@ -104,17 +109,17 @@ export function HubMarketBoard({
 
     return (
       <EmptyState
-        icon={query ? 'search' : 'trending'}
-        title={query ? 'No matches' : view === 'offerings' ? 'No open offerings' : 'Nothing trading yet'}
+        icon={hasRefinements ? 'search' : 'trending'}
+        title={hasRefinements ? 'No matches' : view === 'offerings' ? 'No open offerings' : 'Nothing trading yet'}
         subtitle={
-          query
-            ? `No ${view === 'offerings' ? 'offerings' : 'markets'} match “${query.trim()}”.`
+          hasRefinements
+            ? `No ${view === 'offerings' ? 'offerings' : 'markets'} match these filters${query.trim() ? `: “${query.trim()}”` : ''}.`
             : view === 'offerings'
               ? 'Every drop is fully allocated right now — the secondary board carries the action.'
               : 'Open offerings allocate first; the secondary board wakes when they fill.'
         }
-        actionLabel={query ? 'Clear search' : view === 'offerings' ? 'See trading markets' : undefined}
-        onAction={query ? onClearQuery : view === 'offerings' ? () => onSwitchView('trading') : undefined}
+        actionLabel={hasRefinements ? 'Clear filters' : view === 'offerings' ? 'See trading markets' : undefined}
+        onAction={hasRefinements ? onClearQuery : view === 'offerings' ? () => onSwitchView('trading') : undefined}
       />
     );
   }
@@ -122,7 +127,7 @@ export function HubMarketBoard({
   // Watchlist View
   if (DATA_MODE === 'live' && user) {
     if (isWatchlistPending) {
-      return <WatchlistRowsSkeleton />;
+      return <MarketRowsSkeleton />;
     }
     if (isWatchlistError) {
       return (
@@ -151,10 +156,10 @@ export function HubMarketBoard({
   return (
     <EmptyState
       icon="star"
-      title="Nothing watched yet"
+      title={hasRefinements ? 'No watchlist matches' : 'Nothing watched yet'}
       subtitle="Star a market and it waits for you here — prices, 24h moves and the week's trend at a glance."
-      actionLabel="Browse markets"
-      onAction={() => onSwitchView('trading')}
+      actionLabel={hasRefinements ? 'Clear filters' : 'Browse markets'}
+      onAction={hasRefinements ? onClearQuery : () => onSwitchView('trading')}
     />
   );
 }

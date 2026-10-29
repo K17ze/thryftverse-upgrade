@@ -39,12 +39,27 @@ import { CreatorAnalytics } from '../shared/creatorAnalytics';
 import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import type { CreatorCapturePermissions } from './useCreatorCapturePermissions';
 import type { CapturedMediaMetadata, UseCameraReviewResult } from './useCameraReview';
+import type { GridLayout } from '../../../modules/thryft-media-export/src/gridLayout';
 import {
   RECORDING_MAX_DURATION,
   HANDS_FREE_COUNTDOWN,
   HANDS_FREE_DEFAULT_DURATION,
   HANDS_FREE_MAX_DURATION,
+  PHOTOBOOTH_FRAME_COUNT,
+  PHOTOBOOTH_BEAT_MS,
+  BOOMERANG_DURATION_MS,
   DEFAULT_SPEED } from './captureConstants';
+
+// ── Recorder stop dedupe ────────────────────────────────────────────
+// "Not currently recording!" (Android) and already-finished errors are a
+// benign race between our JS state and the native Recorder — the recorder
+// can finish on its own (native max-duration cap, interruption) between
+// our isRecording update and the stop call. They are never user-facing
+// and must never surface as an unhandled promise rejection.
+function isBenignStopError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /not currently recording|already (stopped|finish|complete)|no active record/i.test(message);
+}
 
 function getPhotoMimeType(containerFormat: string): string | undefined {
   switch (containerFormat.toLowerCase()) {
@@ -80,6 +95,9 @@ export interface UseCameraRecordingOptions {
   speedMode: string;
   cameraEffect: CameraEffectId;
   greenScreenSettings: GreenScreenSettings | null;
+  /** Camera layout mode (N×N collage) — attached to captured media so the
+   *  seeded layer tiles via the shared `gridLayout` payload field. */
+  captureGridLayout: GridLayout | null;
   onCaptureBatch?: (captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => void;
   captureFlash: SharedValue<number>;
   /** Synchronous hold state — written by the shutter hold grammar in
@@ -114,6 +132,23 @@ export interface UseCameraRecordingResult {
   toggleHandsFree: () => void;
   cancelHandsFreeCountdown: () => void;
   startHandsFreeCapture: () => Promise<void>;
+  /** Photobooth capture mode — one shutter tap fires PHOTOBOOTH_FRAME_COUNT
+   *  stills with a beat between each, then the whole strip hands to the
+   *  entry flow (IG `PHOTOBOOTH` grammar). */
+  photoboothMode: boolean;
+  togglePhotobooth: () => void;
+  /** True while a strip sequence is running (beats + captures). */
+  photoboothActive: boolean;
+  /** 0-based index of the in-flight frame while `photoboothActive`. */
+  photoboothFrame: number;
+  startPhotobooth: () => Promise<void>;
+  cancelPhotobooth: () => void;
+  /** Boomerang capture mode — one shutter tap records a short clip and
+   *  hands a forward+reverse pair to the entry flow (IG `BOOMERANG`
+   *  grammar via the existing `reversed` render pipeline). */
+  boomerangMode: boolean;
+  toggleBoomerang: () => void;
+  startBoomerang: () => void;
   stopRecording: () => void;
   beginVideoRecording: (customMaxDuration?: number) => Promise<void>;
   takePhoto: () => Promise<void>;
@@ -137,6 +172,7 @@ export function useCameraRecording({
   speedMode,
   cameraEffect,
   greenScreenSettings,
+  captureGridLayout,
   onCaptureBatch,
   captureFlash,
   pressHeldRef,
@@ -165,6 +201,30 @@ export function useCameraRecording({
   // cancel path (toggle off, shutter tap, unmount, close). The async loop
   // checks the token after each tick instead of holding an unkillable timer.
   const handsFreeTokenRef = useRef(0);
+
+  // ── Photobooth capture mode ──
+  // One shutter tap fires a fixed strip of stills — a beat (haptic tick +
+  // stepper pulse) before each shot, then the finished strip hands to the
+  // entry flow as one CreatorInitialMedia[] batch, exactly like a gallery
+  // multi-pick. `photoboothActive` is the running sequence;
+  // `photoboothFrame` is the 0-based index of the in-flight shot that the
+  // shutter's progress stepper renders.
+  const [photoboothMode, setPhotoboothMode] = useState(false);
+  const [photoboothActive, setPhotoboothActive] = useState(false);
+  const [photoboothFrame, setPhotoboothFrame] = useState(0);
+  // Cancellation token — same grammar as the hands-free/photo tokens:
+  // any cancel path increments it and the async loop exits.
+  const photoboothTokenRef = useRef(0);
+
+  // ── Boomerang capture mode ──
+  // One shutter tap records a capped take; the finished clip hands to the
+  // entry flow as a forward+reverse pair so the timeline plays the bounce
+  // through the existing `payload.reversed` pipeline on every surface.
+  const [boomerangMode, setBoomerangMode] = useState(false);
+  // Set just before a boomerang take starts so the recorder's
+  // onRecordingFinished callback routes the clip to the pair commit
+  // instead of the single-clip review/tray paths.
+  const pendingBoomerangRef = useRef(false);
 
   // Recording state + ring progress
   const [isRecording, setIsRecording] = useState(false);
@@ -196,12 +256,42 @@ export function useCameraRecording({
     setHandsFreeCountdown(null);
   }, []);
 
+  const cancelPhotobooth = useCallback(() => {
+    photoboothTokenRef.current += 1;
+    setPhotoboothActive(false);
+    setPhotoboothFrame(0);
+  }, []);
+
   const toggleHandsFree = useCallback(() => {
     haptic.selection();
     setHandsFreeMode((p) => !p);
+    // Capture modes are exclusive (IG's mode rail grammar): arming
+    // hands-free stands down an armed photobooth/boomerang mode.
+    setPhotoboothMode(false);
+    setBoomerangMode(false);
     // Cancel any in-progress hands-free countdown
     cancelHandsFreeCountdown();
-  }, [haptic, cancelHandsFreeCountdown]);
+    // A running photobooth strip keeps its own token-cancel grammar.
+    cancelPhotobooth();
+  }, [haptic, cancelHandsFreeCountdown, cancelPhotobooth]);
+
+  const togglePhotobooth = useCallback(() => {
+    haptic.selection();
+    setPhotoboothMode((p) => !p);
+    setHandsFreeMode(false);
+    setBoomerangMode(false);
+    cancelHandsFreeCountdown();
+    cancelPhotobooth();
+  }, [haptic, cancelHandsFreeCountdown, cancelPhotobooth]);
+
+  const toggleBoomerang = useCallback(() => {
+    haptic.selection();
+    setBoomerangMode((p) => !p);
+    setHandsFreeMode(false);
+    setPhotoboothMode(false);
+    cancelHandsFreeCountdown();
+    cancelPhotobooth();
+  }, [haptic, cancelHandsFreeCountdown, cancelPhotobooth]);
 
   // ── P0.1: One unified recording lifecycle ────────────────────────
   // vision-camera V5 uses a callback-based Recorder: createRecorder() →
@@ -209,13 +299,38 @@ export function useCameraRecording({
   // callback receives a filePath (filesystem path, not file:// URI).
   // We prepend "file://" for downstream consumers that expect URIs.
   const recorderRef = useRef<import('react-native-vision-camera').Recorder | null>(null);
+  // The Recorder instance a stop was already requested for. Three callers
+  // can race to the same recorder — the 50ms auto-stop interval tick, a
+  // manual stopRecording() (finger release), and the unmount/background
+  // release — and a second native stopRecording() rejects with
+  // "Not currently recording!". Keyed on the Recorder instance so a later
+  // recording's new recorder is unaffected.
+  const stopRequestedForRef = useRef<import('react-native-vision-camera').Recorder | null>(null);
+
+  const requestRecorderStop = useCallback(() => {
+    const recorder = recorderRef.current;
+    if (!recorder || stopRequestedForRef.current === recorder) return;
+    stopRequestedForRef.current = recorder;
+    // Defer a microtask so even a synchronous throw lands in the catch —
+    // a recorder that already finished on the native side rejects with
+    // "Not currently recording!", which is benign (see isBenignStopError).
+    void Promise.resolve()
+      .then(() => recorder.stopRecording())
+      .catch((error: unknown) => {
+        if (!isBenignStopError(error)) {
+          console.warn('[camera] recorder.stopRecording failed:', error);
+        }
+      });
+  }, []);
 
   const stopRecording = useCallback(() => {
     if (!isRecording) return;
     haptic.medium();
-    // Stop native recording — this triggers the onRecordingFinished callback
-    void recorderRef.current?.stopRecording();
-  }, [isRecording, haptic]);
+    // Stop native recording — this triggers the onRecordingFinished callback.
+    // Deduped: an auto-stop tick or release-driven stop may already be in
+    // flight on the same recorder.
+    requestRecorderStop();
+  }, [isRecording, haptic, requestRecorderStop]);
 
   const beginVideoRecording = useCallback(async (customMaxDuration?: number) => {
     if (!cameraReady || isRecording || !videoOutput) return;
@@ -274,8 +389,9 @@ export function useCameraRecording({
       if (elapsed >= maxDuration) {
         // Auto-stop at max duration — drive the recorder directly. A stale
         // `stopRecording` closure here can observe isRecording=false and
-        // silently never fire, letting the take run past the cap.
-        void recorderRef.current?.stopRecording();
+        // silently never fire, letting the take run past the cap. Deduped
+        // against a manual/release stop via requestRecorderStop.
+        requestRecorderStop();
       }
     }, 50);
 
@@ -296,27 +412,47 @@ export function useCameraRecording({
               withTiming(0, { duration: Motion.duration.fast, easing: Motion.easing.exit }),
             );
           }
-          // ── Multi-capture: accumulate directly to the staging tray ──
-          if (multiCaptureMode && !isVisualSearch) {
-            const media: CreatorInitialMedia = {
-              id: makeStableId('capture'),
-              uri,
-              kind: 'video',
-              durationMs,
-              mimeType: 'video/mp4' };
-            if (cameraEffect !== 'none') {
-              media.cameraEffect = cameraEffect;
+          const media: CreatorInitialMedia = {
+            id: makeStableId('capture'),
+            uri,
+            kind: 'video',
+            durationMs,
+            mimeType: 'video/mp4' };
+          if (cameraEffect !== 'none') {
+            media.cameraEffect = cameraEffect;
+          }
+          if (speedMode !== DEFAULT_SPEED) {
+            media.speed = parseFloat(speedMode);
+          }
+          if (greenScreenSettings) {
+            media.greenScreen = {
+              backgroundUri: greenScreenSettings.backgroundUri,
+              keyColor: greenScreenSettings.keyColor,
+              tolerance: greenScreenSettings.tolerance,
+              feather: greenScreenSettings.feather,
+              despill: greenScreenSettings.despill };
+          }
+          if (captureGridLayout) {
+            media.gridLayout = { ...captureGridLayout };
+          }
+          // ── Boomerang: the take hands to the entry flow as a
+          // forward+reverse pair — the second leg carries `reversed` so
+          // the timeline/export pipeline plays the bounce on every
+          // surface. Committed as one unit; cancelling earlier would have
+          // stopped the recorder instead. ──
+          if (pendingBoomerangRef.current) {
+            pendingBoomerangRef.current = false;
+            const bounce: CreatorInitialMedia[] = [
+              media,
+              { ...media, id: makeStableId('capture'), reversed: true },
+            ];
+            if (onCaptureBatch && !isVisualSearch) {
+              onCaptureBatch(bounce);
+            } else {
+              setMultiCaptures((prev) => [...prev, ...bounce]);
             }
-            if (speedMode !== DEFAULT_SPEED) {
-              media.speed = parseFloat(speedMode);
-            }
-            if (greenScreenSettings) {
-              media.greenScreen = {
-                backgroundUri: greenScreenSettings.backgroundUri,
-                keyColor: greenScreenSettings.keyColor,
-                tolerance: greenScreenSettings.tolerance,
-                feather: greenScreenSettings.feather };
-            }
+          } else if (multiCaptureMode && !isVisualSearch) {
+            // ── Multi-capture: accumulate directly to the staging tray ──
             setMultiCaptures((prev) => [...prev, media]);
           } else {
             setCapturedKind('video');
@@ -336,6 +472,7 @@ export function useCameraRecording({
         },
         (_error) => {
           // onRecordingError
+          pendingBoomerangRef.current = false;
           show('Failed to record video', 'error');
           setIsRecording(false);
           setIsMutedRecording(false);
@@ -357,7 +494,7 @@ export function useCameraRecording({
       }
       recordingProgress.value = withSpring(0, spring.entrance);
     }
-  }, [cameraReady, isRecording, haptic, reducedMotion, recordingProgress, recordingRingScale, show, spring, captureFlash, isPoster, multiCaptureMode, isVisualSearch, speedMode, greenScreenSettings, cameraEffect, videoOutput, capturePermissions, pressHeldRef, setMultiCaptures, setCapturedKind, setCapturedMetadata, setCapturedUri]);
+  }, [cameraReady, isRecording, haptic, reducedMotion, recordingProgress, recordingRingScale, show, spring, captureFlash, isPoster, multiCaptureMode, isVisualSearch, speedMode, greenScreenSettings, cameraEffect, videoOutput, capturePermissions, pressHeldRef, setMultiCaptures, setCapturedKind, setCapturedMetadata, setCapturedUri, requestRecorderStop, onCaptureBatch, captureGridLayout]);
 
   // ── Hands-free countdown → auto-record ──
   // Starts a 3-second countdown with haptic ticks, then begins recording.
@@ -398,9 +535,117 @@ export function useCameraRecording({
     beginVideoRecording(HANDS_FREE_DEFAULT_DURATION);
   }, [cameraRef, isRecording, handsFreeCountdown, haptic, reducedMotion, countdownScale, countdownOpacity, spring, beginVideoRecording]);
 
+  // ── Boomerang capture ──
+  // Tap fires one capped take; pendingBoomerangRef tells the recorder's
+  // finish callback to emit the forward+reverse pair instead of a single
+  // clip. The user can tap the shutter again to stop early — a shortened
+  // take still bounces.
+  const startBoomerang = useCallback(() => {
+    if (!cameraReady || isRecording || photoboothActive || !videoOutput) return;
+    pendingBoomerangRef.current = true;
+    void beginVideoRecording(BOOMERANG_DURATION_MS);
+  }, [cameraReady, isRecording, photoboothActive, videoOutput, beginVideoRecording]);
+
+  // ── Shared photo media builder ──
+  // One construction for every captured frame — takePhoto's multi-capture
+  // and direct-to-edit paths, and each photobooth strip shot — so capture
+  // metadata (effect, green screen, layout collage) is identical however
+  // the photo was fired.
+  const buildPhotoMedia = useCallback((
+    uri: string,
+    metadata: CapturedMediaMetadata,
+  ): CreatorInitialMedia => {
+    const media: CreatorInitialMedia = {
+      id: makeStableId('capture'),
+      uri,
+      kind: 'image',
+      ...metadata };
+    if (cameraEffect !== 'none') {
+      media.cameraEffect = cameraEffect;
+    }
+    if (greenScreenSettings) {
+      media.greenScreen = { ...greenScreenSettings };
+    }
+    // Camera layout mode — seeds the shared gridLayout payload field so
+    // the layer tiles N×N on every renderer (IG Layout-in-camera).
+    if (captureGridLayout) {
+      media.gridLayout = { ...captureGridLayout };
+    }
+    return media;
+  }, [cameraEffect, greenScreenSettings, captureGridLayout]);
+
+  // ── Photobooth: N-shot strip on one shutter tap ──
+  // Each frame is a REAL VisionCamera capturePhoto preceded by a beat
+  // (haptic tick + stepper advance). Captures accumulate locally and
+  // commit as ONE batch at the end — a cancelled strip drops nothing
+  // into the tray or the entry flow (the strip is atomic, IG grammar).
+  const startPhotobooth = useCallback(async () => {
+    if (!cameraRef.current || !cameraReady || isRecording || photoboothActive || !photoOutput) return;
+    haptic.medium(); // medium on sequence start — same as takePhoto's shutter fire
+    const token = ++photoboothTokenRef.current;
+    setPhotoboothActive(true);
+    setPhotoboothFrame(0);
+    const frames: CreatorInitialMedia[] = [];
+    let failed = false;
+    try {
+      for (let i = 0; i < PHOTOBOOTH_FRAME_COUNT; i++) {
+        setPhotoboothFrame(i);
+        haptic.light(); // tick on each beat
+        // The beat is the recompose window — short, honest, and the only
+        // pacing the stepper needs (Snap/IG show the strip filling, not a
+        // numeric countdown).
+        await new Promise((r) => setTimeout(r, PHOTOBOOTH_BEAT_MS));
+        if (photoboothTokenRef.current !== token) return;
+        const photo = await photoOutput.capturePhoto(
+          { flashMode: flash },
+          {},
+        );
+        if (photoboothTokenRef.current !== token) {
+          photo.dispose();
+          return;
+        }
+        const metadata: CapturedMediaMetadata = {
+          width: photo.width,
+          height: photo.height,
+          mimeType: getPhotoMimeType(photo.containerFormat) };
+        const filePath = await photo.saveToTemporaryFileAsync();
+        photo.dispose();
+        // Capture flash — the same per-shot completion signal takePhoto
+        // gives; the haptic already fired at the beat.
+        if (!reducedMotion) {
+          captureFlash.value = withSequence(
+            withTiming(0.8, { duration: Motion.duration.touch, easing: Motion.easing.entrance }),
+            withTiming(0, { duration: Motion.duration.fast, easing: Motion.easing.exit })
+          );
+        }
+        frames.push(buildPhotoMedia(`file://${filePath}`, metadata));
+        haptic.medium(); // medium on each real capture
+      }
+    } catch {
+      // A mid-strip failure discards the partial strip — a truncated
+      // sequence is not the atomic unit the user armed (same discard
+      // contract as cancel).
+      failed = true;
+      if (photoboothTokenRef.current === token) {
+        show('Failed to capture photo', 'error');
+      }
+    }
+    if (photoboothTokenRef.current !== token) return;
+    setPhotoboothActive(false);
+    setPhotoboothFrame(0);
+    if (failed || frames.length === 0) return;
+    // Hand the strip to the entry flow exactly like a gallery multi-pick —
+    // onCaptureBatch is the same path the staging tray's Done takes.
+    if (onCaptureBatch && !isVisualSearch) {
+      onCaptureBatch(frames);
+    } else {
+      setMultiCaptures((prev) => [...prev, ...frames]);
+    }
+  }, [cameraRef, cameraReady, isRecording, photoboothActive, photoOutput, haptic, flash, reducedMotion, captureFlash, buildPhotoMedia, show, onCaptureBatch, isVisualSearch, setMultiCaptures]);
+
   // ── Capture with optional timer ──
   const takePhoto = useCallback(async () => {
-    if (!cameraRef.current || !cameraReady || countdown !== null) return;
+    if (!cameraRef.current || !cameraReady || countdown !== null || photoboothActive) return;
 
     if (timerOption > 0) {
       haptic.medium(); // medium on countdown start
@@ -470,20 +715,7 @@ export function useCameraRecording({
         // the Done button in the staging tray. Visual search is excluded
         // (different intent — single capture with a confirm step).
         if (multiCaptureMode && !isVisualSearch) {
-          // Photo media is constructed inline because buildCaptureMedia is
-          // declared below and would otherwise be used before declaration.
-          const media: CreatorInitialMedia = {
-            id: makeStableId('capture'),
-            uri: photoUri,
-            kind: 'image',
-            ...photoMetadata };
-          if (cameraEffect !== 'none') {
-            media.cameraEffect = cameraEffect;
-          }
-          if (greenScreenSettings) {
-            media.greenScreen = { ...greenScreenSettings };
-          }
-          setMultiCaptures((prev) => [...prev, media]);
+          setMultiCaptures((prev) => [...prev, buildPhotoMedia(photoUri, photoMetadata)]);
         } else if (!!onCaptureBatch && !isVisualSearch) {
           // ── Single-capture direct-to-edit (poster/look) ──
           // Per .devin/surfaces/creator-poster.md: in poster/look mode
@@ -491,18 +723,7 @@ export function useCameraRecording({
           // overlay — the capture commits and retake/undo lives in the editor,
           // preserving the continuous gesture. This path is reached when the
           // user has explicitly toggled multi-capture OFF in Tools.
-          const media: CreatorInitialMedia = {
-            id: makeStableId('capture'),
-            uri: photoUri,
-            kind: 'image',
-            ...photoMetadata };
-          if (cameraEffect !== 'none') {
-            media.cameraEffect = cameraEffect;
-          }
-          if (greenScreenSettings) {
-            media.greenScreen = { ...greenScreenSettings };
-          }
-          onCaptureBatch([media]);
+          onCaptureBatch([buildPhotoMedia(photoUri, photoMetadata)]);
         } else {
           // Review overlay (visual search, or legacy single capture)
           setCapturedUri(photoUri);
@@ -515,7 +736,7 @@ export function useCameraRecording({
     } catch {
       show('Failed to capture photo', 'error');
     }
-  }, [photoOutput, flash, cameraReady, countdown, haptic, reducedMotion, show, timerOption, countdownScale, countdownOpacity, captureFlash, spring, onCaptureBatch, isVisualSearch, multiCaptureMode, isPoster, cameraEffect, greenScreenSettings, setCapturedKind, setCapturedMetadata, setCapturedUri, setMultiCaptures, cameraRef]);
+  }, [photoOutput, flash, cameraReady, countdown, photoboothActive, haptic, reducedMotion, show, timerOption, countdownScale, countdownOpacity, captureFlash, spring, onCaptureBatch, isVisualSearch, multiCaptureMode, isPoster, buildPhotoMedia, setCapturedKind, setCapturedMetadata, setCapturedUri, setMultiCaptures, cameraRef]);
 
   // ── Cleanup recording on unmount / interruption ──
   useEffect(() => {
@@ -529,15 +750,16 @@ export function useCameraRecording({
         recordingTimerRef.current = null;
       }
       // Stop any active native recording to prevent orphaned recordings
+      // (deduped — a manual/auto stop may already be in flight).
       if (recorderRef.current) {
-        void recorderRef.current.stopRecording();
+        requestRecorderStop();
         recorderRef.current = null;
       }
       // Cancel any in-progress countdowns
       handsFreeTokenRef.current += 1;
       photoCountdownTokenRef.current += 1;
     };
-  }, [setCameraActive]);
+  }, [setCameraActive, requestRecorderStop]);
 
   // ── Cleanup recording on app background ────────────────────────────
   // When the app goes to background (user switches apps, notification
@@ -547,7 +769,7 @@ export function useCameraRecording({
     const subscription = AppState.addEventListener('change', (state: AppStateStatus) => {
       if (state === 'background' || state === 'inactive') {
         if (recorderRef.current) {
-          void recorderRef.current.stopRecording();
+          requestRecorderStop();
         }
         if (recordingTimerRef.current) {
           clearInterval(recordingTimerRef.current);
@@ -556,7 +778,7 @@ export function useCameraRecording({
       }
     });
     return () => subscription.remove();
-  }, []);
+  }, [requestRecorderStop]);
 
   return {
     isRecording,
@@ -573,6 +795,15 @@ export function useCameraRecording({
     toggleHandsFree,
     cancelHandsFreeCountdown,
     startHandsFreeCapture,
+    photoboothMode,
+    togglePhotobooth,
+    photoboothActive,
+    photoboothFrame,
+    startPhotobooth,
+    cancelPhotobooth,
+    boomerangMode,
+    toggleBoomerang,
+    startBoomerang,
     stopRecording,
     beginVideoRecording,
     takePhoto,

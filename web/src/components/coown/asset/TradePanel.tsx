@@ -15,6 +15,7 @@
  *  - useTradeWorkflow
  */
 
+import { reservedIzeLabel } from '../format';
 import { formatIze } from '@/components/wallet/convertViewModel';
 import type {
   CoOwnAsset,
@@ -107,12 +108,12 @@ export function TradePanel({
             workflow.prepared
               ? // Server-quoted hold — the real reserved figure.
                 workflow.prepared.reservation.side === 'buy'
-                ? `${formatIze(workflow.prepared.reservation.reserved1zeUnits / 1000)} 1ZE`
+                ? reservedIzeLabel(workflow.prepared.reservation.reserved1zeUnits)
                 : `${workflow.prepared.reservation.reservedUnits} ${
                     workflow.prepared.reservation.reservedUnits === 1 ? 'unit' : 'units'
                   }`
               : workflow.side === 'buy'
-                ? `${formatIze(workflow.requiredIze)} 1ZE`
+                ? workflow.requiredIze == null ? 'Confirmed by server at review' : `${formatIze(workflow.requiredIze)} 1ZE`
                 : `${workflow.units} ${workflow.units === 1 ? 'unit' : 'units'}`
           }
           requireHold={workflow.requireHold}

@@ -12,14 +12,17 @@ import * as toolGlyphs from '../toolGlyphs';
  * Walks every exported CreatorGlyph renderer in both states and asserts the
  * shared optical grammar holds on the emitted geometry itself:
  *   - every `d` parses as strict SVG path data (no dead commands)
- *   - all on-curve coordinates stay inside the 24×24 family grid
+ *   - all coordinates including half-stroke stay inside the [1,23] live area
  *   - every stroked element uses the shared weight (or a documented exception)
  *   - open stroked subpaths declare a cap; dashed guides declare DASH_LINECAP
  *     (round caps fuse the family's 2–3-unit dashes into a solid line)
- *   - paired glyphs actually render differently when selected
+ *   - container-size rects (≥16 wide) carry the shared radius (rx ≥ 4.5)
+ *   - paired glyphs actually render differently when selected, and glyphs
+ *     flagged as carrying interior detail keep it as evenodd knockouts
  */
 
-const GRID = 24;
+const LIVE_MIN = 1;
+const LIVE_MAX = 23;
 const GRID_TOLERANCE = 0.05;
 
 const MODULES: Record<string, Record<string, unknown>> = {
@@ -47,6 +50,10 @@ const SINGLE_STATE_GLYPHS = new Set([
   'UnderlineGlyph',
   'UndoGlyph',
   'RedoGlyph',
+  // Stroke-only nouns — a filled chain link or hash mark loses the open
+  // silhouette that carries the metaphor; selected rides on the backplate.
+  'LinkGlyph',
+  'HashtagGlyph',
 ]);
 
 // ── strict-ish SVG path parser ──────────────────────────────────────────
@@ -343,7 +350,7 @@ const glyphEntries = Object.entries(MODULES).flatMap(([moduleName, mod]) =>
 
 describe('CreatorGlyph geometry — every export walks the shared grammar', () => {
   it('walks the full five-family glyph set', () => {
-    expect(glyphEntries.length).toBe(46);
+    expect(glyphEntries.length).toBe(72);
   });
 
   describe.each(glyphEntries.map((g) => [g.moduleName, g.name, g.Glyph] as const))(
@@ -358,13 +365,15 @@ describe('CreatorGlyph geometry — every export walks the shared grammar', () =
         for (const { elements } of states) expect(elements.length).toBeGreaterThan(0);
       });
 
-      it('keeps every coordinate inside the 24×24 grid', () => {
+      it('keeps every coordinate inside the [1,23] live area incl. half-stroke', () => {
         for (const { elements } of states) {
           for (const el of elements) {
+            const half = el.props.strokeWidth !== undefined ? num(el.props.strokeWidth) / 2 : 0;
             for (const [px, py] of elementPoints(el)) {
               expect(
-                px >= -GRID_TOLERANCE && px <= GRID + GRID_TOLERANCE && py >= -GRID_TOLERANCE && py <= GRID + GRID_TOLERANCE,
-                `${name} ${el.type} point (${px},${py}) leaves the grid: ${String(el.props.d ?? '')}`,
+                px - half >= LIVE_MIN - GRID_TOLERANCE && px + half <= LIVE_MAX + GRID_TOLERANCE &&
+                py - half >= LIVE_MIN - GRID_TOLERANCE && py + half <= LIVE_MAX + GRID_TOLERANCE,
+                `${name} ${el.type} point (${px},${py})±${half} leaves the live area: ${String(el.props.d ?? '')}`,
               ).toBe(true);
             }
           }
@@ -419,6 +428,50 @@ describe('CreatorGlyph geometry — every export walks the shared grammar', () =
         }
       });
 
+      it('container-size rects use the shared corner radius', () => {
+        for (const { elements } of states) {
+          for (const el of elements) {
+            if (el.type !== 'Rect') continue;
+            const w = num(el.props.width ?? 0);
+            if (w < 16) continue;
+            expect(
+              num(el.props.rx ?? 0) >= 4.5,
+              `${name} Rect w=${w} rx=${String(el.props.rx)} under the shared radius`,
+            ).toBe(true);
+          }
+        }
+      });
+
+      it('selected variants keep interior meaning as knockouts', () => {
+        if (!INTERIOR_DETAIL_GLYPHS.has(name)) return;
+        const selected = states[1].elements;
+        const hasEvenOdd = selected.some(
+          (el) => el.type === 'Path' && el.props.fillRule === 'evenodd' && el.props.fill !== 'none',
+        );
+        expect(hasEvenOdd, `${name} selected state lost its interior detail`).toBe(true);
+      });
+
+      it('selected state has no hairline knockout strokes', () => {
+        // Knockout/Mask detail must be at least the house weight (2.0); the
+        // contract floor is 1.5 to allow deliberate exceptions.
+        for (const el of states[1].elements) {
+          if (el.props.stroke === undefined || el.props.stroke === 'none') continue;
+          expect(
+            num(el.props.strokeWidth ?? STROKE_WIDTH) >= 1.5,
+            `${name} selected strokes a knockout at ${String(el.props.strokeWidth)}`,
+          ).toBe(true);
+        }
+      });
+
+      it('checkerboard-prone glyphs avoid overlapping evenodd fills in selected', () => {
+        // Overlapping subpaths XOR each other under evenodd — these glyphs
+        // keep their meaning as separate nonzero shapes instead.
+        if (!NON_EVENODD_SELECTED.has(name)) return;
+        for (const el of states[1].elements) {
+          expect(el.props.fillRule).not.toBe('evenodd');
+        }
+      });
+
       it('renders a distinct selected variant where the pair is meaningful', () => {
         if (SINGLE_STATE_GLYPHS.has(name)) return;
         const signature = (els: RenderedElement[]) =>
@@ -428,3 +481,26 @@ describe('CreatorGlyph geometry — every export walks the shared grammar', () =
     },
   );
 });
+
+// Glyphs whose interior detail is the meaning — their selected state must
+// keep it visible, built as a single evenodd silhouette (or a Mask).
+const NON_EVENODD_SELECTED = new Set([
+  'CropGlyph',
+  'AlignHCenterGlyph',
+  'AlignVCenterGlyph',
+]);
+
+const INTERIOR_DETAIL_GLYPHS = new Set([
+  'TrimGlyph', 'BringForwardGlyph', 'BringBackGlyph', 'CaptionGlyph',
+  'FreezeFrameGlyph', 'GradientGlyph', 'TextBackgroundGlyph', 'CutoutGlyph',
+  'TimerGlyph', 'OpacityGlyph', 'PaletteGlyph', 'WaveformGlyph',
+  'TimelineGlyph', 'ProductTagGlyph', 'StrokeGlyph', 'SafeZoneGlyph',
+  'LayersGlyph', 'TransitionGlyph',
+  'StickerGlyph', 'VoiceoverGlyph', 'PreviewGlyph', 'DraftsGlyph',
+  'SettingsGlyph', 'KeyframeGlyph',
+  'DistributeHGlyph', 'DistributeVGlyph', 'DuplicateGlyph', 'CopyGlyph',
+  'PasteGlyph', 'ReplaceGlyph', 'AddFrameGlyph', 'AddPhotoGlyph', 'GifGlyph',
+  'ShapeGlyph', 'DeleteGlyph', 'MoodboardGlyph', 'TextGlyph', 'FontGlyph',
+  'SplitGlyph', 'AdjustGlyph', 'FilterGlyph', 'EnhanceGlyph',
+  'EyedropperGlyph', 'DrawingGlyph', 'EditGlyph', 'EraserGlyph',
+]);

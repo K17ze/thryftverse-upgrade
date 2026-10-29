@@ -148,6 +148,27 @@ function watchlistRow(id: string): Record<string, unknown> {
 const watchlistQuery = (calls: CapturedCall[]) =>
   calls.find((call) => call.sql.includes('FROM coown_watchlist w'))!;
 
+test('exact category and lifecycle criteria apply before catalogue pagination', async () => {
+  const { db, calls } = buildRecordingDb([]);
+  const handlers = register(db);
+  await handlers.get('GET /co-own/assets')!({ query: { category: 'Watches', segment: 'trading', sort: 'movers', limit: 2 } }, createReply());
+  const query = calls.find(call => call.sql.includes('FROM coOwn_assets sa'))!;
+  assert.ok(query.sql.includes('LOWER(l.category) = LOWER($1)'));
+  assert.ok(query.sql.includes('sa.available_units = 0'));
+  assert.ok(query.sql.indexOf('LOWER(l.category)') < query.sql.lastIndexOf('LIMIT'));
+  assert.ok(query.sql.includes('ORDER BY ABS(sa.market_move_pct_24h) DESC NULLS LAST'));
+  assert.deepEqual(query.params, ['Watches', 3, 0]);
+});
+
+test('watchlist category remains exact and combines with escaped search', async () => {
+  const { db, calls } = buildRecordingDb([]);
+  const handlers = register(db);
+  await handlers.get('GET /co-own/watchlist')!({ query: { category: 'Watches', search: '50%_watch' } }, createReply());
+  const query = watchlistQuery(calls);
+  assert.ok(query.sql.includes('LOWER(l.category) = LOWER($2)'));
+  assert.deepEqual(query.params, ['user_1', 'Watches', '%50\\%\\_watch%', 51, 0]);
+});
+
 test('watchlist defaults to the watched ordering and reports nextCursor null under the limit', async () => {
   const rows = [watchlistRow('a1'), watchlistRow('a2')];
   const { db, calls } = buildRecordingDb([{ match: /FROM coown_watchlist/, rows }]);

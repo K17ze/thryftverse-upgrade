@@ -15,6 +15,10 @@ export function usePosterStories() {
   const [posters, setPosters] = useState<PosterStory[]>([]);
   const [postersLoading, setPostersLoading] = useState(false);
   const mountedRef = useRef(true);
+  // Mirrors whether we have ever held real story data. Reading `posters`
+  // inside `refresh` would capture a stale value — the callback is memoized
+  // once and refires on every focus.
+  const hasDataRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -24,10 +28,17 @@ export function usePosterStories() {
   }, []);
 
   const refresh = useCallback(() => {
-    setPostersLoading(true);
+    // Loading state is cold-start-only. On refocus refreshes the rail keeps
+    // its previous stories mounted — flipping postersLoading here would
+    // swap in the skeleton, unmount the rail, and shift layout on every
+    // focus. The new items land via setPosters when the fetch resolves.
+    if (!hasDataRef.current) setPostersLoading(true);
     fetchPosterStories({ active: true, limit: 20 })
       .then((res) => {
-        if (mountedRef.current) setPosters(res.items);
+        if (mountedRef.current) {
+          hasDataRef.current = res.items.length > 0;
+          setPosters(res.items);
+        }
       })
       .catch(() => { /* optional enrichment — the rail hides on failure */ })
       .finally(() => {

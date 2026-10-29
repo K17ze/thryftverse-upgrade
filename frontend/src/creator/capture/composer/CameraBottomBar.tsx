@@ -9,7 +9,8 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { GalleryCarousel, type GalleryItem } from '../../camera/GalleryCarousel';
 import { ShutterButton } from '../../camera/ShutterButton';
 import type { CameraEffectId } from '../../camera/CameraEffectBar';
-import { CameraLensStrip } from './CameraLensStrip';
+import { PhotoboothStepper } from './PhotoboothStepper';
+import { CameraLensStrip, lensStripLeft } from './CameraLensStrip';
 import { styles } from '../CreatorCameraStyles';
 import { bandFor } from '../../shared/creatorBands';
 
@@ -55,6 +56,13 @@ export interface CameraBottomBarProps {
   showLensStrip: boolean;
   cameraEffect: CameraEffectId;
   onSelectEffect: (effect: CameraEffectId) => void;
+  /** Photobooth sequence progress — while a strip runs, the shutter slot
+   *  hosts the progress stepper instead of the shutter (Snap grammar:
+   *  the capture control becomes the progress readout + cancel). */
+  photoboothActive?: boolean;
+  photoboothFrame?: number;
+  photoboothFrameCount?: number;
+  onPhotoboothCancel?: () => void;
 }
 
 export function CameraBottomBar({
@@ -82,9 +90,13 @@ export function CameraBottomBar({
   showLensStrip,
   cameraEffect,
   onSelectEffect,
+  photoboothActive = false,
+  photoboothFrame = 0,
+  photoboothFrameCount = 4,
+  onPhotoboothCancel,
 }: CameraBottomBarProps) {
   const { colors } = useAppTheme();
-  const { height: screenHeight } = useWindowDimensions();
+  const { width: screenW, height: screenHeight } = useWindowDimensions();
   const bandOptions = {
     insetsBottom: insets.bottom,
     screenSafeArea: { height: screenHeight },
@@ -148,31 +160,45 @@ export function CameraBottomBar({
         style={[styles.shutterCenter, { top: contentTop, bottom: bottomPad }]}
         pointerEvents="box-none"
       >
-        <ShutterButton
-          onPress={onShutterPress}
-          onLongPress={videoCaptureEnabled ? onShutterLongPress : undefined}
-          onPressOut={videoCaptureEnabled ? onShutterPressOut : undefined}
-          onHoldTouchStart={onHoldTouchStart}
-          onHoldTouchMove={onHoldTouchMove}
-          isRecording={isRecording}
-          // Stays enabled during countdowns so a tap can abort (handled in
-          // handleShutterPress); holds are ignored via handleShutterLongPress.
-          disabled={!cameraReady}
-          recordingProgress={recordingProgress}
-          recordingRingScale={recordingRingScale}
-          handsFreeMode={handsFreeMode}
-          speedMode={speedMode}
-          videoCaptureEnabled={videoCaptureEnabled}
-        />
+        {photoboothActive ? (
+          <PhotoboothStepper
+            frame={photoboothFrame}
+            frameCount={photoboothFrameCount}
+            onCancel={onPhotoboothCancel ?? (() => {})}
+          />
+        ) : (
+          <ShutterButton
+            onPress={onShutterPress}
+            onLongPress={videoCaptureEnabled ? onShutterLongPress : undefined}
+            onPressOut={videoCaptureEnabled ? onShutterPressOut : undefined}
+            onHoldTouchStart={onHoldTouchStart}
+            onHoldTouchMove={onHoldTouchMove}
+            isRecording={isRecording}
+            // Stays enabled during countdowns so a tap can abort (handled in
+            // handleShutterPress); holds are ignored via handleShutterLongPress.
+            disabled={!cameraReady}
+            recordingProgress={recordingProgress}
+            recordingRingScale={recordingRingScale}
+            handsFreeMode={handsFreeMode}
+            speedMode={speedMode}
+            videoCaptureEnabled={videoCaptureEnabled}
+          />
+        )}
       </View>
 
       {/* Lens strip — starts at the shutter's right edge and scrolls off
           the screen edge (lenses_camera_carousel in 01-launch.xml). The
           same CAMERA_EFFECTS selection the tools sheet's effect bar
-          drives; hidden while recording and in visual search. */}
+          drives; hidden while recording and in visual search. `left` is
+          a numeric dp inset from the screen edge — a percentage inset is
+          resolved against the bar's padded inner size by Yoga and lands
+          on the shutter (see lensStripLeft). */}
       {showLensStrip && (
         <View
-          style={[styles.lensStrip, { top: contentTop, bottom: bottomPad }]}
+          style={[
+            styles.lensStrip,
+            { top: contentTop, bottom: bottomPad, left: lensStripLeft(screenW) },
+          ]}
           pointerEvents="box-none"
         >
           <CameraLensStrip

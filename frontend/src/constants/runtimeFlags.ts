@@ -18,7 +18,8 @@ const isDevelopmentRuntime =
  *   1. `EXPO_PUBLIC_MOCK_MODE` env var (explicit override).
  *   2. `EXPO_PUBLIC_ENABLE_RUNTIME_MOCKS=true` legacy override → `fixture-design`.
  *   3. `EXPO_PUBLIC_ENABLE_RUNTIME_MOCKS=false` legacy override → `integration-truth` in dev / `production` in prod.
- *   4. Default: `fixture-design` in dev, `production` in prod.
+ *   4. A configured API selects `integration-truth` in dev.
+ *   5. Offline design defaults to `fixture-design`; releases use `production`.
  *
  * `ENABLE_RUNTIME_MOCKS` is retained as a derived boolean for existing call
  * sites, but new code should prefer `MOCK_MODE` / `isIntegrationTruthMode`.
@@ -48,7 +49,9 @@ export function resolveMockMode(): MockMode {
     return isDevelopmentRuntime ? 'integration-truth' : 'production';
   }
 
-  return isDevelopmentRuntime ? 'fixture-design' : 'production';
+  return process.env.EXPO_PUBLIC_API_BASE_URL?.trim()
+    ? 'integration-truth'
+    : 'fixture-design';
 }
 
 export const MOCK_MODE: MockMode = resolveMockMode();

@@ -19,15 +19,16 @@ export const styles = StyleSheet.create({
   // ── Container — clips content, rounded top corners ──
   container: {
     overflow: 'hidden',
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl },
+    // Bottom tray = sheet chrome: the named sheet radius, not the panel one.
+    borderTopLeftRadius: Radius.sheet,
+    borderTopRightRadius: Radius.sheet },
   // ── Scrim — always visible, subtle so peek bar is readable ──
   scrim: {
     opacity: 0.5 },
   // ── Sheet background — fades in when expanded ──
   sheetBg: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl },
+    borderTopLeftRadius: Radius.sheet,
+    borderTopRightRadius: Radius.sheet },
   // ── Peek bar (48pt — always visible) ──
   peekBar: {
     height: PEEK_HEIGHT,

@@ -1,3 +1,4 @@
+import { Control, HitSlop } from '../../theme/designTokens';
 import React from 'react';
 import { View, Text, ActivityIndicator, Share } from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
@@ -16,7 +17,7 @@ export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPre
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.85}>
         <View style={styles.header}>
           <Text style={styles.title}>{t('common:buttons.share')}</Text>
-          <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel={t('publish.closeShare')} accessibilityHint={t('publish.closeShareHint')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel={t('publish.closeShare')} accessibilityHint={t('publish.closeShareHint')} hitSlop={HitSlop.around(Control.hit)}>
             <AppIcon concept="close" size="standard" color="textPrimary" decorative />
           </PressScale>
         </View>

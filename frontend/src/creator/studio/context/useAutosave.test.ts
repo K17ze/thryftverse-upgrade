@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   onChange: null as null | ((state: string) => void),
   remove: vi.fn(),
 }));
-vi.mock('../../core/projectStore/drafts', () => ({ CreatorDraftService: { saveDraft: mocks.save } }));
+vi.mock('../../core/projectStore/drafts', () => ({
+  CreatorDraftService: { saveDraft: mocks.save },
+  DraftPendingDeletionError: class DraftPendingDeletionError extends Error {},
+}));
 vi.mock('../../shared/creatorAnalytics', () => ({ CreatorAnalytics: { draftSave: vi.fn() } }));
 vi.mock('react-native', () => ({
   AppState: { addEventListener: (_event: string, callback: (state: string) => void) => {

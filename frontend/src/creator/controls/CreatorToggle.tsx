@@ -18,7 +18,7 @@
  */
 import React, { useCallback } from 'react';
 import { StyleSheet, Pressable } from 'react-native';
-import { Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space, Stroke } from '../../theme/designTokens';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -33,10 +33,11 @@ import { useHaptic } from '../../hooks/useHaptic';
 
 // ── Constants ────────────────────────────────────────────────────────
 
-const HIT_TARGET = 48;
-const VISIBLE_WIDTH = 44;
+const HIT_TARGET = HitSlop.target;
+const VISIBLE_WIDTH = Control.hit;
 const VISIBLE_HEIGHT = 26;
 const THUMB_SIZE = 22;
+const DISABLED_OPACITY = 0.4;
 const THUMB_TRAVEL = VISIBLE_WIDTH - THUMB_SIZE - 2 * 1; // 2 * border padding
 
 // ── Props ────────────────────────────────────────────────────────────
@@ -122,13 +123,14 @@ export function CreatorToggle({
         checked: value,
       }}
       testID={testID}
-      hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+      // The declared 48pt box already is the target — the derivation says so.
+      hitSlop={HitSlop.around(HIT_TARGET)}
       style={{
         width: HIT_TARGET,
         height: HIT_TARGET,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: disabled ? 0.4 : 1,
+        opacity: disabled ? DISABLED_OPACITY : 1,
         ...(focused
           ? {
               borderColor: colors.brand,
@@ -144,7 +146,7 @@ export function CreatorToggle({
           {
             width: VISIBLE_WIDTH,
             height: VISIBLE_HEIGHT,
-            borderRadius: VISIBLE_HEIGHT / 2,
+            borderRadius: Radius.full,
           },
           trackStyle,
         ]}
@@ -155,7 +157,7 @@ export function CreatorToggle({
             {
               width: THUMB_SIZE,
               height: THUMB_SIZE,
-              borderRadius: THUMB_SIZE / 2,
+              borderRadius: Radius.full,
               backgroundColor: colors.surfaceElevated,
             },
             thumbStyle,

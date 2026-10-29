@@ -19,6 +19,8 @@ export type CoOwnDetailTab = 'overview' | 'market' | 'ownership';
 export interface CoOwnSegmentNavProps {
   activeTab: CoOwnDetailTab;
   onTabChange: (tab: CoOwnDetailTab) => void;
+  /** Position measured by the direct ScrollView child, before sticky transforms. */
+  contentOffsetY?: number;
   hasActiveOrders?: boolean;
   /** U13: Only pass true when there is an *actionable* distribution —
    * one the viewer can actually claim — not merely any unsettled event.
@@ -86,6 +88,7 @@ const TIMING_CONFIG = { duration: Motion.transitions.tabSwitch.duration, easing:
 export function CoOwnSegmentNav({
   activeTab,
   onTabChange,
+  contentOffsetY,
   hasActiveOrders,
   hasUnclaimedDistributions,
 }: CoOwnSegmentNavProps) {
@@ -139,9 +142,9 @@ export function CoOwnSegmentNav({
     // U12: scroll the shared parent so the nav rail (and the newly
     // selected section beneath it) begins visibly.  When no scroll
     // provider is present this is a harmless no-op.
-    scrollToY(navYRef.current);
+    scrollToY(contentOffsetY ?? navYRef.current);
     onTabChange(tab);
-  }, [activeTab, positionUnderline, onTabChange, scrollToY]);
+  }, [activeTab, positionUnderline, onTabChange, scrollToY, contentOffsetY]);
 
   React.useEffect(() => {
     positionUnderline(activeTab);

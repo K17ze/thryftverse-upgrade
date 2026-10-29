@@ -6,7 +6,8 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { IconGrammar, HitSlop } from '../../../theme/designTokens';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
+import { IconGrammar, HitSlop, Control } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { PressScale } from '../../shared/CreatorAnimations';
@@ -93,14 +94,14 @@ export function CropControls({
           accessibilityLabel={`Rotate ${rotation} degrees`}
           accessibilityHint="Rotates the image 90 degrees"
           accessibilityRole="button"
-          hitSlop={8}
+          hitSlop={HitSlop.around(Control.hit)}
         >
-          <AppIcon
-            name="refresh-outline"
+          <CreatorGlyph
+            name="rotate"
             size={IconGrammar.standard}
-            color={rotation % 360 !== 0 ? 'brand' : 'textPrimary'}
-            opticalCenter={true}
-            accessible={false}
+            color={rotation % 360 !== 0 ? colors.brand : colors.textPrimary}
+            strokeWidth={IONICONS_MATCH_STROKE}
+            selected={rotation % 360 !== 0}
           />
         </PressScale>
         <PressScale
@@ -110,7 +111,7 @@ export function CropControls({
           accessibilityHint="Mirrors the image horizontally"
           accessibilityRole="button"
           accessibilityState={{ selected: flippedH }}
-          hitSlop={8}
+          hitSlop={HitSlop.around(Control.hit)}
         >
           <AppIcon
             name="swap-horizontal-outline"
@@ -127,7 +128,7 @@ export function CropControls({
           accessibilityHint="Mirrors the image vertically"
           accessibilityRole="button"
           accessibilityState={{ selected: flippedV }}
-          hitSlop={8}
+          hitSlop={HitSlop.around(Control.hit)}
         >
           <AppIcon
             name="swap-vertical-outline"
@@ -144,14 +145,14 @@ export function CropControls({
           accessibilityHint="Adjusts the image rotation"
           accessibilityRole="button"
           accessibilityState={{ selected: straightenTool || straighten !== 0 }}
-          hitSlop={8}
+          hitSlop={HitSlop.around(Control.hit)}
         >
-          <AppIcon
-            name="construct-outline"
+          <CreatorGlyph
+            name="adjust"
             size={IconGrammar.standard}
-            color={straightenTool || straighten !== 0 ? 'brand' : 'textPrimary'}
-            opticalCenter={true}
-            accessible={false}
+            color={straightenTool || straighten !== 0 ? colors.brand : colors.textPrimary}
+            strokeWidth={IONICONS_MATCH_STROKE}
+            selected={straightenTool || straighten !== 0}
           />
         </PressScale>
         {destination && (
@@ -162,14 +163,14 @@ export function CropControls({
             accessibilityHint="Toggles preview of platform UI regions that will cover this media"
             accessibilityRole="button"
             accessibilityState={{ selected: safeZonesOn }}
-            hitSlop={8}
+            hitSlop={HitSlop.around(Control.hit)}
           >
-            <AppIcon
-              name="shield-checkmark-outline"
+            <CreatorGlyph
+              name="safe-zone"
               size={IconGrammar.standard}
-              color={safeZonesOn ? 'brand' : 'textPrimary'}
-              opticalCenter={true}
-              accessible={false}
+              color={safeZonesOn ? colors.brand : colors.textPrimary}
+              strokeWidth={IONICONS_MATCH_STROKE}
+              selected={safeZonesOn}
             />
           </PressScale>
         )}
@@ -204,7 +205,7 @@ export function CropControls({
             accessibilityRole="button"
             hitSlop={HitSlop.around(18)}
           >
-            <AppIcon name="arrow-undo-outline" size={18} color="textPrimary" opticalCenter={true} accessible={false} />
+            <CreatorGlyph name="undo" size={18} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
           </PressScale>
         </View>
       )}

@@ -7,17 +7,11 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { t } from '../../i18n';
-
-type SaveStage =
-  | 'idle'
-  | 'uploading_media'
-  | 'updating_listing'
-  | 'completed'
-  | 'failed_recoverable';
+import type { EditListingSaveStage } from './editListingViewModels';
 
 /**
  * Coarse save-state used to drive the save-button label and affordance.
- * Layered on top of the existing manual-save `SaveStage` so the original
+ * Layered on top of the manual-save `EditListingSaveStage` so the original
  * flow is untouched.
  *
  * - 'saved'   — form is clean and the last save succeeded (green check).
@@ -25,21 +19,21 @@ type SaveStage =
  * - 'offline' — device is offline and there are unsaved changes (amber).
  * - 'dirty'   — form has changes; normal "Save" label.
  */
-type SaveState = 'saved' | 'saving' | 'offline' | 'dirty';
+export type EditListingSaveState = 'saved' | 'saving' | 'offline' | 'dirty';
 
 interface EditListingFooterProps {
   isSaving: boolean;
   saveDisabled: boolean;
-  saveStage: SaveStage;
+  saveStage: EditListingSaveStage;
   errorMsg: string | null;
   onPreview: () => void;
   onSave: () => void;
   bottomInset: number;
   /** Coarse save state driving the button label. Defaults to 'dirty'. */
-  saveState?: SaveState;
+  saveState?: EditListingSaveState;
 }
 
-function getStageText(stage: SaveStage): string | null {
+function getStageText(stage: EditListingSaveStage): string | null {
   switch (stage) {
     case 'uploading_media':
       return 'Saving…';

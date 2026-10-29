@@ -5,7 +5,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Control, FontFamily, HitSlop, PressScale, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { formatCoOwnIze } from '../../../utils/currency';
+import { formatCoOwnGbp } from '../../../utils/currency';
 import { fetchCoOwnPriceHistory, type MarketCoOwnAsset, type PriceCandle } from '../../../services/marketApi';
 import { CoOwnCandleChart, type CoOwnCandleRange, type CoOwnChartType } from '../';
 import { CommerceDetailFactRow } from '../../commerce/detail/CommerceDetailFactRow';
@@ -344,8 +344,8 @@ export function AssetOverviewSection({
             emptyStateBody={historyFailed
               ? 'Could not load price history for this range.'
               : appraisedValuePerUnitGbp != null
-                ? `Offering price ${formatCoOwnIze(asset.unitPriceGbp)} benchmarked against appraisal of ${formatCoOwnIze(appraisedValuePerUnitGbp)}.`
-                : `Reference price ${formatCoOwnIze(asset.unitPriceGbp)}. No settled trades for this range.`}
+                ? `Offering price ${formatCoOwnGbp(asset.unitPriceGbp)} benchmarked against appraisal of ${formatCoOwnGbp(appraisedValuePerUnitGbp)}.`
+                : `Reference price ${formatCoOwnGbp(asset.unitPriceGbp)}. No settled trades for this range.`}
           />
         </View>
         {usingSavedHistory && (
@@ -388,7 +388,7 @@ export function AssetOverviewSection({
           <View style={styles.valuationPrimary}>
             <Text style={[styles.metaLabel, { color: colors.textMuted }]}>Appraised / unit</Text>
             <Text style={[styles.valuationBigNum, { color: colors.textPrimary }]}>
-              {appraisedValuePerUnitGbp != null ? formatCoOwnIze(appraisedValuePerUnitGbp) : '—'}
+              {appraisedValuePerUnitGbp != null ? formatCoOwnGbp(appraisedValuePerUnitGbp) : '—'}
             </Text>
           </View>
           <View style={styles.valuationMetaCol}>

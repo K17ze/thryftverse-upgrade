@@ -73,7 +73,13 @@ vi.mock('node:fs/promises', () => ({
   rm: fsMock.rm,
 }));
 
-import { isCompositionNonTrivial, getVideoRenderPath, renderComposition, buildStickerLayerSvg, FILTER_PRESET_MATRICES, interpolateMatrix } from '../lib/media/compositionRenderer.js';
+import { isCompositionNonTrivial, getVideoRenderPath, renderComposition, buildStickerLayerSvg, applyPixelEffects, buildVideoEffectFilters, parsePageTransition, buildXfadeChain } from '../lib/media/compositionRenderer.js';
+import {
+  compileEffectStack,
+  NAMED_FILTER_RECIPES,
+  applyColor,
+  LUT_SIZE,
+} from '../lib/media/colorPipeline.js';
 import { fitStickerText, stickerTextWidth } from '../lib/media/stickerTextMetrics.js';
 import { compositeStickerText, type StickerTextRun } from '../lib/media/stickerTextRaster.js';
 import { fileURLToPath } from 'node:url';
@@ -301,6 +307,50 @@ describe('getVideoRenderPath', () => {
     expect(getVideoRenderPath(doc)).toBe('transcode');
   });
 
+  it('classifies a video with a motion effect as transcode', () => {
+    expect(getVideoRenderPath(videoDoc({
+      motionEffect: { id: 'handheld', intensity: 1 },
+      videoDurationMs: 10000,
+    }))).toBe('transcode');
+  });
+
+  it('classifies a video with an unknown motion id as not-motion (passthrough survives)', () => {
+    // Forward-compat: an id this build does not know normalizes away —
+    // the video can still take the trivial path (no visible edit authored).
+    expect(getVideoRenderPath(videoDoc({
+      motionEffect: { id: 'vortex-2099', intensity: 1 },
+      videoDurationMs: 10000,
+    }))).toBe('trivial');
+  });
+
+  it('marks a motion-effected video non-trivial', () => {
+    expect(isCompositionNonTrivial(videoDoc({
+      motionEffect: { id: 'ken-burns', intensity: 0.8 },
+      videoDurationMs: 10000,
+    }))).toBe(true);
+  });
+
+  it('classifies a video with a grid collage as transcode', () => {
+    expect(getVideoRenderPath(videoDoc({
+      gridLayout: { size: 3, introMs: 0 },
+      videoDurationMs: 10000,
+    }))).toBe('transcode');
+  });
+
+  it('classifies a video with a malformed grid as not-a-grid (forward-compat)', () => {
+    expect(getVideoRenderPath(videoDoc({
+      gridLayout: { size: 'nine' },
+      videoDurationMs: 10000,
+    }))).toBe('trivial');
+  });
+
+  it('marks a grid-collage video non-trivial', () => {
+    expect(isCompositionNonTrivial(videoDoc({
+      gridLayout: { size: 2, introMs: 1000 },
+      videoDurationMs: 10000,
+    }))).toBe(true);
+  });
+
   it('classifies a video with filter effects as transcode', () => {
     expect(getVideoRenderPath(videoDoc({
       effects: [{ type: 'filter', id: 'warm', amount: 0.5 }],
@@ -470,6 +520,107 @@ describe('renderComposition — video path', () => {
 
     // rm is called for both the input and output temp files.
     expect(fsMock.rm).toHaveBeenCalledTimes(2);
+  });
+
+  it('emits per-frame staircase expressions for a motion-effected video', async () => {
+    const result = await renderComposition(
+      videoDoc({
+        motionEffect: { id: 'handheld', intensity: 1 },
+        videoDurationMs: 10000,
+      }),
+      'https://cdn.example.com/clip.mp4',
+    );
+    expect(result).not.toBeNull();
+    expect(ffmpegMock.runFfmpeg).toHaveBeenCalledTimes(1);
+    const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
+    expect(args).toContain('-filter_complex');
+    const fc = args[args.indexOf('-filter_complex') + 1] as string;
+    // The motion overlay folds into the animated media path: per-frame
+    // scale (eval=frame) and staircase position expressions sampled from
+    // the shared evaluator — not a static transform.
+    expect(fc).toContain('eval=frame');
+    expect(fc).toContain('between(t,');
+    expect(fc).toContain('overlay=');
+  });
+
+  it('tiles a grid-collage video through split→scale→xstack (+ intro crop)', async () => {
+    const result = await renderComposition(
+      videoDoc({
+        gridLayout: { size: 3, introMs: 2000 },
+        videoDurationMs: 10000,
+      }),
+      'https://cdn.example.com/clip.mp4',
+    );
+    expect(result).not.toBeNull();
+    const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
+    expect(args).toContain('-filter_complex');
+    const fc = args[args.indexOf('-filter_complex') + 1] as string;
+    // Nine branches scaled to the cell size and re-stacked — every cell
+    // carries the whole frame (fract(uv·3) semantics).
+    expect(fc).toContain('split=9');
+    expect(fc).toContain('xstack=inputs=9');
+    expect(fc).toContain('0_0|w0_0|2w0_0');
+    // The authored intro emits the animated centre-crop zoom stage.
+    expect(fc).toContain('crop=w=');
+    expect(fc).toContain('min(1,t/2.0000)');
+  });
+
+  it('omits the intro crop for a static grid collage', async () => {
+    await renderComposition(
+      videoDoc({
+        gridLayout: { size: 2, introMs: 0 },
+        videoDurationMs: 10000,
+      }),
+      'https://cdn.example.com/clip.mp4',
+    );
+    const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
+    const fc = args[args.indexOf('-filter_complex') + 1] as string;
+    expect(fc).toContain('split=4');
+    expect(fc).toContain('xstack=inputs=4');
+    expect(fc).not.toContain('crop=w=');
+  });
+
+  it('renders grid-zoom as a full-res tiled raster + reversed crop zoom + concat handoff', async () => {
+    const result = await renderComposition(
+      videoDoc({
+        motionEffect: { id: 'grid-zoom', intensity: 1 },
+        videoDurationMs: 10000,
+      }),
+      'https://cdn.example.com/clip.mp4',
+    );
+    expect(result).not.toBeNull();
+    const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
+    const fc = args[args.indexOf('-filter_complex') + 1] as string;
+    // Nine full-resolution branches re-stacked into the 3× raster — the
+    // centre-cell crop never upscales a shrunken cell.
+    expect(fc).toContain('split=9');
+    expect(fc).toContain('xstack=inputs=9');
+    expect(fc).toContain('0_0|w0_0|2w0_0');
+    // The reversed container zoom (grid → centre cell) with the
+    // fixedIntro's exponentialInOut curve over 750 ms.
+    expect(fc).toContain('crop=w=');
+    expect(fc).toContain('min(1,t/0.7500)');
+    expect(fc).toContain('3/(3-2*if(lt(');
+    // Intro-only window: frame-indexed trim split + concat handoff to
+    // the plain stream after the fixedIntro.
+    expect(fc).toContain('trim=end_frame=');
+    expect(fc).toContain('trim=start_frame=');
+    expect(fc).toContain('concat=n=2:v=1:a=0');
+  });
+
+  it('an authored gridLayout wins over the grid-zoom motion preset', async () => {
+    await renderComposition(
+      videoDoc({
+        motionEffect: { id: 'grid-zoom', intensity: 1 },
+        gridLayout: { size: 2, introMs: 0 },
+        videoDurationMs: 10000,
+      }),
+      'https://cdn.example.com/clip.mp4',
+    );
+    const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
+    const fc = args[args.indexOf('-filter_complex') + 1] as string;
+    expect(fc).toContain('xstack=inputs=4');
+    expect(fc).not.toContain('xstack=inputs=9');
   });
 
   it('burns a legacy text layer in as a raster of the published face, not a host font', async () => {
@@ -998,95 +1149,147 @@ describe('renderComposition — timed overlays', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Filter preset matrices
+// Named filter recipes — the single preset table every renderer resolves
+// `filter` nodes against (backend vendors the frontend file verbatim).
 // ---------------------------------------------------------------------------
 
-describe('FILTER_PRESET_MATRICES', () => {
-  it('contains all 10 flagship filter presets', () => {
-    const expected = ['normal', 'warm', 'cool', 'vintage', 'bw', 'cinematic', 'fade', 'vivid', 'noir', 'golden'];
+describe('NAMED_FILTER_RECIPES', () => {
+  it('contains every shipped filter preset id', () => {
+    const expected = [
+      'normal', 'original', 'warm', 'cool', 'vintage', 'bw', 'cinematic',
+      'fade', 'vivid', 'noir', 'golden', 'mono', 'dramatic', 'soft',
+      'forest', 'crimson', 'azure',
+      'matte', 'ember', 'glacier', 'chrome', 'dusk', 'haze',
+      // IG catalog ports
+      'clarendon', 'gingham', 'moon', 'lark', 'reyes', 'juno', 'slumber',
+      'crema', 'ludwig', 'aden', 'perpetua', 'amaro', 'hefe', 'hudson',
+      'inkwell', 'nashville', 'sierra', 'valencia', 'willow', 'xpro2',
+      'lo_fi', 'mayfair', 'rise', 'tritone', 'grainy', 'color_leak',
+      'cinema_blue', 'cinema_red', 'boost', 'boost_cool', 'boost_warm',
+      'anti_lux', 'ayra_starr',
+      // binary-derived magic 32³ + color_wide_lut description-derived set
+      'magic', 'negative', 'greyscale', 'overexposed',
+    ];
     for (const name of expected) {
-      expect(FILTER_PRESET_MATRICES[name]).toBeDefined();
-      expect(FILTER_PRESET_MATRICES[name].length).toBe(20);
+      expect(NAMED_FILTER_RECIPES[name], `missing recipe "${name}"`).toBeDefined();
     }
   });
 
-  it('normal filter is the identity matrix', () => {
-    const m = FILTER_PRESET_MATRICES['normal'];
-    expect(m).toEqual([
-      1, 0, 0, 0, 0,
-      0, 1, 0, 0, 0,
-      0, 0, 1, 0, 0,
-      0, 0, 0, 1, 0,
-    ]);
+  it('every recipe compiles and is non-identity (except normal/original)', () => {
+    for (const [id, recipe] of Object.entries(NAMED_FILTER_RECIPES)) {
+      const compiled = compileEffectStack([{ type: 'filter', id, amount: 1, recipe }]);
+      if (id === 'normal' || id === 'original') {
+        expect(compiled.isColorIdentity, `"${id}" should be identity`).toBe(true);
+      } else {
+        expect(
+          compiled.isColorIdentity && compiled.vignette === 0 && compiled.grain === 0
+            && compiled.sharpness === 0 && compiled.blurRadius === 0,
+          `"${id}" compiled to a no-op`,
+        ).toBe(false);
+      }
+    }
   });
 
-  it('all matrices have identity alpha rows', () => {
-    for (const [name, m] of Object.entries(FILTER_PRESET_MATRICES)) {
-      // Alpha row: [0, 0, 0, 1, 0]
-      expect(m[15]).toBe(0);
-      expect(m[16]).toBe(0);
-      expect(m[17]).toBe(0);
-      expect(m[18]).toBe(1);
-      expect(m[19]).toBe(0);
-    }
+  it('an unknown filter id fails closed to identity', () => {
+    const compiled = compileEffectStack([{ type: 'filter', id: '__no_such_filter__', amount: 1 }]);
+    expect(compiled.isColorIdentity).toBe(true);
+    expect(compiled.vignette).toBe(0);
+    expect(compiled.grain).toBe(0);
   });
 });
 
-describe('interpolateMatrix', () => {
-  it('returns identity at intensity 0', () => {
-    const target = FILTER_PRESET_MATRICES['warm'];
-    const result = interpolateMatrix(target, 0);
-    expect(result).toEqual([
-      1, 0, 0, 0, 0,
-      0, 1, 0, 0, 0,
-      0, 0, 1, 0, 0,
-      0, 0, 0, 1, 0,
-    ]);
+describe('canonical adjust semantics', () => {
+  it('highlights -1 darkens a bright pixel, leaves a dark pixel', () => {
+    const compiled = compileEffectStack([{ type: 'adjust', highlights: -1 }]);
+    const dark = applyColor(compiled.colorOps, 0.2, 0.2, 0.2);
+    const bright = applyColor(compiled.colorOps, 0.9, 0.9, 0.9);
+    expect(dark[0]).toBeCloseTo(0.2, 2);
+    expect(bright[0]).toBeLessThan(0.85);
   });
 
-  it('returns the target matrix at intensity 1', () => {
-    const target = FILTER_PRESET_MATRICES['bw'];
-    const result = interpolateMatrix(target, 1);
-    // Use toBeCloseTo per-element to avoid floating-point precision diffs.
-    for (let i = 0; i < 20; i++) {
-      expect(result[i]).toBeCloseTo(target[i], 6);
+  it('filter amount 0 is identity; amount 1 is the full recipe', () => {
+    const none = compileEffectStack([{ type: 'filter', id: 'warm', amount: 0 }]);
+    expect(none.isColorIdentity).toBe(true);
+    const full = compileEffectStack([{ type: 'filter', id: 'warm', amount: 1 }]);
+    expect(full.isColorIdentity).toBe(false);
+  });
+});
+// ---------------------------------------------------------------------------
+// Canonical pipeline parity — the backend pixel pass and the video filter
+// chain both run the same compiled ops as every other renderer.
+// ---------------------------------------------------------------------------
+
+describe('applyPixelEffects — canonical pixel pass', () => {
+  it('adjust highlights:-1 darkens the bright pixel, leaves the dark pixel', async () => {
+    // A 2×1 RGBA image: dark pixel at luma≈0.2, bright pixel at luma≈0.9.
+    const input = await sharp({
+      create: {
+        width: 2, height: 1, channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 1 },
+      },
+    }).png().toBuffer();
+    const seeded = sharp(
+      Buffer.from([51, 51, 51, 255, 230, 230, 230, 255]),
+      { raw: { width: 2, height: 1, channels: 4 } },
+    );
+    void input;
+    const out = await applyPixelEffects(seeded, [{ type: 'adjust', highlights: -1 }], 2, 1, 'media_1');
+    const { data } = await out.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const dark = data[0]!;
+    const bright = data[4]!;
+    expect(Math.abs(dark - 51)).toBeLessThanOrEqual(2);
+    expect(bright).toBeLessThan(230 - 20);
+  });
+
+  it('a layer with no effects returns the pipeline untouched', async () => {
+    const seeded = sharp(
+      Buffer.from([10, 20, 30, 255, 40, 50, 60, 255]),
+      { raw: { width: 2, height: 1, channels: 4 } },
+    );
+    const out = await applyPixelEffects(seeded, [], 2, 1, 'media_1');
+    const { data } = await out.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect([...data.slice(0, 6)]).toEqual([10, 20, 30, 255, 40, 50]);
+  });
+});
+
+describe('buildVideoEffectFilters — canonical video chain', () => {
+  it('a named filter produces exactly one lut3d and no legacy colour filters', async () => {
+    const tempPaths: string[] = [];
+    const chain = await buildVideoEffectFilters(
+      [{ type: 'filter', id: 'warm', amount: 1 }], tempPaths,
+    );
+    expect(chain.filter((f) => f.startsWith('lut3d=')).length).toBe(1);
+    for (const f of chain) {
+      expect(f).not.toMatch(/^eq=/);
+      expect(f).not.toMatch(/^colortemperature=/);
+      expect(f).not.toMatch(/^colorlevels=/);
+    }
+    expect(tempPaths.length).toBe(1);
+    expect(tempPaths[0]).toContain('.cube');
+  });
+
+  it('adjust colour ops also bake into the single lut3d; spatial stays approximate', async () => {
+    const tempPaths: string[] = [];
+    const chain = await buildVideoEffectFilters(
+      [{ type: 'adjust', exposure: 0.2, sharpness: 0.5, vignette: 0.4, grain: 0.3 }],
+      tempPaths,
+    );
+    expect(chain.filter((f) => f.startsWith('lut3d=')).length).toBe(1);
+    expect(chain.some((f) => f.startsWith('unsharp='))).toBe(true);
+    expect(chain.some((f) => f.startsWith('vignette='))).toBe(true);
+    expect(chain.some((f) => f.startsWith('noise='))).toBe(true);
+    for (const f of chain) {
+      expect(f).not.toMatch(/^eq=/);
+      expect(f).not.toMatch(/^colortemperature=/);
+      expect(f).not.toMatch(/^colorlevels=/);
     }
   });
 
-  it('interpolates linearly at intensity 0.5', () => {
-    const target = FILTER_PRESET_MATRICES['warm'];
-    const result = interpolateMatrix(target, 0.5);
-    // Each element should be halfway between identity and target.
-    const identity = [
-      1, 0, 0, 0, 0,
-      0, 1, 0, 0, 0,
-      0, 0, 1, 0, 0,
-      0, 0, 0, 1, 0,
-    ];
-    for (let i = 0; i < 20; i++) {
-      const expected = identity[i] + (target[i] - identity[i]) * 0.5;
-      expect(result[i]).toBeCloseTo(expected, 6);
-    }
-  });
-
-  it('clamps intensity below 0 to identity', () => {
-    const target = FILTER_PRESET_MATRICES['vivid'];
-    const result = interpolateMatrix(target, -1);
-    expect(result).toEqual([
-      1, 0, 0, 0, 0,
-      0, 1, 0, 0, 0,
-      0, 0, 1, 0, 0,
-      0, 0, 0, 1, 0,
-    ]);
-  });
-
-  it('clamps intensity above 1 to the target', () => {
-    const target = FILTER_PRESET_MATRICES['noir'];
-    const result = interpolateMatrix(target, 2);
-    // Use toBeCloseTo per-element to avoid floating-point precision diffs.
-    for (let i = 0; i < 20; i++) {
-      expect(result[i]).toBeCloseTo(target[i], 6);
-    }
+  it('an identity stack produces no filters at all', async () => {
+    const chain = await buildVideoEffectFilters(
+      [{ type: 'filter', id: 'normal', amount: 1 }], [],
+    );
+    expect(chain).toEqual([]);
   });
 });
 
@@ -2988,3 +3191,155 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
   });
 });
  
+
+// ---------------------------------------------------------------------------
+// Page transitions — vendored contract normalization + xfade boundary graph
+// ---------------------------------------------------------------------------
+
+describe('parsePageTransition — vendored contract normalization', () => {
+  it('keeps a known preset id with its default duration', () => {
+    expect(parsePageTransition({ transitionId: 'fade' })).toEqual({
+      transitionId: 'fade',
+      transitionDurationMs: 300,
+    });
+  });
+
+  it('honors an authored duration inside preset bounds', () => {
+    expect(parsePageTransition({ transitionId: 'wipe', transitionDurationMs: 800 })).toEqual({
+      transitionId: 'wipe',
+      transitionDurationMs: 800,
+    });
+  });
+
+  it('clamps the authored duration into preset bounds', () => {
+    expect(parsePageTransition({ transitionId: 'fade', transitionDurationMs: 99999 }))
+      .toEqual({ transitionId: 'fade', transitionDurationMs: 1500 });
+    expect(parsePageTransition({ transitionId: 'fade', transitionDurationMs: 5 }))
+      .toEqual({ transitionId: 'fade', transitionDurationMs: 120 });
+  });
+
+  it('drops ids that do not resolve to a known preset (fail-safe)', () => {
+    expect(parsePageTransition({ transitionId: 'bogus' })).toEqual({});
+    expect(parsePageTransition({})).toEqual({});
+    expect(parsePageTransition({ transitionId: 42 })).toEqual({});
+  });
+
+  it('keeps an explicit cut (id resolves, duration 0)', () => {
+    expect(parsePageTransition({ transitionId: 'cut' })).toEqual({
+      transitionId: 'cut',
+      transitionDurationMs: 0,
+    });
+  });
+});
+
+describe('buildXfadeChain — boundary filter graph', () => {
+  it('returns no graph for a single clip', () => {
+    const plan = buildXfadeChain({ clipDurationsMs: [4000] });
+    expect(plan.filters).toEqual([]);
+    expect(plan.outputLabel).toBe('v0');
+    expect(plan.totalDurationSec).toBeCloseTo(4);
+  });
+
+  it('emits a plain concat for unset and cut boundaries', () => {
+    const plan = buildXfadeChain({
+      clipDurationsMs: [4000, 3000],
+      transitionIds: [null],
+    });
+    expect(plan.filters).toEqual(['[v0][v1]concat=n=2:v=1:a=0[vout]']);
+    expect(plan.totalDurationSec).toBeCloseTo(7);
+
+    const cut = buildXfadeChain({ clipDurationsMs: [4000, 3000], transitionIds: ['cut'] });
+    expect(cut.filters[0]).toContain('concat');
+    expect(cut.filters[0]).not.toContain('xfade');
+  });
+
+  it('emits xfade with offset at the outgoing clip tail', () => {
+    const plan = buildXfadeChain({
+      clipDurationsMs: [4000, 3000],
+      transitionIds: ['fade'], // 300ms default
+    });
+    // offset = 4.0 − 0.3 = 3.7; output = 4 + 3 − 0.3 = 6.7
+    expect(plan.filters).toEqual([
+      '[v0][v1]xfade=transition=fade:duration=0.300:offset=3.700[vout]',
+    ]);
+    expect(plan.outputLabel).toBe('vout');
+    expect(plan.totalDurationSec).toBeCloseTo(6.7);
+  });
+
+  it('chains pairwise boundaries against the running accumulated length', () => {
+    const plan = buildXfadeChain({
+      clipDurationsMs: [4000, 3000, 2000],
+      transitionIds: ['fade', 'wipe'], // 300ms fade, 400ms wipe
+    });
+    // boundary 1: offset = 4.0 − 0.3 = 3.7, acc = 3.7 + 3.0 = 6.7
+    // boundary 2: offset = 6.7 − 0.4 = 6.3, total = 6.3 + 2.0 = 8.3
+    expect(plan.filters).toEqual([
+      '[v0][v1]xfade=transition=fade:duration=0.300:offset=3.700[vout1]',
+      '[vout1][v2]xfade=transition=wipeleft:duration=0.400:offset=6.300[vout]',
+    ]);
+    expect(plan.outputLabel).toBe('vout');
+    expect(plan.totalDurationSec).toBeCloseTo(8.3);
+  });
+
+  it('mixes xfade and concat across one sequence', () => {
+    const plan = buildXfadeChain({
+      clipDurationsMs: [4000, 3000, 2000],
+      transitionIds: ['cut', 'slide-up'],
+    });
+    // cut: acc = 4 + 3 = 7 → concat node; slide-up 350ms: offset = 7 − 0.35 = 6.65
+    expect(plan.filters[0]).toBe('[v0][v1]concat=n=2:v=1:a=0[vout1]');
+    expect(plan.filters[1]).toBe(
+      '[vout1][v2]xfade=transition=slideup:duration=0.350:offset=6.650[vout]',
+    );
+    expect(plan.totalDurationSec).toBeCloseTo(8.65);
+  });
+
+  it('falls back to concat when the window exceeds a side', () => {
+    const plan = buildXfadeChain({
+      clipDurationsMs: [200, 3000],
+      transitionIds: ['fade'], // 300ms window > 200ms outgoing clip
+    });
+    expect(plan.filters[0]).toContain('concat');
+    expect(plan.filters[0]).not.toContain('xfade');
+    expect(plan.totalDurationSec).toBeCloseTo(3.2);
+  });
+
+  it('degrades unknown ids to a concat cut', () => {
+    const plan = buildXfadeChain({
+      clipDurationsMs: [4000, 3000],
+      transitionIds: ['not-a-preset'],
+    });
+    expect(plan.filters[0]).toContain('concat');
+    expect(plan.filters[0]).not.toContain('xfade');
+  });
+
+  it('maps the IG multiclip presets to their xfade grammar', () => {
+    const cases: Array<[string, string]> = [
+      ['blinds-horizontal', 'hlslice'],
+      ['blinds-vertical', 'vdslice'],
+      ['unfold', 'vertopen'],
+      ['scroll', 'slideup'],
+      ['center-wipe', 'vertopen'],
+      ['shape-wipe', 'rectcrop'],
+      ['diagonal-wipe', 'diagbr'],
+    ];
+    for (const [presetId, xfadeName] of cases) {
+      const plan = buildXfadeChain({
+        clipDurationsMs: [4000, 3000],
+        transitionIds: [presetId],
+      });
+      expect(plan.filters[0], presetId).toContain(`xfade=transition=${xfadeName}:`);
+    }
+  });
+
+  it('falls back to a fade xfade for preview-only presets', () => {
+    for (const presetId of ['jump-cut', 'fall', 'rock']) {
+      const plan = buildXfadeChain({
+        clipDurationsMs: [4000, 3000],
+        transitionIds: [presetId],
+      });
+      expect(plan.filters[0], presetId).toContain('xfade=transition=fade:');
+      expect(plan.filters[0], presetId).not.toContain('concat');
+    }
+  });
+});

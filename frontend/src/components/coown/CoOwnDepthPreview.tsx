@@ -96,7 +96,7 @@ export function CoOwnDepthPreview({
       </View>
       <Text style={[styles.caption, { color: colors.textMuted }]}>
         consumes {consumePct}% of ±2% depth
-        {midPrice > 0 && ` · mid ${groupedNumber(midPrice)}`}
+        {midPrice > 0 && ` · mid ${groupedNumber(midPrice)} GBP`}
       </Text>
     </View>
   );

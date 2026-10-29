@@ -13,7 +13,6 @@
 
 import { useEffect } from 'react';
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query';
@@ -37,20 +36,6 @@ const HUB_MARKETS_PAGE_LIMIT = 60;
 /** The hub's sort-control vocabulary. */
 export type CoOwnMarketsSort = 'volume' | 'newest' | 'movers' | 'price_desc' | 'price_asc';
 
-/** Web sort key → GET /co-own/assets `sort` wire value. 'movers' has no
- *  server ordering — the live sort control omits it, so this only ever
- *  maps the four wire-backed keys in practice. */
-const WIRE_SORT: Record<
-  CoOwnMarketsSort,
-  'volume' | 'price_asc' | 'price_desc' | 'newest'
-> = {
-  volume: 'volume',
-  newest: 'newest',
-  movers: 'volume',
-  price_desc: 'price_desc',
-  price_asc: 'price_asc',
-};
-
 interface CoOwnMarketsPage {
   items: CoOwnAsset[];
   nextCursor: string | null;
@@ -71,6 +56,7 @@ interface CoOwnMarketsPage {
 export function useCoOwnMarkets(
   options: {
     search?: string;
+    category?: string;
     tab?: string;
     sort?: CoOwnMarketsSort;
     enabled?: boolean;
@@ -78,9 +64,11 @@ export function useCoOwnMarkets(
 ) {
   const search = (options.search ?? '').trim();
   const tab = options.tab ?? 'all';
-  const sort = WIRE_SORT[options.sort ?? 'volume'];
+  const sort = options.sort ?? 'newest';
+  const category = options.category?.trim() || undefined;
+  const segment = tab === 'offerings' || tab === 'trading' ? tab : undefined;
   return useInfiniteQuery({
-    queryKey: ['coown', 'markets', { search, tab, sort }],
+    queryKey: ['coown', 'markets', { search, tab, sort, category }],
     enabled: options.enabled ?? true,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }): Promise<CoOwnMarketsPage> => {
@@ -88,6 +76,8 @@ export function useCoOwnMarkets(
         return coownService.fetchCoOwnAssets(
           {
             search: search || undefined,
+            segment,
+            category,
             cursor: pageParam,
             limit: HUB_MARKETS_PAGE_LIMIT,
             sort,
@@ -99,9 +89,7 @@ export function useCoOwnMarkets(
       return { items: CO_OWN_ASSETS, nextCursor: null };
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    // A keystroke pause re-keys the query — keep the last result visible
-    // until the new page lands instead of flashing the empty state.
-    placeholderData: keepPreviousData,
+    // New criteria retire the old page; the board owns its inline loading state.
     select: (d): CoOwnAsset[] => {
       const seen = new Set<string>();
       const items: CoOwnAsset[] = [];

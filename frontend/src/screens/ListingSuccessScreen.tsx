@@ -23,7 +23,8 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { ElevatedSurface } from '../components/ui/ElevatedSurface';
 import { AppStatusPill } from '../components/ui/AppStatusPill';
-import { fetchListingByIdFromApi } from '../services/listingsApi';
+import { fetchListingByIdFromApi, type ListingApiItem } from '../services/listingsApi';
+import { buildListingShareUrl } from '../components/share';
 import { useBackendData } from '../context/BackendDataContext';
 import { useStore } from '../store/useStore';
 import { useQueryClient } from '@tanstack/react-query';
@@ -44,7 +45,11 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
   const listingId = route.params?.listingId;
   const routeTitle = route.params?.title;
   const routePrice = typeof route.params?.price === 'number' ? route.params.price : null;
-  const routeCategory = route.params?.categoryId;
+  // Callers (useListingPublishPipeline, AIPoweredListingScreen) pass the
+  // category DISPLAY NAME through the `categoryId` route key — the param
+  // key is shared and can't be renamed here, so treat the value as the
+  // display label it actually carries.
+  const routeCategoryLabel = route.params?.categoryId;
   const routePhoto = route.params?.photoUri;
   // The create response carries the committed status — 'risk_pending' when
   // the publish was held by risk/moderation. Route params are the first
@@ -52,7 +57,7 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
   const routeStatus = route.params?.status;
   const smartSellEnabled = route.params?.smartSellEnabled === true;
 
-  const [backendListing, setBackendListing] = React.useState<any>(null);
+  const [backendListing, setBackendListing] = React.useState<ListingApiItem | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
 
   // Refresh the feed and invalidate the listing detail query so the new
@@ -96,7 +101,7 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
   const listingTitle = backendListing?.title || routeTitle || t('listingSuccess.yourListing');
   const listingPriceRaw = backendListing?.priceGbp ?? routePrice;
   const listingPrice = listingPriceRaw != null ? formatFromFiat(listingPriceRaw, 'GBP', { displayMode: 'fiat' }) : null;
-  const listingCategory = backendListing?.category || routeCategory;
+  const listingCategory = backendListing?.category || routeCategoryLabel;
   const listingPhoto = backendListing?.imageUrl || routePhoto;
 
   // Status precedence: the fresh GET wins; the create response (route
@@ -125,7 +130,11 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
 
   const handleShare = React.useCallback(async () => {
     if (!listingId) return;
-    const url = `https://thryftverse.com/listing/${listingId}`;
+    // Canonical web share URL (components/share/shareLinks) — the
+    // universal-link host resolves `item/:itemId` to ItemDetail in-app and
+    // serves the web page otherwise; the same URL every share surface
+    // emits. The previously hardcoded `/listing/` path resolved nowhere.
+    const url = buildListingShareUrl(listingId);
     try {
       await Share.share(
         {
@@ -467,23 +476,6 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'space-between',
     marginBottom: Space.lg,
     gap: Space.sm },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs,
-    backgroundColor: colors.successSubtle,
-    borderWidth: Stroke.standard,
-    borderColor: colors.successBorder,
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs,
-    borderRadius: Radius.md },
-  statusText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.successText,
-    textTransform: 'uppercase',
-    letterSpacing: TypographyV2.meta.letterSpacing,
-    lineHeight: TypographyV2.meta.lineHeight },
   idText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

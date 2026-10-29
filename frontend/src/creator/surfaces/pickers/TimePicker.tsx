@@ -1,3 +1,4 @@
+import { Control, HitSlop } from '../../../theme/designTokens';
 import React, {
   useState,
   useCallback } from 'react';
@@ -80,14 +81,14 @@ export const TimePicker = React.memo(function TimePicker({ onClose, onAddLayer, 
               accessibilityHint="Sets the time display format"
               accessibilityRole="button"
               accessibilityState={{ selected: format === f.key }}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(Control.hit)}
             >
               <AppIcon name={f.icon} size="standard" color={format === f.key ? 'brand' : 'textSecondary'} decorative />
             </Pressable>
           ))}
         </View>
         <Pressable onPress={handleAdd} style={styles.saveBtn} accessibilityLabel={isEditing ? 'Update time' : 'Add time'}
-        accessibilityHint="Saves the time sticker" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        accessibilityHint="Saves the time sticker" accessibilityRole="button">
           <Text style={styles.saveBtnText}>{isEditing ? 'Update' : 'Add Time'}</Text>
         </Pressable>
       </View>

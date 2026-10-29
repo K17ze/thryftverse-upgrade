@@ -11,13 +11,6 @@ import { buildFilterEffectNode } from '../tools/effects/filterNode';
 import { getAllEffects } from '../tools/effects/AIEffectRegistry';
 import type { EffectNode } from '../core/projectStore/composition';
 
-const IDENTITY = [
-  1, 0, 0, 0, 0,
-  0, 1, 0, 0, 0,
-  0, 0, 1, 0, 0,
-  0, 0, 0, 1, 0,
-];
-
 describe('buildFilterEffectNode', () => {
   it('bakes a recipe for registry (ai:) effect ids', () => {
     const effect = getAllEffects()[0];
@@ -53,16 +46,16 @@ describe('buildFilterEffectNode', () => {
 
 describe('evaluateCompositionEffectStack — recipe fold', () => {
   it('a recipe-bearing filter node produces a non-identity result', () => {
-    // Pick a registry effect whose render(1) emits at least one matrix
-    // node so the fold produces a real colour matrix.
+    // Pick a registry effect whose render(1) emits at least one colour
+    // node so the fold produces real colour ops in the compiled pipeline.
     const effect = getAllEffects().find((e) =>
-      e.render(1).some((n) => n.type === 'matrix'),
+      e.render(1).some((n) => n.type === 'matrix' || n.type === 'adjust'),
     );
     expect(effect).toBeDefined();
     const node = buildFilterEffectNode(`ai:${effect!.id}`);
     const result = evaluateCompositionEffectStack([node], 1);
-    expect(result.colorMatrix).toBeDefined();
-    expect(result.colorMatrix).not.toEqual(IDENTITY);
+    expect(result.compiled.isColorIdentity).toBe(false);
+    expect(result.compiled.colorOps.length).toBeGreaterThan(0);
   });
 
   it('recipe blur/vignette/grain nodes surface in the evaluated result', () => {
@@ -77,9 +70,9 @@ describe('evaluateCompositionEffectStack — recipe fold', () => {
       ],
     };
     const result = evaluateCompositionEffectStack([node], 1);
-    expect(result.blurRadius).toBeCloseTo(4, 5);
-    expect(result.vignetteAmount).toBeCloseTo(0.6, 5);
-    expect(result.grainAmount).toBeCloseTo(0.3, 5);
+    expect(result.compiled.blurRadius).toBeCloseTo(4, 5);
+    expect(result.compiled.vignette).toBeCloseTo(0.6, 5);
+    expect(result.compiled.grain).toBeCloseTo(0.3, 5);
   });
 
   it('the filter amount scales recipe matrix/blur/vignette contributions', () => {
@@ -90,7 +83,7 @@ describe('evaluateCompositionEffectStack — recipe fold', () => {
       recipe: [{ type: 'vignette', amount: 0.8 }],
     };
     const result = evaluateCompositionEffectStack([half], 1);
-    expect(result.vignetteAmount).toBeCloseTo(0.4, 5);
+    expect(result.compiled.vignette).toBeCloseTo(0.4, 5);
   });
 
   it('a recipe adjust node folds its vignette field scaled by amount', () => {
@@ -101,8 +94,8 @@ describe('evaluateCompositionEffectStack — recipe fold', () => {
       recipe: [{ type: 'adjust', saturation: 0.5, vignette: 0.4 }],
     };
     const result = evaluateCompositionEffectStack([node], 1);
-    expect(result.colorMatrix).toBeDefined();
-    expect(result.vignetteAmount).toBeCloseTo(0.2, 5);
+    expect(result.compiled.isColorIdentity).toBe(false);
+    expect(result.compiled.vignette).toBeCloseTo(0.2, 5);
   });
 
   it('legacy ai: ids without a recipe still fail closed to identity', () => {
@@ -110,7 +103,7 @@ describe('evaluateCompositionEffectStack — recipe fold', () => {
     // identity rather than throwing.
     const node: EffectNode = { type: 'filter', id: 'ai:legacy', amount: 1 };
     const result = evaluateCompositionEffectStack([node], 1);
-    expect(result.colorMatrix).toBeUndefined();
-    expect(result.blurRadius).toBeUndefined();
+    expect(result.compiled.isColorIdentity).toBe(true);
+    expect(result.compiled.blurRadius).toBe(0);
   });
 });

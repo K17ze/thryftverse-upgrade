@@ -3,6 +3,9 @@ import sharp, { type OverlayOptions } from 'sharp';
 import { fontConfigFamily, resolveTextTypography, TEXT_BOX_DEFAULTS } from './textTypography.js';
 import { textColorSegments, type TextColorRange } from './textColorRanges.js';
 import { buildCaptionHighlightPath, type CaptionLineRect } from './captionHighlightPath.js';
+import {
+  normalizeTextTreatment, treatmentCopies, parseHexColor, type TreatmentColor,
+} from './textTreatments.js';
 
 const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -118,7 +121,25 @@ export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: 
   // of fill alpha, then apply alpha to the fill alone (not its outline).
   const bitmap = !hasColorRanges && fillAlpha < 1 ? await sharp(opaqueFill).composite([{ input: Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${info.width}" height="${info.height}"><rect width="100%" height="100%" fill="white" opacity="${fillAlpha}"/></svg>`), blend: 'dest-in' }]).png().toBuffer() : opaqueFill;
-  const glyphMask = p.stroke || p.shadow ? await sharp({ text: { ...textOptions,
+  /* Composed glyph treatment (IG text_* catalog): the shared evaluator in
+   * textTreatments.ts — vendored verbatim from thryft-media-export — turns
+   * the authored id into tinted silhouette copies; this renderer's job is
+   * to re-tint the glyph mask into each copy colour and stamp it at the
+   * copy's offset, the same pass the canvas' underlay stack and the device
+   * exporter's repainted paragraphs perform. */
+  const treatment = normalizeTextTreatment(p.textTreatment);
+  const treatmentFill: TreatmentColor = p.fill && typeof p.fill === 'object'
+    ? {
+        space: 'srgb',
+        r: clamp(number((p.fill as Record<string, unknown>).r, 1), 0, 1),
+        g: clamp(number((p.fill as Record<string, unknown>).g, 1), 0, 1),
+        b: clamp(number((p.fill as Record<string, unknown>).b, 1), 0, 1),
+        a: clamp(number((p.fill as Record<string, unknown>).a, 1), 0, 1),
+      }
+    : parseHexColor(typeof p.textColor === 'string' ? p.textColor : undefined)
+      ?? { space: 'srgb', r: 1, g: 1, b: 1, a: 1 };
+  const copies = treatment ? treatmentCopies(treatment, treatmentFill, fontSize) : [];
+  const glyphMask = p.stroke || p.shadow || copies.length ? await sharp({ text: { ...textOptions,
     text: `<span foreground="#ffffff" letter_spacing="${Math.round(typography.letterSpacing * 1024)}">${escape(text)}</span>` } }).png().toBuffer() : bitmap;
   const x = align === 'left' ? paddingX : align === 'right' ? width - paddingX - info.width : (width - info.width) / 2;
   const y = Math.max(paddingY, (height - info.height) / 2);
@@ -190,6 +211,14 @@ export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: 
   };
   const tint = async (colorValue: unknown) => sharp({ create: { width: info.width, height: info.height, channels: 4,
     background: rgba(colorValue) } }).composite([{ input: glyphMask, blend: 'dest-in' }]).png().toBuffer();
+  /* Treatment copies paint beneath the shadow/stroke/fill — the IG compose
+   * order — each a re-tint of the same glyph mask at its own offset; a copy
+   * with a blur (lift) gets the same gaussian the shadow pass uses. */
+  for (const copy of copies) {
+    let buffer = await tint(copy.color);
+    if (copy.blur > 0) buffer = await sharp(buffer).blur(clamp(copy.blur, 0.3, 100)).png().toBuffer();
+    await place(buffer, x + copy.dx, y + copy.dy);
+  }
   if (p.shadow && typeof p.shadow === 'object') {
     const shadow = p.shadow as Record<string, unknown>;
     let buffer = await tint(shadow.color);

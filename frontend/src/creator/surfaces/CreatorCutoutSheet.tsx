@@ -25,6 +25,7 @@ import { PressScale } from '../shared/CreatorAnimations';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { Space } from '../../theme/designTokens';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -32,8 +33,7 @@ import Reanimated, {
   withTiming,
   withSequence,
   interpolate,
-  Extrapolation,
-  Easing } from 'react-native-reanimated';
+  Extrapolation } from 'react-native-reanimated';
 import type { Tool } from './cutoutSheet/cutoutSheetShared';
 import { styles } from './cutoutSheet/cutoutSheetStyles';
 import { useCutoutTrace } from './cutoutSheet/useCutoutTrace';
@@ -76,7 +76,7 @@ export function CreatorCutoutSheet({
   const { show } = useToast();
   const { spring } = useMotionConfig();
   const reduceMotion = useReducedMotion();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: windowHeight } = useWindowDimensions();
 
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
   const [displaySize, setDisplaySize] = useState({ width: 0, height: 0 });
@@ -96,7 +96,9 @@ export function CreatorCutoutSheet({
     effectivePaths } = useCutoutTrace(tool);
 
   // ── Spring-driven shared values ──────────────────────────────────
-  const sheetYSV = useSharedValue(screenWidth * 1.2);
+  // Off-screen target is the window height, not a width multiple — a tall
+  // sheet on a narrow screen never fully cleared the viewport at 1.2×w.
+  const sheetYSV = useSharedValue(windowHeight);
   const backdropOpacitySV = useSharedValue(0);
   const toolHighlightSV = useSharedValue(0); // 0 = scissors, 1 = eraser
   const cutoutScaleSV = useSharedValue(1);
@@ -123,7 +125,7 @@ export function CreatorCutoutSheet({
       RNImage.getSize(imageUri, (w: number, h: number) => {
         setImageSize({ width: w, height: h });
         // Fit within display area
-        const maxW = screenWidth - 32;
+        const maxW = screenWidth - Space.md * 2;
         const maxH = screenWidth * 0.6;
         const ratio = Math.min(maxW / w, maxH / h);
         setDisplaySize({ width: w * ratio, height: h * ratio });
@@ -141,20 +143,21 @@ export function CreatorCutoutSheet({
         sheetYSV.value = 0;
         backdropOpacitySV.value = 1;
       } else {
-        // Per §5.14: sheet entrance uses timing (ease-out), not spring.
-        sheetYSV.value = withTiming(0, { duration: Motion.duration.slow, easing: Easing.out(Easing.cubic) });
-        backdropOpacitySV.value = withTiming(1, { duration: Motion.duration.normal, easing: Easing.out(Easing.ease) });
+        // Per §5.14: sheet entrance uses timing (ease-out), not spring —
+        // the same deliberate slide-up the shared SheetContainer runs.
+        sheetYSV.value = withTiming(0, { duration: Motion.duration.slow, easing: Motion.easing.entrance });
+        backdropOpacitySV.value = withTiming(1, { duration: Motion.duration.normal, easing: Motion.easing.entrance });
       }
     } else if (mountedRef.current) {
       if (reduceMotion) {
-        sheetYSV.value = screenWidth * 1.2;
+        sheetYSV.value = windowHeight;
         backdropOpacitySV.value = 0;
       } else {
-        sheetYSV.value = withTiming(screenWidth * 1.2, { duration: Motion.duration.normal, easing: Easing.in(Easing.ease) });
+        sheetYSV.value = withTiming(windowHeight, { duration: Motion.duration.slow, easing: Motion.easing.exit });
         backdropOpacitySV.value = withTiming(0, { duration: Motion.duration.normal });
       }
     }
-  }, [visible, reduceMotion, sheetYSV, backdropOpacitySV, spring, screenWidth]);
+  }, [visible, reduceMotion, sheetYSV, backdropOpacitySV, spring, windowHeight]);
 
   // ── Tool switch with spring highlight ────────────────────────────
   const handleToolSwitch = useCallback((nextTool: Tool) => {
@@ -319,10 +322,16 @@ export function CreatorCutoutSheet({
       <Reanimated.View
         style={[
           styles.sheet,
-          { paddingBottom: insets.bottom + 16, backgroundColor: colors.background },
+          { paddingBottom: insets.bottom + Space.md, backgroundColor: colors.background },
           sheetStyle,
         ]}
       >
+        {/* Grabber — the measured 32x4 sheet handle. Decorative here: the
+            canvas owns pan gestures, so dismissal stays on the header
+            close button and the backdrop, as in the layers action sheet. */}
+        <View style={styles.grabberWrap} accessible={false} importantForAccessibility="no-hide-descendants">
+          <View style={[styles.grabber, { backgroundColor: colors.textMuted }]} />
+        </View>
         {/* Title row */}
         <View style={styles.titleRow}>
           <PressScale

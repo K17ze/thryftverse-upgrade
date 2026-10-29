@@ -26,7 +26,7 @@ import { CommerceDetailIdentity, CommerceDetailSellerRow } from '../../commerce/
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { formatCoOwnIze } from '../../../utils/currency';
+import { formatCoOwnGbp } from '../../../utils/currency';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import type { SellerTrustSummary } from '../../../platform/product';
 import type { AssetLifecycleState } from './types';
@@ -129,6 +129,7 @@ export function AssetDetailIdentity({
     <View style={[styles.identity, { borderBottomColor: colors.borderSubtle }]}>
       <CommerceDetailIdentity
         family="co_own"
+        inset="none"
         density={isVeryCompact ? 'compact' : 'standard'}
         title={asset.title}
       />
@@ -143,7 +144,7 @@ export function AssetDetailIdentity({
           style={[styles.priceValue, { color: colors.textPrimary }]}
           accessibilityRole="text"
         >
-          {formatCoOwnIze(dominantPriceValue)}
+          {formatCoOwnGbp(dominantPriceValue)}
         </Text>
         <Text
           style={[styles.priceUnit, { color: colors.textSecondary }]}

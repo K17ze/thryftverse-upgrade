@@ -5,6 +5,11 @@
  * (driven by `manipulationActiveSV`), and highlights when the dragged
  * layer's center enters the zone (driven by `isInTrashZoneSV`).
  *
+ * The affordance is a small bottom-centre pill, matching the hit zone in
+ * useLayerGestures (TRASH_ZONE_Y_MIN / TRASH_ZONE_X_RADIUS): delete arms
+ * only over the pill, not anywhere in the bottom band where captions
+ * and tags normally live.
+ *
  * Visual-only — `pointerEvents="none"` so it never intercepts the
  * in-progress pan gesture. The actual deletion is committed by
  * CreatorCanvas's pan gesture `.onEnd()` handler.
@@ -20,7 +25,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
 
-import { Space } from '../../theme/designTokens';
+import { Space, Radius } from '../../theme/designTokens';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 
@@ -95,10 +100,16 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 46,
+    alignItems: 'center',
   },
+  // Small bottom-centre pill — mirrors the ~64–80pt hot-zone the gesture
+  // engine arms, instead of a full-width strip that swallowed captions.
   band: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: Space.xl,
     paddingVertical: Space.md,
+    marginBottom: Space.lg,
+    borderRadius: Radius.full,
   },
 });

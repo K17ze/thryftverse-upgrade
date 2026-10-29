@@ -58,16 +58,24 @@ const AVATAR_SIZE = 44;
 
 type HourlyActivity = { hour: number; count: number };
 
-const HOUR_LABELS = ['12a', '6a', '12p', '6p'];
 const HOUR_LABEL_HOURS = [0, 6, 12, 18];
 const BAR_WIDTH = 4;
 const BAR_GAP = 2;
 const BAR_MAX_HEIGHT = 60;
 
-function formatHourLabel(hour: number): string {
-  if (hour === 0) return '12am';
-  if (hour === 12) return '12pm';
-  return hour < 12 ? `${hour}am` : `${hour - 12}pm`;
+// Locale-aware hour label — Intl formats "12 AM"/"0 h"/"12" per the
+// active i18n language instead of hardcoding English am/pm.
+function formatHourLabel(hour: number, locale?: string): string {
+  try {
+    return new Intl.DateTimeFormat(locale || undefined, { hour: 'numeric' }).format(
+      new Date(2020, 0, 1, hour)
+    );
+  } catch {
+    // Fallback when Intl can't resolve the locale tag.
+    if (hour === 0) return '12am';
+    if (hour === 12) return '12pm';
+    return hour < 12 ? `${hour}am` : `${hour - 12}pm`;
+  }
 }
 
 // ── Peak time bar ──────────────────────────────────────────────────────
@@ -113,7 +121,7 @@ function PeakTimeChart({
 }) {
   const reducedMotion = useReducedMotion();
   const { spring } = useMotionConfig();
-  const { t } = useAppTranslation('poster');
+  const { t, i18n } = useAppTranslation('poster');
   const progress = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
@@ -157,15 +165,15 @@ function PeakTimeChart({
         })}
       </View>
       <View style={styles.peakTimeHourLabels}>
-        {HOUR_LABELS.map((label) => (
-          <Text key={label} style={styles.peakTimeHourText}>
-            {label}
+        {HOUR_LABEL_HOURS.map((hour) => (
+          <Text key={hour} style={styles.peakTimeHourText}>
+            {formatHourLabel(hour, i18n.language)}
           </Text>
         ))}
       </View>
       {peakHour !== undefined && (
         <Text style={styles.peakTimeCaption}>
-          {t('activity.mostActiveAt', { time: formatHourLabel(peakHour) })}
+          {t('activity.mostActiveAt', { time: formatHourLabel(peakHour, i18n.language) })}
         </Text>
       )}
     </View>
@@ -226,6 +234,12 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
     if (isRefresh) setIsRefreshing(true);
     else setIsLoading(true);
     try {
+      // Guard: a missing storyId would fetch /poster-stories/undefined —
+      // treat it as a load failure rather than a malformed request.
+      if (!storyId) {
+        setLoadError(true);
+        return;
+      }
       // The activity endpoint carries engagement only; the story's true
       // frame count comes from the story detail (owner-accessible even
       // after expiry), so the completion metric has a real denominator.
@@ -305,7 +319,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
   // re-render of all visible activity rows on every parent state change.
   // (Audit §FlashList v2 / LIST_RENDERING_POLICY.md §3.1)
   const renderViewer = useCallback(({ item }: { item: ActivityData['viewers'][0] }) => (
-    <View style={styles.row} accessibilityLabel={`@${item.username ?? item.userId} viewed ${item.viewedFrameCount} frame${item.viewedFrameCount !== 1 ? 's' : ''}`}>
+    <View style={styles.row} accessibilityLabel={t('activity.viewedFramesA11y', { user: `@${item.username ?? item.userId}`, count: item.viewedFrameCount })}>
       {item.avatar ? (
         <CachedImage
           uri={item.avatar}
@@ -380,8 +394,11 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
   ), [styles, t]);
 
   // ── Sticker engagement render ────────────────────────────────────────
-  // Renders style vote entries (avatar + username + selected option).
-  // Poll and quiz results are aggregated in the header component below.
+  // The backend records style-vote, poll, and quiz responses in the same
+  // poster_style_votes table, so `styleVotes` already carries all three —
+  // the payload just doesn't distinguish which sticker type each row came
+  // from. The row copy therefore says "voted on a sticker" rather than
+  // claiming every row is a style poll.
   const renderStyleVote = useCallback(({ item }: { item: ActivityData['styleVotes'][0] }) => (
     <View style={styles.row} accessibilityLabel={t('activity.votedA11y', { user: `@${item.username ?? item.userId}` })}>
       <View style={[styles.avatar, styles.avatarPlaceholder, styles.voteAvatar]}>
@@ -389,7 +406,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
       </View>
       <View style={styles.rowContent}>
         <Text style={styles.rowTitle}>@{item.username ?? item.userId}</Text>
-        <Text style={styles.rowSubtitle}>{t('activity.votedInStylePoll')}</Text>
+        <Text style={styles.rowSubtitle}>{t('activity.votedOnSticker')}</Text>
       </View>
       <Text style={styles.rowTime}>
         {formatRelativeTime(item.createdAt, t)}
@@ -455,6 +472,40 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
       </View>
     );
   };
+
+  // Missing storyId — render an honest error rather than fetching
+  // /poster-stories/undefined/activity or a skeleton that never resolves.
+  // No retry affordance: the params can't fix themselves.
+  if (!storyId) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <View style={styles.topBar}>
+          <AnimatedPressable
+            onPress={() => navigation.goBack()}
+            style={styles.iconBtn}
+            activeOpacity={0.7}
+            scaleValue={0.97}
+            hapticFeedback="light"
+            accessibilityLabel={t('activity.backLabel')}
+            accessibilityHint={t('activity.backHint')}
+            accessibilityRole="button"
+          >
+            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
+          </AnimatedPressable>
+          <Text style={styles.topTitle}>{t('activity.title')}</Text>
+          <View style={styles.iconBtn} />
+        </View>
+        <View style={styles.errorBody}>
+          <View style={styles.errorIconWrap}>
+            <AppIcon name="alert-circle-outline" size={IconSize.hero} color={colors.textMuted} />
+          </View>
+          <Text style={styles.errorTitle}>{t('activity.missingStoryTitle')}</Text>
+          <Text style={styles.errorHint}>{t('activity.missingStoryHint')}</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (isLoading) {
     return (

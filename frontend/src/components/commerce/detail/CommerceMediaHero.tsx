@@ -111,6 +111,7 @@ export function CommerceMediaHero({
         showDefaultControls={false}
         showPageIndicator={false}
         showThumbnailStrip={showThumbnailStrip}
+        thumbnailPlacement="below"
       />
       <CommerceDetailMediaRail
         onBack={onBack}

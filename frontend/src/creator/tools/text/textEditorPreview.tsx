@@ -12,8 +12,9 @@ import Svg, { Path as SvgPath } from 'react-native-svg';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { buildCaptionHighlightPath, type CaptionLineRect } from '../../../../modules/thryft-media-export/src/captionHighlightPath';
 import { textColorSegments, type TextColorRange } from '../../../../modules/thryft-media-export/src/textColorRanges';
+import { treatmentCopies } from '../../../../modules/thryft-media-export/src/textTreatments';
 import type { CreatorColor } from '../../color';
-import { colorToRgba } from './textEditorShared';
+import { colorToRgba, type TreatmentKey } from './textEditorShared';
 import { useEditorStyles } from './textEditorStyles';
 
 export interface TextEditorPreviewProps {
@@ -26,6 +27,10 @@ export interface TextEditorPreviewProps {
   strokeEnabled: boolean;
   strokeColor: CreatorColor;
   strokeOffsets: Array<{ width: number; height: number }>;
+  /** Composed glyph treatment underlay (IG text_* catalog). */
+  treatment?: TreatmentKey;
+  /** Fill color the treatment tints its copies from. */
+  fillColor: CreatorColor;
   bgEnabled: boolean;
   bgColor: CreatorColor;
   bgRadius: number;
@@ -43,6 +48,8 @@ export function TextEditorPreview({
   strokeEnabled,
   strokeColor,
   strokeOffsets,
+  treatment,
+  fillColor,
   bgEnabled,
   bgColor,
   bgRadius,
@@ -89,11 +96,35 @@ export function TextEditorPreview({
     };
   }, [highlightBg, rawLines, bgPaddingX, bgPaddingY, bgRadius, previewTextBase.fontSize, previewTextBase.textAlign]);
 
-  const textNode = strokeEnabled && strokeOffsets.length > 0 ? (
+  /* Treatment underlay + stroke ring, one stack — the same shadowed-copy
+   * technique the canvas' TextLayerContent uses, evaluated by the shared
+   * module so the sheet preview, the canvas and both exporters draw the
+   * same silhouette copies at the same offsets. */
+  const previewFontPx = typeof previewTextBase.fontSize === 'number' ? previewTextBase.fontSize : 16;
+  const underlayCopies = useMemo(() => {
+    const copies: Array<{ key: string; offset: { width: number; height: number }; color: string; blur: number }> = [];
+    if (treatment && treatment !== 'none') {
+      for (const copy of treatmentCopies(treatment, fillColor, previewFontPx)) {
+        copies.push({
+          key: `fx-${copies.length}`,
+          offset: { width: copy.dx, height: copy.dy },
+          color: colorToRgba(copy.color),
+          blur: copy.blur });
+      }
+    }
+    if (strokeEnabled && strokeOffsets.length > 0) {
+      const color = colorToRgba(strokeColor);
+      strokeOffsets.forEach((offset, i) => copies.push({
+        key: `stroke-${i}`, offset, color, blur: 0 }));
+    }
+    return copies;
+  }, [treatment, fillColor, previewFontPx, strokeEnabled, strokeOffsets, strokeColor]);
+
+  const textNode = underlayCopies.length > 0 ? (
         <View style={styles.strokePreviewWrap}>
-          {strokeOffsets.map((offset, i) => (
+          {underlayCopies.map((copy) => (
             <Text
-              key={`stroke-${i}`}
+              key={copy.key}
               style={[
                 previewTextBase,
                 {
@@ -102,9 +133,9 @@ export function TextEditorPreview({
                   right: 0,
                   top: 0,
                   color: 'transparent',
-                  textShadowColor: colorToRgba(strokeColor),
-                  textShadowOffset: offset,
-                  textShadowRadius: 0 },
+                  textShadowColor: copy.color,
+                  textShadowOffset: copy.offset,
+                  textShadowRadius: copy.blur },
               ]}
               accessible={false}
               importantForAccessibility="no-hide-descendants"

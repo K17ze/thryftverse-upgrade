@@ -242,6 +242,11 @@ export function formatAuctionIze(izeAmount: number, locale: string = readerLocal
   return `${grouped(izeAmount, 2, locale)} 1ZE`;
 }
 
+/** GBP read-model values remain GBP; token settlement uses formatCoOwnIze. */
+export function formatCoOwnGbp(amount: number | null | undefined): string {
+  return amount == null || !Number.isFinite(amount) ? '—' : formatFiatAmount(amount, 'GBP', 2);
+}
+
 export function formatCoOwnIze(
   izeAmount: number,
   fractionDigits: number = 2,

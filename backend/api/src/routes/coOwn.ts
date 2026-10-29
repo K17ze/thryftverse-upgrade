@@ -2074,6 +2074,7 @@ app.get('/co-own/assets', async (request) => {
     // Free-text filter over title, category, issuer username and jurisdiction.
     // search. Without it the client can only filter already-loaded pages.
     search: z.string().max(200).optional(),
+    category: z.string().trim().min(1).max(100).optional(),
     segment: z.enum(['offerings', 'trading']).optional(),
     // Server-side ordering — the hub's sort control must be true across
     // all pages, not a client re-sort of whatever pages happened to load.
@@ -2139,6 +2140,11 @@ app.get('/co-own/assets', async (request) => {
   if (issuerId) {
     whereParams.push(issuerId);
     whereConditions.push(`sa.issuer_id = $${whereParams.length}`);
+  }
+
+  if (parsedQuery.category) {
+    whereParams.push(parsedQuery.category);
+    whereConditions.push(`LOWER(l.category) = LOWER($${whereParams.length})`);
   }
 
   const searchTerm = search?.trim();
@@ -2256,6 +2262,7 @@ app.get('/co-own/watchlist', async (request) => {
       // Free-text filter over title, category, issuer username and
       // jurisdiction — identical fields to the catalogue search.
       search: z.string().max(200).optional(),
+      category: z.string().trim().min(1).max(100).optional(),
       // 'watched' preserves the historical ordering (most recently starred
       // first); the market sorts reuse the catalogue's clause semantics.
       sort: z
@@ -2296,6 +2303,11 @@ app.get('/co-own/watchlist', async (request) => {
   const whereConditions: string[] = [];
   const whereParams: Array<string | number> = [userId];
   whereConditions.push('w.user_id = $1');
+
+  if (parsedQuery.category) {
+    whereParams.push(parsedQuery.category);
+    whereConditions.push(`LOWER(l.category) = LOWER($${whereParams.length})`);
+  }
 
   const searchTerm = search?.trim();
   if (searchTerm) {
@@ -2636,7 +2648,7 @@ app.post('/co-own/assets', async (request, reply) => {
       return { ok: false, error: 'Listing is not available for co-own (it may already be sold, paused, or fractionalized)', code: 'LISTING_NOT_COOWNABLE' };
     }
 
-    const resolvedTitle = payload.title ?? `${listing.title} Fraction Pool`;
+    const resolvedTitle = payload.title ?? listing.title;
     const resolvedImage = payload.imageUrl ?? listing.image_url;
 
     result = await client.query<{

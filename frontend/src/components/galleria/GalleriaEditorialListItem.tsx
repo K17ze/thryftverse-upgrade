@@ -44,7 +44,9 @@ export const GalleriaEditorialListItem = React.memo(function GalleriaEditorialLi
           style={styles.editorialHeroGradient}
         />
         <View style={styles.editorialHeroOverlay} pointerEvents="none">
-          <Text style={styles.editorialReadTime}>{editorial.readTime}</Text>
+          {editorial.readTime ? (
+            <Text style={styles.editorialReadTime}>{editorial.readTime}</Text>
+          ) : null}
         </View>
       </View>
       <View style={styles.editorialContent}>

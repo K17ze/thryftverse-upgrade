@@ -7,7 +7,7 @@ export {
   normToPx,
   pxToNorm } from './MoodboardCanvasItem';
 export type { CanvasItemProps } from './MoodboardCanvasItem';
-export { PickerTile, PICKER_TILE_SIZE, PICKER_TILE_GAP } from './MoodboardPickerTile';
+export { PickerTile, PICKER_TILE_SIZE, PICKER_TILE_GAP, PICKER_TILE_RADIUS } from './MoodboardPickerTile';
 export type { PickerTileProps } from './MoodboardPickerTile';
 export { ThemeChip } from './MoodboardThemeChip';
 export type { ThemeChipProps } from './MoodboardThemeChip';

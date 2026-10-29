@@ -61,6 +61,18 @@ export interface AudioConfig {
   // the full track (from startOffsetMs) is used.
   trimStartMs?: number;
   trimEndMs?: number;
+  // ── Selected-track metadata ──
+  // Populated by the sheet when a library/voiceover track is selected so
+  // the music layer payload records the real track (trackName/artistName/
+  // previewUrl feed the sticker label and the waveform in posterDerived).
+  // Absent today — the library backend does not exist and no track can be
+  // selected — but the fields are wired end-to-end for when it lands.
+  trackName?: string;
+  artistName?: string;
+  /** Source audio URI — feeds the music payload's `previewUrl`. */
+  previewUrl?: string;
+  /** Source duration — feeds the music payload's `durationMs`. */
+  durationMs?: number;
 }
 
 /**

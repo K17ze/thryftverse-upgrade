@@ -5,7 +5,6 @@
  */
 import React from 'react';
 import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { AppIcon } from '../../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import Reanimated, { type SharedValue, type AnimatedStyle } from 'react-native-reanimated';
 import { IconGrammar } from '../../../theme/designTokens';
@@ -79,11 +78,11 @@ export function CutoutToolTabs({
         accessibilityRole="button"
         accessibilityState={{ selected: tool === 'eraser' }}
       >
-        <AppIcon
-          name="brush-outline"
-          size="standard"
-          color={tool === 'eraser' ? 'brand' : 'textSecondary'}
-          decorative
+        <CreatorGlyph
+          name="eraser"
+          size={IconGrammar.standard}
+          color={tool === 'eraser' ? colors.brand : colors.textSecondary}
+          strokeWidth={IONICONS_MATCH_STROKE}
         />
         <Text style={[styles.toolSelectorLabel, { color: tool === 'eraser' ? colors.brand : colors.textSecondary }]}>
           Erase

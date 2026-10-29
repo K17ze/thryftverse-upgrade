@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Step 1 — pick the listing that backs the pool. Only the issuer's own
+ * Step 1 — pick the listing that backs the asset. Only the issuer's own
  * 'active' rows are selectable (the server re-checks ownership and status
  * on submit); a failed or empty inventory gets its own honest state.
  */
@@ -80,8 +80,8 @@ export function ListingStep({
         title="No eligible listings"
         subtitle={
           inventoryCount > 0
-            ? 'Your listings are all sold, paused or drafted — a pool needs an active listing behind it.'
-            : 'List an item first — a Co-Own pool is built on one of your active listings.'
+            ? 'Your listings are all sold, paused or drafted — Co-Own needs an active listing behind it.'
+            : 'List an item first — a Co-Own asset is built on one of your active listings.'
         }
         actionLabel="List an item"
         onAction={() => router.push('/sell')}
@@ -147,11 +147,11 @@ export function ListingStep({
       {selected ? (
         <SellField
           id="issue-title"
-          label="Pool title"
+          label="Asset title"
           optional
           done={draft.title.trim().length >= 3}
           error={errors.title}
-          hint={`Shown on the market. Blank keeps “${selected.title} Fraction Pool”.`}
+          hint={`Shown on the market. Blank keeps “${selected.title}”.`}
         >
           <input
             id="issue-title"
@@ -161,7 +161,7 @@ export function ListingStep({
               clearError('title');
             }}
             maxLength={180}
-            placeholder={`${selected.title} Fraction Pool`}
+            placeholder={`${selected.title}`}
             aria-invalid={!!errors.title}
             aria-describedby={errors.title ? 'issue-title-error' : undefined}
             className={INPUT_CLASS}

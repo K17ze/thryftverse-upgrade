@@ -19,7 +19,7 @@ export interface MediaReference {
   uri: string;
   finalizationId?: string;
   mediaAssetId?: string;
-  mediaType: 'image' | 'video';
+  mediaType: 'image' | 'video' | 'audio';
   /**
    * The expectedMedia role that corresponds to this field. Must match the
    * server's role string exactly — coverage is keyed on (layerId, role).
@@ -53,6 +53,8 @@ export function isLocalUri(uri: string): boolean {
  *             thumbnailUri (role: 'thumbnail') → thumbnailFinalizationId / thumbnailMediaAssetId
  *  - product: snapshotImageUrl (role: 'product-snapshot') → snapshotMediaFinalizationId / snapshotMediaAssetId
  *  - look:    snapshotImageUrl (role: 'look-snapshot')    → snapshotMediaFinalizationId / snapshotMediaAssetId
+ *  - music:   previewUrl (role: 'music-audio')   → previewFinalizationId / previewMediaAssetId
+ *             artworkUrl (role: 'music-artwork') → artworkFinalizationId / artworkMediaAssetId
  *
  * Non-media layers (text, mention, vote, quiz, etc.) produce no references.
  */
@@ -118,12 +120,57 @@ export function walkMediaReferences(doc: CreatorDocument): MediaReference[] {
             role: 'thumbnail',
           });
         }
+        // Green-screen background — the chroma-key backdrop image is a
+        // separate media-bearing asset that must upload + bind a receipt
+        // like the primary media. Mirrors the server walker's
+        // 'green-screen-background' entry (coverage is (layerId, role)).
+        if (
+          layer.payload.greenScreen?.backgroundUri
+          || layer.payload.greenScreenBackgroundFinalizationId
+          || layer.payload.greenScreenBackgroundMediaAssetId
+        ) {
+          refs.push({
+            layerId: layer.id,
+            field: 'greenScreenBackgroundUri',
+            uri: layer.payload.greenScreen?.backgroundUri ?? '',
+            finalizationId: layer.payload.greenScreenBackgroundFinalizationId,
+            mediaAssetId: layer.payload.greenScreenBackgroundMediaAssetId,
+            mediaType: 'image',
+            role: 'green-screen-background',
+          });
+        }
       } else if (layer.type === 'gif') {
         if (layer.payload.stillUrl || layer.payload.stillFinalizationId || layer.payload.stillMediaAssetId) {
           refs.push({ layerId: layer.id, field: 'stillUrl', role: 'gif-still',
             uri: layer.payload.stillUrl ?? '', mediaType: 'image',
             finalizationId: layer.payload.stillFinalizationId,
             mediaAssetId: layer.payload.stillMediaAssetId });
+        }
+      } else if (layer.type === 'music') {
+        // Track audio — the file the viewer plays for the music sticker.
+        // Mirrors the server walker's 'music-audio' entry.
+        if (layer.payload.previewUrl || layer.payload.previewFinalizationId || layer.payload.previewMediaAssetId) {
+          refs.push({
+            layerId: layer.id,
+            field: 'previewUrl',
+            uri: layer.payload.previewUrl ?? '',
+            finalizationId: layer.payload.previewFinalizationId,
+            mediaAssetId: layer.payload.previewMediaAssetId,
+            mediaType: 'audio',
+            role: 'music-audio',
+          });
+        }
+        // Cover art on the music chip. Mirrors 'music-artwork'.
+        if (layer.payload.artworkUrl || layer.payload.artworkFinalizationId || layer.payload.artworkMediaAssetId) {
+          refs.push({
+            layerId: layer.id,
+            field: 'artworkUrl',
+            uri: layer.payload.artworkUrl ?? '',
+            finalizationId: layer.payload.artworkFinalizationId,
+            mediaAssetId: layer.payload.artworkMediaAssetId,
+            mediaType: 'image',
+            role: 'music-artwork',
+          });
         }
       } else if (layer.type === 'product') {
         if (layer.payload.snapshotImageUrl || layer.payload.snapshotMediaFinalizationId || layer.payload.snapshotMediaAssetId) {

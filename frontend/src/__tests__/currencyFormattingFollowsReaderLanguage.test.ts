@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, FEE_RATE_PERCENT_DIGITS, formatFeeRateFromBasisPoints, formatIzeAmount, formatIzeBalance, formatIzeRequirement, formatPrice, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, parseAmountInput, percentNumberToRatio, currencyWriteConvention, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
+import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatCoOwnGbp, formatFiatAmount, FEE_RATE_PERCENT_DIGITS, formatFeeRateFromBasisPoints, formatIzeAmount, formatIzeBalance, formatIzeRequirement, formatPrice, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, parseAmountInput, percentNumberToRatio, currencyWriteConvention, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
@@ -239,16 +239,16 @@ describe('a quote in a trading ladder is grouped the way its reader reads number
     // screen reader hears are the numbers on the screen. The level row builds its price once and uses it
     // in the row, in the stacked row and in the label that describes the row.
     expect(book.match(/levelPriceText/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(book).toContain('levelPriceText} 1ZE');
+    expect(book).toContain('levelPriceText} GBP');
     expect(depthChart.match(/bestBidText/g)?.length).toBeGreaterThanOrEqual(2);
     expect(depthChart.match(/bestAskText/g)?.length).toBeGreaterThanOrEqual(2);
     expect(depthChart.match(/midPriceText/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(depthChart).toContain('best bid ${bestBidText} 1ZE');
+    expect(depthChart).toContain('best bid ${bestBidText} GBP');
     // A spoken ladder has no column header, so speech names the unit; a drawn ladder does have one, so
     // the rows do not repeat it. Both halves of that are checked, because either one alone is a defect.
-    expect(book).toContain('Price · 1ZE');
+    expect(book).toContain('Price · GBP');
     expect(book).not.toContain('levelPriceText} 1ZE 1ZE');
-    expect(book).toContain('1ZE, ');
+    expect(book).toContain('GBP, ');
     // The units in the same sentence were ungrouped while the units on the row were grouped.
     expect(book).toContain('${formatFullCount(level.size)} units');
     expect(book).toContain('${formatFullCount(cumulative)} cumulative units');
@@ -1206,9 +1206,9 @@ describe('the wallet writes its own unit the way the reader reads numbers', () =
 
   it('and the confirmation receipt stops hand-building the rate and the reference currency beside it', () => {
     const confirm = readSurface('../screens/TradeConfirmScreen.tsx');
-    expect(confirm).toContain('groupedNumber(value, 2)');
+    expect(confirm).toContain('formatCoOwnIze(maxReserved1ze, 3)');
     expect(confirm).toContain('formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS)');
-    expect(confirm).toContain("formatFiatAmount(netValue, 'GBP')");
+    expect(confirm).toContain('totalLabel={formatCoOwnGbp(netValue)}');
     expect(confirm).not.toContain(stripTrailingZeros);
     expect(confirm).not.toMatch(/toLocaleString\(['"]en-GB['"]/);
     expect(confirm).not.toMatch(/toLocaleString\(readerLocale\(\), \{ minimumFractionDigits/);
@@ -1404,5 +1404,18 @@ describe('a format request is answered by one formatter, not one per value', () 
     expect(formatAuctionIze(1234.5, 'de')).toBe('1.234,50 1ZE');
     expect(groupedNumber(1234.5, 2, 'en-GB')).toBe('1,234.50');
     expect(formatRatePercent(0.124, 1, { locale: 'de' })).toBe('12,4\u00a0%');
+  });
+});
+
+
+describe('Co-Own GBP read models keep their denomination', () => {
+  it('formats GBP without relabelling it as settlement tokens', () => {
+    expect(formatCoOwnGbp(1234.5)).toBe('£1,234.50');
+    expect(formatCoOwnGbp(0)).toBe('£0.00');
+  });
+  it('keeps missing and non-finite valuations unavailable', () => {
+    for (const value of [null, undefined, NaN, Infinity]) {
+      expect(formatCoOwnGbp(value)).toBe('—');
+    }
   });
 });

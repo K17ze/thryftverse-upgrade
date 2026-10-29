@@ -14,12 +14,13 @@
  * previously a `useMemo` in the screen.
  */
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, type ViewStyle, type TextStyle } from 'react-native';
+import { View, Text, Pressable, ScrollView, type ViewStyle, type TextStyle } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
 
-import { Control, Radius } from '../../../theme/designTokens';
+import { Control } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { SheetContainer } from '../../shared/CreatorAnimations';
 import { OverflowItem } from '../../studio/OverflowMenu';
 import type { ToolDefinition } from '../../core/toolRegistry';
 import type { ActiveSheet } from '../useActiveSheet';
@@ -52,9 +53,6 @@ export interface PosterOverflowSectionsInput {
  * parent passes its full `styles` object; only these keys are read.
  */
 export interface PosterOverflowSurfaceStyles {
-  overflowContainer: ViewStyle;
-  overflowBackdrop: ViewStyle;
-  overflowMenu: ViewStyle;
   overflowHeader: ViewStyle;
   overflowClose: ViewStyle;
   overflowClosePressed: ViewStyle;
@@ -69,9 +67,6 @@ export interface PosterOverflowSurfaceProps {
   styles: PosterOverflowSurfaceStyles;
   /** Theme colors. */
   colors: ThemeColors;
-  screenHeight: number;
-  /** Bottom safe-area inset (padding under the sheet). */
-  bottomInset: number;
   /** Closes the sheet (backdrop, close button, and after each tool tap). */
   closeSheet: () => void;
   /** Opens a mutually-exclusive sheet (a11y editors, help). */
@@ -141,8 +136,6 @@ export function buildPosterOverflowSections({
 export function PosterOverflowSurface({
   styles,
   colors,
-  screenHeight,
-  bottomInset,
   closeSheet,
   openSheet,
   overflowSections,
@@ -155,25 +148,13 @@ export function PosterOverflowSurface({
       : title === 'Accessibility'
         ? t('composer.overflowAccessibility')
         : t('composer.overflowProject');
+  // One sheet template owns the chrome: SheetChrome.radius top corners,
+  // the 32x4 grabber, the themed overlay scrim, the slide-up entrance and
+  // swipe-to-dismiss. This surface used to hand-roll all of it (and drew a
+  // different scrim and a 16px radius doing so).
   return (
-    <View style={styles.overflowContainer}>
-      <Pressable
-        style={styles.overflowBackdrop}
-        onPress={closeSheet}
-        accessibilityLabel={t('composer.closeTools')}
-        accessibilityHint={t('composer.closeToolsHint')}
-        accessibilityRole="button"
-      />
-      <View
-        style={[
-          styles.overflowMenu,
-          { maxHeight: Math.min(screenHeight * 0.68, 620), paddingBottom: bottomInset },
-        ]}
-        accessibilityViewIsModal
-      >
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceElevated, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl }]} />
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
-        <View style={styles.overflowHeader}>
+    <SheetContainer visible onClose={closeSheet} maxHeight={0.68}>
+      <View style={styles.overflowHeader}>
           <Pressable
             onPress={closeSheet}
             style={({ pressed }) => [styles.overflowClose, pressed && styles.overflowClosePressed]}
@@ -220,6 +201,7 @@ export function PosterOverflowSurface({
             />
             <OverflowItem
               icon="swap-vertical-outline"
+              glyph="arrange"
               label={t('composer.arrangePrecisely')}
               onPress={() => { openSheet('a11yZOrder'); closeSheet(); }}
             />
@@ -253,7 +235,6 @@ export function PosterOverflowSurface({
             </View>
           )}
         </ScrollView>
-      </View>
-    </View>
+    </SheetContainer>
   );
 }

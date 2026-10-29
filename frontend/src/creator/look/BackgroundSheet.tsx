@@ -31,6 +31,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { localizeEntryMedia } from '../studio/context/entryMediaLocalize';
 import {
   useCreatorColorHistory,
   toHexString,
@@ -264,10 +265,18 @@ export function BackgroundSheet({
         quality: 0.92 });
       if (!result.canceled && result.assets?.[0]?.uri) {
         haptic.medium();
+        // Localize the picked URI — a content:// grant held in the
+        // background slot dies with the picker; Skia can't decode it.
+        const [asset] = await localizeEntryMedia([{
+          uri: result.assets[0].uri,
+          kind: 'image',
+          width: result.assets[0].width,
+          height: result.assets[0].height,
+        }]);
         setDraft((prev) => ({
           ...prev,
           type: 'image',
-          value: result.assets[0].uri,
+          value: asset.uri,
           imageBlur: prev.imageBlur ?? 0 }));
       }
     } catch {

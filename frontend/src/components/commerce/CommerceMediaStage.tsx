@@ -748,6 +748,8 @@ export interface CommerceMediaStageProps {
    * pages default to swipe pagination so the hero is not duplicated by chrome.
    */
   showThumbnailStrip?: boolean;
+  /** Inspection rail on the page canvas, leaving the photograph unobstructed. */
+  thumbnailPlacement?: 'overlay' | 'below';
   onActiveIndexChange?: (index: number) => void;
   /** Keeps the inline stage aligned with the last fullscreen page. */
   initialIndex?: number;
@@ -806,6 +808,7 @@ export function CommerceMediaStage({
   overlayTopContent,
   overlayBottomContent,
   showThumbnailStrip = false,
+  thumbnailPlacement = 'overlay',
   onActiveIndexChange,
   initialIndex = 0,
   showPageIndicator = true,
@@ -817,6 +820,7 @@ export function CommerceMediaStage({
   const reducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(initialIndex);
   const listRef = useRef<FlatList<any>>(null);
+  const thumbnailListRef = useRef<FlatList<ProductMediaItem>>(null);
   // Zoom hint — shows a subtle magnifying glass on first view, fades out
   // after 2.5s or on first zoom interaction. Airbnb pattern: one-time
   // visual cue that pinch-to-zoom is available.
@@ -947,7 +951,7 @@ export function CommerceMediaStage({
   const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 });
 
   const scrollToIndex = (index: number) => {
-    listRef.current?.scrollToIndex({ index, animated: true });
+    listRef.current?.scrollToIndex({ index, animated: !reducedMotion });
   };
 
   const announceMedia = (index: number) => {
@@ -956,7 +960,74 @@ export function CommerceMediaStage({
     );
   };
 
+  useEffect(() => {
+    if (!showThumbnailStrip || mediaItems.length < 2) return;
+    thumbnailListRef.current?.scrollToIndex({ index: Math.min(Math.max(activeIndex, 0), mediaItems.length - 1), viewPosition: 0.5, animated: !reducedMotion });
+  }, [activeIndex, showThumbnailStrip, mediaItems.length, reducedMotion, thumbnailPlacement]);
+
+  const thumbnailRail = showThumbnailStrip && mediaItems.length > 1 ? (
+    <View style={[styles.thumbnailStrip, thumbnailPlacement === 'below' && styles.thumbnailStripBelow]} pointerEvents="box-none">
+      <FlatList
+        ref={thumbnailListRef}
+        testID="commerce-photo-thumbnails"
+        data={mediaItems}
+        keyExtractor={(item, i) => item.id ?? `${item.uri}-${i}`}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={[styles.thumbnailContent, thumbnailPlacement === 'below' && { gap: Space.sm }]}
+        getItemLayout={(_, index) => ({ length: thumbnailPlacement === 'below' ? 60 : 46, offset: (thumbnailPlacement === 'below' ? 60 : 46) * index, index })}
+        onScrollToIndexFailed={({ index }) => thumbnailListRef.current?.scrollToOffset({ offset: index * (thumbnailPlacement === 'below' ? 60 : 46), animated: false })}
+        renderItem={({ item, index }) => {
+          const isActive = index === activeIndex;
+          const isVid = item.kind === 'video';
+          return (
+            <Pressable
+              onPress={() => {
+                scrollToIndex(index);
+                announceMedia(index);
+              }}
+              accessibilityLabel={`View ${isVid ? 'video' : 'image'} ${index + 1}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
+              style={({ pressed }) => [styles.thumbnail, thumbnailPlacement === 'below' && styles.thumbnailBelow, isActive && styles.thumbnailActive, thumbnailPlacement === 'below' && isActive && { borderColor: colors.textPrimary }, pressed && styles.thumbnailPressed]}
+
+              hitSlop={Control.glyphHitSlop}>
+              {/* A video page uses its poster frame as the thumb —
+                  a real authored still beats a dark box, and it
+                  honours the same focal crop the stills get. Only
+                  when no poster exists does the glyph fallback
+                  render. */}
+              {isVid && !item.posterUri ? (
+                <View style={[styles.thumbnailImage, styles.thumbnailVideoFallback]}>
+                  <AppIcon name="play-circle" size={IconSize.md} color="textPrimary" />
+                </View>
+              ) : (
+                <CachedImage
+                  uri={isVid ? (item.posterUri ?? item.uri) : item.uri}
+                  previewUri={item.blurhash ? undefined : (item.lqip ?? undefined)}
+                  blurhash={item.blurhash ?? undefined}
+                  derivatives={isVid ? undefined : item.derivatives}
+                  downscaleWidth={thumbnailPlacement === 'below' ? 52 : 40}
+                  style={styles.thumbnailImage}
+                  containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.sm }}
+                  contentFit="cover"
+                  focalPoint={item.focalPoint ?? undefined}
+                />
+              )}
+              {isVid && (
+                <View style={styles.thumbnailVideoBadge}>
+                  <AppIcon name="play" variant="filled" size={IconSize.micro} color="scrimTextPrimary" />
+                </View>
+              )}
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  ) : null;
+
   return (
+    <View collapsable={false}>
     <Reanimated.View style={[styles.heroContainer, { height: heroHeight }, heroStyle]}>
       {mediaItems.length === 0 ? (
         // Premium fallback hero — matches Thryftverse visual language.
@@ -1129,67 +1200,9 @@ export function CommerceMediaStage({
         </View>
       )}
 
-      {(overlayBottomContent || (showThumbnailStrip && mediaItems.length > 1)) && (
+      {(overlayBottomContent || (thumbnailPlacement === 'overlay' && showThumbnailStrip && mediaItems.length > 1)) && (
         <Reanimated.View style={[styles.overlayBottomZone, bottomContentStyle]} pointerEvents="box-none">
-          {showThumbnailStrip && mediaItems.length > 1 && (
-            // In-flow inside the bottom zone so the thumbnail rail stacks
-            // above the identity overlay instead of overlapping it.
-            // box-none keeps the strip's padding area swipe-through.
-            <View style={styles.thumbnailStrip} pointerEvents="box-none">
-              <FlatList
-                data={mediaItems}
-                keyExtractor={(item, i) => item.id ?? `${item.uri}-${i}`}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.thumbnailContent}
-                renderItem={({ item, index }) => {
-                  const isActive = index === activeIndex;
-                  const isVid = item.kind === 'video';
-                  return (
-                    <Pressable
-                      onPress={() => {
-                        scrollToIndex(index);
-                        announceMedia(index);
-                      }}
-                      accessibilityLabel={`View ${isVid ? 'video' : 'image'} ${index + 1}`}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: isActive }}
-                      style={({ pressed }) => [styles.thumbnail, isActive && styles.thumbnailActive, pressed && styles.thumbnailPressed]}
-
-                      hitSlop={Control.glyphHitSlop}>
-                      {/* A video page uses its poster frame as the thumb —
-                          a real authored still beats a dark box, and it
-                          honours the same focal crop the stills get. Only
-                          when no poster exists does the glyph fallback
-                          render. */}
-                      {isVid && !item.posterUri ? (
-                        <View style={[styles.thumbnailImage, styles.thumbnailVideoFallback]}>
-                          <AppIcon name="play-circle" size={IconSize.md} color="scrimTextPrimary" />
-                        </View>
-                      ) : (
-                        <CachedImage
-                          uri={isVid ? (item.posterUri ?? item.uri) : item.uri}
-                          previewUri={item.blurhash ? undefined : (item.lqip ?? undefined)}
-                          blurhash={item.blurhash ?? undefined}
-                          derivatives={isVid ? undefined : item.derivatives}
-                          downscaleWidth={40}
-                          style={styles.thumbnailImage}
-                          containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.sm }}
-                          contentFit="cover"
-                          focalPoint={item.focalPoint ?? undefined}
-                        />
-                      )}
-                      {isVid && (
-                        <View style={styles.thumbnailVideoBadge}>
-                          <AppIcon name="play" variant="filled" size={IconSize.micro} color="scrimTextPrimary" />
-                        </View>
-                      )}
-                    </Pressable>
-                  );
-                }}
-              />
-            </View>
-          )}
+          {thumbnailPlacement === 'overlay' && thumbnailRail}
           {overlayBottomContent}
         </Reanimated.View>
       )}
@@ -1242,6 +1255,8 @@ export function CommerceMediaStage({
       )}
 
     </Reanimated.View>
+    {thumbnailPlacement === 'below' && thumbnailRail}
+    </View>
   );
 }
 
@@ -1418,6 +1433,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   thumbnailStrip: {
     marginHorizontal: -Space.md,
     marginBottom: Space.sm },
+  thumbnailStripBelow: {
+    marginHorizontal: 0,
+    marginBottom: 0,
+    paddingVertical: Space.sm,
+    backgroundColor: colors.background,
+  },
+  thumbnailBelow: {
+    width: 52,
+    height: 60,
+    opacity: 1,
+    padding: 2,
+    borderRadius: Radius.sm,
+  },
   thumbnailContent: {
     paddingHorizontal: Space.md,
     gap: Space.xs + 2 },
@@ -1440,7 +1468,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: '100%',
     height: '100%' },
   thumbnailVideoFallback: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center' },
   thumbnailVideoBadge: {

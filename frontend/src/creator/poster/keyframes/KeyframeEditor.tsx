@@ -57,13 +57,17 @@ export interface KeyframeEditorProps {
   layerId: string;
   totalDurationMs: number;
   keyframes: Keyframe[];
-  layerDefaults: { x: number; rotation: number };
+  layerDefaults: { x: number; y: number; rotation: number };
   onAddKeyframe: (kf: Omit<Keyframe, 'id'>) => void;
   onUpdateKeyframe: (id: string, updates: Partial<Keyframe>) => void;
   onRemoveKeyframe: (id: string) => void;
 }
 
-const PROPERTIES: KeyframeProperty[] = ['position', 'scale', 'rotation', 'opacity'];
+// `position` is the legacy X-only track; `positionX`/`positionY` are the
+// split pair the renderer evaluates so keyframed motion can travel
+// vertically. All three stay authorable so existing single-axis tracks
+// remain visible and editable.
+const PROPERTIES: KeyframeProperty[] = ['position', 'positionX', 'positionY', 'scale', 'rotation', 'opacity'];
 const EASINGS: KeyframeEasing[] = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'spring'];
 const TIMELINE_HEIGHT = 44;
 const DIAMOND_SIZE = 14;
@@ -132,7 +136,8 @@ export function KeyframeEditor({
       const timeMs = xToTime(e.nativeEvent.locationX);
       haptic.selection();
       const value =
-        activeProperty === 'position' ? layerDefaults.x :
+        activeProperty === 'position' || activeProperty === 'positionX' ? layerDefaults.x :
+        activeProperty === 'positionY' ? layerDefaults.y :
         activeProperty === 'rotation' ? layerDefaults.rotation :
         1;
       onAddKeyframe({
@@ -418,6 +423,11 @@ function stepFor(property: KeyframeProperty): number {
     case 'rotation':
       return 1;
     case 'position':
+    case 'positionX':
+    case 'positionY':
+      // Position axes are normalized (0–1) — a step of 1 would fling the
+      // layer across the whole canvas. 0.05 moves 5% of the axis per tap.
+      return 0.05;
     default:
       return 1;
   }
@@ -439,9 +449,11 @@ function formatValue(value: number, property: KeyframeProperty): string {
     case 'rotation':
       return `${Math.round(value)}°`;
     case 'position':
+    case 'positionX':
+    case 'positionY':
     default:
-      // Position is normalized (0–1) in the poster composer; show as a
-      // percentage so the readout is meaningful rather than a raw fraction.
+      // Position axes are normalized (0–1) in the poster composer; show as
+      // a percentage so the readout is meaningful rather than a raw fraction.
       if (value >= 0 && value <= 1) return `${Math.round(value * 100)}%`;
       return `${Math.round(value)}px`;
   }

@@ -72,6 +72,14 @@ export const RecipeNodeSchema = z.discriminatedUnion('type', [
     type: z.literal('vignette'),
     amount: z.number(),
   }),
+  // Packed 3-D LUT — base64 RGB8 in canonical lattice order. Mirrors the
+  // frontend RecipeNodeSchema variant added for registry `ai:` inline LUT
+  // recipes; without it the web parse drops layers carrying them.
+  z.object({
+    type: z.literal('lut'),
+    size: z.number().int().min(2).max(64),
+    data: z.string().min(1).max(262144),
+  }),
 ]);
 export type RecipeNode = z.infer<typeof RecipeNodeSchema>;
 
@@ -192,6 +200,12 @@ const TextLayerPayloadSchema = z.object({
     .optional(),
   // Backward compat: legacy textEffect enum.
   textEffect: z.enum(['none', 'shadow', 'neon', 'outline', 'glow']).optional(),
+  // Composed treatment — mirrors TEXT_TREATMENT_IDS in
+  // modules/thryft-media-export/src/textTreatments.ts (vendored list;
+  // keep in sync or the web doc parser rejects newer documents).
+  textTreatment: z
+    .enum(['extrude', 'block', 'chromatic', 'offset', 'lift', 'matcha'])
+    .optional(),
   // Typography
   fontFamilyId: z.string().optional(),
   // Explicit authoring width opts into proportional typography. Absent
@@ -206,7 +220,18 @@ const TextLayerPayloadSchema = z.object({
   lineHeight: z.number().min(0.8).max(3).optional(),
   alignment: z.enum(['left', 'center', 'right', 'justify']).default('center'),
   opacity: z.number().min(0).max(1).default(1),
-  textAnimation: z.enum(['none', 'typewriter', 'bounce', 'fade', 'slide']).optional(),
+  // Mirrors TEXT_ANIMATION_IDS in the shared textTreatments module —
+  // a hard-coded subset here would reject documents authored on newer
+  // builds.
+  textAnimation: z
+    .enum([
+      'none', 'typewriter', 'bounce', 'fade', 'slide',
+      'glitchIn', 'glitchOut', 'wave', 'karaoke',
+      'blurIn', 'blurOut', 'displaceIn', 'displaceOut',
+      'stretch', 'bulge', 'softMaskIn', 'softMaskOut',
+      'path', 'crafty', 'spooky',
+    ])
+    .optional(),
   animation: z
     .object({
       type: z.enum(['fade', 'rise', 'type', 'pop', 'slide']),

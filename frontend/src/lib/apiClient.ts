@@ -158,6 +158,10 @@ function withCanonicalApiVersion(url: string) {
 function normalizeConfiguredBaseUrlForPlatform(url: string) {
   const normalized = withCanonicalApiVersion(url);
 
+  // Release builds must honor the configured host, including loopback used
+  // by an explicit ADB reverse tunnel. Emulator address translation is dev-only.
+  if (!__DEV__) return normalized;
+
   // A development .env commonly uses localhost so iOS/web can reach the host
   // service. Android emulators resolve localhost to the emulator itself; use
   // the standard host bridge without making every developer maintain a second

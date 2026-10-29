@@ -102,6 +102,7 @@ export interface PosterSheetStackProps {
   showReverse: boolean;
   showFreezeFrame: boolean;
   showAudioFade: boolean;
+  showMotion: boolean;
   showTextColorPicker: boolean;
   showTemplates: boolean;
 
@@ -214,6 +215,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
     showReverse,
     showFreezeFrame,
     showAudioFade,
+    showMotion,
     showTextColorPicker,
     showTemplates,
     setShowPreview,
@@ -305,6 +307,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         closeSheet={closeSheet}
         selectedLayer={selectedLayer}
         page={page}
+        document={document}
         updateLayer={updateLayer}
         showTransitions={showTransitions}
         currentTransitionId={currentTransitionId}
@@ -320,6 +323,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         showReverse={showReverse}
         showFreezeFrame={showFreezeFrame}
         showAudioFade={showAudioFade}
+        showMotion={showMotion}
         showTextColorPicker={showTextColorPicker}
         setShowTextColorPicker={setShowTextColorPicker}
         colorRecents={colorRecents}

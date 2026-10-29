@@ -14,6 +14,7 @@
 
 import type { CreatorDocument, CreatorLayer } from '../../core/projectStore/composition';
 import type { SpeedCurve } from '../speedcurves/SpeedCurveTypes';
+import { resolveTransitionDurationMs } from '../transitions/engine/transitionGraph';
 
 export interface TimeRange {
   startMs: number;
@@ -301,7 +302,9 @@ export function migrateDocumentToSequence(document: CreatorDocument): PosterSequ
           fromClipId: mediaLayer.id,
           toClipId: nextMediaLayer.id,
           presetId: page.transitionId,
-          durationMs: 300, // Default transition duration
+          // The resolved window length — preset default or the page's
+          // authored transitionDurationMs override (engine-clamped).
+          durationMs: resolveTransitionDurationMs(page.transitionId, page.transitionDurationMs),
         });
       }
     }
@@ -318,7 +321,7 @@ export function migrateDocumentToSequence(document: CreatorDocument): PosterSequ
           trackId: musicPayload.trackId ?? null,
           volume: musicPayload.volume ?? 1,
           startOffsetMs: musicPayload.startOffsetMs ?? 0,
-          originalVolume: 1,
+          originalVolume: musicPayload.originalVolume ?? 1,
           fadeInMs: musicPayload.fadeInMs ?? 0,
           fadeOutMs: musicPayload.fadeOutMs ?? 0,
         });

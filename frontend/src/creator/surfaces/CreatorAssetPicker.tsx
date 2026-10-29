@@ -1,8 +1,12 @@
 import React, {
   useState,
-  useCallback } from 'react';
+  useCallback,
+  useEffect,
+  useMemo } from 'react';
 import { createStableId } from '../../utils/createStableId';
 import type { CreatorLayer } from '../core/projectStore/composition';
+import type { MediaPaletteEntry } from '../color/ColorTypes';
+import { extractMediaPalette } from '../color/MediaPalette';
 
 // ── Extracted sheet components (Phase 2: Asset Picker Decomposition) ──
 // These replace the monolithic inline pickers with dedicated, reusable
@@ -12,6 +16,7 @@ import { TextEditorSheet } from '../tools/text/TextEditorSheet';
 import type { TextStyleConfig as NewTextStyleConfig } from '../tools/text/textStylePresets';
 import { StickerBrowserSheet } from '../tools/stickers/StickerBrowserSheet';
 import type { StickerDef as NewStickerDef } from '../tools/stickers/StickerCategories';
+import type { AutoStickerInput } from '../tools/stickers/AutoStickerRail';
 import { DrawingWorkspaceAdapter } from '../tools/drawing/DrawingWorkspaceAdapter';
 import type { DrawingScene } from '../tools/drawing/DrawingCompositionStage';
 import { AudioBrowserSheet } from '../tools/audio/AudioBrowserSheet';
@@ -93,9 +98,49 @@ function TextEditorAdapter({ onClose, onAddLayer, editingLayer }: { onClose: () 
   );
 }
 
+/**
+ * URI the auto-sticker rail can extract a palette from — the first visible
+ * media layer on the current page (falling back to the first page). Videos
+ * can't be decoded as images, so their thumbnail is the palette source;
+ * when a video has no thumbnail there is honestly no palette to derive.
+ */
+function stickerPaletteSourceUri(scene?: DrawingScene): string | undefined {
+  const page = scene?.page ?? scene?.document.pages[0];
+  const media = page?.layers.find(
+    (l): l is Extract<CreatorLayer, { type: 'media' }> =>
+      l.type === 'media' && !l.hidden,
+  );
+  if (!media) return undefined;
+  const { mediaType, mediaUri, thumbnailUri } = media.payload;
+  return mediaType === 'video' ? thumbnailUri : mediaUri;
+}
+
 /** Adapter for StickerBrowserSheet — converts sticker selection → layer. */
-function StickerBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
+function StickerBrowserAdapter({ onClose, onAddLayer, scene }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void; scene?: DrawingScene }) {
   const [subMode, setSubMode] = useState<AssetPickerMode | null>(null);
+
+  // Real palette for the Auto suggestions rail — extracted from the
+  // current media via MediaPalette (document + season/product signals
+  // come from the document itself; an empty palette still yields honest
+  // seasonal suggestions).
+  const [palette, setPalette] = useState<MediaPaletteEntry[]>([]);
+  const paletteUri = useMemo(() => stickerPaletteSourceUri(scene), [scene]);
+  useEffect(() => {
+    if (!paletteUri) {
+      setPalette([]);
+      return;
+    }
+    let alive = true;
+    extractMediaPalette(paletteUri).then((entries) => {
+      if (alive) setPalette(entries);
+    });
+    return () => { alive = false; };
+  }, [paletteUri]);
+
+  const autoStickerInput = useMemo<AutoStickerInput>(
+    () => ({ palette, document: scene?.document }),
+    [palette, scene],
+  );
 
   const handleStickerSelect = useCallback((sticker: NewStickerDef) => {
     if (sticker.interactive && sticker.pickerMode) {
@@ -105,7 +150,10 @@ function StickerBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; o
     }
     // Non-interactive sticker: create a layer directly
     if (sticker.emoji) {
-      // Emoji sticker → text layer with emoji as content
+      // Emoji sticker → text layer with emoji as content. The
+      // `isEmojiSticker` flag marks it as a sticker, not authored prose,
+      // so the tool rail routes it to the sticker tools rather than the
+      // font/alignment controls.
       onAddLayer({
         ...baseLayer(createStableId('text'), 10),
         type: 'text',
@@ -119,7 +167,8 @@ function StickerBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; o
           alignment: 'center',
           opacity: 1,
           textEffect: 'none',
-          textAnimation: 'none' } });
+          textAnimation: 'none',
+          isEmojiSticker: true } });
     } else if (sticker.iconRef) {
       // Icon-based sticker → decorative layer. Persist the picked glyph
       // (`icon`) so arrows keep their direction and symbols/decorative
@@ -155,6 +204,7 @@ function StickerBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; o
         onClose={() => setSubMode(null)}
         onAddLayer={onAddLayer}
         editingLayer={null}
+        drawingScene={scene}
       />
     );
   }
@@ -164,39 +214,100 @@ function StickerBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; o
       visible={true}
       onClose={onClose}
       onStickerSelect={handleStickerSelect}
+      autoStickerInput={autoStickerInput}
     />
   );
 }
 
+/** Whether the current page carries original audio to mix — a video
+    media layer. Audio the composition does not have is not offered. */
+function pageHasOriginalAudio(scene?: DrawingScene): boolean {
+  return (scene?.page?.layers ?? []).some(
+    (l) => l.type === 'media' && l.payload.mediaType === 'video' && !l.hidden,
+  );
+}
+
 /** Adapter for AudioBrowserSheet — converts audio config → music layer. */
-function AudioBrowserAdapter({ onClose, onAddLayer }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void }) {
+function AudioBrowserAdapter({ onClose, onAddLayer, editingLayer, scene }: { onClose: () => void; onAddLayer: (layer: CreatorLayer) => void; editingLayer?: CreatorLayer | null; scene?: DrawingScene }) {
+  const isEditing = editingLayer?.type === 'music';
+  const hasOriginalAudio = useMemo(() => pageHasOriginalAudio(scene), [scene]);
+
+  // Seed the sheet with the authored mix when re-opening it for an
+  // existing music layer.
+  const initialConfig = useMemo((): NewAudioConfig | undefined => {
+    if (editingLayer?.type !== 'music') return undefined;
+    const p = editingLayer.payload;
+    return {
+      trackId: p.trackId ?? null,
+      volume: p.volume ?? 1,
+      startOffsetMs: p.startOffsetMs ?? 0,
+      originalVolume: p.originalVolume ?? 1,
+      fadeInMs: p.fadeInMs ?? 0,
+      fadeOutMs: p.fadeOutMs ?? 0,
+      trimStartMs: p.trimStartMs,
+      trimEndMs: p.trimEndMs,
+      duckingEnabled: p.duckingEnabled,
+      duckingLevel: p.duckingLevel,
+      trackName: p.trackName,
+      artistName: p.artistName,
+      previewUrl: p.previewUrl,
+      durationMs: p.durationMs,
+    };
+  }, [editingLayer]);
+
   const handleConfirm = useCallback((config: NewAudioConfig) => {
-    // Create a music layer from the audio config.
-    // When no track is selected (trackId is null), this represents
-    // original-audio-only configuration — we still create the layer so
-    // the volume/offset settings are preserved.
-    onAddLayer({
-      ...baseLayer(createStableId('music'), 10),
-      type: 'music',
-      width: 0.3,
-      height: 0.08,
-      payload: {
-        trackName: config.trackId ? 'Selected track' : 'Original audio',
-        artistName: '',
-        startOffsetMs: config.startOffsetMs,
-        opacity: 1,
-        volume: 1,
-        fadeInMs: 0,
-        fadeOutMs: 0 } });
+    // Nothing was authored: no track picked and the original audio is
+    // either muted or absent. A music layer would carry no signal, so
+    // skip creating one.
+    if (!isEditing && !config.trackId && (config.originalVolume <= 0 || !hasOriginalAudio)) {
+      onClose();
+      return;
+    }
+    // Pass the real AudioConfig through to the music payload — every
+    // mix setting the user authored persists.
+    const payload = {
+      trackName: config.trackName ?? (config.trackId ? 'Selected track' : 'Original audio'),
+      artistName: config.artistName ?? '',
+      previewUrl: config.previewUrl,
+      trackId: config.trackId ?? undefined,
+      startOffsetMs: config.startOffsetMs,
+      // durationMs has a schema floor of 1000ms — a shorter source
+      // reports no duration rather than failing document validation on
+      // reload.
+      durationMs: config.durationMs !== undefined && config.durationMs >= 1000 ? config.durationMs : undefined,
+      opacity: 1,
+      volume: config.volume,
+      originalVolume: config.originalVolume,
+      fadeInMs: config.fadeInMs,
+      fadeOutMs: config.fadeOutMs,
+      trimStartMs: config.trimStartMs,
+      trimEndMs: config.trimEndMs,
+      duckingEnabled: config.duckingEnabled,
+      duckingLevel: config.duckingLevel,
+    };
+    if (isEditing && editingLayer?.type === 'music') {
+      onAddLayer({
+        ...editingLayer,
+        payload: { ...editingLayer.payload, ...payload } } as CreatorLayer);
+    } else {
+      onAddLayer({
+        ...baseLayer(createStableId('music'), 10),
+        type: 'music',
+        width: 0.3,
+        height: 0.08,
+        payload });
+    }
     onClose();
-  }, [onAddLayer, onClose]);
+  }, [hasOriginalAudio, isEditing, editingLayer, onAddLayer, onClose]);
 
   return (
     <AudioBrowserSheet
+      key={editingLayer?.id ?? 'new-music'}
       visible={true}
       onClose={onClose}
       onConfirm={handleConfirm}
-      hasOriginalAudio={true}
+      initialConfig={initialConfig}
+      hasOriginalAudio={hasOriginalAudio}
     />
   );
 }
@@ -222,7 +333,7 @@ export function AssetPickerContent({ mode, onClose, onAddLayer, editingLayer, dr
     case 'gif':
       return <GifPicker onClose={onClose} onAddLayer={onAddLayer} />;
     case 'music':
-      return <AudioBrowserAdapter onClose={onClose} onAddLayer={onAddLayer} />;
+      return <AudioBrowserAdapter onClose={onClose} onAddLayer={onAddLayer} editingLayer={editingLayer} scene={drawingScene} />;
     case 'quiz':
       return <QuizPicker onClose={onClose} onAddLayer={onAddLayer} editingLayer={editingLayer} />;
     case 'question':
@@ -232,7 +343,7 @@ export function AssetPickerContent({ mode, onClose, onAddLayer, editingLayer, dr
     case 'countdown':
       return <CountdownPicker onClose={onClose} onAddLayer={onAddLayer} editingLayer={editingLayer} />;
     case 'stickers':
-      return <StickerBrowserAdapter onClose={onClose} onAddLayer={onAddLayer} />;
+      return <StickerBrowserAdapter onClose={onClose} onAddLayer={onAddLayer} scene={drawingScene} />;
     case 'link':
       return <LinkPicker onClose={onClose} onAddLayer={onAddLayer} editingLayer={editingLayer} />;
     case 'location':

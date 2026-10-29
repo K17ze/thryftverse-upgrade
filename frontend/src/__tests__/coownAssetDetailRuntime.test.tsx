@@ -3,7 +3,27 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { MarketCoOwnAsset, MarketCoOwnExecution, MarketHistoryItem, PriceCandle } from '../services/marketApi';
 import type { CandleDataPoint } from '../components/coown/asset-detail/types';
+import { CoOwnSegmentNav, CoOwnScrollContext } from '../components/coown/asset-detail/CoOwnSegmentNav';
 import type { CoOwnCandleRange } from '../components/coown';
+
+describe('asset section navigation geometry', () => {
+  it('uses the scroll-content position instead of the nested tab row origin', async () => {
+    const scrollToY = vi.fn();
+    const onTabChange = vi.fn();
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(
+      <CoOwnScrollContext.Provider value={{ scrollToY }}>
+        <CoOwnSegmentNav activeTab="overview" onTabChange={onTabChange} contentOffsetY={640} />
+      </CoOwnScrollContext.Provider>,
+    ); });
+    const market = tree.root.findAllByProps({ accessibilityRole: 'tab' })
+      .find(node => typeof node.type === 'string' && node.props.accessibilityLabel === 'Market section')!;
+    await act(async () => market.props.onPress());
+    expect(scrollToY).toHaveBeenCalledWith(640);
+    expect(onTabChange).toHaveBeenCalledWith('market');
+    await act(async () => tree.unmount());
+  });
+});
 
 // ── Theme mock (extends the commerceDetailRuntime pattern with the
 // financial-direction tokens the sections consume) ──
@@ -508,7 +528,7 @@ describe('AssetMarketSection', () => {
     await act(async () => {});
     // Switch to the Tape tab (default view is Ladder)
     act(() => {
-      const tapeTab = renderer.root.findByProps({ accessibilityLabel: 'Order book view: tape' });
+      const tapeTab = renderer.root.findByProps({ accessibilityLabel: 'Order book view: Trades' });
       tapeTab.props.onPress();
     });
     expect(hasText(renderer, 'Executions unavailable')).toBe(false);
@@ -522,7 +542,7 @@ describe('AssetMarketSection', () => {
     await act(async () => {});
     // Switch to the Tape tab (default view is Ladder)
     act(() => {
-      const tapeTab = renderer.root.findByProps({ accessibilityLabel: 'Order book view: tape' });
+      const tapeTab = renderer.root.findByProps({ accessibilityLabel: 'Order book view: Trades' });
       tapeTab.props.onPress();
     });
     expect(hasText(renderer, 'Executions unavailable')).toBe(true);

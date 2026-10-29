@@ -69,10 +69,10 @@ function LivePortfolio({ balanceHidden }: { balanceHidden: boolean }) {
         }
         trailing={
           <Link
-            href="/co-own/pools"
+            href="/co-own"
             className="pressable text-caption font-semibold text-text-secondary hover:text-text-primary"
           >
-            Browse pools
+            Browse assets
           </Link>
         }
       >
@@ -142,15 +142,15 @@ function FixturePortfolio({ balanceHidden }: { balanceHidden: boolean }) {
           <h2 className="text-section-title font-semibold text-text-primary">
             Co-Own fractional equity
           </h2>
-          <span className="text-meta text-text-muted">2 syndicates</span>
+          
         </div>
       }
       trailing={
         <Link
-          href="/co-own/pools"
+          href="/co-own"
           className="pressable text-caption font-semibold text-text-secondary hover:text-text-primary"
         >
-          View pools
+          Browse assets
         </Link>
       }
     >

@@ -8,9 +8,9 @@
  * Exports:
  *   - PlaybackClock: single source of truth for playback time
  *   - evaluateKeyframes / evaluateAllKeyframes: keyframe interpolation
- *   - evaluateEffectStack / evaluateCompositionEffectStack: effect rendering
- *   - buildAdjustmentMatrix: color matrix from adjustment values
- *   - multiplyMatrix: 4×5 color matrix multiplication
+ *   - evaluateEffectStack / evaluateCompositionEffectStack /
+ *     evaluateSegmentedEffectStack / mergeCompiledStacks: effect
+ *     compilation through the canonical colour pipeline (CompiledEffects)
  *   - projectTimeline: composition document → canonical timeline
  *   - findActiveClip / findVisibleOverlays / computeSourceTime: timeline queries
  */
@@ -35,8 +35,8 @@ export {
 export {
   evaluateEffectStack,
   evaluateCompositionEffectStack,
-  buildAdjustmentMatrix,
-  multiplyMatrix,
+  evaluateSegmentedEffectStack,
+  mergeCompiledStacks,
 } from './EffectEvaluator';
 export type { EvaluatedEffect } from './EffectEvaluator';
 

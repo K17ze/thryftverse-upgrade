@@ -4,6 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { t as legacyT } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { EditListingFieldLabel } from './EditListingFieldChrome';
+import { EDIT_LISTING_DESCRIPTION_MAX } from './editListingViewModels';
 import { editListingStyles as styles, useEditListingThemedStyles } from './editListingStyles';
 
 interface EditListingDescriptionSectionProps {
@@ -44,6 +45,7 @@ export function EditListingDescriptionSection({
           multiline
           numberOfLines={4}
           textAlignVertical="top"
+          maxLength={EDIT_LISTING_DESCRIPTION_MAX}
           editable={!isEditingRestricted}
         />
         <Text style={[styles.charCount, trimmedLen < 10 ? themed.charCountWarn : themed.charCount]}>

@@ -2,11 +2,14 @@ import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import {
   Canvas as SkiaCanvas,
-  Path as SkiaPath,
   Skia } from '@shopify/react-native-skia';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { EmojiStroke } from '../../tools/drawing/EmojiStroke';
-import { drawingPaintPasses, drawingWidthScale, traceDrawingPath } from '../../../../modules/thryft-media-export/src/drawingGeometry';
+import { DoodleClockContext, useCanvasDoodleClock } from '../../tools/drawing/useDoodleClock';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
+import { BRUSH_LOOKS } from '../../../../modules/thryft-media-export/src/brushGraph';
+import { drawingWidthScale, traceDrawingPath } from '../../../../modules/thryft-media-export/src/drawingGeometry';
+import { brushStrokeElements, DoodleStrokeElements } from '../../tools/drawing/drawingSkia';
 
 // ── Draw layer content ─────────────────────────────────────────────
 // Renders freehand strokes using Skia. Points are normalized 0-1
@@ -19,6 +22,13 @@ interface RenderedStroke {
 
 export function DrawLayerContent({ layer, width, height }: { layer: Extract<CreatorLayer, { type: 'draw' }>; width: number; height: number }) {
   const { payload } = layer;
+  const reducedMotion = useReducedMotion();
+  // One doodle clock per layer drives every animated-doodle stroke via
+  // context subscription — the interval only runs while the layer
+  // actually carries a doodle, and Reduce Motion pins the clock at
+  // t = 0 (the export frame).
+  const hasDoodles = payload.strokes.some((stroke) => !!BRUSH_LOOKS[stroke.tool]?.animated);
+  const doodleClock = useCanvasDoodleClock(hasDoodles && !reducedMotion);
 
   const strokePaths = useMemo(() => {
     const result = new Map<number, RenderedStroke>();
@@ -36,6 +46,7 @@ export function DrawLayerContent({ layer, width, height }: { layer: Extract<Crea
   return (
     <View style={{ width, height, opacity: payload.opacity }} accessibilityLabel="Drawing layer" accessibilityRole="image" accessibilityHint="Shows the drawn strokes on the canvas">
       <SkiaCanvas style={{ width, height }} pointerEvents="none">
+        <DoodleClockContext.Provider value={doodleClock}>
         {payload.strokes.map((stroke, index) => {
           if (stroke.tool === 'emoji') {
             const scale = drawingWidthScale(stroke.sourceWidth, width);
@@ -46,21 +57,26 @@ export function DrawLayerContent({ layer, width, height }: { layer: Extract<Crea
           }
           const sp = strokePaths.get(index);
           if (!sp) return null;
-          const tool = sp.stroke.tool;
-          return drawingPaintPasses(tool, sp.stroke.opacity).map((pass, index) => (
-            <SkiaPath
-              key={`${sp.key}_${index}`}
-              path={sp.path}
-              style="stroke"
-              strokeWidth={sp.stroke.width * drawingWidthScale(sp.stroke.sourceWidth, width) * pass.width}
-              color={sp.stroke.color}
-              strokeCap={tool === 'highlighter' ? 'butt' : 'round'}
-              strokeJoin="round"
-              opacity={pass.alpha}
-              blendMode={pass.blend}
-            />
-          ));
+          // Same shared brush-graph elements as the drawing workspace —
+          // committed draw layers render identically to the editor.
+          const opts = {
+            brushType: sp.stroke.tool,
+            path: sp.path,
+            points: sp.stroke.points.map(point => ({ x: point.x * width, y: point.y * height })),
+            size: sp.stroke.width * drawingWidthScale(sp.stroke.sourceWidth, width),
+            color: sp.stroke.color,
+            userOpacity: sp.stroke.opacity ?? 1,
+            layerWidth: width,
+            layerHeight: height,
+            seed: index,
+          };
+          // Doodle strokes mount the clock-subscribed wrapper; still
+          // brushes go through the builder directly and never tick.
+          return BRUSH_LOOKS[sp.stroke.tool]?.animated
+            ? <DoodleStrokeElements key={sp.key} strokeKey={sp.key} {...opts} />
+            : brushStrokeElements({ ...opts, key: sp.key });
         })}
+        </DoodleClockContext.Provider>
       </SkiaCanvas>
     </View>
   );

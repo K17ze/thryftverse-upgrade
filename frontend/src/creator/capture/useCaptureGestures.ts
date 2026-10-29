@@ -67,6 +67,12 @@ export interface UseCaptureGesturesOptions {
     | 'cancelHandsFreeCountdown'
     | 'handsFreeMode'
     | 'handsFreeCountdown'
+    | 'photoboothMode'
+    | 'photoboothActive'
+    | 'startPhotobooth'
+    | 'cancelPhotobooth'
+    | 'boomerangMode'
+    | 'startBoomerang'
     | 'countdown'
     | 'setCountdown'
     | 'photoCountdownTokenRef'
@@ -119,6 +125,12 @@ export function useCaptureGestures({
     cancelHandsFreeCountdown,
     handsFreeMode,
     handsFreeCountdown,
+    photoboothMode,
+    photoboothActive,
+    startPhotobooth,
+    cancelPhotobooth,
+    boomerangMode,
+    startBoomerang,
     countdown,
     setCountdown,
     photoCountdownTokenRef,
@@ -282,6 +294,24 @@ export function useCaptureGestures({
       cancelHandsFreeCountdown();
       return;
     }
+    // A running photobooth strip — tap cancels the sequence (Snap
+    // grammar: tap to arm, tap to abort). The strip commits as one
+    // batch, so the cancel drops nothing partial into the tray.
+    if (photoboothActive) {
+      cancelPhotobooth();
+      return;
+    }
+    // Photobooth: tap fires the N-shot strip
+    if (photoboothMode) {
+      void startPhotobooth();
+      return;
+    }
+    // Boomerang: tap records a capped clip that hands a forward+reverse
+    // pair to the entry flow.
+    if (boomerangMode) {
+      startBoomerang();
+      return;
+    }
     // Hands-free: tap starts countdown → auto-record
     if (handsFreeMode) {
       startHandsFreeCapture();
@@ -295,11 +325,14 @@ export function useCaptureGestures({
     }
     // Quick tap — take photo
     takePhoto();
-  }, [takePhoto, isRecording, handsFreeMode, handsFreeCountdown, cancelHandsFreeCountdown, startHandsFreeCapture, stopRecording, countdown, multiCaptureMode, maxCaptures, multiCaptures.length, show, photoCountdownTokenRef, setCountdown]);
+  }, [takePhoto, isRecording, handsFreeMode, handsFreeCountdown, cancelHandsFreeCountdown, startHandsFreeCapture, photoboothMode, photoboothActive, startPhotobooth, cancelPhotobooth, boomerangMode, startBoomerang, stopRecording, countdown, multiCaptureMode, maxCaptures, multiCaptures.length, show, photoCountdownTokenRef, setCountdown]);
 
   const handleShutterLongPress = useCallback(() => {
     // Long-press disabled in hands-free mode
     if (handsFreeMode) return;
+    // Tap-only capture modes: photobooth fires a strip and boomerang a
+    // capped clip — a hold must not stack a manual recording on top.
+    if (photoboothMode || boomerangMode || photoboothActive) return;
     // While a countdown is armed the shutter stays tap-enabled so a tap
     // can abort (Snap grammar) — but a hold must not stack a recording
     // on top of the pending capture.
@@ -313,7 +346,7 @@ export function useCaptureGestures({
     isLongPressRef.current = true;
     pressHeldRef.current = true;
     beginVideoRecording();
-  }, [beginVideoRecording, handsFreeMode, countdown, handsFreeCountdown, multiCaptureMode, maxCaptures, multiCaptures.length, show, pressHeldRef]);
+  }, [beginVideoRecording, handsFreeMode, photoboothMode, boomerangMode, photoboothActive, countdown, handsFreeCountdown, multiCaptureMode, maxCaptures, multiCaptures.length, show, pressHeldRef]);
 
   // ── Hold-drag grammar (Snap/IG) ──────────────────────────────────
   // While the shutter is held and recording, the same finger can:

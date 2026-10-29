@@ -23,15 +23,16 @@ import {
   StyleSheet,
   ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius, Typography, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, Stroke, HitSlop, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
 import { AppIcon } from '../../components/common/AppIcon';
+import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import { IconSize } from '../../theme/iconTokens';
 
-const TOUCH = 44;
+const TOUCH = Control.hit;
 
 export interface ZOrderLayer {
   id: string;
@@ -137,7 +138,7 @@ export function AccessibilityZOrderSheet({
             accessibilityLabel="Close z-order sheet"
             accessibilityHint="Closes the accessibility z-order sheet"
             accessibilityRole="button"
-            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
+            hitSlop={HitSlop.around(Control.hit)}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
           </PressScale>
@@ -163,7 +164,7 @@ export function AccessibilityZOrderSheet({
               style={[styles.readout, { borderBottomColor: colors.borderSubtle }]}
               accessibilityLiveRegion="polite"
             >
-              <AppIcon name="layers-outline" size={IconSize.md} color="textMuted" opticalCenter={true} accessible={false} />
+              <CreatorGlyph name="layers" size={IconSize.md} color={colors.textMuted} strokeWidth={IONICONS_MATCH_STROKE} />
               <Text style={[styles.readoutText, { color: colors.textPrimary }]}>
                 {selected.locked ? 'Unlock this layer to arrange it' : `Position ${selectedIndex + 1} of ${sortedLayers.length} · front first`}
               </Text>

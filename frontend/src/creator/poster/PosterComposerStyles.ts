@@ -16,7 +16,6 @@ export function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     ...createRecoveryStyles(colors),
     ...createStageStyles(colors),
-    ...createTopBarStyles(colors),
     ...createPageSegmentStyles(colors),
     ...createCanvasOverlayStyles(colors),
     ...createBottomRailStyles(colors),
@@ -96,101 +95,10 @@ function createStageStyles(colors: ThemeColors) {
       color: colors.scrimTextPrimary,
       textAlign: 'center',
     },
-  });
-}
-
-function createTopBarStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    // ── Top bar ──
-    topBarContainer: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      zIndex: 100,
-    },
-    topBar: {
-      height: 52,
-      paddingHorizontal: Space.sm,
-    },
-    topBarRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    topBtn: {
-      width: 44,
-      height: 44,
-      justifyContent: 'center',
-      alignItems: 'center',
-      borderRadius: RadiusRoleValue.pillAvatar,
-    },
-    topCenter: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xsSm,
-      flex: 1,
-      justifyContent: 'center',
-    },
-    doneText: {
-      fontFamily: FontFamily.semibold,
-      fontSize: TypographyV2.bodyStrong.size,
-      // The bar floats over media on a scrim — scrim text, not theme text.
-      color: colors.scrimTextPrimary,
-    },
-    selectionCountBadge: {
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.xs,
-      borderRadius: RadiusRoleValue.pillAvatar,
-    },
-    selectionCountText: {
-      fontFamily: FontFamily.semibold,
-      fontSize: TypographyV2.body.size,
-    },
     canvasDimOverlay: {
       ...StyleSheet.absoluteFill,
       backgroundColor: 'rgba(0,0,0,0.25)',
       zIndex: 35,
-    },
-    topRight: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs,
-    },
-    topLeftGroup: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs,
-    },
-    topCenterGroup: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs,
-      flex: 1,
-      justifyContent: 'center',
-    },
-    topRightGroup: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.sm,
-    },
-    publishBtn: {
-      height: 36,
-      borderRadius: RadiusRoleValue.pillAvatar,
-      paddingHorizontal: Space.md,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    publishBtnText: {
-      fontFamily: FontFamily.semibold,
-      fontSize: TypographyV2.bodyStrong.size,
-    },
-    unsavedDot: {
-      width: 7,
-      height: 7,
-      borderRadius: RadiusRoleValue.pillAvatar,
-      marginLeft: -Space.xs,
-      marginTop: Space.xs + 2,
     },
   });
 }
@@ -315,6 +223,8 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       marginTop: Space.sm,
       paddingVertical: Space.xs,
       paddingHorizontal: Space.md,
+      minHeight: Control.hit,
+      justifyContent: 'center',
     },
     canvasErrorRetryText: {
       fontFamily: FontFamily.semibold,
@@ -432,17 +342,9 @@ function createBottomRailStyles(colors: ThemeColors) {
 
 function createOverflowStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    // ── Overflow menu ──
-    overflowContainer: {
-      ...StyleSheet.absoluteFill,
-      zIndex: 220,
-      justifyContent: 'flex-end',
-    },
-    overflowMenu: {
-      borderTopLeftRadius: Radius.xl,
-      borderTopRightRadius: Radius.xl,
-      overflow: 'hidden',
-    },
+    // ── Overflow sheet content — the shell (scrim, grabber, radius,
+    //    slide-up, swipe-dismiss) is owned by SheetContainer in
+    //    CreatorAnimations; these styles dress only what sits inside it ──
     overflowHeader: {
       minHeight: 56,
       paddingLeft: Space.md,
@@ -482,10 +384,6 @@ function createOverflowStyles(colors: ThemeColors) {
       letterSpacing: 0.08,
       textTransform: 'uppercase',
       fontWeight: '600',
-    },
-    overflowBackdrop: {
-      ...StyleSheet.absoluteFill,
-      backgroundColor: colors.mediaOverlayScrim,
     },
     // ── ContextToolRail inline ──
     contextRail: {
