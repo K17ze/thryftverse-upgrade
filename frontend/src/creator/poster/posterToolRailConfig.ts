@@ -104,6 +104,12 @@ export interface BuildPosterToolRailInput {
   setBottomSurface: (surface: BottomSurface) => void;
   /** Setter for the asset picker mode. */
   setPickerMode: (mode: AssetPickerMode | null) => void;
+  /**
+   * Setter for the layer the asset picker is editing/replacing. When
+   * set, handlePickerAddLayer swaps the picked layer onto it (keeping
+   * placement) instead of appending a new layer.
+   */
+  setEditingLayer: (layer: CreatorLayer | null) => void;
   /** Setter for the text color picker visibility. */
   setShowTextColorPicker: (value: boolean) => void;
 
@@ -189,6 +195,7 @@ export function buildPosterToolRail({
   setUserRequestedTimeline,
   setBottomSurface,
   setPickerMode,
+  setEditingLayer,
   setShowTextColorPicker,
   handleAddText,
   handleAddStickers,
@@ -467,7 +474,15 @@ export function buildPosterToolRail({
       ...(selectedLayer && LAYER_TYPE_TO_PICKER_MODE[selectedLayer.type]
         ? [mk('edit', 'Edit', 'create-outline', () => { handleEditLayer(selectedLayer); }, 'Edit sticker', 'Edits the selected sticker', 'edit')]
         : []),
-      mk('replace', 'Replace', 'swap-horizontal-outline', () => { setPickerMode('stickers'); }, 'Replace sticker', 'Replaces the selected sticker', 'replace'),
+      // Replace must mark the selected layer as the picker's edit target
+      // (the same editingLayer path handleEditLayer uses) — picker mode
+      // alone leaves editingLayer null, so the picked sticker would
+      // append a second layer instead of swapping onto this one.
+      mk('replace', 'Replace', 'swap-horizontal-outline', () => {
+        if (!selectedLayer) return;
+        setEditingLayer(selectedLayer);
+        setPickerMode('stickers');
+      }, 'Replace sticker', 'Replaces the selected sticker', 'replace'),
     ],
     overflow: [
       mk('front', 'Front', 'arrow-up', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'forward'); }, 'Bring forward', 'Brings the layer forward', 'bring-forward'),

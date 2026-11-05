@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { AvatarSize, Control, PressScale, Radius, Space } from '../../../theme/designTokens';
+import { AvatarSize, Control, HitSlop, PressScale, Radius, Space } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
@@ -288,7 +288,7 @@ export function CommerceDetailSellerRow({
         {primaryAction ? (
           <Pressable
             onPress={() => handleAction(primaryAction.onPress)}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.compact)}
             style={({ pressed }) => [styles.actionHitTarget, pressed && styles.actionPressed]}
             accessibilityLabel={primaryAction.accessibilityLabel ?? primaryAction.label}
             accessibilityHint={primaryAction.accessibilityHint}
@@ -325,7 +325,7 @@ export function CommerceDetailSellerRow({
           {secondaryAction ? (
             <Pressable
               onPress={() => handleAction(secondaryAction.onPress)}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.compact)}
               style={({ pressed }) => [styles.actionHitTarget, pressed && styles.actionPressed]}
               accessibilityLabel={secondaryAction.accessibilityLabel ?? secondaryAction.label}
               accessibilityHint={secondaryAction.accessibilityHint}
@@ -339,7 +339,7 @@ export function CommerceDetailSellerRow({
           {primaryAction ? (
             <Pressable
               onPress={() => handleAction(primaryAction.onPress)}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.compact)}
               style={({ pressed }) => [styles.actionHitTarget, pressed && styles.actionPressed]}
               accessibilityLabel={primaryAction.accessibilityLabel ?? primaryAction.label}
               accessibilityHint={primaryAction.accessibilityHint}
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily },
   identityText: {
     flexShrink: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   metaLine: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

@@ -45,7 +45,7 @@ const countdownStyles = StyleSheet.create({
   container: {
     borderRadius: Radius.lg,
     paddingHorizontal: Space.md + 2,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minWidth: 150,
     maxWidth: '100%',
     alignItems: 'center' },

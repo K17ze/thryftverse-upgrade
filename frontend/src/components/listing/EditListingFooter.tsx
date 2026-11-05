@@ -31,6 +31,11 @@ interface EditListingFooterProps {
   bottomInset: number;
   /** Coarse save state driving the button label. Defaults to 'dirty'. */
   saveState?: EditListingSaveState;
+  /** Draft→publish affordance — rendered only when the host passes it
+   *  (server-draft listings). Runs the same save pipeline with the patch
+   *  targeting status 'active'; activation stays server-side. */
+  onPublish?: () => void;
+  publishDisabled?: boolean;
 }
 
 function getStageText(stage: EditListingSaveStage): string | null {
@@ -56,7 +61,9 @@ export function EditListingFooter({
   onPreview,
   onSave,
   bottomInset,
-  saveState = 'dirty' }: EditListingFooterProps) {
+  saveState = 'dirty',
+  onPublish,
+  publishDisabled = false }: EditListingFooterProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const stageText = getStageText(saveStage);
@@ -85,10 +92,10 @@ export function EditListingFooter({
             <ActivityIndicator size="small" color={colors.brand} />
           )}
           {saveStage === 'failed_recoverable' && (
-            <AppIcon name="warning-outline" size={14} color="dangerText" opticalCenter accessible={false} />
+            <AppIcon name="warning-outline" size={IconSize.xs} color="dangerText" opticalCenter accessible={false} />
           )}
           {saveStage === 'completed' && (
-            <AppIcon name="checkmark-circle" size={14} color="successText" opticalCenter accessible={false} />
+            <AppIcon name="checkmark-circle" size={IconSize.xs} color="successText" opticalCenter accessible={false} />
           )}
           <Text
             style={[
@@ -117,6 +124,9 @@ export function EditListingFooter({
         <Pressable
           style={[
             styles.saveBtn,
+            // With a Publish primary alongside (draft rows), Save demotes
+            // to the secondary shell — one primary per footer.
+            onPublish && styles.saveBtnSecondary,
             saveAffordance === 'success' && styles.saveBtnSuccess,
             saveAffordance === 'warning' && styles.saveBtnWarning,
             saveDisabled && styles.saveBtnDisabled,
@@ -133,14 +143,15 @@ export function EditListingFooter({
           ) : (
             <>
               {saveAffordance === 'success' && (
-                <AppIcon name="checkmark-circle" size={14} color="textInverse" opticalCenter accessible={false} />
+                <AppIcon name="checkmark-circle" size={IconSize.xs} color="textInverse" opticalCenter accessible={false} />
               )}
               {saveAffordance === 'warning' && (
-                <AppIcon name="cloud-offline-outline" size={14} color="textInverse" opticalCenter accessible={false} />
+                <AppIcon name="cloud-offline-outline" size={IconSize.xs} color="textInverse" opticalCenter accessible={false} />
               )}
               <Text
                 style={[
                   styles.saveText,
+                  onPublish && styles.saveTextSecondary,
                   saveDisabled && styles.saveTextDisabled,
                 ]}
               >
@@ -149,6 +160,33 @@ export function EditListingFooter({
             </>
           )}
         </Pressable>
+        {onPublish ? (
+          <Pressable
+            style={[
+              styles.saveBtn,
+              styles.publishBtn,
+              (publishDisabled || saving) && styles.saveBtnDisabled,
+            ]}
+            onPress={onPublish}
+            disabled={publishDisabled || saving}
+            accessibilityRole="button"
+            accessibilityLabel={t('listing.create.publish')}
+            accessibilityState={{ disabled: publishDisabled || saving }}
+            hitSlop={Control.glyphHitSlop}>
+            {saving ? (
+              <ActivityIndicator size="small" color={colors.textInverse} />
+            ) : (
+              <Text
+                style={[
+                  styles.saveText,
+                  (publishDisabled || saving) && styles.saveTextDisabled,
+                ]}
+              >
+                {t('listing.create.publish')}
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -206,6 +244,19 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.warning },
   saveBtnDisabled: {
     backgroundColor: colors.surfaceAlt },
+  // With a Publish primary alongside (draft rows), Save demotes to the quiet
+  // outline shell: one filled action per footer, and the outline still clears the
+  // 3:1 control-boundary contrast the filled variant relies on instead.
+  saveBtnSecondary: {
+    backgroundColor: 'transparent',
+    borderWidth: Stroke.standard,
+    borderColor: colors.borderInteractive },
+  saveTextSecondary: {
+    color: colors.textPrimary },
+  // Publish sits beside Save on drafts — same height, slightly narrower
+  // share of the row than the 1.5 the save button takes alone.
+  publishBtn: {
+    flex: 1.2 },
   saveText: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,

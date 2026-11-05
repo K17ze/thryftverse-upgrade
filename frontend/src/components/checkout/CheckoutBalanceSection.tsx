@@ -74,8 +74,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   balanceToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
-    paddingVertical: Space.sm + 2,
+    gap: Space.smPlus,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     borderRadius: Radius.none,
     borderWidth: 0,

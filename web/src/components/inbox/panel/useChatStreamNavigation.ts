@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type UIEvent } from 'react';
 import type { Conversation, Message } from '@/lib/contracts/domain';
 import { useToast } from '@/components/ui/Toast';
 import { isMine, isSystem } from './ChatStreamUtils';
+import { prefersReducedMotion } from '@/lib/motion/tokens';
 
 const NEAR_BOTTOM_PX = 80;
 
@@ -90,7 +91,10 @@ export function useChatStreamNavigation({
         toast.show('Original message is outside the loaded history', 'info');
         return;
       }
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'center',
+      });
       setFlashId(id);
       if (flashTimer.current) clearTimeout(flashTimer.current);
       flashTimer.current = setTimeout(() => setFlashId(null), 1400);
@@ -130,7 +134,10 @@ export function useChatStreamNavigation({
       } else if (appended) {
         const lastMessage = messages[messages.length - 1];
         if (lastMessage && (nearBottom.current || isMine(lastMessage))) {
-          el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+          el.scrollTo({
+            top: el.scrollHeight,
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          });
           nearBottom.current = true;
         } else {
           setNewBelow(true);

@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Network from 'expo-network';
 import { Sentry } from './sentry';
 import { useOfflineQueue, OFFLINE_WRITE_QUEUED_CODE } from './offlineQueue';
+import { getAccountScope, isAccountScopeCurrent, type AccountScope } from './accountScope';
 
 const AUTH_SESSION_STORAGE_KEY = 'thryftverse.auth.session.v1';
 
@@ -37,6 +38,8 @@ function reportSecureStoreRefusal(reason: string, error?: unknown) {
 }
 
 interface AuthSessionState {
+  /** Account id returned by the authenticated server response. */
+  userId?: string;
   accessToken: string;
   refreshToken: string;
   accessTokenExpiresInSeconds?: number;
@@ -45,8 +48,17 @@ interface AuthSessionState {
 
 let authSessionState: AuthSessionState | null = null;
 let authSessionLoaded = false;
-let refreshInFlight: Promise<string | null> | null = null;
+let authHydrationInFlight: Promise<void> | null = null;
+let authSessionGeneration = 0;
+let refreshInFlight: { generation: number; promise: Promise<string | null> } | null = null;
+let authStorageWriteQueue: Promise<void> = Promise.resolve();
 let secureStoreAvailable: boolean | null = null;
+
+function enqueueAuthStorageWrite(write: () => Promise<void>) {
+  const operation = authStorageWriteQueue.then(write, write);
+  authStorageWriteQueue = operation.catch(() => undefined);
+  return operation;
+}
 
 async function canUseSecureStore() {
   if (secureStoreAvailable !== null) {
@@ -524,7 +536,7 @@ async function fetchWithRetry(
 // load on the API. Write methods (POST/PUT/PATCH/DELETE) are never deduplicated.
 
 /**
- * Generates a RFC 4122 §4.4 UUID v4 using the platform CSPRNG when available
+ * Generates a RFC 4122 Â§4.4 UUID v4 using the platform CSPRNG when available
  * (Web Crypto / React Native `crypto.getRandomValues`), falling back to
  * `Math.random` on runtimes without a crypto implementation. The fallback is
  * only used in legacy environments — modern React Native ships crypto.
@@ -627,6 +639,8 @@ function dedupedGet(key: string, run: () => Promise<Response>): Promise<Response
 export interface FetchJsonOptions {
   /** Per-request timeout in milliseconds (default 15000). */
   timeoutMs?: number;
+  /** Captured owner for delayed local outbox replay. */
+  accountScope?: AccountScope;
   /** Max retry attempts for transient failures (default 3). Set to 0 to disable retry. */
   maxRetries?: number;
   /**
@@ -770,38 +784,49 @@ async function hydrateAuthSession() {
     return;
   }
 
-  authSessionLoaded = true;
+  if (authHydrationInFlight) return authHydrationInFlight;
+  const generationAtReadStart = authSessionGeneration;
+  const hydrate = async () => {
+    try {
+      const raw = await readStoredAuthSessionRaw();
+      if (authSessionGeneration !== generationAtReadStart) return;
+      if (!raw) {
+        authSessionState = null;
+        return;
+      }
 
-  try {
-    const raw = await readStoredAuthSessionRaw();
-    if (!raw) {
+      const parsed = JSON.parse(raw) as Partial<AuthSessionState>;
+      if (
+        typeof parsed.accessToken === 'string' &&
+        typeof parsed.refreshToken === 'string' &&
+        parsed.accessToken.length > 0 &&
+        parsed.refreshToken.length > 0
+      ) {
+        authSessionState = {
+          ...(typeof parsed.userId === 'string' && parsed.userId ? { userId: parsed.userId } : {}),
+          accessToken: parsed.accessToken,
+          refreshToken: parsed.refreshToken,
+          accessTokenExpiresInSeconds:
+            typeof parsed.accessTokenExpiresInSeconds === 'number'
+              ? parsed.accessTokenExpiresInSeconds
+              : undefined,
+          refreshTokenExpiresAt:
+            typeof parsed.refreshTokenExpiresAt === 'string' ? parsed.refreshTokenExpiresAt : undefined,
+        };
+        return;
+      }
+
       authSessionState = null;
-      return;
+    } catch {
+      if (authSessionGeneration === generationAtReadStart) authSessionState = null;
+    } finally {
+      if (authSessionGeneration === generationAtReadStart) authSessionLoaded = true;
     }
-
-    const parsed = JSON.parse(raw) as Partial<AuthSessionState>;
-    if (
-      typeof parsed.accessToken === 'string' &&
-      typeof parsed.refreshToken === 'string' &&
-      parsed.accessToken.length > 0 &&
-      parsed.refreshToken.length > 0
-    ) {
-      authSessionState = {
-        accessToken: parsed.accessToken,
-        refreshToken: parsed.refreshToken,
-        accessTokenExpiresInSeconds:
-          typeof parsed.accessTokenExpiresInSeconds === 'number'
-            ? parsed.accessTokenExpiresInSeconds
-            : undefined,
-        refreshTokenExpiresAt:
-          typeof parsed.refreshTokenExpiresAt === 'string' ? parsed.refreshTokenExpiresAt : undefined,
-      };
-      return;
-    }
-
-    authSessionState = null;
-  } catch {
-    authSessionState = null;
+  };
+  const pending = hydrate();
+  authHydrationInFlight = pending;
+  try { await pending; } finally {
+    if (authHydrationInFlight === pending) authHydrationInFlight = null;
   }
 }
 
@@ -813,30 +838,74 @@ export async function getAuthSession() {
 let authSessionPersistedAtMs: number | null = null;
 
 export async function setAuthSession(nextSession: AuthSessionState) {
+  authSessionGeneration += 1;
   authSessionState = nextSession;
   authSessionLoaded = true;
   authSessionPersistedAtMs = Date.now();
-  await writeStoredAuthSessionRaw(JSON.stringify(nextSession));
+  await enqueueAuthStorageWrite(() => writeStoredAuthSessionRaw(JSON.stringify(nextSession)));
 }
 
 export async function clearAuthSession() {
+  authSessionGeneration += 1;
   authSessionState = null;
   authSessionLoaded = true;
-  await clearStoredAuthSessionRaw();
+  authSessionPersistedAtMs = null;
+  await enqueueAuthStorageWrite(clearStoredAuthSessionRaw);
 }
 
-async function refreshAccessToken(baseUrl: string): Promise<string | null> {
+/** Current explicit-session generation, used to reject late account work. */
+export function getAuthSessionGeneration() {
+  return authSessionGeneration;
+}
+
+/** Updates a token only while the explicit login/logout generation is current. */
+export async function setAuthSessionForGeneration(
+  expectedGeneration: number,
+  nextSession: AuthSessionState,
+): Promise<boolean> {
+  await hydrateAuthSession();
+  if (authSessionGeneration !== expectedGeneration) return false;
+  authSessionState = nextSession;
+  authSessionLoaded = true;
+  authSessionPersistedAtMs = Date.now();
+  await enqueueAuthStorageWrite(() => writeStoredAuthSessionRaw(JSON.stringify(nextSession)));
+  return authSessionGeneration === expectedGeneration;
+}
+
+async function clearAuthSessionForGeneration(expectedGeneration: number) {
+  if (authSessionGeneration !== expectedGeneration) return false;
+  authSessionGeneration += 1;
+  const clearedGeneration = authSessionGeneration;
+  authSessionState = null;
+  authSessionLoaded = true;
+  authSessionPersistedAtMs = null;
+  await enqueueAuthStorageWrite(clearStoredAuthSessionRaw);
+
+  if (authSessionGeneration === clearedGeneration) {
+    try {
+      const { useStore } = await import('../store/useStore');
+      const store = useStore.getState();
+      if (store.isAuthenticated) store.logout({ sessionExpired: true });
+    } catch {
+      // Store may not be loaded during early bootstrap.
+    }
+  }
+  return authSessionGeneration === clearedGeneration;
+}
+
+async function refreshAccessToken(baseUrl: string, expectedGeneration: number): Promise<string | null> {
   await hydrateAuthSession();
 
-  if (!authSessionState?.refreshToken) {
+  if (authSessionGeneration !== expectedGeneration || !authSessionState?.refreshToken) {
     return null;
   }
 
-  if (refreshInFlight) {
-    return refreshInFlight;
+  if (refreshInFlight?.generation === expectedGeneration) {
+    return refreshInFlight.promise;
   }
 
-  refreshInFlight = (async () => {
+  const refreshToken = authSessionState.refreshToken;
+  const promise = (async () => {
     try {
       // Token refresh uses a shorter timeout (10s) and no retry — a hung or
       // failing refresh endpoint should fail fast so the user is sent to
@@ -847,12 +916,12 @@ async function refreshAccessToken(baseUrl: string): Promise<string | null> {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          refreshToken: authSessionState?.refreshToken,
+          refreshToken,
         }),
       }, 10000);
 
       if (!response.ok) {
-        await clearAuthSession();
+        await clearAuthSessionForGeneration(expectedGeneration);
         return null;
       }
 
@@ -862,6 +931,7 @@ async function refreshAccessToken(baseUrl: string): Promise<string | null> {
         refreshToken?: string;
         accessTokenExpiresInSeconds?: number;
         refreshTokenExpiresAt?: string;
+        user?: { id?: unknown };
       };
 
       if (
@@ -869,28 +939,36 @@ async function refreshAccessToken(baseUrl: string): Promise<string | null> {
         typeof payload.accessToken !== 'string' ||
         typeof payload.refreshToken !== 'string'
       ) {
-        await clearAuthSession();
+        await clearAuthSessionForGeneration(expectedGeneration);
         return null;
       }
 
-      await setAuthSession({
+      const refreshedOwnerId = typeof payload.user?.id === 'string' ? payload.user.id : authSessionState?.userId;
+      if (authSessionState?.userId && refreshedOwnerId !== authSessionState.userId) {
+        await clearAuthSessionForGeneration(expectedGeneration);
+        return null;
+      }
+      const updated = await setAuthSessionForGeneration(expectedGeneration, {
+        ...(refreshedOwnerId ? { userId: refreshedOwnerId } : {}),
         accessToken: payload.accessToken,
         refreshToken: payload.refreshToken,
         accessTokenExpiresInSeconds: payload.accessTokenExpiresInSeconds,
         refreshTokenExpiresAt: payload.refreshTokenExpiresAt,
       });
 
-      return payload.accessToken;
+      return updated ? payload.accessToken : null;
     } catch {
-      await clearAuthSession();
+      await clearAuthSessionForGeneration(expectedGeneration);
       return null;
     }
   })();
+  const inFlight = { generation: expectedGeneration, promise };
+  refreshInFlight = inFlight;
 
   try {
-    return await refreshInFlight;
+    return await promise;
   } finally {
-    refreshInFlight = null;
+    if (refreshInFlight === inFlight) refreshInFlight = null;
   }
 }
 
@@ -926,7 +1004,12 @@ export async function fetchJson<T>(
   init?: RequestInit,
   options?: FetchJsonOptions
 ): Promise<T> {
+  const requestScope = options?.accountScope ?? getAccountScope();
+  const requestGeneration = authSessionGeneration;
   await hydrateAuthSession();
+  if (!isAccountScopeCurrent(requestScope) || authSessionGeneration !== requestGeneration) {
+    throw new ApiRequestError('The session changed before this request was sent.');
+  }
 
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
@@ -949,6 +1032,7 @@ export async function fetchJson<T>(
   lastRequestId = requestId;
 
   const method = mergedInit.method?.toUpperCase();
+  let requestAccessToken = authSessionState?.accessToken;
   // Record the outgoing request as a Sentry breadcrumb so client-side errors
   // can be correlated with backend logs via the shared request ID. The Sentry
   // proxy no-ops until initialised, so this is safe during app bootstrap.
@@ -966,7 +1050,7 @@ export async function fetchJson<T>(
   ) {
     const expiresAtMs = new Date(authSessionState.refreshTokenExpiresAt).getTime();
     if (Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now()) {
-      await clearAuthSession();
+      await clearAuthSessionForGeneration(requestGeneration);
     }
   }
 
@@ -980,7 +1064,7 @@ export async function fetchJson<T>(
     const elapsedSincePersistedSec = (Date.now() - authSessionPersistedAtMs) / 1000;
     const bufferSec = 30;
     if (elapsedSincePersistedSec >= authSessionState.accessTokenExpiresInSeconds - bufferSec) {
-      await refreshAccessToken(baseUrl);
+      requestAccessToken = await refreshAccessToken(baseUrl, requestGeneration) ?? requestAccessToken;
     }
   }
 
@@ -1004,6 +1088,9 @@ export async function fetchJson<T>(
 
   if (isWriteMethod) {
     const networkState = await Network.getNetworkStateAsync();
+    if (authSessionGeneration !== requestGeneration || !isAccountScopeCurrent(requestScope)) {
+      throw new ApiRequestError('The session changed before this request was sent.');
+    }
     if (networkState.isInternetReachable === false) {
       if (isOrchestratedMutation) {
         // Offline before send — the outcome is unknown (the request may
@@ -1031,9 +1118,10 @@ export async function fetchJson<T>(
       // mistaking an offline-queued mutation for a successful submission.
       let queuedId: string | undefined;
       try {
-        queuedId = useOfflineQueue.getState().pushToQueue(url, buildQueuedRequestInit(mergedInit));
+        queuedId = useOfflineQueue.getState().pushToQueue(url, buildQueuedRequestInit(mergedInit), requestScope);
       } catch {
-        // Queue persistence is best-effort — never block the offline signal.
+        throw new ApiRequestError('This action could not be saved offline. Reconnect and try again.', undefined,
+          { code: 'OFFLINE_UNREACHABLE', status: 'unknown' });
       }
       throw new ApiRequestError(
         'You are offline. This action was saved and will be submitted automatically when you reconnect.',
@@ -1044,8 +1132,16 @@ export async function fetchJson<T>(
   }
 
   const execute = async (overrideAccessToken?: string): Promise<Response> => {
+    if (authSessionGeneration !== requestGeneration || !isAccountScopeCurrent(requestScope)) {
+      throw new ApiRequestError('The session changed before this request was sent.');
+    }
+    if (requestScope.ownerId && !shouldSkipTokenRefresh(path)
+      && authSessionState?.userId !== requestScope.ownerId) {
+      throw new ApiRequestError('Your account session is being restored. Please try again.', undefined,
+        { code: 'SESSION_OWNER_UNVERIFIED' });
+    }
     const headers = new Headers(mergedInit.headers ?? {});
-    const token = overrideAccessToken ?? authSessionState?.accessToken;
+    const token = overrideAccessToken ?? requestAccessToken;
 
     if (token && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${token}`);
@@ -1111,9 +1207,10 @@ export async function fetchJson<T>(
         // a queued write (result unknown, NOT confirmed) from a real failure.
         let queuedId: string | undefined;
         try {
-          queuedId = useOfflineQueue.getState().pushToQueue(url, buildQueuedRequestInit(mergedInit));
+          queuedId = useOfflineQueue.getState().pushToQueue(url, buildQueuedRequestInit(mergedInit), requestScope);
         } catch {
-          // Queue persistence is best-effort.
+          throw new ApiRequestError('The result is unknown and this action could not be saved offline. Check it after reconnecting.', undefined,
+            { code: 'OFFLINE_UNREACHABLE', status: 'unknown' });
         }
         throw new ApiRequestError(
           'The connection dropped before the server result was confirmed. Your action was saved offline and will be retried automatically.',
@@ -1128,10 +1225,11 @@ export async function fetchJson<T>(
 
     if (
       response.status === 401 &&
+      authSessionGeneration === requestGeneration &&
       !shouldSkipTokenRefresh(path) &&
       authSessionState?.refreshToken
     ) {
-      const refreshedAccessToken = await refreshAccessToken(baseUrl);
+      const refreshedAccessToken = await refreshAccessToken(baseUrl, requestGeneration);
       if (refreshedAccessToken) {
         try {
           response = await execute(refreshedAccessToken);
@@ -1140,7 +1238,7 @@ export async function fetchJson<T>(
           const label = errorType === 'timeout' ? 'Request timed out' : 'Network request failed';
           throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`);
         }
-      } else {
+      } else if (authSessionGeneration === requestGeneration) {
         // Token refresh failed — session is no longer valid. Trigger a
         // lazy logout so the navigator remounts to AuthLanding instead of
         // leaving the user on a screen with stale auth state. Flag the
@@ -1160,8 +1258,12 @@ export async function fetchJson<T>(
   const isGetRequest = method === undefined || method === 'GET';
   const shouldDedup = isGetRequest && options?.skipDedup !== true;
   const response = shouldDedup
-    ? await dedupedGet(`GET:${url}`, acquireResponse)
+    ? await dedupedGet(`GET:${requestGeneration}:${url}`, acquireResponse)
     : await acquireResponse();
+
+  if (authSessionGeneration !== requestGeneration || !isAccountScopeCurrent(requestScope)) {
+    throw new ApiRequestError('The session changed before this response completed.');
+  }
 
   // Prefer the backend's X-Request-Id (when echoed in the response) for log
   // correlation so support tickets reference the server-side trace, not the
@@ -1172,6 +1274,10 @@ export async function fetchJson<T>(
   }
 
   const payload = await parsePayload(response);
+
+  if (authSessionGeneration !== requestGeneration || !isAccountScopeCurrent(requestScope)) {
+    throw new ApiRequestError('The session changed before this response completed.');
+  }
 
   if (!response.ok) {
     throw new ApiRequestError(
@@ -1208,7 +1314,12 @@ export async function fetchWithAuth(
   init?: RequestInit,
   options?: FetchJsonOptions
 ): Promise<Response> {
+  const requestScope = options?.accountScope ?? getAccountScope();
+  const requestGeneration = authSessionGeneration;
   await hydrateAuthSession();
+  if (!isAccountScopeCurrent(requestScope) || authSessionGeneration !== requestGeneration) {
+    throw new ApiRequestError('The session changed before this request was sent.');
+  }
 
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
@@ -1224,6 +1335,7 @@ export async function fetchWithAuth(
   lastRequestId = requestId;
 
   const method = mergedInit.method?.toUpperCase();
+  let requestAccessToken = authSessionState?.accessToken;
   Sentry.addBreadcrumb!({
     category: 'api',
     message: `${method ?? 'GET'} ${path}`,
@@ -1238,7 +1350,7 @@ export async function fetchWithAuth(
   ) {
     const expiresAtMs = new Date(authSessionState.refreshTokenExpiresAt).getTime();
     if (Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now()) {
-      await clearAuthSession();
+      await clearAuthSessionForGeneration(requestGeneration);
     }
   }
 
@@ -1252,13 +1364,21 @@ export async function fetchWithAuth(
     const elapsedSincePersistedSec = (Date.now() - authSessionPersistedAtMs) / 1000;
     const bufferSec = 30;
     if (elapsedSincePersistedSec >= authSessionState.accessTokenExpiresInSeconds - bufferSec) {
-      await refreshAccessToken(baseUrl);
+      requestAccessToken = await refreshAccessToken(baseUrl, requestGeneration) ?? requestAccessToken;
     }
   }
 
   const execute = async (overrideAccessToken?: string): Promise<Response> => {
+    if (authSessionGeneration !== requestGeneration || !isAccountScopeCurrent(requestScope)) {
+      throw new ApiRequestError('The session changed before this request was sent.');
+    }
+    if (requestScope.ownerId && !shouldSkipTokenRefresh(path)
+      && authSessionState?.userId !== requestScope.ownerId) {
+      throw new ApiRequestError('Your account session is being restored. Please try again.', undefined,
+        { code: 'SESSION_OWNER_UNVERIFIED' });
+    }
     const headers = new Headers(mergedInit.headers ?? {});
-    const token = overrideAccessToken ?? authSessionState?.accessToken;
+    const token = overrideAccessToken ?? requestAccessToken;
 
     if (token && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${token}`);
@@ -1290,10 +1410,11 @@ export async function fetchWithAuth(
 
   if (
     response.status === 401 &&
+    authSessionGeneration === requestGeneration &&
     !shouldSkipTokenRefresh(path) &&
     authSessionState?.refreshToken
   ) {
-    const refreshedAccessToken = await refreshAccessToken(baseUrl);
+    const refreshedAccessToken = await refreshAccessToken(baseUrl, requestGeneration);
     if (refreshedAccessToken) {
       try {
         response = await execute(refreshedAccessToken);
@@ -1302,7 +1423,7 @@ export async function fetchWithAuth(
         const label = errorType === 'timeout' ? 'Request timed out' : 'Network request failed';
         throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`);
       }
-    } else {
+    } else if (authSessionGeneration === requestGeneration) {
       try {
         const { useStore } = await import('../store/useStore');
         useStore.getState().logout({ sessionExpired: true });
@@ -1317,29 +1438,37 @@ export async function fetchWithAuth(
     lastRequestId = backendRequestId;
   }
 
+  if (authSessionGeneration !== requestGeneration || !isAccountScopeCurrent(requestScope)) {
+    throw new ApiRequestError('The session changed before this response completed.');
+  }
   return response;
 }
 
-/**
- * Produces a `RequestInit` safe for persisting into the offline queue.
- * Stream-based bodies (which cannot be re-read after the first fetch) are
- * serialised to a string so the queued request can be replayed later.
- */
+/** Persist only replayable request data. Credentials and native objects must
+ * never enter ordinary AsyncStorage or become a corrupt replay body. */
 function buildQueuedRequestInit(init: RequestInit): RequestInit {
-  const { body, ...rest } = init;
-  if (body == null) {
-    return rest;
+  if (init.body != null && typeof init.body !== 'string') {
+    throw new Error('This upload cannot be saved in the offline write queue.');
   }
-  if (typeof body === 'string') {
-    return { ...rest, body };
-  }
-  // Non-string bodies (Blob, FormData, ArrayBuffer, ReadableStream) cannot
-  // be reliably re-serialised after consumption; attempt a best-effort JSON
-  // stringify and fall back to dropping the body so the queue entry is at
-  // least replayable for the common JSON case.
-  try {
-    return { ...rest, body: JSON.stringify(body) };
-  } catch {
-    return rest;
-  }
+  const headers: Record<string, string> = {};
+  new Headers(init.headers ?? {}).forEach((value, name) => {
+    if (!['authorization', 'cookie', 'proxy-authorization'].includes(name.toLowerCase())) headers[name] = value;
+  });
+  return { method: init.method, headers, ...(init.body != null ? { body: init.body } : {}) };
+}
+
+/** One authenticated replay path for app startup and every reconnect surface. */
+export async function replayOfflineRequest(
+  url: RequestInfo | URL,
+  init?: RequestInit,
+  scope: AccountScope = getAccountScope(),
+): Promise<Response> {
+  if (!scope.ownerId || !isAccountScopeCurrent(scope)) throw new Error('The session changed.');
+  const baseUrl = getApiBaseUrl();
+  const target = String(url);
+  if (!target.startsWith(`${baseUrl}/`)) throw new Error('Queued action belongs to another API endpoint.');
+  return fetchWithAuth(target.slice(baseUrl.length), buildQueuedRequestInit(init ?? {}), {
+    accountScope: scope,
+    maxRetries: 0,
+  });
 }

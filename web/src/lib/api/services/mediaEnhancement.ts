@@ -269,30 +269,42 @@ async function submitEnhancementJob(
 
 async function pollJobStatus(
   jobId: string,
+  signal?: AbortSignal,
 ): Promise<{ state: EnhancementJobState; errorCode: string | null }> {
   const payload = await fetchJson<{
     ok: true;
     job: { state: EnhancementJobState; errorCode: string | null };
-  }>(`/media-enhancement/jobs/${encodeURIComponent(jobId)}`);
+  }>(`/media-enhancement/jobs/${encodeURIComponent(jobId)}`, undefined, { signal });
   return { state: payload.job.state, errorCode: payload.job.errorCode };
+}
+
+export async function cancelEnhancementJob(jobId: string): Promise<void> {
+  await fetchJson(`/media-enhancement/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' });
 }
 
 async function fetchJobResult(
   jobId: string,
+  signal?: AbortSignal,
 ): Promise<{ candidateAssetId: string; candidateUrl: string }> {
   const payload = await fetchJson<{
     ok: true;
     candidateAssetId: string;
     candidateUrl: string;
-  }>(`/media-enhancement/jobs/${encodeURIComponent(jobId)}/result`);
+  }>(`/media-enhancement/jobs/${encodeURIComponent(jobId)}/result`, undefined, { signal });
   return {
     candidateAssetId: payload.candidateAssetId,
     candidateUrl: payload.candidateUrl,
   };
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => signal?.removeEventListener('abort', abort);
+    const timer = setTimeout(() => { cleanup(); resolve(); }, ms);
+    const abort = () => { clearTimeout(timer); cleanup(); reject(new DOMException('Enhancement cancelled', 'AbortError')); };
+    if (signal?.aborted) abort();
+    else signal?.addEventListener('abort', abort, { once: true });
+  });
 }
 
 const TERMINAL_FAILURES: ReadonlySet<EnhancementJobState> = new Set([
@@ -313,56 +325,57 @@ async function runJobToCandidate(input: {
   label: string;
   disclosure: EnhancementProvenance['disclosureType'];
   policyVersion: string;
+  signal?: AbortSignal;
 }): Promise<EnhancementResult> {
   const job = await submitEnhancementJob(
     input.imageUri,
     input.operationIds,
     generateId('enh-key'),
   );
+  const cancel = () => { void cancelEnhancementJob(job.jobId).catch(() => {}); };
+  if (input.signal?.aborted) { cancel(); throw new DOMException('Enhancement cancelled', 'AbortError'); }
+  input.signal?.addEventListener('abort', cancel, { once: true });
   const maxPolls = 60;
   const intervalMs = job.pollIntervalMs || 2000;
-  for (let i = 0; i < maxPolls; i++) {
-    await delay(intervalMs);
-    const status = await pollJobStatus(job.jobId);
-    if (status.state === 'candidate_ready' || status.state === 'applied') {
-      let enhancedUri = input.imageUri;
-      try {
-        const result = await fetchJobResult(job.jobId);
-        enhancedUri = result.candidateUrl || input.imageUri;
-      } catch {
-        /* result endpoint not ready — keep the source reference */
-      }
-      return {
-        originalUri: input.imageUri,
-        enhancedUri,
-        appliedOperationLabel: input.label,
-        jobId: job.jobId,
-        provenance: {
+  try {
+    for (let i = 0; i < maxPolls; i++) {
+      if (input.signal?.aborted) throw new DOMException('Enhancement cancelled', 'AbortError');
+      await delay(intervalMs, input.signal);
+      const status = await pollJobStatus(job.jobId, input.signal);
+      if (status.state === 'candidate_ready' || status.state === 'applied') {
+        const result = await fetchJobResult(job.jobId, input.signal);
+        if (input.signal?.aborted) throw new DOMException('Enhancement cancelled', 'AbortError');
+        return {
+          originalUri: input.imageUri,
+          enhancedUri: result.candidateUrl || input.imageUri,
+          appliedOperationLabel: input.label,
           jobId: job.jobId,
-          provider: 'photoroom',
-          modelVersion: null,
-          policyVersion: input.policyVersion,
-          disclosureType: input.disclosure,
-          c2paManifestRef: null,
-          operations: input.operationIds,
-        },
-      };
+          provenance: {
+            jobId: job.jobId,
+            provider: 'photoroom',
+            modelVersion: null,
+            policyVersion: input.policyVersion,
+            disclosureType: input.disclosure,
+            c2paManifestRef: null,
+            operations: input.operationIds,
+          },
+        };
+      }
+      if (TERMINAL_FAILURES.has(status.state)) {
+        throw new Error(`Enhancement ${status.state}${status.errorCode ? `: ${status.errorCode}` : ''}`);
+      }
     }
-    if (TERMINAL_FAILURES.has(status.state)) {
-      throw new Error(
-        `Enhancement ${status.state}${status.errorCode ? `: ${status.errorCode}` : ''}`,
-      );
-    }
+    throw new Error('Enhancement timed out. The job is still processing — check back shortly.');
+  } finally {
+    input.signal?.removeEventListener('abort', cancel);
   }
-  throw new Error(
-    'Enhancement timed out. The job is still processing — check back shortly.',
-  );
 }
 
 /** Apply a single capability-listed operation to an image. */
 export async function applyEnhancement(
   imageUri: string,
   operationId: string,
+  signal?: AbortSignal,
 ): Promise<EnhancementResult> {
   const capability = await fetchEnhancementCapability();
   if (!capability.available) {
@@ -376,6 +389,7 @@ export async function applyEnhancement(
     label: op.label,
     disclosure: op.riskTier === 'A' ? 'standard_editing' : 'ai_assisted',
     policyVersion: capability.policyVersion,
+    signal,
   });
 }
 
@@ -383,6 +397,7 @@ export async function applyEnhancement(
 export async function applyPreset(
   imageUri: string,
   presetId: string,
+  signal?: AbortSignal,
 ): Promise<EnhancementResult> {
   const capability = await fetchEnhancementCapability();
   if (!capability.available) {
@@ -401,6 +416,7 @@ export async function applyPreset(
     label: preset.label,
     disclosure: hasGenerative ? 'ai_generated' : 'ai_assisted',
     policyVersion: capability.policyVersion,
+    signal,
   });
 }
 
@@ -408,6 +424,7 @@ export async function applyPreset(
 export async function replaceBackground(
   imageUri: string,
   sceneId: string,
+  signal?: AbortSignal,
 ): Promise<EnhancementResult> {
   const capability = await fetchEnhancementCapability();
   if (!capability.available) {
@@ -424,5 +441,6 @@ export async function replaceBackground(
     label: scene ? `Background — ${scene.label}` : 'Background replace',
     disclosure: 'ai_generated',
     policyVersion: capability.policyVersion,
+    signal,
   });
 }

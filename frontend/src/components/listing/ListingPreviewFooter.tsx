@@ -45,7 +45,7 @@ export function ListingPreviewFooter({
         <Pressable
           style={styles.primaryBtn}
           onPress={() => { haptics.press(); onBack(); }}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: HitSlop.around(IconSize.sm), right: HitSlop.around(IconSize.sm) }}
           accessibilityRole="button"
           accessibilityLabel={secondaryLabel}
         >

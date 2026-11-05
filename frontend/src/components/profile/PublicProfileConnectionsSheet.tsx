@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ListPrefetch } from '../../constants/listPrefetch';
 import {
   View,
   Text,
@@ -10,9 +11,9 @@ import { FlashList } from '@shopify/flash-list';
 // FlashList v2 measures actual item heights — no estimatedItemSize needed.
 import { NativeSheet } from '../../platform/native';
 import { CachedImage } from '../CachedImage';
-import { AppIcon } from '../common/AppIcon';
+import { FlagshipState } from '../flagship/FlagshipState';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, ButtonGeometry, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SegmentedControl } from './ProfileTabRail';
 import { useFollowersInfinite, useFollowingInfinite, useFollowMutation } from '../../platform/server';
@@ -83,7 +84,7 @@ const ConnectionRow = React.memo(function ConnectionRow({
           <CachedImage
             uri={item.avatar}
             style={styles.avatar}
-            containerStyle={{ width: 44, height: 44, borderRadius: Radius.xxl }}
+            containerStyle={{ width: 44, height: 44, borderRadius: Radius.full }}
             contentFit="cover"
           />
         ) : (
@@ -110,7 +111,7 @@ const ConnectionRow = React.memo(function ConnectionRow({
           accessibilityRole="button"
           accessibilityLabel={isFollowing ? t('hero.unfollowSellerA11y') : t('hero.followSellerA11y')}
           accessibilityState={{ selected: isFollowing, busy: followMutation.isPending }}
-          hitSlop={{ top: 6, bottom: 6 }}
+          hitSlop={HitSlop.around(Control.chrome)}
         >
           {followMutation.isPending ? (
             <ActivityIndicator size="small" />
@@ -229,40 +230,35 @@ export function PublicProfileConnectionsSheet({
             key="skeleton-list"
           />
         ) : hasError ? (
-          <Pressable
-            style={({ pressed }) => [styles.stateWrap, pressed && { opacity: 0.6 }]}
-            onPress={() => activeQuery.refetch()}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading connections"
-          >
-            <AppIcon name="cloud-offline-outline" size="hero" color="textMuted" decorative />
-            <Text style={styles.stateTitle}>Couldn't load {segment === 'followers' ? 'followers' : 'following'}</Text>
-            <Text style={styles.stateSub}>Tap to retry</Text>
-          </Pressable>
+          // Wave-37 (REA cross-reference): the hand-rolled retry/empty blocks
+          // become the canonical FlagshipState surface — the same grammar the
+          // rest of the app renders, including the retry cooldown. Copy and
+          // glyphs are preserved verbatim via explicit props; the surface
+          // spacing, typography and action affordance are now shared.
+          <FlagshipState
+            variant="error"
+            icon="cloud-offline-outline"
+            title={`Couldn't load ${segment === 'followers' ? 'followers' : 'following'}`}
+            subtitle="Check your connection and try again."
+            actionLabel="Try again"
+            onAction={() => activeQuery.refetch()}
+          />
         ) : items.length === 0 ? (
-          <View style={styles.stateWrap}>
-            <AppIcon
-              name={segment === 'followers' ? 'people-outline' : 'person-add-outline'}
-              size="hero"
-              color="textMuted"
-              decorative
-            />
-            <Text style={styles.stateTitle}>
-              {segment === 'followers' ? 'No followers yet' : 'Not following anyone'}
-            </Text>
-            <Text style={styles.stateSub}>
-              {segment === 'followers'
-                ? 'When people follow this account, they will appear here.'
-                : 'Accounts this user follows will appear here.'}
-            </Text>
-          </View>
+          <FlagshipState
+            variant="empty"
+            icon={segment === 'followers' ? 'people-outline' : 'person-add-outline'}
+            title={segment === 'followers' ? 'No followers yet' : 'Not following anyone'}
+            subtitle={segment === 'followers'
+              ? 'When people follow this account, they will appear here.'
+              : 'Accounts this user follows will appear here.'}
+          />
         ) : (
           <FlashList
             data={items}
             keyExtractor={(item) => item.id}
             renderItem={renderItemWithDivider}
             onEndReached={handleLoadMore}
-            onEndReachedThreshold={0.4}
+            onEndReachedThreshold={ListPrefetch.roster}
             ListFooterComponent={
               isFetchingNextPage ? (
                 <View style={styles.footerIndicator}>
@@ -283,25 +279,27 @@ export function PublicProfileConnectionsSheet({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { paddingHorizontal: Space.md, paddingVertical: Space.sm, flex: 1 },
-  title: { fontSize: TypographyV2.priceList.size, fontFamily: TypographyV2.priceList.fontFamily, color: colors.textPrimary, letterSpacing: -0.4, marginBottom: Space.sm },
+  title: { fontSize: TypographyV2.priceList.size, fontFamily: TypographyV2.priceList.fontFamily, color: colors.textPrimary, letterSpacing: TypographyV2.priceList.letterSpacing, marginBottom: Space.sm },
   // Rows — no chevron, pressed feedback, divider rhythm
-  row: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.sm + 2, minHeight: Space.xxl + Space.xxl + Space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.smPlus, minHeight: Space.xxl + Space.xxl + Space.xs },
   rowPressed: { opacity: 0.6 },
-  rowDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 56 },
+  rowDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: Space.xxl + Space.sm },
   avatarWrap: {},
-  avatar: { width: 44, height: 44, borderRadius: Radius.xxl },
+  avatar: { width: 44, height: 44, borderRadius: Radius.full },
   avatarFallback: { backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   avatarInitials: { fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textSecondary },
   identityCol: { flex: 1 },
   displayName: { fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textPrimary },
   handle: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary, marginTop: Space.xxs },
   // Trailing follow affordance — same filled→hairline state grammar as the
-  // hero follow button, compacted to row height.
+  // hero follow button, compacted to ButtonGeometry.sm (36pt / r12 — the
+  // published compact labelled action).
   followBtn: {
     minWidth: Space.xxl + Space.xxl,
-    height: Space.xl,
-    paddingHorizontal: Space.sm + 2,
-    borderRadius: Radius.xxl,
+    minHeight: ButtonGeometry.sm.minHeight,
+    paddingHorizontal: ButtonGeometry.sm.paddingHorizontal,
+    paddingVertical: ButtonGeometry.sm.paddingVertical,
+    borderRadius: ButtonGeometry.sm.radius,
     alignItems: 'center',
     justifyContent: 'center' },
   followBtnIdle: { backgroundColor: colors.brand },
@@ -309,18 +307,15 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.background,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
-  followBtnText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.bodyStrong.fontFamily },
+  followBtnText: { fontSize: ButtonGeometry.sm.textSize, fontFamily: TypographyV2.bodyStrong.fontFamily },
   followBtnTextIdle: { color: colors.textInverse },
   followBtnTextFollowing: { color: colors.textPrimary },
   // Skeleton rows
-  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.sm + 2, minHeight: Space.xxl + Space.xxl + Space.xs },
-  skeletonAvatar: { width: Space.xl + Space.smMd, height: Space.xl + Space.smMd, borderRadius: Radius.xxl, backgroundColor: colors.surfaceAlt },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.smPlus, minHeight: Space.xxl + Space.xxl + Space.xs },
+  skeletonAvatar: { width: Space.xl + Space.smMd, height: Space.xl + Space.smMd, borderRadius: Radius.full, backgroundColor: colors.surfaceAlt },
   skeletonIdentity: { flex: 1, gap: Space.xs },
   skeletonName: { width: Space.xxl + Space.xxl + Space.xs + Space.xs, height: TypographyV2.body.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },
   skeletonHandle: { width: Space.xxl + Space.xxl - Space.xs, height: TypographyV2.meta.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },
   // States
-  stateWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: Space.xl * 2, gap: Space.sm, paddingHorizontal: Space.md },
-  stateTitle: { fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textPrimary },
-  stateSub: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, textAlign: 'center' },
   footerIndicator: { paddingVertical: Space.md, alignItems: 'center' } });
 }

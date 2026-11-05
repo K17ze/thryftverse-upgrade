@@ -24,6 +24,7 @@ import {
   removeFromWatchlist,
   listAuctions,
   retractAuctionBid,
+  fetchAuctionPaymentStatus,
   RetractBidError,
   type AuctionDetail,
   type AuctionBidActivity,
@@ -39,6 +40,7 @@ import {
   detectLifecycleTransition,
 } from '../utils/auctionDetailLogic';
 import { createStableId } from '../utils/createStableId';
+import { useStore } from '../store/useStore';
 import { waitForPaymentIntentSettlement } from '../services/checkoutPaymentIntent';
 import {
   fetchPaymentIntentSheetConfig,
@@ -220,6 +222,7 @@ export function useAuctionDetail(
   const { show } = useToast();
   const { isOffline } = useConnectivity();
   const { requireAuth } = useSignupWall();
+  const currentUser = useStore((state) => state.currentUser);
 
   const [auction, setAuction] = React.useState<AuctionDetail | null>(null);
   const [bidActivity, setBidActivity] = React.useState<AuctionBidActivity[]>([]);
@@ -369,6 +372,48 @@ export function useAuctionDetail(
     }
   }, [auctionId, resync, clearResyncFailed, markResyncFailed]);
   fetchDetailRef.current = fetchDetail;
+
+  // ── Winner-payment reconciliation ──
+  // `GET /auctions/:id/payment-status` is the only authoritative read for a
+  // won lot, and the only one that repairs a captured intent whose auction
+  // settle never landed. Native previously had no such read: a winner whose
+  // pay response was lost could only re-send the payment, and a lot sitting
+  // in 'awaiting_payment' after a successful capture never healed.
+  const winnerPaymentReconciledRef = React.useRef<string | null>(null);
+  const reconcileWinnerPayment = React.useCallback(async (opts?: { silent?: boolean }) => {
+    if (!auctionId) return;
+    try {
+      const status = await fetchAuctionPaymentStatus(auctionId);
+      if (!isMountedRef.current) return;
+      if (status.paymentStatus === 'paid') {
+        if (!opts?.silent) show('Payment confirmed', 'success');
+        await fetchDetailRef.current();
+        return;
+      }
+      if (status.settlementState === 'requires_reconciliation') {
+        show(
+          status.settlementReason
+            ?? 'Your payment needs review before this lot can settle.',
+          'error',
+        );
+        await fetchDetailRef.current();
+      }
+    } catch {
+      // Advisory read — the pay flow still owns the outcome and its copy.
+    }
+  }, [auctionId, show]);
+
+  // A winner returning to a lot that is still 'awaiting_payment' may have a
+  // captured-but-unsettled payment from an earlier session. Reconcile once per
+  // auction id so the read cannot loop through fetchDetail.
+  React.useEffect(() => {
+    if (!auction || !currentUser?.id) return;
+    if (auction.lifecycle !== 'awaiting_payment') return;
+    if (auction.winnerBidderId !== currentUser.id) return;
+    if (winnerPaymentReconciledRef.current === auction.id) return;
+    winnerPaymentReconciledRef.current = auction.id;
+    void reconcileWinnerPayment();
+  }, [auction, currentUser?.id, reconcileWinnerPayment]);
 
   // ── Realtime bid handling ──
   // Every `auction.bid.created` applies its payload to the local auction
@@ -913,6 +958,11 @@ export function useAuctionDetail(
       if (!isMountedRef.current) return;
 
       if (outcome === 'succeeded') {
+        // Provider capture is confirmed, but the *auction* settle is what makes
+        // the win paid — and a capture whose settle never landed is repaired
+        // only by the authoritative payment-status read. Reconcile before
+        // reporting success so 'Payment confirmed' means the lot settled.
+        await reconcileWinnerPayment({ silent: true });
         await fetchDetail();
         show('Payment confirmed', 'success');
         payIdempotencyKeyRef.current = null;

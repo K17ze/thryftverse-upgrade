@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
@@ -28,6 +28,12 @@ export interface OrderViewModel {
   title: string;
   image: string;
   totalGbp: number;
+  /**
+   * Units bought, from the order's frozen quote snapshot (migration 392 contract).
+   * Absent on payloads that predate the list projection, and never rendered as a
+   * "1×" badge — a single unit is the default, not information.
+   */
+  quantity?: number;
   status: string;
   createdAt: string;
   trackingNumber: string | null;
@@ -161,7 +167,7 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
     <Pressable
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed, isNeedsAction && styles.rowNeedsAction]}
       onPress={onPress}
-      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
@@ -186,6 +192,16 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
 
         {/* Item title */}
         <Text style={styles.title} numberOfLines={2}>{order.title}</Text>
+
+        {/* Units bought. eBay's order card carries a 12sp `order_card_quantity`
+            line for the same reason: a 3× order and a 1× order are different
+            purchases, and the row should say so before the buyer opens it. Only
+            rendered above one unit — "1×" on every row is noise, not information. */}
+        {typeof order.quantity === 'number' && order.quantity > 1 && (
+          <Text style={styles.quantity} numberOfLines={1}>
+            {`Quantity: ${order.quantity}`}
+          </Text>
+        )}
 
         {/* Bottom row: context (verb · counterparty · date) + total */}
         <View style={styles.bottomRow}>
@@ -384,7 +400,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   content: {
     flex: 1,
-    gap: Space.xs / 2 + 1,
+    gap: Space.xxs + 1,
   },
   // Top row: status badge (left) + order number (right)
   topRow: {
@@ -392,7 +408,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Space.sm,
-    marginBottom: Space.xs / 2,
+    marginBottom: Space.xxs,
   },
   statusBadge: {
     flexDirection: 'row',
@@ -427,6 +443,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     color: colors.textPrimary,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
+  },
+  // Units line — the 12sp meta role in secondary ink, one 4pt step under the
+  // title (eBay's `order_card_quantity` = 12sp sits in the same position).
+  quantity: {
+    marginTop: Space.xs,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    lineHeight: TypographyV2.meta.lineHeight,
+    color: colors.textSecondary,
   },
   // Bottom row: context (left) + total (right) — scannable financial summary
   bottomRow: {
@@ -499,7 +524,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs / 2 + 1,
+    paddingVertical: Space.xxs + 1,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     marginTop: Space.xs,

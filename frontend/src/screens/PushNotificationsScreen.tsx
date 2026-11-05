@@ -29,6 +29,7 @@ import { haptics } from '../utils/haptics';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { TypographyV2 } from '../theme/typography.v2';
+import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PushNotifications'>;
 
@@ -140,7 +141,7 @@ export default function PushNotificationsScreen({ navigation }: Props) {
             scaleValue={0.95}
             hapticFeedback="light"
             accessibilityLabel={t('prefs.openSettingsA11y')}
-            hitSlop={HitSlop.around(20)}
+            hitSlop={HitSlop.around(IconSize.md)}
           >
             <Text style={styles.permissionBannerAction}>{t('prefs.openSettings')}</Text>
           </AnimatedPressable>
@@ -217,5 +218,5 @@ function createStyles(colors: ThemeColors) {
     postureSubtitle: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      marginTop: Space.xs / 2 } });
+      marginTop: Space.xxs } });
 }

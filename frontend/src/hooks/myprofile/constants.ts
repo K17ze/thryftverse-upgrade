@@ -6,10 +6,9 @@
 // seam outside the cover-control layer.
 export const COVER_HEIGHT = 200;
 
-// Depop shop-grid geometry (com.depop base.apk, resources.arsc):
-// `grid_spacing = 2dp`, `item_grid_square_product` is `H,1:1` — a dense
-// square mosaic, edge-to-edge. The owner's closet uses the same grammar.
-export const GRID_GAP = 2;
+// Grid gap is no longer owned here: the profile grids read `Space.sm` (8dp,
+// the shared feed grammar) at the call sites, so a second 2dp authority was
+// deleted rather than allowed to keep contradicting them.
 export const GRID_COLS = 3;
 export const CARD_ASPECT = 1;
 

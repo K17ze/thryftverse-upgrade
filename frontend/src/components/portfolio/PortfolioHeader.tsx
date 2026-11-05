@@ -3,6 +3,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { FlagshipHeader } from '../flagship';
+import { Control } from '../../theme/designTokens';
 
 export interface PortfolioHeaderProps {
   onBack: () => void;
@@ -24,7 +25,7 @@ export function PortfolioHeader({ onBack, onOpenActivity }: PortfolioHeaderProps
         <AnimatedPressable
           onPress={onOpenActivity}
           scaleValue={0.985}
-          style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+          style={{ minWidth: 44, minHeight: Control.hit, alignItems: 'center', justifyContent: 'center' }}
           hapticFeedback="light"
           accessibilityRole="button"
           accessibilityLabel="Activity"

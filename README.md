@@ -1,13 +1,13 @@
 # Thryftverse
 
-Last updated: 2026-08-25
+Last updated: 2026-10-30
 
 Thryftverse is a mobile-first marketplace and social commerce platform built with React Native (Expo) plus a Docker-first backend stack. It combines:
 - Core second-hand marketplace flows (listing, browsing, search, visual search, offers, checkout, orders, shipping)
 - Real-time and bot-enabled messaging with secure/encrypted channels and offline outbox
 - Trade Hub modules (auctions and co-own asset syndication)
 - 1ze wallet and controlled monetary-layer foundations (Stripe, Razorpay, Mollie, Wise)
-- Creator economy surfaces (looks, collections, posters, moodboards, creator studio with full editing engine)
+- Creator economy surfaces (native creator studio and editing toolkit; browser editing support is narrower, alongside looks, collections, posters and moodboards)
 - Live shopping (LiveKit-powered streaming commerce)
 - Catalog importer (eBay / Depop / Vinted concierge import)
 - Compliance, payouts, reconciliation, fraud detection, moderation triage, and launch-ops tooling
@@ -16,15 +16,19 @@ Thryftverse is a mobile-first marketplace and social commerce platform built wit
 
 ## What Is In This Repository
 
-The repo is organised as a clean monorepo with two top-level workspaces:
+The repo contains two client applications plus backend services and shared packages:
 
-1. `frontend/` — Mobile application (Expo + TypeScript)
-2. `backend/`  — Platform services (API, key service, ML service, data dependencies)
+1. `frontend/` — Native application (Expo + React Native)
+2. `web/` — Canonical browser application (Next.js)
+3. `backend/` — Platform services (API, key service, ML service, data dependencies)
+4. `packages/` — Shared domain and wire-contract modules used by multiple clients
 
-The repo root holds only orchestration: Docker Compose files, cross-cutting scripts, and a thin `package.json` that delegates into either side via `npm --prefix`.
+The repo root holds orchestration, Docker Compose files, shared scripts and package entrypoints.
 
 You can:
 - Run the app only for UI/product work (`cd frontend && npm start`)
+- Run the canonical Next.js browser app (`npm run frontend:web`)
+- Run the Expo React Native Web preview (`npm run frontend:web:preview`); native SDK capabilities are not implied in this preview
 - Run the full stack locally with Docker for end-to-end behaviour (`npm run docker:up` from root)
 - Validate production configuration and launch readiness before shipping (`npm run deploy:prod:validate`)
 - Run strict launch-ops rehearsals and DB cleanup (`npm run launch:phase8:full`)
@@ -69,7 +73,7 @@ backup sidecar → postgres → S3 (daily cron)
 
 ```text
 thryftverse/
-├── frontend/                    # Expo / React Native mobile app
+├── frontend/                    # Expo / React Native app and Expo Web preview
 │   ├── App.tsx, index.ts        # Expo entry points
 │   ├── app.json, app.config.js  # Expo config (dynamic env gating)
 │   ├── eas.json                 # EAS build profiles + submit config
@@ -106,6 +110,8 @@ thryftverse/
 │   ├── babel.config.js, metro.config.js
 │   ├── tsconfig.json, vitest.config.ts
 │   └── .env*                    # frontend env (gitignored)
+├── web/                         # Canonical Next.js browser application
+├── packages/                    # Shared wire contracts and domain primitives
 ├── backend/
 │   ├── api/                     # Fastify API + 150 SQL migrations + ops scripts
 │   │   ├── src/
@@ -160,14 +166,16 @@ Major app surfaces currently included (173 screens across 15 domains):
 - **Seller workflows**: sell/upload (sell_now / auction / co_own modes), AI-powered listing, AI photo enhancement, bulk listing, catalog importer (6-screen concierge flow), manage/edit/preview listing, listing success, seller hub, seller analytics, seller earnings, seller fulfilment, seller auction centre, seller verification, inventory management
 - **Messaging**: inbox, 1:1 chat, group chat, group info/members/bot management, message requests, archived/muted conversations, new message, shared media, chat media preview, quick replies, bot directory, bot detail, custom bots, bot builder, chat outbox (offline send)
 - **Profiles and preferences**: my profile, user profile, edit profile, followers/following, personalisation, write review, invite friends, outfit builder
-- **Creator economy**: creator studio (full editing engine with canvas, camera, color picker, timeline, keyframes, speed curves, transitions, audio mixer, captions, cutout, drawing, stickers, effects/LUTs, text), look composer, poster composer, poster viewer, poster story activity, poster archive, poster highlights, moodboard home/editor, creator analytics dashboard
-- **Trade Hub**: auction home/list/detail, create auction, my bids, trade hub, trade composer/confirm, co-own hub, create syndicate, co-own onboarding, asset detail, asset due diligence, asset leaderboard, portfolio, market ledger, buyout, corporate actions, distribution history, co-own price alerts, co-own tax documents, co-own recurring orders, co-own issues
+- **Creator economy**: native creator studio and editing toolkit; browser canonical-document editing, publishing and scheduling with a narrower tool set; look/poster viewers, moodboards and creator analytics
+- **Trade Hub**: auctions and bids, co-own hub, syndicate issuance/onboarding, asset details/due diligence, screener, portfolio, market ledger, buyout, corporate actions, distribution history, price alerts, annual co-own statements, recurring-order controls and issues. See the capability index for per-client and runtime limits.
 - **Wallet and money flows**: wallet home, wallet convert (1ze ↔ fiat), wallet activity, balance history, withdraw, add bank account, payments, seller earnings
 - **Live shopping**: live shopping home, live stream viewer (watch + bid + chat), live stream seller (broadcast + manage lots)
 - **Compliance and support**: KYC verification, verification status/response, help & support, support ticket detail, resolution centre, order support, buyer protection, report
 - **Notifications**: notifications list, push notification preferences, email notification preferences, consolidated notification preferences, in-app notification center
 - **Settings**: account settings, account control, active sessions, change password, 2FA setup, delete account, accessibility settings, privacy settings, connected accounts, data privacy, data export, blocked users, AI preferences, AI agent integration (BYOK), agent activity ledger, sustainability preferences, about
 - **Auth & onboarding**: age verification, onboarding, auth landing, login, sign up, biometric login (Face ID / Touch ID), forgot password
+
+The repository does not claim 1:1 behavior in every client and runtime. Use the maintained [product capability index](docs/product/README.md) for native/browser/API entrypoints, evidence status, semantic tests and known limits. Expo Web is a preview runtime; `web/` is the canonical browser implementation. Fixture behavior is not evidence of backend persistence.
 
 ## Tech Stack
 
@@ -323,7 +331,11 @@ All commands below run from the **repo root** unless noted. They delegate to eit
 | Category | Script | Purpose |
 |---|---|---|
 | Frontend dev | `npm run frontend:start` | Start Expo dev server |
-| Frontend dev | `npm run frontend:android` / `frontend:ios` / `frontend:web` | Platform-specific Expo run |
+| Frontend dev | `npm run frontend:android` / `frontend:ios` | Platform-specific Expo native run |
+| Browser dev | `npm run frontend:web` | Start the canonical Next.js browser application |
+| Expo web preview | `npm run frontend:web:preview` | Launch React Native Web preview; native-only capabilities are not implied |
+| Capability governance | `npm run product:capabilities:check` | Validate the maintained 75-finding capability index and its file/route/test references |
+| Shared contract corpus | `npm run parity:contracts` | Run API/native/web consumers against shared representative response fixtures |
 | Frontend QA | `npm run frontend:typecheck` | TypeScript `--noEmit` checks |
 | Frontend QA | `npm run frontend:test` | Vitest suites |
 | Frontend QA | `npm run frontend:lint:design-tokens` | Validate design-token usage |

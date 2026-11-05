@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Radius, Space, FontFamily, Control } from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { AppIcon } from '../../components/common/AppIcon';
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: Radius.full,
-    borderWidth: 2,
+    borderWidth: Stroke.emphasis,
     alignItems: 'center',
     justifyContent: 'center' },
   shippingSheetRadioInner: {

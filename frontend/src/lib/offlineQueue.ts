@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Network from 'expo-network';
 import { Sentry } from './sentry';
 import { createStableId } from '../utils/createStableId';
+import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope, type AccountScope } from './accountScope';
 
 /** Maximum number of retry attempts before an item is moved to the dead-letter queue. */
 const MAX_RETRIES = 8;
@@ -24,21 +25,25 @@ export const OFFLINE_WRITE_QUEUED_CODE = 'OFFLINE_WRITE_QUEUED';
 
 export interface QueuedRequest {
   id: string;
+  /** Missing on legacy entries: retained but never automatically replayed. */
+  ownerId?: string;
   url: string;
   options: RequestInit;
   timestamp: number;
   retryCount: number;
   /** Timestamp of the most recent fetch attempt; used for exponential backoff. */
   lastAttemptAt?: number;
+  lastError?: string;
 }
 
 interface OfflineQueueState {
   queue: QueuedRequest[];
   deadLetterQueue: QueuedRequest[];
   isProcessing: boolean;
-  pushToQueue: (url: string, options: RequestInit) => string;
+  activeOwnerId: string | null;
+  pushToQueue: (url: string, options: RequestInit, scope?: AccountScope) => string;
   removeFromQueue: (id: string) => void;
-  flushQueue: (fetchImplementation: (url: RequestInfo | URL, init?: RequestInit) => Promise<Response>) => Promise<void>;
+  flushQueue: (fetchImplementation: (url: RequestInfo | URL, init?: RequestInit, scope?: AccountScope) => Promise<Response>) => Promise<void>;
   clearQueue: () => void;
   /** Requeue a terminal failure for another flush cycle. */
   retryDeadLetter: (id: string) => void;
@@ -50,26 +55,14 @@ interface OfflineQueueState {
   clearDeadLetters: () => void;
 }
 
-/**
- * Builds a stable signature for deduplication based on url + method + body.
- * Body is stringified when possible; unserialisable bodies fall back to a
- * best-effort string representation so equivalent mutations still collapse.
- */
+/** Distinct immutable mutation keys must never collapse into one queued action. */
 function requestSignature(url: string, options: RequestInit): string {
-  const method = (options.method ?? 'GET').toUpperCase();
-  let body = '';
-  if (options.body != null) {
-    if (typeof options.body === 'string') {
-      body = options.body;
-    } else {
-      try {
-        body = JSON.stringify(options.body);
-      } catch {
-        body = String(options.body);
-      }
-    }
-  }
-  return `${method}:${url}:${body}`;
+  const headers = new Headers(options.headers ?? {});
+  return JSON.stringify([
+    (options.method ?? 'GET').toUpperCase(), url,
+    typeof options.body === 'string' ? options.body : '',
+    headers.get('Idempotency-Key'), headers.get('X-Idempotency-Key'),
+  ]);
 }
 
 /** Computes the exponential backoff delay (ms) for a given retry count.
@@ -85,7 +78,7 @@ function backoffDelay(retryCount: number): number {
 /** Fetch implementation captured from the most recent flushQueue call so
  *  user-initiated retries can attempt delivery immediately instead of
  *  waiting for the next connectivity change or app launch. */
-let lastFlushFetch: ((url: RequestInfo | URL, init?: RequestInit) => Promise<Response>) | null = null;
+let lastFlushFetch: ((url: RequestInfo | URL, init?: RequestInit, scope?: AccountScope) => Promise<Response>) | null = null;
 
 export const useOfflineQueue = create<OfflineQueueState>()(
   persist(
@@ -93,12 +86,26 @@ export const useOfflineQueue = create<OfflineQueueState>()(
       queue: [],
       deadLetterQueue: [],
       isProcessing: false,
+      activeOwnerId: getAccountScope().ownerId,
 
-      pushToQueue: (url, options) => {
+      pushToQueue: (url, options, scope = getAccountScope()) => {
+        if (!scope.ownerId || !isAccountScopeCurrent(scope)) {
+          throw new Error('A current signed-in account is required to save this action.');
+        }
+        if (options.body != null && typeof options.body !== 'string') {
+          throw new Error('This body cannot be saved for offline replay.');
+        }
+        const headers: Record<string, string> = {};
+        new Headers(options.headers ?? {}).forEach((value, name) => {
+          if (!['authorization', 'cookie', 'proxy-authorization'].includes(name.toLowerCase())) headers[name] = value;
+        });
+        const safeOptions: RequestInit = { method: options.method, headers,
+          ...(options.body != null ? { body: options.body } : {}) };
         const newRequest: QueuedRequest = {
           id: createStableId(),
+          ownerId: scope.ownerId,
           url,
-          options,
+          options: safeOptions,
           timestamp: Date.now(),
           retryCount: 0,
         };
@@ -106,10 +113,10 @@ export const useOfflineQueue = create<OfflineQueueState>()(
         const signature = requestSignature(url, options);
 
         set((state) => {
-          // Deduplicate: replace any existing item with the same url + method + body,
+          // Deduplicate: replace any existing item with the same command and idempotency identity,
           // keeping the newer request so the same mutation doesn't pile up.
           const duplicateIndex = state.queue.findIndex(
-            (req) => requestSignature(req.url, req.options) === signature
+            (req) => req.ownerId === scope.ownerId && requestSignature(req.url, req.options) === signature
           );
 
           if (duplicateIndex !== -1) {
@@ -123,20 +130,10 @@ export const useOfflineQueue = create<OfflineQueueState>()(
             return { queue: [...queue, newRequest] };
           }
 
-          // Queue size cap: evict the oldest item (FIFO) when at capacity.
-          let queue = state.queue;
-          if (queue.length >= MAX_QUEUE_SIZE) {
-            const evicted = queue[0];
-            console.warn(
-              `[offlineQueue] Queue full (${MAX_QUEUE_SIZE}); evicting oldest item ${evicted?.id}`
-            );
-            Sentry.addBreadcrumb?.({
-              category: 'offline-queue',
-              message: 'Offline queue full; oldest item evicted',
-              level: 'warning',
-              data: { url: evicted?.url, method: evicted?.options.method ?? 'GET' },
-            });
-            queue = queue.slice(1);
+          // Refuse a new entry at capacity; never silently evict saved intent.
+          const queue = state.queue;
+          if (queue.filter((request) => request.ownerId === scope.ownerId).length >= MAX_QUEUE_SIZE) {
+            throw new Error('Your offline queue is full. Reconnect before saving more actions.');
           }
 
           return { queue: [...queue, newRequest] };
@@ -147,18 +144,18 @@ export const useOfflineQueue = create<OfflineQueueState>()(
 
       removeFromQueue: (id) => {
         set((state) => ({
-          queue: state.queue.filter((req) => req.id !== id),
+          queue: state.queue.filter((req) => req.id !== id || !isOwnedByCurrentAccount(req)),
         }));
       },
 
-      clearQueue: () => set({ queue: [] }),
+      clearQueue: () => set((state) => ({ queue: state.queue.filter((req) => !isOwnedByCurrentAccount(req)) })),
 
       retryDeadLetter: (id) => {
         set((state) => {
-          const item = state.deadLetterQueue.find((req) => req.id === id);
+          const item = state.deadLetterQueue.find((req) => req.id === id && isOwnedByCurrentAccount(req));
           if (!item) return state;
           return {
-            deadLetterQueue: state.deadLetterQueue.filter((req) => req.id !== id),
+            deadLetterQueue: state.deadLetterQueue.filter((req) => req.id !== id || !isOwnedByCurrentAccount(req)),
             queue: [...state.queue, { ...item, retryCount: 0, lastAttemptAt: undefined }],
           };
         });
@@ -169,16 +166,16 @@ export const useOfflineQueue = create<OfflineQueueState>()(
 
       dismissDeadLetter: (id) => {
         set((state) => ({
-          deadLetterQueue: state.deadLetterQueue.filter((req) => req.id !== id),
+          deadLetterQueue: state.deadLetterQueue.filter((req) => req.id !== id || !isOwnedByCurrentAccount(req)),
         }));
       },
 
       retryAllDeadLetters: () => {
         set((state) => ({
-          deadLetterQueue: [],
+          deadLetterQueue: state.deadLetterQueue.filter((req) => !isOwnedByCurrentAccount(req)),
           queue: [
             ...state.queue,
-            ...state.deadLetterQueue.map((req) => ({
+            ...state.deadLetterQueue.filter(isOwnedByCurrentAccount).map((req) => ({
               ...req,
               retryCount: 0,
               lastAttemptAt: undefined,
@@ -190,7 +187,7 @@ export const useOfflineQueue = create<OfflineQueueState>()(
         }
       },
 
-      clearDeadLetters: () => set({ deadLetterQueue: [] }),
+      clearDeadLetters: () => set((state) => ({ deadLetterQueue: state.deadLetterQueue.filter((req) => !isOwnedByCurrentAccount(req)) })),
 
       flushQueue: async (fetchImplementation) => {
         lastFlushFetch = fetchImplementation;
@@ -198,75 +195,102 @@ export const useOfflineQueue = create<OfflineQueueState>()(
 
         if (isProcessing || queue.length === 0) return;
 
-        // Verify native network state before flushing
-        const networkState = await Network.getNetworkStateAsync();
-        if (!networkState.isInternetReachable) return;
-
+        const scope = getAccountScope();
+        if (!scope.ownerId) return;
+        // Acquire before the first await so two connectivity events cannot replay twice.
         set({ isProcessing: true });
+        try {
+          const networkState = await Network.getNetworkStateAsync();
+          if (!networkState.isInternetReachable || !isAccountScopeCurrent(scope)) return;
 
-        // Sort by timestamp (FIFO)
-        const sortedQueue = [...queue].sort((a, b) => a.timestamp - b.timestamp);
+          const sortedQueue = queue.filter((req) => req.ownerId === scope.ownerId)
+            .sort((a, b) => a.timestamp - b.timestamp);
 
-        for (const req of sortedQueue) {
-          // Exponential backoff: skip items whose backoff window has not elapsed
-          // since their last attempt.
-          if (req.lastAttemptAt !== undefined) {
-            const elapsed = Date.now() - req.lastAttemptAt;
-            const delay = backoffDelay(req.retryCount);
-            if (elapsed < delay) continue;
-          }
+          for (const req of sortedQueue) {
+            if (!isAccountScopeCurrent(scope)) break;
+            if (!get().queue.some((entry) => entry.id === req.id)) continue;
+            // Exponential backoff: skip items whose backoff window has not elapsed
+            // since their last attempt.
+            if (req.lastAttemptAt !== undefined) {
+              const elapsed = Date.now() - req.lastAttemptAt;
+              const delay = backoffDelay(req.retryCount);
+              if (elapsed < delay) continue;
+            }
 
-          // Record the attempt timestamp before firing.
-          set((state) => ({
-            queue: state.queue.map((qReq) =>
-              qReq.id === req.id
-                ? { ...qReq, lastAttemptAt: Date.now() }
-                : qReq
-            ),
-          }));
+            // Record the attempt timestamp before firing.
+            set((state) => ({
+              queue: state.queue.map((qReq) =>
+                qReq.id === req.id
+                  ? { ...qReq, lastAttemptAt: Date.now() }
+                  : qReq
+              ),
+            }));
 
-          try {
-            // Attempt to fire the stored request
-            const response = await fetchImplementation(req.url, req.options);
+            try {
+              // Attempt to fire the stored request
+              const response = await fetchImplementation(req.url, req.options, scope);
+              if (!isAccountScopeCurrent(scope)) break;
 
-            // Remove from queue on success or permanent client errors — but
-            // NOT on 401 (the auth token may have expired and can be refreshed
-            // on a subsequent flush) or 429 (rate limited; honour Retry-After
-            // and keep the item for the next flush cycle). Dropping these would
-            // silently lose the user's write mutation.
-            if (
-              response.ok ||
-              (response.status >= 400 &&
-                response.status < 500 &&
-                response.status !== 401 &&
-                response.status !== 429)
-            ) {
-              // If it succeeded or failed with a permanent 4xx client error,
-              // we don't need to try it again.
-              removeFromQueue(req.id);
-            } else if (response.status === 429) {
-              // Rate limited — honour the server's Retry-After hint and keep
-              // the item in the queue. Push the effective lastAttemptAt into
-              // the future by (waitMs - backoff) so the existing backoff gate
-              // skips this item until the cooldown has elapsed, without adding
-              // an extra backoff on top.
-              const retryAfterRaw = parseInt(response.headers.get('Retry-After') ?? '60', 10);
-              const waitMs = (Number.isFinite(retryAfterRaw) ? retryAfterRaw : 60) * 1000;
-              set((state) => ({
-                queue: state.queue.map((qReq) =>
-                  qReq.id === req.id
-                    ? {
-                        ...qReq,
-                        lastAttemptAt: Date.now() + waitMs - backoffDelay(qReq.retryCount),
-                      }
-                    : qReq
-                ),
-              }));
-            } else {
-              // 5xx Server Error or network drop mid-flight: increment retry and keep in queue
+              if (response.ok) {
+                removeFromQueue(req.id);
+              } else if (response.status >= 400 && response.status < 500
+                && response.status !== 401 && response.status !== 429) {
+                // A rejected write is failed work, not a successful sync. Keep
+                // its original command for the owner's explicit review/retry.
+                set((state) => ({
+                  queue: state.queue.filter((entry) => entry.id !== req.id),
+                  deadLetterQueue: [...state.deadLetterQueue, {
+                    ...req, lastError: `Server rejected this action (${response.status}).`,
+                  }],
+                }));
+              } else if (response.status === 429) {
+                // Rate limited — honour the server's Retry-After hint and keep
+                // the item in the queue. Push the effective lastAttemptAt into
+                // the future by (waitMs - backoff) so the existing backoff gate
+                // skips this item until the cooldown has elapsed, without adding
+                // an extra backoff on top.
+                const retryAfterRaw = parseInt(response.headers.get('Retry-After') ?? '60', 10);
+                const waitMs = (Number.isFinite(retryAfterRaw) ? retryAfterRaw : 60) * 1000;
+                set((state) => ({
+                  queue: state.queue.map((qReq) =>
+                    qReq.id === req.id
+                      ? {
+                          ...qReq,
+                          lastAttemptAt: Date.now() + waitMs - backoffDelay(qReq.retryCount),
+                        }
+                      : qReq
+                  ),
+                }));
+              } else {
+                // 5xx Server Error or network drop mid-flight: increment retry and keep in queue
+                const nextRetryCount = req.retryCount + 1;
+                if (nextRetryCount > MAX_RETRIES) {
+                  // Exceeded retry budget: move to dead-letter queue and emit telemetry.
+                  Sentry.addBreadcrumb?.({
+                    category: 'offline-queue',
+                    message: 'Queued mutation dropped after exceeding max retries',
+                    level: 'error',
+                    data: { url: req.url, method: req.options.method ?? 'GET', retryCount: nextRetryCount },
+                  });
+                  set((state) => ({
+                    queue: state.queue.filter((qReq) => qReq.id !== req.id),
+                    deadLetterQueue: [...state.deadLetterQueue, { ...req, retryCount: nextRetryCount }],
+                  }));
+                } else {
+                  set((state) => ({
+                    queue: state.queue.map((qReq) =>
+                      qReq.id === req.id
+                        ? { ...qReq, retryCount: qReq.retryCount + 1 }
+                        : qReq
+                    ),
+                  }));
+                }
+              }
+            } catch {
+              if (!isAccountScopeCurrent(scope)) break;
+              // Network failure during fetch: keep in queue with incremented retry
               const nextRetryCount = req.retryCount + 1;
               if (nextRetryCount > MAX_RETRIES) {
-                // Exceeded retry budget: move to dead-letter queue and emit telemetry.
                 Sentry.addBreadcrumb?.({
                   category: 'offline-queue',
                   message: 'Queued mutation dropped after exceeding max retries',
@@ -287,33 +311,11 @@ export const useOfflineQueue = create<OfflineQueueState>()(
                 }));
               }
             }
-          } catch {
-            // Network failure during fetch: keep in queue with incremented retry
-            const nextRetryCount = req.retryCount + 1;
-            if (nextRetryCount > MAX_RETRIES) {
-              Sentry.addBreadcrumb?.({
-                category: 'offline-queue',
-                message: 'Queued mutation dropped after exceeding max retries',
-                level: 'error',
-                data: { url: req.url, method: req.options.method ?? 'GET', retryCount: nextRetryCount },
-              });
-              set((state) => ({
-                queue: state.queue.filter((qReq) => qReq.id !== req.id),
-                deadLetterQueue: [...state.deadLetterQueue, { ...req, retryCount: nextRetryCount }],
-              }));
-            } else {
-              set((state) => ({
-                queue: state.queue.map((qReq) =>
-                  qReq.id === req.id
-                    ? { ...qReq, retryCount: qReq.retryCount + 1 }
-                    : qReq
-                ),
-              }));
-            }
           }
-        }
 
-        set({ isProcessing: false });
+        } finally {
+          set({ isProcessing: false });
+        }
       },
     }),
     {
@@ -331,7 +333,16 @@ export const useOfflineQueue = create<OfflineQueueState>()(
  * actions. Components can subscribe via `useOfflineQueue(selectPendingCount)`
  * to re-render only when the count changes.
  */
-export const selectPendingCount = (state: OfflineQueueState): number => state.queue.length;
+function isOwnedByCurrentAccount(request: QueuedRequest): boolean {
+  const ownerId = getAccountScope().ownerId;
+  return !!ownerId && request.ownerId === ownerId;
+}
+
+subscribeAccountScope((scope) => useOfflineQueue.setState({ activeOwnerId: scope.ownerId }));
+
+export const selectPendingCount = (state: OfflineQueueState): number =>
+  state.activeOwnerId ? state.queue.filter((entry) => entry.ownerId === state.activeOwnerId).length : 0;
 
 /** Number of terminally-failed mutations awaiting user review. */
-export const selectDeadLetterCount = (state: OfflineQueueState): number => state.deadLetterQueue.length;
+export const selectDeadLetterCount = (state: OfflineQueueState): number =>
+  state.activeOwnerId ? state.deadLetterQueue.filter((entry) => entry.ownerId === state.activeOwnerId).length : 0;

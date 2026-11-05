@@ -30,6 +30,7 @@ import {
   type ShippingPayer,
 } from './sellDraftTypes';
 import type { ListingCondition } from '@/lib/contracts/domain';
+import { normaliseTemplateFields as sharedNormalise } from '../../../../../packages/contracts/listingTemplates';
 
 /** The draft fields a template owns — everything minus per-item data. */
 export interface ListingTemplateFields {
@@ -118,29 +119,7 @@ export function templateFieldsHaveContent(fields: ListingTemplateFields): boolea
  * malformed values into the composer.
  */
 export function normaliseTemplateFields(value: unknown): ListingTemplateFields {
-  const src = (value && typeof value === 'object' ? value : {}) as Record<
-    string,
-    unknown
-  >;
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
-  const strArr = (v: unknown, max: number) =>
-    Array.isArray(v)
-      ? v.filter((t): t is string => typeof t === 'string').slice(0, max)
-      : [];
-  return {
-    brand: str(src.brand),
-    category: str(src.category),
-    subcategory: str(src.subcategory),
-    condition: str(src.condition) as ListingCondition | '',
-    size: str(src.size),
-    description: str(src.description),
-    tags: strArr(src.tags, 16),
-    price: str(src.price),
-    originalPrice: str(src.originalPrice),
-    sustainabilityTags: strArr(src.sustainabilityTags, 12),
-    shippingMethod: str(src.shippingMethod) as ShippingMethod | '',
-    shippingPayer: str(src.shippingPayer) as ShippingPayer | '',
-  };
+  return sharedNormalise(value) as ListingTemplateFields;
 }
 
 /**

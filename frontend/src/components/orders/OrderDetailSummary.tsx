@@ -87,7 +87,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   unavailableRow: {
     flexDirection: 'row',
     alignItems: 'center',

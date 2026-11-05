@@ -9,6 +9,7 @@ import { AppButton } from '../ui/AppButton';
 import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { AuctionBidActivity, BidRetractionReason } from '../../services/marketApi';
+import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAuctionBidTerms } from './AuctionBidTermsContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -35,7 +36,7 @@ interface Props {
   /** Server-declared failure mapped to honest copy — stays in place
    *  until the next attempt or dismissal. */
   error?: string | null;
-  formatFromFiat: (amount: number, currency?: any, opts?: any) => string;
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'];
   onDismiss: () => void;
   onConfirm: (reason: BidRetractionReason) => void;
 }
@@ -214,7 +215,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.row,
   },
   radioOuter: {
@@ -243,7 +244,7 @@ const styles = StyleSheet.create({
   errorRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginTop: Space.sm,
   },
   errorText: {

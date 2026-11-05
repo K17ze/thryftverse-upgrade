@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Control, ThumbSize, Stroke} from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke, ThumbSize } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -146,14 +146,14 @@ const createStyles = (colors: any) => StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: Radius.full,
-    borderWidth: 2,
+    borderWidth: Stroke.emphasis,
     borderColor: colors.surface,
   },
   content: {
     flex: 1,
     marginLeft: Space.sm,
     justifyContent: 'center',
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   name: {
     fontSize: TypographyV2.body.size,
@@ -164,13 +164,12 @@ const createStyles = (colors: any) => StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   unitPrice: {
     fontSize: TypographyV2.priceList.size,
     fontFamily: TypographyV2.priceList.fontFamily,
     color: colors.textPrimary,
-    letterSpacing: -0.2,
   },
   perUnit: {
     fontSize: TypographyV2.meta.size,
@@ -178,8 +177,8 @@ const createStyles = (colors: any) => StyleSheet.create({
     color: colors.textSecondary,
   },
   ownershipRow: {
-    marginTop: Space.xs / 2,
-    gap: Space.xs / 2,
+    marginTop: Space.xxs,
+    gap: Space.xxs,
   },
   ownershipBarBg: {
     height: 4,

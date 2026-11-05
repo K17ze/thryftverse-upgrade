@@ -7,7 +7,7 @@ import Reanimated, {
   type SharedValue } from 'react-native-reanimated';
 import { AppIconButton } from '../common/AppIconButton';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -159,7 +159,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    letterSpacing: 0.3 },
+ },
   title: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

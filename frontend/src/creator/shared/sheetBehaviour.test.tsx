@@ -103,10 +103,21 @@ function styleOf(node: TestRenderer.ReactTestInstance) {
 function nodesOfType(tree: RenderedTree, typeName: string) {  return tree.root.findAll((node) => String(node.type) === typeName);
 }
 
-function sheetNode(tree: RenderedTree) {
+function sheetSurface(tree: RenderedTree) {
+  // The sheet surface is the reanimated view that owns the closed-state a11y
+  // hiding; the backdrop carries accessibilityElementsHidden too, so the pair of
+  // props is what identifies the surface.
   return nodesOfType(tree, 'ReanimatedView').find(
-    (node) => 'accessibilityViewIsModal' in node.props,
+    (node) => 'importantForAccessibility' in node.props && 'accessibilityElementsHidden' in node.props,
   )!;
+}
+
+function sheetLayer(tree: RenderedTree) {
+  // Modal isolation lives on the overlay layer, whose siblings are the screen
+  // content the sheet is covering.
+  return tree.root.findAll(
+    (node) => String(node.type) === 'View' && 'accessibilityViewIsModal' in node.props,
+  )[0];
 }
 
 function backdropNode(tree: RenderedTree) {
@@ -156,11 +167,15 @@ describe('SheetContainer rendered behavior', () => {
 
     let tree!: RenderedTree;
     act(() => { tree = TestRenderer.create(<Harness />); });
-    expect(sheetNode(tree).props.accessibilityViewIsModal).toBe(true);
+    expect(sheetLayer(tree).props.accessibilityViewIsModal).toBe(true);
     expect(backdropNode(tree).props.accessibilityElementsHidden).toBe(false);
 
     act(() => { setVisible(false); });
-    expect(sheetNode(tree).props.accessibilityViewIsModal).toBe(false);
+    // Isolation is released with the sheet, and the sheet's own subtree leaves
+    // the accessibility tree so its off-screen controls stop being announced.
+    expect(sheetLayer(tree).props.accessibilityViewIsModal).toBe(false);
+    expect(sheetSurface(tree).props.accessibilityElementsHidden).toBe(true);
+    expect(sheetSurface(tree).props.importantForAccessibility).toBe('no-hide-descendants');
     expect(backdropNode(tree).props.accessibilityElementsHidden).toBe(true);
     tree.unmount();
   });
@@ -221,7 +236,7 @@ describe('SheetContainer rendered behavior', () => {
     { width: 390, expected: { width: 390, left: 0, right: 0 } },
   ])('renders the component frame for a $width point window', ({ width, expected }) => {
     const { tree } = renderSheet({ width });
-    const style = styleOf(sheetNode(tree));
+    const style = styleOf(sheetSurface(tree));
 
     expect({ width: style.width, left: style.left, right: style.right }).toEqual(expected);
     tree.unmount();

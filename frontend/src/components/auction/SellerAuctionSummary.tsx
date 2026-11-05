@@ -5,7 +5,8 @@ import {
   Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { SupportedCurrencyCode } from '../../constants/currencies';
-import { toIze, formatAuctionIze } from '../../utils/currency';
+import { toIze, formatAuctionIze, type FxRates } from '../../utils/currency';
+import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { type SellerStats } from './sellerAuctionCentreViewModels';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -16,8 +17,8 @@ export function SellerAuctionSummary({
   fxRates,
   currencyCode }: {
   stats: SellerStats;
-  formatFromFiat: (amount: number, currency?: any, opts?: any) => string;
-  fxRates: any;
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'];
+  fxRates: FxRates;
   currencyCode: SupportedCurrencyCode;
 }) {
   const { colors } = useAppTheme();
@@ -108,7 +109,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.label.size,
     lineHeight: TypographyV2.label.lineHeight,
     fontFamily: TypographyV2.label.fontFamily,
-    marginTop: Space.xs / 2 + 1,
+    marginTop: Space.xxs + 1,
     letterSpacing: TypographyV2.label.letterSpacing },
   summaryPrimaryDivider: {
     width: StyleSheet.hairlineWidth,
@@ -134,6 +135,6 @@ function createStyles(colors: ThemeColors) {
     lineHeight: TypographyV2.meta.lineHeight,
     color: colors.textMuted,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xs / 2 + 1,
+    marginTop: Space.xxs + 1,
     letterSpacing: TypographyV2.meta.letterSpacing } });
 }

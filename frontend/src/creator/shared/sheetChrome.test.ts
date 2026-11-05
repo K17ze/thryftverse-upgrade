@@ -26,7 +26,10 @@ describe('SheetChrome — one authority for bottom-sheet geometry', () => {
   });
 
   it('uses the measured header, action, and touch-target dimensions', () => {
-    expect(SheetChrome.header.minHeight).toBe(60);
+    // Pinterest `comp_sheet_header_min_height` = 64dp (sema-tokens.md §9); the
+    // app-level `bottom_sheet_header_cell_height` = 60dp it used to cite is the
+    // legacy cell variant.
+    expect(SheetChrome.header.minHeight).toBe(64);
     expect(SheetChrome.done.minWidth).toBe(64);
     expect(SheetChrome.done.minHeight).toBe(Control.row);
     expect(SheetChrome.done.minHeight).toBe(48);

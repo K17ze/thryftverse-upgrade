@@ -8,6 +8,9 @@ import { SignupWallProvider } from '@/components/auth/SignupWall';
 import { applyFocusRefetchDefaults } from '@/lib/queryFamilies';
 import { StoreQueryBridges } from '@/lib/queryBridges';
 import { initWebVitals } from '@/lib/vitals';
+import {installFixturePersistence} from '@/lib/fixturePersistence';
+import {DATA_MODE} from '@/lib/api/client';
+import {FixturePersistenceNotice} from '@/components/layout/FixturePersistenceNotice';
 
 // Theme resolution moved to a pre-paint inline script in layout.tsx —
 // a useEffect-based resolve flashes the SSR dark theme on light-OS visits.
@@ -28,6 +31,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     // orders, inbox, co-own, wallet) re-read on window focus — still
     // stale-gated, so a fresh query never refetches.
     applyFocusRefetchDefaults(client);
+    if(DATA_MODE==='fixture')installFixturePersistence(client);
     return client;
   });
 
@@ -44,7 +48,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <SessionProvider>
         <ToastProvider>
           {/* The soft signup wall — one sheet, one gate, app-wide. */}
-          <SignupWallProvider>{children}</SignupWallProvider>
+          <SignupWallProvider>{DATA_MODE==='fixture'&&<FixturePersistenceNotice/>}{children}</SignupWallProvider>
         </ToastProvider>
       </SessionProvider>
     </QueryClientProvider>

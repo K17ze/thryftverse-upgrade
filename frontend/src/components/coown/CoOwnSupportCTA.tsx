@@ -17,6 +17,7 @@ import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface CoOwnSupportCTAProps {
   /** onPress for "Contact support". */
@@ -86,7 +87,7 @@ export function CoOwnSupportCTA({
                 )}
               </View>
             </View>
-            <AppIcon concept="forward" size={15} color="textMuted" decorative />
+            <AppIcon concept="forward" size={IconSize.sm} color="textMuted" decorative />
           </Pressable>
         )}
 
@@ -106,7 +107,7 @@ export function CoOwnSupportCTA({
                 Raise a dispute
               </Text>
             </View>
-            <AppIcon concept="forward" size={15} color="textMuted" decorative />
+            <AppIcon concept="forward" size={IconSize.sm} color="textMuted" decorative />
           </Pressable>
         )}
 
@@ -121,7 +122,7 @@ export function CoOwnSupportCTA({
             <Text style={[styles.historyText, { color: colors.textSecondary }]}>
               Support history
             </Text>
-            <AppIcon concept="forward" size={13} color="textMuted" decorative />
+            <AppIcon concept="forward" size={IconSize.xs} color="textMuted" decorative />
           </AnimatedPressable>
         )}
       </View>
@@ -164,9 +165,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 48,
+    minHeight: Control.row,
   },
   actionLeft: {
     flexDirection: 'row',
@@ -177,7 +178,10 @@ const styles = StyleSheet.create({
   },
   actionTextWrap: {
     flex: 1,
-    gap: 1,
+    // Micro line-gap between title and subline: the published hairline step
+    // (Space.xxs = 2). A 1pt value is stranded between published steps — the
+    // spacing grid contract fails it, and 2pt reads the same with a name.
+    gap: Space.xxs,
     minWidth: 0,
   },
   actionTitle: {

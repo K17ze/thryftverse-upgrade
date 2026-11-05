@@ -87,5 +87,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.bold,
     textAlign: 'center',
-    letterSpacing: -0.2 },
+    letterSpacing: TypographyV2.meta.letterSpacing },
 });

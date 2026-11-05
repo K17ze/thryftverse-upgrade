@@ -7,6 +7,7 @@ import { haptics } from '../../utils/haptics';
 import type { DispatchExtension } from '../orders/orderCapabilities';
 import { formatShipByDate } from './fulfilmentViewModels';
 import { createSellerFulfilmentStyles } from './sellerFulfilmentScreenStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface DispatchExtensionSectionProps {
   pendingExtension: DispatchExtension | null;
@@ -53,7 +54,7 @@ export function DispatchExtensionSection({
       <Pressable
         style={styles.extensionToggle}
         onPress={() => { haptics.tap(); onToggle(); }}
-        hitSlop={HitSlop.around(14)}
+        hitSlop={HitSlop.around(IconSize.xs)}
         accessibilityRole="button"
         accessibilityLabel="Request more time to dispatch"
         accessibilityState={{ expanded: pickerOpen }}

@@ -15,9 +15,10 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, Elevation } from '../../theme/designTokens';
+import { Elevation, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { SustainabilityScore } from '../../utils/sustainabilityScore';
+import { IconSize } from '../../theme/iconTokens';
 
 export type SustainabilityBadgeVariant = 'compact' | 'detailed';
 
@@ -147,7 +148,7 @@ export function SustainabilityBadge({
               <View style={styles.factorLabelWrap}>
                 <AppIcon
                   name={factor.positive ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={15}
+                  size={IconSize.sm}
                   color={factor.positive ? 'successText' : 'textMuted'}
                   decorative
                 />
@@ -217,7 +218,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2 },
+ },
 
   // ── Detailed card ──────────────────────────────────────────────────────────
   detailedCard: {
@@ -239,7 +240,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: 0.2 },
+ },
   detailedHeaderText: {
     flex: 1,
     justifyContent: 'center' },
@@ -247,18 +248,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2 },
+ },
   detailedTitle: {
     fontSize: TypographyV2.sectionTitle.size,
     lineHeight: TypographyV2.sectionTitle.lineHeight,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
-    letterSpacing: -0.2,
     marginTop: Space.xxs },
   summary: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: -0.1,
     marginTop: Space.sm },
 
   // ── Factor rows ───────────────────────────────────────────────────────────
@@ -269,7 +268,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm - 2,
+    paddingVertical: Space.xsSm,
     borderBottomWidth: Stroke.hairline,
     gap: Space.sm },
   factorLabelWrap: {
@@ -281,7 +280,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: -0.1 },
+ },
   factorValue: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -309,18 +308,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: -0.2,
     fontVariant: ['tabular-nums'] },
   statCaption: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1 },
+ },
 
   disclaimer: {
     fontSize: TypographyV2.metaCopy.size,
     lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
-    letterSpacing: 0.1,
     marginTop: Space.sm,
     textAlign: 'center' } });

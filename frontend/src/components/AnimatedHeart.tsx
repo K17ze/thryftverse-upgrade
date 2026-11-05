@@ -15,6 +15,8 @@ import { AppIcon } from './common/AppIcon';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Motion } from '../theme/motionTokens';
+import { HitSlop } from '../theme/designTokens'
+import { IconSize } from '../theme/iconTokens';
 
 interface Props {
   isActive: boolean;
@@ -156,7 +158,7 @@ export function AnimatedHeart({
   return (
     <AnimatedPressable
       onPress={handleToggle}
-      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
       disableAnimation
       activeOpacity={1}
       hapticFeedback="none"

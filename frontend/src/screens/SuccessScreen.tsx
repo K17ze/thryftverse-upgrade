@@ -280,12 +280,12 @@ function createTimelineStyles(colors: ThemeColors) {
     width: Stroke.standard,
     flex: 1,
     backgroundColor: colors.border,
-    minHeight: Space.md + 4 },
+    minHeight: Space.mdLg },
   connectorComplete: {
     backgroundColor: colors.success },
   textCol: {
     flex: 1,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
     paddingBottom: Space.xs },
   label: {
     fontSize: TypographyV2.body.size,
@@ -330,7 +330,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    marginBottom: Space.sm + 2,
+    marginBottom: Space.smPlus,
     textAlign: 'left' },
   timeline: {
     paddingLeft: Space.xs },
@@ -339,13 +339,13 @@ function createStyles(colors: ThemeColors) {
   supportIdentity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     paddingHorizontal: Space.smMd,
-    paddingVertical: Space.xs + 2 },
+    paddingVertical: Space.xsSm },
   supportText: {
     flex: 1,
     fontSize: TypographyV2.meta.size,

@@ -56,6 +56,17 @@ describe("neutral flagship production detail pass", () => {
     expect(heart).toContain(
       "accessibilityLabel={isActive ? 'Remove from wishlist' : 'Add to wishlist'}",
     );
+    // Wave-34 item 8 (DEP-010/DEP-014): a price drop is encoded in the
+    // price row — a fixed micro price-tag glyph beside the struck-through
+    // original, with the drop named in the card's accessibility label.
+    // The corner text badge must not come back; the corner belongs to the
+    // sustainability chip.
+    expect(card).toContain('concept="tag"');
+    expect(card).toContain("textDecorationLine: 'line-through'");
+    expect(card).toContain('discounted from');
+    expect(card).not.toContain("styles.priceDropBadge");
+    const homeCard = readSource("components/discover/HomeDiscoveryCard.tsx");
+    expect(homeCard).toContain('concept="tag"');
   });
 
   it("labels filter-based visual-search results without simulating image matching", () => {

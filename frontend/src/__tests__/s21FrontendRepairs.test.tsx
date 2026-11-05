@@ -197,8 +197,11 @@ describe('S21-01 — financial/action text scales to 200%', () => {
     expect(src).not.toMatch(/MAX_FONT_SCALE\.utility/);
     expect(src).toMatch(/MAX_FONT_SCALE\.financial/);
     // The wallet button adapts at 200% — minHeight, not a fixed height.
-    expect(src).toMatch(/minHeight:\s*56/);
-    expect(src).not.toMatch(/^\s*height:\s*56/m);
+    // The floor may be the literal 56 or the named CHECKOUT_ACTION_MIN_HEIGHT
+    // token; the wave-34 pairing names it. What must never appear is a fixed
+    // `height: 56` (no growth headroom).
+    expect(src).toMatch(/minHeight:\s*(56|CHECKOUT_ACTION_MIN_HEIGHT)/);
+    expect(src).not.toMatch(/^\s*height:\s*(56|CHECKOUT_ACTION_MIN_HEIGHT)/m);
   });
 
   it('the checkout screen pads its scroll content by the measured footer height', () => {

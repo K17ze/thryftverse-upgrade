@@ -88,6 +88,11 @@ interface InternalProcessingResult {
 }
 
 const WORKER_ID = `media-worker-${process.pid}`;
+const PROCESSING_RESULTS_CALLBACK_TIMEOUT_MS = 60_000;
+
+export function buildProcessingResultsUrl(baseUrl: string, assetId: string): string {
+  return `${baseUrl.replace(/\/+$/, '')}/internal/media/assets/${encodeURIComponent(assetId)}/processing-results`;
+}
 
 // A 'processing' row whose lock is older than this is presumed abandoned
 // (worker crash, BullMQ stall). Long enough that a legitimate ffmpeg run
@@ -297,7 +302,8 @@ async function postProcessingResults(
   assetId: string,
   result: InternalProcessingResult,
 ): Promise<void> {
-  const url = `${config.appUrl.replace(/\/$/, '')}/internal/media/assets/${encodeURIComponent(assetId)}/processing-results`;
+  const callbackBaseUrl = config.mediaProcessingCallbackUrl ?? config.appUrl;
+  const url = buildProcessingResultsUrl(callbackBaseUrl, assetId);
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -305,6 +311,7 @@ async function postProcessingResults(
       'x-internal-service-token': config.apiInternalServiceToken,
     },
     body: JSON.stringify(result),
+    signal: AbortSignal.timeout(PROCESSING_RESULTS_CALLBACK_TIMEOUT_MS),
   });
 
   if (!response.ok) {

@@ -349,17 +349,25 @@ export async function listMessages(
   const pageLimit = clampLimit(limit);
 
   if (cursor) {
+    const stableCursor = cursor.startsWith('sm1|') ? cursor.slice(4) : null;
+    const separator = stableCursor?.lastIndexOf('|') ?? -1;
+    const cursorCreatedAt = separator > 0 ? stableCursor!.slice(0, separator) : cursor;
+    const cursorId = separator > 0 ? stableCursor!.slice(separator + 1) : null;
     const result = await db.query<SupportMessageRow>(
       `
         SELECT id, conversation_id, author_id, author_role, body,
                body_ciphertext, key_version,
                citations, metadata, created_at
         FROM support_messages
-        WHERE conversation_id = $1 AND created_at > $2
-        ORDER BY created_at ASC
-        LIMIT $3
+        WHERE conversation_id = $1
+          AND CASE WHEN $3::text IS NULL
+               THEN created_at > $2::timestamptz
+               ELSE (created_at, id) > ($2::timestamptz, $3::text)
+              END
+        ORDER BY created_at ASC, id ASC
+        LIMIT $4
       `,
-      [conversationId, cursor, pageLimit],
+      [conversationId, cursorCreatedAt, cursorId, pageLimit],
     );
     return Promise.all(result.rows.map(serializeMessageAsync));
   }
@@ -371,7 +379,7 @@ export async function listMessages(
              citations, metadata, created_at
       FROM support_messages
       WHERE conversation_id = $1
-      ORDER BY created_at ASC
+      ORDER BY created_at ASC, id ASC
       LIMIT $2
     `,
     [conversationId, pageLimit],

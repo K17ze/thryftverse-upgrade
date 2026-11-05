@@ -7,8 +7,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import {
   NotificationRowBase,
   NotificationThumbnail,
-  NotificationStatusIcon,
-  NotificationActionButton } from './NotificationRowBase';
+  NotificationStatusIcon } from './NotificationRowBase';
 import {
   Space,
   FontFamily } from '../../theme/designTokens';
@@ -28,8 +27,8 @@ import {
 //   outcomes     auction_won (+ second-chance variant) · auction_sold
 //   no sale      auction_reserve_not_met · auction_cancelled
 //   settlement   auction_sold_awaiting_payment · auction_payment_expired
-// Layout: urgency icon → current bid / status → object thumbnail + action button
-// Action-required events show a clear primary action (e.g. "Bid again").
+// Layout: status glyph → current bid / status → quiet text action (action-
+// required events) or an item thumbnail (when a real image exists).
 // ---------------------------------------------------------------------------
 
 export interface AuctionNotificationRowProps {
@@ -46,8 +45,12 @@ export interface AuctionNotificationRowProps {
 export interface AuctionVisual {
   icon: IoniconsGlyphName;
   /** Accent key into ThemeColors — 'brand' carries the neutral/info events
-   *  that have no outcome valence (same convention as CommerceNotificationRow). */
-  accentKey: 'dangerText' | 'successText' | 'warningText' | 'brand';
+   *  that have no outcome valence (same convention as CommerceNotificationRow).
+   *  'textSecondary' is reserved for the unregistered-legacy fallback below:
+   *  colour carries STATE, never category (2026-11-04 notification-surface
+   *  pass — EBAY-018/DEP-025/VNT-055: all three references render feed
+   *  glyphs monochrome and reserve colour for urgency). */
+  accentKey: 'dangerText' | 'successText' | 'warningText' | 'brand' | 'textSecondary';
   urgencyLabel: string;
   actionLabel: string;
 }
@@ -118,9 +121,13 @@ export function resolveAuctionVisual(
       // Terminal sale state — payment confirmed / Buy Now completed.
       return { icon: 'bag-check-outline', accentKey: 'successText', urgencyLabel: urgency('sold'), actionLabel: action('viewAuction') };
     default:
-      // Forward-compat: a registry member added after this map still renders
-      // a generic mark rather than crashing the row.
-      return { icon: 'flag-outline', accentKey: 'warningText', urgencyLabel: urgency('update'), actionLabel: action('viewAuction') };
+      // An event type outside the current vocabulary — persisted legacy rows
+      // predate the expanded auction names. The old behaviour painted these
+      // rows as orange flags, which read as false urgency and as a broken
+      // repeated glyph down the list (every legacy row looked identical).
+      // The honest rendering is the neutral system mark: the row states
+      // itself in its title; no colour, no implied warning.
+      return { icon: 'information-circle-outline', accentKey: 'textSecondary', urgencyLabel: urgency('update'), actionLabel: action('viewAuction') };
   }
 }
 
@@ -179,19 +186,22 @@ export function AuctionNotificationRow({
     />
   );
 
-  const trailing = event.requiresAction ? (
-    <NotificationActionButton
-      label={visual.actionLabel}
-      onPress={onAction ?? onPress}
-      colors={colors}
-      variant="primary"
-    />
-  ) : objectImage ? (
+  // The row action is the base's quiet text affordance, not a pill:
+  // AGENTS.md names "pills around every control" an anti-pattern, the base's
+  // own action-required rows ("Respond", "Dispatch now") already use the
+  // quiet affordance, and the reference feeds run text actions — Depop's
+  // fragment_notification Compose feed and Vinted's bell rows carry no
+  // in-list buttons (EBAY-018/DEP-025/VNT-055, 2026-11-04 pass). Keeping
+  // every action-required row on one affordance is also what stopped pills
+  // competing with the row's own title for attention.
+  // A thumbnail renders only when there is a real image — the old
+  // fallback-glyph tile duplicated the leading icon and read as noise.
+  // 40pt is the DEP-025 secondary-tile rung every row type shares.
+  const trailing = objectImage ? (
     <NotificationThumbnail
       uri={objectImage}
       colors={colors}
-      fallbackIcon="trophy-outline"
-      size={44}
+      size={40}
     />
   ) : undefined;
 
@@ -202,6 +212,8 @@ export function AuctionNotificationRow({
       aggregatedCount={aggregatedCount}
       inAttentionSection={inAttentionSection}
       onPress={onPress}
+      actionLabel={event.requiresAction ? visual.actionLabel : undefined}
+      onActionPress={event.requiresAction ? (onAction ?? onPress) : undefined}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}
@@ -245,5 +257,5 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       lineHeight: TypographyV2.body.lineHeight,
       fontVariant: ['tabular-nums'],
-      marginTop: Space.xs / 2 } });
+      marginTop: Space.xxs } });
 }

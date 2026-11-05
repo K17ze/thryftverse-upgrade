@@ -225,6 +225,33 @@ export async function getObject(key: string): Promise<Buffer> {
   return Buffer.from(await result.Body.transformToByteArray());
 }
 
+/** Bound streamed receipt reads even when the storage response omits length. */
+export async function getObjectBounded(key: string, maxBytes: number, signal: AbortSignal): Promise<Buffer> {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new Error('Invalid S3 read limit');
+  const result = await internalS3.send(new GetObjectCommand({ Bucket: config.s3Bucket, Key: key }), { abortSignal: signal });
+  if (!result.Body) throw new Error('S3 object body is missing');
+  const body = result.Body as AsyncIterable<Uint8Array> & { destroy?: (error?: Error) => void };
+  const abortRead = () => body.destroy?.(new Error('S3 media read aborted'));
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  try {
+    signal.throwIfAborted();
+    signal.addEventListener('abort', abortRead, { once: true });
+    signal.throwIfAborted();
+    if (result.ContentLength !== undefined && result.ContentLength > maxBytes) throw new Error('S3 object exceeds media read limit');
+    for await (const chunk of body) {
+      signal.throwIfAborted();
+      bytes += chunk.byteLength;
+      if (bytes > maxBytes) throw new Error('S3 object exceeds media read limit');
+      chunks.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks, bytes);
+  } finally {
+    signal.removeEventListener('abort', abortRead);
+    body.destroy?.();
+  }
+}
+
 export async function putBinaryObject(
   key: string,
   buffer: Buffer,

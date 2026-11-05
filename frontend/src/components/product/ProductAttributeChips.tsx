@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface ProductAttributeChipsProps {
@@ -83,11 +83,11 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm },
   chip: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     backgroundColor: colors.surface,
     borderRadius: Radius.md,
     minWidth: 80,
-    minHeight: 48 },
+    minHeight: Control.row },
   chipTappable: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle },

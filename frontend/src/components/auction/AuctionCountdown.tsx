@@ -2,7 +2,11 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import {
+  TypographyV2,
+  TABULAR_FIGURE_FEATURES,
+  type TabularTextStyle,
+} from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 
@@ -114,6 +118,26 @@ function getStageColors(
   };
 }
 
+/**
+ * The one declared figure treatment for the ticking digits.
+ *
+ * A countdown repaints up to 60×/minute, so a size that arrives without a
+ * `lineHeight` leaves the row height to the platform default and every tick is
+ * a chance for the row to jitter (finance.md CO-2). Size, line box and tracking
+ * are now read from a single `TypographyV2` role at render time, so no variant
+ * can publish a size without its leading.
+ *
+ * Tabular figures are carried in both forms — `fontVariant` (the
+ * cross-platform flag) and `fontFeatureSettings` (what Android's text stack
+ * reads more reliably). Digits keep one advance width at rest and in the urgent
+ * stage, so urgency cannot reflow the string either.
+ */
+const NUMERIC_TIMER_TEXT: TabularTextStyle = {
+  fontFamily: TypographyV2.sectionTitle.fontFamily,
+  fontVariant: ['tabular-nums'],
+  fontFeatureSettings: TABULAR_FIGURE_FEATURES,
+};
+
 export function AuctionCountdown({ text, urgent, compact, progress, stage, showProgress, prominent, onMedia }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -122,8 +146,9 @@ export function AuctionCountdown({ text, urgent, compact, progress, stage, showP
   const colors2 = stageColors[resolvedStage];
   const stageLabel = STAGE_LABELS[resolvedStage];
   const iconSize = prominent ? IconSize.sm : compact ? IconSize.micro : IconSize.xs;
-  const fontSize = prominent ? TypographyV2.sectionTitle.size : compact ? TypographyV2.meta.size : TypographyV2.body.size;
-  const isFinalOrUrgent = resolvedStage === 'final' || resolvedStage === 'urgent';
+  // One role per variant: the size, its line box and its tracking all come from
+  // the same object, so a countdown size cannot arrive without a line height.
+  const timerRole = prominent ? TypographyV2.sectionTitle : compact ? TypographyV2.meta : TypographyV2.body;
 
   // Rate-limited accessibility label — only meaningful thresholds, not every tick.
   // The visual text updates every second during final minutes, but the
@@ -153,17 +178,25 @@ export function AuctionCountdown({ text, urgent, compact, progress, stage, showP
         />
         <Text
           style={[
-            styles.text,
-            { color: colors2.text, fontSize },
-            prominent && styles.textProminent,
-            isFinalOrUrgent && styles.textUrgent,
+            NUMERIC_TIMER_TEXT,
+            {
+              color: colors2.text,
+              fontSize: timerRole.size,
+              lineHeight: timerRole.lineHeight,
+              letterSpacing: timerRole.letterSpacing,
+            },
           ]}
           numberOfLines={1}
         >
           {text}
         </Text>
         {stageLabel && !compact ? (
-          <Text style={[styles.stageLabel, { color: colors2.text }]}>
+          <Text
+            style={[
+              styles.stageLabel,
+              { color: onMedia ? colors.scrimTextSecondary : colors.textSecondary },
+            ]}
+          >
             {stageLabel}
           </Text>
         ) : null}
@@ -195,25 +228,13 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     alignItems: 'center',
     gap: Space.xs,
   },
-  text: {
-    fontFamily: TypographyV2.sectionTitle.fontFamily,
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.2,
-  },
   stageLabel: {
     fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.3,
+    letterSpacing: TypographyV2.meta.letterSpacing,
     textTransform: 'uppercase',
-    opacity: 0.7,
     marginLeft: Space.xxs,
-  },
-  textUrgent: {
-    fontFamily: TypographyV2.display.fontFamily,
-  },
-  textProminent: {
-    lineHeight: 24,
-    letterSpacing: -0.5,
   },
   progressBar: {
     height: 2,

@@ -24,6 +24,21 @@ interface FeedListingRow {
   /** Promotion id on promoted units — posted to /promotions/:id/click on
    *  tap-through. Absent on organic rows. */
   promotionId?: string | null;
+  /**
+   * Seller identity + published-review standing. The backend decorates this block
+   * on every feed page (one batched read), including `rating`/`reviewCount`, so the
+   * local/offline snapshot can answer a seller-rating floor the same way the live
+   * listing routes do — the filter sheet counts this snapshot.
+   */
+  seller?: {
+    id: string;
+    username?: string | null;
+    avatar?: string | null;
+    rating?: number | null;
+    reviewCount?: number | null;
+    location?: string | null;
+    verified?: boolean | null;
+  } | null;
 }
 
 interface FeedPosterRow {
@@ -274,6 +289,10 @@ export interface ListingSearchFilters {
   /** "Open to offers" facet — true filters to listings whose seller
    *  accepts offers (listings.accepts_offers, migration 378). */
   acceptsOffers?: boolean;
+  /** Seller-rating floor (0–5) — the strict /search/listings predicate:
+   *  unrated sellers are excluded even at 0 ("no rating" is not a good
+   *  rating). Omitted = no floor. */
+  minSellerRating?: number;
   sort?: ListingSearchSort;
   page?: number;
 }
@@ -299,6 +318,7 @@ export async function searchListingsFromApi(
   if (options.priceMin != null) params.set('priceMin', String(options.priceMin));
   if (options.priceMax != null) params.set('priceMax', String(options.priceMax));
   if (options.acceptsOffers) params.set('acceptsOffers', '1');
+  if (options.minSellerRating !== undefined) params.set('minSellerRating', String(options.minSellerRating));
   if (options.sort && options.sort !== 'relevance') params.set('sort', options.sort);
   if (options.page && options.page > 1) params.set('page', String(options.page));
 

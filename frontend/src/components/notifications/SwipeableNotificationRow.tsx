@@ -250,7 +250,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center',
     alignItems: 'center',
     width: Space.xxl + Space.xl,
-    marginBottom: Space.sm + 2 },
+    marginBottom: Space.smPlus },
   swipeReadAction: {
     flex: 1,
     width: Space.xxl + Space.xl,

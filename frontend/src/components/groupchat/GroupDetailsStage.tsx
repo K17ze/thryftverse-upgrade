@@ -19,10 +19,11 @@ import { GroupAvatarMosaic, type MosaicMember } from '../chat/GroupAvatarMosaic'
 import { GroupMediaSourceSheet, type GroupMediaSource } from '../chat/GroupMediaSourceSheet';
 import { KeyboardAwareStickyAction } from '../../platform/keyboard';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { HitSlop, Space } from '../../theme/designTokens';
 import { getAestheticPresets } from '../../constants/groupAesthetics';
 import type { SelectableUser } from '../../utils/chatGroupHelpers';
 import { createGroupChatStyles } from './createGroupChatStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface GroupDetailsStageProps {
   title: string;
@@ -105,7 +106,7 @@ export function GroupDetailsStage({
                 <Text style={styles.createErrorText}>{createError}</Text>
                 <AnimatedPressable
                   onPress={onRetryCreate}
-                  hitSlop={8}
+                  hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityRole="button"
                   accessibilityLabel="Retry creating group"
                 >
@@ -205,7 +206,7 @@ export function GroupDetailsStage({
               </Text>
               <Pressable
                 onPress={onRetryAvatarUpload}
-                hitSlop={8}
+                hitSlop={HitSlop.around(IconSize.compact)}
                 accessibilityRole="button"
                 accessibilityLabel="Retry avatar upload"
               >

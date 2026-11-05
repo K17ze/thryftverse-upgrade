@@ -106,7 +106,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: FontFamily.semibold,
     color: colors.textPrimary,
-    letterSpacing: -0.2 },
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing },
   subtitle: {
     textAlign: 'center',
     marginTop: Space.xxs,

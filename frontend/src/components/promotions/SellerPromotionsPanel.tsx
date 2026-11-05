@@ -243,7 +243,7 @@ function RowAction({
   return (
     <AnimatedPressable
       onPress={onPress}
-      hitSlop={HitSlop.around(18)}
+      hitSlop={HitSlop.around(IconSize.compact)}
       scaleValue={0.97}
       hapticFeedback="light"
       accessibilityRole="button"
@@ -531,7 +531,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'flex-start',
       gap: Space.sm,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
     rowBorder: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
@@ -549,7 +549,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center' },
     rowBody: {
       flex: 1,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       minWidth: 0 },
     rowTitle: {
       fontSize: TypographyV2.body.size,

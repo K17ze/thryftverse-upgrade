@@ -144,12 +144,13 @@ describe('system row family', () => {
     expect(new Set(icons).size).toBe(types.length);
   });
 
-  it('action-gated support requests keep a respond affordance', () => {
-    // support.information_requested is the one support.* event where the
-    // registry demands a reply — the row must surface its action label.
-    const visual = resolveSystemVisual('support.information_requested', t);
-    expect(visual.actionLabel).toBeTruthy();
-  });
+  it.each(['support.information_requested', 'support.appeal_requested'] as const)(
+    '%s keeps a respond affordance',
+    (eventType) => {
+      const visual = resolveSystemVisual(eventType, t);
+      expect(visual.actionLabel).toBeTruthy();
+    },
+  );
 });
 
 describe('social row family', () => {

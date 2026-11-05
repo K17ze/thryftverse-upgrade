@@ -225,7 +225,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       marginBottom: Space.md },
     searchInput: {
       flex: 1,

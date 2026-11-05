@@ -17,7 +17,7 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Radius, Space } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
@@ -88,9 +88,9 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
   },
   badgeCompact: {
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2 + 1,
-    gap: Space.xs / 2 + 1,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs + 1,
+    gap: Space.xxs + 1,
   },
   text: {
     fontSize: TypographyV2.label.size,
@@ -99,6 +99,5 @@ const styles = StyleSheet.create({
   },
   textCompact: {
     fontSize: TypographyV2.meta.size - 2,
-    letterSpacing: 0.4,
   },
 });

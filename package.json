@@ -8,7 +8,14 @@
     "frontend:start": "npm --prefix frontend start",
     "frontend:android": "npm --prefix frontend run android",
     "frontend:ios": "npm --prefix frontend run ios",
-    "frontend:web": "npm --prefix frontend run web",
+    "frontend:web": "npm --prefix web run dev",
+    "frontend:web:preview": "npm --prefix frontend run web:preview",
+    "web:dev": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build",
+    "web:start": "npm --prefix web start",
+    "parity:domain": "node --test packages/domain/*.test.cjs",
+    "product:capabilities:check": "node scripts/verify-product-capabilities.mjs",
+    "parity:contracts": "npm --prefix backend/api run test:contracts && npm --prefix frontend test -- --run src/__tests__/featureParityServices.test.ts src/services/transferAttempt.test.ts && npm --prefix web run test:parity -- --run src/parity-tests/webCoreParity.test.ts",
     "frontend:test": "npm --prefix frontend test",
     "frontend:typecheck": "npm --prefix frontend run typecheck",
     "frontend:lint:design-tokens": "npm --prefix frontend run lint:design-tokens",
@@ -37,6 +44,7 @@
     "launch:phase8": "node backend/scripts/phase8-launch-ops.mjs --strict",
     "launch:phase8:full": "node backend/scripts/phase8-launch-ops.mjs --strict --run-rehearsal",
     "launch:phase8:cleanup:dry": "node backend/scripts/phase8-launch-ops.mjs --cleanup-db",
-    "launch:phase8:cleanup:apply": "node backend/scripts/phase8-launch-ops.mjs --cleanup-db --confirm-db-cleanup"
+    "launch:phase8:cleanup:apply": "node backend/scripts/phase8-launch-ops.mjs --cleanup-db --confirm-db-cleanup",
+    "parity:search": "npm --prefix frontend test -- --run src/__tests__/searchSuggestionsParity.test.ts && npm --prefix web run test:parity -- --run src/parity-tests/searchSuggestionsParity.test.ts"
   }
 }

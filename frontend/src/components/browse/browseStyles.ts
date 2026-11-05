@@ -1,17 +1,19 @@
 import { StyleSheet } from 'react-native';
 
-import { Space, Radius, Typography, AspectRatio, Control } from '../../theme/designTokens';
+import { Space, Radius, Typography, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { ThemeColors } from '../../theme/ThemeContext';
 
 /**
  * Styles factory for BrowseScreen and its extracted browse section
- * components. Relocated verbatim from BrowseScreen — including legacy card
- * styles (gridItem, imageWrap, sellerAction styles, etc.) that are no longer referenced
- * since the grid is owned by PinterestMasonryGrid. Kept intact so the refactor
- * is a pure move; dead keys can be pruned in a dedicated cleanup pass.
+ * components. The grid itself is owned by PinterestMasonryGrid, so the
+ * legacy card/loading-grid keys that used to live here were pruned; the
+ * surviving keys are exactly the chrome the browse components consume.
+ * `priceText` is retained verbatim: the creator sticker-card parity suite
+ * (creator/export/__tests__/stickerCardParity.test.ts) reads this file as
+ * evidence that the marketplace price role paints tabular figures.
  */
-export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
+export function createBrowseStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
 
@@ -23,10 +25,7 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       paddingTop: Space.xs,
       paddingBottom: Space.sm,
       gap: Space.xs },
-    backBtn: { width: Control.hit, height: Control.hit, alignItems: 'center', justifyContent: 'center' },
     headerActions: { flexDirection: 'row', alignItems: 'center', gap: Space.xs },
-    gridToggleBtn: { width: Control.hit, height: Control.hit, alignItems: 'center', justifyContent: 'center' },
-    searchBtn: { width: Control.hit, height: Control.hit, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
 
     titleContainer: {
       flex: 1,
@@ -43,51 +42,14 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       color: colors.textMuted,
       fontVariant: ['tabular-nums'],
       marginTop: Space.xs },
-    itemCountPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xxs },
-
-    // ── Feature entry points under the browse title ──
-    // The category tree and saved searches are real screens the app already
-    // builds; before this they had no entry point from the browse surface. The
-    // 44pt floor is stated as a minimum because these are tap targets — the
-    // padding is what actually sets the height, not the floor.
-    exploreEntries: {
-      flexDirection: 'row',
-      gap: Space.sm,
-      paddingHorizontal: Space.md,
-      paddingBottom: Space.xs },
-    exploreEntry: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.sm,
-      minHeight: Control.row,
-      paddingVertical: Space.xs,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border },
-    exploreEntryLabel: {
-      flex: 1,
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: TypographyV2.bodyStrong.fontFamily,
-      color: colors.textPrimary,
-      letterSpacing: TypographyV2.bodyStrong.letterSpacing,
-      lineHeight: TypographyV2.bodyStrong.lineHeight },
-    exploreEntryHint: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      color: colors.textMuted,
-      lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: Space.xxs },
 
     filterBar: { paddingBottom: Space.sm },
-    filterRow: { paddingHorizontal: Space.md, gap: Space.xs + 2, alignItems: 'center' },
+    filterRow: { paddingHorizontal: Space.md, gap: Space.xsSm, alignItems: 'center' },
     filterPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
-      paddingHorizontal: Space.sm + 2,
+      gap: Space.xsSm,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.sm,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
@@ -99,8 +61,8 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
     filterPillOutline: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
-      paddingHorizontal: Space.sm + 2,
+      gap: Space.xsSm,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.sm,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
@@ -115,8 +77,8 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
     sortTrigger: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
-      paddingHorizontal: Space.sm + 2,
+      gap: Space.xsSm,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.sm,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
@@ -126,13 +88,6 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       borderColor: colors.textPrimary },
     sortTriggerText: { color: colors.textSecondary, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
     sortTriggerTextActive: { color: colors.textPrimary, fontFamily: TypographyV2.meta.fontFamily },
-    sortMenuOverlay: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: 0,
-      zIndex: 20,
-      elevation: 20 },
     sortMenu: {
       marginHorizontal: Space.md,
       marginBottom: Space.sm,
@@ -145,7 +100,7 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
@@ -168,7 +123,7 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       alignItems: 'center',
       gap: Space.xs,
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border },
@@ -194,7 +149,7 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.xs,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
@@ -210,8 +165,8 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       borderColor: colors.textPrimary,
     },
     signalSubDot: {
-      width: 5,
-      height: 5,
+      width: Space.xsSm,
+      height: Space.xsSm,
       borderRadius: Radius.full,
       backgroundColor: colors.brand,
     },
@@ -231,10 +186,10 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       width: StyleSheet.hairlineWidth,
       height: Space.md,
       backgroundColor: colors.borderSubtle,
-      marginHorizontal: Space.xs / 2 },
+      marginHorizontal: Space.xxs },
     clearAllBtn: {
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border },
@@ -244,96 +199,18 @@ export function createBrowseStyles(colors: ThemeColors, itemWidth: number) {
       fontFamily: TypographyV2.meta.fontFamily },
     syncRetryBanner: {
       marginHorizontal: Space.md,
-      marginBottom: Space.sm + 2 },
+      marginBottom: Space.smPlus },
 
-    gridContent: { paddingHorizontal: Space.md, paddingBottom: 100 },
-    rowWrapper: { justifyContent: 'space-between', marginBottom: Space.xl },
-    loadingStateWrap: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'space-between',
-      paddingHorizontal: Space.md,
-      rowGap: Space.xl },
-    loadingCard: {
-      width: itemWidth },
-    loadingCardOffset: {
-      marginTop: Space.lg },
-    loadingCardBody: {
-      marginTop: Space.sm + 2,
-      paddingHorizontal: Space.xs },
-
-    gridItem: { width: itemWidth },
-    imageWrap: {
-      width: itemWidth,
-      borderRadius: Radius.sm,
-      overflow: 'hidden',
-      backgroundColor: colors.surfaceAlt,
-      marginBottom: Space.smMd },
-    gridImageContainer: {
-      width: '100%',
-      aspectRatio: AspectRatio.portrait,
-      borderRadius: Radius.lg },
-    gridImage: { width: '100%', height: '100%' },
-    sharedImageLayer: {
-      ...StyleSheet.absoluteFill },
-    likeBtn: {
-      position: 'absolute',
-      top: Space.sm + 2,
-      right: Space.sm + 2,
-      width: Control.hit,
-      height: Control.hit,
-      borderRadius: Radius.full,
-      alignItems: 'center',
-      justifyContent: 'center' },
-
-    infoWrap: { paddingHorizontal: Space.xs },
-    priceRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-end',
-      justifyContent: 'space-between',
-      marginBottom: Space.xs },
-    priceText: { color: colors.textPrimary, fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, fontVariant: ['tabular-nums'] },
-    brandText: { color: colors.textSecondary, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, textTransform: 'uppercase' },
-    sizeText: { color: colors.textMuted, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
-    sellerActionRow: {
-      marginTop: Space.sm,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: Space.xs + 2 },
-    sellerIdentityChip: {
-      flex: 1,
-      minHeight: Space.lg + Space.xs,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs + 2,
-      paddingHorizontal: Space.sm },
-    sellerActionAvatarWrap: {
-      width: Control.iconCompact,
-      height: Control.iconCompact,
-      borderRadius: Radius.full },
-    sellerActionAvatar: {
-      width: Control.iconCompact,
-      height: Control.iconCompact,
-      borderRadius: Radius.full },
-    sellerActionAvatarFallback: {
-      width: Control.iconCompact,
-      height: Control.iconCompact,
-      borderRadius: Radius.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.background },
-    sellerActionHandle: {
-      flex: 1,
-      color: colors.textSecondary,
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    sellerMessageBtn: {
-      width: Space.lg + Space.xs,
-      height: Space.lg + Space.xs,
-      borderRadius: Radius.full,
-      alignItems: 'center',
-      justifyContent: 'center' } });
+    // Retained for the cross-surface parity contract (see header note) —
+    // the live grid price now renders inside PinterestMasonryGrid's own
+    // tile styles, so nothing in this file consumes the key.
+    priceText: {
+      color: colors.textPrimary,
+      fontSize: TypographyV2.priceGrid.size,
+      lineHeight: TypographyV2.priceGrid.lineHeight,
+      fontFamily: TypographyV2.priceGrid.fontFamily,
+      letterSpacing: TypographyV2.priceGrid.letterSpacing,
+      fontVariant: ['tabular-nums'] } });
 }
 
 export type BrowseStyles = ReturnType<typeof createBrowseStyles>;

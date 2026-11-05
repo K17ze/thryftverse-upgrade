@@ -1,6 +1,7 @@
 import { resolveAuctionTiming, formatCountdown, type AuctionTimingInput, type AuctionEffectiveState } from '../hooks/useServerClock';
 import type { AuctionScope, AuctionSortMode, MarketAuction, AttentionReason, CategoryWorld, AuctionHomeActivity, SellerSummary } from '../services/marketApi';
 import { DEFAULT_CURRENCY_CODE } from '../constants/currencies';
+import type { useFormattedPrice } from '../hooks/useFormattedPrice';
 
 export type AuctionViewerState = 'not_participating' | 'watching' | 'leading' | 'outbid' | 'won' | 'lost' | 'seller';
 
@@ -129,7 +130,7 @@ export function resolvePriceText(
   item: AuctionHomeItem,
   timing: { effectiveState: AuctionEffectiveState },
   priceLabel: PriceLabel,
-  formatFromFiat: (amount: number, currency?: any, opts?: any) => string
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat']
 ): string {
   if (priceLabel === 'No bids') return 'No bids';
   const amount = resolvePriceAmount(item);
@@ -139,7 +140,7 @@ export function resolvePriceText(
 export function resolvePriceDisplay(
   item: AuctionHomeItem,
   timing: { effectiveState: AuctionEffectiveState },
-  formatFromFiat: (amount: number, currency?: any, opts?: any) => string
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat']
 ): { label: PriceLabel; text: string } {
   const label = resolvePriceLabel(item, timing);
   const text = resolvePriceText(item, timing, label, formatFromFiat);

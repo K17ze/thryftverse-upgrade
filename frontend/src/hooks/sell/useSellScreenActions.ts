@@ -5,8 +5,10 @@ import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
 import {
   composeDescriptionWithTags,
   getPickerOptionsForMode,
+  parseMinOfferPct,
   sanitizeShareCountInput,
 } from '../../utils/sellScreenLogic';
+import { resolveTaxonomyName, resolveTaxonomyNodeId } from './listingDraftModel';
 import { haptics } from '../../utils/haptics';
 import {
   getListingMediaSpec,
@@ -145,18 +147,20 @@ function processValidatedAssets(
 export function useSellScreenActions(params: SellScreenActionsParams): SellScreenActionsResult {
   const { data, form } = params;
   const {
-    values, setters, photos, mediaDraftItems, setMediaDraftItems, setPhotos,
+    values, setters, photos, mediaDraftItems, setMediaDraftItems,
     uploadQueueRef, setErrors, setErrorMsg,
     pickerMode, setPickerMode, autofillSuggestion, setAutofillDismissed,
     setTagSuggestions, setTagSuggestionsVisible,
     navigation, updateSellDraft, currentUser, isOffline, pickerTaxonomy,
+    categoryNodes,
   } = data;
 
   const {
-    title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, tagInput, category, subcategory, brand, size, condition,
+    title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, sustainabilityTags, tagInput, category, subcategory, brand, size, condition,
     shippingMethod, shippingPayer, listingMode, coOwnEnabled,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
-    startingBid,
+    startingBid, reservePrice, auctionDurationHours,
+    attributes, scheduledAt, autoRelist,
   } = values;
 
   const {
@@ -191,10 +195,18 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   const handleApplyAutofill = useCallback(() => {
     if (autofillSuggestion.title && !title) setTitle(autofillSuggestion.title);
     if (autofillSuggestion.brand && !brand) setBrand(autofillSuggestion.brand);
-    if (autofillSuggestion.category && !category) setCategory(autofillSuggestion.category);
+    // The suggestion is a taxonomy display NAME (useListingAutofill gates
+    // it through the vocabulary); the form stores the id contract.
+    if (autofillSuggestion.category && !category) {
+      const id = resolveTaxonomyNodeId(
+        autofillSuggestion.category,
+        categoryNodes.filter((n) => n.parentId === null),
+      );
+      if (id) setCategory(id);
+    }
     setAutofillDismissed(true);
     haptics.tap();
-  }, [autofillSuggestion, title, brand, category, setTitle, setBrand, setCategory, setAutofillDismissed]);
+  }, [autofillSuggestion, title, brand, category, setTitle, setBrand, setCategory, setAutofillDismissed, categoryNodes]);
 
   /* -- tag handling -- */
   const handleTagSubmit = useCallback(() => {
@@ -245,14 +257,12 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         durationMs: asset.durationMs,
         status: 'draft' };
       const next = [...prev, draftItem];
-      // Keep photos in sync for backward compat
-      setPhotos(next.map((m) => m.uri));
       if (listingMode === 'co_own' && coOwnEnabled && authPhotos.length === 0) {
         setAuthPhotos(next.filter((m) => m.kind === 'image').map((m) => m.uri).slice(0, 2));
       }
       return next;
     });
-  }, [listingMode, coOwnEnabled, authPhotos.length, mediaSpec.maxCount, setMediaDraftItems, setPhotos, setAuthPhotos]);
+  }, [listingMode, coOwnEnabled, authPhotos.length, mediaSpec.maxCount, setMediaDraftItems, setAuthPhotos]);
 
   const handlePickFromLibrary = useCallback(async () => {
     try {
@@ -289,18 +299,12 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   }, [appendPhotoAsset, mediaDraftItems, mediaSpec, setErrorMsg]);
 
   const handlePickFromCamera = useCallback(async () => {
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        setErrorMsg(t('listing.create.errorCameraAccess'));
-        return;
-      }
-      // Open the flagship CreatorCamera sheet instead of the system camera.
-      setCameraSheetVisible(true);
-    } catch (e) {
-      setErrorMsg(t('listing.create.errorCamera'));
-    }
-  }, [setErrorMsg]);
+    // No ImagePicker camera pre-request here: ListingCameraSheet's inner
+    // CreatorCamera owns the permission UX (its PermissionState flow asks
+    // and explains) — pre-requesting would double-prompt. This mirrors
+    // useEditListingMedia.handlePickFromCamera.
+    setCameraSheetVisible(true);
+  }, []);
 
   // Process URIs captured from ListingCameraSheet / CreatorCamera.
   const handleCameraCapture = useCallback((uris: string[]) => {
@@ -319,12 +323,10 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     setMediaDraftItems((prev) => {
       const item = prev.find((m) => m.id === itemId);
       if (!item) return prev;
-      const removedUri = item.publicUrl || item.uri;
-      setPhotos((ps) => ps.filter((u) => u !== removedUri));
       return prev.filter((m) => m.id !== itemId);
     });
     haptics.tap();
-  }, [setMediaDraftItems, setPhotos]);
+  }, [setMediaDraftItems]);
 
   const handleRetryItem = useCallback((itemId: string) => {
     const queue = uploadQueueRef.current;
@@ -344,12 +346,10 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   const handleReorderIds = useCallback((newOrderedIds: string[]) => {
     setMediaDraftItems((prev) => {
       const itemMap = new Map(prev.map((m) => [m.id, m]));
-      const reordered = newOrderedIds.map((id) => itemMap.get(id)).filter(Boolean) as ListingMediaDraftItem[];
-      setPhotos(reordered.map((m) => m.publicUrl || m.uri));
-      return reordered;
+      return newOrderedIds.map((id) => itemMap.get(id)).filter(Boolean) as ListingMediaDraftItem[];
     });
     haptics.tap();
-  }, [setMediaDraftItems, setPhotos]);
+  }, [setMediaDraftItems]);
 
   // ── Transform item (crop/rotate/flip) ──
   // The crop sheet hands back a typed MediaEditResult — output uri,
@@ -359,8 +359,8 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   // uploaded state — only a real URI replacement clears publicUrl and
   // re-queues the item (mirrors EditListingScreen).
   const handleTransformItem = useCallback((itemId: string, edit: MediaEditResult) => {
-    setMediaDraftItems((prev) => {
-      const next = prev.map((m) => {
+    setMediaDraftItems((prev) =>
+      prev.map((m) => {
         if (m.id !== itemId) return m;
         const uriChanged = edit.uri !== m.uri;
         return {
@@ -370,11 +370,9 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
           ...(edit.width !== undefined ? { width: edit.width } : {}),
           ...(edit.height !== undefined ? { height: edit.height } : {}),
           editResult: edit };
-      });
-      setPhotos(next.map((m) => m.publicUrl || m.uri));
-      return next;
-    });
-  }, [setMediaDraftItems, setPhotos]);
+      })
+    );
+  }, [setMediaDraftItems]);
 
   /* -- price handlers -- */
   const handlePriceChange = useCallback((text: string) => {
@@ -391,6 +389,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     title,
     desc,
     tags,
+    sustainabilityTags,
     price,
     originalPrice,
     minOfferPct,
@@ -401,13 +400,17 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     size,
     condition,
     startingBid,
+    reservePrice,
+    auctionDurationHours,
     shareCountInput,
     sharePriceInput,
     offeringWindowHours,
     authPhotos,
     shippingMethod,
     shippingPayer,
-    photos,
+    attributes,
+    scheduledAt,
+    autoRelist,
     mediaDraftItems,
     completeness,
     isOffline,
@@ -415,7 +418,6 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     navigation,
     uploadQueueRef,
     setMediaDraftItems,
-    setPhotos,
     setErrors,
     setErrorMsg });
 
@@ -428,19 +430,33 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
 
   const getPickerSelected = useCallback(() => {
     switch (pickerMode) {
-      case 'Category': return category;
-      case 'Subcategory': return subcategory;
+      // Category/subcategory values are taxonomy ids; the picker compares
+      // against display names, so resolve id → name for the highlight.
+      case 'Category': return resolveTaxonomyName(category, categoryNodes);
+      case 'Subcategory': return resolveTaxonomyName(subcategory, categoryNodes);
       case 'Brand': return brand;
       case 'Size': return size;
       case 'Condition': return condition;
       case 'Format': return getListingModeLabel(listingMode);
       default: return '';
     }
-  }, [pickerMode, category, subcategory, brand, size, condition, listingMode]);
+  }, [pickerMode, category, subcategory, brand, size, condition, listingMode, categoryNodes]);
 
   const handlePickerSelect = useCallback((val: string) => {
-    if (pickerMode === 'Category') { setCategory(val); setSubcategory(''); updateSellDraft({ categoryId: val, subcategoryId: undefined }); }
-    if (pickerMode === 'Subcategory') { setSubcategory(val); updateSellDraft({ subcategoryId: val }); }
+    // The picker returns a display NAME; the form + draft carry the
+    // taxonomy id. resolveTaxonomyNodeId passes the value through when no
+    // node matches so nothing the picker could offer is ever dropped.
+    if (pickerMode === 'Category') {
+      const id = resolveTaxonomyNodeId(val, categoryNodes.filter((n) => n.parentId === null));
+      setCategory(id);
+      setSubcategory('');
+      updateSellDraft({ categoryId: id, subcategoryId: undefined });
+    }
+    if (pickerMode === 'Subcategory') {
+      const id = resolveTaxonomyNodeId(val, categoryNodes.filter((n) => n.parentId !== null));
+      setSubcategory(id);
+      updateSellDraft({ subcategoryId: id });
+    }
     if (pickerMode === 'Brand') { setBrand(val); updateSellDraft({ brand: val }); }
     if (pickerMode === 'Size') { setters.setSize(val); updateSellDraft({ size: val }); }
     if (pickerMode === 'Condition') { setters.setCondition(val); updateSellDraft({ condition: val }); }
@@ -454,11 +470,12 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     if (pickerMode !== 'Format') {
       haptics.tap();
     }
-  }, [pickerMode, updateSellDraft, setCategory, setSubcategory, setBrand, setters, setListingMode, setPickerMode]);
+  }, [pickerMode, updateSellDraft, setCategory, setSubcategory, setBrand, setters, setListingMode, setPickerMode, categoryNodes]);
 
   /* -- preview handler -- */
   const handlePreview = useCallback(() => {
     haptics.press();
+    const parsedFloor = parseMinOfferPct(minOfferPct);
     navigation.navigate('ListingPreview', {
       preview: {
         title: title.trim(),
@@ -466,7 +483,10 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         originalPrice: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
         brand: brand || undefined,
         condition: condition || undefined,
-        category: category || undefined,
+        // The preview params carry display names (F3's contract) — resolve
+        // the stored taxonomy ids through the vocabulary.
+        category: category ? resolveTaxonomyName(category, categoryNodes) : undefined,
+        subcategory: subcategory ? resolveTaxonomyName(subcategory, categoryNodes) : undefined,
         size: size || undefined,
         // Preview what publish actually writes — tags persist as hashtags
         // in the description body (see composeDescriptionWithTags).
@@ -474,9 +494,15 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         photos,
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
+        sustainabilityTags: sustainabilityTags.length > 0 ? [...sustainabilityTags] : undefined,
+        acceptsOffers,
+        minOfferPct: parsedFloor.ok && parsedFloor.value !== null ? parsedFloor.value : undefined,
+        startingBid: startingBid ? Number(sanitizeDecimalInput(startingBid)) || undefined : undefined,
+        reservePrice: reservePrice ? Number(sanitizeDecimalInput(reservePrice)) || undefined : undefined,
+        auctionDurationHours,
         listingMode },
       origin: 'sell' });
-  }, [title, price, originalPrice, brand, condition, category, size, desc, tags, photos, shippingMethod, shippingPayer, listingMode, navigation]);
+  }, [title, price, originalPrice, brand, condition, category, subcategory, size, desc, tags, photos, shippingMethod, shippingPayer, listingMode, navigation, categoryNodes, sustainabilityTags, acceptsOffers, minOfferPct, startingBid, reservePrice, auctionDurationHours]);
 
   return {
     handleTagSubmit,

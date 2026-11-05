@@ -30,6 +30,7 @@ import { uploadMedia } from '../services/mediaUpload';
 import { parseApiError } from '../lib/apiClient';
 import { RootStackParamList } from '../navigation/types';
 import { readerLocale } from '../utils/readerLocale';
+import { IconSize } from '../theme/iconTokens';
 
 type RouteT = RouteProp<RootStackParamList, 'VerificationResponse'>;
 
@@ -389,7 +390,7 @@ export default function VerificationResponseScreen() {
                   <Pressable
                     style={styles.photoRemoveBtn}
                     onPress={() => handleRemovePhoto(index)}
-                    hitSlop={HitSlop.around(22)}
+                    hitSlop={HitSlop.around(IconSize.standard)}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove photo ${index + 1}`}
                   >
@@ -535,7 +536,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.md },
     evidenceInfo: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     evidenceLabel: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -562,7 +563,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center' },
     demandTypeInfo: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     demandTypeLabel: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -578,7 +579,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs,
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       borderRadius: Radius.md,
       marginBottom: Space.sm,
       alignSelf: 'flex-start' },

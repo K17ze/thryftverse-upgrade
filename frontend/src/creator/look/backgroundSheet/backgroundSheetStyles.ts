@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native';
 import { Space, Radius, Typography, FontFamily, Stroke, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { SheetChrome } from '../../../theme/sheetChrome';
 
 export function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
@@ -14,7 +15,7 @@ export function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      height: 44,
+      minHeight: SheetChrome.header.minHeight,
       paddingHorizontal: Space.md },
     title: {
       fontFamily: Typography.family.semibold,

@@ -49,7 +49,7 @@
  * `useSessionIdentity()` and stay stable across stats churn.
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@/lib/contracts/domain';
 import { CURRENT_USER } from '@/lib/data/fixtures';
@@ -64,10 +64,11 @@ import type {
   VerificationTier,
 } from '@/components/verification/verificationModel';
 import { DATA_MODE } from '@/lib/api/client';
-import { SESSION_EXPIRED_EVENT } from '@/lib/api/http';
+import { SESSION_CHANGED_EVENT, SESSION_EXPIRED_EVENT } from '@/lib/api/http';
 import * as authService from '@/lib/api/services/auth';
 import type { AccountIdentity } from '@/lib/api/services/auth';
-import { markSessionIdentity } from './identityEpoch';
+import { markSessionIdentity, persistedSessionUserId, sessionUserId, sessionEpoch } from './identityEpoch';
+import { unregisterBrowserPushForOwner } from '@/lib/api/services/browserPushLifecycle';
 import { resetAccountSlices } from './accountReset';
 
 interface SessionValue {
@@ -129,6 +130,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // SessionProvider sits inside QueryClientProvider (app/Providers.tsx), so
   // the cache can be wiped from here on identity changes.
   const queryClient = useQueryClient();
+  const identityRequest = useRef(0);
 
   /**
    * Adopt a resolved identity. Bumps the session epoch (vetoing any
@@ -145,8 +147,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const adoptIdentity = useCallback(
     (userId: string | null) => {
       if (!isLive) return;
+      const previousUserId = sessionUserId() ?? persistedSessionUserId();
       const changed = markSessionIdentity(userId);
       if (changed) {
+        if (previousUserId && previousUserId !== userId) void unregisterBrowserPushForOwner(previousUserId);
         queryClient.clear();
         resetAccountSlices();
       }
@@ -162,8 +166,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const followingCount = useFollows((s) => s.followingIds.length);
 
   const hydrateLiveSession = useCallback(async () => {
+    const request = ++identityRequest.current;
+    const epoch = sessionEpoch();
+    const current = () => identityRequest.current === request && sessionEpoch() === epoch;
     try {
       const me = await authService.fetchMe();
+      if (!current()) return;
       adoptIdentity(me.user?.id ?? null);
       setLiveUser(me.user);
       setAccountIdentity(me.account);
@@ -183,10 +191,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // Network/server failure — keep whatever session state we have rather
       // than bouncing to guest on a transient outage. No identity was
       // resolved, so nothing is marked and nothing is wiped.
-      setLiveUser(null);
-      setAccountIdentity(null);
+      if (!current()) return;
     } finally {
-      setSessionLoading(false);
+      if (identityRequest.current === request) setSessionLoading(false);
     }
   }, [adoptIdentity]);
 
@@ -194,16 +201,31 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (!isLive) return;
     void hydrateLiveSession();
     const onExpired = () => {
+      identityRequest.current += 1;
       // Expired = guest — drop the previous account's cache and persisted
       // slices synchronously, before any late hydration can land them.
       adoptIdentity(null);
       setLiveUser(null);
       setAccountIdentity(null);
       setIsGuest(true);
+      setSessionLoading(false);
       useFollows.setState({ followingIds: [] });
     };
+    const onChanged = (event: Event) => {
+      const nextOwner = (event as CustomEvent<{ userId?: string | null }>).detail?.userId;
+      if (!nextOwner || nextOwner !== sessionUserId()) {
+        onExpired();
+        setSessionLoading(true);
+      }
+      void hydrateLiveSession();
+    };
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    window.addEventListener(SESSION_CHANGED_EVENT, onChanged);
+    return () => {
+      identityRequest.current += 1;
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      window.removeEventListener(SESSION_CHANGED_EVENT, onChanged);
+    };
   }, [isLive, hydrateLiveSession, adoptIdentity]);
 
   const baseUser = isGuest ? null : isLive ? liveUser : CURRENT_USER;
@@ -260,27 +282,39 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(() => {
     if (isLive) {
-      void authService.logout().then(() => {
+      const ownerId = liveUser?.id ?? sessionUserId() ?? undefined;
+      const request = ++identityRequest.current;
+      void (async () => {
+        if (ownerId) await unregisterBrowserPushForOwner(ownerId);
+        if (request !== identityRequest.current) return;
+        await authService.logout();
+        if (request !== identityRequest.current) return;
         // Explicit logout is an identity change too — the cache and
         // persisted slices (follows included) go with the session.
         adoptIdentity(null);
         setLiveUser(null);
         setAccountIdentity(null);
         setIsGuest(true);
-      });
+      })();
       return;
     }
     setIsGuest(true);
-  }, [isLive, adoptIdentity]);
+  }, [isLive, adoptIdentity, liveUser?.id]);
 
   const login = useCallback(
     async (email: string, password: string) => {
       if (isLive) {
+        const request = ++identityRequest.current;
         await authService.login({ email, password });
+        if (request !== identityRequest.current) return;
         // Credentials are in — drop the previous session's cache and
         // slices now, before the new account's truth resolves, so the
         // old account's data never renders under the new token.
         adoptIdentity(null);
+        setLiveUser(null);
+        setAccountIdentity(null);
+        setIsGuest(true);
+        setSessionLoading(true);
         await hydrateLiveSession();
         return;
       }
@@ -292,8 +326,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const signup = useCallback(
     async (email: string, password: string, username: string, referralCode?: string) => {
       if (isLive) {
+        const request = ++identityRequest.current;
         await authService.signup({ email, password, username, referralCode });
+        if (request !== identityRequest.current) return;
         adoptIdentity(null);
+        setLiveUser(null);
+        setAccountIdentity(null);
+        setIsGuest(true);
+        setSessionLoading(true);
         await hydrateLiveSession();
         return;
       }
@@ -304,13 +344,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     if (isLive) {
+      const request = ++identityRequest.current;
+      const ownerId = liveUser?.id ?? sessionUserId() ?? undefined;
+      if (ownerId) await unregisterBrowserPushForOwner(ownerId);
+      if (request !== identityRequest.current) return;
       await authService.logout();
+      if (request !== identityRequest.current) return;
       adoptIdentity(null);
       setLiveUser(null);
       setAccountIdentity(null);
     }
     setIsGuest(true);
-  }, [isLive, adoptIdentity]);
+  }, [isLive, adoptIdentity, liveUser?.id]);
 
   const refreshSession = useCallback(async () => {
     if (isLive) await hydrateLiveSession();

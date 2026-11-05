@@ -19,7 +19,7 @@
  * "add a payout method" is the real Stripe Connect onboarding sequence.
  */
 
-import { fetchJson, parseApiError } from '../http';
+import { ApiRequestError, fetchJson, parseApiError } from '../http';
 
 // ── Wire shapes — identical to mobile walletApi.ts ────────────────────
 
@@ -590,6 +590,27 @@ export function newConvertAttemptKey(): string {
   return `web-cv-${rand}`;
 }
 
+export type ConvertAttemptLookup =
+  | { status: 'acknowledged'; conversion: ConvertQuotePayload }
+  | { status: 'processing' | 'retry_original' };
+
+/** Authoritative lookup for one previously submitted conversion key. */
+export async function lookupConvertAttempt(userId: string, key: string): Promise<ConvertAttemptLookup> {
+  try {
+    const payload = await fetchJson<{ ok: true; status: 'acknowledged' | 'processing'; conversion?: ConvertQuotePayload }>(
+      `/wallet/1ze/${encodeURIComponent(userId)}/conversions/lookup-by-key/${encodeURIComponent(key)}`,
+    );
+    return payload.status === 'acknowledged' && payload.conversion
+      ? { status: 'acknowledged', conversion: payload.conversion }
+      : { status: 'processing' };
+  } catch (error) {
+    // A transaction may still be committing an invisible claim. Replay only
+    // the original immutable key; a new key could debit the account twice.
+    if (error instanceof ApiRequestError && error.status === 404) return { status: 'retry_original' };
+    return { status: 'processing' };
+  }
+}
+
 export async function convertIzeToFiat(input: {
   userId: string;
   izeAmount: number;
@@ -661,4 +682,40 @@ export async function buyIze(input: {
     // key, never by a fresh POST.
     { maxRetries: 0 },
   );
+}
+
+export type BuyIzeAttemptLookup =
+  | { status: 'acknowledged'; purchase: BuyIzePurchasePayload; wallet: ConvertWalletPayload | null }
+  | { status: 'processing' | 'retry_original' };
+
+/**
+ * Authoritative lookup for one previously submitted `buy_1ze` key.
+ *
+ * The same `wallet_idempotency_keys` row the buy writes is readable by key;
+ * without this a lost buy response could only be retried blind. `operation` is
+ * explicit because the sell direction writes a different operation name on the
+ * same table.
+ */
+export async function lookupBuyIzeAttempt(
+  userId: string,
+  key: string,
+): Promise<BuyIzeAttemptLookup> {
+  try {
+    const payload = await fetchJson<{
+      ok: true;
+      status: 'acknowledged' | 'processing';
+      purchase?: BuyIzePurchasePayload | null;
+      wallet?: ConvertWalletPayload | null;
+    }>(
+      `/wallet/1ze/${encodeURIComponent(userId)}/conversions/lookup-by-key/${encodeURIComponent(key)}?operation=buy_1ze`,
+    );
+    return payload.status === 'acknowledged' && payload.purchase
+      ? { status: 'acknowledged', purchase: payload.purchase, wallet: payload.wallet ?? null }
+      : { status: 'processing' };
+  } catch (error) {
+    // A commit may still be in flight with an invisible claim. Replay only the
+    // original immutable key; a fresh key could debit the account twice.
+    if (error instanceof ApiRequestError && error.status === 404) return { status: 'retry_original' };
+    return { status: 'processing' };
+  }
 }

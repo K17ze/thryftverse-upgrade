@@ -10,6 +10,24 @@ export type SupportTicketStatus = 'open' | 'in_review' | 'resolved' | 'closed';
 
 export type SupportAuthorRole = 'customer' | 'agent_ai' | 'agent_human' | 'system';
 
+/** Canonical support conversation contracts shared with the mobile API. */
+export interface SupportConversation {
+  id: string; userId: string; contextKind: string; contextId: string | null;
+  ownershipState: 'ai_active' | 'human_queued' | 'human_active' | 'awaiting_customer' | 'resolved' | 'closed';
+  title: string | null; locale: string; createdAt: string; updatedAt: string;
+}
+export interface SupportMessage {
+  id: string; conversationId: string; authorId: string | null; authorRole: SupportAuthorRole;
+  body: string; citations: Array<Record<string, string>>; metadata: Record<string, unknown>; createdAt: string;
+}
+export interface SupportHandoff { id: string; conversationId: string; caseId: string | null; reason: string; triggerKind: string; queueTeam: string | null; createdAt: string; }
+export interface SupportActionProposal {
+  id: string; conversationId: string; caseId: string | null; runId: string | null; toolName: string;
+  canonicalArguments: Record<string, unknown>; argumentsHash: string; targetType: string; targetId: string;
+  consequenceSummary: string; policyDecisionId: string | null; resourceVersion: string; expiresAt: string;
+  state: 'proposed' | 'confirmed' | 'rejected' | 'executing' | 'succeeded' | 'failed' | 'unknown_outcome'; createdAt: string; updatedAt: string;
+}
+
 export interface SupportTicketMessage {
   id: string;
   role: SupportAuthorRole;

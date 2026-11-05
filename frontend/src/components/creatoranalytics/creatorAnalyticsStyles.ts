@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Numeric } from '../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Numeric, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 // Shared stylesheet for the creator analytics dashboard screen and every
@@ -27,7 +27,7 @@ export function createCreatorAnalyticsStyles(colors: ThemeColors) {
     periodTabText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,
-      letterSpacing: 0.3 },
+ },
     periodTabIndicator: {
       position: 'absolute',
       bottom: 0,
@@ -90,14 +90,13 @@ export function createCreatorAnalyticsStyles(colors: ThemeColors) {
     heroDelta: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs - 2,
+      gap: Space.xxs,
       paddingHorizontal: Space.xs + 1,
       paddingVertical: Space.xs - 1,
       borderRadius: Radius.full },
     heroDeltaText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,
-      letterSpacing: 0.2,
       color: colors.scrimTextPrimary },
     // ── Inline delta on hero (no pill chrome) ──
     heroDeltaInline: {
@@ -164,10 +163,10 @@ export function createCreatorAnalyticsStyles(colors: ThemeColors) {
     payoutButton: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderRadius: Radius.sm,
       marginTop: Space.md,
-      minHeight: 48 },
+      minHeight: Control.row },
     payoutButtonText: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.semibold,
@@ -217,7 +216,7 @@ export function createContentRowStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderBottomWidth: StyleSheet.hairlineWidth },
     rank: {
       fontSize: TypographyV2.meta.size,
@@ -268,7 +267,7 @@ export function createSkeletonStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
     skelContentInfo: {
       flex: 1 } });
 }

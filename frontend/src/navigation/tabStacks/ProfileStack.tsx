@@ -1,7 +1,10 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ProfileTabParamList } from '../types';
-import { withScreenErrorBoundary } from '../../components/ScreenErrorBoundary';
+import {
+  ScreenBoundaryLayout,
+  withScreenErrorBoundary,
+} from '../../components/ScreenErrorBoundary';
 
 const Stack = createNativeStackNavigator<ProfileTabParamList>();
 
@@ -26,7 +29,7 @@ const pushScreenOptions = {
  */
 export function ProfileStack() {
   return (
-    <Stack.Navigator screenOptions={pushScreenOptions}>
+    <Stack.Navigator screenOptions={pushScreenOptions} layout={ScreenBoundaryLayout}>
       <Stack.Screen
         name="Profile"
         getComponent={withScreenErrorBoundary(

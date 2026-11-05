@@ -2,6 +2,8 @@ import React from 'react';
 import { ActivityIndicator, Pressable, Text } from 'react-native';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import type { AgentStudioStyles } from './agentStudioStyles';
+import { HitSlop } from '../../theme/designTokens'
+import { IconSize } from '../../theme/iconTokens';
 
 export function PrimaryButton({
   label,
@@ -27,7 +29,7 @@ export function PrimaryButton({
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={8}
+      hitSlop={HitSlop.around(IconSize.compact)}
     >
       {loading ? (
         <ActivityIndicator size="small" color={colors.textInverse} />
@@ -72,7 +74,7 @@ export function SecondaryButton({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={8}
+      hitSlop={HitSlop.around(IconSize.compact)}
     >
       <Text
         style={[styles.secondaryBtnText, { color: danger ? colors.dangerText : colors.textPrimary }]}

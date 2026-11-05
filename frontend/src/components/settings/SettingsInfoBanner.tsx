@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     marginBottom: Space.md },
   body: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   title: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

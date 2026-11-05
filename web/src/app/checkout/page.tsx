@@ -15,7 +15,8 @@
  *  - CheckoutStates
  */
 
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { IconButton } from '@/components/ui/IconButton';
 import { BreakdownSheet } from '@/components/checkout/BreakdownSheet';
 import { PartialDataBanner } from '@/components/checkout/PartialDataBanner';
@@ -37,6 +38,8 @@ import { liveBundleLedgerLabel } from '@/lib/commerce/bundlePricing';
 import { DATA_MODE } from '@/lib/api/client';
 
 function CheckoutInner() {
+  const searchParams = useSearchParams();
+  const paymentReturnOrderId = searchParams.get('payment_return_order_id');
   const {
     router,
     itemId,
@@ -99,6 +102,15 @@ function CheckoutInner() {
     handleSaveAddress,
     handleSaveCard,
   } = useCheckoutWorkflow();
+
+  // A full-page issuer redirect recreates client state. Rebind immediately
+  // to the server-owned order record and let its detail surface establish
+  // the actual settlement; URL return parameters never count as payment.
+  useEffect(() => {
+    if (paymentReturnOrderId) router.replace(`/orders/${encodeURIComponent(paymentReturnOrderId)}`);
+  }, [paymentReturnOrderId, router]);
+
+  if (paymentReturnOrderId) return <CheckoutSkeleton />;
 
   if (orderId) {
     return <CheckoutSuccess orderId={orderId} />;
@@ -242,6 +254,7 @@ function CheckoutInner() {
         open={addCardOpen}
         onClose={() => setAddCardOpen(false)}
         onSave={handleSaveCard}
+        onComplete={refetchInstruments}
       />
     </div>
   );

@@ -15,6 +15,8 @@ import { createGroupMembersStyles } from './createGroupMembersStyles';
 import { GroupMembersRoleBadge } from './GroupMembersRoleBadge';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { GroupMemberView } from './groupMembersViewModels';
+import { HitSlop } from '../../theme/designTokens'
+import { IconSize } from '../../theme/iconTokens';
 
 export interface GroupMembersRowProps {
   member: GroupMemberView;
@@ -80,7 +82,7 @@ export function GroupMembersRow({
         <AnimatedPressable
           onPress={onLeaveGroup}
           disabled={isLeaving}
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconSize.compact)}
           style={styles.actionBtn}
           accessibilityRole="button"
           accessibilityLabel={t('members.leaveConfirm')}
@@ -95,7 +97,7 @@ export function GroupMembersRow({
         <AnimatedPressable
           onPress={onRemove}
           disabled={isRemoving}
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconSize.compact)}
           style={styles.actionBtn}
           accessibilityRole="button"
           accessibilityLabel={t('members.removeA11y', { name: member.name })}

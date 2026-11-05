@@ -20,6 +20,12 @@
 
 import { fetchJson } from '../lib/apiClient';
 import { getDb, isDbAvailable } from './db';
+import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
+type AccountScope = ReturnType<typeof getAccountScope>;
+
+function assertCurrentScope(scope: AccountScope): void {
+  if (!isAccountScopeCurrent(scope)) throw new Error('[sync] Account changed during sync.');
+}
 
 /** Per-domain sync cursor persisted in the `sync_cursor` table. */
 export interface SyncCursor {
@@ -72,17 +78,18 @@ export type SyncDomain =
   | 'listing_draft'
   | 'product';
 
-const inFlight = new Set<string>();
+const inFlight = new Map<string, Promise<void>>();
 
 /**
  * Read the persisted sync cursor for a domain. Returns a zeroed cursor when
  * the domain has never been synced.
  */
-export async function getSyncCursor(domain: string): Promise<SyncCursor> {
+export async function getSyncCursor(domain: string, scope: AccountScope = getAccountScope()): Promise<SyncCursor> {
   if (!isDbAvailable()) {
     return { domain, lastRev: 0, lastSyncedAt: 0, freshnessTtlMs: 300_000 };
   }
-  const db = await getDb();
+  const db = await getDb(scope);
+  assertCurrentScope(scope);
   const result = db.execute(
     'SELECT domain, last_rev, last_synced_at, freshness_ttl_ms FROM sync_cursor WHERE domain = ?;',
     domain,
@@ -107,9 +114,10 @@ export async function getSyncCursor(domain: string): Promise<SyncCursor> {
 /**
  * Persist the sync cursor after a successful pull + apply.
  */
-async function saveSyncCursor(cursor: SyncCursor): Promise<void> {
+async function saveSyncCursor(cursor: SyncCursor, scope: AccountScope): Promise<void> {
   if (!isDbAvailable()) return;
-  const db = await getDb();
+  const db = await getDb(scope);
+  assertCurrentScope(scope);
   db.execute(
     `INSERT OR REPLACE INTO sync_cursor (domain, last_rev, last_synced_at, freshness_ttl_ms)
      VALUES (?, ?, ?, ?);`,
@@ -127,11 +135,14 @@ async function saveSyncCursor(cursor: SyncCursor): Promise<void> {
 export async function pullDomain(
   domain: string,
   since: number,
+  scope: AccountScope = getAccountScope(),
 ): Promise<PullResponse> {
-  return fetchJson<PullResponse>(
+  const response = await fetchJson<PullResponse>(
     `/sync/${encodeURIComponent(domain)}?since=${since}`,
     { method: 'GET' },
   );
+  assertCurrentScope(scope);
+  return response;
 }
 
 /**
@@ -166,10 +177,12 @@ const DOMAIN_COLUMN_RENAME: Record<string, Record<string, string>> = {
 export async function applyDeltas(
   domain: string,
   deltas: SyncDelta[],
+  scope: AccountScope = getAccountScope(),
 ): Promise<void> {
   if (deltas.length === 0) return;
   if (!isDbAvailable()) return;
-  const db = await getDb();
+  const db = await getDb(scope);
+  assertCurrentScope(scope);
   const renameMap = DOMAIN_COLUMN_RENAME[domain] ?? {};
 
   await db.transaction(() => {
@@ -216,9 +229,10 @@ export async function applyDeltas(
  *   - `conflict`   → increment `attempt_count`, record `last_error`, stop.
  *   - `gone`       → mark the local entity deleted and remove the outbox row.
  */
-export async function pushOutbox(): Promise<void> {
-  if (!isDbAvailable()) return;
-  const db = await getDb();
+export async function pushOutbox(scope: AccountScope = getAccountScope()): Promise<void> {
+  if (!scope.ownerId || !isDbAvailable()) return;
+  const db = await getDb(scope);
+  assertCurrentScope(scope);
   // Only drain 'pending' rows. 'pushing' rows are already in-flight (a
   // concurrent drain marked them); 'conflict' rows require a pull
   // reconciliation before they can be re-evaluated, so re-pushing them
@@ -227,11 +241,12 @@ export async function pushOutbox(): Promise<void> {
   const result = db.execute(
     `SELECT seq, operation_id, entity_type, entity_id, operation, payload_json, base_rev, state, attempt_count, last_error
      FROM mutation_outbox
-     WHERE state = 'pending'
+     WHERE state = 'pending' AND entity_type NOT IN ('chat_message', 'moodboard')
      ORDER BY seq ASC;`,
   );
 
   for (let i = 0; i < result.rows.length; i++) {
+    if (!isAccountScopeCurrent(scope)) return;
     const row = result.rows.item(i);
     const op: OutboxOperation = {
       seq: Number(row.seq),
@@ -265,6 +280,12 @@ export async function pushOutbox(): Promise<void> {
           baseRev: op.baseRev,
         }),
       });
+      if (!isAccountScopeCurrent(scope)) {
+        // This row belongs to the captured owner's database. Release its
+        // in-flight marker so that owner can retry it on their next session.
+        db.execute(`UPDATE mutation_outbox SET state = 'pending' WHERE seq = ?;`, op.seq);
+        return;
+      }
 
       switch (response.status) {
         case 'applied':
@@ -293,6 +314,10 @@ export async function pushOutbox(): Promise<void> {
           break;
       }
     } catch (error) {
+      if (!isAccountScopeCurrent(scope)) {
+        db.execute(`UPDATE mutation_outbox SET state = 'pending' WHERE seq = ?;`, op.seq);
+        return;
+      }
       // Network / server error — leave the row as `pending` for the next run
       // and record the failure. Do not abort the whole loop; subsequent rows
       // for unrelated entities can still succeed. After 10 attempts the row
@@ -318,22 +343,35 @@ export async function pushOutbox(): Promise<void> {
  * push outbox. Single-flighted per domain so concurrent calls coalesce.
  */
 export async function runSync(domain: SyncDomain): Promise<void> {
-  if (inFlight.has(domain)) {
-    return;
-  }
-  inFlight.add(domain);
+  const scope = getAccountScope();
+  // Startup can restore credentials before the account identity. Never pull
+  // private deltas into the guest file or send guest work with those tokens.
+  if (!scope.ownerId) return;
+  const flightKey = `${scope.ownerId ?? '<guest>'}:${scope.generation}:${domain}`;
+  const previous = inFlight.get(flightKey);
+  if (previous) return previous;
+  const run = runSyncForScope(domain, scope);
+  inFlight.set(flightKey, run);
   try {
-    const cursor = await getSyncCursor(domain);
-    const { deltas, latestRev } = await pullDomain(domain, cursor.lastRev);
-    await applyDeltas(domain, deltas);
-    await saveSyncCursor({
-      domain,
-      lastRev: latestRev,
-      lastSyncedAt: Date.now(),
-      freshnessTtlMs: cursor.freshnessTtlMs,
-    });
-    await pushOutbox();
+    await run;
   } finally {
-    inFlight.delete(domain);
+    if (inFlight.get(flightKey) === run) inFlight.delete(flightKey);
   }
+}
+
+async function runSyncForScope(domain: SyncDomain, scope: AccountScope): Promise<void> {
+  const cursor = await getSyncCursor(domain, scope);
+  assertCurrentScope(scope);
+  const { deltas, latestRev } = await pullDomain(domain, cursor.lastRev, scope);
+  assertCurrentScope(scope);
+  await applyDeltas(domain, deltas, scope);
+  assertCurrentScope(scope);
+  await saveSyncCursor({
+    domain,
+    lastRev: latestRev,
+    lastSyncedAt: Date.now(),
+    freshnessTtlMs: cursor.freshnessTtlMs,
+  }, scope);
+  assertCurrentScope(scope);
+  await pushOutbox(scope);
 }

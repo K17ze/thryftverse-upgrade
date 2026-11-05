@@ -17,6 +17,7 @@
 import { makeStableId } from '../utils/createStableId';
 import { fetchJson } from '../lib/apiClient';
 import { namespaceT } from '../i18n/i18n';
+import { parseSearchSuggestions } from '../../../packages/contracts/searchSuggestions.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -373,9 +374,8 @@ export async function fetchSuggestions(): Promise<SearchSuggestion[]> {
     const data = await fetchJson<{ ok: boolean; items: SearchSuggestion[] }>(
       '/search/conversational/suggestions',
     );
-    if (Array.isArray(data.items) && data.items.length > 0) {
-      return data.items;
-    }
+    const suggestions = parseSearchSuggestions(data);
+    if (suggestions.length > 0) return suggestions;
   } catch {
     // Fall back to the bundled copy of the same curated list.
   }

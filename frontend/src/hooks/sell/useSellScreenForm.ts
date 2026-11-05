@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo, useEffect, useCallback } from 'react';
 import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
 import {
   evaluatePriceVsMarket,
@@ -7,10 +7,13 @@ import {
 } from '../../utils/sellScreenLogic';
 import {
   evaluateListingCompleteness,
+  evaluatePublishReady,
+  LISTING_FIELD_LABEL_KEYS,
   type ListingFieldValues,
   type ListingFieldKey,
   type ListingCompletenessResult,
-} from '../../contracts/listingCategoryPolicy';
+} from './listingValidation';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { SoldCompsResult } from '../useSoldComps';
 import type { useSellFormState } from './useSellFormState';
 
@@ -28,7 +31,6 @@ export interface SellScreenFormParams {
 
 export interface SellScreenFormResult {
   hasBasePhotos: boolean;
-  hasRequiredDetails: boolean;
   hasDescription: boolean;
   numericPrice: number;
   hasValidPrice: boolean;
@@ -43,8 +45,17 @@ export interface SellScreenFormResult {
   priceVsMarket: PriceVsMarket;
   completeness: ListingCompletenessResult;
   publishReady: boolean;
+  /** i18n-keyed label builder — resolves `sell:form.fields.*` for a
+   *  ListingFieldKey at call time (locale changes propagate). F2 renders
+   *  this anywhere a missing-field name must be shown. */
+  fieldLabel: (field: ListingFieldKey) => string;
   completenessLabel: string;
   recommendedLabel: string | null;
+  /** Publish-blocking error that lives inside the collapsed "enhance"
+   *  section (today: the minOfferPct floor). F2 renders this on the
+   *  enhance-section header row so a hidden-field error is still
+   *  discoverable without expanding the section. */
+  enhanceError: string | null;
   hasDiscount: boolean;
   discountPercent: number;
 }
@@ -55,9 +66,14 @@ export interface SellScreenFormResult {
  * derivation, price-vs-market guidance, discount preview, and the effect that
  * auto-clears errors once the listing becomes publish-ready. The screen and
  * actions hook consume these computed values so neither duplicates the logic.
+ *
+ * Validation itself lives in `listingValidation.ts` — this hook wires the
+ * form's values into those shared functions (the same ones bulk/AI flows
+ * consume) rather than owning a private grammar.
  */
 export function useSellScreenForm(params: SellScreenFormParams): SellScreenFormResult {
   const { values, photos, soldComps, errors, setErrors } = params;
+  const { t: tSell } = useAppTranslation('sell');
   const {
     title, desc, price, originalPrice, category, subcategory, brand, size, condition,
     shippingMethod, shippingPayer, listingMode, shareCountInput, sharePriceInput,
@@ -66,7 +82,6 @@ export function useSellScreenForm(params: SellScreenFormParams): SellScreenFormR
 
   /* -- validation computed -- */
   const hasBasePhotos = photos.length > 0;
-  const hasRequiredDetails = Boolean(title.trim() && category && size && condition);
   const hasDescription = desc.trim().length >= 10;
   const numericPrice = Number(sanitizeDecimalInput(price));
   const hasValidPrice = Number.isFinite(numericPrice) && numericPrice > 0;
@@ -86,7 +101,8 @@ export function useSellScreenForm(params: SellScreenFormParams): SellScreenFormR
   // ── Category-aware completeness (Phase 5 WP7) ──
   // Truthful completeness indicators based on the category policy, not
   // universal brand/size assumptions. Brandless vintage and sizeless home
-  // goods are valid when the policy says so.
+  // goods are valid when the policy says so. `category`/`subcategory` hold
+  // taxonomy ids — the same vocabulary the policy maps are keyed on.
   const completeness = useMemo(() => {
     const fieldValues: ListingFieldValues = {
       title: title.trim() || null,
@@ -104,40 +120,43 @@ export function useSellScreenForm(params: SellScreenFormParams): SellScreenFormR
     return evaluateListingCompleteness(fieldValues);
   }, [title, desc, numericPrice, category, subcategory, brand, size, condition, photos, shippingMethod, shippingPayer]);
 
-  const publishReady = useMemo(() => {
-    // Category-aware: use the policy's canActivate as the base floor,
-    // then add mode-specific financial requirements.
-    if (!completeness.canActivate) return false;
-    if (!hasDescription) return false;
-    if (listingMode === 'auction') return hasValidStartingBid;
-    if (listingMode === 'co_own') return hasValidPrice && coOwnFinancialReady && coOwnAuthReady;
-    return hasValidPrice;
-  }, [completeness, hasDescription, listingMode, hasValidPrice, hasValidStartingBid, coOwnFinancialReady, coOwnAuthReady]);
+  const publishReady = useMemo(() => evaluatePublishReady({
+    completeness,
+    hasDescription,
+    listingMode,
+    hasValidPrice,
+    hasValidStartingBid,
+    hasValidShareCount,
+    hasValidSharePrice,
+    hasAuthPhotos: authPhotos.length > 0,
+  }), [completeness, hasDescription, listingMode, hasValidPrice, hasValidStartingBid, hasValidShareCount, hasValidSharePrice, authPhotos.length]);
 
-  // Human-readable field labels for the completeness indicator
-  const fieldLabelMap: Record<ListingFieldKey, string> = {
-    title: 'title',
-    description: 'description',
-    price: 'price',
-    category: 'category',
-    subcategory: 'subcategory',
-    brand: 'brand',
-    size: 'size',
-    condition: 'condition',
-    images: 'photos',
-    shippingMethod: 'shipping method',
-    shippingPayer: 'shipping payer',
-  };
+  // i18n-keyed field label builder — the key map is a module constant so
+  // the builder closes over nothing render-scoped (the previous literal
+  // sat inside the hook and inside memo deps, recomputing every render).
+  const fieldLabel = useCallback(
+    (field: ListingFieldKey) => tSell(LISTING_FIELD_LABEL_KEYS[field]),
+    [tSell],
+  );
 
   const completenessLabel = useMemo(() => completeness.canActivate
-    ? 'Ready to publish'
-    : `Missing: ${completeness.missingRequired.map((f) => fieldLabelMap[f]).join(', ')}`,
-    [completeness.canActivate, completeness.missingRequired, fieldLabelMap]);
+    ? tSell('form.ready')
+    : tSell('form.missing', {
+        fields: completeness.missingRequired.map((f) => fieldLabel(f)).join(', '),
+      }),
+    [completeness.canActivate, completeness.missingRequired, fieldLabel, tSell]);
 
   const recommendedLabel = useMemo(() => completeness.missingRecommended.length > 0
-    ? `Suggested: ${completeness.missingRecommended.map((f) => fieldLabelMap[f]).join(', ')}`
+    ? tSell('form.suggested', {
+        fields: completeness.missingRecommended.map((f) => fieldLabel(f)).join(', '),
+      })
     : null,
-    [completeness.missingRecommended, fieldLabelMap]);
+    [completeness.missingRecommended, fieldLabel, tSell]);
+
+  // The "enhance" section (tags / original price / offer floor) collapses
+  // by default — a publish-blocking error on a field inside it must still
+  // be discoverable, so it is surfaced here for the section header row.
+  const enhanceError = errors.minOfferPct ? errors.minOfferPct : null;
 
   const { hasDiscount, discountPercent } = useMemo(
     () => computeDiscount(originalPrice, price),
@@ -155,7 +174,6 @@ export function useSellScreenForm(params: SellScreenFormParams): SellScreenFormR
 
   return {
     hasBasePhotos,
-    hasRequiredDetails,
     hasDescription,
     numericPrice,
     hasValidPrice,
@@ -170,8 +188,10 @@ export function useSellScreenForm(params: SellScreenFormParams): SellScreenFormR
     priceVsMarket,
     completeness,
     publishReady,
+    fieldLabel,
     completenessLabel,
     recommendedLabel,
+    enhanceError,
     hasDiscount,
     discountPercent,
   };

@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
     padding: Space.sm,
     overflow: 'hidden' },
   containerFlat: {
-    borderRadius: 0,
+    borderRadius: Radius.none,
     borderWidth: 0,
     backgroundColor: 'transparent',
     paddingHorizontal: 0,

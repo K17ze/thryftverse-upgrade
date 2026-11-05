@@ -73,7 +73,7 @@ export function InlineTextColorControls({
     setMeasuredWidth(event.nativeEvent.layout.width);
   }, []);
 
-  const availableWidth = Math.max(1, (measuredWidth || windowWidth) - Space.md * 2);
+  const availableWidth = Math.max(1, (measuredWidth || windowWidth) - Space.xl);
   const sideBySide = availableWidth >= 280;
   const heightBound = Math.max(MIN_PLANE_SIZE, maxHeight - RESERVED_CONTROL_HEIGHT);
   const planeSize = Math.max(1, sideBySide

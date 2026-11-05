@@ -106,7 +106,7 @@ export function MediaBrowserSheet({
   // `Dimensions.get('window')` at module level was a frozen-dimension defect).
   const sheetContentWidth = useSheetContentWidth();
   const thumbSize = Math.floor(
-    (sheetContentWidth - Space.md * 2 - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS,
+    (sheetContentWidth - Space.xl - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS,
   );
 
   const styles = React.useMemo(() => createStyles(colors, thumbSize), [colors, thumbSize]);

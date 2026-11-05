@@ -720,7 +720,7 @@ const createStyles = () => StyleSheet.create({
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingVertical: Space.xs,
     minHeight: Control.row,
   },
@@ -757,9 +757,9 @@ const createStyles = () => StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily,
   },
   formSubmit: {
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     paddingHorizontal: Space.md,
-    borderRadius: 10,
+    borderRadius: Radius.md,
     minHeight: Control.row,
     justifyContent: 'center',
   },
@@ -776,7 +776,7 @@ const createStyles = () => StyleSheet.create({
     borderWidth: Stroke.standard,
     borderRadius: Radius.full,
     paddingVertical: Space.xs,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
   },
   remedyChipText: {
     fontSize: TypographyV2.meta.size,

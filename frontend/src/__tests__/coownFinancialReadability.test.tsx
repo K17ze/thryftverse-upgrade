@@ -683,7 +683,7 @@ describe('AssetMarketSection — trading rules static summary', () => {
     expect(hasText(renderer, 'Protected orders never fill beyond their price cap')).toBe(true);
     // JSX interpolations split into separate string children — assert on
     // the joined text for the composed settlement value.
-    expect(getAllText(renderer).join('')).toContain('1ZE · 1% fee');
+    expect(getAllText(renderer).join('')).toContain('1ZE · 1.00% fee');
     const ruleValue = renderer.root.findAll(
       (n) => (n.type as unknown) === 'Text'
         && findTextInstances(n).join('').includes('Protected orders never fill beyond')

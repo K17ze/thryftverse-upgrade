@@ -404,7 +404,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle },
     offlineNoticeText: {
@@ -420,16 +420,16 @@ function createStyles(colors: ThemeColors) {
     requestIdentity: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: Space.sm + 2 },
+      gap: Space.smPlus },
     requestText: {
       flex: 1,
       justifyContent: 'center',
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     requestHandle: {
-      marginTop: -Space.xs / 2 },
+      marginTop: -Space.xxs },
     requestPreview: {
       lineHeight: TypographyV2.meta.lineHeight + 2,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     // ── Marketplace context — flat hairline row, not a nested card ──
     listingContext: {
       flexDirection: 'row',
@@ -502,7 +502,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.xs,
       paddingVertical: Space.xs,
       paddingHorizontal: Space.sm,
-      minHeight: 36 },
+      minHeight: Control.chrome },
     safetyLinkTextDanger: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,

@@ -16,7 +16,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import {
   useAppTheme,
   type ThemeColors } from '../../../theme/ThemeContext';
-import { KeyboardAwareScrollView } from '../../../platform/keyboard/KeyboardProvider';
+import { SheetScrollView as KeyboardAwareScrollView } from '../../shared/SheetScrollView';
 import {
   SheetContainer,
   PressScale } from '../../shared/CreatorAnimations';
@@ -133,7 +133,7 @@ export const SHAPE_COLORS = ['#ffffff', '#000000', '#9b0202', '#215634', '#06489
 // ── Styles ─────────────────────────────────────────────────────────
 
 export function createStyles(colors: ThemeColors, contentWidth: number) {
-  const THUMB_SIZE = Math.floor((contentWidth - Space.md * 2 - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS);
+  const THUMB_SIZE = Math.floor((contentWidth - Space.xl - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS);
   return StyleSheet.create({
     ...createHeaderStyles(colors),
     ...createSelectionPreviewStyles(colors),
@@ -424,7 +424,7 @@ function createTextPickerStyles(colors: ThemeColors) {
     saveBtnText: { color: colors.textInverse, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size, letterSpacing: 0.3 },
     pickerSectionLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: Space.xs },
     styleScroll: { marginHorizontal: -Space.md, paddingHorizontal: Space.md },
-    styleOption: { paddingHorizontal: Space.md + 2, paddingVertical: Space.sm + 2, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginRight: Space.sm, backgroundColor: colors.surfaceAlt },
+    styleOption: { paddingHorizontal: Space.md + 2, paddingVertical: Space.smPlus, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginRight: Space.sm, backgroundColor: colors.surfaceAlt },
     styleOptionActive: { borderColor: colors.brand, backgroundColor: withAlpha(colors.brand, 0.09), borderWidth: Stroke.emphasis },
     styleOptionText: { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textPrimary },
     styleOptionTextActive: { color: colors.brand },

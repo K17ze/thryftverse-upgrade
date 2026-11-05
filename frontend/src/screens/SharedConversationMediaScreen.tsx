@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   View,
   Text,
@@ -49,7 +50,7 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
   const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
   const { t } = useAppTranslation('messaging');
-  const thumbSize = (width - Space.md * 2 - GAP * (COLS - 1)) / COLS;
+  const thumbSize = (width - Space.xl - GAP * (COLS - 1)) / COLS;
 
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -438,7 +439,7 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
           ItemSeparatorComponent={() => <View style={{ height: GAP }} />}
           showsVerticalScrollIndicator={false}
           onEndReached={handleLoadMore}
-          onEndReachedThreshold={0.5}
+          onEndReachedThreshold={ListPrefetch.feed}
           ListFooterComponent={
             remoteLoading ? (
               <View style={styles.footerLoading}>

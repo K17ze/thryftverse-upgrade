@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   listingFilterShowAll: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
-    minHeight: 36,
+    minHeight: Control.chrome,
     justifyContent: 'center',
   },
   listingFilterShowAllText: {

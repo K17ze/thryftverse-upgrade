@@ -10,7 +10,7 @@ import { BottomSheet } from '../BottomSheet';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { FontFamily, Radius, Space } from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { IoniconsGlyphName, SemanticIconName } from '../../theme/iconTokens';
 
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: 48,
+    minHeight: Control.row,
     paddingVertical: Space.xs,
   },
   actionText: {

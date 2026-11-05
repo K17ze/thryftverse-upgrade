@@ -12,6 +12,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { formatIze } from '@/components/wallet/convertViewModel';
 import { gbp } from '../../format';
 import { TradeQuoteCard, type QuoteDisplay } from './TradeQuoteCard';
+import { formatCoOwnOrderPrice } from '../../../../../../packages/contracts/coown.js';
 
 const SIDE_LABEL = { buy: 'Buy', sell: 'Sell' } as const;
 
@@ -208,7 +209,7 @@ export function TradeFormComposer({
                 onClick={() => {
                   const ref = side === 'buy' ? bestAsk : bestBid;
                   if (ref != null) {
-                    setLimitText(ref.toFixed(2));
+                    setLimitText(formatCoOwnOrderPrice(ref));
                     setLimitTouched(true);
                   }
                 }}

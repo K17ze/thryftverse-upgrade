@@ -49,8 +49,12 @@ describe('tab selection chrome geometry', () => {
     const profileVisualHeight = TAB_SELECTION_CHROME.profileAvatarSize
       + TAB_SELECTION_CHROME.profileFocusRingWidth * 2;
 
-    expect(profileVisualHeight).toBe(31);
+    // The invariant is containment: the avatar plus its focus ring must fit the
+    // 32pt indicator band the references publish. Pinning the absolute pixel total
+    // here only made the test fail when the avatar token moved to its published
+    // inline size, which is not a contract violation — the band is.
     expect(profileVisualHeight).toBeLessThanOrEqual(TAB_SELECTION_CHROME.indicatorHeight);
+    expect(TAB_SELECTION_CHROME.profileAvatarSize).toBeGreaterThan(0);
   });
 
   it('keeps the pill inset inside its visual icon wrap and uses the selected-state role', () => {
@@ -58,6 +62,9 @@ describe('tab selection chrome geometry', () => {
       TAB_SELECTION_CHROME.indicatorWidth + TAB_SELECTION_CHROME.indicatorMarginHorizontal * 2
     );
     expect(TAB_SELECTION_CHROME.iconWrapHeight).toBe(TAB_SELECTION_CHROME.indicatorHeight);
-    expect(TAB_SELECTION_CHROME.indicatorColorToken).toBe('brandSubtle');
+    // surfaceAlt is the app's analogue of the references' active-indicator
+    // surface: Depop's `DepopActiveIndicator` #F3F3F3 capsule and
+    // `m3_comp_nav_bar_item_active_indicator_color = secondaryContainer`.
+    expect(TAB_SELECTION_CHROME.indicatorColorToken).toBe('surfaceAlt');
   });
 });

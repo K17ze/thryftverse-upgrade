@@ -62,14 +62,14 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
         <AppIcon
           name="time-outline"
           size={IconSize.sm}
-          color={isUrgent ? colors.textInverse : colors.textSecondary}
+          color={isUrgent ? colors.onDanger : colors.textSecondary}
         />
         <Text
           style={[
             styles.countdownBarText,
             {
-              color: isUrgent ? colors.textInverse : colors.textPrimary,
-              fontVariant: ['tabular-nums'] as any,
+              color: isUrgent ? colors.onDanger : colors.textPrimary,
+              fontVariant: ['tabular-nums'],
             },
           ]}
           numberOfLines={1}
@@ -80,7 +80,7 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
           <Text
             style={[
               styles.countdownBarSuffix,
-              { color: isUrgent ? colors.textInverse : colors.textSecondary },
+              { color: isUrgent ? colors.onDanger : colors.textSecondary },
             ]}
             numberOfLines={1}
           >
@@ -88,7 +88,7 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
           </Text>
         )}
         {isUrgent && (
-          <View style={[styles.countdownBarUrgencyDot, { backgroundColor: colors.textInverse }]} />
+          <View style={[styles.countdownBarUrgencyDot, { backgroundColor: colors.onDanger }]} />
         )}
       </View>
     );
@@ -103,7 +103,7 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
       >
         <AppIcon name="time-outline" size={IconSize.sm} color="brand" />
         <Text
-          style={[styles.countdownBarText, { color: colors.textPrimary, fontVariant: ['tabular-nums'] as any }]}
+          style={[styles.countdownBarText, { color: colors.textPrimary, fontVariant: ['tabular-nums'] }]}
           numberOfLines={1}
         >
           Starts in {formatCountdownSentence(liveMsToStart)}
@@ -119,9 +119,9 @@ const styles = StyleSheet.create({
   countdownBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   countdownBarText: {
@@ -132,9 +132,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   countdownBarUrgencyDot: {
-    width: Space.xs + 2,
-    height: Space.xs + 2,
-    borderRadius: (Space.xs + 2) / 2,
+    width: Space.xsSm,
+    height: Space.xsSm,
+    borderRadius: (Space.xsSm) / 2,
   },
   countdownBarSuffix: {
     fontSize: TypographyV2.body.size,

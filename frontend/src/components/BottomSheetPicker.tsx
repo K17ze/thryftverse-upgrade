@@ -6,7 +6,7 @@ import Reanimated, {
   runOnJS,
   withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Space, Elevation, Radius } from '../theme/designTokens';
+import { Elevation, LetterSpacing, Radius, Space, ZIndex } from '../theme/designTokens';
 import { SheetChrome, sheetContentWidthFor, sheetFrameFor } from '../theme/sheetChrome';
 import { AppIcon } from './common/AppIcon';
 import { Motion } from '../theme/motionTokens';
@@ -107,7 +107,7 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
   }
 
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 9999 }]} pointerEvents="box-none">
+    <View style={[StyleSheet.absoluteFill, { zIndex: ZIndex.overlay }]} pointerEvents="box-none">
       <Reanimated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }, overlayStyle]}>
         <AnimatedPressable
           style={StyleSheet.absoluteFill}
@@ -206,7 +206,7 @@ const createStyles = (colors: ThemeColors, contentWidth: number, height: number)
     backgroundColor: colors.border,
   },
   header: { alignItems: 'center', minHeight: SheetChrome.header.minHeight, marginBottom: Space.smMd },
-  headerTitle: { fontSize: TypographyV2.priceList.size, fontFamily: TypographyV2.priceList.fontFamily, color: colors.textPrimary, letterSpacing: 0.08 },
+  headerTitle: { fontSize: TypographyV2.priceList.size, fontFamily: TypographyV2.priceList.fontFamily, color: colors.textPrimary, },
 
   searchContainer: {
     flexDirection: 'row',
@@ -222,7 +222,7 @@ const createStyles = (colors: ThemeColors, contentWidth: number, height: number)
     height: 50,
     borderRadius: Radius.full,
     marginBottom: Space.md },
-  searchInput: { flex: 1, marginLeft: Space.smPlus, color: colors.textPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, letterSpacing: 0.08 },
+  searchInput: { flex: 1, marginLeft: Space.smPlus, color: colors.textPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, },
 
   scrollList: { flex: 1 },
   scrollContent: { width: contentWidth, paddingHorizontal: Space.lg, paddingBottom: 100 },
@@ -235,8 +235,8 @@ const createStyles = (colors: ThemeColors, contentWidth: number, height: number)
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle },
   optionTextWrap: { flex: 1, paddingRight: Space.sm },
-  optionText: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary, letterSpacing: 0.08 },
-  optionDescription: { fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, letterSpacing: 0.08, marginTop: Space.xxs },
+  optionText: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary, },
+  optionDescription: { fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, marginTop: Space.xxs },
   optionTextActive: { fontFamily: TypographyV2.body.fontFamily, color: colors.brand },
 
   noResultsText: { textAlign: 'center', color: colors.textMuted, marginTop: Space.xlXxl, fontFamily: TypographyV2.body.fontFamily } });

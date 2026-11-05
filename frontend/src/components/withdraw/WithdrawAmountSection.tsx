@@ -71,7 +71,7 @@ export function WithdrawAmountSection({
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   amountWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: Space.md, marginTop: Space.xl + Space.xl - 8, marginBottom: Space.sm + Space.xs },
   currencySymbol: { fontSize: TypographyV2.priceHero.size + 16, fontFamily: TypographyV2.priceHero.fontFamily, color: colors.textPrimary, marginRight: Space.sm },
-  amountInput: { fontSize: TypographyV2.priceHero.size + 28, fontFamily: TypographyV2.priceHero.fontFamily, color: colors.textPrimary, minWidth: Space.xxl * 3 + Space.xs + 2, fontVariant: ['tabular-nums'] },
+  amountInput: { fontSize: TypographyV2.priceHero.size + 28, fontFamily: TypographyV2.priceHero.fontFamily, color: colors.textPrimary, minWidth: Space.xxl * 3 + Space.xsSm, fontVariant: ['tabular-nums'] },
   availableText: {
     textAlign: 'center',
     paddingHorizontal: Space.md,
@@ -104,7 +104,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: Space.md,
     marginTop: Space.xs,
-    marginBottom: Space.md + 4,
+    marginBottom: Space.mdLg,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,

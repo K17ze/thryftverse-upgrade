@@ -13,7 +13,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, ExchangeLayout, HitSlop } from '../../theme/designTokens';
+import { ExchangeLayout, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { MARKET_COLORS, type CoOwnMarketMode } from '../../constants/colors';
 
@@ -239,7 +239,6 @@ const styles = StyleSheet.create({
   staleBadgeText: {
     fontSize: TypographyV2.meta.size - 1,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   sessionLabel: {
     flex: 1,
@@ -253,7 +252,6 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.label.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     fontVariant: ['tabular-nums'],
-    letterSpacing: 0,
   },
   chip: {
     flexDirection: 'row',

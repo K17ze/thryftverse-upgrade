@@ -26,6 +26,7 @@ interface LevelRowProps {
    *  matchMedia subscription instead of carrying their own. */
   reduced: boolean;
   onSelect: (price: number, side: 'buy' | 'sell') => void;
+  yourPrices?: readonly number[];
 }
 
 export function LevelRow({
@@ -35,8 +36,10 @@ export function LevelRow({
   maxCum,
   reduced,
   onSelect,
+  yourPrices = [],
 }: LevelRowProps) {
   const bid = side === 'bid';
+  const isYours = yourPrices.some((price) => Math.round(price * 10_000) === Math.round(level.unitPriceGbp * 10_000));
   // Size-change flash: prevUnits is seeded from the first render, so the
   // initial snapshot never flashes — only a level whose size actually
   // moved on a streamed (or polled) update does. Instant on, slow fade.
@@ -56,7 +59,7 @@ export function LevelRow({
       <button
         type="button"
         onClick={() => onSelect(level.unitPriceGbp, bid ? 'sell' : 'buy')}
-        aria-label={`${bid ? 'Bid' : 'Ask'} ${gbp(level.unitPriceGbp)}, ${level.units} units, ${cum} cumulative. Sets limit price`}
+        aria-label={`${isYours ? 'Your ' : ''}${bid ? 'bid' : 'ask'} ${gbp(level.unitPriceGbp)}, ${level.units} units, ${cum} cumulative. Sets limit price`}
         className="pressable relative grid w-full grid-cols-[5.5rem_4.5rem_minmax(0,1fr)] items-center gap-3 px-1.5 py-2 text-left hover:bg-row"
       >
         <span
@@ -82,7 +85,7 @@ export function LevelRow({
             bid ? 'text-coown-up' : 'text-coown-down'
           }`}
         >
-          {gbp(level.unitPriceGbp)}
+          {gbp(level.unitPriceGbp)}{isYours ? <span className="ml-1 rounded bg-text-primary px-1 text-[9px] text-surface">YOU</span> : null}
         </span>
         <span className="relative text-right text-body text-text-primary tnum">
           {level.units}
@@ -103,6 +106,7 @@ interface BookSideProps {
   cums: number[];
   maxCum: number;
   onSelect: (price: number, side: 'buy' | 'sell') => void;
+  yourPrices?: readonly number[];
 }
 
 export function BookSide({
@@ -111,6 +115,7 @@ export function BookSide({
   cums,
   maxCum,
   onSelect,
+  yourPrices = [],
 }: BookSideProps) {
   const bid = side === 'bid';
   const reduced = useReducedMotion();
@@ -138,6 +143,7 @@ export function BookSide({
               maxCum={maxCum}
               reduced={reduced}
               onSelect={onSelect}
+              yourPrices={yourPrices}
             />
           ))}
         </ul>

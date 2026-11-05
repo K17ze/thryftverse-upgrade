@@ -1,12 +1,11 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native'
 import { CachedImage } from '../CachedImage';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Radius } from '../../theme/designTokens';
 import { colorForId } from '../../utils/avatarColor';
 import { AVATAR_INITIALS_TEXT } from '../../constants/colors';
 
-import { Text } from 'react-native';
 
 interface AvatarRingProps {
   uri?: string;

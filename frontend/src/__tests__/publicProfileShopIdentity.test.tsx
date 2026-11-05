@@ -4,7 +4,6 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { ProfileHero } from '../components/profile/ProfileHero';
 import { ProfileShopTile } from '../components/profile/ProfileShopTile';
 import { UserProfileListStates } from '../components/userprofile/UserProfileListStates';
-import { IconSize } from '../theme/iconTokens';
 import type { PublicProfileStats } from '../services/profileApi';
 import type { SellerTrustSummary } from '../platform/product/listingDetailContract';
 import type { ListingApiItem } from '../services/listingsApi';
@@ -124,23 +123,12 @@ function findByA11yLabel(renderer: TestRenderer.ReactTestRenderer, label: string
 }
 
 describe('ProfileHero shop-identity trust line (public profile)', () => {
-  it('renders the seller rating from the aggregate and routes the tap to the Reviews tab', () => {
-    const onTabSelect = vi.fn();
-    const renderer = renderHero({ onTabSelect });
-
+  it('does not present an aggregate rating in the hero after the rating segment was removed', () => {
+    const renderer = renderHero();
     const texts = allText(renderer);
-    expect(texts).toContain('4.8');
-    expect(texts).toContain('(23)');
-
-    const ratingPressables = findByA11yLabel(
-      renderer,
-      'Rated 4.8 from 23 reviews — view reviews',
-    );
-    expect(ratingPressables).toHaveLength(1);
-    const row = ratingPressables[0];
-    expect(row.props.accessibilityRole).toBe('button');
-    act(() => row.props.onPress());
-    expect(onTabSelect).toHaveBeenCalledWith('Reviews');
+    expect(texts).not.toContain('4.8');
+    expect(texts).not.toContain('(23)');
+    expect(findByA11yLabel(renderer, 'Rated 4.8 from 23 reviews — view reviews')).toHaveLength(0);
     act(() => renderer.unmount());
   });
 
@@ -166,30 +154,45 @@ describe('ProfileHero shop-identity trust line (public profile)', () => {
     const texts = allText(renderer);
     expect(texts).toContain('Replies within 2h');
     expect(texts).toContain('Joined June 2024');
-    // The rating still renders — seller-trust fields compose, not replace.
-    expect(texts).toContain('4.8');
+    expect(texts).not.toContain('4.8');
+    const sameMutedRow = renderer.root.findAll((node) =>
+      String(node.type) === 'View' &&
+      node.props.style?.flexDirection === 'row' &&
+      node.findAll((child) => String(child.type) === 'Text' && child.props.children === 'Replies within 2h').length > 0 &&
+      node.findAll((child) => String(child.type) === 'Text' && child.props.children === 'Joined June 2024').length > 0,
+    );
+    expect(sameMutedRow).toHaveLength(1);
     act(() => renderer.unmount());
   });
 
-  it('renders the rating star at the metadata icon band, filled state', () => {
+  it('does not render a rating star in the hero', () => {
     const renderer = renderHero();
     const icons = renderer.root.findAll((node) => String(node.type) === 'Ionicons');
     const stars = icons.filter((i) => i.props.name === 'star');
-    expect(stars.length).toBeGreaterThanOrEqual(1);
-    for (const star of stars) {
-      expect(star.props.size).toBe(IconSize.xs);
-    }
+    expect(stars).toHaveLength(0);
     act(() => renderer.unmount());
   });
 
-  it('uses the Depop lowercase stat-caption grammar on the seam stats', () => {
-    // Depop shop header: "followers", "following", "sold" captions are
-    // lowercase (strings: followers / profile_header_section_sold_caption).
-    const renderer = renderHero();
+  it('shows lowercase for-sale, followers, and sold captions with working segment actions', () => {
+    const onOpenConnections = vi.fn();
+    const onShopSegmentSelect = vi.fn();
+    const renderer = renderHero({ onOpenConnections, onShopSegmentSelect });
     const texts = allText(renderer);
     expect(texts).toContain('for sale');
     expect(texts).toContain('followers');
     expect(texts).toContain('sold');
+
+    const forSale = findByA11yLabel(renderer, '12 for sale — view shop')[0];
+    const followers = findByA11yLabel(renderer, '210 followers — view followers')[0];
+    const sold = findByA11yLabel(renderer, '47 sold — view sold items')[0];
+    expect(forSale).toBeDefined();
+    expect(followers).toBeDefined();
+    expect(sold).toBeDefined();
+    act(() => forSale.props.onPress());
+    act(() => followers.props.onPress());
+    act(() => sold.props.onPress());
+    expect(onShopSegmentSelect.mock.calls).toEqual([['forsale'], ['sold']]);
+    expect(onOpenConnections).toHaveBeenCalledWith('followers');
     act(() => renderer.unmount());
   });
 });

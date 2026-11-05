@@ -93,8 +93,8 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
-    paddingVertical: Space.sm + 2,
+    gap: Space.smPlus,
+    paddingVertical: Space.smPlus,
     borderTopWidth: StyleSheet.hairlineWidth,
     minHeight: Control.row,
   },
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   identity: {
     flex: 1,
     minWidth: 0,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   name: {
     flexShrink: 1,
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   },
   commitment: {
     alignItems: 'flex-end',
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   amount: {
     fontSize: TypographyV2.body.size,

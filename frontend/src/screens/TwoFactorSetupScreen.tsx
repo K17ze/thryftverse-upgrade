@@ -9,7 +9,7 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke, Control, LetterSpacing } from '../theme/designTokens';
+import { AspectRatio, Control, LetterSpacing, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipState } from '../components/flagship/FlagshipState';
 import { AppIcon } from '../components/common/AppIcon';
@@ -605,7 +605,7 @@ function createStyles(colors: ThemeColors) {
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     alignSelf: 'flex-start',
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
@@ -629,7 +629,7 @@ function createStyles(colors: ThemeColors) {
     borderBottomWidth: StyleSheet.hairlineWidth },
   infoText: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   infoLabel: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -648,7 +648,7 @@ function createStyles(colors: ThemeColors) {
   textInput: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: Radius.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -728,7 +728,7 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: Space.md },
   otpCell: {
     flex: 1,
-    aspectRatio: 0.75,
+    aspectRatio: AspectRatio.portrait,
     borderWidth: Stroke.standard + Stroke.hairline,
     borderRadius: Radius.md,
     fontSize: TypographyV2.screenTitle.size,
@@ -751,7 +751,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md },
   recoveryCodeIndex: {
     fontSize: TypographyV2.meta.size,
@@ -774,7 +774,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center',
     gap: Space.xs,
     borderRadius: Radius.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: Control.row },
   recoveryActionText: {

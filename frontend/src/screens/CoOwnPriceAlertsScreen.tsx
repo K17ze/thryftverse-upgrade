@@ -65,6 +65,7 @@ import {
   alertRowSummary,
   PRICE_ALERT_DENOMINATION,
 } from '../components/coown/priceAlertAuthoring';
+import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CoOwnPriceAlerts'>;
 
@@ -136,7 +137,9 @@ function AlertRow(props: {
     ? colors.warningSubtle
     : isPaused || !alert.active
       ? colors.surfaceAlt
-      : badgeColor + '18';
+      : isAbove
+        ? colors.successSubtle
+        : colors.dangerSubtle;
 
   return (
     <View>
@@ -213,7 +216,7 @@ function AlertRow(props: {
           onPress={onDelete}
           accessibilityRole="button"
           accessibilityLabel="Delete alert"
-          hitSlop={HitSlop.around(18)}
+          hitSlop={HitSlop.around(IconSize.compact)}
         >
           <AppIcon concept="delete" size="compact" color="dangerText" decorative />
         </Pressable>
@@ -475,7 +478,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
     },
 
     // Currency attribution — quieter than the amount it explains, louder than the metadata beside it.
@@ -485,7 +488,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       fontVariant: ['tabular-nums'],
     },
 
@@ -538,7 +541,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       color: colors.textPrimary,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       fontVariant: ['tabular-nums'],
       letterSpacing: TypographyV2.bodyStrong.letterSpacing,
       lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -549,7 +552,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
     },
 
     // Toggle

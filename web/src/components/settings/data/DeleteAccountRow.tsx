@@ -11,6 +11,8 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
 import * as usersService from '@/lib/api/services/users';
+import { fetchConnectedAccounts } from '@/lib/api/services/security';
+import { requestAppleIdentityToken, requestGoogleIdToken, isAppleOAuthConfigured, isGoogleOAuthConfigured } from '@/components/auth/oauthClients';
 
 const isLive = DATA_MODE === 'live';
 const DELETE_PHRASE = 'DELETE';
@@ -35,6 +37,8 @@ export function DeleteAccountRow() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [totpRequested, setTotpRequested] = useState(false);
+  const [oauthRequired, setOauthRequired] = useState(false);
+  const [oauthProof, setOauthProof] = useState<usersService.DeleteAccountOauthProof | null>(null);
 
   const requiresTotp = accountIdentity?.twoFactorEnabled === true || totpRequested;
   const phraseOk = typed.trim().toUpperCase() === DELETE_PHRASE;
@@ -46,6 +50,8 @@ export function DeleteAccountRow() {
     setTotpCode('');
     setError(null);
     setTotpRequested(false);
+    setOauthRequired(false);
+    setOauthProof(null);
     setSubmitting(false);
   };
 
@@ -66,6 +72,7 @@ export function DeleteAccountRow() {
         confirmPhrase: DELETE_PHRASE,
         password: password || undefined,
         totpCode: totpCode.trim() || undefined,
+        oauth: oauthProof ?? undefined,
       });
       clearPersistedStores();
       setOpen(false);
@@ -77,6 +84,7 @@ export function DeleteAccountRow() {
       const parsed = parseApiError(e);
       setError(parsed.message || 'Could not delete the account');
       if (parsed.message?.toLowerCase().includes('two-factor')) setTotpRequested(true);
+      if (parsed.code === 'OAUTH_REAUTH_REQUIRED' || parsed.message?.includes('OAUTH_REAUTH_REQUIRED')) setOauthRequired(true);
       setSubmitting(false);
     }
   };
@@ -150,13 +158,8 @@ export function DeleteAccountRow() {
 
               {isLive ? (
                 <div className="mt-5 space-y-4">
-                  <AuthField
-                    label="Password"
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
+                  {!oauthProof ? <AuthField label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /> : <p className="text-caption text-text-secondary">Identity verified with {oauthProof.provider}. The provider token will only be sent to confirm this deletion.</p>}
+                  {oauthRequired ? <div className="space-y-2"><p className="text-caption text-text-secondary">This account requires a fresh sign-in with a linked provider.</p>{isGoogleOAuthConfigured() ? <Button variant="outline" size="md" fullWidth disabled={submitting} onClick={() => void fetchConnectedAccounts().then(async ({ accounts }) => { if (!accounts.some((a) => a.provider === 'google')) throw new Error('Google is not linked to this account'); setOauthProof({ provider: 'google', identityToken: await requestGoogleIdToken() }); }).catch((e) => setError(e instanceof Error ? e.message : 'Google verification failed'))}>Verify with Google</Button> : null}{isAppleOAuthConfigured() ? <Button variant="outline" size="md" fullWidth disabled={submitting} onClick={() => void fetchConnectedAccounts().then(async ({ accounts }) => { if (!accounts.some((a) => a.provider === 'apple')) throw new Error('Apple is not linked to this account'); setOauthProof({ provider: 'apple', identityToken: await requestAppleIdentityToken() }); }).catch((e) => setError(e instanceof Error ? e.message : 'Apple verification failed'))}>Verify with Apple</Button> : null}</div> : null}
                   {requiresTotp ? (
                     <AuthField
                       label="Two-factor code"

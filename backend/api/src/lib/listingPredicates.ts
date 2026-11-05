@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { categoryAliasTerms, categoryAliasTermsMany } from './taxonomyValidation.js';
 import { reachExcludedSql } from './sellerReach.js';
+import { publishedReviewAvgScalarSql } from './listingChatCardFacts.js';
 
 export type ListingMatchLeg = 'primary' | 'fallback' | 'browse';
 export type ListingQueryMode = 'search' | 'browse';
@@ -25,6 +26,10 @@ export interface ListingFilterInput {
   /** eBay "Accepts offers" — keep only listings whose seller has not
    *  opted out (listings.accepts_offers, migration 378). */
   acceptsOffers?: boolean;
+  /** eBay's "seller rating" refinement: keep only listings whose seller's
+   *  published-review average is at or above this floor (0-5). Unrated sellers are
+   *  excluded even at 0 — no rating is not a good rating. */
+  minSellerRating?: number;
 }
 
 // URL query values are strings: Boolean('false') would widen visibility.
@@ -166,6 +171,16 @@ export async function buildListingPredicate(
   // Offer opt-out is a seller-editable flag, mode-independent: browse and
   // search apply the same "seller still takes offers" truth.
   if (filters.acceptsOffers) conditions.push(`l.accepts_offers = true`);
+  // Seller-rating floor. It lives in the SHARED predicate builder so the page, its
+  // match count, the facet groups and the price histogram all describe the same
+  // seller set; the expression comes from the same published-review pieces the
+  // search cards project (listingChatCardFacts), never a second copy of the rule.
+  // NULL means unrated and `NULL >= 0` is unknown, so the explicit IS NOT NULL is
+  // what keeps an unrated seller out even at a zero floor.
+  if (filters.minSellerRating !== undefined) {
+    const avgRating = publishedReviewAvgScalarSql('l.seller_id');
+    conditions.push(`${avgRating} IS NOT NULL AND ${avgRating} >= ${bind(filters.minSellerRating)}`);
+  }
   conditions.push(reachExcludedSql('u').trim().replace(/^AND\s+/, ''));
   return { conditions, args };
 }

@@ -19,6 +19,7 @@ import type {
   SupportEvidenceErrorKind,
   SupportEvidenceFile,
 } from '../../services/supportEvidence';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface SupportEvidenceFileListProps {
   files: SupportEvidenceFile[];
@@ -127,7 +128,7 @@ export function SupportEvidenceFileList({
                 <Pressable
                   style={styles.removeBtn}
                   onPress={() => onRemove(file.id)}
-                  hitSlop={HitSlop.around(24)}
+                  hitSlop={HitSlop.around(IconSize.lg)}
                   disabled={disabled}
                   accessibilityRole="button"
                   accessibilityLabel={t('removeA11y', {
@@ -228,8 +229,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: Space.xs / 2,
-      paddingHorizontal: Space.xs / 2,
+      gap: Space.xxs,
+      paddingHorizontal: Space.xxs,
     },
     docName: {
       fontSize: TypographyV2.meta.size - 2,
@@ -253,8 +254,8 @@ function createStyles(colors: ThemeColors) {
     },
     doneBadge: {
       position: 'absolute',
-      bottom: Space.xs / 2,
-      right: Space.xs / 2,
+      bottom: Space.xxs,
+      right: Space.xxs,
       width: Space.md,
       height: Space.md,
       borderRadius: Radius.full,
@@ -285,7 +286,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       minHeight: Control.row,
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
@@ -298,7 +299,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.brand,
     },
     countLine: {
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
     },
   });
 }

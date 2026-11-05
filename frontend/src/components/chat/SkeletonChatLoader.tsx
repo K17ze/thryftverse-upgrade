@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   // Matches MessageBubble bubble: paddingHorizontal Space.sm + 2, paddingVertical Space.sm, gap 3.
   bubble: {
     borderRadius: Radius.lg,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm,
     gap: Space.xs,
     borderWidth: StyleSheet.hairlineWidth,

@@ -40,7 +40,9 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { HitSlop } from '../../../theme/designTokens';
 import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
-import { KeyboardAwareScrollView } from '../../../platform/keyboard/KeyboardProvider';
+// Sheet content scrolls through the sheet's own arbitration, so a downward drag
+// scrolls the editor instead of dismissing the panel.
+import { SheetScrollView as KeyboardAwareScrollView } from '../../shared/SheetScrollView';
 import { FontChooserRail } from './FontChooserRail';
 import { fontChoices } from './FontRegistry';
 import type { TextStyleConfig } from './textStylePresets';

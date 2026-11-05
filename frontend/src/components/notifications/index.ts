@@ -1,6 +1,6 @@
 export { NotificationRowBase } from './NotificationRowBase';
 export type { NotificationRowBaseProps } from './NotificationRowBase';
-export { NotificationThumbnail, NotificationStatusIcon, NotificationActionButton } from './NotificationRowBase';
+export { NotificationThumbnail, NotificationStatusIcon } from './NotificationRowBase';
 export { SocialNotificationRow } from './SocialNotificationRow';
 export type { SocialNotificationRowProps } from './SocialNotificationRow';
 export { CommerceNotificationRow } from './CommerceNotificationRow';

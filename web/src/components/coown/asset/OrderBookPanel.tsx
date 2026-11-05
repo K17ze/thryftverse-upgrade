@@ -58,6 +58,8 @@ export function OrderBookPanel({
   book,
   lastPrice = null,
   trades,
+  yourBidPrices = [],
+  yourAskPrices = [],
   onPickLevel,
 }: {
   book: OrderBookSnapshot | null | undefined;
@@ -65,6 +67,8 @@ export function OrderBookPanel({
   lastPrice?: number | null;
   /** The public tape — powers the Trades view. */
   trades?: TradeLedgerEntry[] | undefined;
+  yourBidPrices?: readonly number[];
+  yourAskPrices?: readonly number[];
   onPickLevel: (price: number, side: 'buy' | 'sell') => void;
 }) {
   const [view, setView] = useState<BookView>('book');
@@ -220,6 +224,7 @@ export function OrderBookPanel({
             cums={askCumsDesc}
             maxCum={maxCum}
             onSelect={onPickLevel}
+            yourPrices={yourAskPrices}
           />
 
           <SpreadBand
@@ -234,6 +239,7 @@ export function OrderBookPanel({
             cums={bidCums}
             maxCum={maxCum}
             onSelect={onPickLevel}
+            yourPrices={yourBidPrices}
           />
 
           {bidShare != null ? (

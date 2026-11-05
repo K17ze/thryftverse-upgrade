@@ -87,6 +87,7 @@ import { UnreadMessagesDivider } from '../components/chat/ChatMessageItem';
 import { PinnedMessageBar } from '../components/chat/PinnedMessageBar';
 import { ScrollToBottomFAB } from '../components/chat/ScrollToBottomFAB';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GroupChat'>;
 
@@ -945,7 +946,7 @@ export default function GroupChatScreen({ navigation, route }: Props) {
                   </Caption>
                   <Pressable
                     onPress={handleUndoDelete}
-                    hitSlop={HitSlop.around(20)}
+                    hitSlop={HitSlop.around(IconSize.md)}
                     accessibilityRole="button"
                     accessibilityLabel="Undo message deletion"
                   >
@@ -1173,7 +1174,7 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       paddingHorizontal: Space.xl,
       paddingBottom: Space.xl },
     stateTitle: {

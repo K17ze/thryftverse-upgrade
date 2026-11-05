@@ -131,13 +131,12 @@ export function BreakdownSheet({
             const quote = parcelQuote(group, delivery, {
               allowDefault: !liveDelivery,
             });
-            // Live: one order per item — the parcel line prices like the
-            // order write (W30-A): seller-covered items £0, buyer-paid
-            // items their bound quotes, or the group's MAX single quote
-            // under the seller's combined-postage opt-in.
-            const charge = liveDelivery
-              ? parcelPostageCharged(group, delivery, { liveQuotes, combinedPostage })
-              : null;
+            // Each listing order uses per-item postage unless this seller
+            // opted into the max-quote combined rate.
+            const charge = parcelPostageCharged(group, delivery, {
+              liveQuotes: liveDelivery ? liveQuotes : undefined,
+              combinedPostage,
+            });
             const covered = parcelSellerCovered(group);
             const seller = group.seller?.username ? `@${group.seller.username}` : 'Seller';
             return (
@@ -145,12 +144,12 @@ export function BreakdownSheet({
                 key={group.sellerId}
                 label={
                   <>
-                    {/* W30-A: "Combined postage" names the server-confirmed
-                        group rate; otherwise the line is plain Postage. */}
+                    {/* Combined postage names the opt-in price rule; orders
+                        remain one per listing. */}
                     {charge?.combinedApplied ? COMBINED_POSTAGE_LABEL : 'Postage'}
                     {groups.length > 1 ? ` · parcel ${i + 1}` : ''} · {seller}
                     {quote ? ` · ${quote.serviceName}` : ''}
-                    {liveDelivery && charge && !charge.combinedApplied && charge.itemCount > 1
+                    {charge && !charge.combinedApplied && charge.itemCount > 1
                       ? charge.eachGbp != null
                         ? ` · ${charge.itemCount} × ${formatPrice(charge.eachGbp)}`
                         : ` · ${charge.itemCount} items`
@@ -161,12 +160,10 @@ export function BreakdownSheet({
                 value={
                   covered
                     ? SELLER_COVERED_POSTAGE_LABEL
-                    : liveDelivery
-                      ? charge
-                        ? formatPrice(charge.totalGbp)
-                        : 'Calculating…'
-                      : quote
-                        ? formatPrice(quote.priceFromGbp)
+                      : charge
+                        ? liveDelivery || quote?.live
+                          ? formatPrice(charge.totalGbp)
+                          : `Est. ${formatPrice(charge.totalGbp)}`
                         : 'Calculating…'
                 }
               />

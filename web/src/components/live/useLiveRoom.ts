@@ -63,6 +63,7 @@ export function useLiveRoom(session: LiveSession | null) {
     likeCount,
     setLikeCount,
     messages,
+    pinnedMessage,
     endSummary,
     outbid,
     send,
@@ -94,6 +95,7 @@ export function useLiveRoom(session: LiveSession | null) {
     /** Own-send writeback for the paced like sender. */
     setLikeCount,
     messages,
+    pinnedMessage,
     /** `live.bid.placed` displaced this viewer — the dock's outbid
      *  state; null once they lead again or the lot rotates. */
     outbid,

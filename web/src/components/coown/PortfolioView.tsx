@@ -33,6 +33,7 @@ import { PortfolioOrdersSection } from './portfolio/PortfolioOrdersSection';
 import { PortfolioIssuancesSection } from './portfolio/PortfolioIssuancesSection';
 import { PortfolioSettlementsSection } from './portfolio/PortfolioSettlementsSection';
 import { PortfolioActivitySection } from './portfolio/PortfolioActivitySection';
+import { PortfolioInsights } from './portfolio/PortfolioInsights';
 import { PortfolioSectionState } from './portfolio/PortfolioSectionState';
 import { portfolioIncome, portfolioRows, portfolioTotals, sortPortfolioRows } from './portfolio/portfolioViewModel';
 
@@ -134,6 +135,7 @@ export function PortfolioView() {
   const showIncome = receiptsQ.isPending || receiptsQ.isError || (receiptsQ.data ?? []).length > 0;
   const sectionLinks: { id: string; label: string }[] = [
     { id: 'portfolio-positions', label: 'Positions' },
+    ...(hasPositions ? [{ id: 'portfolio-insights', label: 'Insights' }] : []),
     ...(showOrders ? [{ id: 'portfolio-orders', label: 'Orders' }] : []),
     ...(showIssuances ? [{ id: 'portfolio-issuances', label: 'Issued markets' }] : []),
     ...(showIncome ? [{ id: 'portfolio-income', label: 'Income' }] : []),
@@ -211,6 +213,7 @@ export function PortfolioView() {
         </aside>
 
         <div className="min-w-0">
+          <PortfolioInsights rows={rows} positions={positionsQ.data ?? []} complete={positionsComplete} />
           <div id="portfolio-positions" className="scroll-mt-24">
             <PortfolioPositionsSection
               rows={rows}

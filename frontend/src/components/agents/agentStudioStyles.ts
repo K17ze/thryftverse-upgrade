@@ -24,7 +24,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     flatRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -43,12 +43,12 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     flatRowCaveat: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       lineHeight: TypographyV2.meta.lineHeight },
     flatRowSeparator: {
       height: StyleSheet.hairlineWidth,
@@ -88,7 +88,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     providerStatus: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -255,7 +255,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
     providerChip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xs,
       borderRadius: Radius.md,
@@ -321,13 +321,13 @@ export function createAgentStudioStyles(colors: ThemeColors) {
      *  marks only the failed/stale/refreshing resource. */
     statusIssueRow: {
       marginTop: Space.sm,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     /** Quiet in-section marker where a stale resource's list renders —
      *  a scrolled user must not read last-refresh-failed rows as fresh. */
     staleMarker: {
       paddingHorizontal: Space.md,
       paddingBottom: Space.sm,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     skeletonLine: {
       height: 14,
       borderRadius: Radius.sm },
@@ -390,7 +390,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       gap: Space.sm },
     collapseHeaderLeft: {
       flex: 1,
-      gap: Space.xs / 2 } });
+      gap: Space.xxs } });
 }
 
 export type AgentStudioStyles = ReturnType<typeof createAgentStudioStyles>;

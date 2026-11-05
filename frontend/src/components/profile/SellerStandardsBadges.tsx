@@ -90,12 +90,12 @@ function createStyles(colors: ThemeColors) {
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1 },
+    gap: Space.xs },
   chipText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.brand,
-    letterSpacing: 0.1 },
+    letterSpacing: TypographyV2.meta.letterSpacing },
   chipTextSm: {
     fontSize: TypographyV2.meta.size } });
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography , Space, Radius } from '../../theme/designTokens';
+import { Control, Typography, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Caption } from '../ui/Text';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -143,7 +143,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.xs },
   chip: {
     flexDirection: 'row',
@@ -155,7 +155,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: Radius.full,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs + 3,
-    minHeight: 36 },
+    minHeight: Control.chrome },
   chipActive: {
     borderColor: colors.brand,
     backgroundColor: colors.brandSubtle },
@@ -175,7 +175,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   expandedGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.xs,
     paddingTop: Space.sm },
   summaryContainer: {
@@ -204,5 +204,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   summaryEmoji: {
     fontSize: TypographyV2.meta.size },
   summaryCount: {
-    marginLeft: Space.xs + 2,
+    marginLeft: Space.xsSm,
     fontFamily: Typography.family.medium } });

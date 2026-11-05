@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useVisuallyComplete } from '../../performance/visuallyComplete';
 import {
   type PublicProfileStats,
@@ -17,8 +18,13 @@ import { queryKeys } from '../../platform/server/queryKeys';
 import type { ListingApiItem, UserListingBrowseOptions } from '../../services/listingsApi';
 import type { LookApiItem } from '../../services/looksApi';
 import type { SellerReviewItem, SellerReviewSummary } from '../../services/sellerReviewsApi';
+import { fetchUserPublicMoodboards, type Moodboard } from '../../services/moodboardApi';
+import { moodboardsToBoardItems, type BoardItem } from '../../components/profile/boardItems';
 import type { ShopRailItem } from '../../components/profile/ShopRail';
 import type { UserProfileTab, UserProfileShopSegment } from './types';
+
+/** Public boards page size — matches fetchUserPublicMoodboards' default. */
+const USER_BOARDS_PAGE_SIZE = 24;
 
 /**
  * Owns the user-profile data lifecycle: the public profile aggregate plus the
@@ -97,6 +103,32 @@ export function useUserProfileData(
   const stats: PublicProfileStats | null = profileAggregate?.stats ?? null;
   const viewer: PublicProfileViewer | null = profileAggregate?.viewer ?? null;
 
+  // Boards tab — the member's public moodboards (web `useOwnerBoards`
+  // non-owner path). Eager like the web's owner-boards read: there is no
+  // board count in the profile aggregate, so the tab's visibility grammar
+  // ("show while loading/has boards, hide once settled-empty") needs the
+  // first page in flight before the rail renders. Disabled entirely when
+  // the aggregate gates social content for this viewer — the endpoint is
+  // public-only, but the tab itself is social content.
+  const boardsQuery = useInfiniteQuery({
+    queryKey: targetUserId ? ['user', 'boards', targetUserId] as const : ['user', 'boards', 'none'] as const,
+    queryFn: ({ pageParam }) =>
+      fetchUserPublicMoodboards(targetUserId!, USER_BOARDS_PAGE_SIZE, pageParam),
+    enabled: Boolean(targetUserId) && viewer?.canViewSocialContent !== false,
+    initialPageParam: 0,
+    // The wire page carries hasMore/nextOffset; the service maps rows to
+    // domain boards only, so a full page is the "there may be more" signal.
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length === USER_BOARDS_PAGE_SIZE ? allPages.length * USER_BOARDS_PAGE_SIZE : undefined,
+    staleTime: 1000 * 60 * 2,
+  });
+  const boards = useMemo<BoardItem[]>(() => {
+    const pages = boardsQuery.data?.pages ?? [];
+    const all: Moodboard[] = [];
+    for (const page of pages) all.push(...page);
+    return moodboardsToBoardItems(all);
+  }, [boardsQuery.data]);
+
   const targetProfile: PublicProfileUser | null = publicProfile;
   const displayUsername = targetProfile?.username ?? 'Thryft user';
   const displayHandle = targetProfile ? `@${targetProfile.username}` : '';
@@ -112,7 +144,8 @@ export function useUserProfileData(
 
   // List data
   const listData = useMemo(() => {
-    if (activeTab === 'About') return [];
+    // About and Boards render dedicated sections, not paged list rows.
+    if (activeTab === 'About' || activeTab === 'Boards') return [];
     if (activeTab === 'Listings') {
       const pages = (shopSegment === 'forsale' ? activeListingsQuery.data : soldListingsQuery.data)?.pages ?? [];
       const items: ListingApiItem[] = [];
@@ -159,7 +192,7 @@ export function useUserProfileData(
       }));
   }, [storefrontSummary, activeListingsQuery.data, isBrowsing, shopSegment]);
 
-  const activeQuery = activeTab === 'Listings' ? (shopSegment === 'forsale' ? activeListingsQuery : soldListingsQuery) : activeTab === 'Looks' ? looksQuery : activeTab === 'About' ? activeListingsQuery : reviewsQuery;
+  const activeQuery = activeTab === 'Listings' ? (shopSegment === 'forsale' ? activeListingsQuery : soldListingsQuery) : activeTab === 'Looks' ? looksQuery : activeTab === 'Boards' ? boardsQuery : activeTab === 'About' ? activeListingsQuery : reviewsQuery;
   const isRefreshing = activeQuery.isRefetching;
   const hasNextPage = Boolean(activeQuery.hasNextPage);
   const isFetchingNextPage = activeQuery.isFetchingNextPage;
@@ -174,6 +207,10 @@ export function useUserProfileData(
     publicProfileQuery,
     activeQuery,
     isLoadingProfile,
+    boards,
+    boardsLoading: boardsQuery.isLoading,
+    boardsError: boardsQuery.isError,
+    boardsHasMore: Boolean(boardsQuery.hasNextPage),
     profileError,
     stats,
     viewer,

@@ -22,7 +22,9 @@ import type { AuctionScope, CategoryWorld } from '../../services/marketApi';
 import type {
   AuctionHomeItem,
   AuctionSearchState } from '../../utils/auctionHomeLogic';
-import type { FormatValueLockup } from '../../hooks/auctionhome';
+import type { FormatValueLockup } from '../../hooks/auctionhome';
+import { IconSize } from '../../theme/iconTokens';
+import { ListPrefetch } from '../../constants/listPrefetch';
 
 /**
  * Full-screen search surface — preserves the active scope as context.
@@ -91,7 +93,7 @@ export function SearchOverlay({
       <View style={styles.searchOverlayHeader}>
         <AnimatedPressable
           onPress={() => { haptics.tap(); onClose(); }}
-          hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 12, right: 12 }}
+          hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           accessibilityRole="button"
           accessibilityLabel="Close search"
           scaleValue={0.95}
@@ -110,7 +112,7 @@ export function SearchOverlay({
         {query.length > 0 && (
           <AnimatedPressable
             onPress={onClearQuery}
-            hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 12, right: 12 }}
+            hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
             accessibilityRole="button"
             accessibilityLabel="Clear search"
             scaleValue={0.95}
@@ -153,7 +155,7 @@ export function SearchOverlay({
             />
           }
           onEndReached={onEndReached}
-          onEndReachedThreshold={0.25}
+          onEndReachedThreshold={ListPrefetch.searchOverlay}
           ListFooterComponent={
             <LoadMoreFooter isLoadingMore={isLoadingMore} error={paginationError} onRetry={onEndReached} />
           }
@@ -171,7 +173,7 @@ export function SearchOverlay({
                 <Text style={styles.searchIdleSectionTitle}>Recent searches</Text>
                 <AnimatedPressable
                   onPress={() => { haptics.tap(); onClearRecentSearches(); }}
-                  hitSlop={8}
+                  hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityRole="button"
                   accessibilityLabel="Clear recent searches"
                   scaleValue={0.95}
@@ -190,7 +192,7 @@ export function SearchOverlay({
                     scaleValue={0.97}
                     hapticFeedback="light"
                   >
-                    <AppIcon concept="pending" size={13} color="textMuted" decorative />
+                    <AppIcon concept="pending" size={IconSize.xs} color="textMuted" decorative />
                     <Text style={styles.searchIdleChipText} numberOfLines={1}>{term}</Text>
                   </AnimatedPressable>
                 ))}
@@ -213,7 +215,7 @@ export function SearchOverlay({
                     scaleValue={0.97}
                     hapticFeedback="light"
                   >
-                    <AppIcon name="bag-handle-outline" size={13} color="textMuted" decorative />
+                    <AppIcon name="bag-handle-outline" size={IconSize.xs} color="textMuted" decorative />
                     <Text style={styles.searchIdleChipText} numberOfLines={1}>{world.displayName}</Text>
                   </AnimatedPressable>
                 ))}
@@ -254,7 +256,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       borderRadius: Radius.md,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       fontSize: TypographyV2.bodyStrong.size,
       color: colors.textPrimary,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -268,7 +270,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       color: colors.textSecondary,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: 0 },
+ },
     searchIdleScroll: {
       flex: 1 },
     searchIdleContent: {
@@ -308,8 +310,8 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.xs + 2,
+      paddingHorizontal: Space.smPlus,
+      paddingVertical: Space.xsSm,
       borderRadius: Radius.full,
       backgroundColor: colors.surfaceAlt },
     searchIdleChipText: {

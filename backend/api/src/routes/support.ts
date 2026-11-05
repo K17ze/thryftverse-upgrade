@@ -31,6 +31,7 @@ import {
   rejectActionProposal,
   executeActionProposal,
   listActionExecutions,
+  listActionProposalsForConversation,
   type ActionBrokerErrorCode,
 } from '../support/actionBroker.js';
 import { resolveActionExecutor } from '../support/actionExecutors.js';
@@ -960,6 +961,16 @@ export const registerSupportRoutes = ({
   });
 
   // ── 13. GET /support/actions/:id ─────────────────────────────────────
+  app.get('/support/conversations/:id/actions', async (request, reply) => {
+    const userId = request.authUser?.userId;
+    if (!userId) { reply.code(401); return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' }; }
+    const { id } = conversationIdParamsSchema.parse(request.params);
+    const conversation = await getConversationForUser(db, id, userId);
+    if (!conversation) { reply.code(404); return { ok: false, error: 'Conversation not found', code: 'CONVERSATION_NOT_FOUND' }; }
+    const actions = await listActionProposalsForConversation(db, id);
+    return { ok: true, actions };
+  });
+
   app.get('/support/actions/:id', async (request, reply) => {
     const userId = request.authUser?.userId;
     if (!userId) {

@@ -18,6 +18,7 @@ import { Radius, Space, Stroke } from '../theme/designTokens';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { REDUCED_SPRING } from '../theme/motionTokens';
+import { IconSize } from '../theme/iconTokens';
 
 const ITEM_SIZE = 80;
 const SPACING = 12;
@@ -79,7 +80,7 @@ export function SortablePhotoStrip({ photos, onReorder, onAddPhoto, itemIds, ren
               accessibilityRole="button"
               accessibilityLabel="Add more photos"
             >
-              <AppIcon name="add" size={28} color="textMuted" accessible={false} />
+              <AppIcon name="add" size={IconSize.xl} color="textMuted" accessible={false} />
             </AnimatedPressable>
           )}
         </View>

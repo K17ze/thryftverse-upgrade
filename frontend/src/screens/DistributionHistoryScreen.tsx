@@ -9,11 +9,10 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable, ActivityIndicator } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useFocusEffect } from '@react-navigation/native';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
@@ -25,10 +24,8 @@ import {
 import { CoOwnDistributionCalendar } from '../components/coown/CoOwnDistributionCalendar';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { CoOwnActivitySkeleton } from '../components/coown/CoOwnSkeletons';
-import { fetchCoOwnDistributions, fetchDripEnrollments, updateDripEnrollment, fetchCoOwnAssetById, type CoOwnDistribution } from '../services/marketApi';
-import { formatCoOwnIze } from '../utils/currency';
+import { fetchCoOwnDistributions, fetchDripEnrollments, updateDripEnrollment, fetchCoOwnAssetById, type CoOwnDistribution, type CoOwnDistributionAggregate } from '../services/marketApi';
 import { useToast } from '../context/ToastContext';
-import { Switch } from 'react-native';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { readerLocale } from '../utils/readerLocale';
@@ -50,11 +47,6 @@ interface DripAssetState {
   error: string | null;
 }
 
-function formatDistributionAmount(minor: number): string {
-  const major = minor / 100;
-  return formatCoOwnIze(major);
-}
-
 function formatDate(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -69,13 +61,19 @@ export default function DistributionHistoryScreen() {
   const filterAssetId = route.params?.assetId;
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
+  const formatDistributionAmount = React.useCallback(
+    (minor: number) => formatFromFiat(minor / 100, 'GBP', { displayMode: 'fiat', fiatFractionDigits: 2 }),
+    [formatFromFiat],
+  );
 
   const formatPerUnit = React.useCallback(
-    (minor: number) => `${formatFromFiat(minor / 100)}/unit`,
+    (minor: number) => `${formatFromFiat(minor / 100, 'GBP', { displayMode: 'fiat', fiatFractionDigits: 2 })}/unit`,
     [formatFromFiat]
   );
 
   const [distributions, setDistributions] = React.useState<CoOwnDistribution[]>([]);
+  const [distributionAggregates, setDistributionAggregates] = React.useState<CoOwnDistributionAggregate[]>([]);
+  const [distributionScope, setDistributionScope] = React.useState<'user' | 'asset_aggregates'>('user');
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -107,6 +105,8 @@ export default function DistributionHistoryScreen() {
         }),
       ]);
       setDistributions(result.items);
+      setDistributionAggregates(result.aggregates);
+      setDistributionScope(result.scope);
       setNextCursor(result.nextCursor);
 
       // U55: Build per-asset state. Assets from a successful fetch are
@@ -306,7 +306,7 @@ export default function DistributionHistoryScreen() {
           actionLabel="Retry"
           onAction={() => { haptics.tap(); setLoading(true); void loadDistributions(); }}
         />
-      ) : distributions.length === 0 ? (
+      ) : distributions.length === 0 && distributionAggregates.length === 0 ? (
         <CoOwnStateCanvas
           variant="empty"
           title="No distributions yet"
@@ -314,6 +314,20 @@ export default function DistributionHistoryScreen() {
           actionLabel="Back to portfolio"
           onAction={() => { haptics.tap(); handleBack(); }}
         />
+      ) : distributionScope === 'asset_aggregates' ? (
+        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />}>
+          <View style={styles.section}>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>Public distribution history</Text>
+            <Text style={[styles.sectionBody, { color: colors.textSecondary }]}>These are asset level totals. They do not describe payments to your account.</Text>
+            {distributionAggregates.map((aggregate) => (
+              <View key={aggregate.assetId} style={[styles.rowSeparated, { borderTopColor: colors.borderSubtle }]}>
+                <Text style={[styles.dripAssetName, { color: colors.textPrimary }]}>{assetTitles[aggregate.assetId] ?? 'Co-Own asset'}</Text>
+                <Text style={[styles.breakdownValue, { color: colors.textSecondary }]}>{formatDistributionAmount(aggregate.totalDistributedGbpMinor)} distributed</Text>
+                <Text style={[styles.sectionBody, { color: colors.textMuted }]}>{aggregate.distributionCount} payments · latest {formatDate(aggregate.latestDistributionAt)}</Text>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
       ) : (
         <ScrollView
           contentContainerStyle={styles.content}
@@ -658,7 +672,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.row },
   distHeaderText: {
     flex: 1 },
@@ -669,7 +683,7 @@ function createStyles(colors: ThemeColors) {
   distDate: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xs - 2,
+    marginTop: Space.xxs,
     letterSpacing: TypographyV2.meta.letterSpacing },
   amountText: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -754,17 +768,17 @@ function createStyles(colors: ThemeColors) {
   dripAssetError: {
     fontSize: TypographyV2.meta.size - 1,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xs - 2 },
+    marginTop: Space.xxs },
   dripAssetUnknown: {
     fontSize: TypographyV2.meta.size - 1,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xs - 2 },
+    marginTop: Space.xxs },
   // U54: Eligible holdings — plain disclosure rows
   eligibleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.row },
   eligibleName: {
     fontSize: TypographyV2.body.size,

@@ -3,6 +3,8 @@ import { View, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
+import { HitSlop } from '../../theme/designTokens'
+import { IconSize } from '../../theme/iconTokens';
 
 export interface MakeOfferExpirySectionProps {
   expiryHours: number;
@@ -41,7 +43,7 @@ export function MakeOfferExpirySection({
                   borderColor: isActive ? colors.brand : colors.borderSubtle },
               ]}
               onPress={() => onSelect(hours)}
-              hitSlop={6}
+              hitSlop={HitSlop.around(IconSize.compact)}
               accessibilityRole="button"
               accessibilityLabel={t('offers:make.a11y.offerValidFor', { hours })}
               accessibilityState={{ selected: isActive }}

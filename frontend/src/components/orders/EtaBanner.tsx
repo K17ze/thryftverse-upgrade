@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     marginHorizontal: Space.md,
     marginBottom: Space.sm,
     borderRadius: Radius.lg,

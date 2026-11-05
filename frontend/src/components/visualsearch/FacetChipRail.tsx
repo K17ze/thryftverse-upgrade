@@ -5,6 +5,8 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createVisualSearchStyles } from './visualSearchStyles';
+import { HitSlop } from '../../theme/designTokens'
+import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
   /** Facet vocabulary rendered as chips (COLOR_FACETS / STYLE_FACETS). */
@@ -52,7 +54,7 @@ function FacetChipRailBase({
         style={[styles.categoryPill, !selectedValue && styles.categoryPillActive]}
         onPress={() => { haptic.selection(); onSelect(null); }}
         activeOpacity={0.85}
-        hitSlop={12}
+        hitSlop={HitSlop.around(IconSize.compact)}
         accessibilityRole="button"
         accessibilityLabel={allAccessibilityLabel}
         accessibilityState={{ selected: !selectedValue }}
@@ -68,7 +70,7 @@ function FacetChipRailBase({
             style={[styles.categoryPill, active && styles.categoryPillActive]}
             onPress={() => { haptic.selection(); onSelect(active ? null : value); }}
             activeOpacity={0.85}
-            hitSlop={12}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
             accessibilityLabel={
               count !== undefined

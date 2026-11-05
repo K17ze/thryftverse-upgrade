@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import type { ListingMode } from '../../components/listing/ListingModeSelector';
+import type { ListingAttributes } from '../../services/categoryAttributes';
 
 /**
  * Owns the local useState slots for the sell listing form: title, description,
@@ -20,6 +21,7 @@ export function useSellFormState() {
    *  false maps to `acceptsOffers: false` and closes the Make-offer path. */
   const [acceptsOffers, setAcceptsOffers] = useState(true);
   const [tags, setTags] = useState<string[]>([]);
+  const [sustainabilityTags, setSustainabilityTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [category, setCategory] = useState<string>('');
   const [subcategory, setSubcategory] = useState<string>('');
@@ -42,6 +44,17 @@ export function useSellFormState() {
   const [reservePrice, setReservePrice] = useState('');
   const [auctionDurationHours, setAuctionDurationHours] = useState(48);
 
+  /** Structured item specifics authored against the resolved category
+   *  schema (services/categoryAttributes.ts). Values are the registry's
+   *  scalar union — a key with no value yet is simply absent from the
+   *  map; `undefined` is never stored as a value. */
+  const [attributes, setAttributes] = useState<ListingAttributes>({});
+  /** Seller-chosen go-live instant (ISO-8601). '' = list immediately. */
+  const [scheduledAt, setScheduledAt] = useState('');
+  /** Auto-relist toggle — maps to `autoRelistMax: 3` on the wire when
+   *  on (GAP auto_relist_max contract; max 3 for this flow). */
+  const [autoRelist, setAutoRelist] = useState(false);
+
   const reset = useCallback(() => {
     setTitle('');
     setDesc('');
@@ -50,6 +63,7 @@ export function useSellFormState() {
     setMinOfferPct('');
     setAcceptsOffers(true);
     setTags([]);
+    setSustainabilityTags([]);
     setTagInput('');
     setCategory('');
     setSubcategory('');
@@ -68,6 +82,9 @@ export function useSellFormState() {
     setStartingBid('');
     setReservePrice('');
     setAuctionDurationHours(48);
+    setAttributes({});
+    setScheduledAt('');
+    setAutoRelist(false);
   }, []);
 
   return {
@@ -79,6 +96,7 @@ export function useSellFormState() {
       minOfferPct,
       acceptsOffers,
       tags,
+      sustainabilityTags,
       tagInput,
       category,
       subcategory,
@@ -97,6 +115,9 @@ export function useSellFormState() {
       startingBid,
       reservePrice,
       auctionDurationHours,
+      attributes,
+      scheduledAt,
+      autoRelist,
     },
     setters: {
       setTitle,
@@ -106,6 +127,7 @@ export function useSellFormState() {
       setMinOfferPct,
       setAcceptsOffers,
       setTags,
+      setSustainabilityTags,
       setTagInput,
       setCategory,
       setSubcategory,
@@ -124,6 +146,9 @@ export function useSellFormState() {
       setStartingBid,
       setReservePrice,
       setAuctionDurationHours,
+      setAttributes,
+      setScheduledAt,
+      setAutoRelist,
     },
     reset,
   };

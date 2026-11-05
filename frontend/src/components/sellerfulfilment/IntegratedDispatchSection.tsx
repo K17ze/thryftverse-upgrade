@@ -5,6 +5,8 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { createSellerFulfilmentStyles } from './sellerFulfilmentScreenStyles';
 import { DropoffCode } from './DropoffCode';
 import { useOrderDropoffCode } from '../../hooks/sellerfulfilment/useOrderDropoffCode';
+import { HitSlop } from '../../theme/designTokens'
+import { IconSize } from '../../theme/iconTokens';
 
 export interface IntegratedDispatchSectionProps {
   orderId: string;
@@ -55,7 +57,7 @@ export function IntegratedDispatchSection({
 
         <Pressable
           style={styles.findLocationLink}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
           onPress={onFindDropOff}
           accessibilityRole="link"
           accessibilityLabel="Find a drop-off location"

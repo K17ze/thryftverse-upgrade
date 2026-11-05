@@ -38,6 +38,20 @@ export interface ThemeColors {
   textInverse: string;
   border: string;
   borderSubtle: string;
+  /** Control outline — the 3:1 boundary WCAG 2.2 SC 1.4.11 requires when the
+   *  border is what identifies the control (input, outlined button, checkbox,
+   *  chip). `border`/`borderSubtle` are decorative hairlines measuring
+   *  1.03–1.31:1 in dark and 1.06–1.26:1 in light, and must not be used as
+   *  a control boundary. Measured —
+   *  light `#828282`: 3.84 background, 3.52 surface, 3.34 surfaceAlt, 3.22
+   *  rowPressed; dark `#6E6E6E`: 3.88 background, 3.61 surface, 3.34
+   *  surfaceAlt, 3.04 surfaceElevated. High contrast raises both (CO-7). */
+  borderInteractive: string;
+  /** Focus / selection ring — 2pt stroke at `Stroke.emphasis` with a 2pt
+   *  offset. Light `#111111`: 18.88 background, 16.42 surfaceAlt, 15.84
+   *  rowPressed. Dark `#F4F0E8`: 17.42 background, 16.21 surface, 13.66
+   *  surfaceElevated. Far above the 3:1 non-text bar (CO-8). */
+  focusRing: string;
   danger: string;
   /** Subtle danger tint — destructive surface backgrounds, danger badges. Replaces hex-alpha. */
   dangerSubtle: string;
@@ -57,6 +71,21 @@ export interface ThemeColors {
   /** Readable warning FOREGROUND for status text — `warning` fails AA for
    *  normal text in light mode (≈3.1:1). Use this for text (F08). */
   warningText: string;
+  /** Star glyph ink for ratings. Icon-only role: the applicable bar is the
+   *  3:1 non-text / UI-component floor (SC 1.4.11), not the 4.5:1 text bar —
+   *  light `#C47A2E` measures 3.12 on surface (2.85 on rowPressed), dark
+   *  `#D49454` 7.16 on surface. Declared here so `colors.ratingStar` is
+   *  reachable at all: colors.ts published the key but this interface did
+   *  not, so every typed access was a type error (tokens audit §8.1). */
+  ratingStar: string;
+  /** Label ink for a status FILL — never reuse `textInverse` here. It inverts
+   *  against `brand`, so black-on-`danger` measured 2.40:1 in dark and
+   *  white-on-`warning` 3.40:1 in light (CO-1). Measured on its own fill:
+   *  onDanger `#FFFFFF` 8.74, onSuccess `#FFFFFF` 8.59, onWarning `#000000`
+   *  6.17 light / 8.16 dark. */
+  onDanger: string;
+  onSuccess: string;
+  onWarning: string;
   /** Border-tint variants for status-colored borders. Replaces hex-alpha border concatenation. */
   brandBorder: string;
   warningBorder: string;
@@ -142,7 +171,7 @@ const DARK_COLORS: ThemeColors = RAW_DARK_COLORS as ThemeColors;
 
 const LIGHT_COLORS: ThemeColors = RAW_LIGHT_COLORS as ThemeColors;
 
-interface ThemeContextValue {
+export interface ThemeContextValue {
   themePreference: ThemePreference;
   accentPreset: AccentPreset;
   resolvedTheme: ThemeMode;
@@ -152,7 +181,9 @@ interface ThemeContextValue {
   setAccentPreset: (preset: AccentPreset) => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+/** Exported so scoped providers (see SurfaceThemeScope.tsx) can re-provide the
+ *  same context with merged colors; ordinary consumers keep using useAppTheme(). */
+export const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function resolveThemeMode(preference: ThemePreference): ThemeMode {
   if (preference === 'system') {
@@ -192,6 +223,11 @@ function applyHighContrast(base: ThemeColors, isDark: boolean): ThemeColors {
       // Strengthen borders for clearer structural separation
       border: '#3A3A3A',        // was #262626
       borderSubtle: '#2E2E2E',  // was #1E1E1E
+      // The control outline has to clear 3:1 in high contrast too — #3A3A3A
+      // only reaches 1.56:1 on the high-contrast surface #181818. #7E7E7E
+      // measures 4.37 surface / 3.92 surfaceAlt / 3.82 surfaceElevated /
+      // 4.88 background (CO-7).
+      borderInteractive: '#7E7E7E',
       // Strengthen surface separation
       surface: '#181818',       // was #141414
       surfaceAlt: '#222222',    // was #1C1C1C
@@ -206,6 +242,9 @@ function applyHighContrast(base: ThemeColors, isDark: boolean): ThemeColors {
     // Strengthen borders
     border: '#CCCCCC',        // was #E5E5E5
     borderSubtle: '#DDDDDD',  // was #F0F0F0
+    // #CCCCCC only reaches 1.61:1 on white. #6E6E6E measures 4.68 surface /
+    // 4.43 surfaceAlt / 4.28 rowPressed / 5.10 background (CO-7).
+    borderInteractive: '#6E6E6E',
   };
 }
 

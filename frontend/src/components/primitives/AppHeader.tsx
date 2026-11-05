@@ -44,13 +44,14 @@ export function AppHeader({
   collapseProgress }: AppHeaderProps) {
   const { colors } = useAppTheme();
   const isLarge = variant === 'large';
-  const isCompact = variant === 'compact';
 
   const titleFontSize = isLarge
     ? TypographyV2.screenTitle.size
-    : isCompact
-      ? TypographyV2.bodyStrong.size
-      : TypographyV2.sectionTitle.size;
+    : // Compact and default titles share the header band's 16pt role —
+      // `sectionTitle` (the references' header/toolbar titles are 16-17sp
+      // semibold); the collapsed variant used to dip to bodyStrong's 15pt
+      // while still drawing this role's tracking.
+      TypographyV2.sectionTitle.size;
   const titleFontFamily = isLarge
     ? TypographyV2.screenTitle.fontFamily
     : TypographyV2.bodyStrong.fontFamily;
@@ -138,11 +139,22 @@ export function AppHeader({
 
 const ICON_SIZE = Control.hit;
 
+/**
+ * The app-bar row height. No theme token names a screen header row today —
+ * `SheetChrome.header.minHeight` is the sheet's own cell — so the constant is
+ * named here with its evidence: the references' toolbars and header cells all
+ * sit inside a 56–64dp band (Pinterest `search_toolbar_height` = 60,
+ * `bottom_sheet_header_cell_height` = 60, Depop `space_56dp` nav bars, eBay's
+ * measured ≈69dp bar is the tall outlier). 56 keeps the header compact and
+ * consistent with the 56dp bottom tab bar.
+ */
+const HEADER_MIN_HEIGHT = 56;
+
 const styles = StyleSheet.create({
   root: {
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
-    minHeight: 56 },
+    minHeight: HEADER_MIN_HEIGHT },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -162,7 +174,7 @@ const styles = StyleSheet.create({
   title: {
     textAlign: 'center' },
   subtitle: {
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
     textAlign: 'center' },
   rightSlot: {
     minWidth: ICON_SIZE,

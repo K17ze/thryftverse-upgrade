@@ -456,6 +456,10 @@ const LISTING = {
   size: "UK 9",
   condition: "Used - Excellent",
   price_gbp: "85.00",
+  // Fields the alert matcher needs for the offer/rating filters. The default row
+  // accepts offers and its seller is rated; individual cases override them.
+  accepts_offers: true,
+  seller_rating: "4.80",
 };
 
 test("matcher: query tokens must all appear in listing fields", () => {
@@ -709,4 +713,46 @@ test("evaluator scans the full subscriber set in keyset batches (no global cap)"
   });
   assert.deepEqual(outcome2, { evaluated: 0, notified: 0 });
   assert.equal(db2.calls.some((c) => /FROM saved_searches/i.test(c.text)), false);
+});
+
+// ── matcher: offers + seller-rating floor ───────────────────────────────────
+// A saved search that stored either filter must not alert on a listing the browse
+// surface would have excluded — the alert is the promise the search makes.
+
+test("matcher: openToOffers excludes sellers who opted out", () => {
+  const search = { query: "", filters: { openToOffers: true } };
+  assert.equal(listingMatchesSavedSearch(LISTING, search), true);
+  assert.equal(
+    listingMatchesSavedSearch({ ...LISTING, accepts_offers: false }, search),
+    false,
+  );
+  // Without the filter, an opted-out listing still matches.
+  assert.equal(
+    listingMatchesSavedSearch({ ...LISTING, accepts_offers: false }, { query: "", filters: {} }),
+    true,
+  );
+});
+
+test("matcher: seller-rating floor excludes unrated sellers at every floor", () => {
+  const floor = (minSellerRating: number) => ({ query: "", filters: { minSellerRating } });
+  assert.equal(listingMatchesSavedSearch(LISTING, floor(4)), true);
+  assert.equal(listingMatchesSavedSearch(LISTING, floor(4.9)), false);
+  // Unrated is excluded even at floor 0 — the same strict rule the browse route
+  // applies, so an alert can never contradict the page.
+  assert.equal(
+    listingMatchesSavedSearch({ ...LISTING, seller_rating: null }, floor(0)),
+    false,
+  );
+  assert.equal(
+    listingMatchesSavedSearch({ ...LISTING, seller_rating: null }, { query: "", filters: {} }),
+    true,
+  );
+});
+
+test("matcher: the floor compares the unrounded average", () => {
+  const search = { query: "", filters: { minSellerRating: 4.75 } };
+  // Stored numeric(3,2) 4.80 clears a 4.75 floor; a display-rounded 4.8 must not
+  // be re-rounded down into a rejection (or up into a false match).
+  assert.equal(listingMatchesSavedSearch({ ...LISTING, seller_rating: "4.80" }, search), true);
+  assert.equal(listingMatchesSavedSearch({ ...LISTING, seller_rating: "4.74" }, search), false);
 });

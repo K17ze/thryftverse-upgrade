@@ -21,6 +21,7 @@ import { ProfileErrorState, ProfileUnavailableState, ProfileBlockedState } from 
 import { ProfileShopTile } from '../components/profile/ProfileShopTile';
 import { ProfileLookTile } from '../components/profile/ProfileLookTile';
 import { ProfileReviewRow } from '../components/profile/ProfileReviews';
+import { boardsTabCount, boardsTabVisible } from '../components/profile/boardItems';
 import { type TabKey } from '../components/profile/ProfileTabRail';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -30,10 +31,8 @@ import {
   useUserProfileActions,
   useUserProfileScroll,
   COVER_HEIGHT,
-  GRID_GAP,
   CARD_ASPECT,
   SHOP_COLS,
-  LOOK_GAP,
   LOOK_COLS,
   type UserProfileTab,
   type UserProfileShopSegment,
@@ -104,6 +103,10 @@ export default function UserProfileScreen({ navigation, route }: Props) {
     soldCount,
     lookCount,
     reviewCount,
+    boards,
+    boardsLoading,
+    boardsError,
+    boardsHasMore,
     listData,
     shopRailItems,
     isRefreshing,
@@ -190,9 +193,11 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   // Responsive geometry — the shop grid is edge-to-edge (Depop mosaic: the
   // inventory is the colour, page margins would read as a grey frame around
   // it). Looks keep the standard page inset.
-  const cardWidth = useMemo(() => (screenWidth - GRID_GAP * (SHOP_COLS - 1)) / SHOP_COLS, [screenWidth]);
+  // Grid gap is the shared feed grammar — `Space.sm` (8pt) on shop and
+  // looks alike; tiles carry the same Radius.xl media corner as the feed.
+  const cardWidth = useMemo(() => (screenWidth - Space.sm * (SHOP_COLS - 1)) / SHOP_COLS, [screenWidth]);
   const cardHeight = cardWidth * CARD_ASPECT;
-  const lookTileWidth = useMemo(() => (screenWidth - Space.md * 2 - LOOK_GAP * (LOOK_COLS - 1)) / LOOK_COLS, [screenWidth]);
+  const lookTileWidth = useMemo(() => (screenWidth - Space.xl - Space.sm * (LOOK_COLS - 1)) / LOOK_COLS, [screenWidth]);
   const lookTileHeight = lookTileWidth * (4 / 3);
 
   // Render item
@@ -210,7 +215,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
       );
     }
     if (activeTab === 'Looks') {
-      return <ProfileLookTile item={item as LookApiItem} onPress={() => navigation.navigate('LookDetail', { lookId: (item as LookApiItem).id })} cardWidth={lookTileWidth} cardHeight={lookTileHeight} gap={LOOK_GAP} />;
+      return <ProfileLookTile item={item as LookApiItem} onPress={() => navigation.navigate('LookDetail', { lookId: (item as LookApiItem).id })} cardWidth={lookTileWidth} cardHeight={lookTileHeight} gap={Space.sm} />;
     }
     const reviewItem = item as SellerReviewItem;
     return (
@@ -262,12 +267,25 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   // -----------------------------------------------------------------------
   // MAIN RENDER
   // -----------------------------------------------------------------------
-  const numColumns = activeTab === 'Reviews' || activeTab === 'About' ? 1 : activeTab === 'Looks' ? LOOK_COLS : SHOP_COLS;
-  const gridGap = activeTab === 'Listings' ? GRID_GAP : LOOK_GAP;
+  const numColumns = activeTab === 'Reviews' || activeTab === 'About' || activeTab === 'Boards' ? 1 : activeTab === 'Looks' ? LOOK_COLS : SHOP_COLS;
+  const gridGap = Space.sm;
 
+  // Boards tab visibility mirrors the web grammar: the tab stays rendered
+  // while the boards query is unsettled (loading / error / more pages) or
+  // selected, and hides only once a settled empty page proves the member
+  // has no public boards. The count follows the same truth rule — hidden
+  // until the fully-loaded length is the real total.
+  const boardsSignal = {
+    boardCount: boards.length,
+    isLoading: boardsLoading,
+    isError: boardsError,
+    hasMore: boardsHasMore,
+    isActiveTab: activeTab === 'Boards',
+  };
   const tabs: { key: TabKey; label: string; count?: number }[] = [
     { key: 'Listings', label: t('tabs.listings'), count: activeCount + soldCount },
     { key: 'Looks', label: t('tabs.looks'), count: lookCount },
+    ...(boardsTabVisible(boardsSignal) ? [{ key: 'Boards' as const, label: t('tabs.boards'), count: boardsTabCount(boardsSignal) }] : []),
     { key: 'About', label: t('tabs.about') },
     ...(reviewCount > 0 ? [{ key: 'Reviews' as const, label: t('tabs.reviews'), count: reviewCount }] : []),
   ];
@@ -315,7 +333,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   // The empty component must stay null (not an element rendering null) so
   // the list can distinguish "no state to show" from a mounted empty view.
   const visibleListData = activeTab === 'Listings' && shopSearch.isDebouncing ? [] : listData;
-  const showListState = activeTab === 'About' || activeQuery.isLoading || Boolean(activeQuery.error) || visibleListData.length === 0;
+  const showListState = activeTab === 'About' || activeTab === 'Boards' || activeQuery.isLoading || Boolean(activeQuery.error) || visibleListData.length === 0;
   const listEmpty = showListState ? (
     <UserProfileListStates
       activeTab={activeTab}
@@ -329,6 +347,8 @@ export default function UserProfileScreen({ navigation, route }: Props) {
       targetProfile={targetProfile}
       storefrontSummary={storefrontSummary}
       sellerTrust={sellerTrust}
+      boards={boards}
+      onPressBoard={(moodboardId) => navigation.navigate('MoodboardEditor', { moodboardId })}
     />
   ) : null;
 

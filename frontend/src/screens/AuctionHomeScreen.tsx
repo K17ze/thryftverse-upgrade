@@ -2,9 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
-  RefreshControl,
-  StatusBar,
-  ScrollView } from 'react-native';
+  StatusBar } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,8 +26,7 @@ import {
   SearchOverlay,
   EmptyMarketState,
   ScopeComposition,
-  FilterChipsBar,
-  DiscoverySections } from '../components/auctionhome';
+  FilterChipsBar } from '../components/auctionhome';
 import {
   useAuctionHomeData,
   useAuctionSearch,
@@ -40,8 +37,7 @@ import {
   useAuctionHomeRefresh,
   useAuctionHomeViewModel,
   useAuctionValueLockup } from '../hooks/auctionhome';
-import { type AuctionScope } from '../services/marketApi';
-
+import { type AuctionScope, addToWatchlist, removeFromWatchlist } from '../services/marketApi';
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 // ── Main screen ──
@@ -139,6 +135,37 @@ export default function AuctionHomeScreen() {
   const handleActivity = useCallback(() => {
     navigation.navigate('MyBids');
   }, [navigation]);
+
+  // Card-level watch toggle. eBay pins this control on its saved-feed cell — watch
+  // is a browsing action, and today ours only exists inside the detail overflow
+  // sheet, so the intent is lost at exactly the moment it is formed.
+  //
+  // The heart never flips optimistically: it re-renders from the server's answer
+  // via `fetchHome()`. A failed toggle leaves the previous state visible instead of
+  // showing a watch that was never recorded. One request at a time — a second tap
+  // while the first is in flight is ignored rather than queued out of order.
+  const [watchBusyId, setWatchBusyId] = useState<string | null>(null);
+  const handleToggleWatch = useCallback(async (auctionId: string, nextWatched: boolean) => {
+    setWatchBusyId((busy) => {
+      if (busy) return busy;
+      void (async () => {
+        try {
+          if (nextWatched) {
+            await addToWatchlist(auctionId);
+          } else {
+            await removeFromWatchlist(auctionId);
+          }
+          await fetchHome();
+        } catch {
+          // Server state wins: no local flip, no error toast — the heart simply
+          // stays as it was, which is the truth.
+        } finally {
+          setWatchBusyId(null);
+        }
+      })();
+      return auctionId;
+    });
+  }, [fetchHome]);
 
   const handleCategoryPress = useCallback((categoryKey: string) => {
     haptics.tap();
@@ -279,9 +306,11 @@ export default function AuctionHomeScreen() {
   }
 
   // ── Default: restructured Auction Home ──
-  return (
-    <View testID="auction-screen" style={styles.container}>
-      <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} />
+  // The home chrome rides inside the one vertical FlashList that owns the
+  // page (ScopeComposition), so filtered results and the curated scopes
+  // never nest a virtualized list inside a ScrollView.
+  const listHeader = (
+    <SegmentContentTransition segmentKey={browseState.scope}>
       <AuctionMarketHeader
         title="Auctions"
         context={headerContext}
@@ -294,81 +323,61 @@ export default function AuctionHomeScreen() {
         activeKey={browseState.scope}
         onSelect={(key) => setScope(key as AuctionScope)}
       />
-      <ScrollView
-        contentContainerStyle={styles.contentContainer}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.brand}
-            colors={[colors.brand]}
-            progressBackgroundColor={colors.surfaceAlt}
-          />
-        }
-      >
-        {/* Personal attention strip */}
-        {attentionProps && (
-          <View style={styles.attentionZone}>
-            <AuctionAttentionStrip {...attentionProps} />
-          </View>
-        )}
+      {/* Personal attention strip */}
+      {attentionProps && (
+        <View style={styles.attentionZone}>
+          <AuctionAttentionStrip {...attentionProps} />
+        </View>
+      )}
 
-        {/* Active filter chips — individually removable, with result count.
-            The count is only honest once the complete filtered set is loaded
-            (no nextCursor) — a partial page is not a total. */}
-        <FilterChipsBar
-          chips={activeFilterChips}
-          resultCount={browseResult.status === 'ready' && !browseResult.cursor ? browseResult.items.length : undefined}
-          onRemoveChip={removeFilterChip}
-          onClearAll={clearAllFilters}
-        />
+      {/* Active filter chips — individually removable, with result count.
+          The count is only honest once the complete filtered set is loaded
+          (no nextCursor) — a partial page is not a total. */}
+      <FilterChipsBar
+        chips={activeFilterChips}
+        resultCount={browseResult.status === 'ready' && !browseResult.cursor ? browseResult.items.length : undefined}
+        onRemoveChip={removeFilterChip}
+        onClearAll={clearAllFilters}
+      />
 
-        {/* Offline banner — cached auctions are still visible but cannot refresh */}
-        {isOffline && hasAnyContent ? (
-          <OfflineBanner onRetry={() => void handleRefresh()} />
-        ) : null}
+      {/* Offline banner — cached auctions are still visible but cannot refresh */}
+      {isOffline && hasAnyContent ? (
+        <OfflineBanner onRetry={() => void handleRefresh()} />
+      ) : null}
+    </SegmentContentTransition>
+  );
 
-        {/* Selected scope composition */}
-        <SegmentContentTransition segmentKey={browseState.scope}>
-          <ScopeComposition
-            isBrowsing={isBrowsing}
-            browseResult={browseResult}
-            scope={browseState.scope}
-            scopeItems={scopeItems}
-            closingSoonItems={homeData.closingSoon}
-            secondClock={secondClock}
-            formatValueLockup={formatValueLockup}
-            onPressItem={navigateToDetail}
-            layout={layout}
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            onEndReached={loadMoreBrowse}
-            isLoadingMore={isLoadingMoreBrowse}
-            paginationError={paginationError}
-            onRetryBrowse={() => setBrowseRefreshTick((t) => t + 1)}
-            onClearFilters={clearAllFilters}
-            onAuthenticate={() => navigation.navigate('AuthLanding')}
-            onBrowseLive={() => setScope('live')}
-            onViewBids={handleActivity}
-          />
-        </SegmentContentTransition>
-
-        {/* Category rail + results ledger + explore feed (suppressed while browsing) */}
-        <DiscoverySections
-          categoryWorlds={homeData.categoryWorlds}
-          categoryCardWidth={layout.categoryCardWidth}
-          onCategoryPress={handleCategoryPress}
-          recentlyClosed={homeData.recentlyClosed}
-          exploreFeedItems={exploreFeedItems}
-          secondClock={secondClock}
-          gridCardWidth={layout.gridCardWidth}
-          formatValueLockup={formatValueLockup}
-          onPressItem={navigateToDetail}
-          isBrowsing={isBrowsing}
-          scope={browseState.scope}
-        />
-      </ScrollView>
+  return (
+    <View testID="auction-screen" style={styles.container}>
+      <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} />
+      <ScopeComposition
+        isBrowsing={isBrowsing}
+        browseResult={browseResult}
+        scope={browseState.scope}
+        scopeItems={scopeItems}
+        closingSoonItems={homeData.closingSoon}
+        secondClock={secondClock}
+        formatValueLockup={formatValueLockup}
+        onPressItem={navigateToDetail}
+        layout={layout}
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
+        onEndReached={loadMoreBrowse}
+        isLoadingMore={isLoadingMoreBrowse}
+        paginationError={paginationError}
+        onRetryBrowse={() => setBrowseRefreshTick((t) => t + 1)}
+        onClearFilters={clearAllFilters}
+        onAuthenticate={() => navigation.navigate('AuthLanding')}
+        onBrowseLive={() => setScope('live')}
+        onViewBids={handleActivity}
+        onToggleWatch={handleToggleWatch}
+        watchBusyId={watchBusyId}
+        headerContent={listHeader}
+        categoryWorlds={homeData.categoryWorlds}
+        recentlyClosedItems={homeData.recentlyClosed}
+        exploreFeedItems={exploreFeedItems}
+        onCategoryPress={handleCategoryPress}
+      />
       {filterSheet}
     </View>
   );
@@ -379,8 +388,6 @@ function createStyles(colors: ThemeColors) {
     container: {
       flex: 1,
       backgroundColor: colors.background },
-    contentContainer: {
-      paddingBottom: Space.xxl + 24 },
     attentionZone: {
       paddingHorizontal: Space.md,
       marginTop: Space.sm,

@@ -187,3 +187,77 @@ export function auctionDraftFingerprint(fields: AuctionDraftFields, extra: {
     fields.minIncrementInput.trim(),
   ].join('|');
 }
+
+/**
+ * Picker eligibility — only listings that can actually carry an auction
+ * belong in the piece sheet. Anything already gone (sold), never really
+ * published (draft), off the market (paused), still gated by risk
+ * (risk_pending) or finished lifecycle rows (completed/ended) is excluded.
+ * The screen filters upstream, so this is the shared rule for both the
+ * options list and any route-param listingId check.
+ */
+export const AUCTION_PICKER_EXCLUDED_STATUSES: ReadonlySet<string> = new Set([
+  'sold',
+  'draft',
+  'paused',
+  'risk_pending',
+  'completed',
+  'ended',
+]);
+
+export function isAuctionPickerEligibleStatus(status: string | undefined | null): boolean {
+  if (!status) return true; // an unsent/unclassified row stays eligible
+  return !AUCTION_PICKER_EXCLUDED_STATUSES.has(status);
+}
+
+/** Route-param contract carried from the sell form's auction fields. */
+export interface AuctionPrefillParams {
+  /** Display-currency decimal string, verbatim from the sell input. */
+  startingBid?: string;
+  /** Display-currency decimal string, verbatim from the sell input. */
+  reservePrice?: string;
+  /** Duration in hours (e.g. 48). */
+  auctionDurationHours?: number;
+}
+
+export interface AuctionPrefillSeed {
+  startingBidInput?: string;
+  reservePriceInput?: string;
+  durationHours?: number;
+}
+
+/**
+ * Read side of the sell→auction economics carry. Route params are
+ * untrusted: a money field seeds only when it parses as a positive
+ * decimal (parseMoneyInput); duration seeds only when it is a positive
+ * finite number — including values not representable by the duration
+ * chips (e.g. 48h leaves every chip unselected but still drives the
+ * end-time math, which is honest). Anything absent or invalid leaves
+ * the caller's existing defaults untouched.
+ */
+export function buildAuctionPrefillSeed(
+  prefill: AuctionPrefillParams | undefined | null,
+): AuctionPrefillSeed {
+  const seed: AuctionPrefillSeed = {};
+  if (!prefill) return seed;
+  if (
+    typeof prefill.startingBid === 'string' &&
+    parseMoneyInput(prefill.startingBid) !== null
+  ) {
+    seed.startingBidInput = prefill.startingBid.trim();
+  }
+  if (
+    typeof prefill.reservePrice === 'string' &&
+    parseMoneyInput(prefill.reservePrice) !== null
+  ) {
+    seed.reservePriceInput = prefill.reservePrice.trim();
+  }
+  if (
+    typeof prefill.auctionDurationHours === 'number' &&
+    Number.isFinite(prefill.auctionDurationHours) &&
+    prefill.auctionDurationHours > 0
+  ) {
+    seed.durationHours = prefill.auctionDurationHours;
+  }
+  return seed;
+}

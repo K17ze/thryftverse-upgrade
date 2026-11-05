@@ -634,6 +634,26 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     },
     objectExtractor: getSupportCaseObject,
   },
+  "support.appeal_requested": {
+    semanticRole: "system",
+    attention: "action",
+    requiresAction: true,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "caseId");
+      return id ? `support:${id}` : null;
+    },
+    objectExtractor: getSupportCaseObject,
+  },
+  "support.resolution_accepted": {
+    semanticRole: "system",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "caseId");
+      return id ? `support:${id}` : null;
+    },
+    objectExtractor: getSupportCaseObject,
+  },
 
   // Co-own buyout accepted — the bidder's offer was (partially) accepted.
   coown_buyout_accepted: {

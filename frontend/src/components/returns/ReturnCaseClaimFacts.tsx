@@ -114,6 +114,7 @@ import {
 import { haptics } from '../../utils/haptics';
 import type { ProductMediaItem } from '../../platform/product/productDetailViewModel';
 import type { ReturnCase, ReturnCaseEvent } from '../../services/returnsApi';
+import { IconSize } from '../../theme/iconTokens';
 
 /** The width at which a photograph of an item is worth looking at, and the width
  *  CachedImage resolves the rendition for. A thumbnail smaller than this is a
@@ -341,7 +342,7 @@ export function ReturnCaseClaimFacts({
                 accessibilityRole="button"
                 accessibilityLabel={returnCaseEvidenceRemoveLabel(attachment.index, attachment.total)}
                 accessibilityHint="Removes this attachment from this return."
-                hitSlop={HitSlop.around(24)}
+                hitSlop={HitSlop.around(IconSize.lg)}
                 style={({ pressed }) => [styles.tileRemove, pressed && styles.tilePressed]}
               >
                 <AppIcon name="close-circle" size="lg" color="dangerText" />

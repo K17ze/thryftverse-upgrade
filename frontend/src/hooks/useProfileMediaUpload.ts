@@ -7,10 +7,9 @@ import { uploadMedia } from '../services/mediaUpload';
 import { updateMyProfile } from '../services/profileApi';
 import { persistProfileMediaUri } from '../utils/profileMediaAsset';
 import { parseApiError } from '../lib/apiClient';
+import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope } from '../lib/accountScope';
 import {
-  setStoredUserAvatar,
   setStoredUserAvatarForUser,
-  setStoredUserCover,
   setStoredUserCoverForUser,
 } from '../preferences/profileMediaPreferences';
 
@@ -49,6 +48,8 @@ interface PendingAssetEntry {
   localUri: string;
 }
 
+type AccountScope = ReturnType<typeof getAccountScope>;
+
 export function useProfileMediaUpload(
   userId: string | undefined,
   currentAvatarRemote: string | null,
@@ -76,8 +77,11 @@ export function useProfileMediaUpload(
 
   /** Asset IDs from successful standalone retries — included in the next save. */
   const [committedAssets, setCommittedAssets] = useState<{ avatar?: string; cover?: string }>({});
+  const [stateOwnerId, setStateOwnerId] = useState<string | undefined>(userId);
+  const renderOwnerRef = useRef<string | undefined>(userId);
 
   const pendingAssetRef = useRef<{ avatar?: PendingAssetEntry; cover?: PendingAssetEntry }>({});
+  const accountScopeRef = useRef<AccountScope>(getAccountScope());
   const avatarOpIdRef = useRef(0);
   const coverOpIdRef = useRef(0);
   /** Last progress state-write per media type — XHR ticks far exceed render rate. */
@@ -112,6 +116,60 @@ export function useProfileMediaUpload(
     delete abortControllersRef.current[type];
   }, []);
 
+  const scopeMatchesOwner = useCallback((scope: AccountScope): boolean =>
+    userId !== undefined && scope.ownerId === userId && isAccountScopeCurrent(scope), [userId]);
+
+  const invalidateOwnerWork = useCallback((nextOwnerId: string | null): void => {
+    avatarOpIdRef.current++;
+    coverOpIdRef.current++;
+    abortInFlight('avatar');
+    abortInFlight('cover');
+    pendingAssetRef.current = {};
+    lastProgressTickRef.current = {};
+    setCommittedAssets({});
+    setStateOwnerId(nextOwnerId ?? undefined);
+    // Pending files are intentionally retained. They may belong to the
+    // previous account and must never be deleted during an account switch.
+    setAvatar({
+      confirmedRemote: nextOwnerId === userId ? currentAvatarRemote : null,
+      pendingLocal: null,
+      status: 'idle',
+      error: null,
+    });
+    setCover({
+      confirmedRemote: nextOwnerId === userId ? currentCoverRemote : null,
+      pendingLocal: null,
+      status: 'idle',
+      error: null,
+    });
+  }, [abortInFlight, userId, currentAvatarRemote, currentCoverRemote]);
+
+  useEffect(() => subscribeAccountScope((scope) => {
+    const previous = accountScopeRef.current;
+    accountScopeRef.current = scope;
+    if (previous.generation === scope.generation) return;
+    if (previous.ownerId !== scope.ownerId) {
+      invalidateOwnerWork(scope.ownerId ?? null);
+    } else {
+      // A same-owner auth generation change still invalidates in-flight
+      // requests, while preserving the owner's pending local selection.
+      avatarOpIdRef.current++;
+      coverOpIdRef.current++;
+      abortInFlight('avatar');
+      abortInFlight('cover');
+    }
+  }), [abortInFlight, invalidateOwnerWork]);
+
+  useEffect(() => {
+    const scope = getAccountScope();
+    accountScopeRef.current = scope;
+    const ownerChanged = renderOwnerRef.current !== userId;
+    renderOwnerRef.current = userId;
+    if (ownerChanged || stateOwnerId !== userId) {
+      invalidateOwnerWork(userId ?? null);
+    }
+  }, [userId, stateOwnerId, invalidateOwnerWork]);
+
   /** Best-effort deletion of a persisted local file to avoid leaking disk space. */
   const deleteLocalFile = useCallback(async (uri: string): Promise<void> => {
     try {
@@ -140,12 +198,14 @@ export function useProfileMediaUpload(
   const performUpload = useCallback(async (
     type: ProfileMediaType,
     entry: PendingAssetEntry,
-    opId: number
+    opId: number,
+    scope: AccountScope,
   ): Promise<{ assetId: string; publicUrl: string } | null> => {
     const updateState = type === 'avatar' ? updateAvatarState : updateCoverState;
     const opIdRef = type === 'avatar' ? avatarOpIdRef : coverOpIdRef;
     const onConfirmed = type === 'avatar' ? onAvatarConfirmed : onCoverConfirmed;
     const useLegacyPatch = Boolean(onConfirmed);
+    if (!scopeMatchesOwner(scope)) return null;
 
     // A new invocation supersedes any in-flight upload for this type.
     abortInFlight(type);
@@ -159,7 +219,7 @@ export function useProfileMediaUpload(
       const uploaded = await uploadMedia(entry.localUri, type === 'avatar' ? 'avatars' : 'covers', {
         signal: controller.signal,
         onProgress: (loadedBytes, totalBytes) => {
-          if (opId !== opIdRef.current) return;
+          if (opId !== opIdRef.current || !scopeMatchesOwner(scope)) return;
           const finished = totalBytes > 0 && loadedBytes >= totalBytes;
           const now = Date.now();
           if (!finished && now - (lastProgressTickRef.current[type] ?? 0) < 100) return;
@@ -170,7 +230,7 @@ export function useProfileMediaUpload(
 
       // Guard against stale operation — revert or new pick cancelled this upload.
       // The request already finished; discard the result without aborting.
-      if (opId !== opIdRef.current) return null;
+      if (opId !== opIdRef.current || !scopeMatchesOwner(scope)) return null;
 
       const assetId = uploaded.mediaAssetId;
       if (!assetId) {
@@ -179,12 +239,15 @@ export function useProfileMediaUpload(
 
       // Legacy flow: patch profile immediately with asset ID (P0-5) and call callback
       if (useLegacyPatch) {
+        if (!scopeMatchesOwner(scope)) return null;
         await updateMyProfile(
           type === 'avatar' ? { avatarAssetId: assetId } : { coverAssetId: assetId }
         );
-        if (opId !== opIdRef.current) return null;
+        if (opId !== opIdRef.current || !scopeMatchesOwner(scope)) return null;
         onConfirmed!(uploaded.publicUrl);
       }
+
+      if (opId !== opIdRef.current || !scopeMatchesOwner(scope)) return null;
 
       updateState({
         confirmedRemote: uploaded.publicUrl,
@@ -201,16 +264,16 @@ export function useProfileMediaUpload(
       }
 
       // Persist for offline use
-      const persistGlobal = type === 'avatar' ? setStoredUserAvatar : setStoredUserCover;
       const persistForUser = type === 'avatar'
-        ? (url: string) => userId ? setStoredUserAvatarForUser(userId, url) : Promise.resolve()
-        : (url: string) => userId ? setStoredUserCoverForUser(userId, url) : Promise.resolve();
-      await Promise.all([persistGlobal(uploaded.publicUrl), persistForUser(uploaded.publicUrl)]).catch(() => {});
+        ? (url: string) => setStoredUserAvatarForUser(scope.ownerId!, url)
+        : (url: string) => setStoredUserCoverForUser(scope.ownerId!, url);
+      await persistForUser(uploaded.publicUrl).catch(() => {});
+      if (opId !== opIdRef.current || !scopeMatchesOwner(scope)) return null;
 
       return { assetId, publicUrl: uploaded.publicUrl };
     } catch (err: unknown) {
       // Stale operation — don't update state, silently ignore
-      if (opId !== opIdRef.current) return null;
+      if (opId !== opIdRef.current || !scopeMatchesOwner(scope)) return null;
 
       const parsed = parseApiError(err, 'Profile media could not be uploaded');
       const message =
@@ -226,9 +289,11 @@ export function useProfileMediaUpload(
         delete abortControllersRef.current[type];
       }
     }
-  }, [updateAvatarState, updateCoverState, userId, onAvatarConfirmed, onCoverConfirmed, abortInFlight]);
+  }, [updateAvatarState, updateCoverState, userId, onAvatarConfirmed, onCoverConfirmed, abortInFlight, scopeMatchesOwner]);
 
   const pickMedia = useCallback(async (type: ProfileMediaType): Promise<void> => {
+    const scope = getAccountScope();
+    if (!scopeMatchesOwner(scope)) return;
     const isAvatar = type === 'avatar';
     const updateState = isAvatar ? updateAvatarState : updateCoverState;
     const previousRemote = isAvatar ? avatar.confirmedRemote : cover.confirmedRemote;
@@ -243,6 +308,7 @@ export function useProfileMediaUpload(
         quality: 0.9,
       });
 
+      if (!scopeMatchesOwner(scope)) return;
       if (result.canceled || !result.assets?.[0]) return;
 
       haptic.medium();
@@ -272,10 +338,13 @@ export function useProfileMediaUpload(
       // Clean up previous local file before overwriting (P1-12)
       const previousEntry = pendingAssetRef.current[type];
       if (previousEntry) {
+        if (!scopeMatchesOwner(scope)) return;
         await deleteLocalFile(previousEntry.localUri);
+        if (!scopeMatchesOwner(scope)) return;
       }
 
       const localUri = await persistProfileMediaUri(asset.uri, type);
+      if (!scopeMatchesOwner(scope)) return;
       pendingAssetRef.current[type] = { asset, localUri };
 
       // Clear any previously committed asset ID for this type
@@ -291,7 +360,7 @@ export function useProfileMediaUpload(
           error: null,
           progress: undefined,
         });
-        await performUpload(type, { asset, localUri }, opId);
+        await performUpload(type, { asset, localUri }, opId, scope);
       } else {
         // New flow: show local preview immediately, upload happens on Save (P0-2)
         updateState({
@@ -303,12 +372,15 @@ export function useProfileMediaUpload(
         });
       }
     } catch (err: unknown) {
+      if (!scopeMatchesOwner(scope)) return;
       const message = err instanceof Error ? err.message : 'Could not select photo';
       updateState({ status: 'failed', error: message });
     }
-  }, [updateAvatarState, updateCoverState, avatar.confirmedRemote, cover.confirmedRemote, haptic, deleteLocalFile, onAvatarConfirmed, onCoverConfirmed, performUpload, abortInFlight]);
+  }, [updateAvatarState, updateCoverState, avatar.confirmedRemote, cover.confirmedRemote, haptic, deleteLocalFile, onAvatarConfirmed, onCoverConfirmed, performUpload, abortInFlight, scopeMatchesOwner]);
 
   const retryMedia = useCallback(async (type: ProfileMediaType): Promise<boolean> => {
+    const scope = getAccountScope();
+    if (!scopeMatchesOwner(scope)) return false;
     const pending = pendingAssetRef.current[type];
     if (!pending) {
       const updateState = type === 'avatar' ? updateAvatarState : updateCoverState;
@@ -318,14 +390,16 @@ export function useProfileMediaUpload(
     const opIdRef = type === 'avatar' ? avatarOpIdRef : coverOpIdRef;
     const opId = ++opIdRef.current;
     try {
-      await performUpload(type, pending, opId);
-      return true;
+      const uploaded = await performUpload(type, pending, opId, scope);
+      return Boolean(uploaded && scopeMatchesOwner(scope));
     } catch {
       return false;
     }
-  }, [performUpload, updateAvatarState, updateCoverState]);
+  }, [performUpload, updateAvatarState, updateCoverState, scopeMatchesOwner]);
 
   const revertMedia = useCallback((type: ProfileMediaType): void => {
+    const scope = getAccountScope();
+    if (!scopeMatchesOwner(scope)) return;
     // Cancel any in-flight upload by incrementing the op ID (P0-3)
     const opIdRef = type === 'avatar' ? avatarOpIdRef : coverOpIdRef;
     opIdRef.current++;
@@ -357,7 +431,7 @@ export function useProfileMediaUpload(
       error: null,
       progress: undefined,
     });
-  }, [avatar.confirmedRemote, cover.confirmedRemote, updateAvatarState, updateCoverState, deleteLocalFile, onAvatarConfirmed, onCoverConfirmed, abortInFlight]);
+  }, [avatar.confirmedRemote, cover.confirmedRemote, updateAvatarState, updateCoverState, deleteLocalFile, onAvatarConfirmed, onCoverConfirmed, abortInFlight, scopeMatchesOwner]);
 
   /**
    * Uploads all pending media and returns asset IDs for the profile patch.
@@ -365,6 +439,8 @@ export function useProfileMediaUpload(
    * Throws if any upload fails (error state is already set per-media).
    */
   const commitMedia = useCallback(async (): Promise<PendingMediaUpdate> => {
+    const scope = getAccountScope();
+    if (!scopeMatchesOwner(scope)) throw new Error('Account changed before profile media could be saved.');
     const result: PendingMediaUpdate = {};
     const errors: string[] = [];
     const tasks: Promise<void>[] = [];
@@ -373,7 +449,7 @@ export function useProfileMediaUpload(
     if (avatarEntry && avatar.pendingLocal) {
       const opId = ++avatarOpIdRef.current;
       tasks.push(
-        performUpload('avatar', avatarEntry, opId)
+        performUpload('avatar', avatarEntry, opId, scope)
           .then((r) => { if (r?.assetId) result.avatarAssetId = r.assetId; })
           .catch((err) => { errors.push(err instanceof Error ? err.message : 'Avatar upload failed'); })
       );
@@ -383,13 +459,14 @@ export function useProfileMediaUpload(
     if (coverEntry && cover.pendingLocal) {
       const opId = ++coverOpIdRef.current;
       tasks.push(
-        performUpload('cover', coverEntry, opId)
+        performUpload('cover', coverEntry, opId, scope)
           .then((r) => { if (r?.assetId) result.coverAssetId = r.assetId; })
           .catch((err) => { errors.push(err instanceof Error ? err.message : 'Cover upload failed'); })
       );
     }
 
     await Promise.all(tasks);
+    if (!scopeMatchesOwner(scope)) throw new Error('Account changed while profile media was uploading.');
 
     // Include asset IDs from successful standalone retries
     if (!result.avatarAssetId && committedAssets.avatar) {
@@ -404,21 +481,30 @@ export function useProfileMediaUpload(
     }
 
     return result;
-  }, [performUpload, avatar.pendingLocal, cover.pendingLocal, committedAssets]);
+  }, [performUpload, avatar.pendingLocal, cover.pendingLocal, committedAssets, scopeMatchesOwner]);
 
   const clearCommittedMedia = useCallback(() => {
+    const scope = getAccountScope();
+    if (!scopeMatchesOwner(scope)) return;
     setCommittedAssets({});
-  }, []);
+  }, [scopeMatchesOwner]);
 
-  const hasUnsavedMedia =
+  const ownerStateIsCurrent = stateOwnerId === userId;
+  const visibleAvatar = ownerStateIsCurrent ? avatar : {
+    confirmedRemote: currentAvatarRemote, pendingLocal: null, status: 'idle' as const, error: null,
+  };
+  const visibleCover = ownerStateIsCurrent ? cover : {
+    confirmedRemote: currentCoverRemote, pendingLocal: null, status: 'idle' as const, error: null,
+  };
+  const hasUnsavedMedia = ownerStateIsCurrent && (
     Boolean(avatar.pendingLocal) ||
     Boolean(cover.pendingLocal) ||
     Boolean(committedAssets.avatar) ||
-    Boolean(committedAssets.cover);
+    Boolean(committedAssets.cover));
 
   return {
-    avatar,
-    cover,
+    avatar: visibleAvatar,
+    cover: visibleCover,
     pickAvatar: () => pickMedia('avatar'),
     pickCover: () => pickMedia('cover'),
     retryAvatar: () => retryMedia('avatar'),

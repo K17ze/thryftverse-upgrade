@@ -44,6 +44,13 @@ import {
 import type { PlaybackState, ProjectedTimeline } from '../core/playback';
 import type { useHaptic } from '../../hooks/useHaptic';
 
+/**
+ * UI state time quantum (ms). Matches CreatorCanvas's EDIT_TIME_QUANTUM_MS —
+ * the canvas already floors render time to 100ms, so React state updates
+ * finer than that would only produce identical re-renders.
+ */
+const UI_TIME_QUANTUM_MS = 100;
+
 // ── Types ────────────────────────────────────────────────────────────
 
 /**
@@ -170,15 +177,33 @@ export function usePosterPlayback({
 
   // Subscribe to clock updates to drive UI state (playhead position, play/pause).
   // The clock emits on every frame during playback (RAF/interval) and on every
-  // transport control call (play/pause/seek/scrub/setRate).
+  // transport control call (play/pause/seek/scrub/setRate). React state is
+  // quantised to the same 100ms bucket CreatorCanvas applies to its
+  // renderTimeMs, so sub-quantum ticks would re-render the composer with an
+  // identical scene (~60fps). Bail out when the quantised time bucket and all
+  // transport fields are unchanged — the JS-driven seek thumb still updates at
+  // ~10Hz because each new bucket emits once.
   const [playbackState, setPlaybackState] = useState<PlaybackState>({
     isPlaying: false,
     currentTimeMs: 0,
     totalDurationMs: 0,
     playbackRate: 1,
   });
+  const lastPlaybackStateRef = useRef<PlaybackState | null>(null);
   useEffect(() => {
     const unsubscribe = playbackClock.subscribe((state) => {
+      const prev = lastPlaybackStateRef.current;
+      if (
+        prev !== null &&
+        prev.isPlaying === state.isPlaying &&
+        prev.playbackRate === state.playbackRate &&
+        prev.totalDurationMs === state.totalDurationMs &&
+        Math.floor(prev.currentTimeMs / UI_TIME_QUANTUM_MS) ===
+          Math.floor(state.currentTimeMs / UI_TIME_QUANTUM_MS)
+      ) {
+        return;
+      }
+      lastPlaybackStateRef.current = state;
       setPlaybackState(state);
     });
     return unsubscribe;

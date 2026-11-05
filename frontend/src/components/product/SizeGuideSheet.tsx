@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
-import { Control, Radius, Space, Typography } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space, Typography } from '../../theme/designTokens';
+import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { resolveSizeGuide, resolveListedGuideSize, type FootwearChartChoice } from '../../domain/sizeGuide';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 
 import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 import { BottomSheet } from '../BottomSheet';
+import { IconSize } from '../../theme/iconTokens';
 
 // ── Component ────────────────────────────────────────────────────────────────
 
@@ -47,7 +49,7 @@ export function SizeGuideSheet({
             </View>
             <Pressable
               onPress={onClose}
-              hitSlop={12}
+              hitSlop={HitSlop.around(IconSize.compact)}
               accessibilityRole="button"
               accessibilityLabel="Close size guide"
             >
@@ -153,7 +155,7 @@ export function SizeGuideSheet({
                 {guide.source ? (
                   <Pressable accessibilityRole="link" accessibilityLabel={guide.source.label}
                     onPress={() => { if (guide.source) void openURL(guide.source.url, guide.source.label); }}
-                    style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                    style={({ pressed }) => ({ minHeight: Control.hit, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                     <Text style={{ color: colors.brand, fontFamily: Typography.family.semibold }}>{guide.source.label} ↗</Text>
                   </Pressable>
                 ) : null}
@@ -198,7 +200,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
     paddingBottom: Space.sm,
-    minHeight: 44 },
+    minHeight: SheetChrome.header.minHeight },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -246,7 +248,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 0.7 },
   tableRow: {
     flexDirection: 'row',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: 44 },
@@ -263,7 +265,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   measureTipRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.sm,
     paddingTop: Space.md,
     marginTop: Space.xs,
@@ -276,7 +278,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   footerNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingTop: Space.md,
     paddingBottom: Space.lg },
   footerText: {

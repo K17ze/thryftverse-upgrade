@@ -97,6 +97,17 @@ export function useBrowseListings({
       // pre-378 rows, platform default is accepting).
       if (browseFilters.openToOffers && listing.acceptsOffers === false) return false;
 
+      // Seller-rating floor — mirrors the server predicate exactly: an
+      // unrated seller never passes a floor (even floor 0), because "no
+      // rating" is not a good rating. `seller.rating` is absent on feed rows
+      // the API did not decorate, so those rows fail closed here too.
+      if (browseFilters.minSellerRating != null) {
+        const sellerRating = listing.seller?.rating;
+        if (sellerRating == null || !Number.isFinite(sellerRating) || sellerRating < browseFilters.minSellerRating) {
+          return false;
+        }
+      }
+
       return true;
     });
 
@@ -143,11 +154,11 @@ export function useBrowseListings({
   const displayListings = useMemo(() => {
     if (backendListings !== null) {
       // Every filter-sheet dimension the request serializes — category,
-      // subcategory, brands CSV, sizes CSV, condition, price bounds, query
-      // and sort — is applied server-side before pagination. Re-narrowing a
-      // sent dimension here would silently shrink an already-filtered page
-      // (sparse pages, counts that disagree with the grid). Only
-      // client-only predicates still run over the returned page.
+      // subcategory, brands CSV, sizes CSV, condition, price bounds, seller
+      // rating floor, query and sort — is applied server-side before
+      // pagination. Re-narrowing a sent dimension here would silently shrink
+      // an already-filtered page (sparse pages, counts that disagree with the
+      // grid). Only client-only predicates still run over the returned page.
       let result = backendListings;
       // Signal rail predicates are client-only (engagement heuristics) —
       // they are never part of the request.

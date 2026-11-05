@@ -12,13 +12,14 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useHaptics } from '../../platform/haptics';
 import { REDUCED_SPRING } from '../../theme/motionTokens';
-import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 const ReanimatedView = Reanimated.View;
 
 const BOX_SIZE = 24;
-const BOX_RADIUS = 6;
+// Pinterest `comp_checkbox_rounding_container_md` = 8dp — `Radius.md`.
+const BOX_RADIUS = Radius.md;
 const BORDER_WIDTH = Stroke.standard;
 const CHECK_PATH = 'M5 12.5 L10 17.5 L19 7';
 
@@ -33,7 +34,7 @@ export interface AppCheckboxProps {
 /**
  * AppCheckbox — the canonical checkbox for Thryftverse.
  *
- * A 24×24pt box with a 6pt radius and a 1.5pt border. When checked, the
+ * A 24×24pt box with an 8pt radius and a 1pt border. When checked, the
  * fill cross-fades to `Colors.brand` and an SVG check mark springs in from
  * scale 0. A selection haptic fires on every toggle, gated by reduced-motion
  * and the haptics rate limiter.
@@ -122,7 +123,9 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       minHeight: Control.row },
     disabled: {
-      opacity: 0.5 },
+      // A disabled checkbox still shows checked/unchecked — data to read, so
+      // it takes the input alpha rather than the action one.
+      opacity: State.disabledInputOpacity },
     box: {
       width: BOX_SIZE,
       height: BOX_SIZE,

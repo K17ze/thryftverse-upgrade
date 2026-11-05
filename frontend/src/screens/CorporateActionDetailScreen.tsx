@@ -689,7 +689,7 @@ function createStyles(colors: ThemeColors) {
     marginTop: Space.xs },
   statusChip: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs / 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
     alignSelf: 'center' },
   statusChipText: {
@@ -707,12 +707,12 @@ function createStyles(colors: ThemeColors) {
     borderRadius: Radius.full },
   tally: {
     marginTop: Space.sm,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   tallyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.xs / 2 },
+    paddingVertical: Space.xxs },
   tallyLabel: {
     width: 56,
     fontSize: TypographyV2.body.size,

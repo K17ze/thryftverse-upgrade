@@ -56,11 +56,19 @@ export interface PublicationInput {
   /** Seller offer opt-out — false closes the Make-offer path. Omitted =
    *  platform default (accepting); never synthesised. */
   acceptsOffers?: boolean;
+  sustainabilityTags?: string[];
   /** Sustainability inputs — real listings columns. */
   materialComposition?: string;
   weightKg?: number;
   /** Structured per-category attributes (R30/R31 registry-validated). */
   attributes?: Record<string, string | number | boolean>;
+  /** Seller-chosen go-live instant (ISO-8601) — the GAP `scheduledAt`
+   *  create field (migration 395 + activation sweep). Omitted = publish
+   *  immediately; the server lands 'scheduled' when the instant is set. */
+  scheduledAt?: string;
+  /** Auto-relist cap (GAP `auto_relist_max` ∈ {0..3}). Omitted = the
+   *  surface does not carry the toggle; 0 = explicitly off. */
+  autoRelistMax?: number;
   /** Status requested on create — 'active' (default) for publish, 'draft'
    *  for server-side draft saves. The committed status can still differ
    *  (e.g. 'risk_pending'); the response status is authoritative. */
@@ -296,9 +304,12 @@ export async function executePublication(
         shippingPayer: input.shippingPayer,
         minOfferPct: input.minOfferPct,
         acceptsOffers: input.acceptsOffers,
+        sustainabilityTags: input.sustainabilityTags,
         materialComposition: input.materialComposition,
         weightKg: input.weightKg,
         attributes: input.attributes,
+        scheduledAt: input.scheduledAt,
+        autoRelistMax: input.autoRelistMax,
       };
 
       try {

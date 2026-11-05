@@ -9,6 +9,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import type { Listing } from '../../domain';
 import { ProductCard } from '../ProductCard';
 import { ProductAnalytics } from '../../platform/product';
+import { ListPrefetch } from '../../constants/listPrefetch';
 
 export interface DiscoveryGridProps {
   items: Listing[];
@@ -104,7 +105,7 @@ export function DiscoveryGrid({
         onEndReached={() => {
           if (onEndReached && hasMore) onEndReached();
         }}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={ListPrefetch.feed}
         ListFooterComponent={
           hasMore ? (
             <View style={styles.footerLoading}>

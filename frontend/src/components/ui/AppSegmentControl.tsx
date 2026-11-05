@@ -34,6 +34,8 @@ interface AppSegmentControlProps<T extends string> {
   optionTextStyle?: StyleProp<TextStyle>;
   optionTextActiveStyle?: StyleProp<TextStyle>;
   fullWidth?: boolean;
+  /** Values that cannot be selected; each renders with `accessibilityState.disabled` (P1-4). */
+  disabledOptions?: string[];
 }
 
 export function AppSegmentControl<T extends string>({
@@ -45,7 +47,8 @@ export function AppSegmentControl<T extends string>({
   optionActiveStyle,
   optionTextStyle,
   optionTextActiveStyle,
-  fullWidth = false }: AppSegmentControlProps<T>) {
+  fullWidth = false,
+  disabledOptions }: AppSegmentControlProps<T>) {
   const { colors } = useAppTheme();
   const { spring, duration } = useMotionConfig();
   const indicatorX = useSharedValue(0);
@@ -96,6 +99,7 @@ export function AppSegmentControl<T extends string>({
       />
       {options.map((option, index) => {
         const isActive = option.value === value;
+        const isDisabled = disabledOptions?.includes(option.value) ?? false;
 
         return (
           <AnimatedPressable
@@ -119,14 +123,16 @@ export function AppSegmentControl<T extends string>({
               isActive && optionActiveStyle,
             ]}
             onPress={() => {
+              if (isDisabled) return;
               if (!isActive) {
                 onChange(option.value);
               }
             }}
+            disabled={isDisabled}
             activeOpacity={0.9}
-            hapticFeedback={isActive ? 'none' : 'selection'}
+            hapticFeedback={isActive || isDisabled ? 'none' : 'selection'}
             accessibilityRole="tab"
-            accessibilityState={{ selected: isActive }}
+            accessibilityState={{ selected: isActive, disabled: isDisabled }}
             accessibilityLabel={option.accessibilityLabel ?? option.label}
           >
             {option.icon}
@@ -134,6 +140,7 @@ export function AppSegmentControl<T extends string>({
               style={[
                 styles.optionText,
                 { color: colors.textSecondary },
+                isDisabled && { color: colors.textMuted },
                 optionTextStyle,
                 isActive && { color: option.activeTextColor ?? colors.textPrimary },
                 isActive && optionTextActiveStyle,

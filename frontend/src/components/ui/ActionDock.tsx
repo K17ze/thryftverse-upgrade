@@ -32,19 +32,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, { SlideInDown } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
-import {
-  Space,
-  Radius,
-  Control,
-  FontFamily,
-  DockConstants,
-  Elevation } from '../../theme/designTokens';
+import { ButtonGeometry, Control, DockConstants, Elevation, FontFamily, Space, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { LiquidGlassBackdrop } from '../LiquidGlassBackdrop';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { useReducedTransparency } from '../../hooks/useReducedMotion';
+import { useReducedMotion, useReducedTransparency } from '../../hooks/useReducedMotion';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -227,7 +220,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    zIndex: 100 },
+    zIndex: ZIndex.sticky },
   container: {
     width: '100%',
     minWidth: 0,
@@ -263,13 +256,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     letterSpacing: TypographyV2.bodyStrong.letterSpacing },
   primaryBtn: {
     flex: 1,
-    height: DockConstants.primaryButtonHeight,
-    borderRadius: Radius.lg,
+    // The dock CTA is a labelled primary action, so it draws the published
+    // button rung (`ButtonGeometry.lg`: 48dp, radius 16) rather than a height
+    // of its own — the label, not the box, is what varies inside the row.
+    minHeight: ButtonGeometry.lg.minHeight,
+    borderRadius: ButtonGeometry.lg.radius,
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: Control.hit },
   primaryLabel: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: FontFamily.bold,
-    letterSpacing: TypographyV2.body.letterSpacing } });
+    // The canonical large-button label: 16sp semibold (Pinterest
+    // `comp_button_large_text_size` carried by the sectionTitle role).
+    fontSize: TypographyV2.sectionTitle.size,
+    lineHeight: TypographyV2.sectionTitle.lineHeight,
+    fontFamily: TypographyV2.sectionTitle.fontFamily,
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing } });

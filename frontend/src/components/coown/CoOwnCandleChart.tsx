@@ -20,7 +20,7 @@ import { View, Text, StyleSheet, ViewStyle, useWindowDimensions, PanResponder, P
 import { Canvas, Rect, Line, Path, Skia, LinearGradient, DashPathEffect, vec } from '@shopify/react-native-skia';
 import Svg, { Path as SvgPath, Line as SvgLine, Rect as SvgRect, Circle as SvgCircle } from 'react-native-svg';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { DIRECTION_COLORS } from '../../constants/colors';
 import { withAlpha } from '../poster/shared/colorUtils';
@@ -811,7 +811,6 @@ const styles = StyleSheet.create({
   rangeChipText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   chartWrap: {
     flexDirection: 'row',
@@ -829,7 +828,6 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
-    letterSpacing: 0.1,
   },
   // Last-price axis tag — sits on the scale at the ray's Y. Subtle fill
   // so it reads over the mid label when they coincide.
@@ -857,7 +855,6 @@ const styles = StyleSheet.create({
   dateAxisLabel: {
     fontSize: TypographyV2.meta.size - 1,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
   },
   emptyWrap: {
     minHeight: CHART_HEIGHT,
@@ -885,13 +882,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
     fontVariant: ['tabular-nums'],
   },
   crosshairVol: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
     fontVariant: ['tabular-nums'],
   },
   lastPriceRow: {
@@ -902,7 +897,7 @@ const styles = StyleSheet.create({
   lastPriceLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
   },
   lastPriceValue: {
@@ -914,7 +909,6 @@ const styles = StyleSheet.create({
   lastPriceAge: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
   },
 });
 

@@ -11,7 +11,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Radius, Elevation } from '../theme/designTokens';
+import { Radius, Elevation, Space } from '../theme/designTokens';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -37,7 +37,9 @@ import { FilterSizeSection } from '../components/filters/FilterSizeSection';
 import { FilterConditionSection } from '../components/filters/FilterConditionSection';
 import { FilterPriceRange } from '../components/filters/FilterPriceRange';
 import { FilterOptionRow } from '../components/filters/FilterOptionRow';
+import { FilterSection } from '../components/filters/FilterSection';
 import { FilterAdvancedSection } from '../components/filters/FilterAdvancedSection';
+import { FacetStack } from '../components/filters/FacetStack';
 import { FilterFooter } from '../components/filters/FilterFooter';
 import { useFilterSheet } from '../hooks/filters/useFilterSheet';
 import { useFilterScreenState } from '../hooks/filters/useFilterScreenState';
@@ -49,6 +51,88 @@ import '../i18n/i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type FilterRoute = RouteProp<RootStackParamList, 'Filter'>;
+
+/** Seller-rating floor values. Every non-null option is a real value the
+ *  backend accepts as `minSellerRating` (0–5). `null` = no floor. */
+export const SELLER_RATING_ANY: number | null = null;
+export const SELLER_RATING_FOUR_STARS = 4;
+export const SELLER_RATING_FOUR_POINT_EIGHT_STARS = 4.8;
+
+interface SellerRatingOption {
+  value: number | null;
+  labelKey: string;
+  accessibilityKey: string;
+}
+
+/** The facet's complete option vocabulary. The visible labels are localized;
+ *  the values are the wire contract and never translated. */
+export const SELLER_RATING_OPTIONS: ReadonlyArray<SellerRatingOption> = [
+  {
+    value: SELLER_RATING_ANY,
+    labelKey: 'sellerRating.any',
+    accessibilityKey: 'sellerRating.anyA11y' },
+  {
+    value: SELLER_RATING_FOUR_STARS,
+    labelKey: 'sellerRating.fourAndUp',
+    accessibilityKey: 'sellerRating.fourAndUpA11y' },
+  {
+    value: SELLER_RATING_FOUR_POINT_EIGHT_STARS,
+    labelKey: 'sellerRating.fourPointEightAndUp',
+    accessibilityKey: 'sellerRating.fourPointEightAndUpA11y' },
+];
+
+interface SellerRatingSectionProps {
+  expanded: boolean;
+  onToggle: () => void;
+  value: number | null;
+  onChange: (next: number | null) => void;
+}
+
+/** Seller-rating facet — a single-select radio list using the sheet's shared
+ *  section/row grammar. "Any" writes null (no floor); the rated options write
+ *  their real numeric floor, which the request serializes as
+ *  `minSellerRating`. Unrated sellers are excluded by the strict server and
+ *  client predicates, so the quiet note says so rather than implying that no
+ *  rating counts as a low one. */
+export function SellerRatingSection({ expanded, onToggle, value, onChange }: SellerRatingSectionProps) {
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('filters');
+  const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
+  const selectedOption = SELLER_RATING_OPTIONS.find((option) => option.value === value);
+
+  return (
+    <FilterSection
+      sectionKey="seller rating"
+      title={t('sections.sellerRating')}
+      expanded={expanded}
+      onToggle={onToggle}
+      count={value != null ? 1 : 0}
+      summary={value != null && selectedOption ? t(selectedOption.labelKey) : undefined}
+    >
+      <View style={styles.optionList}>
+        {SELLER_RATING_OPTIONS.map((option, index) => (
+          <FilterOptionRow
+            key={option.labelKey}
+            role="radio"
+            label={t(option.labelKey)}
+            selected={option.value === value}
+            onPress={() => onChange(option.value)}
+            showDivider={index < SELLER_RATING_OPTIONS.length - 1}
+            accessibilityLabel={t(option.accessibilityKey)}
+          />
+        ))}
+      </View>
+      <View style={sellerRatingStyles.note}>
+        <Text style={styles.statusMeta}>{t('sellerRating.unratedNote')}</Text>
+      </View>
+    </FilterSection>
+  );
+}
+
+const sellerRatingStyles = StyleSheet.create({
+  note: {
+    paddingHorizontal: Space.md,
+    marginTop: Space.sm } });
 
 export default function FilterScreen() {
   const navigation = useNavigation<any>();
@@ -100,6 +184,8 @@ export default function FilterScreen() {
     setPriceMax,
     openToOffers,
     setOpenToOffers,
+    sellerRating,
+    setSellerRating,
     expandedSections,
     toggleSection,
     handleClear,
@@ -173,7 +259,8 @@ export default function FilterScreen() {
     selectedCondition,
     priceMin,
     priceMax,
-    openToOffers });
+    openToOffers,
+    minSellerRating: sellerRating });
 
   // Dynamic facet counts — the refinement panel's per-option result count.
   // Same snapshot semantics as resultCount: in search context these are
@@ -188,7 +275,9 @@ export default function FilterScreen() {
     selectedSizes,
     selectedCondition,
     priceMin,
-    priceMax });
+    priceMax,
+    openToOffers,
+    minSellerRating: sellerRating });
 
   // Min must not exceed max — surfaced inline on the price row so Apply is
   // blocked honestly rather than silently applying an inverted range.
@@ -210,7 +299,8 @@ export default function FilterScreen() {
       condition: selectedCondition as typeof browseFilters.condition,
       priceMin: parsedMin != null && !Number.isNaN(parsedMin) ? parsedMin : null,
       priceMax: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null,
-      openToOffers });
+      openToOffers,
+      minSellerRating: sellerRating });
     track('filter_applied', { filter_name: 'sort', filter_value: activeSort });
     for (const brand of selectedBrands) {
       track('filter_applied', { filter_name: 'brand', filter_value: brand });
@@ -226,6 +316,9 @@ export default function FilterScreen() {
     }
     if (parsedMax != null && !Number.isNaN(parsedMax)) {
       track('filter_applied', { filter_name: 'priceMax', filter_value: parsedMax });
+    }
+    if (sellerRating != null) {
+      track('filter_applied', { filter_name: 'minSellerRating', filter_value: sellerRating });
     }
     closeBottomSheet();
   };
@@ -269,6 +362,14 @@ export default function FilterScreen() {
         a11yRemoveLabel: t('applied.removeA11y', { value: selectedCondition }),
         onRemove: () => setSelectedCondition('Any') });
     }
+    if (sellerRating != null) {
+      const ratingLabel = t('applied.sellerRating', { rating: String(sellerRating) });
+      chips.push({
+        key: 'sellerRating',
+        label: ratingLabel,
+        a11yRemoveLabel: t('applied.removeA11y', { value: ratingLabel }),
+        onRemove: () => setSellerRating(null) });
+    }
     const trimmedMin = priceMin.trim();
     const trimmedMax = priceMax.trim();
     if (trimmedMin !== '' || trimmedMax !== '') {
@@ -300,6 +401,7 @@ export default function FilterScreen() {
     selectedBrands,
     selectedSizes,
     selectedCondition,
+    sellerRating,
     priceMin,
     priceMax,
     openToOffers,
@@ -309,6 +411,7 @@ export default function FilterScreen() {
     toggleBrand,
     toggleSize,
     setSelectedCondition,
+    setSellerRating,
     setPriceMin,
     setPriceMax,
     setOpenToOffers ]);
@@ -395,7 +498,7 @@ export default function FilterScreen() {
             {showFilterLoadingState ? (
               <FilterLoadingState />
             ) : (
-              <>
+              <FacetStack>
                 <FilterSortSection
                   expanded={expandedSections.has('sort')}
                   onToggle={() => toggleSection('sort')}
@@ -403,8 +506,6 @@ export default function FilterScreen() {
                   value={activeSort}
                   onChange={setActiveSort}
                 />
-
-                <View style={filterStyles.sectionDivider} />
 
                 <FilterBrandSection
                   expanded={expandedSections.has('brand')}
@@ -415,8 +516,6 @@ export default function FilterScreen() {
                   counts={facetCounts.brandCounts}
                 />
 
-                <View style={filterStyles.sectionDivider} />
-
                 <FilterSizeSection
                   expanded={expandedSections.has('size')}
                   onToggle={() => toggleSection('size')}
@@ -426,8 +525,6 @@ export default function FilterScreen() {
                   counts={facetCounts.sizeCounts}
                 />
 
-                <View style={filterStyles.sectionDivider} />
-
                 <FilterConditionSection
                   expanded={expandedSections.has('condition')}
                   onToggle={() => toggleSection('condition')}
@@ -436,7 +533,16 @@ export default function FilterScreen() {
                   counts={facetCounts.conditionCounts}
                 />
 
-                <View style={filterStyles.sectionDivider} />
+                {/* Seller rating — the eBay refinement panel's rating floor.
+                    Every rated option is a real `minSellerRating` value; the
+                    strict predicate excludes unrated sellers, so the section
+                    says that outright. */}
+                <SellerRatingSection
+                  expanded={expandedSections.has('sellerRating')}
+                  onToggle={() => toggleSection('sellerRating')}
+                  value={sellerRating}
+                  onChange={setSellerRating}
+                />
 
                 <FilterPriceRange
                   expanded={expandedSections.has('price')}
@@ -452,19 +558,19 @@ export default function FilterScreen() {
                   error={priceRangeInvalid ? t('price.invalidRange') : undefined}
                 />
 
-                <View style={filterStyles.sectionDivider} />
-
                 {/* Open to offers — eBay's "Accepts offers" facet: a single
                     boolean row, not a collapsible section (one value, no
                     list to disclose). Serializes to `acceptsOffers` on
                     /listings and /search/listings. */}
-                <FilterOptionRow
-                  label={t('openToOffers')}
-                  selected={openToOffers}
-                  onPress={() => setOpenToOffers(!openToOffers)}
-                  role="checkbox"
-                  showDivider={false}
-                />
+                <View style={filterStyles.facetRowWrap}>
+                  <FilterOptionRow
+                    label={t('openToOffers')}
+                    selected={openToOffers}
+                    onPress={() => setOpenToOffers(!openToOffers)}
+                    role="checkbox"
+                    showDivider={false}
+                  />
+                </View>
                 {/* Quick price presets — behind the
                     advanced_filters feature flag. Additive; absent when the
                     flag is off (current behaviour). Surfaces quick price
@@ -472,21 +578,18 @@ export default function FilterScreen() {
                     fields — a progressive-disclosure shortcut for power
                     users. */}
                 {advancedFiltersEnabled ? (
-                  <>
-                    <View style={filterStyles.sectionDivider} />
-                    <FilterAdvancedSection
-                      expanded={expandedSections.has('advanced')}
-                      onToggle={() => toggleSection('advanced')}
-                      priceMin={priceMin}
-                      priceMax={priceMax}
-                      onSelectPreset={(min, max) => {
-                        setPriceMin(min);
-                        setPriceMax(max);
-                      }}
-                    />
-                  </>
+                  <FilterAdvancedSection
+                    expanded={expandedSections.has('advanced')}
+                    onToggle={() => toggleSection('advanced')}
+                    priceMin={priceMin}
+                    priceMax={priceMax}
+                    onSelectPreset={(min, max) => {
+                      setPriceMin(min);
+                      setPriceMax(max);
+                    }}
+                  />
                 ) : null}
-              </>
+              </FacetStack>
             )}
 
             </ScrollView>

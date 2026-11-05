@@ -1,3 +1,4 @@
+import {currencyMinorExponent} from '../../../../../packages/domain/fiatMoney';
 /**
  * Fiat ↔ fiat FX service — web port of native services/fxApi.ts.
  * Typed wrappers for the multi-currency wallet contract:
@@ -14,6 +15,13 @@
 
 import { ApiRequestError, fetchJson, isRecord } from '../http';
 import { CURRENCIES, type SupportedCurrencyCode } from '@/lib/constants/currencies';
+import {
+  parseBeneficiariesOrFxError,
+  parseBeneficiaryOrFxError,
+  parseCreateTransferOrFxError,
+  parseTransfersOrFxError,
+  parseTransferOrFxError,
+} from '../../../../../packages/contracts/transfers';
 
 export interface FxRateLeg {
   base: string;
@@ -222,104 +230,8 @@ export async function executeFxQuote(quoteId: string) {
 // writes — maxRetries 0 so a transport failure never silently fires a
 // second attempt (transfer retries go through the idempotency key).
 
-export type BeneficiaryAccountType =
-  | 'iban'
-  | 'sort_code'
-  | 'aba'
-  | 'ifsc'
-  | 'swift_code'
-  | 'local_account';
-
-export interface BeneficiaryFieldCheck {
-  field: string;
-  result: 'pass' | 'fail';
-  detail: string;
-}
-
-/** Mirror of serializeBeneficiary — createdAt/updatedAt can be null when
- *  a timestamp can't be normalised. */
-export interface BeneficiaryPayload {
-  id: string;
-  userId: string;
-  displayName: string;
-  legalName: string | null;
-  countryCode: string;
-  currency: string;
-  accountType: string;
-  fields: Record<string, unknown>;
-  validation: Record<string, unknown>;
-  status: string;
-  createdAt: string | null;
-  updatedAt: string | null;
-}
-
-export interface BeneficiariesResponse {
-  ok: true;
-  beneficiaries: BeneficiaryPayload[];
-}
-
-export interface BeneficiaryResponse {
-  ok: true;
-  beneficiary: BeneficiaryPayload;
-}
-
-export interface CreateBeneficiaryInput {
-  displayName: string;
-  legalName?: string;
-  countryCode: string;
-  currency: string;
-  accountType: BeneficiaryAccountType;
-  fields: Record<string, unknown>;
-}
-
-/** Mirror of serializeTransfer — minor units are strings end-to-end.
- *  `state` is rendered verbatim; TRANSFER_CANCELLABLE_STATES below is the
- *  server-side gate (fxWallet.ts) mirrored for the cancel affordance. */
-export interface TransferPayload {
-  id: string;
-  userId: string;
-  walletId: string;
-  fxQuoteId: string | null;
-  beneficiaryId: string | null;
-  sourceCurrency: string;
-  sourceAmountMinor: string;
-  targetCurrency: string;
-  targetAmountMinor: string;
-  state: string;
-  rail: string | null;
-  railRef: string | null;
-  uetr: string | null;
-  failureCode: string | null;
-  failureMessage: string | null;
-  idempotencyKey: string | null;
-  txId: string | null;
-  fundedAt: string | null;
-  completedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface TransfersResponse {
-  ok: true;
-  transfers: TransferPayload[];
-}
-
-export interface TransferResponse {
-  ok: true;
-  transfer: TransferPayload;
-}
-
-export interface CreateTransferResponse {
-  ok: true;
-  /** true when the idempotency key replayed an already-committed row —
-   *  no money moved twice. */
-  replayed: boolean;
-  transfer: TransferPayload;
-}
-
-/** States the server accepts POST /transfers/:id/cancel for
- *  (fxWallet.ts TRANSFER_CANCELLABLE_STATES). Funded rows are refunded
- *  to the target-currency pocket on cancel. */
+export type * from '../../../../../packages/contracts/transfers';
+import type {BeneficiariesResponse,BeneficiaryResponse,CreateBeneficiaryInput,TransfersResponse,TransferResponse,CreateTransferResponse} from '../../../../../packages/contracts/transfers';
 export const TRANSFER_CANCELLABLE_STATES: ReadonlySet<string> = new Set([
   'QUOTE',
   'AWAITING_FUNDS',
@@ -333,7 +245,9 @@ export async function getBeneficiaries(userId: string, signal?: AbortSignal) {
     undefined,
     { signal },
   );
-  return assertFxOk(payload);
+  const parsed = parseBeneficiariesOrFxError(payload);
+  if (parsed.ok !== true) throw new ApiRequestError(parsed.error, 409, parsed);
+  return parsed;
 }
 
 export async function createBeneficiary(
@@ -358,7 +272,9 @@ export async function createBeneficiary(
     // recipient row, so never auto-replay this write.
     { maxRetries: 0 },
   );
-  return assertFxOk(payload);
+  const parsed = parseBeneficiaryOrFxError(payload);
+  if (parsed.ok !== true) throw new ApiRequestError(parsed.error, 409, parsed);
+  return parsed;
 }
 
 export async function deleteBeneficiary(userId: string, beneficiaryId: string) {
@@ -367,7 +283,9 @@ export async function deleteBeneficiary(userId: string, beneficiaryId: string) {
     { method: 'DELETE' },
     { maxRetries: 0 },
   );
-  return assertFxOk(payload);
+  const parsed = parseBeneficiaryOrFxError(payload);
+  if (parsed.ok !== true) throw new ApiRequestError(parsed.error, 409, parsed);
+  return parsed;
 }
 
 export async function getTransfers(limit = 50, signal?: AbortSignal) {
@@ -376,7 +294,9 @@ export async function getTransfers(limit = 50, signal?: AbortSignal) {
     undefined,
     { signal },
   );
-  return assertFxOk(payload);
+  const parsed = parseTransfersOrFxError(payload);
+  if (parsed.ok !== true) throw new ApiRequestError(parsed.error, 409, parsed);
+  return parsed;
 }
 
 /**
@@ -413,7 +333,9 @@ export async function createTransfer(input: {
     // Money write — never an automatic fresh retry.
     { maxRetries: 0 },
   );
-  return assertFxOk(payload);
+  const parsed = parseCreateTransferOrFxError(payload);
+  if (parsed.ok !== true) throw new ApiRequestError(parsed.error, 409, parsed);
+  return parsed;
 }
 
 export async function cancelTransfer(transferId: string) {
@@ -426,21 +348,15 @@ export async function cancelTransfer(transferId: string) {
     },
     { maxRetries: 0 },
   );
-  return assertFxOk(payload);
+  const parsed = parseTransferOrFxError(payload);
+  if (parsed.ok !== true) throw new ApiRequestError(parsed.error, 409, parsed);
+  return parsed;
 }
 
 // ── Minor-unit helpers ──────────────────────────────────────────────
 // ISO-4217 minor-unit exponents: the 0-dp and 3-dp sets override the
 // 2-dp default used by everything else.
-const MINOR_EXPONENT_OVERRIDES: Record<string, number> = {
-  BIF: 0, CLP: 0, DJF: 0, GNF: 0, ISK: 0, JPY: 0, KMF: 0, KRW: 0,
-  PYG: 0, RWF: 0, UGX: 0, VND: 0, VUV: 0, XAF: 0, XOF: 0, XPF: 0,
-  BHD: 3, IQD: 3, JOD: 3, KWD: 3, LYD: 3, OMR: 3, TND: 3,
-};
-
-export function currencyMinorExponent(currency: string): number {
-  return MINOR_EXPONENT_OVERRIDES[currency.toUpperCase()] ?? 2;
-}
+export {currencyMinorExponent} from '../../../../../packages/domain/fiatMoney';
 
 /** Major units (what the user types) → minor-unit string for the API. */
 export function majorToMinorUnits(majorAmount: number, currency: string): string {

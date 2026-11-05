@@ -6,7 +6,8 @@ import {
   Pressable,
   useWindowDimensions,
   AccessibilityInfo,
-  AppState } from 'react-native';
+  AppState,
+  type ViewToken } from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -26,7 +27,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Image as ExpoImage } from 'expo-image';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Stroke, PressScale, HitSlop } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, PressScale, Radius, Space, Stroke, ZIndex } from '../../theme/designTokens';
+import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { isVideoUri, getCategoryFocalPoint } from '../../utils/media';
 import { CachedImage } from '../CachedImage';
@@ -553,7 +555,7 @@ function VideoPage({
               accessibilityLabel="Play video"
               accessibilityRole="button"
             
-              hitSlop={Control.glyphHitSlop}>
+              hitSlop={HitSlop.around(Control.iconCompact)}>
               <AppIcon name="play" variant="filled" size={IconSize.hero} color="scrimTextPrimary" />
             </Pressable>
           )}
@@ -819,7 +821,7 @@ export function CommerceMediaStage({
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(initialIndex);
-  const listRef = useRef<FlatList<any>>(null);
+  const listRef = useRef<FlatList<ProductMediaItem>>(null);
   const thumbnailListRef = useRef<FlatList<ProductMediaItem>>(null);
   // Zoom hint — shows a subtle magnifying glass on first view, fades out
   // after 2.5s or on first zoom interaction. Airbnb pattern: one-time
@@ -941,7 +943,7 @@ export function CommerceMediaStage({
   // so the callback identity never changes.
   const onActiveIndexChangeRef = useRef(onActiveIndexChange);
   onActiveIndexChangeRef.current = onActiveIndexChange;
-  const onViewableItemsChanged = useCallback(({ viewableItems }: any) => {
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     if (viewableItems.length > 0) {
       const next = viewableItems[0].index ?? 0;
       setActiveIndex(next);
@@ -991,7 +993,7 @@ export function CommerceMediaStage({
               accessibilityState={{ selected: isActive }}
               style={({ pressed }) => [styles.thumbnail, thumbnailPlacement === 'below' && styles.thumbnailBelow, isActive && styles.thumbnailActive, thumbnailPlacement === 'below' && isActive && { borderColor: colors.textPrimary }, pressed && styles.thumbnailPressed]}
 
-              hitSlop={Control.glyphHitSlop}>
+              hitSlop={HitSlop.around(Control.iconCompact)}>
               {/* A video page uses its poster frame as the thumb —
                   a real authored still beats a dark box, and it
                   honours the same focal crop the stills get. Only
@@ -1089,22 +1091,32 @@ export function CommerceMediaStage({
           cluster (eBay/Vinted placement). It must clear the status bar:
           the rail owns the top strip, so the badge hangs one control
           height below it rather than floating at top:8 inside the
-          unsafe area. pointerEvents none — it never intercepts header
-          controls or image gestures. */}
+          unsafe area.
+
+          It is the page's "see all N photos" affordance, not decoration: the
+          badge is the only element that states how many photos exist, so it is
+          the natural entry to the gallery. It used to be `pointerEvents="none"`
+          with role "text", which left the item page with no way to open the
+          full-screen gallery from the media it was describing — eBay's own item
+          page makes its photo count a button ("See all 11 photos"). The badge
+          keeps its visual size and grows its target to the 44dp floor instead of
+          gaining hitSlop. */}
       {mediaItems.length > 1 && (
-        <View
-          style={[
+        <Pressable
+          style={({ pressed }) => [
             styles.countBadge,
             { top: Math.max(topInset, Space.sm) + Control.hit },
+            pressed && styles.countBadgePressed,
           ]}
-          accessibilityLabel={`Image ${activeIndex + 1} of ${mediaItems.length}`}
-          accessibilityRole="text"
-          pointerEvents="none"
+          onPress={() => onOpenFullscreen(activeIndex)}
+          accessibilityRole="button"
+          accessibilityLabel={`See all ${mediaItems.length} photos`}
+          accessibilityHint={`Opens the full-screen gallery at photo ${activeIndex + 1}`}
         >
           <Text style={styles.countBadgeText}>
             {activeIndex + 1}/{mediaItems.length}
           </Text>
-        </View>
+        </Pressable>
       )}
 
       {overlayBottomContent ? (
@@ -1264,6 +1276,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   heroContainer: {
     position: 'relative',
     backgroundColor: colors.surfaceAlt,
+    // heroMedia role (8pt) — Pinterest clips closeup media at rounding_200
+    // (`pin_closeup_rounded_image`). The stage carries the corner grammar
+    // itself rather than relying on each consumer to clip the block.
+    borderRadius: RadiusRoleValue.heroMedia,
     overflow: 'hidden' },
   emptyHero: {
     flex: 1,
@@ -1286,7 +1302,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: Radius.full,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
+    // The pill keeps its drawn size; the *target* grows to the inline-control
+    // floor by centring the label inside a 44dp box. No hitSlop: padding outside
+    // the box would overlap the rail controls above and the image gestures below.
+    minWidth: Control.hit,
+    minHeight: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center',
     zIndex: 9 },
+  countBadgePressed: {
+    opacity: 0.7 },
   countBadgeText: {
     color: colors.scrimTextPrimary,
     fontSize: TypographyV2.meta.size,
@@ -1313,7 +1338,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.background,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: 1 },
+ },
   floatingHeader: {
     position: 'absolute',
     top: 0,
@@ -1322,7 +1347,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
-    zIndex: 10 },
+    zIndex: ZIndex.elevated },
   headerRight: {
     flexDirection: 'row',
     gap: Space.sm },
@@ -1393,8 +1418,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     backgroundColor: colors.overlay,
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.xs / 2 + 1,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xxs + 1,
     borderRadius: Radius.md },
   videoBadgeText: {
     color: colors.scrimTextPrimary,
@@ -1410,8 +1435,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     backgroundColor: colors.overlay,
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.xs / 2 + 1,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xxs + 1,
     borderRadius: Radius.md },
   zoomHintIcon: {
     textShadowColor: colors.overlay,
@@ -1443,12 +1468,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: 52,
     height: 60,
     opacity: 1,
-    padding: 2,
+    padding: Space.xxs,
     borderRadius: Radius.sm,
   },
   thumbnailContent: {
     paddingHorizontal: Space.md,
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   thumbnail: {
     width: 40,
     height: 40,

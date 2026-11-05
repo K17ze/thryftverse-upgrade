@@ -45,15 +45,12 @@ export interface ParcelDeliveryVm {
   quotes: CheckoutDeliveryQuote[];
   /** The quote the parcel is priced on (null only when sellerCovered). */
   selected: CheckoutDeliveryQuote | null;
-  /** Live only — how many items the parcel's postage is billed for.
-   *  Orders are per item, so an N-item parcel is charged N× the quote;
-   *  absent in fixture mode (one flat charge per parcel). */
+  /** Buyer-paid item count for the per-item postage label. */
   chargedItemCount?: number;
-  /** Live only — quoteId → the Σ-per-item charge that option bills the
-   *  parcel (the figure the order writes will sum to). Entries absent
-   *  while any item's quote is unresolved — render '—', never the
-   *  per-item price as if it were the charge. */
+  /** quoteId → the actual group postage charge, live or fixture. */
   optionChargesGbp?: Record<string, number>;
+  /** Seller opted into the max-quote group rate. */
+  combinedPostage?: boolean;
   /** Live only — the parcel's quote fetch is still in flight. */
   quotePending?: boolean;
   /** Live only — the parcel's quote fetch failed (retry lives below the list). */
@@ -156,12 +153,13 @@ export function DeliveryPicker({
           const quote = parcel.selected;
           const parcelName = parcel.sellerName ? `@${parcel.sellerName}` : 'Seller';
           const itemCountLabel =
-            parcel.chargedItemCount && parcel.chargedItemCount > 1
-              ? `${parcel.chargedItemCount} items`
-              : null;
-          // Live parcels are billed per item — the price rendered is the
-          // option's parcel charge (Σ per-item), '—' while unresolved,
-          // never the single-item quote price.
+            parcel.combinedPostage
+              ? 'combined postage rate'
+              : parcel.chargedItemCount && parcel.chargedItemCount > 1
+                ? `${parcel.chargedItemCount} item orders`
+                : null;
+          // Display the actual option charge, which may be per-item sum
+          // or the seller's combined max-quote rate.
           const chargeLabel = quote
             ? parcel.optionChargesGbp
               ? parcel.optionChargesGbp[quote.quoteId] != null
@@ -327,8 +325,10 @@ export function DeliveryPicker({
                 <Icon name="info" size={14} />
                 {active.quotePending
                   ? 'Updating delivery…'
-                  : active.chargedItemCount && active.chargedItemCount > 1
-                    ? `Postage is charged per item — ${active.chargedItemCount} items in this parcel`
+                  : active.combinedPostage
+                    ? 'Combined postage is charged once across these item orders'
+                    : active.chargedItemCount && active.chargedItemCount > 1
+                      ? `Postage is charged per item — ${active.chargedItemCount} item orders`
                     : 'Delivery price updates the order total'}
               </p>
             ) : null}

@@ -135,15 +135,18 @@ const styles = StyleSheet.create({
   },
   toggleTrack: {
     width: Control.chrome,
-    height: Space.md + Space.xs,
+    height: Space.mdLg,
     borderRadius: RadiusRoleValue.pillAvatar,
     borderWidth: Stroke.standard,
     justifyContent: 'center',
-    paddingHorizontal: Space.xs / 2,
+    paddingHorizontal: Space.xxs,
   },
   toggleThumb: {
-    width: Space.md - 2,
-    height: Space.md - 2,
+    // Thumb one rung under the 20pt track — inside the 1pt stroke it
+    // keeps a 1pt breathing edge, the same snug grammar platform
+    // switches draw, with no bespoke arithmetic.
+    width: Space.md,
+    height: Space.md,
     borderRadius: RadiusRoleValue.pillAvatar,
   },
 });

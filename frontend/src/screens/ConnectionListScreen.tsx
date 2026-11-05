@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   View,
   Text,
@@ -30,6 +31,7 @@ import type { FollowListUser } from '../services/profileApi';
 
 import { Radius, Space, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { IconSize } from '../theme/iconTokens';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type ConnectionListRouteProp = RouteProp<RootStackParamList, 'ConnectionList'>;
@@ -189,7 +191,7 @@ export default function ConnectionListScreen() {
               onPress={() => setSearchQuery('')}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              hitSlop={HitSlop.around(16)}
+              hitSlop={HitSlop.around(IconSize.sm)}
             >
               <AppIcon concept="close" variant="filled" size="sm" color="textMuted" decorative />
             </Pressable>
@@ -206,7 +208,7 @@ export default function ConnectionListScreen() {
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.4}
+        onEndReachedThreshold={ListPrefetch.roster}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         drawDistance={400}
@@ -325,14 +327,14 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs + 1,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       height: Control.row - 2,
       borderRadius: Radius.lg,
       backgroundColor: colors.surfaceAlt,
       borderWidth: Stroke.hairline,
       borderColor: colors.border },
     searchIcon: {
-      marginLeft: -Space.xs / 2 },
+      marginLeft: -Space.xxs },
     searchInput: {
       flex: 1,
       fontSize: TypographyV2.body.size,
@@ -344,7 +346,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: Space.md,
       minHeight: Space.xxl + Space.xxl + Space.xs },
     rowPressed: { opacity: 0.6 },
@@ -360,7 +362,7 @@ function createStyles(colors: ThemeColors) {
       minWidth: Control.hit + Space.sm,
       height: Control.row - 4,
       borderRadius: Radius.lg,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       alignItems: 'center',
       justifyContent: 'center' },
     notFollowingBtn: {
@@ -376,7 +378,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.background },
     followingBtnText: {
       color: colors.textSecondary },
-    skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.sm + 2, paddingHorizontal: Space.md, minHeight: Space.xxl + Space.xxl + Space.xs },
+    skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.smPlus, paddingHorizontal: Space.md, minHeight: Space.xxl + Space.xxl + Space.xs },
     skeletonAvatar: { width: 44, height: 44, borderRadius: Radius.xxl, backgroundColor: colors.surfaceAlt },
     skeletonIdentity: { flex: 1, gap: Space.xs },
     skeletonName: { width: '40%', height: TypographyV2.body.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },

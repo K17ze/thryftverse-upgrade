@@ -8,7 +8,7 @@
 // private_profile preference gates authored social content (Looks), not
 // behavioural data, so exposing another user's likes has no privacy-model
 // precedent. Do not add a public-likes surface without an opt-in preference.
-export type UserProfileTab = 'Listings' | 'Looks' | 'About' | 'Reviews';
+export type UserProfileTab = 'Listings' | 'Looks' | 'Boards' | 'About' | 'Reviews';
 export type UserProfileShopSegment = 'forsale' | 'sold';
 export type UserProfileConnectionsSegment = 'followers' | 'following';
 

@@ -189,7 +189,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     minHeight: Control.row,
     paddingVertical: Space.sm,
     borderRadius: RadiusRoleValue.mediaThumbnail,
@@ -224,8 +224,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     minHeight: Control.row, marginHorizontal: Space.md, marginTop: -Space.sm, marginBottom: Space.xs,
   },
   priceDetailsText: {
-    flex: 1, fontFamily: FontFamily.regular,
-    fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight,
+    // 14sp muted secondary line — the eBay "with Buyer Protection" grammar:
+    // one step under the primary price, regular weight, secondary ink.
+    flex: 1, fontFamily: TypographyV2.body.fontFamily,
+    fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight,
+    letterSpacing: TypographyV2.body.letterSpacing,
   },
   izeText: {
     fontSize: TypographyV2.meta.size,

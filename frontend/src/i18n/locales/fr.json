@@ -70,6 +70,9 @@
       "closePickerHint": "Fermer la feuille du sélecteur",
       "goBack": "Retour",
       "backHint": "Revient à l'écran précédent"
+    },
+    "filters": {
+      "removeSellerRating": "Supprimer le filtre de note du vendeur"
     }
   },
   "home": {
@@ -188,6 +191,27 @@
     "follow": {
       "following": "Abonnements",
       "follow": "Suivre"
+    }
+  },
+  "filters": {
+    "sizes": {
+      "searchPlaceholder": "Rechercher des tailles",
+      "clearA11y": "Effacer la recherche de tailles"
+    },
+    "sections": {
+      "sellerRating": "Note du vendeur"
+    },
+    "sellerRating": {
+      "any": "Toutes",
+      "anyA11y": "Toute note de vendeur",
+      "fourAndUp": "4★ et plus",
+      "fourAndUpA11y": "Note du vendeur de 4 sur 5 ou plus",
+      "fourPointEightAndUp": "4.8★ et plus",
+      "fourPointEightAndUpA11y": "Note du vendeur de 4.8 sur 5 ou plus",
+      "unratedNote": "Les vendeurs sans note ne sont pas affichés."
+    },
+    "applied": {
+      "sellerRating": "{{rating}}★ et plus"
     }
   },
   "settings": {
@@ -362,13 +386,23 @@
     }
   },
   "profile": {
-    "userProfile": "Profil de {{name}}"
+    "userProfile": "Profil de {{name}}",
+    "tabs": {
+      "boards": "Boards"
+    },
+    "states": {
+      "loadingBoards": "Chargement des Boards",
+      "loadErrorBoards": "Impossible de charger les Boards",
+      "emptyBoardsTitle": "{{username}} n'a pas encore créé de Boards…",
+      "emptyBoardsBody": ""
+    }
   },
   "listing": {
     "create": {
       "title": "Vendre",
       "createListing": "Créer une annonce",
       "editTitle": "Modifier l'annonce",
+      "errorValidWeight": "Saisissez un poids valide jusqu'à 1000 kg.",
       "listingTitle": "Titre",
       "description": "Description",
       "price": "Prix",
@@ -435,6 +469,13 @@
       "titlePlaceholder": "p. ex. Veste en jean Levi's 501 vintage",
       "descriptionPlaceholder": "Décrivez l'état, la taille et les détails de l'article",
       "selectCategory": "Sélectionner une catégorie",
+      "selectSubcategory": "Sélectionner un type",
+      "sustainability": "Durabilité",
+      "materialComposition": "Composition des matériaux",
+      "materialPlaceholder": "p. ex. 80 % coton, 20 % polyester",
+      "weight": "Poids (kg)",
+      "weightPlaceholder": "p. ex. 0,45",
+      "impactHelper": "Sert à estimer l'impact environnemental de l'article.",
       "selectCondition": "Sélectionner un état",
       "selectSize": "Sélectionner une taille",
       "selectBrand": "Sélectionner une marque",
@@ -489,7 +530,8 @@
       "removeAttachment": "Supprimer la pièce jointe",
       "addAttachment": "Ajouter une pièce jointe",
       "openCamera": "Ouvrir l'appareil photo",
-      "quickReply": "Réponse rapide : {{label}}"
+      "quickReply": "Réponse rapide : {{label}}",
+      "attachmentPreviewA11y": "Aperçu de la pièce jointe {{index}}"
     },
     "conversation": {
       "title": "Messages",
@@ -539,7 +581,9 @@
       "listingHint": "Ouvre la page de détail de l'annonce",
       "scrollToBottom": "Défiler vers le bas{{unread}}",
       "scrollToBottomHint": "Fait défiler jusqu'au dernier message",
-      "unread": ", {{count}} non lu"
+      "unread": ", {{count}} non lu",
+      "boughtBefore": "Vous avez déjà acheté à ce vendeur",
+      "soldBefore": "Vous avez déjà vendu à cet acheteur"
     },
     "requests": {
       "title": "Demandes de message",
@@ -792,6 +836,7 @@
       "subtotal": "Sous-total",
       "shipping": "Livraison",
       "tax": "Taxe",
+      "vatIncluded": "TVA incluse",
       "total": "Total",
       "payNow": "Payer maintenant",
       "paymentMethod": "Moyen de paiement",
@@ -1145,6 +1190,7 @@
     "tabs": {
       "shop": "Boutique",
       "looks": "Looks",
+      "boards": "Boards",
       "about": "À propos",
       "reviews": "Avis"
     },
@@ -1164,6 +1210,14 @@
       "emptyTitle": "Pas encore de Looks",
       "emptySubtitle": "Créez votre premier Look pour mettre en valeur votre style.",
       "createLook": "Créer un Look"
+    },
+    "boards": {
+      "errorTitle": "Impossible de charger vos Boards",
+      "errorSubtitle": "Vérifiez votre connexion et réessayez.",
+      "tryAgain": "Réessayer",
+      "emptyTitle": "Pas encore de Boards",
+      "emptySubtitle": "Créez votre premier Board pour rassembler votre inspiration.",
+      "createBoard": "Créer un Board"
     },
     "about": {
       "coOwnPortfolio": "PORTEFEUILLE CO-PROPRIÉTÉ",
@@ -1222,6 +1276,7 @@
       "holidayMode": "Le mode congés est activé — appuyez pour gérer",
       "importListingsHint": "Lancer un import de catalogue depuis eBay ou un fichier",
       "loadingLooks": "Chargement de vos Looks",
+      "loadingBoards": "Chargement de vos Boards",
       "viewCoOwnPortfolio": "Voir le portefeuille de co-propriété",
       "viewCoOwnPortfolioHint": "Ouvre votre espace de holdings en co-propriété",
       "dismissCompletion": "Masquer la suggestion de complétion de profil",
@@ -2117,28 +2172,28 @@
   },
   "creator": {
     "effects": {
-     "title": "Effets",
-     "closeHint": "Ferme le panneau des effets",
-     "done": "Terminé",
-     "doneHint": "Ferme le panneau des effets",
-     "styleEntry": "Effets de style",
-     "styleEntryHint": "Parcourir les effets photo",
-     "rail": "Préréglages de filtres",
-     "railHint": "Balayez horizontalement pour parcourir les filtres. Maintenez pour comparer avec l'original.",
-     "intensity": "Intensité du filtre",
-     "intensityHint": "Ajuste l’intensité du filtre",
-     "none": "Aucun filtre",
-     "noneHint": "Supprime tout filtre appliqué",
-     "thumbLabel": "Aperçu du filtre {{name}}",
-     "thumbHint": "Applique le filtre {{name}} à votre photo",
-     "auto": "Auto",
-     "applied": "Appliqué",
-     "autoLabel": "Correction automatique des couleurs",
-     "autoRemoveHint": "Supprime la correction automatique des couleurs",
-     "autoApplyHint": "Applique une correction des couleurs en un geste",
-     "empty": "Sélectionnez une photo"
-  },
-   "adjust": {
+      "title": "Effets",
+      "closeHint": "Ferme le panneau des effets",
+      "done": "Terminé",
+      "doneHint": "Ferme le panneau des effets",
+      "styleEntry": "Effets de style",
+      "styleEntryHint": "Parcourir les effets photo",
+      "rail": "Préréglages de filtres",
+      "railHint": "Balayez horizontalement pour parcourir les filtres. Maintenez pour comparer avec l'original.",
+      "intensity": "Intensité du filtre",
+      "intensityHint": "Ajuste l’intensité du filtre",
+      "none": "Aucun filtre",
+      "noneHint": "Supprime tout filtre appliqué",
+      "thumbLabel": "Aperçu du filtre {{name}}",
+      "thumbHint": "Applique le filtre {{name}} à votre photo",
+      "auto": "Auto",
+      "applied": "Appliqué",
+      "autoLabel": "Correction automatique des couleurs",
+      "autoRemoveHint": "Supprime la correction automatique des couleurs",
+      "autoApplyHint": "Applique une correction des couleurs en un geste",
+      "empty": "Sélectionnez une photo"
+    },
+    "adjust": {
       "exposure": "Exposition",
       "contrast": "Contraste",
       "highlights": "Hautes lumières",
@@ -2484,18 +2539,18 @@
     }
   },
   "ageGate": {
-      "statement": "Vous devez avoir 18 ans ou plus pour utiliser Thryftverse.",
-      "declaration": "Il s’agit d’une autodéclaration enregistrée sur votre appareil. Certaines fonctions pourront nécessiter une vérification de l’âge plus tard.",
-      "confirm": "J’ai 18 ans ou plus",
-      "confirmLabel": "Confirmer que j’ai 18 ans ou plus",
-      "confirmHint": "Confirme que vous avez au moins 18 ans et continue vers la place de marché",
-      "under": "J’ai moins de 18 ans",
-      "underLabel": "Indiquer que j’ai moins de 18 ans",
-      "underHint": "Indique que vous êtes en dessous de l’âge requis",
-      "deniedTitle": "Thryftverse est réservé aux 18 ans et plus",
-      "deniedBody": "Cette application est réservée aux personnes âgées de 18 ans ou plus.",
-      "close": "Fermer l’application",
-      "iosCloseHint": "Balayez depuis le bas de l’écran pour fermer l’application."
+    "statement": "Vous devez avoir 18 ans ou plus pour utiliser Thryftverse.",
+    "declaration": "Il s’agit d’une autodéclaration enregistrée sur votre appareil. Certaines fonctions pourront nécessiter une vérification de l’âge plus tard.",
+    "confirm": "J’ai 18 ans ou plus",
+    "confirmLabel": "Confirmer que j’ai 18 ans ou plus",
+    "confirmHint": "Confirme que vous avez au moins 18 ans et continue vers la place de marché",
+    "under": "J’ai moins de 18 ans",
+    "underLabel": "Indiquer que j’ai moins de 18 ans",
+    "underHint": "Indique que vous êtes en dessous de l’âge requis",
+    "deniedTitle": "Thryftverse est réservé aux 18 ans et plus",
+    "deniedBody": "Cette application est réservée aux personnes âgées de 18 ans ou plus.",
+    "close": "Fermer l’application",
+    "iosCloseHint": "Balayez depuis le bas de l’écran pour fermer l’application."
   },
   "pulseFeed": {
     "filter": {
@@ -2545,6 +2600,86 @@
         "opsAlert": "Alerte de service",
         "safetyOutcome": "Contrôle de sécurité terminé"
       }
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "Sélectionner le type",
+    "field": {
+      "subcategory": "Type"
+    },
+    "a11y": {
+      "selectSubcategory": "Sélectionner le type"
+    }
+  },
+  "preview": {
+    "spec": {
+      "subcategory": "Sous-catégorie",
+      "sustainability": "Durabilité",
+      "offers": "Offres"
+    },
+    "section": {
+      "auction": "Enchères"
+    },
+    "auction": {
+      "startingBid": "Mise de départ",
+      "reserve": "Prix de réserve",
+      "duration": "Durée",
+      "hours": "{{hours}} h"
+    },
+    "offers": {
+      "accepted": "Accepte les offres",
+      "notAccepted": "N'accepte pas les offres",
+      "abovePct": "Accepte les offres à partir de {{pct}} % du prix"
+    }
+  },
+  "sell": {
+    "form": {
+      "fields": {
+        "title": "titre",
+        "description": "description",
+        "price": "prix",
+        "category": "catégorie",
+        "subcategory": "sous-catégorie",
+        "brand": "marque",
+        "size": "taille",
+        "condition": "état",
+        "images": "photos",
+        "shippingMethod": "mode de livraison",
+        "shippingPayer": "payeur des frais de port"
+      },
+      "ready": "Prêt à publier",
+      "missing": "Manquant : {{fields}}",
+      "suggested": "Suggéré : {{fields}}",
+      "counter": "{{count}}/{{max}}"
+    },
+    "templates": {
+      "label": "Modèles d'annonces",
+      "hint": "Réutilisez des détails enregistrés — vos photos restent avec cet article",
+      "subtitle": "Réutilisez les détails d'une annonce. Votre titre et vos médias restent avec cet article.",
+      "namePlaceholder": "Nom du modèle",
+      "nameA11y": "Nom du modèle",
+      "save": "Enregistrer les détails actuels comme modèle",
+      "applyA11y": "Appliquer {{name}}",
+      "delete": "Supprimer",
+      "deleteA11y": "Supprimer le modèle {{name}}",
+      "actionFailed": "L'action sur le modèle a échoué"
+    },
+    "quickActions": {
+      "bulkA11y": "Publication en lot — publiez plusieurs articles à la fois",
+      "bulkHint": "Ouvre l'outil de publication en lot",
+      "inventoryA11y": "Tableau de bord de l'inventaire",
+      "inventoryHint": "Ouvre l'écran de gestion de l'inventaire",
+      "hubA11y": "Espace vendeur",
+      "hubHint": "Ouvre le tableau de bord de l'espace vendeur"
+    },
+    "sustainability": {
+      "label": "Durabilité"
+    },
+    "authPhotos": {
+      "add": "Ajouter une photo d'authentification",
+      "addHint": "Ouvre la photothèque",
+      "remove": "Supprimer la photo d'authentification",
+      "photoA11y": "Photo d'authentification {{index}}"
     }
   }
 }

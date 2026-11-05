@@ -21,7 +21,10 @@ import {
   saveNavigationState,
   clearNavigationState,
 } from './navigationPersistence';
-import { withScreenErrorBoundary } from '../components/ScreenErrorBoundary';
+import {
+  ScreenBoundaryLayout,
+  withScreenErrorBoundary,
+} from '../components/ScreenErrorBoundary';
 import { UploadFailureNotifier } from '../creator/surfaces/UploadFailureNotifier';
 
 // Eager — initial routes needed immediately at startup.
@@ -29,6 +32,7 @@ import { UploadFailureNotifier } from '../creator/surfaces/UploadFailureNotifier
 // TabNavigator (MainTabs) is the initial route when authenticated.
 import AuthLandingScreen from '../screens/AuthLandingScreen';
 import TabNavigator from './TabNavigator';
+import { IconSize } from '../theme/iconTokens';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -67,6 +71,22 @@ const customSheetScreenOptions = {
   presentation: 'transparentModal' as const,
   gestureEnabled: false,
 };
+
+// ──────────────────────────────────────────────────────────────────────────
+// Structural screen boundary
+// ----------------------------------------------------------------------------
+// Coverage used to depend on a screen author remembering to pass
+// `getComponent={withScreenErrorBoundary(...)}`. 29 of 180 screens did; a throw
+// in any of the other 151 unmounted the whole navigator and left the user on a
+// blank frame with no way back. A boundary attached to the navigator's `layout`
+// cannot be forgotten, so every current and future screen is covered by
+// construction. The boundary itself lives beside the per-screen HOC so both
+// forms share one implementation.
+//
+// The per-screen `withScreenErrorBoundary` wrappers stay in place: they catch
+// first and carry the screen's real name into the error report. This layout is
+// the safety net underneath them, not a replacement.
+// ──────────────────────────────────────────────────────────────────────────
 
 export default function AppNavigator() {
   const isAuthenticated = useStore((state) => state.isAuthenticated);
@@ -209,6 +229,7 @@ export default function AppNavigator() {
       key={isAuthenticated ? 'authenticated' : 'anonymous'}
       initialRouteName={initialRoute}
       screenOptions={pushScreenOptions}
+      layout={ScreenBoundaryLayout}
       screenListeners={{
         focus: (e) => {
           // Track recently visited screens for the command palette "Recent"
@@ -248,7 +269,16 @@ export default function AppNavigator() {
       <Stack.Screen name="MainTabs" component={TabNavigator} />
 
       {/* ── Commerce ── */}
-      <Stack.Screen name="ItemDetail" getComponent={withScreenErrorBoundary(() => require('../screens/ItemDetailScreen').default, 'ItemDetail')} />
+      {/* getId makes a repeated push of the same product reuse the screen
+          already on the stack instead of duplicating it: recommendation taps
+          use `push` (see openProductDetail), and without an identity those
+          pushes stack identical PDPs. The id is the canonical param for each
+          detail family. */}
+      <Stack.Screen
+        name="ItemDetail"
+        getId={({ params }) => String(params.itemId)}
+        getComponent={withScreenErrorBoundary(() => require('../screens/ItemDetailScreen').default, 'ItemDetail')}
+      />
       <Stack.Screen name="CategoryDetail" getComponent={withScreenErrorBoundary(() => require('../screens/CategoryDetailScreen').default, 'CategoryDetail')} />
       <Stack.Screen name="Browse" getComponent={withScreenErrorBoundary(() => require('../screens/BrowseScreen').default, 'Browse')} />
       <Stack.Screen name="Closet" getComponent={withScreenErrorBoundary(() => require('../screens/ClosetScreen').default, 'Closet')} />
@@ -276,12 +306,20 @@ export default function AppNavigator() {
       <Stack.Screen name="AuctionHome" getComponent={withScreenErrorBoundary(() => require('../screens/AuctionHomeScreen').default, 'AuctionHome')} />
       <Stack.Screen name="SellerAuctionCentre" getComponent={() => require('../screens/SellerAuctionCentreScreen').default} />
       <Stack.Screen name="CreateAuction" getComponent={() => require('../screens/CreateAuctionScreen').default} options={modalScreenOptions} />
-      <Stack.Screen name="AuctionDetail" getComponent={withScreenErrorBoundary(() => require('../screens/AuctionDetailScreen').default, 'AuctionDetail')} />
+      <Stack.Screen
+        name="AuctionDetail"
+        getId={({ params }) => String(params.auctionId)}
+        getComponent={withScreenErrorBoundary(() => require('../screens/AuctionDetailScreen').default, 'AuctionDetail')}
+      />
 
       {/* ── Co-Own / Syndicate ── */}
       <Stack.Screen name="CreateCoOwn" getComponent={() => require('../screens/CreateSyndicateScreen').default} options={modalScreenOptions} />
       <Stack.Screen name="CoOwnHub" getComponent={() => require('../screens/SyndicateHubScreen').default} />
-      <Stack.Screen name="AssetDetail" getComponent={() => require('../screens/AssetDetailScreen').default} />
+      <Stack.Screen
+        name="AssetDetail"
+        getId={({ params }) => String(params.assetId)}
+        getComponent={() => require('../screens/AssetDetailScreen').default}
+      />
       <Stack.Screen name="AssetDueDiligence" getComponent={() => require('../screens/AssetDueDiligenceScreen').default} />
       <Stack.Screen name="Trade" getComponent={() => require('../screens/TradeScreen').default} options={modalScreenOptions} />
       <Stack.Screen name="Portfolio" getComponent={() => require('../screens/PortfolioScreen').default} />
@@ -322,6 +360,10 @@ export default function AppNavigator() {
       <Stack.Screen name="UserProfile" getComponent={withScreenErrorBoundary(() => require('../screens/UserProfileScreen').default, 'UserProfile')} />
       <Stack.Screen name="UserProfileResolve" getComponent={withScreenErrorBoundary(() => require('../screens/UserProfileResolveScreen').default, 'UserProfileResolve')} />
       <Stack.Screen name="ConnectionList" getComponent={() => require('../screens/ConnectionListScreen').default} />
+      {/* Seller reviews — the item page's "See all reviews" row opens this
+          surface directly instead of the profile's Reviews tab. Headerless,
+          like its siblings: the screen renders its own FlagshipHeader. */}
+      <Stack.Screen name="SellerReviews" getComponent={withScreenErrorBoundary(() => require('../screens/SellerReviewsScreen').default, 'SellerReviews')} />
       <Stack.Screen name="LookDetail" getComponent={withScreenErrorBoundary(() => require('../screens/LookDetailScreen').default, 'LookDetail')} />
 
       {/* ── Settings & Account ── (security) */}
@@ -371,6 +413,10 @@ export default function AppNavigator() {
       <Stack.Screen name="SellerEarnings" getComponent={() => require('../screens/SellerEarningsScreen').default} />
       <Stack.Screen name="WalletConvert" getComponent={() => require('../screens/WalletConvertScreen').default} />
       <Stack.Screen name="WalletExchange" getComponent={() => require('../screens/WalletExchangeScreen').default} />
+      <Stack.Screen name="WalletSend" getComponent={() => require('../screens/WalletSendScreen').default} />
+      <Stack.Screen name="CoOwnStatements" getComponent={() => require('../screens/CoOwnStatementsScreen').default} />
+      <Stack.Screen name="CoOwnIssuances" getComponent={() => require('../screens/CoOwnIssuancesScreen').default} />
+      <Stack.Screen name="CoOwnRecurring" getComponent={() => require('../screens/CoOwnRecurringScreen').default} />
       <Stack.Screen name="WalletHistory" getComponent={() => require('../screens/WalletHistoryScreen').default} />
       <Stack.Screen name="MyOrders" getComponent={() => require('../screens/MyOrdersScreen').default} />
       <Stack.Screen name="MyReturns" getComponent={() => require('../screens/MyReturnsScreen').default} />
@@ -541,7 +587,7 @@ function CommandPaletteTrigger() {
   return (
     <Pressable
       onPress={open}
-      hitSlop={HitSlop.around(22)}
+      hitSlop={HitSlop.around(IconSize.standard)}
       style={[triggerStyles.fab, { backgroundColor: colors.overlay }]}
       accessibilityRole="button"
       accessibilityLabel="Open command palette"

@@ -5,7 +5,7 @@ import Reanimated, {
   useAnimatedStyle,
   withSpring } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -122,7 +122,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingTop: Space.sm,
     paddingBottom: Space.xxs,
     gap: Space.md + Space.xs },
+  // A text tab whose box was its label plus `paddingVertical: Space.sm`, which
+  // lands near 34dp - the same padding-derived defect the inbox filter chips had
+  // at 28.6dp on device. The rail's underline is measured from the tab's layout,
+  // so a taller box moves the label up inside it and leaves the underline where
+  // it was. `alignItems` stays: the label is still left-aligned in its tab.
   tab: {
+    minHeight: Control.hit,
+    justifyContent: 'center',
     paddingVertical: Space.sm,
     alignItems: 'flex-start' },
   tabText: {

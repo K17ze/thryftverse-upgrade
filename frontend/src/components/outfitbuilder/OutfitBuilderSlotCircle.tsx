@@ -79,8 +79,8 @@ function createStyles(colors: ThemeColors, slotSize: number) {
   activeRing: {
     position: 'absolute',
     bottom: Space.xs,
-    width: Space.xs + 2,
-    height: Space.xs + 2,
+    width: Space.xsSm,
+    height: Space.xsSm,
     borderRadius: Radius.sm,
     backgroundColor: colors.brand } });
 }

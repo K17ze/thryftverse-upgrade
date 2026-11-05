@@ -4,7 +4,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { SharedTransitionView } from '../SharedTransitionView';
-import { Radius, Space } from '../../theme/designTokens';
+import { Radius, Space, Elevation } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { LookApiItem } from '../../services/looksApi';
@@ -53,7 +53,7 @@ const ProfileLookTile = React.memo(function ProfileLookTile({
         <CachedImage
           uri={isVideo ? (item.posterUrl ?? item.mediaUrl) : item.mediaUrl}
           style={styles.lookImage}
-          containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.md }}
+          containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.xl }}
           contentFit="cover"
           blurhash={item.blurhash ?? undefined}
           previewUri={item.blurhash ? undefined : (item.lqip ?? undefined)}
@@ -76,34 +76,34 @@ const ProfileLookTile = React.memo(function ProfileLookTile({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  lookCard: {},
-  lookImageWrap: { borderRadius: Radius.md, overflow: 'hidden', position: 'relative' },
+  // The card owns the 8pt row gap — matches the shop tile grammar.
+  lookCard: { marginBottom: Space.sm },
+  // Radius.xl media corner — the shared feed pin grammar (16dp).
+  lookImageWrap: { borderRadius: Radius.xl, overflow: 'hidden', position: 'relative' },
   lookImage: { width: '100%', height: '100%' },
   // Small video glyph — white circle with play triangle, subtle shadow
   videoGlyph: {
     position: 'absolute',
-    bottom: 6,
-    right: 6,
-    width: 18,
-    height: 18,
-    borderRadius: Radius.lg,
+    bottom: Space.xsSm,
+    right: Space.xsSm,
+    width: Space.md + Space.xxs,
+    height: Space.md + Space.xxs,
+    borderRadius: Radius.full,
     backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
+    // Elevation.card — the published "lifted element" shadow role.
+    ...Elevation.card,
     shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.18,
-    shadowRadius: 2,
-    elevation: 2,
   },
   // Small tagged-piece indicator — subtle dark dot, no text
   tagGlyph: {
     position: 'absolute',
-    bottom: 6,
-    right: 6,
-    width: 8,
-    height: 8,
-    borderRadius: Radius.sm,
+    bottom: Space.xsSm,
+    right: Space.xsSm,
+    width: Space.sm,
+    height: Space.sm,
+    borderRadius: Radius.full,
     backgroundColor: colors.overlay,
   },
   });

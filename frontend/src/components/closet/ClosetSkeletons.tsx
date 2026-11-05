@@ -39,7 +39,7 @@ export function ClosetMosaicSkeleton() {
 /** 2-column board card loading skeleton (Collections tab). */
 export function ClosetBoardSkeleton() {
   const { width: SCREEN_W } = useWindowDimensions();
-  const cardW = (SCREEN_W - Space.md * 2 - BOARD_GAP) / BOARD_COLS;
+  const cardW = (SCREEN_W - Space.xl - BOARD_GAP) / BOARD_COLS;
   const cardH = cardW / AspectRatio.portrait + 8;
   return (
     <View style={styles.boardWrap}>

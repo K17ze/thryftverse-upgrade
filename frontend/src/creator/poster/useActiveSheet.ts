@@ -20,7 +20,7 @@
  *   if (activeSheet === 'layers') { return <LayersSheet onClose={close} /> }
  *   open('publish'); // closes any previously open sheet
  */
-import { useReducer, useCallback } from 'react';
+import { useReducer, useCallback, useRef } from 'react';
 
 export type ActiveSheet =
   | 'layers'
@@ -55,13 +55,31 @@ function sheetReducer(_state: ActiveSheet, action: SheetAction): ActiveSheet {
 
 export function useActiveSheet() {
   const [activeSheet, dispatch] = useReducer(sheetReducer, null);
+  // The reducer describes a *sequence*, not an intent: two dispatches batched
+  // into one event handler collapse to the last one. That made every
+  // "open a sheet, then close the one I am in" row a dead control — the poster
+  // overflow's Move precisely / Arrange precisely / Resize·rotate / Help rows
+  // dispatched open('a11yMove') and then close(), so the queue ended at null and
+  // nothing opened. `open` now records that an open is in flight for the current
+  // interaction and `close` declines to cancel it.
+  const openInFlight = useRef(false);
 
   const open = useCallback(
-    (sheet: Exclude<ActiveSheet, null>) => dispatch({ type: 'open', sheet }),
+    (sheet: Exclude<ActiveSheet, null>) => {
+      openInFlight.current = true;
+      // Released a macrotask later: the guard only has to survive the dispatches
+      // React batches inside this handler, never a real dismissal the user makes
+      // afterwards.
+      setTimeout(() => { openInFlight.current = false; }, 0);
+      dispatch({ type: 'open', sheet });
+    },
     [],
   );
 
-  const close = useCallback(() => dispatch({ type: 'close' }), []);
+  const close = useCallback(() => {
+    if (openInFlight.current) return;
+    dispatch({ type: 'close' });
+  }, []);
 
   return { activeSheet, open, close } as const;
 }

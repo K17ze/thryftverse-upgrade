@@ -45,7 +45,7 @@ import { SettingsRow } from '../components/settings/SettingsRow';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { t } from '../i18n';
 
-import { Space, Radius, Typography } from '../theme/designTokens';
+import { Control, Space, Radius, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Postage'>;
@@ -390,7 +390,7 @@ function createStyles(colors: ThemeColors) {
     summarySubtitle: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight },
     carrierRow: {
@@ -413,7 +413,7 @@ function createStyles(colors: ThemeColors) {
     carrierMeta: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight },
     pricingNote: {
@@ -441,7 +441,7 @@ function createStyles(colors: ThemeColors) {
     skeletonMeta: {
       width: '65%',
       height: TypographyV2.meta.size,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     skeletonRadio: {
       width: 22,
       height: 22,
@@ -461,14 +461,14 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     pctChips: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
       marginTop: Space.sm },
     pctChip: {
-      minHeight: 36,
+      minHeight: Control.chrome,
       minWidth: 44,
       paddingHorizontal: Space.sm,
       borderRadius: Radius.sm,

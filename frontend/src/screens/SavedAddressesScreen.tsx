@@ -236,7 +236,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
               <View style={styles.addressCardActions}>
                 <AnimatedPressable
                   onPress={() => handleEdit(address)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.micro), bottom: HitSlop.around(IconSize.micro), left: HitSlop.around(IconSize.micro), right: HitSlop.around(IconSize.micro) }}
                   scaleValue={0.95}
                   hapticFeedback="light"
                   accessibilityRole="button"
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   postureSubtitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   skeletonWrap: {
     paddingTop: Space.sm,
     gap: Space.md },
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: Space.md },
   addressCardBody: {
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   addressCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingHorizontal: Space.sm - 2,
+    paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xs - 1,
     borderRadius: Radius.full },
   defaultBadgeText: {
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     letterSpacing: TypographyV2.bodyStrong.letterSpacing,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
-    marginBottom: Space.xs / 2 },
+    marginBottom: Space.xxs },
   addressLine: {
     fontSize: TypographyV2.bodyCopy.size,
     fontFamily: TypographyV2.bodyCopy.fontFamily,
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     lineHeight: TypographyV2.meta.lineHeight,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   listFootnote: {
     fontSize: TypographyV2.metaCopy.size,
     fontFamily: TypographyV2.metaCopy.fontFamily,

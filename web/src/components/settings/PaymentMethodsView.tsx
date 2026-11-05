@@ -29,10 +29,13 @@ import { IconButton } from '@/components/ui/IconButton';
 import { useToast } from '@/components/ui/Toast';
 import { useHydrated } from '@/lib/store/useStore';
 import { useManagedPaymentMethods } from '@/lib/hooks/instrument-queries';
+import { methodsQueryKey } from '@/lib/hooks/instruments/instrumentTypes';
+import { useSession } from '@/lib/session/SessionProvider';
 import { parseApiError } from '@/lib/api/http';
 import { AddCardSheet } from '@/components/checkout/AddPaymentSheets';
 import { ConfirmSheet, type ConfirmSheetState } from '@/components/orders/ConfirmSheet';
 import type { PaymentMethod } from '@/lib/contracts/domain';
+import { useQueryClient } from '@tanstack/react-query';
 
 function methodLabel(pm: PaymentMethod): string {
   if (pm.type === 'bank_account') return pm.bankName ?? 'Bank account';
@@ -90,6 +93,8 @@ function MethodRow({
 }
 
 export function PaymentMethodsView() {
+  const qc = useQueryClient();
+  const { user } = useSession();
   const hydrated = useHydrated();
   const {
     mode,
@@ -165,12 +170,12 @@ export function PaymentMethodsView() {
           icon="card"
           title={
             providerUnavailable
-              ? 'Cards are managed in the app'
+              ? 'Secure card setup is unavailable'
               : 'Couldn’t load payment methods'
           }
           subtitle={
             providerUnavailable
-              ? 'Cards are added and managed through secure tokenisation in the Thryftverse app — saved cards still work on web checkout.'
+              ? 'The payment provider is not available right now. Try again later; saved cards still work on web checkout.'
               : 'Check your connection and try again.'
           }
           actionLabel={providerUnavailable ? undefined : 'Try again'}
@@ -183,7 +188,7 @@ export function PaymentMethodsView() {
           title="No payment methods"
           subtitle={
             mode === 'live'
-              ? 'Cards are added through secure tokenisation in the Thryftverse app — anything you save appears here.'
+              ? 'Add a card securely here. Stripe collects the card details and returns a tokenised payment method.'
               : 'Add a card for faster checkout.'
           }
           actionLabel="Add card"
@@ -244,6 +249,7 @@ export function PaymentMethodsView() {
           if (methods.length === 0) void setDefaultPaymentMethod(created.id);
           show('Card saved', 'success');
         }}
+        onComplete={() => { void qc.invalidateQueries({ queryKey: methodsQueryKey(user?.id ?? null) }); show('Card saved securely', 'success'); }}
       />
 
       <ConfirmSheet sheet={confirm} busy={confirmBusy} onDismiss={() => setConfirm(null)} />

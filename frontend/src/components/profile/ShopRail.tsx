@@ -83,7 +83,7 @@ export function ShopRail({ items, onPressItem, onLongPressItem }: ShopRailProps)
                   <CachedImage
                     uri={item.imageUri}
                     style={styles.image}
-                    containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.md }}
+                    containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.xl }}
                     contentFit="cover"
                     downscaleWidth={CARD_WIDTH}
                   />
@@ -146,7 +146,7 @@ function createStyles(colors: ThemeColors) {
     imageWrap: {
       width: CARD_WIDTH,
       height: CARD_IMAGE_HEIGHT,
-      borderRadius: Radius.md,
+      borderRadius: Radius.xl,
       overflow: 'hidden',
       position: 'relative',
       backgroundColor: colors.surfaceAlt },
@@ -161,10 +161,10 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surfaceAlt },
     pinnedBadge: {
       position: 'absolute',
-      top: 6,
-      left: 6,
-      width: 20,
-      height: 20,
+      top: Space.xsSm,
+      left: Space.xsSm,
+      width: Space.mdLg,
+      height: Space.mdLg,
       borderRadius: Radius.full,
       backgroundColor: colors.overlay,
       alignItems: 'center',
@@ -176,23 +176,23 @@ function createStyles(colors: ThemeColors) {
       bottom: 0,
       left: 0,
       right: 0,
-      height: 44 },
+      height: Space.xlXxl + Space.xs },
     soldLabelWrap: {
       position: 'absolute',
-      bottom: 6,
+      bottom: Space.xsSm,
       left: Space.sm },
     soldText: {
       color: colors.scrimTextPrimary,
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: 0.2,
+      letterSpacing: TypographyV2.meta.letterSpacing,
       ...GlyphShadow.label,
       textShadowColor: colors.shadow },
     price: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textPrimary,
-      marginTop: Space.xs + 1,
+      marginTop: Space.xsSm,
       fontVariant: ['tabular-nums'] as ['tabular-nums'] },
     brand: {
       fontSize: TypographyV2.meta.size,

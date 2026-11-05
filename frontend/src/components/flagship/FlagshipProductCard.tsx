@@ -43,7 +43,7 @@ export function FlagshipProductCard({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: screenWidth } = useWindowDimensions();
-  const cardW = (screenWidth - Space.md * 2 - GAP) / COLUMNS;
+  const cardW = (screenWidth - Space.xl - GAP) / COLUMNS;
   const cardH = cardW / AspectRatio.marketplace; // 4:5 ratio
   const hasVideo = isVideoUri(imageUri);
   const reducedMotion = useReducedMotion();
@@ -104,21 +104,22 @@ export function FlagshipProductCard({
         )}
       </View>
 
-      {/* Metadata below image — flat, no card shell */}
+      {/* Metadata below image — flat, no card shell. Card text stack:
+          price first (the deal signal), then title — Depop/eBay rhythm. */}
       <View style={styles.metaRow}>
-        <Reanimated.Text
-          entering={enter}
-          numberOfLines={2}
-          style={styles.titleText}
-        >
-          {title}
-        </Reanimated.Text>
         <Reanimated.Text
           entering={enter}
           numberOfLines={1}
           style={styles.priceText}
         >
           {price}
+        </Reanimated.Text>
+        <Reanimated.Text
+          entering={enter}
+          numberOfLines={2}
+          style={styles.titleText}
+        >
+          {title}
         </Reanimated.Text>
       </View>
 
@@ -143,7 +144,9 @@ const createStyles = (colors: any) => StyleSheet.create({
   root: {
     marginBottom: Space.md },
   imageWrap: {
-    borderRadius: Radius.lg,
+    // Canonical product-media radius: Radius.xl (16pt) — one tile shape
+    // across feed, browse grid and flagship card (Pinterest LEGO grammar).
+    borderRadius: Radius.xl,
     overflow: 'hidden',
     backgroundColor: colors.surfaceAlt },
   saveBtn: {
@@ -172,13 +175,17 @@ const createStyles = (colors: any) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: FontFamily.medium,
-    color: colors.textPrimary },
-  priceText: {
-    fontSize: TypographyV2.bodyStrong.size,
-    lineHeight: TypographyV2.bodyStrong.lineHeight,
-    fontFamily: FontFamily.bold,
     color: colors.textPrimary,
-    letterSpacing: -0.2 },
+    letterSpacing: TypographyV2.body.letterSpacing },
+  // One grid-price role: priceGrid (15/600) with tabular figures — the
+  // same price grammar the discovery tile ships.
+  priceText: {
+    fontSize: TypographyV2.priceGrid.size,
+    lineHeight: TypographyV2.priceGrid.lineHeight,
+    fontFamily: TypographyV2.priceGrid.fontFamily,
+    color: colors.textPrimary,
+    letterSpacing: TypographyV2.priceGrid.letterSpacing,
+    fontVariant: ['tabular-nums'] },
   sellerText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

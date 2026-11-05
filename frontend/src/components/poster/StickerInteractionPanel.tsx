@@ -20,7 +20,7 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Motion } from '../../theme/motionTokens';
-import { Space, Radius, Control, Stroke, Elevation, HitSlop } from '../../theme/designTokens';
+import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type {
   PosterSticker as ApiPosterSticker,
@@ -286,7 +286,7 @@ function createStickerPanelStyles(colors: ReturnType<typeof useAppTheme>['colors
     color: colors.textMuted,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.5,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' },
   closeBtn: {
     width: Control.hit,
@@ -301,7 +301,7 @@ function createStickerPanelStyles(colors: ReturnType<typeof useAppTheme>['colors
     lineHeight: TypographyV2.sectionTitle.lineHeight,
     marginBottom: Space.sm },
   optionsList: {
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',

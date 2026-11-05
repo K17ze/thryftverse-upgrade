@@ -22,7 +22,7 @@ import Reanimated, {
   ZoomIn,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { Motion } from '../constants/motion';
+import { Motion } from '../theme/motionTokens';
 
 interface StaggeredItemProps {
   children: React.ReactNode;
@@ -51,17 +51,17 @@ export function StaggeredItem({
     switch (animation) {
       case 'fade':
         return FadeIn
-          .duration(Motion.list.enterDuration)
+          .duration(Motion.duration.slow)
           .delay(delay);
       case 'zoom':
         return ZoomIn
-          .duration(Motion.list.enterDuration)
+          .duration(Motion.duration.slow)
           .delay(delay)
           .springify()
-          .damping(Motion.spring.flagshipPop.damping)
-          .stiffness(Motion.spring.flagshipPop.stiffness);
+          .damping(Motion.spring.lift.damping)
+          .stiffness(Motion.spring.lift.stiffness);
       default:
-        return FadeIn.duration(Motion.list.enterDuration).delay(delay);
+        return FadeIn.duration(Motion.duration.slow).delay(delay);
     }
   }, [animation, delay]);
 

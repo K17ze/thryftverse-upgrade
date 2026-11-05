@@ -4,7 +4,7 @@ import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Typography } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   root: {
     flexDirection: 'row',
     gap: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
   },
   imageWrap: {
@@ -201,12 +201,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: -0.2,
   },
   amount: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],
   },
   metaRow: {
@@ -222,7 +220,6 @@ const styles = StyleSheet.create({
   sideText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: Typography.family.bold,
-    letterSpacing: 0.4,
   },
   unitsText: {
     fontSize: TypographyV2.meta.size,
@@ -243,7 +240,6 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: Typography.family.semibold,
-    letterSpacing: 0.3,
   },
   timestamp: {
     fontSize: TypographyV2.meta.size,
@@ -275,7 +271,6 @@ const styles = StyleSheet.create({
   settlementText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: Typography.family.semibold,
-    letterSpacing: 0.3,
   },
   // WS3: failure/recovery disclosure
   failureRow: {

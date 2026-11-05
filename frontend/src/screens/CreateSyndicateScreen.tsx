@@ -13,7 +13,7 @@ import { useCurrencyContext } from '../context/CurrencyContext';
 import { toFiat, toIze, formatIzeAmount } from '../utils/currency';
 import { sanitizeDecimalInput, sanitizeIntegerInput } from '../utils/currencyAuthoringFlows';
 import { getCreateCoOwnInitialState } from '../utils/syndicatePrefill';
-import { createCoOwnAsset, fetchIssuerVerification, signRecourseAgreement } from '../services/marketApi';
+import { createCoOwnAsset, fetchIssuerVerification, signRecourseAgreement, fetchCoOwnPolicy } from '../services/marketApi';
 import { fetchUserListingsFromApi, type ListingApiItem } from '../services/listingsApi';
 import { parseApiError } from '../lib/apiClient';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
@@ -48,7 +48,7 @@ type RouteT = RouteProp<RootStackParamList, 'CreateCoOwn'>;
 
 // The backend enforces a maximum of 20 units per Co-Own issuance.
 // This is a real backend constraint, not a UI-only limit.
-const MAX_UNITS = 20;
+const DEFAULT_MAX_UNITS = 20;
 
 type Stage = 'select' | 'configure' | 'review' | 'recourse';
 
@@ -154,19 +154,38 @@ export default function CreateCoOwnScreen() {
   const [legalVehicleType, setLegalVehicleType] = React.useState<'spv' | 'llc' | 'trust' | 'series_llc' | 'none'>('spv');
   const [legalVehicleName, setLegalVehicleName] = React.useState('');
   const [legalVehicleJurisdiction, setLegalVehicleJurisdiction] = React.useState('');
+  const [issuerJurisdiction, setIssuerJurisdiction] = React.useState('');
   const [custodianName, setCustodianName] = React.useState('');
   const [custodianLocation, setCustodianLocation] = React.useState('');
   const [custodyInsured, setCustodyInsured] = React.useState(false);
   const [custodyInsurer, setCustodyInsurer] = React.useState('');
   const [authenticityMethod, setAuthenticityMethod] = React.useState('');
+  const [provenance, setProvenance] = React.useState('');
+  const [conditionGrade, setConditionGrade] = React.useState('');
+  const [appraisalValueInput, setAppraisalValueInput] = React.useState('');
+  const [appraisalValuedAt, setAppraisalValuedAt] = React.useState('');
+  const [appraisalValuer, setAppraisalValuer] = React.useState('');
+  const [custodyPolicyRef, setCustodyPolicyRef] = React.useState('');
+  const [custodyCoverageInput, setCustodyCoverageInput] = React.useState('');
+  const [buyerProtectionTermsUrl, setBuyerProtectionTermsUrl] = React.useState('');
+  const [buyerProtection, setBuyerProtection] = React.useState(false);
+  const [maxIssuanceUnits, setMaxIssuanceUnits] = React.useState(DEFAULT_MAX_UNITS);
+
+  React.useEffect(() => {
+    let live = true;
+    fetchCoOwnPolicy().then((policy) => {
+      if (live && Number.isInteger(policy.maxIssuanceUnits) && policy.maxIssuanceUnits > 0) setMaxIssuanceUnits(policy.maxIssuanceUnits);
+    }).catch(() => { /* server remains authoritative; keep the last-known UI fallback */ });
+    return () => { live = false; };
+  }, []);
 
   const handleTotalUnitsChange = React.useCallback((value: string) => {
     const sanitized = sanitizeIntegerInput(value);
     if (!sanitized) { setTotalUnitsInput(''); return; }
     const parsed = Math.floor(Number(sanitized));
     if (!Number.isFinite(parsed) || parsed <= 0) { setTotalUnitsInput('1'); return; }
-    setTotalUnitsInput(String(Math.min(MAX_UNITS, parsed)));
-  }, []);
+    setTotalUnitsInput(String(Math.min(maxIssuanceUnits, parsed)));
+  }, [maxIssuanceUnits]);
 
   const fromDisplayToGbp = React.useCallback(
     (amountDisplay: number) => {
@@ -200,8 +219,8 @@ export default function CreateCoOwnScreen() {
     }
 
     const totalUnits = Number(totalUnitsInput);
-    if (!Number.isFinite(totalUnits) || totalUnits < 1 || totalUnits > MAX_UNITS || !Number.isInteger(totalUnits)) {
-      show(`Units must be an integer between 1 and ${MAX_UNITS}`, 'error');
+    if (!Number.isFinite(totalUnits) || totalUnits < 1 || totalUnits > maxIssuanceUnits || !Number.isInteger(totalUnits)) {
+      show(`Units must be an integer between 1 and ${maxIssuanceUnits}`, 'error');
       return;
     }
 
@@ -221,6 +240,7 @@ export default function CreateCoOwnScreen() {
     try {
       const imageUrl = getListingCoverUri(selectedListing.images, selectedListing.imageUrl ?? '');
       const result = await createCoOwnAsset({
+        id: `coown_${selectedListing.id}`.slice(0, 64),
         listingId: selectedListing.id,
         issuerId,
         title: selectedListing.title,
@@ -233,6 +253,7 @@ export default function CreateCoOwnScreen() {
         legalVehicleType,
         legalVehicleName: legalVehicleType !== 'none' ? legalVehicleName.trim() || undefined : undefined,
         legalVehicleJurisdiction: legalVehicleJurisdiction.trim() || undefined,
+          issuerJurisdiction: issuerJurisdiction.trim() || undefined,
         custodianName: custodianName.trim() || undefined,
         custodianLocation: custodianLocation.trim() || undefined,
         custodyInsured: custodyInsured || undefined,
@@ -241,9 +262,18 @@ export default function CreateCoOwnScreen() {
         // Entered methodology is evidence metadata only. Verification must be
         // awarded by the server-side review flow, never asserted by the issuer.
         authenticityStatus: authenticityMethod.trim() ? 'pending' : 'unverified',
+        provenance: provenance.trim() || undefined,
+        conditionGrade: conditionGrade.trim() || undefined,
+        appraisalValueGbp: appraisalValueInput ? Number(appraisalValueInput) : undefined,
+        appraisalValuedAt: appraisalValuedAt ? new Date(appraisalValuedAt).toISOString() : undefined,
+        appraisalValuer: appraisalValuer.trim() || undefined,
+        custodyPolicyRef: custodyPolicyRef.trim() || undefined,
+        custodyCoverageGbp: custodyCoverageInput ? Number(custodyCoverageInput) : undefined,
+        buyerProtection,
+        buyerProtectionTermsUrl: buyerProtectionTermsUrl.trim() || undefined,
       });
       // Store the created asset ID for the recourse signing step
-      const assetId = result.assetId;
+      const assetId = result.asset.id;
       setCreatedAssetId(assetId);
       // Move to the recourse agreement signing stage
       setStage('recourse');
@@ -316,7 +346,7 @@ export default function CreateCoOwnScreen() {
   const canProceedToConfigure = !!selectedListing && canIssue;
   const canProceedToReview = !!selectedListing
     && Number(totalUnitsInput) >= 1
-    && Number(totalUnitsInput) <= MAX_UNITS
+    && Number(totalUnitsInput) <= maxIssuanceUnits
     && Number(unitPriceInput) > 0
     && canIssue;
 
@@ -581,7 +611,7 @@ export default function CreateCoOwnScreen() {
               <View style={styles.formCard}>
                 <View style={styles.formLabelRow}>
                   <Text style={[styles.formLabel, { color: colors.textMuted }]}>Total units</Text>
-                  <Text style={[styles.formHint, { color: colors.textMuted }]}>Max {MAX_UNITS}</Text>
+                  <Text style={[styles.formHint, { color: colors.textMuted }]}>Max {maxIssuanceUnits}</Text>
                 </View>
                 <AppInput
                   value={totalUnitsInput}
@@ -709,12 +739,11 @@ export default function CreateCoOwnScreen() {
                   </AnimatedPressable>
                 </View>
                 {custodyInsured && (
-                  <AppInput
-                    value={custodyInsurer}
-                    onChangeText={setCustodyInsurer}
-                    placeholder="Insurer name"
-                    accessibilityLabel="Custody insurer name"
-                  />
+                  <>
+                    <AppInput value={custodyInsurer} onChangeText={setCustodyInsurer} placeholder="Insurer name" accessibilityLabel="Custody insurer name" />
+                    <AppInput value={custodyPolicyRef} onChangeText={setCustodyPolicyRef} placeholder="Policy reference" accessibilityLabel="Custody policy reference" />
+                    <AppInput value={custodyCoverageInput} onChangeText={setCustodyCoverageInput} placeholder="Coverage amount (GBP)" keyboardType="decimal-pad" accessibilityLabel="Custody coverage amount in GBP" />
+                  </>
                 )}
               </View>
 
@@ -726,6 +755,16 @@ export default function CreateCoOwnScreen() {
                   placeholder="Verification method (e.g. third-party appraisal)"
                   accessibilityLabel="Authenticity verification method"
                 />
+                <AppInput value={provenance} onChangeText={setProvenance} placeholder="Provenance and ownership history" accessibilityLabel="Asset provenance" multiline />
+                  <AppInput value={issuerJurisdiction} onChangeText={setIssuerJurisdiction} placeholder="Issuer jurisdiction (e.g. England and Wales)" accessibilityLabel="Issuer jurisdiction" />
+                <AppInput value={conditionGrade} onChangeText={setConditionGrade} placeholder="Condition grade" accessibilityLabel="Condition grade" />
+                <AppInput value={appraisalValueInput} onChangeText={setAppraisalValueInput} placeholder="Appraisal value (GBP)" keyboardType="decimal-pad" accessibilityLabel="Appraisal value in GBP" />
+                <AppInput value={appraisalValuedAt} onChangeText={setAppraisalValuedAt} placeholder="Appraisal date (YYYY-MM-DD)" accessibilityLabel="Appraisal date" />
+                <AppInput value={appraisalValuer} onChangeText={setAppraisalValuer} placeholder="Appraiser / valuer" accessibilityLabel="Appraisal valuer" />
+                <AnimatedPressable style={[styles.insuranceToggle, { borderColor: buyerProtection ? colors.brand : colors.border }]} onPress={() => setBuyerProtection((v) => !v)} accessibilityRole="switch" accessibilityLabel="Toggle buyer protection" accessibilityState={{ checked: buyerProtection }}>
+                  <Text style={{ color: colors.textPrimary }}>{buyerProtection ? 'Buyer protection disclosed' : 'Buyer protection not offered'}</Text>
+                </AnimatedPressable>
+                {buyerProtection && <AppInput value={buyerProtectionTermsUrl} onChangeText={setBuyerProtectionTermsUrl} placeholder="Buyer protection terms URL" accessibilityLabel="Buyer protection terms URL" />}
               </View>
 
               {/* Estimated value */}
@@ -941,7 +980,7 @@ export default function CreateCoOwnScreen() {
         ) : (
           <AppButton
             title="Next step"
-            icon={<AppIcon name="arrow-forward" size={18} color="background" accessible={false} />}
+            icon={<AppIcon name="arrow-forward" size={IconSize.compact} color="background" accessible={false} />}
             onPress={handleNext}
             variant="primary"
             size="lg"
@@ -1195,7 +1234,7 @@ const styles = StyleSheet.create({
   estimatedSub: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
   },
   stablePreview: {
     alignItems: 'flex-end',
@@ -1303,7 +1342,7 @@ const styles = StyleSheet.create({
   },
   recourseLiabilityBody: {
     flex: 1,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   recourseLiabilityLabel: {
     fontSize: TypographyV2.meta.size,

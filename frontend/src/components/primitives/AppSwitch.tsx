@@ -11,14 +11,13 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useHaptics } from '../../platform/haptics';
 import { REDUCED_SPRING } from '../../theme/motionTokens';
-import { Control, Elevation, Radius, Space } from '../../theme/designTokens';
+import { Control, Elevation, Radius, Space, State } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 const ReanimatedView = Reanimated.View;
 
 const TRACK_WIDTH = 52;
 const TRACK_HEIGHT = 32;
-const TRACK_RADIUS = 16;
 const THUMB_SIZE = 28;
 const THUMB_INSET = 2;
 const THUMB_TRAVEL = TRACK_WIDTH - THUMB_SIZE - THUMB_INSET * 2;
@@ -111,7 +110,9 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       minHeight: Control.row },
     disabled: {
-      opacity: 0.5 },
+      // The switch's on/off state is data that stays readable when locked —
+      // the input alpha, not the action one.
+      opacity: State.disabledInputOpacity },
     label: {
       flex: 1,
       fontSize: TypographyV2.body.size,
@@ -125,13 +126,17 @@ function createStyles(colors: ThemeColors) {
     track: {
       width: TRACK_WIDTH,
       height: TRACK_HEIGHT,
-      borderRadius: TRACK_RADIUS,
+      // The track is a stadium — `Radius.full` (Pinterest `comp_switch`
+      // rounding = 999), not a halved height written as a number.
+      borderRadius: Radius.full,
       justifyContent: 'center',
       paddingHorizontal: THUMB_INSET },
     thumb: {
       width: THUMB_SIZE,
       height: THUMB_SIZE,
-      borderRadius: THUMB_SIZE / 2,
+      // The thumb is a circle — the named shape, not box-halving arithmetic
+      // (`comp_switch` handle rounding = 999).
+      borderRadius: Radius.full,
       backgroundColor: colors.scrimTextPrimary,
       ...Elevation.modal } });
 }

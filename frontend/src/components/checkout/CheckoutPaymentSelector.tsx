@@ -2,9 +2,9 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
-import { Control, Radius, Space } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { CommercePaymentMethod } from '../../services/commerceApi';
 
 interface Props {
@@ -130,7 +130,7 @@ export function CheckoutPaymentSelector({
   );
 }
 
-const createStyles = (colors: any) => StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
@@ -156,7 +156,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   rowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     flex: 1 },
   cardIconWrap: {
     width: 36,
@@ -193,12 +193,12 @@ const createStyles = (colors: any) => StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.brand,
     textTransform: 'uppercase',
-    letterSpacing: 0.5 },
+    letterSpacing: LetterSpacing.caps },
   addCardRow: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: Control.row,
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     paddingVertical: Space.md,
     paddingHorizontal: Space.md,
     marginTop: Space.xs },
@@ -227,4 +227,4 @@ const createStyles = (colors: any) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    letterSpacing: 0.2 } });
+ } });

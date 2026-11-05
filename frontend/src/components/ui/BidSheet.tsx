@@ -13,7 +13,7 @@ import { AppButton } from './AppButton';
 import { AppInput } from './AppInput';
 import { CachedImage } from '../CachedImage';
 import { Meta, Headline } from './Text';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -24,6 +24,7 @@ import { createStableId } from '../../utils/createStableId';
 import { haptics } from '../../utils/haptics';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type { FxRates } from '../../utils/currency';
+import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { AuctionDetailResponse } from '../../services/marketApi';
 import type { AuctionEffectiveState } from '../../hooks/useServerClock';
 import type { AuctionExtensionState } from '../../utils/auctionDetailLogic';
@@ -70,7 +71,7 @@ interface BidSheetProps {
   auction: BidSheetAuctionContext;
   currencyCode: SupportedCurrencyCode;
   fxRates: Partial<FxRates>;
-  formatFromFiat: (amount: number, currency?: SupportedCurrencyCode, opts?: any) => string;
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'];
   /** Returns the committed bid's own response — `auction.extended` is
    *  the truthful per-bid extension signal; the sheet renders it only
    *  from this echo or the reconciled lookup, never inferred. */
@@ -78,7 +79,7 @@ interface BidSheetProps {
   onRefreshDetail: () => Promise<AuctionDetailResponse | null>;
   onReviewBuyNow?: () => void;
   serverClockMs: number;
-  /** Pre-fill the bid input with this amount (GBP) � e.g. from an outbid notification */
+  /** Pre-fill the bid input with this amount (GBP) — e.g. from an outbid notification */
   initialBidAmount?: number;
 }
 
@@ -97,7 +98,7 @@ export function BidSheet({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
   // Map theme colors to the legacy Colors interface so the static
-  // StyleSheet can use themed values. This is a migration bridge �
+  // StyleSheet can use themed values. This is a migration bridge —
   // the static styles below reference these via the `themed` object.
   const themed = {
     textPrimary: colors.textPrimary,
@@ -710,7 +711,7 @@ export function BidSheet({
             <Pressable
               style={styles.dismissLink}
               onPress={handleDismiss}
-              hitSlop={12}
+              hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
               accessibilityLabel="Cancel bid"
             >
@@ -823,7 +824,7 @@ export function BidSheet({
             <Pressable
               style={styles.dismissLink}
               onPress={handleEditFromReview}
-              hitSlop={12}
+              hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
               accessibilityLabel="Edit your bid"
             >
@@ -1023,7 +1024,6 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size,
     color: themed.textMuted,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.8,
     textAlign: 'center',
     marginTop: Space.xs },
   amountContainer: {
@@ -1046,7 +1046,7 @@ const createStyles = (themed: {
     marginBottom: Space.sm,
     fontVariant: ['tabular-nums'] },
   bidContextStack: {
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: themed.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -1060,7 +1060,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size - 2,
     color: themed.textMuted,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.5,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' },
   bidContextValue: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -1090,7 +1090,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: themed.textMuted,
-    letterSpacing: 0.8,
+    letterSpacing: LetterSpacing.caps,
     textAlign: 'center',
     marginBottom: Space.sm,
     textTransform: 'uppercase' },
@@ -1117,7 +1117,7 @@ const createStyles = (themed: {
     fontFamily: TypographyV2.meta.fontFamily,
     fontVariant: ['tabular-nums'] },
   reviewReceipt: {
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingVertical: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: themed.border,
@@ -1131,7 +1131,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size - 2,
     color: themed.textMuted,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.5 },
+ },
   reviewReceiptValue: {
     fontSize: TypographyV2.body.size,
     color: themed.textPrimary,
@@ -1167,7 +1167,7 @@ const createStyles = (themed: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: themed.border,
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: Control.hit,
     justifyContent: 'center' },
   incrementChipPressed: {
     backgroundColor: themed.border,
@@ -1188,7 +1188,7 @@ const createStyles = (themed: {
   confidenceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
@@ -1201,7 +1201,7 @@ const createStyles = (themed: {
   errorRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
@@ -1225,13 +1225,13 @@ const createStyles = (themed: {
     backgroundColor: themed.border,
     marginVertical: Space.xs },
   commitmentBlock: {
-    gap: Space.xs / 2,
+    gap: Space.xxs,
     paddingVertical: Space.xs },
   commitmentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingVertical: Space.xs / 2 },
+    gap: Space.xsSm,
+    paddingVertical: Space.xxs },
   commitmentText: {
     fontSize: TypographyV2.meta.size,
     color: themed.textSecondary,
@@ -1241,8 +1241,8 @@ const createStyles = (themed: {
   extensionNoticeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingVertical: Space.xs / 2,
+    gap: Space.xsSm,
+    paddingVertical: Space.xxs,
     marginTop: Space.xs },
   extensionNoticeText: {
     flex: 1,
@@ -1254,7 +1254,7 @@ const createStyles = (themed: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   extensionSuccessText: {
     fontSize: TypographyV2.body.size,
     color: themed.textSecondary,

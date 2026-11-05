@@ -38,6 +38,7 @@ import {
   processSellerTrustRecompute,
   aggregateAnalyticsDaily,
   sweepScheduledPublications,
+  sweepScheduledListings,
   processBackupExpiryCheck,
   processDsarExport,
   evaluateCoOwnPriceAlerts,
@@ -179,6 +180,9 @@ async function main(): Promise<void> {
       },
       handleScheduledPublicationSweepJob: async ({ reason }) => {
         await sweepScheduledPublications(reason);
+      },
+      handleListingScheduleSweepJob: async ({ reason }) => {
+        await sweepScheduledListings(reason);
       },
       handleBackupExpiryJob: async ({ reason }) => {
         await processBackupExpiryCheck({ reason });

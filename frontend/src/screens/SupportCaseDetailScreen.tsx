@@ -747,7 +747,7 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.sectionTitle.letterSpacing,
       color: colors.textPrimary },
     caseId: {
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       letterSpacing: TypographyV2.meta.letterSpacing },
     metaRow: {
       flexDirection: 'row',
@@ -757,7 +757,7 @@ function createStyles(colors: ThemeColors) {
       borderTopColor: colors.border,
       paddingTop: Space.md },
     metaItem: {
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     metaValue: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
@@ -825,7 +825,7 @@ function createStyles(colors: ThemeColors) {
       width: Stroke.standard,
       flex: 1,
       backgroundColor: colors.border,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       minHeight: Space.lg },
     timelineContent: {
       flex: 1,
@@ -840,7 +840,7 @@ function createStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.bodyCopy.lineHeight,
       fontFamily: TypographyV2.bodyCopy.fontFamily,
       color: colors.textSecondary,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     timelineMeta: {
       flexDirection: 'row',
       alignItems: 'center',

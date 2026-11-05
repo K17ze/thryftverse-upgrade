@@ -8,6 +8,7 @@ import { IconSize } from '../../theme/iconTokens';
 import '../../i18n/i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ThemeColors } from '../../theme/ThemeContext';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { HitSlop } from '../../theme/designTokens';
 import { getSortOptions } from './sortOptions';
 import type { BrowseStyles } from './browseStyles';
@@ -42,9 +43,11 @@ export function BrowseSortMenu({
             hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="radio"
             accessibilityLabel={t('sortMenu.sortByA11y', { label: opt.label })}
-            accessibilityState={{ selected: isActive }}
+            // Radios report through `checked`; VoiceOver only voices
+            // `selected` for tab roles, so the active sort was silent.
+            accessibilityState={{ checked: isActive }}
           >
-            <Text style={[styles.sortMenuItemText, isActive && styles.sortMenuItemTextActive]} maxFontSizeMultiplier={2}>
+            <Text style={[styles.sortMenuItemText, isActive && styles.sortMenuItemTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {opt.label}
             </Text>
             {isActive ? <AppIcon name="checkmark" size={IconSize.sm} color="brand" accessible={false} /> : null}

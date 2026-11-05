@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { useSignupWall } from '../../hooks/useSignupWall';
+import { IconSize } from '../../theme/iconTokens';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -95,7 +96,7 @@ export function HomeHeader({
           {isGuest ? (
             <Pressable
               onPress={() => navigation.navigate('AuthLanding')}
-              hitSlop={HitSlop.around(22)}
+              hitSlop={HitSlop.around(IconSize.standard)}
               accessibilityRole="link"
               accessibilityLabel="Browsing as guest. Tap to sign in."
               accessibilityHint="Opens the sign-in screen"
@@ -195,7 +196,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.medium,
-    letterSpacing: 0.1,
+    letterSpacing: TypographyV2.meta.letterSpacing,
     color: colors.textMuted,
     marginTop: Space.xxs },
   headerRight: {
@@ -246,7 +247,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   notificationBadgeText: {
     color: colors.textInverse,
     fontSize: TypographyV2.meta.size,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: FontFamily.bold,
     lineHeight: TypographyV2.meta.lineHeight,
     fontVariant: ['tabular-nums'] },
 });

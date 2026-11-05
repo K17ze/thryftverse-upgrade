@@ -40,7 +40,7 @@ export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTr
     );
   }
   return (
-    <View style={{ paddingTop: Space.md, paddingBottom: 100 }}>
+    <View style={{ paddingTop: Space.md, paddingBottom: Space.xxl * 2 + Space.xs }}>
       {storefrontSummary?.announcement?.trim() ? (
         <View style={styles.aboutContainer}>
           <Text style={[styles.announcementText, { color: TEXT }]}>
@@ -133,8 +133,9 @@ const styles = StyleSheet.create({
   aboutSectionTitle: {
     fontSize: TypographyV2.label.size,
     fontFamily: FontFamily.bold,
-    letterSpacing: TypographyV2.label.letterSpacing,
-    paddingTop: Space.md + 4,
+    // `label` tracking is uppercase-tuned; this copy is sentence-case.
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    paddingTop: Space.mdLg,
     paddingBottom: Space.sm },
   aboutBio: {
     fontSize: TypographyV2.body.size,
@@ -148,7 +149,7 @@ const styles = StyleSheet.create({
   aboutLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold,
-    letterSpacing: TypographyV2.label.letterSpacing },
+    letterSpacing: TypographyV2.meta.letterSpacing },
   aboutValue: {
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.regular,

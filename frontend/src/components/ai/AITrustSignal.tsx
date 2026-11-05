@@ -39,9 +39,10 @@ import {
   Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
+import { Control, Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AITrustBadge, type AIConfidence } from './AITrustBadge';
+import { IconSize } from '../../theme/iconTokens';
 
 export type { AIConfidence } from './AITrustBadge';
 
@@ -168,7 +169,7 @@ export function AITrustSignal({
           {canExpand && (
             <Pressable
               onPress={toggleExpand}
-              hitSlop={HitSlop.around(16)}
+              hitSlop={HitSlop.around(IconSize.sm)}
               accessibilityRole="button"
               accessibilityLabel={
                 expanded ? 'Hide detailed reasoning' : 'Show detailed reasoning'
@@ -254,7 +255,7 @@ const styles = StyleSheet.create({
     flexShrink: 1 },
   demoPill: {
     borderRadius: Radius.full,
-    paddingHorizontal: Space.xs + 2,
+    paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xxs,
     borderWidth: StyleSheet.hairlineWidth,
     marginLeft: Space.xs },
@@ -270,7 +271,7 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     flexShrink: 0 },
   undoBtn: {
-    minHeight: 32,
+    minHeight: Control.chromeCompact,
     paddingHorizontal: Space.xs,
     alignItems: 'center',
     justifyContent: 'center' },

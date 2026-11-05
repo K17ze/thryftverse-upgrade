@@ -15,6 +15,11 @@ interface UtilityItem {
   accessibilityHint?: string;
 }
 
+// Item box + snap interval share one geometry so the rail can't drift:
+// snap = item width + the gap between items.
+const ITEM_WIDTH = Space.xxl + Space.xxl + Space.xs;
+const ITEM_SNAP = ITEM_WIDTH + Space.sm;
+
 export function ProfileUtilityRail({ items }: { items: UtilityItem[] }) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -33,7 +38,7 @@ export function ProfileUtilityRail({ items }: { items: UtilityItem[] }) {
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={styles.content}
         decelerationRate="fast"
-        snapToInterval={108}
+        snapToInterval={ITEM_SNAP}
         snapToAlignment="start"
       >
         {items.map((item) => {
@@ -82,11 +87,11 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: Space.md,
     gap: Space.sm },
   item: {
-    width: Space.xxl + Space.xxl + Space.xs,
+    width: ITEM_WIDTH,
     minHeight: Space.xxl + Space.xxl - Space.xs,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 1 },
+    gap: Space.xsSm },
   label: {
     color: colors.textPrimary,
     fontFamily: Typography.family.semibold,
@@ -95,11 +100,11 @@ function createStyles(colors: ThemeColors) {
   value: {
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.meta.size - 1,
+    fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight },
   valueWithData: {
     color: colors.brand,
     fontFamily: Typography.family.semibold },
   valuePlaceholder: {
-    height: 12 } });
+    height: Space.smMd } });
 }

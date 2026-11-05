@@ -8,7 +8,7 @@ import {
   TextInput,
 } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Caption, BodyEmphasis } from '../ui/Text';
@@ -17,6 +17,7 @@ import { colorForId, initialsFromName } from '../../utils/avatarColor';
 import { useStore } from '../../store/useStore';
 import type { Conversation } from '../../domain';
 import { BottomSheet } from '../BottomSheet';
+import { IconSize } from '../../theme/iconTokens';
 
 interface ForwardSheetProps {
   visible: boolean;
@@ -83,7 +84,7 @@ export function ForwardSheet({
               onPress={onClose}
               activeOpacity={0.7}
               scaleValue={0.9}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
               accessibilityRole="button"
               accessibilityLabel="Close forward sheet"
             >
@@ -186,7 +187,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textPrimary,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
     },
     list: {
       maxHeight: 400,
@@ -198,7 +199,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.smMd,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: Space.xs,
     },
     avatar: {
@@ -214,7 +215,9 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     avatarInitials: {
-      fontSize: 16,
+      // Sibling grammar (ConnectionListScreen, PublicProfileConnectionsSheet):
+      // avatar initials take the bodyStrong role pair, not a per-surface size.
+      fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       color: colors.textInverse,
     },

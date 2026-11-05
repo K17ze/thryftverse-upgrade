@@ -19,6 +19,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { formatCoOwnIze } from '../../utils/currency';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { formatFullCount } from '../../utils/numberFormat';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface CoOwnDossierProvenanceEvent {
   event: string;
@@ -106,7 +107,7 @@ function SectionHeader({
 }) {
   return (
     <View style={styles.sectionHeader}>
-      <AppIcon name={icon} size={15} color="textMuted" decorative />
+      <AppIcon name={icon} size={IconSize.sm} color="textMuted" decorative />
       <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{title}</Text>
       {badge && (
         <View style={[styles.badge, { backgroundColor: colors.warningSubtle }]}>

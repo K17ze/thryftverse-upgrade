@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, TextInput } from 'react-native';
+import { View, Text, type TextInput } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { PriceInput } from '../price/PriceInput';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { FilterSection } from './FilterSection';
@@ -37,6 +38,21 @@ function FilterPriceRangeBase({ expanded, onToggle, priceMin, priceMax, onChange
 
   const hasBound = priceMin.trim() !== '' || priceMax.trim() !== '';
 
+  // The header row carries the current range in both states — DEP-048 draws
+  // the price facet's skeleton as "label + current-range value, right-
+  // aligned" on the facet header, so the range survives the scroll even while
+  // the facet is open and being edited. Phrasing follows the marketplace
+  // convention for open bounds: an open max reads `Under £50`, an open min
+  // reads `£10+`.
+  const headerSummary = React.useMemo(() => {
+    const min = priceMin.trim();
+    const max = priceMax.trim();
+    if (min && max) return `${currencySymbol}${min} – ${currencySymbol}${max}`;
+    if (max) return `Under ${currencySymbol}${max}`;
+    if (min) return `${currencySymbol}${min}+`;
+    return undefined;
+  }, [priceMin, priceMax, currencySymbol]);
+
   return (
     <FilterSection
       sectionKey="price"
@@ -44,45 +60,36 @@ function FilterPriceRangeBase({ expanded, onToggle, priceMin, priceMax, onChange
       expanded={expanded}
       onToggle={onToggle}
       count={[priceMin.trim() !== '', priceMax.trim() !== ''].filter(Boolean).length}
+      summary={headerSummary}
     >
       <View style={styles.priceRangeRow}>
         <View style={styles.priceInputWrap}>
           <Text style={styles.priceInputLabel}>{t('price.min')}</Text>
-          <View style={styles.priceInputShell}>
-            <Text style={styles.priceCurrencyPrefix}>{currencySymbol}</Text>
-            <TextInput
-              style={styles.priceInput}
-              placeholder="0"
-              placeholderTextColor={colors.textMuted}
-              value={priceMin}
-              onChangeText={onChangeMin}
-              keyboardType="numeric"
-              returnKeyType="next"
-              blurOnSubmit={false}
-              selectTextOnFocus
-              onSubmitEditing={() => maxInputRef.current?.focus()}
-              accessibilityLabel={t('price.minA11y')}
-            />
-          </View>
+          <PriceInput
+            variant="field"
+            value={priceMin}
+            onChangeText={onChangeMin}
+            keyboardType="numeric"
+            placeholder="0"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => maxInputRef.current?.focus()}
+            accessibilityLabel={t('price.minA11y')}
+          />
         </View>
         <Text style={styles.priceRangeDash}>—</Text>
         <View style={styles.priceInputWrap}>
           <Text style={styles.priceInputLabel}>{t('price.max')}</Text>
-          <View style={styles.priceInputShell}>
-            <Text style={styles.priceCurrencyPrefix}>{currencySymbol}</Text>
-            <TextInput
-              ref={maxInputRef}
-              style={styles.priceInput}
-              placeholder={t('price.noLimit')}
-              placeholderTextColor={colors.textMuted}
-              value={priceMax}
-              onChangeText={onChangeMax}
-              keyboardType="numeric"
-              returnKeyType="done"
-              selectTextOnFocus
-              accessibilityLabel={t('price.maxA11y')}
-            />
-          </View>
+          <PriceInput
+            ref={maxInputRef}
+            variant="field"
+            value={priceMax}
+            onChangeText={onChangeMax}
+            keyboardType="numeric"
+            placeholder={t('price.noLimit')}
+            returnKeyType="done"
+            accessibilityLabel={t('price.maxA11y')}
+          />
         </View>
       </View>
       {hasBound ? (

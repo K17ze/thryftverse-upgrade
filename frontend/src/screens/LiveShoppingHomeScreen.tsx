@@ -65,6 +65,7 @@ import {
   persistLocalReminder,
   LiveRemindersUnavailableError } from '../components/live/liveBroadcastApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { ListPrefetch } from '../constants/listPrefetch';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -697,7 +698,7 @@ export default function LiveShoppingHomeScreen() {
             />
           }
           onEndReached={() => void loadMore()}
-          onEndReachedThreshold={0.3}
+          onEndReachedThreshold={ListPrefetch.history}
           ListFooterComponent={
             showLoadMoreFooter ? (
               <LoadMoreFooter

@@ -25,7 +25,7 @@ import {
 } from '../platform/product';
 import { useStore } from '../store/useStore';
 import { useSignupWall } from '../hooks/useSignupWall';
-import { AuctionTerminalResult } from '../components/auction';
+import { AuctionBidTermsProvider, AuctionTerminalResult } from '../components/auction';
 import {
   AuctionDetailHero,
   AuctionDetailStatusBanners,
@@ -42,7 +42,6 @@ import {
   fetchAuctionBidTerms,
   type AuctionBidTerms,
 } from '../services/auctionBidTermsApi';
-import { AuctionBidTermsProvider } from '../components/auction';
 import { track } from '../analytics/track';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -374,6 +373,7 @@ export default function AuctionDetailScreen() {
           bidCount={auction.bidCount}
           watcherCount={auction.watcherCount ?? 0}
           minimumNextBidText={derived.minimumNextBidLockup?.izeText ?? null}
+          viewerMaxBidText={derived.viewerMaxBidText}
         />
 
         {/* ── Terminal result — one compact module, no duplicate title/brand ──

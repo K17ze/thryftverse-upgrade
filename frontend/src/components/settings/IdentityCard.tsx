@@ -123,8 +123,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     marginTop: Space.xs,
-    paddingVertical: Space.xs / 2,
-    paddingHorizontal: Space.xs + 2,
+    paddingVertical: Space.xxs,
+    paddingHorizontal: Space.xsSm,
     borderRadius: Radius.sm,
     alignSelf: 'flex-start' },
   verifiedLabel: {

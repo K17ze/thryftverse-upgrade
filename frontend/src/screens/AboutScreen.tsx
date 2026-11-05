@@ -193,5 +193,5 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: Space.xs - 2 } });
+    marginTop: Space.xxs } });
 }

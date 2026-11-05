@@ -6,6 +6,8 @@ import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { BottomSheet } from '../BottomSheet';
 import { PriceRow } from './PriceRow';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { UK_VAT_STANDARD_RATE } from './vatDisclosure';
 
 interface Props {
   visible: boolean;
@@ -16,6 +18,10 @@ interface Props {
    *  caller via deliveryRowLabel. */
   deliveryRowLabel: string;
   deliveryLabel: string;
+  /** Formatted VAT component already included in the prices. When absent,
+   *  the row still discloses the applicable UK standard rate — a disclosure
+   *  only; the total and every charge stay unchanged. */
+  vatIncludedLabel?: string;
   /** Item verification add-on price label (e.g. "Free") — when set, the
    *  verification row renders between delivery and the protection note. */
   verificationLabel?: string;
@@ -35,13 +41,19 @@ export function CheckoutBreakdownSheet({
   protectionLabel,
   deliveryRowLabel,
   deliveryLabel,
+  vatIncludedLabel,
   verificationLabel,
   walletAppliedLabel,
   useBalance,
   totalLabel,
 }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  // Disclosure only: the VAT component (when the caller has formatted it)
+  // or the applicable standard rate. Never part of the total or a charge.
+  const vatIncludedRowLabel = t('checkout.vatIncluded');
+  const vatIncludedValue = vatIncludedLabel ?? `${Math.round(UK_VAT_STANDARD_RATE * 100)}%`;
 
   return (
     <BottomSheet
@@ -57,6 +69,10 @@ export function CheckoutBreakdownSheet({
           label={deliveryRowLabel}
           value={deliveryLabel}
         />
+        {/* eBay order-summary taxonomy: VAT/sales tax is a first-class row
+            directly after shipping and before any discount/total row. The
+            amount is a disclosure of VAT already inside the price. */}
+        <PriceRow label={vatIncludedRowLabel} value={vatIncludedValue} />
         {verificationLabel ? (
           <PriceRow label="Item verification" value={verificationLabel} />
         ) : null}
@@ -112,7 +128,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Space.xs + 1,
-    paddingTop: Space.xs + 2,
+    paddingTop: Space.xsSm,
   },
   protectionIncludedText: {
     flex: 1,

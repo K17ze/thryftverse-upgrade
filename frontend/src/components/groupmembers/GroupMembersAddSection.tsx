@@ -14,6 +14,8 @@ import { BodyEmphasis, Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createGroupMembersStyles } from './createGroupMembersStyles';
 import type { UserSearchResult } from '../../services/profileApi';
+import { HitSlop } from '../../theme/designTokens'
+import { IconSize } from '../../theme/iconTokens';
 
 export interface GroupMembersAddSectionProps {
   addQuery: string;
@@ -59,7 +61,7 @@ export function GroupMembersAddSection({
         />
         <Pressable
           onPress={onCancel}
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityRole="button"
           accessibilityLabel="Cancel add members"
         >

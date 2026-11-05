@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   root: {
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
-    minHeight: 56 },
+    minHeight: Control.topBar },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.body.fontFamily,
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
     letterSpacing: TypographyV2.meta.letterSpacing,
     lineHeight: TypographyV2.meta.lineHeight },
   rightSlot: {

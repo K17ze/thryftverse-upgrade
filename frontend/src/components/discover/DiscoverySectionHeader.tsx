@@ -66,19 +66,22 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   textBlock: {
     flex: 1,
     flexShrink: 1 },
+  // eBay section grammar: optional quiet eyebrow (the `label` role owns
+  // uppercase + tracking — meta may not draw decorative caps).
   kicker: {
-    fontFamily: Typography.family.medium,
-    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.label.fontFamily,
+    fontSize: TypographyV2.label.size,
     color: colors.textMuted,
     marginBottom: Space.xxs,
-    letterSpacing: 0.5,
+    letterSpacing: TypographyV2.label.letterSpacing,
     textTransform: 'uppercase' },
+  // Subhead — the canonical sectionTitle role (16/600).
   title: {
-    fontFamily: Typography.family.bold,
-    fontSize: TypographyV2.priceList.size,
+    fontFamily: TypographyV2.sectionTitle.fontFamily,
+    fontSize: TypographyV2.sectionTitle.size,
     color: colors.textPrimary,
-    letterSpacing: -0.4,
-    lineHeight: TypographyV2.priceList.lineHeight },
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing,
+    lineHeight: TypographyV2.sectionTitle.lineHeight },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -89,4 +92,4 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
     color: colors.brand,
-    letterSpacing: -0.2 } });
+    letterSpacing: TypographyV2.meta.letterSpacing } });

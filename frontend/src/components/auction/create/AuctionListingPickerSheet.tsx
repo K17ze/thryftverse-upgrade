@@ -10,6 +10,7 @@ import { IconSize } from '../../../theme/iconTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { getListingCoverUri } from '../../../utils/media';
+import { isAuctionPickerEligibleStatus } from './auctionDraft';
 import type { Listing } from '../../../domain';
 
 interface Props {
@@ -30,10 +31,16 @@ export function AuctionListingPickerSheet({ visible, listings, selectedId, onSel
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [query, setQuery] = useState('');
 
+  // The sheet is the eligibility boundary too: whatever the caller passes,
+  // statuses that cannot carry an auction (sold/draft/paused/risk_pending/
+  // completed/ended — see AUCTION_PICKER_EXCLUDED_STATUSES) never render
+  // as options. The screen already filters upstream; this keeps the rule
+  // true for every caller.
   const filtered = useMemo(() => {
+    const eligible = listings.filter((l) => isAuctionPickerEligibleStatus(l.status));
     const q = query.trim().toLowerCase();
-    if (!q) return listings;
-    return listings.filter((l) =>
+    if (!q) return eligible;
+    return eligible.filter((l) =>
       (l.title ?? '').toLowerCase().includes(q) || (l.brand ?? '').toLowerCase().includes(q));
   }, [listings, query]);
 
@@ -117,7 +124,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       borderRadius: Radius.md,
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       fontSize: TypographyV2.body.size,
       color: colors.textPrimary,
       backgroundColor: colors.surfaceAlt },
@@ -131,7 +138,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       paddingHorizontal: Space.xs,
       borderRadius: Radius.md },
     rowSelected: { backgroundColor: colors.brandSubtle },

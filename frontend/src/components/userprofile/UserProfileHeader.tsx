@@ -251,18 +251,18 @@ const styles = StyleSheet.create({
   awayBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     marginHorizontal: Space.md,
     marginTop: Space.sm,
     marginBottom: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.md - 2,
+    paddingVertical: Space.smMd,
     borderRadius: RadiusRoleValue.contentBlock,
     borderWidth: StyleSheet.hairlineWidth,
   },
   awayBannerTextWrap: {
     flex: 1,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   awayBannerTitle: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     paddingBottom: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     marginTop: Space.xs,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   traderClassification: {
     fontSize: TypographyV2.meta.size,

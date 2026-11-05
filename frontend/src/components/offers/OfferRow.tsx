@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
@@ -15,6 +15,7 @@ import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
 import { getReservationNoticeState } from '../checkout/checkoutViewModels';
 import type { ListingOffer, ListingOfferStatus } from '../../services/listingOffersApi';
 import { isLikerOffer, offerAuthorId } from './offerChains';
+import { IconSize } from '../../theme/iconTokens';
 
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 
@@ -446,7 +447,7 @@ export function OfferRow({
                 style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
                 onPress={() => onAction(offer, action)}
                 disabled={isActing}
-                hitSlop={6}
+                hitSlop={HitSlop.around(IconSize.compact)}
                 accessibilityRole="button"
                 accessibilityLabel={`${label} — ${listingTitle ?? t('offers:row.listingFallback')}, ${amount}`}
                 accessibilityState={{ disabled: isActing, busy: isActing }}

@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.sm,
   },
   warningText: {

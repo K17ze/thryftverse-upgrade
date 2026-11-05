@@ -5,7 +5,9 @@
  * PosterSheetStack.tsx.
  */
 import React from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text } from 'react-native';
+// Same arbitration + keyboard handling as the other sheet content.
+import { SheetScrollView as ScrollView } from '../../shared/SheetScrollView';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { IconSize } from '../../../theme/iconTokens';

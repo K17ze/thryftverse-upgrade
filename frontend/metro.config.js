@@ -2,6 +2,9 @@ const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
+// Shared contracts/domain modules contain no native dependencies. Metro must
+// watch them as well as the app so native and browser consume the same code.
+config.watchFolders = [...new Set([...(config.watchFolders || []), path.resolve(__dirname, '../packages')])];
 
 // Ensure transitive CJS helpers are resolvable from all packages.
 config.resolver = config.resolver || {};

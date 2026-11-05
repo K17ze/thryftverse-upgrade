@@ -20,7 +20,6 @@ import { SaveToCollectionModal } from '../components/closet/SaveToCollectionModa
 import { EmptyState } from '../components/EmptyState';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SkeletonLoader } from '../components/SkeletonLoader';
-import { DISCOVERY_GRID_INSET, DISCOVERY_GRID_PADDING } from '../components/discovery/unifiedDiscoveryStyles';
 import { fetchFilteredListings } from '../services/listingsApi';
 import { mapListingToDiscoverySummary } from '../contracts/DiscoveryListingSummary';
 import type { Listing } from '../domain';
@@ -188,7 +187,7 @@ export default function ExploreCollectionScreen() {
               <View key={col} style={styles.loadingColumn}>
                 {SKELETON_HEIGHTS.filter((_, i) => i % 2 === col).map((height, i) => (
                   <View key={i} style={styles.loadingCard}>
-                    <SkeletonLoader width="100%" height={height} borderRadius={Radius.lg} />
+                    <SkeletonLoader width="100%" height={height} borderRadius={Radius.xl} />
                     <SkeletonLoader width="60%" height={12} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
                   </View>
                 ))}
@@ -230,6 +229,8 @@ export default function ExploreCollectionScreen() {
         onItemSaveToggle={handleSaveToggle}
         onItemSaveLongPress={handleSaveLongPress}
         isItemSaved={isItemSaved}
+        gap={GRID_GAP}
+        horizontalPadding={GRID_EDGE}
         listHeaderComponent={listHeader}
         refreshControl={
           <RefreshControl
@@ -248,9 +249,12 @@ export default function ExploreCollectionScreen() {
   );
 }
 
-// Matches PinterestMasonryGrid's default gap so the loading frame and the
-// meta line land on the same geometry as the rendered tiles.
-const GRID_GAP = Space.xs + 2;
+// Pinterest grid grammar: one 8pt cell gutter and a 16pt page edge. The
+// grid's container inset derives from the same pair (edge − gap/2), so the
+// loading frame and the meta line land on the same geometry as the tiles.
+const GRID_GAP = Space.sm;
+const GRID_EDGE = Space.md;
+const GRID_INSET = Math.max(GRID_EDGE - GRID_GAP / 2, 0);
 
 // Varied tile heights — the loading frame mirrors the masonry rhythm rather
 // than a uniform catalogue grid (AGENTS.md §14).
@@ -260,9 +264,9 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
   return StyleSheet.create({
     headerInfo: {
       // Bleed out of the grid's content inset, then re-apply the tile
-      // gutter as padding so the meta line aligns with the tiles.
-      marginHorizontal: -DISCOVERY_GRID_INSET,
-      paddingHorizontal: DISCOVERY_GRID_PADDING,
+      // rail as padding so the meta line aligns with the tile edge.
+      marginHorizontal: -GRID_INSET,
+      paddingHorizontal: GRID_EDGE,
       paddingTop: Space.xs,
       paddingBottom: Space.sm },
     headerMeta: {
@@ -279,7 +283,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       flexDirection: 'row',
       gap: GRID_GAP },
     loadingColumn: {
-      width: (screenWidth - Space.md * 2 - GRID_GAP) / 2 },
+      width: (screenWidth - Space.xl - GRID_GAP) / 2 },
     loadingCard: {
       marginBottom: Space.sm } });
 }

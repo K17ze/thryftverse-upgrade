@@ -31,7 +31,7 @@ import {
   type IconColorRole,
 } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Stroke } from '../../theme/designTokens';
+import { Radius, Stroke } from '../../theme/designTokens';
 import { HOUSE_GLYPHS, isHouseGlyphName } from './HouseGlyphs';
 
 export interface AppIconProps {
@@ -205,7 +205,8 @@ export const AppIcon = memo(function AppIcon({
         {
           width: dotSize,
           height: dotSize,
-          borderRadius: dotSize / 2,
+          // A circle is a named shape (`Radius.full`), not halved arithmetic.
+          borderRadius: Radius.full,
           backgroundColor: resolvedIndicatorColor,
           borderColor: colors.surface,
         },

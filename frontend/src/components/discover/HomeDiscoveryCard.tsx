@@ -20,9 +20,8 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { useProductSave } from '../../hooks/useProductSave';
 import { SaveToCollectionModal } from '../closet/SaveToCollectionModal';
 import { recordPromotionClick } from '../../services/promotionsApi';
-import { Space, FontFamily, Control, GlyphShadow } from '../../theme/designTokens';
+import { Space, FontFamily, Control, GlyphShadow, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -207,14 +206,17 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                 {item.disclosure}
               </Text>
             ) : null}
-            <Text
-              style={styles.identity}
-              numberOfLines={2}
-            >
-              {item.identity.primary}
-            </Text>
+            {/* Card text stack — price first (the deal signal), then the
+                title, then secondary meta. Depop/eBay rhythm. */}
             <View style={styles.metaInfoRow}>
               <View style={styles.priceRow}>
+                {formattedOriginalPrice ? (
+                  // The reference's small sale tag — a fixed micro price-tag
+                  // glyph inline in the price row, beside the struck-through
+                  // original (DEP-010 `discountPriceTagSmall` / DEP-014
+                  // `saleIcon` 12×12). Same grammar the browse card ships.
+                  <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
+                ) : null}
                 <Text style={styles.price}>
                   {formattedPrice}
                 </Text>
@@ -233,6 +235,12 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                 </View>
               )}
             </View>
+            <Text
+              style={styles.identity}
+              numberOfLines={2}
+            >
+              {item.identity.primary}
+            </Text>
             {item.context && (
               <Text style={styles.contextText} numberOfLines={1}>
                 {item.context.text}
@@ -260,7 +268,9 @@ const createStyles = (colors: ThemeColors) =>
       width: '100%' },
     mediaWrap: {
       position: 'relative',
-      borderRadius: RadiusRoleValue.mediaThumbnail,
+      // Canonical product-media radius: Radius.xl (16pt) — one tile shape
+      // across feed, browse grid and flagship card (Pinterest LEGO grammar).
+      borderRadius: Radius.xl,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt },
     sharedMedia: {
@@ -282,7 +292,7 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: FontFamily.medium,
       color: colors.textMuted,
-      letterSpacing: 0.3 } as TextStyle,
+      letterSpacing: TypographyV2.meta.letterSpacing } as TextStyle,
     // Save glyph: 44pt transparent hit area, 22pt visible icon, top-right
     saveButton: {
       position: 'absolute',
@@ -299,7 +309,7 @@ const createStyles = (colors: ThemeColors) =>
       textShadowColor: colors.shadow },
     // ── Below-media metadata ──
     meta: {
-      paddingTop: Space.xs + 1,
+      paddingTop: Space.xsSm,
       paddingHorizontal: Space.xxs },
     // Paid-placement disclosure — quiet text-only label above the identity.
     // Server-stamped verbatim; subtle muted ink, no pill, no icon chrome
@@ -310,13 +320,15 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       letterSpacing: TypographyV2.meta.letterSpacing } as TextStyle,
-    // Identity: 14sp, medium weight, max 2 lines
+    // Identity: 14sp, medium weight, max 2 lines — sits one hairline beat
+    // under the price row (price → title → meta rhythm).
     identity: {
       fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight,
       fontFamily: FontFamily.medium,
       color: colors.textPrimary,
-      letterSpacing: TypographyV2.body.letterSpacing } as TextStyle,
+      letterSpacing: TypographyV2.body.letterSpacing,
+      marginTop: Space.xxs } as TextStyle,
     // Price row: current price + optional strikethrough original
     priceRow: {
       flexDirection: 'row',
@@ -329,16 +341,15 @@ const createStyles = (colors: ThemeColors) =>
       flexWrap: 'wrap',
       alignItems: 'baseline',
       columnGap: Space.sm,
-      rowGap: Space.xxs,
-      marginTop: Space.xxs },
-    // Price: 15sp, semibold, tabular figures
+      rowGap: Space.xxs },
+    // Price: the named grid-money role — priceGrid (15/21/600, tabular).
     price: {
-      fontSize: TypographyV2.bodyStrong.size,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
+      fontSize: TypographyV2.priceGrid.size,
+      lineHeight: TypographyV2.priceGrid.lineHeight,
       fontFamily: FontFamily.semibold,
       color: colors.textPrimary,
       fontVariant: ['tabular-nums'],
-      letterSpacing: TypographyV2.bodyStrong.letterSpacing } as TextStyle,
+      letterSpacing: TypographyV2.priceGrid.letterSpacing } as TextStyle,
     priceOriginal: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,

@@ -41,7 +41,7 @@ export interface LayerFloatingMenuAction {
  * hooks in both composers use it to place the pill flush above the selected
  * layer's top edge instead of burying the number inline.
  */
-export const LAYER_MENU_BAR_HEIGHT = Control.hit + Space.xs * 2;
+export const LAYER_MENU_BAR_HEIGHT = Control.hit + Space.sm;
 
 interface LayerFloatingMenuProps {
   visible: boolean;
@@ -71,7 +71,7 @@ export function LayerFloatingMenu({ visible, actions, x, y, bounds }: LayerFloat
   }));
 
   if (!visible || actions.length === 0) return null;
-  const availableWidth = Math.max(Control.hit + Space.xs * 2, bounds.width - Space.sm * 2);
+  const availableWidth = Math.max(Control.hit + Space.sm, bounds.width - Space.md);
   const columns = Math.max(1, Math.floor((availableWidth - Space.xs) / (Control.hit + Space.xs)));
   const width = Math.min(actions.length, columns) * (Control.hit + Space.xs) + Space.xs;
   const height = Math.ceil(actions.length / columns) * (Control.hit + Space.xs) + Space.xs;

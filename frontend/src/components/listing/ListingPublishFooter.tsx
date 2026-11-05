@@ -86,7 +86,7 @@ export function ListingPublishFooter({
             <ActivityIndicator size="small" color={colors.brand} />
           )}
           {publicationStage === 'failed_recoverable' && (
-            <AppIcon name="warning-outline" size={14} color="dangerText" opticalCenter accessible={false} />
+            <AppIcon name="warning-outline" size={IconSize.xs} color="dangerText" opticalCenter accessible={false} />
           )}
           <Text
             style={[
@@ -159,7 +159,7 @@ export function ListingPublishFooter({
           ) : (
             <>
               {!publishDisabled && (
-                <AppIcon name="arrow-up-circle" size={18} color="textInverse" opticalCenter accessible={false} style={{ marginRight: Space.sm }} />
+                <AppIcon name="arrow-up-circle" size={IconSize.compact} color="textInverse" opticalCenter accessible={false} style={{ marginRight: Space.sm }} />
               )}
               <Text
                 style={[

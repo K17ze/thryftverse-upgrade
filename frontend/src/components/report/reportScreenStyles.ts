@@ -51,7 +51,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
   reasonCopy: {
     minWidth: 0,
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   reasonLabel: {
     color: colors.textPrimary,
     fontFamily: Typography.family.semibold,
@@ -73,14 +73,14 @@ export function createReportScreenStyles(colors: ThemeColors) {
   radioSelected: {
     borderColor: colors.textPrimary },
   radioDot: {
-    width: Space.sm + 2,
-    height: Space.sm + 2,
+    width: Space.smPlus,
+    height: Space.smPlus,
     borderRadius: Radius.full,
     backgroundColor: colors.textPrimary },
   details: {
     marginTop: Space.lg },
   detailsLabel: {
-    marginBottom: Space.xs + 2,
+    marginBottom: Space.xsSm,
     color: colors.textPrimary,
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
@@ -106,7 +106,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
     textAlign: 'right' },
   evidenceLabel: {
     marginTop: Space.lg,
-    marginBottom: Space.xs + 2,
+    marginBottom: Space.xsSm,
     color: colors.textPrimary,
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
@@ -158,7 +158,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     minHeight: Control.row },

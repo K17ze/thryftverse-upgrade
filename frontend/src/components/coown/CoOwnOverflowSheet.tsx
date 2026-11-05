@@ -4,11 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, HitSlop } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useHaptic } from '../../hooks/useHaptic';
-import { BottomSheet } from '../BottomSheet';
+import { BottomSheet } from '../BottomSheet';
+import { IconSize } from '../../theme/iconTokens';
 
 /**
  * Overflow bottom sheet — lower-frequency hero actions that don't fit
@@ -123,7 +124,7 @@ export function CoOwnOverflowSheet({
             </Text>
             <Pressable
               onPress={onClose}
-              hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}
+              hitSlop={{ top: HitSlop.around(IconSize.standard), bottom: HitSlop.around(IconSize.standard), left: 12, right: 12 }}
               accessibilityLabel="Close"
               accessibilityRole="button"
               style={styles.closeBtn}
@@ -166,7 +167,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
-    letterSpacing: -0.3,
   },
   closeBtn: {
     width: 44,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.md,
     paddingVertical: Space.md,
-    minHeight: 48,
+    minHeight: Control.row,
   },
   pressed: {
     opacity: 0.6,

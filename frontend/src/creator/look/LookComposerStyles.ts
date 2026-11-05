@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { Space, Radius, Typography, FontFamily, FontSize, Control, Stroke, Elevation } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { SheetChrome } from '../../theme/sheetChrome';
 
 // ── Look composer styles ────────────────────────────────────────────
 // Extracted from LookComposerScreen.tsx — pure relocation, no changes.
@@ -132,11 +133,14 @@ export const lookComposerStyles = StyleSheet.create({
   overflowGroupGap: {
     marginTop: Space.md },
   // ── Effects surface (shared header styles) ──
+  // Effects-sheet header cell. 44 was a local guess; the sheet authority names 60
+  // (Pinterest `bottom_sheet_header_cell_height`), and `minHeight` lets the row
+  // grow with the title instead of clipping it.
   effectsSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 44,
+    minHeight: SheetChrome.header.minHeight,
     paddingHorizontal: Space.md,
     borderBottomWidth: StyleSheet.hairlineWidth },
   effectsSheetTitle: {

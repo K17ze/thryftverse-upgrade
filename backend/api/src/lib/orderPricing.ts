@@ -12,6 +12,15 @@
  * Percentage discounts round HALF-UP to the nearest penny — the same
  * rounding `roundTo`'s Math.round produces.
  *
+ * Quantity (migration 392): a marketplace listing can hold more than one
+ * unit. POST /orders accepts `quantity` (default 1) and prices the order as
+ * unit price × quantity in integer pence; the protection fee and bundle
+ * discount then run on that extended merchandise subtotal exactly as they
+ * always ran on a single unit. Postage is deliberately NOT multiplied: the
+ * bound carrier quote prices one shipment/parcel for the order, and the
+ * combined-postage group allocates that max quote across sibling orders —
+ * multiplying it per unit would invent a carrier charge no quote supports.
+ *
  * Bundle discount (migration 346): a seller sets bundle_discount_pct
  * (0–50) under the existing postage_bundle_discount switch. When one
  * checkout covers BUNDLE_DISCOUNT_MIN_ITEMS+ listings from that seller,
@@ -62,8 +71,9 @@ export const BUNDLE_SIBLING_ORDER_WINDOW_SQL = `INTERVAL '1 hour'`;
  *  evidence model changes so a quote_snapshot names the rule that
  *  produced it. (.2 = real-order evidence only; shipping quotes dropped.
  *  .3 = W30-A postage model v2: listings.shipping_payer honoured +
- *  seller combined-postage groups.) */
-export const COMMERCE_CHECKOUT_QUOTE_VERSION = 'commerce-gbp-2026-10-05.3';
+ *  seller combined-postage groups. .4 = quantity-aware merchandise
+ *  subtotal: quote_snapshot.quantity freezes the units the order priced.) */
+export const COMMERCE_CHECKOUT_QUOTE_VERSION = 'commerce-gbp-2026-11-01.4';
 
 /** GBP major → integer pence. Negatives clamp to 0 — a charge line can
  *  never go below zero. */
@@ -93,6 +103,97 @@ export function calculatePlatformChargeGbp(subtotalGbp: number): number {
   return penceToGbp(platformChargePence(toPence(subtotalGbp)));
 }
 
+// ─── VAT disclosure (VAT-inclusive GBP pricing) ─────────────────────────────
+/**
+ * UK standard VAT rate. This is a UK-market constant, NOT a pricing input:
+ * every GBP amount this marketplace charges is VAT-inclusive, so the
+ * component derived below DISCLOSES tax already inside the gross amount.
+ * It is never added to totalGbp, subtotalGbp or any persisted charge, and
+ * the amount the buyer pays is unchanged by this disclosure.
+ */
+export const UK_VAT_STANDARD_RATE = 0.2;
+
+function normaliseVatRate(rate: number): number {
+  return Number.isFinite(rate) && rate >= 0 ? rate : UK_VAT_STANDARD_RATE;
+}
+
+export interface IncludedVatBreakdown {
+  /** Always true — the gross amount already contains this VAT. */
+  taxIncluded: true;
+  /** Rate applied (0.2 = the UK standard 20%). */
+  vatRate: number;
+  /** The gross amount in integer pence — exactly what was passed in. */
+  grossPence: number;
+  /** VAT component in integer pence: gross − gross/(1+rate), rounded
+   *  half-up exactly once. */
+  vatPence: number;
+  /** Net-of-VAT amount in integer pence: grossPence − vatPence. Making
+   *  this the remainder guarantees component + net = gross to the penny. */
+  netPence: number;
+  grossGbp: number;
+  /** The VAT component as GBP major units — the disclosure figure. */
+  taxIncludedGbp: number;
+  /** The gross amount net of the disclosed VAT, GBP major units. */
+  netOfVatGbp: number;
+}
+
+function includedVatFromPence(grossPence: number, rate: number): IncludedVatBreakdown {
+  const vatRate = normaliseVatRate(rate);
+  const gross = Math.max(0, Math.round(grossPence));
+  // The VAT fraction for an inclusive price: gross − gross/(1+rate).
+  // Round the component once, then derive net as the remainder so the
+  // ledger always reconciles exactly (never two independent roundings).
+  const vatPence = gross <= 0 ? 0 : Math.round(gross - gross / (1 + vatRate));
+  const netPence = gross - vatPence;
+  return {
+    taxIncluded: true,
+    vatRate,
+    grossPence: gross,
+    vatPence,
+    netPence,
+    grossGbp: penceToGbp(gross),
+    taxIncludedGbp: penceToGbp(vatPence),
+    netOfVatGbp: penceToGbp(netPence),
+  };
+}
+
+/**
+ * Disclose the VAT component of a VAT-inclusive GBP gross amount, in
+ * integer pence. Pure and arithmetic only — it cannot mutate the amount
+ * passed in or any order total.
+ */
+export function computeIncludedVat(
+  grossGbp: number,
+  rate: number = UK_VAT_STANDARD_RATE,
+): IncludedVatBreakdown {
+  return includedVatFromPence(toPence(grossGbp), rate);
+}
+
+/** The additive quote-snapshot block a receipt/checkout payload can carry
+ *  without changing any charge: `taxIncludedGbp` is disclosure, the gross
+ *  total stays exactly the amount already charged. */
+export interface VatDisclosureSnapshot {
+  taxIncluded: true;
+  vatRate: number;
+  taxIncludedGbp: number;
+  netOfVatGbp: number;
+}
+
+/** Build the additive `taxIncludedGbp`/`taxIncluded` fields for a gross
+ *  amount. Wiring this into a snapshot adds disclosure only. */
+export function vatDisclosureSnapshot(
+  grossGbp: number,
+  rate: number = UK_VAT_STANDARD_RATE,
+): VatDisclosureSnapshot {
+  const vat = computeIncludedVat(grossGbp, rate);
+  return {
+    taxIncluded: true,
+    vatRate: vat.vatRate,
+    taxIncludedGbp: vat.taxIncludedGbp,
+    netOfVatGbp: vat.netOfVatGbp,
+  };
+}
+
 /** Normalise a seller pct setting — non-integers and out-of-range values
  *  are clamped defensively; the CHECK constraint owns the stored bound. */
 export function clampBundleDiscountPct(pct: number | null | undefined): number {
@@ -100,9 +201,56 @@ export function clampBundleDiscountPct(pct: number | null | undefined): number {
   return Math.min(BUNDLE_DISCOUNT_MAX_PCT, Math.max(0, Math.round(Number(pct))));
 }
 
+// ─── Quantity ───────────────────────────────────────────────────────────────
+/** Hard ceiling shared with POST /orders (`quantity` 1..999) and the
+ *  listings.quantity_available CHECK upper bound. */
+export const MAX_ORDER_QUANTITY = 999;
+
+/** Coerce a caller-supplied quantity to a positive integer. The route
+ *  rejects 0/fractional/oversized input before it reaches pricing; this is
+ *  defence in depth so a bad internal call still prices at least one unit. */
+function normaliseQuantity(quantity: number | null | undefined): number {
+  if (!Number.isFinite(quantity ?? NaN)) return 1;
+  return Math.min(MAX_ORDER_QUANTITY, Math.max(1, Math.round(Number(quantity))));
+}
+
+/**
+ * The quantity an order bought, frozen into its quote_snapshot at write
+ * (POST /orders) and carried through PATCH /orders/:orderId/checkout.
+ *
+ * Payment settlement reads this to decrement listings.quantity_available.
+ * A snapshot without a usable integer falls back to 1 — every order written
+ * by a path that predates multi-quantity checkout (auction win, accepted
+ * offer, live lot, legacy direct checkout) is a single-unit order.
+ */
+export function orderQuantityFromSnapshot(quoteSnapshot: unknown): number {
+  const raw = (quoteSnapshot as { quantity?: unknown } | null)?.quantity;
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1) return 1;
+  return Math.min(MAX_ORDER_QUANTITY, raw);
+}
+
+/**
+ * Whether a quote_snapshot was written by the direct marketplace checkout
+ * (POST /orders) or its checkout re-bind (PATCH /orders/:orderId/checkout)
+ * rather than an auction / accepted-offer / live-lot flow.
+ *
+ * Settlement uses this to decide whether a listing with stock left returns
+ * to sale. The order-status trigger marks every paid listing 'sold'
+ * (single-unit model); only the direct checkout path prices quantity, so
+ * only it may undo that automatic sold for the units the buyer did not take.
+ */
+export function isDirectMarketplaceCheckoutSnapshot(quoteSnapshot: unknown): boolean {
+  const source = (quoteSnapshot as { source?: unknown } | null)?.source;
+  return source === 'direct' || source === 'checkout_completion';
+}
+
 export interface CheckoutOrderPricingInput {
-  /** The locked listing price — gross, before any bundle discount. */
+  /** The locked listing price for ONE unit — gross, before any bundle
+   *  discount. The integer quantity multiplies this figure in pence. */
   listSubtotalGbp: number;
+  /** Units bought (1..999). Absent = 1, the single-unit contract every
+   *  pre-multi-quantity caller still gets. */
+  quantity?: number | null;
   /** The shipping quote the order binds — the buyer's carrier charge. */
   postageFeeGbp: number;
   /** The seller's configured bundle percent (0–50); anything else → 0. */
@@ -113,7 +261,9 @@ export interface CheckoutOrderPricingInput {
 }
 
 export interface CheckoutOrderPricing {
-  /** Gross merchandise amount — the locked listing price. */
+  /** Units priced — the normalised quantity the totals below cover. */
+  quantity: number;
+  /** Gross merchandise amount — unit price × quantity. */
   listSubtotalGbp: number;
   /** Seller-funded discount off the item subtotal — 0 when the checkout
    *  does not qualify. */
@@ -126,6 +276,13 @@ export interface CheckoutOrderPricing {
   platformChargeGbp: number;
   postageFeeGbp: number;
   totalGbp: number;
+  /** VAT disclosure for the gross total. These fields are ADDITIVE and
+   *  informative only: totalGbp is unchanged and already includes this
+   *  amount. Persisting them in a quote snapshot does not alter a charge. */
+  taxIncluded: true;
+  vatRate: number;
+  taxIncludedGbp: number;
+  netOfVatGbp: number;
 }
 
 /**
@@ -136,7 +293,11 @@ export interface CheckoutOrderPricing {
 export function computeCheckoutOrderPricing(
   input: CheckoutOrderPricingInput,
 ): CheckoutOrderPricing {
-  const listPence = toPence(input.listSubtotalGbp);
+  const quantity = normaliseQuantity(input.quantity);
+  // Round the unit price to pence FIRST, then multiply: money never passes
+  // through a floating-point running product, and a NUMERIC(12,2) listing
+  // price always resolves to an exact integer pence amount.
+  const listPence = toPence(input.listSubtotalGbp) * quantity;
   const postagePence = toPence(input.postageFeeGbp);
 
   const pct = clampBundleDiscountPct(input.bundleDiscountPct);
@@ -151,8 +312,12 @@ export function computeCheckoutOrderPricing(
   const netPence = listPence - discountPence;
   const chargePence = platformChargePence(netPence);
   const totalPence = netPence + chargePence + postagePence;
+  // VAT is derived FROM the already-final gross total; it never feeds back
+  // into the sum above, so the charge is byte-for-byte unchanged.
+  const vat = includedVatFromPence(totalPence, UK_VAT_STANDARD_RATE);
 
   return {
+    quantity,
     listSubtotalGbp: penceToGbp(listPence),
     bundleDiscountGbp: penceToGbp(discountPence),
     bundleDiscountPct: qualifies ? pct : 0,
@@ -160,6 +325,10 @@ export function computeCheckoutOrderPricing(
     platformChargeGbp: penceToGbp(chargePence),
     postageFeeGbp: penceToGbp(postagePence),
     totalGbp: penceToGbp(totalPence),
+    taxIncluded: true,
+    vatRate: vat.vatRate,
+    taxIncludedGbp: vat.taxIncludedGbp,
+    netOfVatGbp: vat.netOfVatGbp,
   };
 }
 

@@ -115,7 +115,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   warningRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginBottom: Space.sm },
   warningText: {
     fontSize: TypographyV2.meta.size,

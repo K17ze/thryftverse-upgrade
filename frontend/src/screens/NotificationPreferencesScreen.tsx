@@ -2,11 +2,20 @@
  * NotificationPreferencesScreen — consolidated notification control surface.
  *
  * The canonical notification preference editor: a single screen covering the
- * master push toggle, every per-category toggle (grouped by
- * PUSH_NOTIFICATION_GROUPS), quiet hours, and notification preview
+ * master push control, every per-category toggle (grouped into one section per
+ * PUSH_NOTIFICATION_GROUPS category), quiet hours, and notification preview
  * visibility. PushNotificationsScreen is the channel-specific sub-screen —
  * it owns this device's push delivery registration only and links here for
  * categories and quiet hours.
+ *
+ * Structure follows the settings grammar: a SettingsSection per category
+ * (header + SettingsRow switches), and no section is rendered for a category
+ * with no settings. The master is a pause gate at the top: it never flips the
+ * stored per-channel values, it disables their rows so the mix is preserved.
+ *
+ * Each toggle row is a single accessibility stop. SettingsRow owns the switch
+ * role, label and checked state; its visual PremiumToggle is hidden from the
+ * accessibility tree so the row is not announced twice.
  *
  * P0 FIX (report 18): Category toggles now sync to the server via
  * notificationsApi, not just device-local AsyncStorage. The false "Most
@@ -24,23 +33,22 @@
  *
  * Design (per AGENTS.md §4):
  * - Flat composition, hairline separators, no card-on-card
- * - One dominant panel (the posture hero)
  * - Max two non-avatar radius sizes (Radius.md for cells, Radius.lg for hero)
  * - Max three type sizes per viewport (title, body, caption)
  * - All colors via useAppTheme(), all geometry via design tokens
  *
  * State coverage (per AGENTS.md §14):
  * - Populated: full preference set
- * - Disabled: master toggle disables all dependent rows
+ * - Disabled: master pause disables all dependent rows without touching them
  * - Syncing: server preference sync in progress
  * - Error: server sync failed, rollback to last known state
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, Platform, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Linking, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppIcon } from '../components/common/AppIcon';
-import { Control } from '../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../theme/designTokens';
 import * as Notifications from 'expo-notifications';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -63,16 +71,13 @@ import {
   type NotificationPreviewPolicy } from '../services/notificationsApi';
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import { Space, Radius, Typography, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { formatHour } from '../utils/timeFormat';
+import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NotificationPreferences'>;
 
 const SHOW_PREVIEW_KEY = '@thryftverse/notif_prefs_show_preview';
-// Snapshot of the category mix taken when the master switch pauses every
-// alert — re-enabling restores it instead of force-enabling all eight.
-const PAUSED_MIX_KEY = '@thryftverse/notif_prefs_paused_mix';
 
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => i);
 const HOUR_LABELS = HOUR_OPTIONS.map((h) => formatHour(h));
@@ -88,9 +93,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
 
   const {
     pushNotificationToggles: toggles,
-    pushEnabledCount: enabledCount,
     setPushNotificationToggle,
-    setAllPushNotificationToggles,
     quietHours,
     setQuietHours } = useSettingsPreferences();
 
@@ -101,6 +104,10 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
   const [editingQuietTime, setEditingQuietTime] = React.useState<'start' | 'end' | null>(null);
   const [syncingKeys, setSyncingKeys] = React.useState<Set<string>>(new Set());
   const [prefsLoading, setPrefsLoading] = React.useState(true);
+  // Master pause is a presentation gate, not a bulk edit: pausing keeps every
+  // per-channel value exactly as stored, so resuming restores the user's mix
+  // without writing anything they did not choose.
+  const [notificationsPaused, setNotificationsPaused] = React.useState(false);
   const [pushPermissionStatus, setPushPermissionStatus] = React.useState<Notifications.NotificationPermissionsStatus | null>(null);
 
   React.useEffect(() => {
@@ -140,15 +147,12 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Hydrate the first-paint cache + the paused category mix on mount.
+  // Hydrate the first-paint preview cache on mount.
   React.useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const [spVal, pausedVal] = await Promise.all([
-          AsyncStorage.getItem(SHOW_PREVIEW_KEY),
-          AsyncStorage.getItem(PAUSED_MIX_KEY),
-        ]);
+        const spVal = await AsyncStorage.getItem(SHOW_PREVIEW_KEY);
         if (!mounted) return;
         if (spVal !== null) {
           // Legacy boolean cache migrates to the policy vocabulary.
@@ -158,21 +162,12 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
             setPreviewPolicy(spVal);
           }
         }
-        if (pausedVal) {
-          try {
-            pausedMixRef.current = JSON.parse(pausedVal) as Record<string, boolean>;
-          } catch { /* malformed cache — ignore */ }
-        }
       } catch {
         // AsyncStorage read failure — keep defaults
       }
     })();
     return () => { mounted = false; };
   }, []);
-
-  // The paused category mix — kept in a ref (not state) because it is only
-  // read when the master switch turns back on.
-  const pausedMixRef = React.useRef<Record<string, boolean> | null>(null);
 
   // Preview policy — persisted server-side so the lock-screen posture
   // follows the account, not the device. AsyncStorage stays as the local
@@ -219,62 +214,33 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
     [quietHours, toggles, setQuietHours, show, t]
   );
 
-  const masterOn = enabledCount > 0;
+  const masterOn = !notificationsPaused;
 
-  // Master is a pause/resume, not a reset: turning it off silences every
-  // category but keeps the user's mix (snapshotted locally + persisted),
-  // and turning it back on restores that mix. A user with no snapshot gets
-  // all categories enabled — the previous reset behaviour for first use.
-  const handleMasterToggle = async (v: boolean) => {
+  // Master is a pause gate, not a bulk edit: turning it off leaves every
+  // stored per-channel value untouched. The rows render disabled and their
+  // toggles are inert until the master resumes, so pausing cannot rewrite the
+  // user's mix — it only stops the UI from persisting a change.
+  const handleMasterToggle = (v: boolean) => {
     haptic.selection();
-    const previousToggles = { ...toggles };
-
-    if (!v) {
-      const hadAnyEnabled = Object.values(previousToggles).some(Boolean);
-      if (hadAnyEnabled) {
-        pausedMixRef.current = previousToggles;
-        AsyncStorage.setItem(PAUSED_MIX_KEY, JSON.stringify(previousToggles)).catch(() => {});
-      }
-      setAllPushNotificationToggles(false);
-      try {
-        const allOff: Record<string, boolean> = {};
-        for (const key of Object.keys(toggles)) allOff[key] = false;
-        await updateNotificationPreferences({ preferences: allOff });
-      } catch {
-        for (const [key, value] of Object.entries(previousToggles)) {
-          setPushNotificationToggle(key, value);
-        }
-        pausedMixRef.current = null;
-        AsyncStorage.removeItem(PAUSED_MIX_KEY).catch(() => {});
-        show(t('prefs.toasts.pushFailed'), 'error');
-      }
-      return;
-    }
-
-    // Resume — restore the paused mix when one exists, else enable all.
-    const snapshot = pausedMixRef.current;
-    const restored: Record<string, boolean> = {};
-    for (const key of Object.keys(toggles)) {
-      restored[key] = snapshot?.[key] ?? true;
-    }
-    for (const [key, value] of Object.entries(restored)) {
-      setPushNotificationToggle(key, value);
-    }
-    pausedMixRef.current = null;
-    AsyncStorage.removeItem(PAUSED_MIX_KEY).catch(() => {});
-    try {
-      await updateNotificationPreferences({ preferences: restored });
-    } catch {
-      for (const [key, value] of Object.entries(previousToggles)) {
-        setPushNotificationToggle(key, value);
-      }
-      pausedMixRef.current = snapshot;
-      if (snapshot) AsyncStorage.setItem(PAUSED_MIX_KEY, JSON.stringify(snapshot)).catch(() => {});
-      show(t('prefs.toasts.pushFailed'), 'error');
-    }
+    setNotificationsPaused(!v);
   };
 
+  // Category sections come from the definitions' own group field, so a group
+  // with no settings is never rendered and a toggle cannot be filed under a
+  // category it does not belong to.
+  const categorySections = React.useMemo(
+    () =>
+      PUSH_NOTIFICATION_GROUPS.map((group) => ({
+        ...group,
+        items: PUSH_NOTIFICATION_DEFINITIONS.filter((item) => item.group === group.key),
+      })).filter((section) => section.items.length > 0),
+    []
+  );
+
   const toggleCategory = async (key: string) => {
+    // The rows are disabled while paused; this guard keeps a stray activation
+    // (or a switch reached through an accessibility service) from persisting.
+    if (notificationsPaused) return;
     const nextEnabled = !toggles[key];
     haptic.selection();
     setPushNotificationToggle(key, nextEnabled);
@@ -340,14 +306,14 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
             onPress={() => Linking.openSettings()}
             accessibilityRole="button"
             accessibilityLabel={t('prefs.openSettingsA11y')}
-            hitSlop={HitSlop.around(20)}
+            hitSlop={HitSlop.around(IconSize.md)}
           >
             <Text style={[styles.permissionBannerAction, { color: colors.brand }]}>{t('prefs.openSettings')}</Text>
           </AnimatedPressable>
         </View>
       )}
 
-      {/* ── Master toggle — a pause/resume, not a category reset ── */}
+      {/* ── Master toggle — a pause gate, not a category reset ── */}
         <SettingsSection title={t('prefs.delivery')} noCard>
           <SettingsRow
             icon="notifications-outline"
@@ -360,7 +326,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
           />
         </SettingsSection>
 
-      {/* ── Category toggles — full definition set, grouped ── */}
+      {/* ── Category toggles — one section per category with rows ── */}
         {prefsLoading ? (
           <SettingsSection title={t('prefs.categories')} noCard>
             <View style={styles.prefsLoading} accessibilityRole="progressbar">
@@ -371,28 +337,24 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
             </View>
           </SettingsSection>
         ) : (
-          PUSH_NOTIFICATION_GROUPS.map((group) => {
-            const groupItems = PUSH_NOTIFICATION_DEFINITIONS.filter((n) => n.group === group.key);
-            if (groupItems.length === 0) return null;
-            return (
-              <SettingsSection key={group.key} title={t(`prefs.groups.${group.key}`, { defaultValue: group.label })} noCard>
-                {groupItems.map((item, idx) => (
-                  <SettingsRow
-                    key={item.key}
-                    icon={item.icon}
-                    title={t(`prefs.category.${item.key}.label`, { defaultValue: item.label })}
-                    subtitle={t(`prefs.category.${item.key}.subtitle`, { defaultValue: item.subtitle })}
-                    toggleValue={!!toggles[item.key]}
-                    onToggle={() => void toggleCategory(item.key)}
-                    disabled={!masterOn}
-                    syncing={syncingKeys.has(item.key)}
-                    isFirst={idx === 0}
-                    isLast={idx === groupItems.length - 1}
-                  />
-                ))}
-              </SettingsSection>
-            );
-          })
+          categorySections.map((section) => (
+            <SettingsSection key={section.key} title={t(`prefs.groups.${section.key}`, { defaultValue: section.label })} noCard>
+              {section.items.map((item, idx) => (
+                <SettingsRow
+                  key={item.key}
+                  icon={item.icon}
+                  title={t(`prefs.category.${item.key}.label`, { defaultValue: item.label })}
+                  subtitle={t(`prefs.category.${item.key}.subtitle`, { defaultValue: item.subtitle })}
+                  toggleValue={!!toggles[item.key]}
+                  onToggle={() => void toggleCategory(item.key)}
+                  disabled={!masterOn}
+                  syncing={syncingKeys.has(item.key)}
+                  isFirst={idx === 0}
+                  isLast={idx === section.items.length - 1}
+                />
+              ))}
+            </SettingsSection>
+          ))
         )}
 
       {/* ── Quiet Hours ── */}
@@ -545,7 +507,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.md,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       minHeight: Space.xxl },
     quietTimeLabel: {
       fontSize: TypographyV2.meta.size,

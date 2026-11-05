@@ -56,7 +56,10 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
   const send = room.active ? room.send : fixtureChat.send;
   // Host-pinned chat note — the shared store the host console writes to,
   // so a line pinned mid-show lands here while the overlay is open.
-  const pinnedNote = usePinnedChatNote(session?.id ?? '');
+  const fixturePinnedNote = usePinnedChatNote(session?.id ?? '');
+  const pinnedNote = room.active
+    ? room.pinnedMessage ? { user: room.pinnedMessage.user, text: room.pinnedMessage.text } : null
+    : fixturePinnedNote;
   // Follow is account state — the persisted store, hydration-gated, not a
   // per-open local flag.
   const hydrated = useHydrated();

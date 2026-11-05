@@ -70,11 +70,13 @@ import { useReturnCaseActionSheet } from '../hooks/useReturnCaseActionSheet';
 import { useReturnCaseActivity } from '../hooks/useReturnCaseActivity';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   getReturnCaseById,
   listReturnCases,
   type ReturnCaseListItem,
 } from '../services/returnsApi';
+import { IconSize } from '../theme/iconTokens';
 
 /** A page is the number of cases a person can actually read at once, not the
  *  server's ceiling. What is beyond it is reached by continuing the list, so a
@@ -288,7 +290,7 @@ export default function MyReturnsScreen() {
           <Text style={styles.footerErrorText}>{paginationError}</Text>
           <Pressable
             onPress={() => void loadMore()}
-            hitSlop={HitSlop.around(12)}
+            hitSlop={HitSlop.around(IconSize.micro)}
             accessibilityRole="button"
             accessibilityLabel="Try loading more returns"
             accessibilityHint="Repeats the page of returns that failed to load"
@@ -363,7 +365,7 @@ export default function MyReturnsScreen() {
           <Text style={styles.staleText}>Couldn’t refresh — showing what was loaded</Text>
           <Pressable
             onPress={() => void load('refresh')}
-            hitSlop={HitSlop.around(12)}
+            hitSlop={HitSlop.around(IconSize.micro)}
             accessibilityRole="button"
             accessibilityLabel="Retry refreshing your returns"
           >
@@ -391,7 +393,7 @@ export default function MyReturnsScreen() {
         // orders list this screen is entered from, so the two behave the same
         // under the thumb.
         onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.3}
+        onEndReachedThreshold={ListPrefetch.history}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={

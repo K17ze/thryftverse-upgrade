@@ -53,12 +53,12 @@ const styles = StyleSheet.create({
   progressStep: {
     flexDirection: 'column',
     alignItems: 'center',
-    gap: Space.xs - 2,
+    gap: Space.xxs,
   },
   progressDot: {
     width: Space.sm,
     height: Space.sm,
-    borderRadius: Space.sm / 2,
+    borderRadius: Space.xs,
     borderWidth: Stroke.standard,
   },
   progressLabel: {
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     height: Stroke.hairline,
     flex: 1,
     maxWidth: Space.xl,
-    marginBottom: Space.sm + 2,
+    marginBottom: Space.smPlus,
   },
 });
 

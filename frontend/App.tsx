@@ -4,7 +4,6 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import {
-  Inter_300Light,
   useFonts,
   Inter_400Regular,
   Inter_500Medium,
@@ -57,12 +56,13 @@ import {
 } from './src/theme/themePreference';
 import { restoreAuthSession } from './src/services/authApi';
 import { resumeCreatorUploads } from './src/creator/core/upload';
-import { useStore } from './src/store/useStore';
+import { getAuthStoreGeneration, useStore } from './src/store/useStore';
 import { joinGroupByInviteOnApi } from './src/services/chatApi';
 import { initChatOutboxDrain, drainChatOutbox } from './src/services/chatOutbox';
 import { initOutboxDrain } from './src/storage/outboxClient';
 import { runSync, type SyncDomain } from './src/storage/syncEngine';
-import { parseApiError } from './src/lib/apiClient';
+import { parseApiError, replayOfflineRequest } from './src/lib/apiClient';
+import { subscribeAccountScope } from './src/lib/accountScope';
 import { useOfflineQueue, selectDeadLetterCount } from './src/lib/offlineQueue';
 import { useAppTranslation } from './src/i18n/useAppTranslation';
 import { getStoredProfileMedia } from './src/preferences/profileMediaPreferences';
@@ -83,6 +83,8 @@ import { useScreenshotTracking } from './src/platform/screenCapture';
 import { trackScreenView } from './src/lib/telemetry';
 import { trackScreenChange } from './src/analytics/useScreenTracking';
 import { auditColorContrast } from './src/utils/accessibilityAudit';
+import {BrowserPreviewNotice} from './src/components/BrowserPreviewNotice';
+import { OfflineBanner } from './src/components/OfflineBanner';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Keep app startup resilient even if splash API rejects.
@@ -286,6 +288,32 @@ function OfflineDeadLetterWatcher() {
 
 let globalTypographyApplied = false;
 
+/**
+ * Applies the Inter family, a zero tracking baseline and a font-scale ceiling
+ * as `defaultProps` on React Native's `Text` and `TextInput`.
+ *
+ * READ THIS BEFORE RELYING ON IT. React 19 removed `defaultProps` resolution
+ * for function components, and React Native's `Text`/`TextInput` are function
+ * components. This assignment therefore mutates an object React no longer
+ * consults: it is inert. The evidence is in this repo, not in theory —
+ * `src/__tests__/coownFinancialReadability.test.tsx:584,713` asserts that a
+ * rendered money node has `maxFontSizeMultiplier === undefined`, and that test
+ * passes. If these defaults were reaching text nodes, the assertion would read
+ * 1.35 and fail.
+ *
+ * Consequences, all currently true:
+ *   - the 1.35 ceiling does not bound anything; OS text scaling is unbounded,
+ *     and fixed-height chrome must survive it on its own;
+ *   - `fontFamily` is not defaulted, so text only renders Inter when the call
+ *     site applies a `TypographyV2` role (the roles carry `fontFamily`) —
+ *     a bare `<Text>` with inline sizing falls back to the platform font;
+ *   - `letterSpacing: 0` is not defaulted either.
+ *
+ * It is left in place rather than deleted because removing it changes nothing
+ * observable and this file is on the boot path; the honest fix is a real
+ * wrapper component, which is a deliberate separate refactor. Do not add
+ * behaviour here and assume it applies app-wide.
+ */
 function applyGlobalTypographyDefaults(useInterFonts: boolean) {
   if (globalTypographyApplied) {
     return;
@@ -345,8 +373,11 @@ export default function App() {
   // first paint. Loading them lazily after appReady removes ~8 font decode
   // operations from the critical cold-start path and directly reduces the
   // "Skipped 185 frames" jank observed on cold start.
+  // Wave-34 EBAY-007 audit (2026-11-04): every shipped weight is now
+  // per-rung justified — Inter 300 was dropped (zero consumers: no role,
+  // no surface, no export style ever named it). 500/600/700 carry role and
+  // creator-tool grammars; 800's consumer is the CoOwn numeric face.
   const [fontsLoaded, fontLoadError] = useFonts({
-    Inter_300Light,
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -409,7 +440,45 @@ export default function App() {
       { name: 'light.textSecondary/surface', foreground: LIGHT_COLORS.textSecondary, background: LIGHT_COLORS.surface },
     ];
 
-    auditColorContrast(basePairs, 'App.boot');
+    // ── Pairs added by the colour-token pass ──────────────────────────────
+    // These three families were previously uninspectable at boot because the
+    // roles did not exist: a destructive CTA label measured 2.40:1 (it painted
+    // textInverse on a status fill), a status word measured 2.04:1 (it painted
+    // the fill token as text), and every border measured 1.01-1.31:1, so no
+    // input had the 3:1 boundary SC 1.4.11 requires. The numbers beside each
+    // entry are the measured ratios at the time the pair was added, so a
+    // future palette edit that regresses one is immediately legible in the log.
+    //
+    // `isLargeText` selects the 3.0:1 non-text bar: a border or a focus ring is
+    // a UI component boundary, not body copy.
+    //
+    // Do NOT add rgba() values or `*Subtle` tints here —
+    // `utils/accessibility.getContrastRatio` parses only 6-digit hex, so an
+    // rgba input resolves to luminance 0 and logs a false 1.00:1 failure.
+    // Scrim and media-overlay legibility is covered by scripts/a11y-audit.mjs.
+    const statusPairs = [
+      // On-status labels — 4.5:1 text bar
+      { name: 'dark.onDanger/danger', foreground: DARK_COLORS.onDanger, background: DARK_COLORS.danger }, // 8.74
+      { name: 'dark.onSuccess/success', foreground: DARK_COLORS.onSuccess, background: DARK_COLORS.success }, // 8.59
+      { name: 'dark.onWarning/warning', foreground: DARK_COLORS.onWarning, background: DARK_COLORS.warning }, // 8.16
+      { name: 'light.onDanger/danger', foreground: LIGHT_COLORS.onDanger, background: LIGHT_COLORS.danger }, // 8.74
+      { name: 'light.onSuccess/success', foreground: LIGHT_COLORS.onSuccess, background: LIGHT_COLORS.success }, // 8.59
+      { name: 'light.onWarning/warning', foreground: LIGHT_COLORS.onWarning, background: LIGHT_COLORS.warning }, // 6.17
+      // Interactive border — 3:1 non-text bar, worst backdrop per theme
+      { name: 'dark.borderInteractive/background', foreground: DARK_COLORS.borderInteractive, background: DARK_COLORS.background, isLargeText: true }, // 3.88
+      { name: 'dark.borderInteractive/surface', foreground: DARK_COLORS.borderInteractive, background: DARK_COLORS.surface, isLargeText: true }, // 3.61
+      { name: 'dark.borderInteractive/surfaceAlt', foreground: DARK_COLORS.borderInteractive, background: DARK_COLORS.surfaceAlt, isLargeText: true }, // 3.34
+      { name: 'dark.borderInteractive/surfaceElevated', foreground: DARK_COLORS.borderInteractive, background: DARK_COLORS.surfaceElevated, isLargeText: true }, // 3.04
+      { name: 'light.borderInteractive/background', foreground: LIGHT_COLORS.borderInteractive, background: LIGHT_COLORS.background, isLargeText: true }, // 3.84
+      { name: 'light.borderInteractive/surface', foreground: LIGHT_COLORS.borderInteractive, background: LIGHT_COLORS.surface, isLargeText: true }, // 3.52
+      { name: 'light.borderInteractive/surfaceAlt', foreground: LIGHT_COLORS.borderInteractive, background: LIGHT_COLORS.surfaceAlt, isLargeText: true }, // 3.34
+      { name: 'light.borderInteractive/rowPressed', foreground: LIGHT_COLORS.borderInteractive, background: LIGHT_COLORS.rowPressed, isLargeText: true }, // 3.22
+      // Focus ring — 3:1 non-text bar, worst backdrop per theme
+      { name: 'dark.focusRing/surfaceElevated', foreground: DARK_COLORS.focusRing, background: DARK_COLORS.surfaceElevated, isLargeText: true }, // 13.66
+      { name: 'light.focusRing/rowPressed', foreground: LIGHT_COLORS.focusRing, background: LIGHT_COLORS.rowPressed, isLargeText: true }, // 15.84
+    ];
+
+    auditColorContrast([...basePairs, ...statusPairs], 'App.boot');
   }, []);
 
   // P0.14: Mount the application-owned chat outbox drain. NetInfo reconnects
@@ -484,15 +553,15 @@ export default function App() {
         store.hydrateRestrictedUsers().catch(() => undefined);
       }
 
-      if (storedProfileMedia.avatar) {
-        store.updateUserAvatar(storedProfileMedia.avatar);
+      // Legacy top-level media has no proven owner. Keep it on disk, but
+      // only hydrate records explicitly attributed to this account.
+      const mediaOwnerId = useStore.getState().currentUser?.id;
+      const ownedMedia = mediaOwnerId ? storedProfileMedia.byUserId[mediaOwnerId] : undefined;
+      if (ownedMedia && mediaOwnerId) {
+        if (ownedMedia.avatar) store.updateUserAvatar(ownedMedia.avatar);
+        if (ownedMedia.cover) store.updateUserCover(ownedMedia.cover);
+        store.hydrateProfileMediaOverrides({ [mediaOwnerId]: ownedMedia });
       }
-
-      if (storedProfileMedia.cover) {
-        store.updateUserCover(storedProfileMedia.cover);
-      }
-
-      store.hydrateProfileMediaOverrides(storedProfileMedia.byUserId);
 
       if (!mounted) {
         return;
@@ -502,9 +571,10 @@ export default function App() {
       setThemeReadyNavigator(() => navigatorModule.default);
       setThemeInitialized(true);
 
+      const restoreStoreGeneration = getAuthStoreGeneration();
       restoreAuthSession()
         .then((restoredSession) => {
-          if (!restoredSession) {
+          if (!restoredSession || getAuthStoreGeneration() !== restoreStoreGeneration) {
             return;
           }
 
@@ -721,17 +791,21 @@ export default function App() {
     // Initial flush attempt if we boot up and have network
     Network.getNetworkStateAsync().then((state) => {
       if (state.isInternetReachable) {
-        useOfflineQueue.getState().flushQueue(fetch);
+        useOfflineQueue.getState().flushQueue(replayOfflineRequest);
       }
     });
 
     networkSub = Network.addNetworkStateListener((state) => {
       if (state.isInternetReachable) {
-        useOfflineQueue.getState().flushQueue(fetch);
+        useOfflineQueue.getState().flushQueue(replayOfflineRequest);
       }
     });
 
+    const unsubscribeScope = subscribeAccountScope(() => {
+      void useOfflineQueue.getState().flushQueue(replayOfflineRequest);
+    });
     return () => {
+      unsubscribeScope();
       if (networkSub && typeof networkSub.remove === 'function') {
         networkSub.remove();
       }
@@ -818,6 +892,7 @@ export default function App() {
                           animation respects the device's Reduce Motion setting.
                           Placed at the app root so it covers all child animations. */}
                       <ReducedMotionConfig mode={ReduceMotion.System} />
+                      <BrowserPreviewNotice/>
                       <NavigationContainer
                         ref={navigationRef}
                         theme={premiumNavigationTheme}
@@ -853,9 +928,35 @@ export default function App() {
                         }}
                       >
                         <StatusBar style={ActiveTheme === 'light' ? 'dark' : 'light'} />
-                        <SignupWallProvider>
-                          {ThemeReadyNavigator ? <ThemeReadyNavigator /> : null}
-                        </SignupWallProvider>
+                        {/* An explicit flex column is not decoration here.
+                            The banner is an in-flow strip, so without a column
+                            the navigator — which fills its parent — and the
+                            banner would compete for one box and the navigator
+                            could collapse to zero height, taking every screen
+                            with it. The outer View takes the available height,
+                            the banner takes its own, and the inner View hands
+                            the remainder to the navigator unchanged. */}
+                        <View style={{ flex: 1 }}>
+                          {/* Offline is a property of the app, not of a screen.
+                              It used to be drawn by four competing banner
+                              components mounted on 45 screens, which left the
+                              other 135 screens with no offline surface at all:
+                              a person who lost signal on a settings screen got
+                              silent staleness and no explanation. Mounted once
+                              here, inside the navigation container and above
+                              the navigator, it cannot be forgotten by a screen
+                              and cannot disagree with itself. The per-screen
+                              banners are left in place for one release so their
+                              `lastSyncedLabel` read-outs are not lost; they
+                              should be deleted once this one is device-verified
+                              to sit correctly under the status bar. */}
+                          <OfflineBanner />
+                          <View style={{ flex: 1 }}>
+                            <SignupWallProvider>
+                              {ThemeReadyNavigator ? <ThemeReadyNavigator /> : null}
+                            </SignupWallProvider>
+                          </View>
+                        </View>
                       </NavigationContainer>
                     </TabScrollProvider>
                   </SettingsPreferencesProvider>

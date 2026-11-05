@@ -438,7 +438,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center' },
     listingRowBody: {
       flex: 1,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       minWidth: 0 },
     listingTitle: {
       fontSize: TypographyV2.body.size,

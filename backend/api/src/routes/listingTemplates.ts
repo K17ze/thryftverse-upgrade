@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { parseTemplateFields } from '../../../../packages/contracts/listingTemplates.js';
 
 /**
  * W26-H: Listing templates — reusable sell-form scaffolding per seller.
@@ -39,22 +40,13 @@ const MAX_NAME_LENGTH = 80;
  * → 400 via the global error handler) rather than silently persisting
  * media references into listing_templates.
  */
-const templateFieldsSchema = z
-  .object({
-    brand: z.string().max(80).optional(),
-    category: z.string().max(120).optional(),
-    subcategory: z.string().max(120).optional(),
-    condition: z.string().max(60).optional(),
-    size: z.string().max(60).optional(),
-    description: z.string().max(2000).optional(),
-    tags: z.array(z.string().max(40)).max(16).optional(),
-    price: z.string().max(24).optional(),
-    originalPrice: z.string().max(24).optional(),
-    sustainabilityTags: z.array(z.string().max(60)).max(12).optional(),
-    shippingMethod: z.string().max(24).optional(),
-    shippingPayer: z.string().max(24).optional(),
-  })
-  .strict();
+const templateFieldsSchema = z.unknown().transform((value, ctx) => {
+  try { return parseTemplateFields(value); }
+  catch (error) {
+    ctx.addIssue({code: z.ZodIssueCode.custom, message: error instanceof Error ? error.message : 'Invalid template fields'});
+    return z.NEVER;
+  }
+});
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(MAX_NAME_LENGTH),

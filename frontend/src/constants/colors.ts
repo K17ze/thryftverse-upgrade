@@ -50,6 +50,20 @@ export const DARK_COLORS = {
   border: '#262626',
   // Canonical name (mirrors ThemeContext). borderLight kept as alias below.
   borderSubtle: '#1E1E1E',
+  // Control outline — the 3:1 boundary WCAG 2.2 SC 1.4.11 requires when the
+  // border *is* what identifies the control (input, outlined button,
+  // checkbox, chip, focused field). `border`/`borderSubtle` are decorative
+  // hairlines — 1.03–1.31:1 and 1.01–1.19:1 across the dark backdrops — and
+  // must not be used as a control boundary. Measured against every dark
+  // backdrop: 3.88 background, 3.61 surface, 3.41 rowPressed/input, 3.34
+  // surfaceAlt, 3.23 surfaceRaised, 3.04 surfaceElevated — all ≥3:1.
+  borderInteractive: '#6E6E6E',
+  // Focus / selection ring — drawn at Stroke.emphasis (2pt) with a 2pt
+  // offset around the focused or selected control. Near-maximal so it holds
+  // on the lightest dark surface. Measured: 17.42 background, 16.21 surface,
+  // 15.31 rowPressed, 14.99 surfaceAlt, 14.50 surfaceRaised, 13.66
+  // surfaceElevated — all far above the 3:1 non-text bar (CO-8).
+  focusRing: '#F4F0E8',
 
   // Status (minimal set) — WCAG-compliant, mirrors ThemeContext.
   // `danger`/`success`/`warning` are FILL + icon accents — on dark surfaces
@@ -67,6 +81,18 @@ export const DARK_COLORS = {
   warningSubtle: 'rgba(212,148,84,0.12)',
   warningText: '#D49454',
   ratingStar: '#D49454',
+  // On-status foregrounds — the label ink for a status FILL (CO-1). No such
+  // role existed, so sites borrowed `textInverse` (black in dark mode) or
+  // `colors.background`: the destructive CTA label measured 2.40:1 and the
+  // success CTA 2.45:1 on its own fill. `textInverse` inverts against
+  // `brand`, never against a status fill, so the pair must be explicit.
+  // Measured on the fill each one targets: onDanger #FFFFFF 8.74:1 on
+  // #9b0202, onSuccess #FFFFFF 8.59:1 on #215634, onWarning #000000 8.16:1
+  // on #D49454. Fills stay dark in both themes, so these values are
+  // theme-stable (see the light table for its own numbers).
+  onDanger: '#FFFFFF',
+  onSuccess: '#FFFFFF',
+  onWarning: '#000000',
   brandBorder: 'rgba(244,240,232,0.20)',
   warningBorder: 'rgba(212,148,84,0.25)',
   dangerBorder: 'rgba(155,2,2,0.20)',
@@ -132,7 +158,13 @@ export const DARK_COLORS = {
   // These express intent (media overlay) not mechanism (scrim). Always
   // white-on-dark-scrim in both themes — identical values in light/dark.
   mediaOverlayText: '#FFFFFF',
-  mediaOverlayTextMuted: 'rgba(255,255,255,0.7)',
+  // Secondary ink on media. 0.70 measured 3.76:1 on the very 0.6 scrim this
+  // token exists for (worst case: 0.6 black over pure-white imagery →
+  // #666666) — under the 4.5:1 text bar (CO-5). 0.85 measures 4.69:1 on
+  // that same scrim. Body text on media must never sit below the 0.60 scrim
+  // level (CO-6, Scrim.levels): 0.55 measures 3.94:1 and 0.45 measures
+  // 2.89:1 for this token, so those stops are chrome-only.
+  mediaOverlayTextMuted: 'rgba(255,255,255,0.85)',
   mediaOverlayScrim: 'rgba(0,0,0,0.6)',
   mediaOverlayShadow: 'rgba(0,0,0,0.6)',
 
@@ -201,6 +233,19 @@ export const LIGHT_COLORS = {
   border: '#E5E5E5',
   // Canonical name (mirrors ThemeContext). borderLight kept as alias below.
   borderSubtle: '#F0F0F0',
+  // Control outline — the 3:1 boundary WCAG 2.2 SC 1.4.11 requires when the
+  // border *is* what identifies the control (input, outlined button,
+  // checkbox, chip, focused field). `border`/`borderSubtle` are decorative
+  // hairlines — 1.06–1.26:1 and 1.01–1.14:1 across the light backdrops — and
+  // must not be used as a control boundary. Measured against every light
+  // backdrop: 3.84 background/surfaceElevated/input, 3.62 surfaceRaised,
+  // 3.52 surface, 3.34 surfaceAlt, 3.22 rowPressed.
+  borderInteractive: '#828282',
+  // Focus / selection ring — drawn at Stroke.emphasis (2pt) with a 2pt
+  // offset around the focused or selected control. Measured: 18.88
+  // background/surfaceElevated, 17.78 surfaceRaised, 17.32 surface, 16.42
+  // surfaceAlt, 15.84 rowPressed — far above the 3:1 non-text bar (CO-8).
+  focusRing: '#111111',
 
   // Status (minimal set) — WCAG-compliant, mirrors ThemeContext.
   // `danger`/`success`/`warning` are FILL + icon accents. `warning` at
@@ -217,6 +262,13 @@ export const LIGHT_COLORS = {
   warningSubtle: 'rgba(196,122,46,0.10)',
   warningText: '#8F5A10',
   ratingStar: '#C47A2E',
+  // On-status foregrounds (CO-1) — see the dark table for the role contract.
+  // Measured on the fill each one targets: onDanger #FFFFFF 8.74:1 on
+  // #9b0202, onSuccess #FFFFFF 8.59:1 on #215634, onWarning #000000 6.17:1
+  // on #C47A2E (white would be 3.40:1 — the current defect).
+  onDanger: '#FFFFFF',
+  onSuccess: '#FFFFFF',
+  onWarning: '#000000',
   brandBorder: 'rgba(17,17,17,0.16)',
   warningBorder: 'rgba(196,122,46,0.20)',
   dangerBorder: 'rgba(155,2,2,0.16)',
@@ -264,8 +316,10 @@ export const LIGHT_COLORS = {
   // Media overlay — semantic tokens for text/shadows on top of images.
   // These express intent (media overlay) not mechanism (scrim). Always
   // white-on-dark-scrim in both themes — identical values in light/dark.
+  // mediaOverlayTextMuted is 0.85 (not 0.70) for the reason documented in
+  // the dark table: 3.76:1 → 4.69:1 on the worst-case 0.6 scrim.
   mediaOverlayText: '#FFFFFF',
-  mediaOverlayTextMuted: 'rgba(255,255,255,0.7)',
+  mediaOverlayTextMuted: 'rgba(255,255,255,0.85)',
   mediaOverlayScrim: 'rgba(0,0,0,0.6)',
   mediaOverlayShadow: 'rgba(0,0,0,0.6)',
 
@@ -303,11 +357,13 @@ export const LIGHT_COLORS = {
 // constants here instead of palette entries: a theme that flipped either one
 // would break the thing it exists to keep legible.
 //
-// - Initials on a seeded avatar fill. AVATAR_PALETTE in utils/avatarColor.ts is
-//   curated so every fill holds at least 3:1 against white initials. A
-//   theme-flipped foreground (textInverse is black in dark mode) fails that bar
-//   on the same fills, so the foreground and the palette it is paired with are
-//   kept in this one file rather than repeated at each avatar call site.
+// - Initials on a seeded avatar fill. AVATAR_PALETTE in theme/designTokens.ts
+//   is curated so every fill holds at least 4.5:1 against white initials
+//   (measured minimum 5.02:1 on #B45309; the palette's own claim was ≥3:1
+//   until 3 of 8 fills missed even that bar at 2.03–2.77:1). A theme-flipped
+//   foreground (textInverse is black in dark mode) fails that bar on the same
+//   fills, so the foreground and the palette it is paired with are kept in
+//   theme-neutral modules rather than repeated at each avatar call site.
 export const AVATAR_INITIALS_TEXT = '#FFFFFF';
 
 // - A video or poster letterbox stage. Platform players present video on black

@@ -127,13 +127,13 @@ function createStyles(colors: ThemeColors) {
     formatRowLeft: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.sm + 2,
+      gap: Space.smPlus,
       flexShrink: 1 },
     formatIcon: {
       flexShrink: 0 },
     formatTextWrap: {
       flexShrink: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     formatLabel: {
       fontSize: TypographyV2.label.size,
       lineHeight: TypographyV2.label.lineHeight,

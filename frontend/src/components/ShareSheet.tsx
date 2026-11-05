@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.sm },
   optionBtn: {
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     width: 72 },
   optionIconWrap: {
     width: 56,

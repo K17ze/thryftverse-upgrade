@@ -11,7 +11,7 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Radius, Space } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
@@ -378,9 +378,9 @@ const styles = StyleSheet.create({
   viewerChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2 + 1,
+    gap: Space.xxs + 1,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs + 1,
     borderRadius: Radius.sm,
   },
   viewerChipText: {
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     paddingTop: Space.sm,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   sellerRow: {
     flexDirection: 'row',
@@ -405,7 +405,6 @@ const styles = StyleSheet.create({
   sellerName: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: -0.1,
     flexShrink: 1,
   },
   cardTitle: {
@@ -418,7 +417,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
   },
   bidLabel: {
     fontSize: TypographyV2.label.size,
@@ -452,12 +451,11 @@ const styles = StyleSheet.create({
   },
   upcomingBody: {
     flex: 1,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   upcomingScheduled: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: -0.1,
     fontVariant: ['tabular-nums'],
   },
   upcomingSeller: {
@@ -473,7 +471,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
   },
   upcomingMeta: {
     fontSize: TypographyV2.meta.size,
@@ -482,7 +480,7 @@ const styles = StyleSheet.create({
   },
   remindHit: {
     minWidth: 44,
-    minHeight: 44,
+    minHeight: Control.hit,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -502,8 +500,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: Space.sm,
     right: Space.sm,
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2 + 1,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs + 1,
     borderRadius: Radius.sm,
   },
   replayDurationText: {

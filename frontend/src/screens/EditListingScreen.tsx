@@ -2,6 +2,7 @@ import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { View, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { RootStackParamList } from '../navigation/types';
 import { useConnectivity } from '../hooks/useConnectivity';
@@ -20,6 +21,7 @@ import { EditListingFooter, type EditListingSaveState } from '../components/list
 import { EditListingLoadingState, EditListingErrorState } from '../components/listing/EditListingStates';
 import { EditListingStatusStrip } from '../components/listing/EditListingStatusStrip';
 import { EditListingDetailsSection } from '../components/listing/EditListingDetailsSection';
+import { EditListingSustainabilitySection } from '../components/listing/EditListingSustainabilitySection';
 import { EditListingPricingSection } from '../components/listing/EditListingPricingSection';
 import { EditListingDescriptionSection } from '../components/listing/EditListingDescriptionSection';
 import { EditListingShippingSection } from '../components/listing/EditListingShippingSection';
@@ -41,6 +43,7 @@ import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from '../pla
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 
 type RouteT = RouteProp<RootStackParamList, 'EditListing'>;
+type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 interface EditListingRouteParams {
   itemId: string;
@@ -58,7 +61,7 @@ export default function EditListingScreen() {
   const insets = useSafeAreaInsets();
   const themed = useEditListingThemedStyles();
   const { isOffline } = useConnectivity();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NavT>();
   const route = useRoute<RouteT>();
   const { itemId, focus } = route.params as EditListingRouteParams;
 
@@ -92,6 +95,7 @@ export default function EditListingScreen() {
     remoteMediaOrder: media.remoteMediaOrder,
     initialRemoteOrder: media.initialRemoteOrder,
     categoryNames: categoryOptions,
+    categoryNodes: categories,
   });
   const { isSaving, saveStage, handleSave } = useEditListingSave({
     itemId,
@@ -111,6 +115,13 @@ export default function EditListingScreen() {
     listingStatusLabel, isEditingRestricted } = derived;
 
   const conditionOptions = useMemo(() => conditions.map((n) => n.name), [conditions]);
+  // Second-level taxonomy — children of the form's picked root category
+  // (same derivation as the sell form's "Type" row). Empty until a root
+  // with children is picked; the value resets when the root changes.
+  const subcategoryOptions = useMemo(() => {
+    const root = categories.find((n) => n.parentId === null && n.name === form.category);
+    return root ? categories.filter((n) => n.parentId === root.id).map((n) => n.name) : [];
+  }, [categories, form.category]);
   // Guided condition copy (eBay listing_form_condition_definitions): each
   // grade carries its definition inside the picker so it teaches the scale.
   const conditionDescriptions = useMemo(() => {
@@ -181,11 +192,15 @@ export default function EditListingScreen() {
         brand: v.brand || undefined,
         condition: v.condition || undefined,
         category: v.category || undefined,
+        subcategory: v.subcategory || undefined,
         size: v.size || undefined,
         description: v.description.trim() || undefined,
         photos,
         shippingMethod: v.shippingMethod || undefined,
-        shippingPayer: v.shippingPayer || undefined },
+        shippingPayer: v.shippingPayer || undefined,
+        sustainabilityTags: v.sustainabilityTags.length > 0 ? [...v.sustainabilityTags] : undefined,
+        acceptsOffers: v.acceptsOffers,
+        minOfferPct: v.minOfferPct.trim() !== '' ? Number(v.minOfferPct) : undefined },
       origin: 'edit' });
   }, [form.values, media.mediaItems, navigation]);
 
@@ -194,31 +209,39 @@ export default function EditListingScreen() {
   const getPickerOptions = useCallback(() => {
     switch (pickerMode) {
       case 'Category': return categoryOptions;
+      case 'Subcategory': return subcategoryOptions;
       case 'Brand': return brandOptions;
       case 'Size': return sizeOptions;
       case 'Condition': return conditionOptions;
       default: return [];
     }
-  }, [pickerMode, categoryOptions, brandOptions, sizeOptions, conditionOptions]);
+  }, [pickerMode, categoryOptions, subcategoryOptions, brandOptions, sizeOptions, conditionOptions]);
 
   const getPickerSelected = useCallback(() => {
     switch (pickerMode) {
       case 'Category': return form.category;
+      case 'Subcategory': return form.subcategory;
       case 'Brand': return form.brand;
       case 'Size': return form.size;
       case 'Condition': return form.condition;
       default: return undefined;
     }
-  }, [pickerMode, form.category, form.brand, form.size, form.condition]);
+  }, [pickerMode, form.category, form.subcategory, form.brand, form.size, form.condition]);
 
   const handlePickerSelect = useCallback((val: string) => {
-    if (pickerMode === 'Category') form.setCategory(val);
+    if (pickerMode === 'Category') {
+      // A new root invalidates the picked type — 'Shoes' under Women is a
+      // different taxonomy node than under Men (same rule as the sell form).
+      form.setCategory(val);
+      form.setSubcategory('');
+    }
+    if (pickerMode === 'Subcategory') form.setSubcategory(val);
     if (pickerMode === 'Brand') form.setBrand(val);
     if (pickerMode === 'Size') form.setSize(val);
     if (pickerMode === 'Condition') form.setCondition(val);
     setPickerMode(null);
     haptics.selection();
-  }, [pickerMode, form.setCategory, form.setBrand, form.setSize, form.setCondition, setPickerMode]);
+  }, [pickerMode, form.setCategory, form.setSubcategory, form.setBrand, form.setSize, form.setCondition, setPickerMode]);
 
   const saveDisabled = !hasChanges || isSaving;
   // Coarse footer affordance — clean forms rest on "Saved", unsaved edits
@@ -317,6 +340,8 @@ export default function EditListingScreen() {
             title={form.title}
             onChangeTitle={form.setTitle}
             category={form.category}
+            subcategory={form.subcategory}
+            subcategoryDisabled={subcategoryOptions.length === 0}
             brand={form.brand}
             size={form.size}
             condition={form.condition}
@@ -325,6 +350,17 @@ export default function EditListingScreen() {
             isEditingRestricted={isEditingRestricted}
             onOpenPicker={setPickerMode}
             onFormatLayout={trackSectionY('format')}
+          />
+
+          {/* ── 4b. SUSTAINABILITY ── */}
+          <EditListingSustainabilitySection
+            tags={form.sustainabilityTags}
+            onTagsChange={form.setSustainabilityTags}
+            materialComposition={form.materialComposition}
+            onMaterialCompositionChange={form.setMaterialComposition}
+            weightKg={form.weightKg}
+            onWeightKgChange={form.setWeightKg}
+            isEditingRestricted={isEditingRestricted}
           />
 
           {/* ── 5. PRICING ── */}

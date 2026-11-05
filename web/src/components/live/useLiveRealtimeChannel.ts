@@ -51,6 +51,7 @@ export function useLiveRealtimeChannel({
     session?.likeCount ?? null,
   );
   const [messages, setMessages] = useState<LiveChatMessage[]>([]);
+  const [pinnedMessage, setPinnedMessage] = useState<LiveChatMessage | null>(null);
   const [muted, setMuted] = useState(false);
   const [endSummary, setEndSummary] = useState<LiveRoomEndSummary | null>(null);
   /** The last `live.bid.placed` that displaced THIS viewer — the dock's
@@ -68,6 +69,8 @@ export function useLiveRealtimeChannel({
       kind: m.type === 'message' ? 'chat' : 'system',
       seller: m.isSeller,
       mine: myId != null && m.userId === myId,
+      held: m.moderationState === 'quarantined',
+      moderationState: m.moderationState,
     }),
     [myId],
   );
@@ -100,8 +103,10 @@ export function useLiveRealtimeChannel({
     const sellerName = session?.sellerName || 'the host';
     const load = async () => {
       try {
-        const rows = await liveService.fetchStreamChatMessages(sessionId);
+        const snapshot = await liveService.fetchStreamChatSnapshot(sessionId);
+        const rows = snapshot.messages;
         if (cancelled) return;
+        setPinnedMessage(snapshot.pinnedMessage ? mapMessage(snapshot.pinnedMessage) : null);
         seenIds.current = new Set(rows.map((r) => r.id));
         setMessages([
           {
@@ -143,9 +148,11 @@ export function useLiveRealtimeChannel({
     const sid = sessionIdRef.current;
     if (!sid) return;
     void liveService
-      .fetchStreamChatMessages(sid)
-      .then((rows) => {
+      .fetchStreamChatSnapshot(sid)
+      .then((snapshot) => {
         if (sessionIdRef.current !== sid) return;
+        const rows = snapshot.messages;
+        setPinnedMessage(snapshot.pinnedMessage ? mapMessage(snapshot.pinnedMessage) : null);
         seenIds.current = new Set(rows.map((r) => r.id));
         setMessages((prev) => [
           ...prev.filter((m) => m.kind === 'system'),
@@ -169,6 +176,15 @@ export function useLiveRealtimeChannel({
           | liveService.StreamChatMessage
           | undefined;
         if (message?.id) appendMessage(message);
+        return;
+      }
+      case 'live.chat.pinned': {
+        const message = payload.message as liveService.StreamChatMessage | undefined;
+        if (message) setPinnedMessage(mapMessage(message));
+        return;
+      }
+      case 'live.chat.unpinned': {
+        setPinnedMessage(null);
         return;
       }
       case 'live.viewer_count.update': {
@@ -358,6 +374,7 @@ export function useLiveRealtimeChannel({
      *  makes from useLiveReactions so the tap doesn't wait on the echo. */
     setLikeCount,
     messages,
+    pinnedMessage,
     muted,
     endSummary,
     /** Set when the session topic reported this viewer displaced —

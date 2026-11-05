@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control, Stroke, Elevation } from '../theme/designTokens';
+import { AspectRatio, Control, Elevation, Radius, Space, Stroke } from '../theme/designTokens'
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { SkeletonLoader } from '../components/SkeletonLoader';
@@ -47,7 +47,7 @@ const COVER_THUMB_W = 52;
 export default function CreatePosterHighlightScreen({ navigation, route }: Props) {
   const { colors, isDark } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
-  const THUMB_SIZE = (SCREEN_W - Space.md * 2 - Space.sm * (NUM_COLS - 1)) / NUM_COLS;
+  const THUMB_SIZE = (SCREEN_W - Space.xl - Space.sm * (NUM_COLS - 1)) / NUM_COLS;
   const styles = React.useMemo(() => createStyles(colors, THUMB_SIZE), [colors, THUMB_SIZE]);
   const { show } = useToast();
   const { t } = useAppTranslation('poster');
@@ -646,7 +646,7 @@ function createStyles(colors: ThemeColors, thumbSize: number) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
     iconBtn: {
       width: Control.hit,
       height: Control.hit,
@@ -710,7 +710,7 @@ function createStyles(colors: ThemeColors, thumbSize: number) {
       marginBottom: Space.sm },
     thumb: {
       width: thumbSize,
-      aspectRatio: 9 / 16,
+      aspectRatio: AspectRatio.portraitTall,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt,
       overflow: 'hidden',
@@ -746,7 +746,7 @@ function createStyles(colors: ThemeColors, thumbSize: number) {
       borderRadius: Radius.full,
       backgroundColor: colors.brand,
       borderColor: colors.background,
-      borderWidth: 2,
+      borderWidth: Stroke.emphasis,
       justifyContent: 'center',
       alignItems: 'center' },
     coverBadge: {
@@ -781,7 +781,7 @@ function createStyles(colors: ThemeColors, thumbSize: number) {
       position: 'relative' },
     coverPreviewImage: {
       width: COVER_PREVIEW_W,
-      aspectRatio: 9 / 16,
+      aspectRatio: AspectRatio.portraitTall,
       borderRadius: Radius.md,
       justifyContent: 'center',
       alignItems: 'center' },
@@ -807,7 +807,7 @@ function createStyles(colors: ThemeColors, thumbSize: number) {
       alignItems: 'center' },
     coverThumbWrap: {
       width: COVER_THUMB_W,
-      aspectRatio: 9 / 16,
+      aspectRatio: AspectRatio.portraitTall,
       borderRadius: Radius.sm,
       borderWidth: Stroke.standard,
       borderColor: 'transparent',

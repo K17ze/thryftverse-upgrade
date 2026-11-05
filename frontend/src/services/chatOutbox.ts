@@ -20,6 +20,8 @@
  */
 import NetInfo from '@react-native-community/netinfo';
 import { getDb, isDbAvailable } from '../storage/db';
+import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
+type AccountScope = ReturnType<typeof getAccountScope>;
 import { sendConversationMessageOnApi } from './chatApi';
 import { ApiRequestError } from '../lib/apiClient';
 
@@ -49,7 +51,9 @@ export async function enqueueChatMessage(input: {
   replyToMessageId?: string;
 }): Promise<void> {
   if (!isDbAvailable()) return;
-  const db = await getDb();
+  const scope = getAccountScope();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return;
   db.execute(
     `INSERT OR REPLACE INTO mutation_outbox
        (operation_id, entity_type, entity_id, operation, payload_json, base_rev, state, attempt_count, last_error)
@@ -69,9 +73,10 @@ export async function enqueueChatMessage(input: {
 /**
  * Read all pending chat message outbox entries, ordered by seq.
  */
-export async function getPendingChatOutbox(): Promise<ChatOutboxEntry[]> {
+export async function getPendingChatOutbox(scope: AccountScope = getAccountScope()): Promise<ChatOutboxEntry[]> {
   if (!isDbAvailable()) return [];
-  const db = await getDb();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return [];
   const result = db.execute(
     `SELECT seq, operation_id, entity_id, payload_json, state, attempt_count, last_error
      FROM mutation_outbox
@@ -108,9 +113,10 @@ export async function getPendingChatOutbox(): Promise<ChatOutboxEntry[]> {
 /**
  * Remove an outbox entry after successful send.
  */
-export async function removeChatOutboxEntry(operationId: string): Promise<void> {
+export async function removeChatOutboxEntry(operationId: string, scope: AccountScope = getAccountScope()): Promise<void> {
   if (!isDbAvailable()) return;
-  const db = await getDb();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return;
   db.execute(
     `DELETE FROM mutation_outbox WHERE operation_id = ?;`,
     operationId,
@@ -125,9 +131,11 @@ export async function removeChatOutboxEntry(operationId: string): Promise<void> 
 export async function markChatOutboxEntryFailed(
   operationId: string,
   error: string,
+  scope: AccountScope = getAccountScope(),
 ): Promise<void> {
   if (!isDbAvailable()) return;
-  const db = await getDb();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return;
   db.execute(
     `UPDATE mutation_outbox
      SET attempt_count = attempt_count + 1,
@@ -150,10 +158,14 @@ export async function markChatOutboxEntryFailed(
 export async function drainChatOutbox(
   onReconciled?: (conversationId: string, clientMessageId: string) => void,
 ): Promise<void> {
-  const entries = await getPendingChatOutbox();
+  const scope = getAccountScope();
+  if (!scope.ownerId) return;
+  const entries = await getPendingChatOutbox(scope);
+  if (!isAccountScopeCurrent(scope)) return;
   if (entries.length === 0) return;
 
   for (const entry of entries) {
+    if (!isAccountScopeCurrent(scope)) return;
     try {
       const metadata = entry.metadataJson ? JSON.parse(entry.metadataJson) : undefined;
       const meta = metadata ?? {};
@@ -183,15 +195,18 @@ export async function drainChatOutbox(
         entry.clientMessageId,
         options,
       );
-      await removeChatOutboxEntry(entry.operationId);
+      if (!isAccountScopeCurrent(scope)) return;
+      await removeChatOutboxEntry(entry.operationId, scope);
+      if (!isAccountScopeCurrent(scope)) return;
       onReconciled?.(entry.conversationId, entry.clientMessageId);
     } catch (error) {
+      if (!isAccountScopeCurrent(scope)) return;
       if (error instanceof ApiRequestError && error.status === 400) {
-        await removeChatOutboxEntry(entry.operationId);
+        await removeChatOutboxEntry(entry.operationId, scope);
         continue;
       }
       const errorMsg = error instanceof Error ? error.message : String(error);
-      await markChatOutboxEntryFailed(entry.operationId, errorMsg);
+      await markChatOutboxEntryFailed(entry.operationId, errorMsg, scope);
     }
   }
 }

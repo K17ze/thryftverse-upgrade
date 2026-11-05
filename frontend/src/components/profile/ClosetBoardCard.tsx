@@ -8,7 +8,7 @@ import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { PressPresets } from '../../hooks/usePremiumPressFeedback';
 
-const COLLAGE_GAP = 1.5;
+const COLLAGE_GAP = Space.xxs;
 
 interface ClosetBoardCardProps {
   title: string;
@@ -53,7 +53,7 @@ export function ClosetBoardCard({
 }: ClosetBoardCardProps) {
   const { colors } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
-  const cardW = (SCREEN_W - Space.md * 2 - Space.sm) / 2;
+  const cardW = (SCREEN_W - Space.xl - Space.sm) / 2;
   const styles = React.useMemo(() => createStyles(colors, cardW), [colors, cardW]);
   const hasCovers = covers.length > 0;
 
@@ -148,7 +148,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
     coverContainer: {
       width: cardW,
       height: cardW,
-      borderRadius: Radius.lg,
+      borderRadius: Radius.xl,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt,
     },
@@ -182,13 +182,13 @@ function createStyles(colors: ThemeColors, cardW: number) {
       backgroundColor: colors.surfaceAlt,
     },
     textContainer: {
-      paddingTop: Space.xs + 2,
+      paddingTop: Space.xsSm,
       paddingHorizontal: Space.xxs,
     },
     titleRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs / 2,
+      gap: Space.xxs,
     },
     title: {
       fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -200,7 +200,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
     metaRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs / 2 + 1,
+      gap: Space.xs,
       marginTop: Space.xxs,
     },
     privateMetaWrap: {

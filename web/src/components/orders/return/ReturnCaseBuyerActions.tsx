@@ -5,6 +5,7 @@ import type { ReturnCase } from '@/lib/contracts/domain';
 import type { ReturnCaseTransition } from '@/lib/data/fixtures-commerce';
 import { formatPrice } from '@/lib/utils/format';
 import { EvidencePhotoField, type EvidencePhoto } from '@/components/orders/EvidencePhotoField';
+import { buyerMayChangeReturnEvidence, buyerMayWithdrawReturn } from './returnCaseEligibility';
 import {
   ActionRow,
   FormShell,
@@ -27,8 +28,11 @@ export function ReturnCaseBuyerActions({
   const [form, setForm] = useState<FormKind | null>(null);
   const [reason, setReason] = useState('');
   const [evidencePhotos, setEvidencePhotos] = useState<EvidencePhoto[]>([]);
+  const [withdrawReason, setWithdrawReason] = useState<'keeping_item' | 'arranged_with_seller' | 'mistake' | 'other'>('keeping_item');
+  const [removeEvidenceId, setRemoveEvidenceId] = useState<string | null>(null);
 
   const status = returnCase.status;
+  const canChangeEvidence = buyerMayChangeReturnEvidence(status);
 
   const openForm = (kind: FormKind, preset = '') => {
     setReason(preset);
@@ -54,7 +58,15 @@ export function ReturnCaseBuyerActions({
           }}
         />
       )}
-
+      {buyerMayWithdrawReturn(status) ? (
+        <ActionRow label="Withdraw return request" icon="closeCircle" disabled={isSubmitting} onPress={() => openForm('withdraw')} />
+      ) : null}
+      {(returnCase.evidence ?? []).map((evidence) => (
+        <div key={evidence.id} className="flex items-center gap-3 py-2">
+          <a href={evidence.mediaUrl} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-caption text-commerce-trust underline">View attachment</a>
+          {canChangeEvidence ? (removeEvidenceId === evidence.id ? <span className="flex items-center gap-2 text-meta"><span>Remove this file?</span><button type="button" disabled={isSubmitting} onClick={() => { submit({ type: 'evidence_remove', evidenceId: evidence.id }); setRemoveEvidenceId(null); }}>Confirm</button><button type="button" onClick={() => setRemoveEvidenceId(null)}>Cancel</button></span> : <button type="button" className="text-caption text-danger-text underline" disabled={isSubmitting} onClick={() => setRemoveEvidenceId(evidence.id)}>Remove</button>) : null}
+        </div>
+      ))}
       {form === 'evidence' ? (
         <FormShell
           submitLabel="Add to case"
@@ -140,6 +152,15 @@ export function ReturnCaseBuyerActions({
             onChange={(e) => setReason(e.target.value)}
             maxLength={1000}
           />
+        </FormShell>
+      ) : null}
+
+      {form === 'withdraw' ? (
+        <FormShell submitLabel="Withdraw return" submitDisabled={withdrawReason === 'other' && !reason.trim()} isSubmitting={isSubmitting} onCancel={() => setForm(null)} onSubmit={() => submit({ type: 'withdraw', reason: withdrawReason, note: reason.trim() || undefined })}>
+          <label className="block text-caption text-text-secondary" htmlFor="return-withdraw-reason">Reason</label>
+          <select id="return-withdraw-reason" className={inputCls} value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value as typeof withdrawReason)}><option value="keeping_item">I decided to keep the item</option><option value="arranged_with_seller">I arranged this with the seller</option><option value="mistake">This request was a mistake</option><option value="other">Something else</option></select>
+          {withdrawReason === 'other' ? <textarea className={inputCls} rows={3} aria-label="Withdrawal note" placeholder="Tell us why you are withdrawing" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} /> : null}
+          <p className="text-caption text-text-muted">You can open a new request later if your return window is still active.</p>
         </FormShell>
       ) : null}
     </>

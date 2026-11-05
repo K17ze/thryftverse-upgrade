@@ -6,7 +6,7 @@ import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { gradientEndpoints } from '../../../modules/thryft-media-export/src/backgroundGeometry';
 import { backgroundImageUri } from '../../../modules/thryft-media-export/src/imageResources';
-import { Space, Radius, FontFamily} from '../../theme/designTokens';
+import { FontFamily, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { CreatorLayer, CreatorDocument, CreatorPage } from '../core/projectStore/composition';
@@ -31,6 +31,7 @@ import { SafeZoneOverlay } from '../surfaces/SafeZoneOverlay';
 import type { VideoPlayerRef } from './layers/layerContentShared';
 import { LayerRenderer, type MultiDragChannel, type LayerPositionRegistry } from './layers/LayerRenderer';
 import { AlignmentGuides } from './layers/AlignmentGuides';
+import { IconSize } from '../../theme/iconTokens';
 export type { VideoPlayerRef };
 
 // Shared empty array for the (impossible) case where a layer id is not in
@@ -415,7 +416,7 @@ export function CreatorCanvas({
             }
           }}
           delayLongPress={300}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
           accessibilityLabel="Canvas background, tap to deselect, long-press to compare original"
           accessibilityHint="Taps the canvas to deselect the current layer. Long-press to temporarily hide effects and compare against the original."
           accessibilityRole="button"

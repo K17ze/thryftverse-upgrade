@@ -438,6 +438,9 @@ export async function lookupScheduleByKey(
 
 export interface Collaborator {
   userId: string;
+  username?: string | null;
+  displayName?: string | null;
+  avatar?: string | null;
   role: 'owner' | 'editor' | 'viewer';
   state: 'active' | 'invited' | 'suspended' | 'removed';
   joinedAt: string;
@@ -518,6 +521,10 @@ export async function fetchOperationLog(
   return fetchJson<{ ok: boolean; operations: CreatorOperation[] }>(
     `/creator/documents/${documentId}/operations`,
   );
+}
+
+export async function fetchPublishedRevisions(documentId: string): Promise<{ ok: boolean; revisions: Array<{ id: string; revisionNumber: number; publishedAt: string }> }> {
+  return fetchJson(`/creator/documents/${documentId}/revisions`);
 }
 
 // ── Live presence (P2.13) ─────────────────────────────────────────────

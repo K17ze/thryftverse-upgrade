@@ -301,7 +301,7 @@ function BotRow({
         <AgentIcon
           category={bot.category}
           name={bot.name}
-          size={21}
+          size={IconSize.md}
           color={colors.textPrimary}
         />
 
@@ -374,7 +374,7 @@ function createStyles(colors: ThemeColors) {
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.row,
     gap: Space.sm },
   loadingContainer: {
@@ -384,7 +384,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2 },
+    paddingVertical: Space.smPlus },
   skeletonCopy: {
     flex: 1,
     gap: Space.xs },
@@ -393,7 +393,7 @@ function createStyles(colors: ThemeColors) {
   botText: {
     flex: 1,
     justifyContent: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   rowActions: {
     flexDirection: 'row',
     alignItems: 'center' },
@@ -405,7 +405,7 @@ function createStyles(colors: ThemeColors) {
   empty: {
     alignItems: 'center',
     paddingHorizontal: Space.lg,
-    paddingTop: Space.xxl + Space.xxl + Space.xxl - 24,
+    paddingTop: Space.xxl + Space.xxl + Space.lg,
     gap: Space.smMd },
   emptyMark: {
     width: Space.xl + Space.xl - 4,

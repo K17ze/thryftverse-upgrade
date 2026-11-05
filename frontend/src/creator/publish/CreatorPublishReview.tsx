@@ -12,6 +12,7 @@ import { useConnectivity } from '../../hooks/useConnectivity';
 import { KeyboardAwareScrollView, KeyboardStickyView } from '../../platform/keyboard/KeyboardProvider';
 import { createPublishStyles as createStyles } from './CreatorPublishStyles';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { CreatorPublicationTools } from './CreatorPublicationTools';
 export function PublishReview({
   document, onPublish, onSaveDraft, onOpenPreview,
 }: {
@@ -253,6 +254,7 @@ export function PublishReview({
             )}
           </View>
         )}
+        <CreatorPublicationTools document={document} />
       </KeyboardAwareScrollView>
 
       <KeyboardStickyView>

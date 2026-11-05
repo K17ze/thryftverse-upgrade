@@ -142,7 +142,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'space-between',
     minHeight: Control.row,
     paddingVertical: Space.sm,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     borderRadius: Radius.lg,
     backgroundColor: 'transparent' },
   overflowRowActive: {

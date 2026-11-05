@@ -3,7 +3,7 @@ import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Elevation } from '../../theme/designTokens';
+import { Elevation, Space, ZIndex } from '../../theme/designTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 
@@ -58,14 +58,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    zIndex: 100,
+    zIndex: ZIndex.sticky,
   },
   container: {
     width: '100%',
     minWidth: 0,
     minHeight: 72,
     paddingHorizontal: Space.md,
-    paddingTop: Space.sm + 2,
+    paddingTop: Space.smPlus,
     borderTopWidth: StyleSheet.hairlineWidth,
     ...Elevation.floating,
   },

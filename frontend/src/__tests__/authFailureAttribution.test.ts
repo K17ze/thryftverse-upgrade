@@ -48,6 +48,7 @@ import {
   isAuthTransportError,
 } from '../components/login/loginViewModels';
 import { namespaceT } from '../i18n/i18n';
+import { setAccountScope } from '../lib/accountScope';
 import { useStore } from '../store/useStore';
 
 describe('auth endpoints fail fast instead of hiding behind retry sleeps', () => {
@@ -183,6 +184,7 @@ describe('personalisation persistence is honest about auth state', () => {
 
   beforeEach(() => {
     useStore.setState(useStore.getInitialState(), true);
+    setAccountScope(null);
     vi.clearAllMocks();
   });
 
@@ -199,7 +201,9 @@ describe('personalisation persistence is honest about auth state', () => {
   });
 
   it('login uploads pending guest choices and clears the flag', async () => {
+    setAccountScope('personalisation-owner');
     useStore.setState({
+      currentUser: { id: 'personalisation-owner', username: 'personalisation-owner', avatar: null },
       isAuthenticated: true,
       personalisationPendingSync: true,
       personalisationPreferences: { ...defaults, membersPref: 'Verified sellers first' },
@@ -215,7 +219,8 @@ describe('personalisation persistence is honest about auth state', () => {
   });
 
   it('a failed push keeps the flag so the next login retries it', async () => {
-    useStore.setState({ isAuthenticated: true, personalisationPendingSync: true });
+    setAccountScope('personalisation-owner');
+    useStore.setState({ currentUser: { id: 'personalisation-owner', username: 'personalisation-owner', avatar: null }, isAuthenticated: true, personalisationPendingSync: true });
     accountApiMock.updateUserPersonalisation.mockRejectedValueOnce(new Error('offline'));
 
     await useStore.getState().syncPersonalisationPreferences();
@@ -230,7 +235,8 @@ describe('personalisation persistence is honest about auth state', () => {
       brandsPref: 'Vintage first',
       membersPref: 'People I follow first',
     });
-    useStore.setState({ isAuthenticated: true, personalisationPendingSync: false });
+    setAccountScope('personalisation-owner');
+    useStore.setState({ currentUser: { id: 'personalisation-owner', username: 'personalisation-owner', avatar: null }, isAuthenticated: true, personalisationPendingSync: false });
 
     await useStore.getState().syncPersonalisationPreferences();
 
@@ -240,7 +246,8 @@ describe('personalisation persistence is honest about auth state', () => {
 
   it('an authenticated write failure rolls back and reports false', async () => {
     accountApiMock.updateUserPersonalisation.mockRejectedValueOnce(new Error('boom'));
-    useStore.setState({ isAuthenticated: true });
+    setAccountScope('personalisation-owner');
+    useStore.setState({ currentUser: { id: 'personalisation-owner', username: 'personalisation-owner', avatar: null }, isAuthenticated: true });
 
     const saved = await useStore
       .getState()

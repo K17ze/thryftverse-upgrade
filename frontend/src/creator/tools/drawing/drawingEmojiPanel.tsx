@@ -35,40 +35,10 @@ import { CreatorSlider } from '../../controls';
 import type { EmojiBrushConfig } from './DrawingTypes';
 import { EmojiArtworkIcon } from '../../shared/emojiArtworkIcon';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
+import { CREATOR_EMOJI_BRUSH_CATEGORIES } from '../../../../../packages/domain/creatorCatalogs';
 
 // ── Emoji picker catalog (Snapchat emoji-brush parity) ────────────────────
-interface EmojiCategory {
-  id: string;
-  name: string;
-  emojis: string[];
-}
-
-const EMOJI_CATEGORIES: EmojiCategory[] = [
-  {
-    id: 'faces',
-    name: 'Faces',
-    emojis: ['😀', '😍', '🥰', '😎', '🤩', '😂', '🥳', '😭', '🤔', '😴', '🤯', '😱'] },
-  {
-    id: 'hearts',
-    name: 'Hearts',
-    emojis: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💔', '❣️', '💕', '💖'] },
-  {
-    id: 'hands',
-    name: 'Hands',
-    emojis: ['👍', '👎', '👏', '🙌', '🤝', '✌️', '🤞', '🤟', '👋', '🤙', '👌', '💪'] },
-  {
-    id: 'animals',
-    name: 'Animals',
-    emojis: ['🐶', '🐱', '🦄', '🦋', '🐝', '🐹', '🐢', '🦊', '🐼', '🦁', '🐯', '🐸'] },
-  {
-    id: 'food',
-    name: 'Food',
-    emojis: ['🍕', '🍔', '🍟', '🌮', '🍣', '🍩', '🍦', '🍓', '🍉', '🥑', '🌶️', '🍿'] },
-  {
-    id: 'symbols',
-    name: 'Symbols',
-    emojis: ['🔥', '✨', '⭐', '💯', '🎉', '👑', '💎', '🚀', '🌈', '☀️', '❄️', '⚡'] },
-];
+const EMOJI_CATEGORIES = CREATOR_EMOJI_BRUSH_CATEGORIES;
 
 const EMOJI_MIN_SIZE = 16;
 const EMOJI_MAX_SIZE = 80;

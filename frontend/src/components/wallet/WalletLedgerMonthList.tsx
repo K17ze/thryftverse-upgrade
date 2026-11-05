@@ -74,5 +74,5 @@ function createStyles(colors: ThemeColors) {
     separator: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.borderSubtle,
-      marginLeft: IconGrammar.metadata + Space.sm + 2 } });
+      marginLeft: IconGrammar.metadata + Space.smPlus } });
 }

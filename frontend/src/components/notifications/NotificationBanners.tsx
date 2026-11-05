@@ -41,7 +41,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingTop: Space.sm + 2,
+    paddingTop: Space.smPlus,
     paddingBottom: Space.xs },
   quietHoursBadge: {
     flexDirection: 'row',

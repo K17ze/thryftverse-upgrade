@@ -8,6 +8,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
 import { Control, HitSlop, Space } from '../../theme/designTokens';
+import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { BottomSheet } from '../BottomSheet';
@@ -15,6 +16,7 @@ import {
   normaliseOrderStatus,
   needsAction,
   type OrderRole } from './orderCapabilities';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface OrderActionItem {
   key: string;
@@ -55,7 +57,7 @@ export function OrderActionsSheet({
             </Text>
             <Pressable
               onPress={onClose}
-              hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}
+              hitSlop={{ top: HitSlop.around(IconSize.standard), bottom: HitSlop.around(IconSize.standard), left: 12, right: 12 }}
               accessibilityRole="button"
               accessibilityLabel="Close actions sheet"
             >
@@ -122,7 +124,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: Space.sm,
-    minHeight: 44 },
+    minHeight: SheetChrome.header.minHeight },
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     lineHeight: TypographyV2.sectionTitle.lineHeight,
@@ -131,7 +133,7 @@ const styles = StyleSheet.create({
   actionBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingVertical: Space.xs,
     marginBottom: Space.xs },
   actionBannerText: {

@@ -87,7 +87,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       backgroundColor: colors.surfaceElevated,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
@@ -103,7 +103,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary },
     button: {
       paddingHorizontal: Space.md,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       backgroundColor: colors.brandSubtle,
       borderRadius: Radius.full },
     buttonText: {

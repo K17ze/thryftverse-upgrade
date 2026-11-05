@@ -4,7 +4,7 @@ import Reanimated, {
   FadeInDown,
   FadeIn,
 } from 'react-native-reanimated';
-import { FontFamily, Space } from '../theme/designTokens';
+import { FontFamily, LetterSpacing, Space } from '../theme/designTokens';
 import { Motion } from '../theme/motionTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -104,7 +104,6 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       fontFamily: FontFamily.bold,
       fontSize: TypographyV2.display.size,
-      letterSpacing: 0.42,
     },
     tagline: {
       marginTop: Space.md,

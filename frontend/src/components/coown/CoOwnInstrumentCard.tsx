@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Radius, Space } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
@@ -178,7 +178,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  identityRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  identityRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: Control.hit },
   statusText: { flex: 1, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
   watchButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   contentButton: {
@@ -191,7 +191,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: -0.2,
   },
   priceRow: {
     flexDirection: 'row',

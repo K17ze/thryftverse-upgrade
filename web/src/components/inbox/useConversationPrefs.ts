@@ -48,13 +48,12 @@ export function useConversationPrefs() {
     [hydrated, archivedMap],
   );
 
-  // The web conversation mapper doesn't surface a pin field yet — a live
-  // payload that carries one is still honoured, else the hydrated local
-  // override is the only truth (absent = unpinned).
+  // A server projection wins after hydration; the persisted override is
+  // only an optimistic bridge while a pin write/refetch is in flight.
   const isPinned = useCallback(
     (c: Conversation) =>
-      (hydrated ? pinnedMap[c.id] : undefined) ??
-      (c as { isPinned?: boolean }).isPinned === true,
+      (c as { isPinned?: boolean }).isPinned ??
+      (hydrated ? pinnedMap[c.id] : undefined) ?? false,
     [hydrated, pinnedMap],
   );
 
@@ -112,18 +111,16 @@ export function useConversationPrefs() {
   );
 
   const setPinned = useCallback(
-    (c: Conversation, pinned: boolean) =>
-      writePref(
-        c,
-        pinned,
-        pinnedMap,
-        setPinnedPref,
-        async (id, value) => {
-          await liveConversationApi.setPinned(id, value);
-        },
-        pinned ? 'pin' : 'unpin',
-      ),
-    [pinnedMap, setPinnedPref, writePref],
+    (c: Conversation, pinned: boolean) => {
+      const previous = Object.prototype.hasOwnProperty.call(pinnedMap, c.id) ? pinnedMap[c.id] : null;
+      setPinnedPref(c.id, pinned);
+      if (DATA_MODE !== 'live') { void qc.invalidateQueries({ queryKey: ['conversations'] }); return; }
+      void liveConversationApi.setPinned(c.id, pinned)
+        .then(() => qc.invalidateQueries({ queryKey: ['conversations'] }))
+        .then(() => setPinnedPref(c.id, null))
+        .catch(() => { setPinnedPref(c.id, previous); toast.show(`Couldn't ${pinned ? 'pin' : 'unpin'} this conversation — try again`, 'error'); });
+    },
+    [pinnedMap, setPinnedPref, qc, toast],
   );
 
   return { hydrated, isMuted, isArchived, isPinned, setMuted, setArchived, setPinned };

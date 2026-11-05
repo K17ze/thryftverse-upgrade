@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
+import { RevealTitle } from '@/components/ui/RevealTitle';
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
 import {
   RETURN_WINDOW_LABEL,
@@ -44,9 +45,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function BuyerProtectionPage() {
   return (
     <div className="mx-auto w-full max-w-narrow px-4 pb-20 pt-10 sm:px-6 md:pt-14">
-      <h1 className="text-screen-title font-bold tracking-tight text-text-primary">
-        Buyer Protection
-      </h1>
+      <RevealTitle
+        text="Buyer Protection"
+        className="text-screen-title font-bold tracking-tight text-text-primary"
+      />
       <p className="mt-4 text-body leading-relaxed text-text-secondary">
         Buying pre-loved should feel as safe as buying new. Every order paid
         through Thryftverse is covered — automatically, on every item, at no

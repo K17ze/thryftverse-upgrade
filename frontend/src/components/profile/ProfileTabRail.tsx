@@ -6,15 +6,15 @@ import Reanimated, {
   withTiming,
   Easing } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Typography, Radius, Stroke } from '../../theme/designTokens';
+import { Space, Typography, Radius, Stroke, ProfileLayout } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
 
-const TAB_HEIGHT = 44;
+const TAB_HEIGHT = ProfileLayout.tabRailHeight;
 const TIMING_CONFIG = { duration: Motion.transitions.tabSwitch.duration, easing: Easing.out(Easing.cubic) };
 
-export type TabKey = 'Listings' | 'Looks' | 'About' | 'Reviews';
+export type TabKey = 'Listings' | 'Looks' | 'Boards' | 'About' | 'Reviews';
 export type SegmentKey = 'forsale' | 'sold';
 
 interface TabRailProps {
@@ -218,14 +218,16 @@ function createStyles(colors: ThemeColors) {
   tabContent: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: Space.xs + 1 },
+    gap: Space.xsSm },
   tabLabel: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textSecondary,
     letterSpacing: TypographyV2.body.letterSpacing },
+  // Active tab weight is 600 (semibold) — Pinterest comp_tabs grammar,
+  // shared with MyProfileTabRail so both profile rails read identically.
   tabLabelActive: {
-    fontFamily: Typography.family.bold,
+    fontFamily: Typography.family.semibold,
     color: colors.textPrimary },
   tabCount: {
     fontSize: TypographyV2.caption.size,
@@ -251,7 +253,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.captionElevated.size,
     fontFamily: Typography.family.regular,
     color: colors.textMuted,
-    letterSpacing: -0.1 },
+    letterSpacing: TypographyV2.captionElevated.letterSpacing },
   segmentLabelActive: {
     fontFamily: Typography.family.semibold,
     color: colors.textPrimary },

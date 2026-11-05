@@ -9,6 +9,7 @@ import { AppIcon } from '../../../components/common/AppIcon';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { HitSlop } from '../../../theme/designTokens';
 import type { createStyles } from './folderOrganizeStyles';
+import { IconSize } from '../../../theme/iconTokens';
 
 interface OrganizeHeaderProps {
   title: string;
@@ -28,7 +29,7 @@ export function OrganizeHeader({ title, closeLabel, onClose, closeIcon, styles, 
         accessibilityLabel={closeLabel}
         accessibilityHint="Closes this sheet"
         accessibilityRole="button"
-        hitSlop={HitSlop.around(22)}
+        hitSlop={HitSlop.around(IconSize.standard)}
       >
         <AppIcon
           name={closeIcon}

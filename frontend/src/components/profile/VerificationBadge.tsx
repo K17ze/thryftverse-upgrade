@@ -5,6 +5,7 @@ import { Space, Radius, Stroke } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { VERIFICATION_TIERS, VerificationTier } from '../../platform/product/listingDetailContract';
+import { IconSize } from '../../theme/iconTokens';
 
 /**
  * Tiered verification badge — shows the seller's verification level.
@@ -48,7 +49,7 @@ export function VerificationBadge({ tier, compact = false }: VerificationBadgePr
 
   return (
     <View style={[styles.pill, { backgroundColor: `${color}15` /* TODO: replace with subtle token once color is resolved */, borderColor: `${color}30` /* TODO: replace with subtle token once color is resolved */ }]}>
-      <AppIcon name={info.icon} size={13} color={color} decorative />
+      <AppIcon name={info.icon} size={IconSize.xs} color={color} decorative />
       <Text style={[styles.pillText, { color }]} numberOfLines={1}>
         {info.label}
       </Text>
@@ -78,18 +79,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs / 2 + 1,
-    borderRadius: Radius.sm,
+    paddingVertical: Space.xs,
+    // mediaThumbnail (8) — the chip/badge radius role.
+    borderRadius: Radius.md,
     borderWidth: Stroke.standard },
   pillText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1 },
+    letterSpacing: TypographyV2.meta.letterSpacing },
   compact: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1 },
+    gap: Space.xs },
   compactText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1 } });
+    letterSpacing: TypographyV2.meta.letterSpacing } });

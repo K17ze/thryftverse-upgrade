@@ -9,6 +9,8 @@ import {
   clearAuthSession,
   fetchJson,
   getAuthSession,
+  getAuthSessionRevision,
+  identifyAuthSession,
   parseApiError,
   setAuthSession,
 } from '../http';
@@ -197,6 +199,7 @@ export async function signup(input: {
 }
 
 export async function logout(): Promise<void> {
+  const revision = getAuthSessionRevision();
   try {
     const session = await getAuthSession();
     if (session?.refreshToken) {
@@ -209,7 +212,7 @@ export async function logout(): Promise<void> {
   } catch {
     // best-effort — the local session is dropped regardless
   } finally {
-    await clearAuthSession();
+    if (getAuthSessionRevision() === revision) await clearAuthSession();
   }
 }
 
@@ -235,6 +238,7 @@ export interface MeResult {
  *  account surfaces need. */
 export async function fetchMe(signal?: AbortSignal): Promise<MeResult> {
   const session = await getAuthSession();
+  const revision = getAuthSessionRevision();
   if (!session?.accessToken) return { user: null, account: null };
   try {
     const res = await fetchJson<{
@@ -242,8 +246,8 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeResult> {
       user?: ProfileUserApi & { phone?: string | null };
     }>('/users/me', undefined, { signal, maxRetries: 0 });
     if (res.ok && res.user) {
-      if (!session.userId && res.user.id) {
-        await setAuthSession({ ...session, userId: res.user.id });
+      if (!identifyAuthSession(res.user.id, revision)) {
+        throw new ApiRequestError('Identity response belongs to a superseded session', undefined, { code: 'SESSION_SUPERSEDED' });
       }
       return {
         user: mapProfileUserToUser(res.user),

@@ -123,3 +123,6 @@ export type { CoOwnDripExecutionHandlerDeps } from './coOwnDripExecutionHandler.
 
 export { processSearchIndexSync } from './searchIndexSyncHandler.js';
 export type { SearchIndexSyncJobData } from './searchIndexSyncHandler.js';
+
+export { sweepScheduledListings } from './listingScheduleHandler.js';
+export type { ListingScheduleSweepReason } from './listingScheduleHandler.js';

@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
+import { config } from "../config.js";
+import { isAllowedWebPushEndpoint, isWebPushConfigured } from "../lib/webPushDelivery.js";
 import {
   NOTIFICATION_EVENT_REGISTRY,
   NOTIFICATION_FILTER_EVENT_TYPES,
@@ -35,6 +37,16 @@ const notificationDeviceSchema = z.object({
   appVersion: z.string().max(120).optional(),
   metadata: z.record(z.unknown()).optional(),
 });
+
+const webPushSubscriptionSchema = z.object({
+  endpoint: z.string().url().max(3072),
+  expirationTime: z.number().int().positive().nullable().optional(),
+  keys: z.object({
+    p256dh: z.string().min(32).max(256).regex(/^[A-Za-z0-9_-]+$/),
+    auth: z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/),
+  }),
+});
+
 
 const notificationDeviceParamsSchema = z.object({
   deviceId: z.coerce.number().int().positive(),
@@ -211,6 +223,45 @@ export const registerNotificationRoutes = ({
   queueUserNotification,
   toJsonString,
 }: NotificationRouteDependencies) => {
+  app.get('/notifications/web-push/config', async (request, reply) => {
+    if (!request.authUser?.userId) return unauthorized(reply);
+    const configured = isWebPushConfigured();
+    return { ok: true, configured, publicKey: configured ? config.webPushVapidPublicKey : null };
+  });
+
+  app.post('/notifications/web-push/subscriptions', async (request, reply) => {
+    const authUserId = request.authUser?.userId;
+    if (!authUserId) return unauthorized(reply);
+    if (!isWebPushConfigured()) {
+      reply.code(503);
+      return { ok: false, error: 'Browser push is not configured', code: 'WEB_PUSH_UNAVAILABLE' };
+    }
+    const payload = webPushSubscriptionSchema.parse(request.body ?? {});
+    if (!isAllowedWebPushEndpoint(payload.endpoint)) {
+      reply.code(400);
+      return { ok: false, error: 'Unsupported push service endpoint', code: 'INVALID_PUSH_ENDPOINT' };
+    }
+    const token = JSON.stringify({ endpoint: payload.endpoint, expirationTime: payload.expirationTime ?? null, keys: payload.keys });
+    const result = await db.query<{
+      id: number; user_id: string; provider: string; platform: string; is_active: boolean;
+      app_version: string | null; created_at: string; last_seen_at: string;
+    }>(
+      `INSERT INTO notification_devices (user_id, provider, platform, token, is_active, app_version, metadata, last_seen_at)
+       VALUES ($1, 'webpush', 'web', $2, TRUE, 'web', $3::jsonb, NOW())
+       ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, provider = 'webpush', platform = 'web',
+         is_active = TRUE, app_version = 'web', metadata = notification_devices.metadata || EXCLUDED.metadata, last_seen_at = NOW()
+       RETURNING id, user_id, provider, platform, is_active, app_version, created_at, last_seen_at`,
+      [authUserId, token, toJsonString({ endpointHost: new URL(payload.endpoint).hostname })],
+    );
+    const row = result.rows[0];
+    reply.code(201);
+    return { ok: true, device: {
+      id: row.id, userId: row.user_id, provider: row.provider, platform: row.platform,
+      token: undefined, tokenRedacted: true, platformLabel: 'Web browser', isActive: row.is_active,
+      appVersion: row.app_version, createdAt: row.created_at, lastSeenAt: row.last_seen_at,
+    } };
+  });
+
   app.post("/notifications/devices/register", async (request, reply) => {
     const authUserId = request.authUser?.userId;
     if (!authUserId) {

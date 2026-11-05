@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
+  Pressable,
   StyleSheet,
   StatusBar,
   RefreshControl,
@@ -21,11 +22,13 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { ThemeColors } from '../theme/ThemeContext';
+import type { Listing } from '../domain';
 import { RootStackParamList } from '../navigation/types';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { useStore } from '../store/useStore';
 import { useBackendData } from '../context/BackendDataContext';
 import { EmptyState } from '../components/EmptyState';
+import {useCollectionMembers} from '../hooks/useCollectionMembers';
 import { RefreshIndicator } from '../components/RefreshIndicator';
 import { ClosetMediaMosaic } from '../components/closet/ClosetMediaMosaic';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -42,6 +45,7 @@ import { ShareSheet } from '../components/ShareSheet';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { Space, Radius, DockConstants, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { IconSize } from '../theme/iconTokens';
 const COVER_H = 220;
 
 /**
@@ -103,49 +107,18 @@ export default function CollectionDetailScreen() {
     [collections, collectionId]
   );
 
-  const collectionItems = useMemo(
-    () => listings.filter((l) => collection?.itemIds?.includes(l.id) ?? false),
-    [listings, collection]
-  );
-
-  // ── Suggested sections (Pinterest `board_sections_suggestions_header`) ──
-  // Pinterest lets a board split into named sections; our collections have
-  // no backend section contract, so the honest analog is the auto-org
-  // pattern Pinterest itself ships (`unorganized_ideas_module` /
-  // auto-org clusters): group the grid by the items' real category when
-  // the board spans more than one. Single-category boards stay a flat
-  // grid — one section header would only restate the collection title.
-  const itemSections = useMemo(() => {
-    if (collectionItems.length === 0) return null;
-    const groups = new Map<string, { label: string; items: typeof collectionItems }>();
-    for (const item of collectionItems) {
-      const raw = (item.category ?? '').trim();
-      const key = raw ? raw.toLowerCase() : '__other__';
-      const label = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '__other__';
-      const group = groups.get(key) ?? { label, items: [] as typeof collectionItems };
-      group.items.push(item);
-      groups.set(key, group);
-    }
-    const categoryKeys = [...groups.keys()].filter((k) => k !== '__other__');
-    if (categoryKeys.length < 2) return null;
-    // Category groups first (alphabetical for a stable scan), the
-    // uncategorised remainder last — Pinterest's "unorganized" section.
-    const sections = categoryKeys
-      .sort((a, b) => groups.get(a)!.label.localeCompare(groups.get(b)!.label))
-      .map((k) => groups.get(k)!);
-    if (groups.has('__other__')) sections.push(groups.get('__other__')!);
-    return sections;
-  }, [collectionItems]);
+  const members = useCollectionMembers(collection?.itemIds??[], listings);
+  const collectionItems = members.items;
 
   const coverImages = useMemo(() => {
     if (!collection?.itemIds?.length) return [];
     return collection.itemIds
       .slice(0, 4)
-      .map((id) => listings.find((l) => l.id === id))
+      .map((id) => collectionItems.find((l) => l.id === id))
       .filter((l): l is NonNullable<typeof l> => !!l)
       .map((l) => l.images?.[0])
       .filter((uri): uri is string => !!uri);
-  }, [collection, listings]);
+  }, [collection, collectionItems]);
 
   const coverImage = coverImages[0] ?? null;
 
@@ -155,8 +128,8 @@ export default function CollectionDetailScreen() {
     setRefreshing(true);
     // itemIds live on the collections list — refreshing only the feed left
     // the board's membership stale for the whole session.
-    await Promise.all([refreshListings(), loadCollectionsFromApi()]);
-    setTimeout(() => setRefreshing(false), 350);
+    try { await Promise.all([refreshListings(), loadCollectionsFromApi(), members.refresh()]); }
+    finally { setRefreshing(false); }
   };
 
   const handleGoBack = useCallback(() => {
@@ -254,7 +227,7 @@ export default function CollectionDetailScreen() {
           No circular chrome per AGENTS.md §4 (separate hit area from visible shape). */}
       <View style={styles.absoluteBack} pointerEvents="box-none">
         <AnimatedPressable style={styles.backBtnOverlay} onPress={handleGoBack} activeOpacity={0.85}
-          hitSlop={HitSlop.around(22)}
+          hitSlop={HitSlop.around(IconSize.standard)}
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
@@ -438,30 +411,12 @@ export default function CollectionDetailScreen() {
             Multi-category boards render as labeled sections (Pinterest
             board-section reps): quiet header + the same mosaic, hairline
             separators instead of cards. */}
-        {count > 0 && !itemSections && (
+        {count > 0 && (
           <View style={{ marginTop: Space.md }}>
             <ClosetMediaMosaic
               items={collectionItems}
-              onPressItem={(item: any) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'CollectionDetail' })}
+              onPressItem={(item) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'CollectionDetail' })}
             />
-          </View>
-        )}
-        {count > 0 && itemSections && (
-          <View style={{ marginTop: Space.md }}>
-            {itemSections.map((section, sIndex) => (
-              <View key={section.label} style={sIndex > 0 ? styles.sectionBlock : undefined}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>
-                    {section.label === '__other__' ? t('sections.other') : section.label}
-                  </Text>
-                  <Text style={styles.sectionCount}>{section.items.length}</Text>
-                </View>
-                <ClosetMediaMosaic
-                  items={section.items}
-                  onPressItem={(item: any) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'CollectionDetail' })}
-                />
-              </View>
-            ))}
           </View>
         )}
         {count === 0 && (
@@ -474,6 +429,9 @@ export default function CollectionDetailScreen() {
           />
         )}
 
+        {(members.loading || members.unavailableIds.length>0) && <Pressable accessibilityRole="button" onPress={()=>void members.refresh()}>
+          <Text style={{color:colors.textMuted,padding:Space.md}}>{members.loading?'Loading collection items…':`${members.unavailableIds.length} saved items are currently unavailable. Tap to retry.`}</Text>
+        </Pressable>}
         {/* More like this */}
         <MoreLikeThisRow collectionItems={collectionItems} listings={listings} navigation={navigation} formatFromFiat={formatFromFiat} />
 
@@ -512,10 +470,10 @@ function MoreLikeThisRow({
   listings,
   navigation,
   formatFromFiat }: {
-  collectionItems: any[];
-  listings: any[];
-  navigation: any;
-  formatFromFiat: any;
+  collectionItems: Listing[];
+  listings: Listing[];
+  navigation: NavT;
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'];
 }) {
   const { colors } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
@@ -535,7 +493,7 @@ function MoreLikeThisRow({
   return (
     <View style={{ marginTop: Space.xl, paddingBottom: Space.sm }}>
       <Text style={styles.moreTitle}>More like this</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Space.xs + 2, paddingHorizontal: Space.md, paddingRight: Space.lg }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Space.xsSm, paddingHorizontal: Space.md, paddingRight: Space.lg }}>
         {similarItems.map((item) => (
           <AnimatedPressable
             key={item.id}
@@ -650,7 +608,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
   coverMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
+    gap: Space.xxs + 1,
     marginTop: Space.xs },
   coverMetaDot: {
     fontSize: TypographyV2.meta.size,
@@ -691,12 +649,12 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   noCoverMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
-    marginTop: Space.xs / 2 },
+    gap: Space.xxs + 1,
+    marginTop: Space.xxs },
   noCoverMetaDot: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -713,18 +671,18 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.scrimTextSecondary,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   noCoverDesc: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   privacyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2,
+    gap: Space.xxs + 1,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
     backgroundColor: colors.overlay },
   privacyText: {
@@ -734,9 +692,9 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
   privacyBadgeOutline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2,
+    gap: Space.xxs + 1,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
     backgroundColor: colors.surfaceAlt,
     borderWidth: StyleSheet.hairlineWidth,
@@ -800,26 +758,5 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary },
-  // ── Suggested sections (Pinterest board_section reps) ──
-  // Quiet header + hairline rhythm — the section name does the work, no
-  // card chrome around each group (surface budget).
-  sectionBlock: {
-    marginTop: Space.lg,
-    borderTopWidth: Stroke.hairline,
-    borderTopColor: colors.borderSubtle,
-    paddingTop: Space.md },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: Space.xs,
-    paddingHorizontal: Space.md,
-    marginBottom: Space.sm },
-  sectionTitle: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textPrimary },
-  sectionCount: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textMuted } });
+});
 }

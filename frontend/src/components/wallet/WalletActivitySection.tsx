@@ -5,6 +5,7 @@ import { HitSlop } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { WalletTransactionHistory } from './WalletTransactionHistory';
 import { walletScreenStyles as styles } from './walletScreenStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface WalletActivitySectionProps {
   onViewActivity: () => void;
@@ -25,7 +26,7 @@ export function WalletActivitySection({ onViewActivity }: WalletActivitySectionP
         <Text style={[styles.txHistoryTitle, { color: colors.textPrimary }]}>{t('commerce:wallet.recentActivity')}</Text>
         <Pressable
           onPress={onViewActivity}
-          hitSlop={HitSlop.around(16)}
+          hitSlop={HitSlop.around(IconSize.sm)}
           accessibilityRole="button"
           accessibilityLabel={t('commerce:wallet.a11y.viewAllActivity')}
         >

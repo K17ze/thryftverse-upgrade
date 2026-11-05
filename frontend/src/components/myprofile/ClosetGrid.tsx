@@ -12,12 +12,17 @@ import { FlashList } from '@shopify/flash-list';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Control } from '../../theme/designTokens';
+import { ButtonGeometry, Control, FontFamily, HitSlop, Space } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { Listing } from '../../domain';
+import { IconSize } from '../../theme/iconTokens';
+
+// Scroll-bottom clearance under the tab rail — a rung-composed 100pt so the
+// last row clears the dock. Shared literal across the storefront tab bodies.
+const SCROLL_BOTTOM_CLEARANCE = Space.xxl * 2 + Space.xs;
 
 export interface ClosetGridProps {
   listings: Listing[];
@@ -55,7 +60,7 @@ export function ClosetGrid({
     <Reanimated.View
       key="listings"
       entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
-      style={{ backgroundColor: colors.background, paddingBottom: 100, paddingTop: Space.md }}
+      style={{ backgroundColor: colors.background, paddingBottom: SCROLL_BOTTOM_CLEARANCE, paddingTop: Space.md }}
     >
       {/* ── Reorder surface — dedicated virtualized modal (FRESH-07) ──
           The profile grid lives inside the screen's ScrollView with
@@ -79,7 +84,7 @@ export function ClosetGrid({
               disabled={isSaving}
               accessibilityRole="button"
               accessibilityLabel={tt('listings.done')}
-              hitSlop={13}
+              hitSlop={HitSlop.around(IconSize.compact)}
             >
               {isSaving ? (
                 <ActivityIndicator size="small" color={colors.brand} />
@@ -122,7 +127,7 @@ export function ClosetGrid({
             accessibilityRole="button"
             accessibilityLabel={tt('listings.bringOverListings')}
             accessibilityHint={tt('accessibility.importListingsHint')}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.compact)}
           >
             <Text style={styles.listingsEmptyImportText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {tt('listings.bringOverListings')}
@@ -139,7 +144,7 @@ export function ClosetGrid({
               disabled={isSaving}
               accessibilityRole="button"
               accessibilityLabel={reorderMode ? tt('listings.done') : tt('listings.editOrder')}
-              hitSlop={13}
+              hitSlop={HitSlop.around(IconSize.compact)}
             >
               {isSaving ? (
                 <ActivityIndicator size="small" color={colors.brand} />
@@ -203,7 +208,7 @@ function createStyles(colors: ThemeColors) {
     listingsEmpty: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: Space.xl + Space.sm,
+      paddingVertical: Space.xlXxl,
       paddingHorizontal: Space.md,
       gap: Space.sm },
     listingsEmptyTitle: {
@@ -219,11 +224,11 @@ function createStyles(colors: ThemeColors) {
       textAlign: 'center',
       color: colors.textMuted },
     listingsEmptyCta: {
-      marginTop: Space.xs + 2,
+      marginTop: Space.xsSm,
       minHeight: Control.row,
-      paddingHorizontal: Space.md + 2,
+      paddingHorizontal: ButtonGeometry.lg.paddingHorizontal,
       justifyContent: 'center',
-      borderRadius: RadiusRoleValue.contentBlock,
+      borderRadius: ButtonGeometry.lg.radius,
       backgroundColor: colors.brand },
     listingsEmptyCtaText: {
       fontSize: TypographyV2.body.size,

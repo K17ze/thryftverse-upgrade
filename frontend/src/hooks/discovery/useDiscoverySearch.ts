@@ -81,6 +81,9 @@ export function useDiscoverySearch(initialQuery?: string) {
     priceMin: browseFilters.priceMin ?? undefined,
     priceMax: browseFilters.priceMax ?? undefined,
     acceptsOffers: browseFilters.openToOffers || undefined,
+    // Strict seller-rating floor — unrated sellers never pass it (even at
+    // 0), matching the server's `IS NOT NULL AND avg_rating >= floor`.
+    minSellerRating: browseFilters.minSellerRating ?? undefined,
     sort: SEARCH_SORT_MAP[browseFilters.sort] ?? 'relevance',
   }), [browseFilters]);
 
@@ -91,7 +94,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     browseFilters.sizes.length +
     (browseFilters.condition !== 'Any' ? 1 : 0) +
     (browseFilters.priceMin != null || browseFilters.priceMax != null ? 1 : 0) +
-    (browseFilters.openToOffers ? 1 : 0);
+    (browseFilters.openToOffers ? 1 : 0) +
+    (browseFilters.minSellerRating != null ? 1 : 0);
 
   const clearSearchFilters = useCallback(() => {
     updateBrowseFilters({
@@ -102,6 +106,7 @@ export function useDiscoverySearch(initialQuery?: string) {
       priceMin: null,
       priceMax: null,
       openToOffers: false,
+      minSellerRating: null,
     });
   }, [updateBrowseFilters]);
 
@@ -116,13 +121,14 @@ export function useDiscoverySearch(initialQuery?: string) {
       priceMin: browseFilters.priceMin,
       priceMax: browseFilters.priceMax,
       openToOffers: browseFilters.openToOffers,
+      minSellerRating: browseFilters.minSellerRating,
     }),
     [browseFilters],
   );
 
   /** Removes exactly one applied dimension — the chip contract. */
   const removeSearchFilter = useCallback(
-    (kind: 'brand' | 'size' | 'condition' | 'price' | 'offers', value?: string) => {
+    (kind: 'brand' | 'size' | 'condition' | 'price' | 'offers' | 'rating', value?: string) => {
       const update: Partial<BrowseFilterState> = {};
       if (kind === 'brand' && value != null) {
         update.brands = browseFilters.brands.filter((b) => b !== value);
@@ -135,6 +141,8 @@ export function useDiscoverySearch(initialQuery?: string) {
         update.priceMax = null;
       } else if (kind === 'offers') {
         update.openToOffers = false;
+      } else if (kind === 'rating') {
+        update.minSellerRating = null;
       } else {
         return;
       }

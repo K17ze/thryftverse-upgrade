@@ -14,7 +14,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius, Stroke, Control } from '../theme/designTokens';
+import { Control, DockConstants, Radius, Space, Stroke } from '../theme/designTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -883,7 +883,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     saveBtn: {
       paddingHorizontal: Space.md,
-      minHeight: 52,
+      minHeight: DockConstants.primaryButtonHeight,
       borderRadius: Radius.md,
       alignItems: 'center',
       justifyContent: 'center',
@@ -927,7 +927,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textSecondary,
-      marginBottom: Space.xs + 2,
+      marginBottom: Space.xsSm,
       lineHeight: TypographyV2.meta.lineHeight },
     fieldSurface: {
       borderRadius: Radius.lg,
@@ -965,7 +965,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      paddingBottom: Space.xs / 2,
+      paddingBottom: Space.xxs,
       fontVariant: ['tabular-nums'] as ['tabular-nums'] },
     fieldCounterError: {
       color: colors.dangerText },
@@ -973,13 +973,13 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      marginTop: Space.xs + 2,
+      marginTop: Space.xsSm,
       lineHeight: TypographyV2.meta.lineHeight },
     fieldError: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.dangerText,
-      marginTop: Space.xs + 2,
+      marginTop: Space.xsSm,
       lineHeight: TypographyV2.meta.lineHeight },
     selectableField: {
       minHeight: 52,

@@ -6,7 +6,7 @@ import { CachedImage } from '../CachedImage';
 import { SharedTransitionView } from '../SharedTransitionView';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, GlyphShadow } from '../../theme/designTokens';
+import { Space, GlyphShadow, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SupportedCurrencyCode } from '../../constants/currencies';
 import { CurrencyDisplayMode } from '../../utils/currency';
@@ -30,10 +30,11 @@ interface ProfileShopTileProps {
 }
 
 /**
- * Shop tile — Depop `item_grid_square_product` grammar: a square, media-only
- * cell in the edge-to-edge 3-column mosaic (grid_spacing = 2dp). No price or
- * brand caption under the tile — the garment is the label; price lives on the
- * PDP and in the accessibility label so screen-reader users still get it.
+ * Shop tile — feed grammar on the profile grid: a square, media-only cell in
+ * the edge-to-edge 3-column mosaic with the shared Radius.xl (16) media
+ * corner and an 8pt (`Space.sm`) inter-cell gap. No price or brand caption
+ * under the tile — the garment is the label; price lives on the PDP and in
+ * the accessibility label so screen-reader users still get it.
  * Sold treatment: quiet lower-edge marker, not an aggressive all-caps stamp —
  * the image stays readable and sold reads as history, not a disabled state.
  * Pinned/featured listings show a small pin glyph in the top-left corner.
@@ -138,12 +139,14 @@ const ProfileShopTile = React.memo(function ProfileShopTile({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  // Square corners — the dense mosaic butts tiles edge-to-edge; a radius
-  // would break the wall of media (Depop grid tiles are square).
-  gridCard: {},
+  // Radius.xl media corner — the feed pin grammar every profile grid tile
+  // now shares (Pinterest `pin_radius` = 16dp). The card owns the 8pt row
+  // gap so horizontal and vertical spacing read identically.
+  gridCard: { marginBottom: Space.sm },
   gridImageWrap: {
     overflow: 'hidden',
-    position: 'relative' },
+    position: 'relative',
+    borderRadius: Radius.xl },
   gridImage: { width: '100%', height: '100%' },
   // Restrained placeholder for listings with no image — surfaceAlt fill with a
   // category glyph. Never a broken-image tile; never a grey card shell that
@@ -158,21 +161,21 @@ function createStyles(colors: ThemeColors) {
   // Subtle scrim backing for legibility over any image.
   pinnedBadge: {
     position: 'absolute',
-    top: 6,
-    left: 6,
-    width: 20,
-    height: 20,
-    borderRadius: 999,
+    top: Space.xsSm,
+    left: Space.xsSm,
+    width: Space.mdLg,
+    height: Space.mdLg,
+    borderRadius: Radius.full,
     backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center' },
   videoBadge: {
     position: 'absolute',
-    right: 6,
-    bottom: 6,
-    width: 18,
-    height: 18,
-    borderRadius: 999,
+    right: Space.xsSm,
+    bottom: Space.xsSm,
+    width: Space.md + Space.xxs,
+    height: Space.md + Space.xxs,
+    borderRadius: Radius.full,
     backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -182,16 +185,16 @@ function createStyles(colors: ThemeColors) {
     bottom: 0,
     left: 0,
     right: 0,
-    height: 44 },
+    height: Space.xlXxl + Space.xs },
   soldLabelWrap: {
     position: 'absolute',
-    bottom: 6,
+    bottom: Space.xsSm,
     left: Space.sm },
   soldText: {
     color: colors.scrimTextPrimary,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
+    letterSpacing: TypographyV2.meta.letterSpacing,
     ...GlyphShadow.label,
     textShadowColor: colors.shadow } });
 }

@@ -734,6 +734,15 @@ export function useOrderActions(orderId: string) {
             // server moves a 'requested' case to 'evidence_review' itself.
             call = commerceService.uploadReturnEvidence(returnCaseId, action.urls);
             break;
+          case 'evidence_remove':
+            call = commerceService.removeReturnEvidence(returnCaseId, action.evidenceId);
+            break;
+          case 'evidence_request':
+            call = commerceService.requestMoreReturnEvidence(returnCaseId, action.note);
+            break;
+          case 'withdraw':
+            call = commerceService.withdrawReturnCase(returnCaseId, action.reason, action.note);
+            break;
           case 'reverse_shipment':
             call = commerceService.provideReturnShipment(returnCaseId, {
               carrier: action.carrier,
@@ -962,7 +971,7 @@ export function useSendChatMessage(conversationId: string) {
   const { user } = useSessionIdentity();
   const userKey = user?.id ?? 'guest';
   return useMutation({
-    mutationFn: async (input: SendChatMessageInput): Promise<void> => {
+    mutationFn: async (input: SendChatMessageInput): Promise<Message | void> => {
       if (DATA_MODE === 'live') {
         let mediaUri = input.mediaUri;
         if (input.file) {
@@ -972,7 +981,7 @@ export function useSendChatMessage(conversationId: string) {
           // rather than posting a URI no recipient could resolve.
           throw new Error('Attachment could not be uploaded');
         }
-        await chatService.sendChatMessage(
+        return chatService.sendChatMessage(
           conversationId,
           {
             text: input.text,

@@ -24,6 +24,7 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { deleteConversationOnApi, archiveConversationOnApi, fetchConversationFromApi } from '../services/chatApi';
 import { blockUser, unblockUser, restrictUser, unrestrictUser } from '../services/profileApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ConversationInfo'>;
 
@@ -317,7 +318,7 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
             {counterpartyVerified ? (
               <AppIcon
                 name="checkmark-circle"
-                size={15}
+                size={IconSize.sm}
                 color={colors.brand}
                 accessibilityLabel={tr('common.verifiedUser')}
               />
@@ -518,11 +519,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    marginTop: Space.xs / 2 + 1 },
+    marginTop: Space.xxs + 1 },
   trustRating: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   trustText: {
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     fontSize: TypographyV2.meta.size,
@@ -530,18 +531,18 @@ const styles = StyleSheet.create({
   handle: {
     fontFamily: TypographyV2.body.fontFamily,
     fontSize: TypographyV2.meta.size,
-    marginTop: Space.xs / 2 + 1 },
+    marginTop: Space.xxs + 1 },
   quickActions: {
-    minHeight: Space.xxl + Space.xxl + Space.xxl - 24,
+    minHeight: Space.xxl + Space.xxl + Space.lg,
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth },
   quickAction: {
     flex: 1,
-    minHeight: Space.xxl + Space.xxl + Space.xxl - 24,
+    minHeight: Space.xxl + Space.xxl + Space.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs / 2 + 1 },
+    gap: Space.xxs + 1 },
   quickActionLabel: {
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     fontSize: TypographyV2.meta.size } });

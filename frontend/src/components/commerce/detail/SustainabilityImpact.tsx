@@ -233,7 +233,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'flex-start',
       justifyContent: 'space-between',
       gap: Space.sm,
-      paddingVertical: Space.sm - 2,
+      paddingVertical: Space.xsSm,
       borderBottomWidth: Stroke.hairline },
     methodLabel: {
       flexShrink: 1,

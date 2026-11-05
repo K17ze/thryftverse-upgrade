@@ -41,8 +41,8 @@ export function createGroupChatStyles(colors: ThemeColors) {
     gap: Space.xs,
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.full,
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2 + 1,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs + 1,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
   selectedChipAvatar: {
@@ -82,9 +82,9 @@ export function createGroupChatStyles(colors: ThemeColors) {
   memberRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Space.xl + Space.xl + 8 },
   memberRowPressed: {
     backgroundColor: colors.surfaceAlt },
@@ -125,8 +125,8 @@ export function createGroupChatStyles(colors: ThemeColors) {
   skeletonRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
-    paddingVertical: Space.sm + 2 },
+    gap: Space.smPlus,
+    paddingVertical: Space.smPlus },
   skeletonAvatar: {
     width: Control.hit,
     height: Control.hit,
@@ -134,7 +134,7 @@ export function createGroupChatStyles(colors: ThemeColors) {
     backgroundColor: colors.surfaceAlt },
   skeletonTextWrap: {
     flex: 1,
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   skeletonLine: {
     height: Space.xs + 4,
     borderRadius: Radius.sm,
@@ -227,7 +227,7 @@ export function createGroupChatStyles(colors: ThemeColors) {
     backgroundColor: colors.brand,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 2,
+    borderWidth: Stroke.emphasis,
     borderColor: colors.background },
   avatarUploadingOverlay: {
     position: 'absolute',
@@ -256,14 +256,14 @@ export function createGroupChatStyles(colors: ThemeColors) {
   fieldLabel: {
     fontSize: TypographyV2.bodyStrong.size,
     color: colors.textPrimary,
-    marginBottom: Space.xs + 2 },
+    marginBottom: Space.xsSm },
   fieldInputWrap: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     borderRadius: Radius.md,
     minHeight: Space.xxl,
-    paddingHorizontal: Space.sm + 2 },
+    paddingHorizontal: Space.smPlus },
   fieldInput: {
     fontSize: TypographyV2.body.size,
     color: colors.textPrimary },
@@ -273,13 +273,13 @@ export function createGroupChatStyles(colors: ThemeColors) {
     backgroundColor: colors.surface,
     borderRadius: Radius.md,
     minHeight: Space.xxl + Space.xl,
-    paddingHorizontal: Space.sm + 2 },
+    paddingHorizontal: Space.smPlus },
   fieldInputMultiline: {
     fontSize: TypographyV2.body.size,
     color: colors.textPrimary },
   charCount: {
     textAlign: 'right',
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
     fontSize: TypographyV2.meta.size,
     color: colors.textMuted },
   participantSection: {
@@ -289,7 +289,7 @@ export function createGroupChatStyles(colors: ThemeColors) {
   participantRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     paddingVertical: Space.sm },
   participantAvatar: {
     width: Space.xl + Space.xs,

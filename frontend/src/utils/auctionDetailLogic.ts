@@ -8,6 +8,7 @@ import { formatDeadlineDateTime } from './dateFormat';
 import type { AuctionDetail, AuctionFulfilmentSummary } from '../services/marketApi';
 import type { ListingMediaDerivative } from '../contracts/listingMedia';
 import { DEFAULT_CURRENCY_CODE } from '../constants/currencies';
+import type { useFormattedPrice } from '../hooks/useFormattedPrice';
 
 // ── Detail-level auction input (richer than AuctionHomeItem) ──
 
@@ -1105,7 +1106,7 @@ export function resolveViewerContextMessage(
   effectiveState: AuctionEffectiveState,
   viewerState: AuctionViewerState,
   auction: AuctionDetailInput,
-  formatFromFiat: (amount: number, currency?: any, opts?: any) => string,
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'],
 ): ViewerContextMessage | null {
   if (viewerState === 'not_participating') return null;
 
@@ -1229,10 +1230,22 @@ function formatRelativeTime(createdAt: string, serverNow: string | null): string
 function anonymizeBidder(username: string, isViewer: boolean): string {
   if (isViewer) return 'You';
   if (!username) return 'Anonymous';
+  // The server now masks other bidders' handles before they leave the API
+  // (`maskBidderHandle` → "m***y", or "unknown" when the row has no handle) and
+  // sends the viewer's own row verbatim. Masking a mask would render "j*•••", so an
+  // already-masked wire value passes through unchanged. Older servers still send
+  // full usernames, and those are masked here exactly as before — this only stops
+  // the double mask.
+  if (SERVER_MASKED_HANDLE.test(username)) return username;
   // Show first 2 chars + "•••" to preserve privacy while giving a sense of identity
   if (username.length <= 2) return `${username[0]}•••`;
   return `${username.slice(0, 2)}•••`;
 }
+
+/** A wire handle the server has already masked: first char + "***" + last char,
+ *  or the literal placeholder it sends for an absent handle. Usernames cannot
+ *  contain '*', so this cannot collide with a real handle. */
+const SERVER_MASKED_HANDLE = /^.\*{3}.$|^unknown$/i;
 
 export function formatBidActivityRow(
   bid: {
@@ -1244,7 +1257,7 @@ export function formatBidActivityRow(
     retractedAt?: string | null;
   },
   index: number,
-  formatFromFiat: (amount: number, currency?: any, opts?: any) => string,
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'],
   serverNow?: string | null,
 ): BidActivityDisplayRow {
   return {
@@ -1271,17 +1284,30 @@ export function resolveEffectiveState(
   if (auction.cancelledAt) return 'cancelled';
   // 2. Settled — explicit settlement
   if (auction.settledAt) return 'settled';
-  // 3. Winner set or Buy Now terminal — ended regardless of dates
+
+  // 3. The backend's closed answer wins before any date or winner shortcut. Every
+  //    post-end state below can (and usually does) carry a winner, so treating
+  //    "winnerBidderId is set" as plain 'ended' — which the shortcut further down
+  //    used to do first — made the winner-pay, accept-highest-bid and
+  //    second-chance surfaces unreachable on exactly the rows that need them: a
+  //    winner whose lot is 'awaiting_payment' resolved to 'ended', and the dock
+  //    only renders "Pay now" for 'awaiting_payment'.
+  const lifecycle = auction.lifecycle;
+  if (
+    lifecycle === 'awaiting_payment'
+    || lifecycle === 'reserve_not_met'
+    || lifecycle === 'payment_expired'
+    || lifecycle === 'second_chance_offered'
+    || lifecycle === 'cancelled'
+    || lifecycle === 'settled'
+    || lifecycle === 'ended'
+  ) {
+    return lifecycle;
+  }
+
+  // 4. Terminal-with-winner fallbacks, for payloads that carry no lifecycle.
   if (auction.winnerBidderId) return 'ended';
   if (auction.terminalReason === 'buy_now') return 'ended';
-  // 4. Authoritative lifecycle from backend (includes post-end states)
-  if (auction.lifecycle === 'ended') return 'ended';
-  if (auction.lifecycle === 'cancelled') return 'cancelled';
-  if (auction.lifecycle === 'settled') return 'settled';
-  if (auction.lifecycle === 'reserve_not_met') return 'reserve_not_met';
-  if (auction.lifecycle === 'awaiting_payment') return 'awaiting_payment';
-  if (auction.lifecycle === 'payment_expired') return 'payment_expired';
-  if (auction.lifecycle === 'second_chance_offered') return 'second_chance_offered';
   // 5. Scheduled end according to server clock
   const endsMs = new Date(auction.endsAt).getTime();
   const startsMs = new Date(auction.startsAt).getTime();
@@ -1398,7 +1424,7 @@ export function resolveTerminalAmountGbp(auction: {
 
 export function resolveTerminalAmountText(
   auction: { bidCount: number; currentBidGbp: number },
-  formatFromFiat: (amount: number, currency?: any, opts?: any) => string,
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'],
 ): string {
   const amount = resolveTerminalAmountGbp(auction);
   return amount != null

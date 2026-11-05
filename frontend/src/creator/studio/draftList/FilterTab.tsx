@@ -10,7 +10,7 @@ import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring } from 'react-native-reanimated';
-import { Space, Typography, Stroke } from '../../../theme/designTokens';
+import { Control, Space, Typography, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
@@ -47,7 +47,7 @@ export function FilterTab({ label, isActive, onPress, colors, icon, accessibilit
       accessibilityState={{ selected: isActive }}
       style={({ pressed }) => [
         {
-          minHeight: 44,
+          minHeight: Control.hit,
           justifyContent: 'center',
           paddingHorizontal: Space.md,
           paddingVertical: Space.sm,

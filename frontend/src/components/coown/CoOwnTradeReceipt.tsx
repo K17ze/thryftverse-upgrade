@@ -4,11 +4,13 @@ import { Motion } from '../../theme/motionTokens';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke} from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { formatFullCount } from '../../utils/numberFormat';
+import { formatRatePercent, percentNumberToRatio } from '../../utils/currency';
+import { IconSize } from '../../theme/iconTokens';
 
 export type CoOwnReceiptStatus = 'pending' | 'open' | 'partially_filled' | 'filled' | 'cancelled' | 'rejected' | 'expired';
 
@@ -120,7 +122,7 @@ export function CoOwnTradeReceipt({
   a11yParts.push(`gross ${grossLabel}`, `fee ${feeLabel}`, `${isBuy ? 'total cost' : 'net proceeds'} ${totalLabel}`);
   a11yParts.push(`settlement ${settlementLabel}`);
   if (maxReservedLabel) a11yParts.push(`max reserved ${maxReservedLabel}`);
-  if (postTradeUnits != null) a11yParts.push(`after: ${postTradeUnits} units${postTradeOwnershipPct != null ? `, ${postTradeOwnershipPct.toFixed(2)}% of outstanding` : ''}`);
+  if (postTradeUnits != null) a11yParts.push(`after: ${postTradeUnits} units${postTradeOwnershipPct != null ? `, ${formatRatePercent(percentNumberToRatio(postTradeOwnershipPct), 2)} of outstanding` : ''}`);
   if (rightsVersion) a11yParts.push(`rights ${rightsVersion}`);
 
   return (
@@ -279,7 +281,7 @@ export function CoOwnTradeReceipt({
           <Text style={[styles.plainLanguageHeader, { color: colors.textMuted }]}>Plain language</Text>
           <Text style={[styles.plainLanguageText, { color: colors.textSecondary }]}>
             You'll {isBuy ? 'own' : 'hold'} {postTradeUnits} units
-            {postTradeOwnershipPct != null && ` (${postTradeOwnershipPct.toFixed(2)}% of outstanding)`}
+            {postTradeOwnershipPct != null && ` (${formatRatePercent(percentNumberToRatio(postTradeOwnershipPct), 2)} of outstanding)`}
             {postTradeOutstanding != null && ` of ${formatFullCount(postTradeOutstanding)}`}
             {vehicleName ? `, settled in 1ZE. This is a beneficial interest in ${vehicleName}, not title to the underlying asset.` : '.'}
           </Text>
@@ -289,7 +291,7 @@ export function CoOwnTradeReceipt({
       {/* Local-fiat indication */}
       {localFiatLabel && (
         <View style={styles.localFiatRow}>
-          <AppIcon concept="payout" size={13} color="textMuted" decorative />
+          <AppIcon concept="payout" size={IconSize.xs} color="textMuted" decorative />
           <Text style={[styles.localFiatText, { color: colors.textSecondary }]} numberOfLines={1}>
             {localFiatLabel}
             {localFiatSource ? ` · ${localFiatSource}` : ''}
@@ -313,7 +315,7 @@ export function CoOwnTradeReceipt({
       {/* Disclosure */}
       {rightsVersion && (
         <View style={styles.disclosureRow}>
-          <AppIcon name="document" size={13} color="textMuted" decorative />
+          <AppIcon name="document" size={IconSize.xs} color="textMuted" decorative />
           <Text style={[styles.disclosureText, { color: colors.textMuted }]} numberOfLines={1}>
             {rightsVersion} · accepted
           </Text>
@@ -343,7 +345,6 @@ const styles = StyleSheet.create({
   statusTitle: {
     fontSize: TypographyV2.screenTitle.size,
     fontFamily: TypographyV2.screenTitle.fontFamily,
-    letterSpacing: -0.5,
   },
   timestamp: {
     fontSize: TypographyV2.meta.size,
@@ -379,7 +380,6 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
-    letterSpacing: -0.2,
   },
   productMeta: {
     flexDirection: 'row',
@@ -394,7 +394,6 @@ const styles = StyleSheet.create({
   sideText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.label.fontFamily,
-    letterSpacing: 0.5,
   },
   orderType: {
     fontSize: TypographyV2.meta.size,
@@ -453,7 +452,6 @@ const styles = StyleSheet.create({
   totalValue: {
     fontSize: TypographyV2.priceHero.size,
     fontFamily: TypographyV2.priceHero.fontFamily,
-    letterSpacing: -0.5,
     flexShrink: 0,
     fontVariant: ['tabular-nums'],
   },

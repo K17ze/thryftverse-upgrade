@@ -1,7 +1,8 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Linking } from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
+import { FlagshipState } from '../../components/flagship/FlagshipState';
 import { TypographyV2 } from '../../theme/typography.v2';
 import Reanimated, {
   SharedValue,
@@ -62,9 +63,12 @@ export function PermissionState({
     ] }));
 
   if (status === 'loading') {
+    // Wave-38: resolving the permission is an area load, not a
+    // control-local spinner — the shared loading surface owns the
+    // grammar (shimmer + live region) instead of a bare ActivityIndicator.
     return (
       <View style={styles.overlay}>
-        <ActivityIndicator size="large" color={colors.textPrimary} />
+        <FlagshipState variant="loading" title="Checking camera access" />
       </View>
     );
   }

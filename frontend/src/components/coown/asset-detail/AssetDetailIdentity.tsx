@@ -26,7 +26,7 @@ import { CommerceDetailIdentity, CommerceDetailSellerRow } from '../../commerce/
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { formatCoOwnGbp } from '../../../utils/currency';
+import { formatCoOwnGbp, formatRatePercent, percentNumberToRatio } from '../../../utils/currency';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import type { SellerTrustSummary } from '../../../platform/product';
 import type { AssetLifecycleState } from './types';
@@ -120,6 +120,9 @@ export function AssetDetailIdentity({
     !movePctFinite || displayedMovePct === '0.0'
       ? 'unchanged'
       : movePct24h > 0 ? 'up' : 'down';
+  const movePctText = movePctFinite
+    ? formatRatePercent(percentNumberToRatio(movePct24h), 1, { signed: moveDirection !== 'unchanged' })
+    : null;
   const moveColor =
     moveDirection === 'up' ? colors.coownUp
     : moveDirection === 'down' ? colors.coownDown
@@ -178,11 +181,7 @@ export function AssetDetailIdentity({
               styles.movePillText,
               { color: moveColor },
             ]}>
-              {moveDirection === 'up'
-                ? `+${displayedMovePct}%`
-                : moveDirection === 'down'
-                  ? `-${displayedMovePct}%`
-                  : `${displayedMovePct}%`}
+              {movePctText}
             </Text>
           </View>
         )}

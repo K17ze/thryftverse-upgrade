@@ -34,8 +34,13 @@ export function SettingsSection({
       {eyebrow ? (
         <Text style={[styles.eyebrow, { color: colors.textMuted }]}>{eyebrow}</Text>
       ) : null}
-      {/* Small uppercase header label — flat canvas, no icon chrome */}
-      <Text style={[styles.headerLabel, { color: colors.textMuted }]}>
+      {/* Small uppercase header label — flat canvas, no icon chrome.
+          A section header is a navigation landmark for screen readers, so it
+          is announced as a header rather than as body text. */}
+      <Text
+        accessibilityRole="header"
+        style={[styles.headerLabel, { color: colors.textMuted }]}
+      >
         {title.toUpperCase()}
       </Text>
       {description ? <Text style={[styles.description, { color: colors.textMuted }]}>{description}</Text> : null}

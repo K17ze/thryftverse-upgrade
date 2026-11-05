@@ -15,6 +15,7 @@ import { Space, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { type CheckoutStage } from '../../utils/checkoutFlow';
+import { IconSize } from '../../theme/iconTokens';
 
 // PaymentStateBanner — canonical payment state component (§14, audit P0).
 // Replaces the generic ActivityIndicator with a state-specific banner that
@@ -67,6 +68,9 @@ export function PaymentStateBanner({
   }));
 
   const config = useMemo(() => {
+    // accentColor drives the bar/dot/action ink; surfaceColor/borderColor are
+    // the canonical *Subtle/*Border pairs for the container — the same split
+    // every status surface uses (text-safe foreground on a fill-hue tint).
     switch (stage) {
       case 'creating_order':
       case 'opening_payment':
@@ -74,24 +78,32 @@ export function PaymentStateBanner({
       case 'awaiting_payment':
         return {
           accentColor: colors.brand,
+          surfaceColor: colors.brandSubtle,
+          borderColor: colors.brandBorder,
           icon: null as React.ReactNode,
           showDot: true,
         };
       case 'payment_succeeded':
         return {
           accentColor: colors.successText,
+          surfaceColor: colors.successSubtle,
+          borderColor: colors.successBorder,
           icon: <AppIcon name="checkmark-circle" size="sm" color="successText" decorative />,
           showDot: false,
         };
       case 'payment_failed':
         return {
           accentColor: colors.dangerText,
+          surfaceColor: colors.dangerSubtle,
+          borderColor: colors.dangerBorder,
           icon: <AppIcon name="alert-circle" size="sm" color="dangerText" decorative />,
           showDot: false,
         };
       case 'payment_pending':
         return {
           accentColor: colors.textMuted,
+          surfaceColor: colors.surfaceAlt,
+          borderColor: colors.borderSubtle,
           icon: <AppIcon concept="pending" size="sm" color="textMuted" decorative />,
           showDot: false,
         };
@@ -103,12 +115,16 @@ export function PaymentStateBanner({
         // motion competing for attention (audit F11/F15).
         return {
           accentColor: colors.warningText,
+          surfaceColor: colors.warningSubtle,
+          borderColor: colors.warningBorder,
           icon: <AppIcon name="sync-outline" size="sm" color="warningText" decorative />,
           showDot: false,
         };
       default:
         return {
           accentColor: colors.brand,
+          surfaceColor: colors.brandSubtle,
+          borderColor: colors.brandBorder,
           icon: null as React.ReactNode,
           showDot: false,
         };
@@ -120,9 +136,8 @@ export function PaymentStateBanner({
       style={[
         paymentBannerStyles.container,
         {
-          // TODO: Replace runtime config.accentColor hex-alpha with theme token when color source is staticized
-          backgroundColor: `${config.accentColor}0A`,
-          borderColor: `${config.accentColor}20`,
+          backgroundColor: config.surfaceColor,
+          borderColor: config.borderColor,
         },
       ]}
       accessibilityLiveRegion="polite"
@@ -162,7 +177,7 @@ export function PaymentStateBanner({
             <Pressable
               onPress={onAction}
               disabled={actionDisabled}
-              hitSlop={HitSlop.around(18)}
+              hitSlop={HitSlop.around(IconSize.compact)}
               accessibilityRole="button"
               accessibilityLabel={actionLabel}
               style={({ pressed }) => [
@@ -199,7 +214,7 @@ const paymentBannerStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
   },
   dot: {

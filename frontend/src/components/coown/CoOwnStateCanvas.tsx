@@ -7,6 +7,7 @@ import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 export type CoOwnStateVariant =
   | 'loading'
@@ -142,7 +143,7 @@ export function CoOwnStateCanvas({
     <View style={styles.center}>
       <AppIcon
         name={icon ?? GRAPHIC_ICON_MAP[emptyGraphicVariant ?? graphics.graphic]}
-        size={30}
+        size={IconSize.hero}
         color="textMuted"
         style={styles.stateIcon}
         decorative

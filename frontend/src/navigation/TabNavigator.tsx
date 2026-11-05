@@ -8,7 +8,7 @@ import { LiquidGlassBackdrop } from '../components/LiquidGlassBackdrop';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { TabParamList, RootStackParamList } from './types';
-import { Space, Radius, Typography, Stroke, Elevation, IconSize, Control } from '../theme/designTokens';
+import { Space, Radius, Typography, Stroke, Elevation, IconSize, Control, HitSlop, ChromeGeometry } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
@@ -35,14 +35,21 @@ import { getTabLabelTypography } from './tabLabelTypography';
 const Tab = createBottomTabNavigator<TabParamList>();
 // State-aware labels use React Navigation's supported tabBarLabel callback.
 
-// Tab bar geometry — these are deliberate layout values, not token candidates.
-// Shared across platform materials, with 24pt icons and labels below.
-const NAV_HEIGHT = 68;
-// Create button: 52pt hit area (exceeds 44pt minimum), 40pt visible control
-const CREATE_HIT_SIZE = 52;
+// Tab bar geometry — these are deliberate layout values, not token candidates
+// beyond the bar height the theme publishes. Shared across platform materials,
+// with 24pt icons and labels below.
+// The bar reads `ChromeGeometry.tabBar` = 56: Depop's `space_56dp`
+// BottomNavigationView height is the reference grammar (Pinterest's own
+// `bottom_nav_height` = 54dp sits in the same band), replacing the former 68pt
+// bar.
+const NAV_HEIGHT = ChromeGeometry.tabBar;
+// Create button: the same 48pt target every default control in the app
+// declares (`HitSlop.target` — the touch dimension all four references name),
+// around the unchanged 40pt visible control.
+const CREATE_HIT_SIZE = HitSlop.target;
 const CREATE_CONTROL_SIZE = 40;
-// Profile avatar geometry is owned by TAB_SELECTION_CHROME; its 31pt focused
-// footprint (27pt avatar + 2pt ring on each side) fits the 32pt icon band.
+// Profile avatar geometry is owned by TAB_SELECTION_CHROME; its 28pt focused
+// footprint (24pt avatar + 2pt ring on each side) fits the 32pt icon band.
 interface TabSelectionIndicatorProps {
   color: string;
   focused: boolean;
@@ -587,9 +594,13 @@ const tabStyles = StyleSheet.create({
     position: 'absolute',
     top: -7,
     right: -11,
-    minWidth: 18,
-    height: 18,
-    borderRadius: Radius.md,
+    // The 18pt badge box every icon control in the app shares
+    // (`Control.iconCompact` — the same box `AppIconButton`'s count draws).
+    minWidth: Control.iconCompact,
+    height: Control.iconCompact,
+    // The count badge is a capsule, not a squircle: M3 draws it fully rounded,
+    // and `Radius.full` is the named pill/circle shape.
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Space.xs,
@@ -607,24 +618,24 @@ const tabStyles = StyleSheet.create({
   createControl: {
     width: CREATE_CONTROL_SIZE,
     height: CREATE_CONTROL_SIZE,
-    borderRadius: CREATE_CONTROL_SIZE / 2,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },
   avatarWrap: {
     width: TAB_SELECTION_CHROME.profileAvatarSize,
     height: TAB_SELECTION_CHROME.profileAvatarSize,
-    borderRadius: TAB_SELECTION_CHROME.profileAvatarSize / 2,
+    borderRadius: Radius.full,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center' },
   avatarImage: {
     width: TAB_SELECTION_CHROME.profileAvatarSize,
     height: TAB_SELECTION_CHROME.profileAvatarSize,
-    borderRadius: TAB_SELECTION_CHROME.profileAvatarSize / 2 },
+    borderRadius: Radius.full },
   avatarFallback: {
     width: TAB_SELECTION_CHROME.profileAvatarSize,
     height: TAB_SELECTION_CHROME.profileAvatarSize,
-    borderRadius: TAB_SELECTION_CHROME.profileAvatarSize / 2,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },
   avatarFallbackText: {

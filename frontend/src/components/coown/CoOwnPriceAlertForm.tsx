@@ -296,7 +296,7 @@ const priceAlertStyles = StyleSheet.create({
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: FontFamily.semibold,
     letterSpacing: TypographyV2.sectionTitle.letterSpacing,
-    marginBottom: Space.xs - 2,
+    marginBottom: Space.xxs,
   },
   // Sheet subtitle — captionElevated for quiet, professional explanation.
   sheetSubtitle: {
@@ -316,7 +316,7 @@ const priceAlertStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.xs,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: RadiusRoleValue.mediaThumbnail,
     borderWidth: Stroke.standard,
   },
@@ -346,7 +346,7 @@ const priceAlertStyles = StyleSheet.create({
     borderWidth: Stroke.standard,
     borderRadius: RadiusRoleValue.mediaThumbnail,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: FontFamily.regular,

@@ -7,6 +7,11 @@ on:
       - "backend/**"
       - "web/**"
       - "packages/tokens/**"
+      - "packages/contracts/**"
+      - "packages/domain/**"
+      - "docs/product/**"
+      - "scripts/verify-product-capabilities.mjs"
+      - "package.json"
       - ".github/workflows/ci-gates.yml"
   push:
     branches:
@@ -18,6 +23,11 @@ on:
       - "backend/**"
       - "web/**"
       - "packages/tokens/**"
+      - "packages/contracts/**"
+      - "packages/domain/**"
+      - "docs/product/**"
+      - "scripts/verify-product-capabilities.mjs"
+      - "package.json"
       - ".github/workflows/ci-gates.yml"
 
 permissions:
@@ -77,6 +87,16 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install dependencies
         run: npm ci
+        working-directory: web
+      - name: Verify product capability evidence
+        run: npm run product:capabilities:check
+      - name: Shared domain recovery and money tests
+        run: npm run parity:domain
+      - name: Browser semantic parity tests
+        run: npm run test:parity
+        working-directory: web
+      - name: Standalone browser dependency boundary
+        run: npm run typecheck:standalone
         working-directory: web
       - name: TypeScript check
         run: npx tsc --noEmit

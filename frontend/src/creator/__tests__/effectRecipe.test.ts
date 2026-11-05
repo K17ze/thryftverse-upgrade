@@ -10,18 +10,24 @@ import { evaluateCompositionEffectStack } from '../core/playback/EffectEvaluator
 import { buildFilterEffectNode } from '../tools/effects/filterNode';
 import { getAllEffects } from '../tools/effects/AIEffectRegistry';
 import type { EffectNode } from '../core/projectStore/composition';
+import { CreatorLayerSchema } from '../core/projectStore/composition/layers';
 
 describe('buildFilterEffectNode', () => {
   it('bakes a recipe for registry (ai:) effect ids', () => {
-    const effect = getAllEffects()[0];
-    expect(effect).toBeDefined();
-    const node = buildFilterEffectNode(`ai:${effect.id}`, 0.8);
-    expect(node.type).toBe('filter');
-    if (node.type !== 'filter') return;
-    expect(node.id).toBe(`ai:${effect.id}`);
-    expect(node.amount).toBe(0.8);
-    expect(node.recipe).toBeDefined();
-    expect(node.recipe!.length).toBeGreaterThan(0);
+    const effects = getAllEffects();
+    expect(effects).toHaveLength(12);
+    for (const effect of effects) {
+      const node = buildFilterEffectNode(`ai:${effect.id}`, 0.8);
+      expect(node.type).toBe('filter');
+      if (node.type !== 'filter') continue;
+      expect(node.id).toBe(`ai:${effect.id}`);
+      expect(node.amount).toBe(0.8);
+      expect(node.recipe?.length).toBeGreaterThan(0);
+      expect(CreatorLayerSchema.parse({
+        id: `media-${effect.id}`, type: 'media',
+        payload: { mediaUri: 'https://example.test/photo.jpg', effects: [node] },
+      }).type).toBe('media');
+    }
   });
 
   it('bakes a recipe for bare registry ids too', () => {

@@ -146,8 +146,8 @@ services:
 
   api:
     build:
-      context: ./backend/api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/api/Dockerfile
     container_name: thryftverse-api
     restart: unless-stopped
     depends_on:
@@ -168,6 +168,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 4000
+      MEDIA_PROCESSING_CALLBACK_URL: ${MEDIA_PROCESSING_CALLBACK_URL:-http://api:4000}
       # PgBouncer — pool.ts rewrites the port to 6432 when enabled.
       # DATABASE_URL points at the pgbouncer container; PGBOUNCER_ENABLED
       # also caps the client-side pool_max to 10 (see src/db/pool.ts).
@@ -217,6 +218,9 @@ services:
       DECISION_SERVICE_TOKEN: ${DECISION_SERVICE_TOKEN:-local-decision-service-token}
       EXPO_PUSH_API_URL: ${EXPO_PUSH_API_URL:-https://exp.host/--/api/v2/push/send}
       PUSH_DEFAULT_CHANNEL: ${PUSH_DEFAULT_CHANNEL:-default}
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.15}
       OTEL_ENABLED: ${OTEL_ENABLED:-false}

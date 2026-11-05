@@ -288,7 +288,22 @@ export function useSupportActions() {
      * case (delivered via the same optimistic-send path as a typed reply).
      * Fixture mode additionally records the queue event + acknowledgement.
      */
-    requestHandoff: (ticketId: string): string => {
+    requestHandoff: async (ticketId: string): Promise<boolean> => {
+      if (DATA_MODE === 'live') {
+        const ticket = queryClient.getQueryData<SupportTicket[]>(key)?.find((item) => item.id === ticketId);
+        let conversationId = ticket?.conversationId ?? null;
+        if (!conversationId) {
+          try { conversationId = (await supportService.fetchSupportCase(ticketId))?.conversationId ?? null; }
+          catch { return false; }
+        }
+        if (!conversationId) return false;
+        try {
+          const result = await supportService.requestConversationHandoff(conversationId, 'Customer requested a specialist.');
+          mapTicket(ticketId, (current) => ({ ...current, events: [...current.events, { kind: 'handoff', label: 'Specialist handoff requested', detail: result.handoff.queueTeam ?? undefined, at: result.handoff.createdAt }], operationalState: 'human_queued', updatedAt: result.handoff.createdAt }));
+          invalidateTicket(ticketId);
+          return true;
+        } catch { invalidateTicket(ticketId); return false; }
+      }
       const messageId = `m-${Date.now().toString(36)}`;
       const now = new Date().toISOString();
       const handoffBody = "I'd like to talk to a person about this case.";
@@ -333,7 +348,7 @@ export function useSupportActions() {
         updatedAt: now,
       }));
       deliver(ticketId, messageId, handoffBody);
-      return messageId;
+      return true;
     },
 
     /**

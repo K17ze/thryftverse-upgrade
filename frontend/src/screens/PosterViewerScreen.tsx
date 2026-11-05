@@ -50,7 +50,7 @@ import { usePosterViewerGesture } from '../hooks/usePosterViewerGesture';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useAnalyticsEvent } from '../hooks/useAnalyticsEvent';
-import { Typography, Space, Radius, Control, LetterSpacing, Elevation } from '../theme/designTokens';
+import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Typography, ZIndex } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { isVideoUrl, shadeColor } from '../utils/posterPhysics';
@@ -76,7 +76,7 @@ import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring } from 'react-native-reanimated';
-import { safeValidateDocument, type CreatorDocument, type CreatorLayer, type CreatorPage } from '../creator/core/projectStore/composition';
+import { safeValidateDocument, POSTER_DEFAULT_BACKGROUND, type CreatorDocument, type CreatorLayer, type CreatorPage } from '../creator/core/projectStore/composition';
 import { pageWithRenderedMedia } from '../creator/export/renderedViewDocument';
 import { CreatorCanvas } from '../creator/studio/CreatorCanvas';
 import { PosterViewerTransition } from '../components/poster/PosterViewerTransition';
@@ -88,6 +88,7 @@ import {
 import { Sentry } from '../platform/monitoring';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { ApiRequestError } from '../lib/apiClient';
+import { CreatorCredentialDisclosure } from '../creator/publish/CreatorCredentialDisclosure';
 
 const TICK_MS = 50;
 
@@ -273,6 +274,18 @@ export default function PosterViewerScreen() {
     }
     return null;
   }, [activeStory?.compositionDocument]);
+  const credentialAssetIds = React.useMemo(() => {
+    const ids = new Set<string>();
+    for (const frame of activeStory?.frames ?? []) if (typeof frame.mediaAssetId === 'string') ids.add(frame.mediaAssetId);
+    for (const page of compositionDoc?.pages ?? []) for (const layer of page.layers) {
+      if (layer.type !== 'media') continue;
+      const assetId = (layer.payload as Record<string, unknown>).mediaAssetId;
+      if (typeof assetId === 'string') ids.add(assetId);
+      const maskId = (layer as unknown as Record<string, unknown>).maskMediaAssetId;
+      if (typeof maskId === 'string') ids.add(maskId);
+    }
+    return [...ids];
+  }, [compositionDoc, activeStory?.frames]);
 
   // When the frame's published `media_url` is a rendered artifact (the
   // backend burned trim/speed/freeze/reverse/overlays into it at publish),
@@ -1080,12 +1093,16 @@ export default function PosterViewerScreen() {
         </Reanimated.View>
       ) : (
         <LinearGradient
-          colors={[
-            activeFrame.backgroundColor ?? '#1a1a1a',
-            activeFrame.backgroundColor
-              ? shadeColor(activeFrame.backgroundColor, -18)
-              : '#0a0a0a',
-          ]}
+          colors={(() => {
+            // Text-frame background: a stated color shades by the app's own rule;
+            // the fallback uses the engine's published default canvas color through
+            // the same rule. The hand-picked '#1a1a1a' -> '#0a0a0a' pair this branch
+            // used before followed no rule; the fallback endpoint is now the rule's
+            // output for the default color ('#000000' — shadeColor clamps at 26pt
+            // ink), which is the intended "deeper vignette" reading.
+            const frameBg = activeFrame.backgroundColor ?? POSTER_DEFAULT_BACKGROUND;
+            return [frameBg, shadeColor(frameBg, -18)];
+          })()}
           start={{ x: 0.3, y: 0 }}
           end={{ x: 0.7, y: 1 }}
           style={styles.mediaFull}
@@ -1344,7 +1361,7 @@ export default function PosterViewerScreen() {
                           height: targetH,
                           transform: [{ rotate: `${sticker.rotation ?? 0}deg` }] },
                       ]}
-                      hitSlop={8}
+                      hitSlop={HitSlop.around(IconSize.compact)}
                       accessibilityLabel={t('viewer.viewProfileA11y', { username: sticker.payload.username })}
                       accessibilityRole="button"
                       accessibilityHint={t('viewer.viewProfileHint')}
@@ -1383,7 +1400,7 @@ export default function PosterViewerScreen() {
                           height: targetH,
                           transform: [{ rotate: `${sticker.rotation ?? 0}deg` }] },
                       ]}
-                      hitSlop={4}
+                      hitSlop={HitSlop.around(IconSize.compact)}
                       accessibilityLabel={
                         sticker.type === 'poll' ? t('viewer.pollA11y', { question: sticker.payload.question }) :
                         sticker.type === 'quiz' ? t('viewer.quizA11y', { question: sticker.payload.question }) :
@@ -1417,7 +1434,7 @@ export default function PosterViewerScreen() {
                 ]}
               >
                 <AnimatedPressable
-                  hitSlop={12}
+                  hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityLabel={tag.label}
                   accessibilityRole="button"
                   accessibilityHint={t('viewer.viewTaggedProduct')}
@@ -1477,6 +1494,7 @@ export default function PosterViewerScreen() {
             </Text>
           )}
 
+          <CreatorCredentialDisclosure assetIds={credentialAssetIds} overlay />
           <PosterReactionReplyBar
             allowReactions={activeStory.allowReactions}
             allowReplies={activeStory.allowReplies}
@@ -1749,7 +1767,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     fontFamily: TypographyV2.meta.fontFamily,
     textAlign: 'center' },
   closeBtn: {
-    paddingHorizontal: Space.md + 4,
+    paddingHorizontal: Space.mdLg,
     paddingVertical: Space.sm,
     borderRadius: Radius.full,
     // Near-transparent chrome. Legibility
@@ -1763,8 +1781,8 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 2,
-    paddingHorizontal: Space.md + 4,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.mdLg,
     paddingVertical: Space.sm,
     borderRadius: Radius.full,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1818,19 +1836,19 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
   tapRight: {
     flex: 2 },
   topMetaRow: {
-    marginTop: Space.xs + 2,
+    marginTop: Space.xsSm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Space.xs + 2,
-    zIndex: 10 },
+    gap: Space.xsSm,
+    zIndex: ZIndex.elevated },
   authorBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
     minHeight: Control.row,
     borderRadius: Radius.full,
-    paddingHorizontal: Space.xs + 2,
+    paddingHorizontal: Space.xsSm,
     // Near-transparent chrome. The author
     // name + posted time carry text shadows for legibility over media.
     backgroundColor: colors.glassBg,
@@ -1864,7 +1882,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
   topControlRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   topIconBtn: {
     width: Control.hit,
     height: Control.hit,
@@ -1928,8 +1946,8 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingHorizontal: Space.md + 4,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.mdLg,
     paddingVertical: Space.sm,
     borderRadius: Radius.full,
     backgroundColor: colors.glassBorder },
@@ -1949,8 +1967,8 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
-    gap: Space.xs + 2,
-    paddingHorizontal: Space.md + 4,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.mdLg,
     zIndex: 15 },
   pauseIndicatorText: {
     color: colors.scrimTextSecondary,

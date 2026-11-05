@@ -24,7 +24,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, FontFamily } from '../theme/designTokens';
+import { AspectRatio, FontFamily, Radius, Space } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
@@ -839,7 +839,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     coverPreview: {
       width: '100%',
-      aspectRatio: 16 / 9,
+      aspectRatio: AspectRatio.wide,
       borderRadius: Radius.md,
       marginTop: -Space.sm,
       marginBottom: Space.md,
@@ -937,7 +937,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     postRow: {
       flexDirection: 'row',
-      gap: Space.sm + 2,
+      gap: Space.smPlus,
       paddingVertical: Space.md,
     },
     postIndex: {

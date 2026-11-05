@@ -16,7 +16,7 @@
 // snap is applied only on commit.
 //
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,

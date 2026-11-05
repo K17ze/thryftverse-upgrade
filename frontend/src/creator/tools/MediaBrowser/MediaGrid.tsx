@@ -11,6 +11,7 @@ import type { ThemeColors } from '../../../theme/ThemeContext';
 import { GRID_COLUMNS, type GridItem } from './mediaBrowserTypes';
 import { LimitedAccessBanner } from './MediaBrowserChrome';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
+import { ListPrefetch } from '../../../constants/listPrefetch';
 
 interface MediaGridProps {
   /** Whether the library grant is limited (iOS 14+ / Android 14+). */
@@ -48,7 +49,7 @@ export function MediaGrid({
         numColumns={GRID_COLUMNS}
         contentContainerStyle={styles.gridContent}
         onEndReached={onEndReached}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={ListPrefetch.feed}
         ListFooterComponent={
           loadingMore ? (
             <View style={styles.gridFooter}>

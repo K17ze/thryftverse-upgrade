@@ -49,5 +49,15 @@ export default defineConfig({
   test: {
     environment: 'node',
     setupFiles: ['./src/__tests__/setup.ts'],
+    // Whole-tree contract readers (controlBox, buttonBox, shapeRole, brand,
+    // stickerCard parity, taxonomy) read and parse src/ on every run. Alone
+    // they finish in 1–7s; under full-suite load they slow 3–5×. Measured:
+    // 2026-11-02 — 10/10 full-suite failures were "Test timed out in 5000ms"
+    // (10/10 pass alone); 2026-11-03 — brandContract took 24.3s under a
+    // 519-file run after passing alone in 5.4s. Ceiling sits above the worst
+    // measured contention case, not open-ended: a real assertion still fails
+    // on its own terms, and a test needing more than 45s is a test bug.
+    testTimeout: 45000,
+    hookTimeout: 45000,
   },
 });

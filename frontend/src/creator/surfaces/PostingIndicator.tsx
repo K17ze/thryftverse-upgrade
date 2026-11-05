@@ -393,7 +393,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.smMd,
-      minHeight: THUMB + Space.xs * 2 },
+      minHeight: THUMB + Space.sm },
     thumb: {
       width: THUMB,
       height: THUMB,

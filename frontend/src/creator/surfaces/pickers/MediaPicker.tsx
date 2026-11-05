@@ -34,13 +34,15 @@ import {
   MAX_VIDEO_DURATION_MS,
   type MediaAsset,
   type MediaCategory,
-  type TabLayoutsRef } from './mediaPickerTypes';
+  type TabLayoutsRef,
+  photoOverlayBounds } from './mediaPickerTypes';
 import { MediaGridItem } from './MediaPickerGridItem';
 import { MediaPickerTabs } from './MediaPickerTabs';
 import { MediaPickerAlbumList } from './MediaPickerAlbumList';
 import { MediaPickerGrid } from './MediaPickerGrid';
 import { MediaPickerPermissionGate } from './MediaPickerStates';
 import { MediaPickerPreview } from './MediaPickerPreview';
+import { IconSize } from '../../../theme/iconTokens';
 
 // ── Media Picker ───────────────────────────────────────────────────
 // The sheet orchestrates state + data loading; the grid, tabs, album
@@ -86,7 +88,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
   // from Set iteration semantics (which is not deterministic across JS
   // engines). This ensures the selection order matches the user's tap order.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [activeCategory, setActiveCategory] = useState<MediaCategory>('recent');
+  const [activeCategory, setActiveCategory] = useState<MediaCategory>(placement === 'overlay' ? 'photos' : 'recent');
   const cursorRef = useRef<string | undefined>(undefined);
   const mountedRef = useRef(true);
 
@@ -219,11 +221,12 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
 
   // Filter assets by category
   const filteredAssets = useMemo(() => {
+    if (placement === 'overlay') return assets.filter((a) => a.mediaType === 'image');
     if (activeCategory === 'recent') return assets;
     if (activeCategory === 'photos') return assets.filter(a => a.mediaType === 'image');
     if (activeCategory === 'videos') return assets.filter(a => a.mediaType === 'video');
     return assets;
-  }, [assets, activeCategory]);
+  }, [assets, activeCategory, placement]);
 
   const toggleSelect = useCallback((asset: MediaAsset) => {
     // Video preflight — reject videos exceeding the max supported duration
@@ -256,14 +259,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
   // matches the IG photo-sticker drop size; each extra pick lands
   // slightly offset so a stack of photos is readable before dragging.
   const overlayBounds = useCallback((asset: MediaAsset, index: number) => {
-    let width = 0.55;
-    let height = width * canvasAspect * (asset.height > 0 && asset.width > 0 ? asset.height / asset.width : 1);
-    if (height > 0.85) {
-      height = 0.85;
-      width = height / (canvasAspect * (asset.height > 0 && asset.width > 0 ? asset.height / asset.width : 1));
-    }
-    const offset = Math.min(index, 4) * 0.03;
-    return { width, height, x: 0.5 + offset, y: 0.5 + offset };
+    return photoOverlayBounds(asset, index, canvasAspect);
   }, [canvasAspect]);
 
   const handleAddSelected = useCallback(() => {
@@ -402,7 +398,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
     >
       <SheetContainer visible={true} onClose={selectedCount > 0 ? () => { setSelectedIds([]); } : onClose} maxHeight={0.9}>
         <View style={styles.header}>
-          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={HitSlop.around(22)}>
+          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={HitSlop.around(IconSize.standard)}>
             <AppIcon concept="close" size="standard" color="textSecondary" decorative />
           </PressScale>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
@@ -442,6 +438,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
           tabIndicatorWidthSV={tabIndicatorWidthSV}
           colors={colors}
           styles={styles}
+          hideVideos={placement === 'overlay'}
         />
 
         {!showAlbumPicker && (

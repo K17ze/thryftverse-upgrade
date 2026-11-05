@@ -16,6 +16,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
 import { parseApiError } from '@/lib/api/http';
 import { formatPrice } from '@/lib/utils/format';
+import { scrollElementTo } from '@/lib/lenis';
 
 import type { useOrderActions } from '@/lib/hooks/queries';
 import type { useSupportActions } from '@/components/support/useSupportTickets';
@@ -84,8 +85,10 @@ export function useOrderDetailActions({
       });
   };
 
-  const scrollTo = (id: string) =>
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) scrollElementTo(el);
+  };
 
   const openCounterpartyThread = () => {
     if (!counterparty) {

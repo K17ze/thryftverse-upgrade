@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { assertProductionReadiness } from './lib/productionReadiness.js';
+import { CREATOR_AUDIO_CONTENT_TYPES, MAX_CREATOR_AUDIO_UPLOAD_BYTES } from '../../../packages/domain/creatorAudioContract.js';
 
 const nodeEnv = process.env.NODE_ENV ?? 'development';
 
@@ -88,6 +89,14 @@ export const config = {
    * In production this must be the public Koyeb / load-balancer URL.
    */
   appUrl: process.env.APP_URL?.trim() || `http://localhost:${Number(process.env.PORT ?? '4000')}`,
+  /** Internal API origin for media worker callbacks. Defaults to APP_URL for
+   * older deployments; split this when APP_URL is the public website URL. */
+  mediaProcessingCallbackUrl: process.env.MEDIA_PROCESSING_CALLBACK_URL?.trim() || undefined,
+  host: process.env.API_HOST?.trim() || '0.0.0.0',
+  /** Browser Web Push is disabled until a complete VAPID key pair is configured. */
+  webPushVapidPublicKey: process.env.WEB_PUSH_VAPID_PUBLIC_KEY?.trim() || null,
+  webPushVapidPrivateKey: process.env.WEB_PUSH_VAPID_PRIVATE_KEY?.trim() || null,
+  webPushVapidSubject: process.env.WEB_PUSH_VAPID_SUBJECT?.trim() || null,
   databaseUrl: required('DATABASE_URL'),
   databaseReplicaUrl: process.env.DATABASE_REPLICA_URL?.trim() || undefined,
   databasePoolMax: asIntegerInRange('DATABASE_POOL_MAX', process.env.DATABASE_POOL_MAX, 20, 1, 200),
@@ -150,16 +159,9 @@ export const config = {
         'video/mp4',
         'video/quicktime',
         'video/x-m4v',
-        // Voice messages — report 19. M4A/AAC is the iOS/Android default from
-        // expo-audio's HIGH_QUALITY preset; Ogg/Opus is the Android alternative.
-        // The backend decodes at finalization to verify container/codec and
-        // reject polyglot/mismatch (extension trust is not enough).
-        'audio/mp4',
-        'audio/m4a',
-        'audio/x-m4a',
-        'audio/aac',
-        'audio/ogg',
-        'audio/webm',
+        // Shared creator audio format contract. The backend decodes at
+        // finalization to verify container/codec; extension trust is not enough.
+        ...CREATOR_AUDIO_CONTENT_TYPES,
         'application/pdf',
         ...(nodeEnv === 'production' ? [] : ['text/plain']),
       ],
@@ -190,7 +192,7 @@ export const config = {
   s3MaxAudioUploadBytes: asIntegerInRange(
     'S3_MAX_AUDIO_UPLOAD_BYTES',
     process.env.S3_MAX_AUDIO_UPLOAD_BYTES,
-    16 * 1024 * 1024,
+    MAX_CREATOR_AUDIO_UPLOAD_BYTES,
     1_024,
     64 * 1024 * 1024
   ),

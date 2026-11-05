@@ -21,6 +21,7 @@ import * as socialService from '@/lib/api/services/social';
 import { mapListingToDiscoverySummary } from '@/lib/contracts/domain';
 import { useListingIds, useSellerSummary } from '@/lib/hooks/listing-resolution';
 import { AppImage } from '@/components/ui/AppImage';
+import { CreatorCredentialDisclosure } from '@/components/create/CreatorCredentialDisclosure';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { Button } from '@/components/ui/Button';
@@ -234,6 +235,7 @@ export function LookClient({ initialLook }: { initialLook?: LookWithCounts }) {
             className="w-full"
             sizes="(max-width: 768px) 100vw, 560px"
           />
+          <CreatorCredentialDisclosure document={look.compositionDocument} assetIds={typeof look.mediaAssetId === 'string' ? [look.mediaAssetId] : []} />
         </div>
 
         {/* Detail rail — creator, caption, engagement, shoppable items */}

@@ -552,7 +552,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingVertical: Space.xs / 2 },
+      paddingVertical: Space.xxs },
     checkText: {
       flex: 1,
       fontSize: TypographyV2.body.size,
@@ -563,7 +563,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs,
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       borderRadius: Radius.md,
       marginTop: Space.xs },
     etaText: {
@@ -602,7 +602,7 @@ function createStyles(colors: ThemeColors) {
       width: StyleSheet.hairlineWidth,
       flex: 1,
       minHeight: Space.md + Space.xs,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     timelineBody: {
       flex: 1,
       paddingBottom: Space.sm },

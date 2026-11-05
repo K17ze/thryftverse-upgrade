@@ -3,12 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
-import {
-  Space,
-  Radius,
-  FontFamily,
-  Control,
-  Numeric } from '../../theme/designTokens';
+import { AspectRatio, Control, FontFamily, Numeric, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import type {
@@ -16,11 +11,6 @@ import type {
   ImportMediaDTO,
   ItemReadiness } from '../../services/catalogImportApi';
 import { AppIcon } from '../../components/common/AppIcon';
-
-interface Props {
-  item: ImportItemDTO;
-  onPress: (itemId: string) => void;
-}
 
 const STATUS_DOT_COLOR: Partial<Record<ItemReadiness, 'successText' | 'warningText' | 'brand' | 'dangerText'>> = {
   ready: 'successText',
@@ -79,6 +69,11 @@ function getTitle(item: ImportItemDTO): string {
     }
   }
   return item.externalItemId || 'Untitled';
+}
+
+interface Props {
+  item: ImportItemDTO;
+  onPress: (itemId: string) => void;
 }
 
 export function ImportListingTile({ item, onPress }: Props) {
@@ -150,7 +145,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       width: '100%' },
     mediaWrap: {
       width: '100%',
-      aspectRatio: 1,
+      aspectRatio: AspectRatio.square,
       borderRadius: Radius.md,
       overflow: 'hidden' },
     image: {

@@ -5,7 +5,10 @@
  * PosterSheetStack.tsx.
  */
 import React from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text } from 'react-native';
+// Sheet content scrolls through the sheet's own arbitration + keyboard handling,
+// so a downward drag scrolls the panel instead of dismissing it.
+import { SheetScrollView as ScrollView } from '../../shared/SheetScrollView';
 import { Space } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { useHaptic } from '../../../hooks/useHaptic';

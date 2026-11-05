@@ -40,6 +40,8 @@ import {
   priceWindow,
 } from '@/lib/data/fixtures-coown';
 import { DATA_MODE } from '@/lib/api/client';
+import {collectCoOwnScreenerPages} from '../../../../packages/domain/coownScreener.js';
+import type {CoOwnWindowInterval} from '../../../../packages/contracts/coownWindow.js';
 import { ApiRequestError } from '@/lib/api/http';
 import * as coownService from '@/lib/api/services/coown';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -62,11 +64,45 @@ export function useCoOwnAssets() {
     queryKey: ['coown', 'assets'],
     queryFn: async () => {
       if (DATA_MODE === 'live') {
-        const page = await coownService.fetchCoOwnAssets();
-        return page.items;
+        const items: CoOwnAsset[] = [];
+        const seen = new Set<string>();
+        let cursor: string | undefined;
+        do {
+          const page = await coownService.fetchCoOwnAssets({ limit: 200, cursor });
+          items.push(...page.items);
+          cursor = page.nextCursor ?? undefined;
+          if (cursor && seen.has(cursor)) throw new Error('Co-Own asset pagination cursor repeated');
+          if (cursor) seen.add(cursor);
+        } while (cursor);
+        return items;
       }
       await tick();
       return CO_OWN_ASSETS;
+    },
+  });
+}
+
+const SCREENER_INTERVAL:Record<PriceWindow,CoOwnWindowInterval>={'1D':'1h','1W':'4h','1M':'1d',ALL:'1w'};
+export interface CoOwnScreenerAssets {assets:CoOwnAsset[];candlesById:Record<string,CandlePoint[]>}
+
+/** Complete-universe screener data: asset pages carry their own batched window
+ * metrics, so this is O(catalogue pages) HTTP requests rather than O(assets). */
+export function useCoOwnScreenerAssets(window:PriceWindow) {
+  return useQuery({
+    queryKey:['coown','screener',window],
+    queryFn:async ({signal}):Promise<CoOwnScreenerAssets>=>{
+      if(DATA_MODE==='live'){
+        const candlesById:Record<string,CandlePoint[]>={};
+        const pageSet=await collectCoOwnScreenerPages(
+          ({limit,cursor,priceInterval})=>coownService.fetchCoOwnAssets({limit,cursor,priceInterval},signal),
+          {interval:SCREENER_INTERVAL[window],limit:200},
+        );
+        for(const row of pageSet.windowMetrics.items)candlesById[row.assetId]=row.candles.map((c)=>({t:Date.parse(c.timestamp),o:c.openGbpMinor/100,h:c.highGbpMinor/100,l:c.lowGbpMinor/100,c:c.closeGbpMinor/100,v:c.volumeUnits}));
+        return {assets:pageSet.assets,candlesById};
+      }
+      await tick();
+      const assets=CO_OWN_ASSETS;
+      return {assets,candlesById:Object.fromEntries(assets.map((asset)=>[asset.id,priceWindow(asset.id,window)]))};
     },
   });
 }
@@ -81,12 +117,17 @@ export function useMyIssuances() {
     queryKey: ['coown', 'issuances', user?.id ?? 'anon'],
     enabled: DATA_MODE === 'live' && !!user,
     queryFn: async (): Promise<CoOwnAsset[]> => {
-      const page = await coownService.fetchCoOwnAssets({
-        issuerId: user!.id,
-        limit: 50,
-        sort: 'newest',
-      });
-      return page.items;
+      const items: CoOwnAsset[] = [];
+      const seen = new Set<string>();
+      let cursor: string | undefined;
+      do {
+        const page = await coownService.fetchCoOwnAssets({ issuerId: user!.id, limit: 200, sort: 'newest', cursor });
+        items.push(...page.items);
+        cursor = page.nextCursor ?? undefined;
+        if (cursor && seen.has(cursor)) throw new Error('Co-Own issuance pagination cursor repeated');
+        if (cursor) seen.add(cursor);
+      } while (cursor);
+      return items;
     },
   });
 }
@@ -326,12 +367,26 @@ export function useDistributions(assetId?: string) {
     queryKey: ['coown', 'distributions', assetId ?? 'all', user?.id ?? 'anon'],
     queryFn: async (): Promise<coownService.CoOwnDistributionsPage> => {
       if (DATA_MODE === 'live') {
-        return coownService.fetchCoOwnDistributions(assetId);
+        const first = await coownService.fetchCoOwnDistributions(assetId, undefined, { limit: 200 });
+        if (first.scope !== 'user' || !first.nextCursor) return first;
+        const items = [...first.items];
+        const seen = new Set<string>();
+        let cursor: string | null = first.nextCursor;
+        while (cursor) {
+          if (seen.has(cursor)) throw new Error('Co-Own distribution pagination cursor repeated');
+          seen.add(cursor);
+          const page = await coownService.fetchCoOwnDistributions(assetId, undefined, { limit: 200, cursor });
+          items.push(...page.items);
+          cursor = page.nextCursor;
+        }
+        return { ...first, items, nextCursor: null };
       }
       await tick(120);
       return {
+        scope: 'user',
         items: assetId ? DISTRIBUTIONS.filter((d) => d.assetId === assetId) : DISTRIBUTIONS,
         aggregates: [],
+        nextCursor: null,
       };
     },
   });

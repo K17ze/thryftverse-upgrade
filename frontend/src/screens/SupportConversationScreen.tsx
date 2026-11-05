@@ -21,6 +21,7 @@ import { SupportMessageList } from '../components/supportconversation/SupportMes
 import { SupportStateBanner } from '../components/supportconversation/SupportStateBanner';
 import { SupportComposer } from '../components/supportconversation/SupportComposer';
 import { SupportHandoffAction } from '../components/supportconversation/SupportHandoffAction';
+import { SupportActionList } from '../components/supportconversation/SupportActionApproval';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupportConversation'>;
 
@@ -181,6 +182,8 @@ export default function SupportConversationScreen({ navigation, route }: Props) 
       {context.hasContext && (
         <SupportContextBar context={context} />
       )}
+
+      {conversationId ? <SupportActionList conversationId={conversationId} /> : null}
 
       {/* Message list or empty state */}
       <SupportMessageList

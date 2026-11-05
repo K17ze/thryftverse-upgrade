@@ -9,6 +9,7 @@ import type { DisplayReadyListing } from './listingMapper';
 import type { ListingMediaRecord } from '../contracts/listingMedia';
 import type { SupportedCurrencyCode } from '../constants/currencies';
 import type { ListingAttributes } from './categoryAttributes';
+import {parseSellerSustainabilityTags} from '../../../packages/contracts/sustainabilityTags';
 
 export interface ListingSeller {
   id: string;
@@ -69,6 +70,10 @@ export interface Listing {
   mediaHeight?: number | null;
   likes: number;
   views?: number;
+  /** Units still purchasable (migration 392). `null` when the payload does not
+   *  carry it — the item page must not invent a stock count it cannot vouch for;
+   *  `1` means a single unique item and hides the quantity stepper. */
+  quantityAvailable?: number | null;
   isBumped?: boolean;
   /**
    * Paid-placement marker — true only when the backend stamped this listing
@@ -103,6 +108,7 @@ export interface Listing {
   /** Pinned/featured listing — shown first in the Shop grid when true. */
   featured?: boolean | null;
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
+  sustainabilityTags?: string[];
   materialComposition?: string | null;
   weightKg?: number | null;
   /** Structured per-category specifics (listings.attributes) — schema in
@@ -149,6 +155,7 @@ interface ApiListingRow {
    *  tap-through. Absent on organic rows. */
   promotionId?: string | null;
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
+  sustainabilityTags?: string[];
   materialComposition?: string | null;
   weightKg?: number | null;
   attributes?: ListingAttributes | null;
@@ -249,6 +256,10 @@ export async function fetchFilteredListings(options?: {
   /** "Open to offers" facet — true sends `acceptsOffers=1`, filtering to
    *  listings where the seller accepts offers (migration 378). */
   acceptsOffers?: boolean;
+  /** Seller-rating floor (0–5) — sends `minSellerRating`, the same strict
+   *  predicate as /search/listings: unrated sellers are excluded even at 0
+   *  ("no rating" is not a good rating). */
+  minSellerRating?: number;
   /** Mirrors the sort enum in backend/api/src/lib/listingSort.ts — 'recommended'
    *  ranks by like_count DESC (same ordering the client-side Recommended
    *  fallback applies). */
@@ -268,6 +279,7 @@ export async function fetchFilteredListings(options?: {
   if (options?.minPrice !== undefined) params.set('minPrice', String(options.minPrice));
   if (options?.maxPrice !== undefined) params.set('maxPrice', String(options.maxPrice));
   if (options?.acceptsOffers) params.set('acceptsOffers', '1');
+  if (options?.minSellerRating !== undefined) params.set('minSellerRating', String(options.minSellerRating));
   if (options?.sort) params.set('sort', options.sort);
   if (options?.limit) params.set('limit', String(options.limit));
   if (options?.cursor) params.set('cursor', options.cursor);
@@ -613,6 +625,12 @@ export interface ListingCreateBody {
   /** Structured per-category specifics — validated server-side against the
    *  category-attribute registry (R30/R31). */
   attributes?: ListingAttributes;
+  /** Seller-chosen go-live instant (ISO-8601, migration 395). On create
+   *  the server lands status 'scheduled' when present; on PATCH null
+   *  clears a pending go-live (the patch schema marks it nullable). */
+  scheduledAt?: string | null;
+  /** Auto-relist cap (GAP auto_relist_max ∈ {0..3}, migration 395). */
+  autoRelistMax?: number;
   attachmentOrder?: string[];
   removedAttachmentIds?: string[];
   media?: ListingMediaCommand[];
@@ -623,6 +641,7 @@ export interface ListingCreateBody {
   /** Seller offer opt-out — false closes the Make-offer path entirely;
    *  omitted defaults to the platform default (accepting). */
   acceptsOffers?: boolean;
+  sustainabilityTags?: string[];
 }
 
 export interface ListingApiItem {
@@ -662,6 +681,7 @@ export interface ListingApiItem {
   /** PDP item-detail projection — real `listings` columns selected by the
    *  detail endpoint for the Item Details evidence card. */
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
+  sustainabilityTags?: string[];
   materialComposition?: string | null;
   weightKg?: number | null;
   attributes?: ListingAttributes | null;
@@ -810,7 +830,7 @@ export async function createListingOnApi(
   return fetchJson<{ ok: boolean; listingId: string; status?: string }>('/listings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({...body,...(body.sustainabilityTags!==undefined?{sustainabilityTags:parseSellerSustainabilityTags(body.sustainabilityTags)}:{})}),
   });
 }
 
@@ -978,12 +998,52 @@ export async function patchListingOnApi(
   return fetchJson<{ ok: boolean; listingId: string; updatedAt?: string; status?: string }>(`/listings/${listingId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
+    body: JSON.stringify({...patch,...(patch.sustainabilityTags!==undefined?{sustainabilityTags:parseSellerSustainabilityTags(patch.sustainabilityTags)}:{})}),
   });
 }
 
 export async function deleteListingOnApi(listingId: string): Promise<{ ok: boolean }> {
   return fetchJson<{ ok: boolean }>(`/listings/${listingId}`, { method: 'DELETE' });
+}
+
+/* ── BE2 clone endpoints (sellflow-v2) ─────────────────────────────
+ * POST /listings/:id/relist    — eBay RELIST_ITEM: clones content +
+ *   attributes + media bindings into a NEW listing id (watchers/history
+ *   do not copy). 201 → {listingId,status,fieldsCopied}; 409 when the
+ *   source is not in a terminal (sold/ended) state.
+ * POST /listings/:id/duplicate — creates a server-side draft clone.
+ *   201 → {listingId}.
+ * Both are feature-flag-safe: a 404 means the endpoint is not deployed,
+ * so callers fall back to the local seed path instead of failing.
+ */
+
+export interface RelistListingResult {
+  listingId: string;
+  /** Server-committed status of the clone — 'draft' or 'active'. */
+  status?: string;
+  /** Which fields the server actually copied — the honest provenance of
+   *  the clone (watchers/history never travel). */
+  fieldsCopied?: string[];
+}
+
+export async function relistListingOnApi(listingId: string): Promise<RelistListingResult> {
+  return fetchJson<RelistListingResult>(`/listings/${encodeURIComponent(listingId)}/relist`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+}
+
+export interface DuplicateListingResult {
+  listingId: string;
+}
+
+export async function duplicateListingOnApi(listingId: string): Promise<DuplicateListingResult> {
+  return fetchJson<DuplicateListingResult>(`/listings/${encodeURIComponent(listingId)}/duplicate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
 }
 
 export type UserListingSort = 'newest' | 'price_asc' | 'price_desc';

@@ -11,6 +11,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { RootStackParamList } from '../../navigation/types';
 import type { InboxSegment } from '../../hooks/inbox';
+import { IconSize } from '../../theme/iconTokens';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -48,7 +49,7 @@ export function InboxHeader({ username }: InboxHeaderProps) {
           activeOpacity={0.7}
           scaleValue={0.95}
           hapticFeedback="light"
-          hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 12, right: 12 }}
+          hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
           accessibilityLabel={tr('inbox.offers')}
           accessibilityHint={tr('inbox.offersHint')}
           accessibilityRole="button"
@@ -61,7 +62,7 @@ export function InboxHeader({ username }: InboxHeaderProps) {
           activeOpacity={0.7}
           scaleValue={0.95}
           hapticFeedback="light"
-          hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 12, right: 12 }}
+          hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
           accessibilityLabel={tr('inbox.settings')}
           accessibilityHint={tr('inbox.settingsHint')}
           accessibilityRole="button"
@@ -74,7 +75,7 @@ export function InboxHeader({ username }: InboxHeaderProps) {
           activeOpacity={0.7}
           scaleValue={0.95}
           hapticFeedback="light"
-          hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 12, right: 12 }}
+          hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           accessibilityLabel={tr('newMessage.title')}
           accessibilityHint={tr('inbox.newMessageHint')}
           accessibilityRole="button"
@@ -93,7 +94,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
     paddingTop: Space.sm,
-    paddingBottom: Space.xs / 2,
+    paddingBottom: Space.xxs,
   },
   headerLeftWrap: {
     flexDirection: 'row',

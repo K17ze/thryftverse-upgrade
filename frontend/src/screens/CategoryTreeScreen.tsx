@@ -20,6 +20,26 @@ import { DiscoverySectionHeader } from '../components/discover/DiscoverySectionH
 
 type RouteT = RouteProp<RootStackParamList, 'CategoryTree'>;
 
+/**
+ * How many CategoryTree screens one drill-down may stack. The taxonomy is
+ * top-level → section → subcategory; past three copies the stack stops adding
+ * tree pages to peel back, and the tile opens the category's detail page
+ * instead.
+ *
+ * The level travels as a route param rather than being counted from
+ * `navigation.getState()` because this screen is registered in both the Explore
+ * tab stack and the root stack — the param survives either entry point, while
+ * the state count would only see the owning navigator's routes. Screens opened
+ * from the Explore header, Filter, or a deep link arrive with no `depth` and are
+ * level 1.
+ */
+const MAX_TREE_DEPTH = 3;
+
+type CategoryTreeParams = {
+  categoryPrefix?: string;
+  depth?: number;
+};
+
 export default function CategoryTreeScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteT>();
@@ -27,12 +47,15 @@ export default function CategoryTreeScreen() {
   const { colors, isDark } = useAppTheme();
   const { categories, isLoading } = useTaxonomy();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  // Explore's "Browse categories" entry opens this screen with no params and
-  // FilterScreen / the command palette pass ''. Both mean "the root index",
-  // not a missing category — destructuring `route.params` directly crashed
-  // the Explore entry into the error boundary on every tap.
-  const categoryPrefix = route.params?.categoryPrefix ?? '';
+  // The Browse header's "All categories" row, Filter's category context, and
+  // the command palette all open this screen with no params. That means "the
+  // root index", not a missing category — destructuring `route.params` directly
+  // crashed the entry into the error boundary on every tap.
+  const params = route.params as CategoryTreeParams | undefined;
+  const categoryPrefix = params?.categoryPrefix ?? '';
+  const depth = params?.depth ?? 1;
   const isRoot = categoryPrefix === '';
+  const canPushTree = depth < MAX_TREE_DEPTH;
 
   const tree = useMemo(() => {
     const topLevel = categories.filter((c) => c.parentId === null);
@@ -51,6 +74,19 @@ export default function CategoryTreeScreen() {
   const hasPrefix = Boolean(tree[categoryPrefix]);
   const sections = tree[categoryPrefix] ?? [];
   const topLevelNames = Object.keys(tree);
+
+  // Leaf selections push CategoryDetail instead of navigating to Browse:
+  // `navigate('Browse')` pops back to the tab's existing Browse root and
+  // silently discards this tree, so Back no longer returns to it. `push` keeps
+  // the tree underneath and Back walks back through it.
+  const openCategoryDetail = (categoryName: string) => {
+    // CategoryDetail resolves first-level categories only, so every leaf on the
+    // category page opens the tree's top-level prefix (the page's own
+    // subcategory rail narrows the listings from there). The root tiles pass
+    // the tile's top-level name through the same helper when the depth cap is
+    // reached.
+    navigation.push('CategoryDetail', { categoryId: categoryName });
+  };
 
   if (isRoot || (!hasPrefix && isLoading)) {
     return (
@@ -82,7 +118,18 @@ export default function CategoryTreeScreen() {
                     key={name}
                     title={name}
                     subtitle={`${tree[name].length} sections`}
-                    onPress={() => navigation.push('CategoryTree', { categoryPrefix: name })}
+                    onPress={() => {
+                      if (canPushTree) {
+                        navigation.push('CategoryTree', {
+                          categoryPrefix: name,
+                          depth: depth + 1,
+                        });
+                        return;
+                      }
+                      // Depth cap reached: open the category's listings rather
+                      // than stacking another copy of the tree.
+                      openCategoryDetail(name);
+                    }}
                     size="medium"
                   />
                 ))}
@@ -151,7 +198,7 @@ export default function CategoryTreeScreen() {
         <View>
           <AnimatedPressable
             style={styles.viewAllRow}
-            onPress={() => navigation.navigate('Browse', { categoryId: categoryPrefix.toLowerCase(), title: `All ${categoryPrefix}` })}
+            onPress={() => openCategoryDetail(categoryPrefix)}
             activeOpacity={0.92}
           >
             <Text style={styles.viewAllText}>View All {categoryPrefix}</Text>
@@ -167,10 +214,7 @@ export default function CategoryTreeScreen() {
                 key={section.title}
                 title={section.title}
                 subtitle={`${section.subs.length} subcategories`}
-                onPress={() => navigation.navigate('Browse', {
-                  categoryId: categoryPrefix.toLowerCase(),
-                  title: `${categoryPrefix} ${section.title}`
-                })}
+                onPress={() => openCategoryDetail(categoryPrefix)}
                 size="medium"
               />
             ))}
@@ -186,10 +230,7 @@ export default function CategoryTreeScreen() {
             <DiscoverySectionHeader
               title={section.title}
               actionLabel="Explore"
-              onAction={() => navigation.navigate('Browse', {
-                categoryId: categoryPrefix.toLowerCase(),
-                title: `${categoryPrefix} ${section.title}`
-              })}
+              onAction={() => openCategoryDetail(categoryPrefix)}
             />
             {section.subs.length > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subsScroll}>
@@ -198,11 +239,7 @@ export default function CategoryTreeScreen() {
                     key={sub}
                     style={styles.subPill}
                     activeOpacity={0.85}
-                    onPress={() => navigation.navigate('Browse', {
-                      categoryId: categoryPrefix.toLowerCase(),
-                      subcategoryId: sub.toLowerCase(),
-                      title: sub
-                    })}
+                    onPress={() => openCategoryDetail(categoryPrefix)}
                   >
                     <Text style={styles.subPillText}>{sub}</Text>
                   </AnimatedPressable>

@@ -528,6 +528,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     setUserRequestedTimeline: ui.setUserRequestedTimeline,
     setBottomSurface: ui.setBottomSurface,
     setPickerMode: edit.setPickerMode,
+    setEditingLayer: edit.setEditingLayer,
     setShowTextColorPicker: ui.setShowTextColorPicker,
     handleAddText: toolActions.handleAddText,
     handleAddStickers: toolActions.handleAddStickers,

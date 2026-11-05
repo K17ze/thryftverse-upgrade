@@ -15,7 +15,7 @@ import Reanimated, {
   runOnJS,
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Space, ZIndex } from '../../theme/designTokens'
 import { KeyboardStickyView } from '../../platform/keyboard/KeyboardProvider';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerWrap: {
-    zIndex: 10,
+    zIndex: ZIndex.elevated,
   },
   scrollContent: {
     paddingHorizontal: Space.md,

@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+﻿import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { z } from 'zod';
@@ -26,6 +26,15 @@ import {
 } from '../lib/media/listingMediaProjection.js';
 import { reachRankMultiplierExpr } from '../lib/sellerReach.js';
 import { buildListingPredicate, listingCsvValues, listingQueryMode, listingWireBoolean, TRGM_MIN_QUERY_LENGTH, type ListingFilterInput } from '../lib/listingPredicates.js';
+// Seller reputation comes from the ONE published-review aggregate the seller
+// profile and chat cards already share (lib/listingChatCardFacts.ts). It is
+// imported, not re-implemented: a card and a profile must never disagree
+// about the same seller's score.
+import {
+  publishedReviewJoinSql,
+  resolveListingSellerStandings,
+  type ListingSellerStanding,
+} from '../lib/listingChatCardFacts.js';
 import { computeCatalogueFacets } from '../lib/catalogueFacets.js';
 import {
   blendPromotedIntoResultsWithServed,
@@ -37,14 +46,16 @@ import {
 
 type SearchExtendedRouteDependencies = {
   app: FastifyInstance;
-  /** Primary pool — promoted-slot settlement and impression writes. */
+  /** Primary pool â€” promoted-slot settlement and impression writes. */
   db: Pool;
   /** Read-replica pool (falls back to primary when no replica is configured). */
   readDb: Pool;
   redis: Redis;
 };
 
-const searchListingsQuerySchema = z.object({
+// Exported so route-level tests can pin the wire contract (0-5 bounds,
+// coercion) without booting the whole app.
+export const searchListingsQuerySchema = z.object({
   facetEncoding: z.literal('uri').optional(),
   q: z.string().trim().min(2).max(120),
   limit: z.coerce.number().int().min(1).max(100).default(24),
@@ -60,15 +71,71 @@ const searchListingsQuerySchema = z.object({
   sizes: z.string().min(1).optional(),
   priceMin: z.coerce.number().min(0).optional(),
   priceMax: z.coerce.number().min(0).optional(),
-  /** The filter sheet's "Sold items" toggle — widens the status match
+  /** Optional floor on the seller's published review average (0-5) â€” the
+   *  eBay "seller rating" facet. Semantics are deliberately strict: a seller
+   *  with NO scored review has no rating, and no rating is not a high rating,
+   *  so it never passes the floor (the SQL predicate is
+   *  `avg_rating IS NOT NULL AND avg_rating >= min`, which excludes unrated
+   *  sellers even at minSellerRating=0). Rated sellers are compared on the
+   *  unrounded average; the card value is the same score shown at one
+   *  decimal. A floor can therefore never round a seller INTO the result set.
+   *  An empty wire value (`?minSellerRating=`) means "no floor" â€” coercing it
+   *  to 0 would silently drop every unrated seller. */
+  minSellerRating: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.coerce.number().min(0).max(5).optional(),
+  ),
+  /** The filter sheet's "Sold items" toggle â€” widens the status match
    *  beyond active rows. */
   includeSold: listingWireBoolean,
   sustainableOnly: listingWireBoolean,
-  // eBay "Accepts offers" — listings.accepts_offers (migration 378).
+  // eBay "Accepts offers" â€” listings.accepts_offers (migration 378).
   acceptsOffers: listingWireBoolean,
   sort: z.enum(['relevance', 'recent', 'price_asc', 'price_desc', 'most_liked', 'ending_soon']).default('relevance'),
   page: z.coerce.number().int().min(1).max(100).default(1),
 });
+
+/**
+ * The rating-floor predicate, applied to the joined `seller_reviews`
+ * aggregate (`publishedReviewJoinSql`). It lives next to the query so the
+ * filter and the emitted card read the same aggregate.
+ *
+ * The explicit `IS NOT NULL` is the honest half of the contract: a seller
+ * with no scored review returns NULL for the average (no reviews at all, or
+ * only automated feedback â€” order_reviews.rating is CHECK 1..5, so 0.0 would
+ * be a number the server invented). A floor therefore excludes unrated
+ * sellers even when the caller asks for 0.
+ */
+export function minSellerRatingPredicate(paramRef: string): string {
+  return `seller_reviews.avg_rating IS NOT NULL AND seller_reviews.avg_rating >= ${paramRef}`;
+}
+
+/**
+ * Card projection of the joined seller-review aggregate.
+ *
+ * - `sellerRating` is null when the seller has no scored published/restored
+ *   review â€” never a fabricated 0.0.
+ * - The numeric value is the average displayed at one decimal (4.333 â†’ 4.3).
+ *   `minSellerRating` compares the UNROUNDED average in SQL, so the display
+ *   rounding can never pull a below-floor seller into the page.
+ * - `sellerFeedbackCount` is the published/restored review count (auto
+ *   feedback included, matching the count the seller profile renders).
+ */
+export function sellerStandingForCard(row: {
+  seller_rating?: string | number | null;
+  seller_feedback_count?: string | number | null;
+}): { sellerRating: number | null; sellerFeedbackCount: number } {
+  const rating = row.seller_rating == null ? null : Number(row.seller_rating);
+  const count = Number(row.seller_feedback_count ?? 0);
+  return {
+    sellerRating:
+      rating !== null && Number.isFinite(rating)
+        ? Math.round(rating * 10) / 10
+        : null,
+    sellerFeedbackCount:
+      Number.isFinite(count) && count > 0 ? Math.trunc(count) : 0,
+  };
+}
 
 /**
  * Compute search results from the database. Extracted as a helper
@@ -96,6 +163,8 @@ export async function computeSearchResults(
   conditions: string[] | undefined = undefined,
   includeSold: boolean = false,
   acceptsOffers: boolean = false,
+  /** Optional seller-reputation floor (0-5). Unrated sellers never pass. */
+  minSellerRating: number | undefined = undefined,
 ): Promise<Omit<CachedSearchResult, 'cachedAt' | 'fromCache' | 'stale'>> {
   const offset = (page - 1) * limit;
 
@@ -104,7 +173,31 @@ export async function computeSearchResults(
     priceMin, priceMax, sustainableOnly, includeSold, acceptsOffers,
   };
   const primaryPredicate = await buildListingPredicate(dbPool, 'search', 'primary', filterInput);
-  const filterIdx = primaryPredicate.args.length + 1;
+
+  // â”€â”€ Seller reputation, joined once per result set â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // The LATERAL below is the shared published-review aggregate
+  // (lib/listingChatCardFacts.ts) evaluated per listed seller INSIDE this
+  // statement â€” every card reads the same aggregate the seller profile and
+  // chat cards use, and the page costs one statement, not one query per card.
+  //
+  // Plan: the LATERAL is correlated on l.seller_id, which
+  // order_reviews_seller_idx (seller_id, created_at DESC â€” migration 042)
+  // serves with an index scan. It cannot force a sequential scan of
+  // order_reviews: the inner side has an equality on the indexed seller_id.
+  // On an unfiltered page the LIMIT sits above the nested loop, so at most
+  // `limit` sellers are probed. When minSellerRating is set the floor is a
+  // WHERE predicate, so it must run before LIMIT to keep the page and the
+  // match count truthful â€” the loop then probes until the page fills (still
+  // one index scan per candidate seller), and the COUNT joins the aggregate
+  // only because the floor was requested.
+  const sellerReviewJoin = publishedReviewJoinSql('l.seller_id');
+  const primaryConditions = [...primaryPredicate.conditions];
+  const primaryArgs = [...primaryPredicate.args];
+  if (minSellerRating !== undefined) {
+    primaryArgs.push(minSellerRating);
+    primaryConditions.push(minSellerRatingPredicate(`$${primaryArgs.length}`));
+  }
+  const filterIdx = primaryArgs.length + 1;
 
   // Determine ORDER BY based on sort option
   const extraJoins: string[] = [];
@@ -118,7 +211,7 @@ export async function computeSearchResults(
   // The live-auction join is unconditional (see the FROM clauses): it
   // projects auctionEndsAt/bidCount/currentBidGbp on every row and is the
   // same join GET /listings uses, so the 'ending_soon' sort key IS the
-  // timestamp the tile renders — never a historical auction's ends_at.
+  // timestamp the tile renders â€” never a historical auction's ends_at.
 
   let orderBy: string;
   switch (sort) {
@@ -140,14 +233,14 @@ export async function computeSearchResults(
     case 'relevance':
     default:
       // Postgres resolves bare output aliases in ORDER BY, but not inside
-      // expressions — `rank_score::numeric` would look for a real column
+      // expressions â€” `rank_score::numeric` would look for a real column
       // named rank_score and 42703. Order on the rank expression directly.
       // Reach demotion: a 'limited' seller's listings keep 30% of their
       // ranked distribution (sellerReach.ts); 'suspended' rows are excluded
       // by the WHERE clause entirely.
       // f_unaccent on the query side matches the folded search_vector and
-      // trigram expression indexes from migration 327 — "cafe" must reach
-      // the "café" lexeme (R26). ASCII queries fold to themselves.
+      // trigram expression indexes from migration 327 â€” "cafe" must reach
+      // the "cafÃ©" lexeme (R26). ASCII queries fold to themselves.
       orderBy = `ts_rank_cd(l.search_vector, websearch_to_tsquery('simple', f_unaccent($1))) * ${reachRankMultiplierExpr('u')} DESC, l.created_at DESC, l.id DESC`;
       break;
   }
@@ -162,6 +255,10 @@ export async function computeSearchResults(
     created_at: string;
     rank_score: string;
     seller_username: string | null;
+    /** Joined published-review aggregate â€” null when the seller has no
+     *  scored review, 0 when there are none (never fabricated). */
+    seller_rating?: string | number | null;
+    seller_feedback_count?: string | number | null;
     brand: string | null;
     size: string | null;
     condition: string | null;
@@ -186,6 +283,8 @@ export async function computeSearchResults(
         l.created_at::text,
         ts_rank_cd(l.search_vector, websearch_to_tsquery('simple', f_unaccent($1)))::text AS rank_score,
         u.username AS seller_username,
+        seller_reviews.avg_rating AS seller_rating,
+        seller_reviews.review_count AS seller_feedback_count,
         l.brand,
         l.size,
         l.condition,
@@ -198,27 +297,32 @@ export async function computeSearchResults(
         live_a.current_bid_gbp AS auction_current_bid_gbp${extraSelects.length ? `, ${extraSelects.join(', ')}` : ''}
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
+      ${sellerReviewJoin}
       LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
       ${extraJoins.join('\n      ')}
-      WHERE ${primaryPredicate.conditions.join(' AND ')}
+      WHERE ${primaryConditions.join(' AND ')}
       ORDER BY ${orderBy}
       LIMIT $${filterIdx} OFFSET $${filterIdx + 1}
     `,
-    [...primaryPredicate.args, limit, offset]
+    [...primaryArgs, limit, offset]
   );
 
-  // Truthful match count — the same WHERE the page ran under, minus
+  // Truthful match count â€” the same WHERE the page ran under, minus
   // ordering/pagination, so clients can report "N results" over the
-  // catalogue rather than the fetched page length.
+  // catalogue rather than the fetched page length. The aggregate join is
+  // only attached when the rating floor needs it, so an ordinary query's
+  // COUNT never pays for a projection it does not read. The LATERAL emits
+  // exactly one row per listing, so COUNT(DISTINCT l.id) is unchanged by it.
   const countResult = await dbPool.query<{ total: number }>(
     `
       SELECT COUNT(DISTINCT l.id)::int AS total
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
+      ${minSellerRating !== undefined ? sellerReviewJoin : ''}
       ${extraJoins.join('\n      ')}
-      WHERE ${primaryPredicate.conditions.join(' AND ')}
+      WHERE ${primaryConditions.join(' AND ')}
     `,
-    primaryPredicate.args
+    primaryArgs
   );
   const total = countResult.rows[0]?.total ?? 0;
 
@@ -245,62 +349,82 @@ export async function computeSearchResults(
         fallback: false,
       },
       retrievalMeta,
-      items: result.rows.map((row) => ({
-        id: row.id,
-        sellerId: row.seller_id,
-        title: row.title,
-        description: row.description,
-        priceGbp: Number(row.price_gbp),
-        imageUrl: listingImageUrls(mediaByListing.get(row.id), row.image_url)[0] ?? row.image_url,
-        images: listingImageUrls(mediaByListing.get(row.id), row.image_url),
-        media: mediaByListing.get(row.id) ?? [],
-        rank: Number(row.rank_score),
-        createdAt: row.created_at,
-        // Commerce facts are passed through as-is (including null). The
-        // frontend renders only known facts and never fabricates a brand,
-        // size, or condition (audit P0.4).
-        brand: row.brand,
-        size: row.size,
-        condition: row.condition,
-        category: row.category,
-        // Live-auction market state + declared postage posture — same
-        // projection as GET /listings; NULL legs stay absent, never 0.
-        auctionEndsAt: row.auction_ends_at ?? null,
-        bidCount: row.auction_bid_count ?? null,
-        currentBidGbp:
-          row.auction_current_bid_gbp == null
-            ? null
-            : Number(row.auction_current_bid_gbp),
-        shippingMethod: row.shipping_method ?? null,
-        shippingPayer: row.shipping_payer ?? null,
-        openToOffers: row.accepts_offers ?? null,
-        seller: row.seller_username
-          ? {
-              id: row.seller_id,
-              username: row.seller_username,
-              avatar: null,
-              rating: null,
-              reviewCount: null,
-              location: null,
-            }
-          : null,
-      })),
+      items: result.rows.map((row) => {
+        // One aggregate row per seller rode the same statement as this page;
+        // the projection is pure mapping, never a per-card query.
+        const standing = sellerStandingForCard(row);
+        return {
+          id: row.id,
+          sellerId: row.seller_id,
+          title: row.title,
+          description: row.description,
+          priceGbp: Number(row.price_gbp),
+          imageUrl: listingImageUrls(mediaByListing.get(row.id), row.image_url)[0] ?? row.image_url,
+          images: listingImageUrls(mediaByListing.get(row.id), row.image_url),
+          media: mediaByListing.get(row.id) ?? [],
+          rank: Number(row.rank_score),
+          createdAt: row.created_at,
+          // Commerce facts are passed through as-is (including null). The
+          // frontend renders only known facts and never fabricates a brand,
+          // size, or condition (audit P0.4).
+          brand: row.brand,
+          size: row.size,
+          condition: row.condition,
+          category: row.category,
+          // Reputation rides the card itself (top-level contract), and the
+          // existing seller block's nullable rating/reviewCount slots are
+          // filled from the SAME standing so the two can never disagree.
+          sellerRating: standing.sellerRating,
+          sellerFeedbackCount: standing.sellerFeedbackCount,
+          // Live-auction market state + declared postage posture â€” same
+          // projection as GET /listings; NULL legs stay absent, never 0.
+          auctionEndsAt: row.auction_ends_at ?? null,
+          bidCount: row.auction_bid_count ?? null,
+          currentBidGbp:
+            row.auction_current_bid_gbp == null
+              ? null
+              : Number(row.auction_current_bid_gbp),
+          shippingMethod: row.shipping_method ?? null,
+          shippingPayer: row.shipping_payer ?? null,
+          openToOffers: row.accepts_offers ?? null,
+          seller: row.seller_username
+            ? {
+                id: row.seller_id,
+                username: row.seller_username,
+                avatar: null,
+                rating: standing.sellerRating,
+                reviewCount: standing.sellerFeedbackCount,
+                location: null,
+              }
+            : null,
+        };
+      }),
     };
   }
 
   // Fallback when full-text search returns nothing: substring matching
   // on the long-text columns + word-boundary matching on the categorical
-  // columns (brand/category/size/condition — same legs as the primary
-  // query), plus — for queries of 3+ characters — pg_trgm trigram
-  // similarity on title/brand so typos ("nikee" → "Nike", "totem" →
+  // columns (brand/category/size/condition â€” same legs as the primary
+  // query), plus â€” for queries of 3+ characters â€” pg_trgm trigram
+  // similarity on title/brand so typos ("nikee" â†’ "Nike", "totem" â†’
   // "Toteme") still surface results. Exact match clauses stay: they are
   // strictly stronger than trigrams for genuine hits and cover the
   // columns trigrams don't (description, category, size, condition).
   const useTrgmFallback = q.trim().length >= TRGM_MIN_QUERY_LENGTH;
   const fallbackPredicate = await buildListingPredicate(dbPool, 'search', 'fallback', filterInput);
 
+  // The rating floor applies to the fallback leg too â€” a typo query must not
+  // drop the seller-reputation filter. Same predicate, same joined aggregate.
+  const fallbackConditions = [...fallbackPredicate.conditions];
+  const fallbackArgs = [...fallbackPredicate.args];
+  if (minSellerRating !== undefined) {
+    fallbackArgs.push(minSellerRating);
+    fallbackConditions.push(minSellerRatingPredicate(`$${fallbackArgs.length}`));
+  }
+  const fallbackFilterIdx = fallbackArgs.length + 1;
+
   // For relevance sort, rank trigram hits by their best title/brand
-  // similarity — the ts_rank_cd expression is 0 for every row in this
+  // similarity â€” the ts_rank_cd expression is 0 for every row in this
   // query since none matched the tsvector. Non-relevance sorts keep the
   // caller's ordering unchanged.
   const fallbackOrderBy =
@@ -317,6 +441,8 @@ export async function computeSearchResults(
     image_url: string | null;
     created_at: string;
     seller_username: string | null;
+    seller_rating?: string | number | null;
+    seller_feedback_count?: string | number | null;
     brand: string | null;
     size: string | null;
     condition: string | null;
@@ -331,6 +457,8 @@ export async function computeSearchResults(
     `
       SELECT l.id, l.seller_id, l.title, l.description, l.price_gbp::text, l.image_url, l.created_at::text,
         u.username AS seller_username,
+        seller_reviews.avg_rating AS seller_rating,
+        seller_reviews.review_count AS seller_feedback_count,
         l.brand, l.size, l.condition, l.category,
         l.shipping_method, l.shipping_payer, l.accepts_offers,
         live_a.ends_at AS auction_ends_at,
@@ -338,26 +466,29 @@ export async function computeSearchResults(
         live_a.current_bid_gbp AS auction_current_bid_gbp${extraSelects.length ? `, ${extraSelects.join(', ')}` : ''}
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
+      ${sellerReviewJoin}
       LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
       ${extraJoins.join('\n      ')}
-      WHERE ${fallbackPredicate.conditions.join(' AND ')}
+      WHERE ${fallbackConditions.join(' AND ')}
       ORDER BY ${fallbackOrderBy}
-      LIMIT $${filterIdx} OFFSET $${filterIdx + 1}
+      LIMIT $${fallbackFilterIdx} OFFSET $${fallbackFilterIdx + 1}
     `,
-    [...fallbackPredicate.args, limit, offset]
+    [...fallbackArgs, limit, offset]
   );
 
-  // Same honest count for the fallback path — its WHERE is the substring
-  // (+trigram) predicate, so it is counted separately.
+  // Same honest count for the fallback path â€” its WHERE is the substring
+  // (+trigram) predicate, so it is counted separately. The aggregate join is
+  // attached only when the floor is in the WHERE (mirroring the primary leg).
   const fallbackCountResult = await dbPool.query<{ total: number }>(
     `
       SELECT COUNT(DISTINCT l.id)::int AS total
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
+      ${minSellerRating !== undefined ? sellerReviewJoin : ''}
       ${extraJoins.join('\n      ')}
-      WHERE ${fallbackPredicate.conditions.join(' AND ')}
+      WHERE ${fallbackConditions.join(' AND ')}
     `,
-    fallbackPredicate.args
+    fallbackArgs
   );
   const fallbackTotal = fallbackCountResult.rows[0]?.total ?? 0;
 
@@ -366,7 +497,7 @@ export async function computeSearchResults(
     fallback.rows.map((row) => row.id),
   );
   // Honest disclosure: 'fts_no_matches_trgm' only when the trigram
-  // similarity clauses were actually part of the fallback query —
+  // similarity clauses were actually part of the fallback query â€”
   // sub-3-character queries ran substring matching alone.
   const fallbackReason: RetrievalFallbackReason = useTrgmFallback
     ? 'fts_no_matches_trgm'
@@ -388,58 +519,65 @@ export async function computeSearchResults(
       fallback: true,
     },
     retrievalMeta,
-    items: fallback.rows.map((row) => ({
-      id: row.id,
-      sellerId: row.seller_id,
-      title: row.title,
-      description: row.description,
-      priceGbp: Number(row.price_gbp),
-      imageUrl: listingImageUrls(fallbackMediaByListing.get(row.id), row.image_url)[0] ?? row.image_url,
-      images: listingImageUrls(fallbackMediaByListing.get(row.id), row.image_url),
-      media: fallbackMediaByListing.get(row.id) ?? [],
-      rank: 0,
-      createdAt: row.created_at,
-      // Commerce facts passed through as-is (including null) so the
-      // frontend renders only known facts (audit P0.4).
-      brand: row.brand,
-      size: row.size,
-      condition: row.condition,
-      category: row.category,
-      // Same live-auction + postage projection as the primary leg.
-      auctionEndsAt: row.auction_ends_at ?? null,
-      bidCount: row.auction_bid_count ?? null,
-      currentBidGbp:
-        row.auction_current_bid_gbp == null
-          ? null
-          : Number(row.auction_current_bid_gbp),
-      shippingMethod: row.shipping_method ?? null,
-      shippingPayer: row.shipping_payer ?? null,
-      openToOffers: row.accepts_offers ?? null,
-      seller: row.seller_username
-        ? {
-            id: row.seller_id,
-            username: row.seller_username,
-            avatar: null,
-            rating: null,
-            reviewCount: null,
-            location: null,
-          }
-        : null,
-    })),
+    items: fallback.rows.map((row) => {
+      // Same joined aggregate, same mapping as the primary leg â€” a typo-served
+      // card states the seller's standing exactly like a lexical one.
+      const standing = sellerStandingForCard(row);
+      return {
+        id: row.id,
+        sellerId: row.seller_id,
+        title: row.title,
+        description: row.description,
+        priceGbp: Number(row.price_gbp),
+        imageUrl: listingImageUrls(fallbackMediaByListing.get(row.id), row.image_url)[0] ?? row.image_url,
+        images: listingImageUrls(fallbackMediaByListing.get(row.id), row.image_url),
+        media: fallbackMediaByListing.get(row.id) ?? [],
+        rank: 0,
+        createdAt: row.created_at,
+        // Commerce facts passed through as-is (including null) so the
+        // frontend renders only known facts (audit P0.4).
+        brand: row.brand,
+        size: row.size,
+        condition: row.condition,
+        category: row.category,
+        sellerRating: standing.sellerRating,
+        sellerFeedbackCount: standing.sellerFeedbackCount,
+        // Same live-auction + postage projection as the primary leg.
+        auctionEndsAt: row.auction_ends_at ?? null,
+        bidCount: row.auction_bid_count ?? null,
+        currentBidGbp:
+          row.auction_current_bid_gbp == null
+            ? null
+            : Number(row.auction_current_bid_gbp),
+        shippingMethod: row.shipping_method ?? null,
+        shippingPayer: row.shipping_payer ?? null,
+        openToOffers: row.accepts_offers ?? null,
+        seller: row.seller_username
+          ? {
+              id: row.seller_id,
+              username: row.seller_username,
+              avatar: null,
+              rating: standing.sellerRating,
+              reviewCount: standing.sellerFeedbackCount,
+              location: null,
+            }
+          : null,
+      };
+    }),
   };
 }
 
-// ── Price histogram facet (W29-B) ───────────────────────────────────────────
+// â”€â”€ Price histogram facet (W29-B) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // The range slider's distribution read. Accepts the union of the
 // /search/listings and /listings filter params (the two contracts the web
 // price facet can ride) and mirrors their match semantics: a usable query
-// (q ≥ 2 chars) is the FTS path with the same trgm/substring fallback leg;
-// anything else is the browse ILIKE predicate — the same rule the web
+// (q â‰¥ 2 chars) is the FTS path with the same trgm/substring fallback leg;
+// anything else is the browse ILIKE predicate â€” the same rule the web
 // `data.listings` router applies. The bucket plan itself lives in
 // lib/priceHistogram.ts: MIN/MAX of the filtered set drives the layout and
 // the per-bucket COUNT runs with the planned integer-pence width bound, so
 // the boundary math has one tested source of truth. An empty set or a
-// degenerate (min == max) domain emits { buckets: [] } — the honest "no
+// degenerate (min == max) domain emits { buckets: [] } â€” the honest "no
 // distribution" signal; clients render the plain slider.
 
 const priceHistogramQuerySchema = z.object({
@@ -448,7 +586,7 @@ const priceHistogramQuerySchema = z.object({
   category: z.string().min(1).optional(),
   categories: z.string().min(1).optional(),
   /** Browse-only scope (GET /listings honours it; /search/listings does
-   *  not) — accepted so a subcategory-railed surface still narrows. */
+   *  not) â€” accepted so a subcategory-railed surface still narrows. */
   subcategory: z.string().min(1).optional(),
   brand: z.string().min(1).optional(),
   brands: z.string().min(1).optional(),
@@ -457,7 +595,7 @@ const priceHistogramQuerySchema = z.object({
   condition: z.string().min(1).optional(),
   conditions: z.string().min(1).optional(),
   /** Both bound spellings ride the wire: /listings uses min/maxPrice,
-   *  /search/listings uses priceMin/priceMax — either resolves here. */
+   *  /search/listings uses priceMin/priceMax â€” either resolves here. */
   minPrice: z.coerce.number().min(0).optional(),
   maxPrice: z.coerce.number().min(0).optional(),
   priceMin: z.coerce.number().min(0).optional(),
@@ -465,7 +603,15 @@ const priceHistogramQuerySchema = z.object({
   includeSold: listingWireBoolean,
   sustainableOnly: listingWireBoolean,
   acceptsOffers: listingWireBoolean,
-  /** Requested bucket count — the plan clamps it to ≤ 30 regardless. */
+  /** Seller-rating floor, same wire contract as /search/listings. The facet and
+   *  histogram statements must narrow to the SAME seller set the results do, or
+   *  the counts and the price domain would describe a catalogue the buyer is not
+   *  actually looking at. Unrated sellers are excluded even at 0. */
+  minSellerRating: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.coerce.number().min(0).max(5).optional(),
+  ),
+  /** Requested bucket count â€” the plan clamps it to â‰¤ 30 regardless. */
   buckets: z.coerce.number().int().min(1).max(120).default(20),
 });
 
@@ -483,8 +629,8 @@ export async function computePriceHistogram(
   requestedBuckets: number,
 ): Promise<Omit<CachedPriceHistogram, 'cachedAt' | 'fromCache' | 'stale'>> {
   const q = filters.q?.trim() || undefined;
-  // The client routing rule, mirrored: q ≥ 2 is the search contract,
-  // anything else is browse — so a 1-char q runs the ILIKE predicate.
+  // The client routing rule, mirrored: q â‰¥ 2 is the search contract,
+  // anything else is browse â€” so a 1-char q runs the ILIKE predicate.
   const mode = listingQueryMode(q);
   const legs: Array<'primary' | 'fallback' | 'browse'> =
     mode === 'search' ? ['primary', 'fallback'] : ['browse'];
@@ -519,7 +665,7 @@ export async function computePriceHistogram(
     );
     const n = stats.rows[0]?.n ?? 0;
     // The search contract escalates to the trgm/substring leg only when
-    // the primary matched nothing — the histogram must describe the set
+    // the primary matched nothing â€” the histogram must describe the set
     // the user actually sees.
     if (n === 0 && leg !== legs[legs.length - 1]) continue;
     if (n === 0) return empty;
@@ -527,7 +673,7 @@ export async function computePriceHistogram(
     const minPence = Number(stats.rows[0]!.min_pence);
     const maxPence = Number(stats.rows[0]!.max_pence);
     const plan = planPriceBuckets(minPence, maxPence, requestedBuckets);
-    // Degenerate domain — a single price point has no distribution.
+    // Degenerate domain â€” a single price point has no distribution.
     if (!plan) {
       return { ...empty, minPence, maxPence };
     }
@@ -546,7 +692,7 @@ export async function computePriceHistogram(
     const countByIndex = new Map(counts.rows.map((r) => [r.bucket_index, r.count]));
     const buckets = Array.from({ length: plan.bucketCount }, (_, i) => ({
       ...bucketBounds(plan, i),
-      // Interior zero-count buckets are real data — a gap in the
+      // Interior zero-count buckets are real data â€” a gap in the
       // distribution is what the histogram is FOR.
       count: countByIndex.get(i) ?? 0,
     }));
@@ -558,7 +704,7 @@ export async function computePriceHistogram(
       maxPence,
       bucketWidthPence: plan.widthPence,
       buckets,
-      // Disclose the leg the same way /search/listings does — a trgm-
+      // Disclose the leg the same way /search/listings does â€” a trgm-
       // served distribution is disclosed, never hidden.
       ...(leg === 'fallback' ? { fallback: true as const } : {}),
     };
@@ -569,10 +715,10 @@ export async function computePriceHistogram(
 /**
  * Register the remaining inline search routes that are not already handled
  * by `registerSearchRoutes` in `search.ts`:
- *   GET /search/listings        — cached postgres full-text listing search
- *   GET /search/price-histogram — integer-pence price buckets for the
+ *   GET /search/listings        â€” cached postgres full-text listing search
+ *   GET /search/price-histogram â€” integer-pence price buckets for the
  *                                 range slider (W29-B)
- *   GET /search/analytics       — recent search analytics summary
+ *   GET /search/analytics       â€” recent search analytics summary
  *
  * NOTE: `/search`, `/search/autocomplete`, `/search/health`,
  * `/search/semantic` and `/search/reindex` are registered by `search.ts`.
@@ -580,9 +726,9 @@ export async function computePriceHistogram(
  * (adapter-backed with Redis caching and analytics); no duplicate is
  * registered here.
  */
-// ── Promoted ("Sponsored") slots ──────────────────────────────────────────
-// Flat-fee paid placements (migration 301). Blended at response time —
-// AFTER the cache read — so lazy daily-fee settlement runs per request and
+// â”€â”€ Promoted ("Sponsored") slots â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Flat-fee paid placements (migration 301). Blended at response time â€”
+// AFTER the cache read â€” so lazy daily-fee settlement runs per request and
 // served-impression facts are recorded for every response that actually
 // carried the unit (cache-hit responses still serve + record). Organic
 // order is untouched; each paid unit is stamped promoted+disclosure.
@@ -604,26 +750,32 @@ type SearchListingItem = {
   size: string | null;
   condition: string | null;
   category: string | null;
-  /** Live-auction + declared-postage projection — NULL when the row
+  /** Live-auction + declared-postage projection â€” NULL when the row
    *  carries no live auction or declaration (never fabricated). */
   auctionEndsAt: string | null;
   bidCount: number | null;
   currentBidGbp: number | null;
   shippingMethod: string | null;
   shippingPayer: string | null;
-  /** Seller offer opt-out (migration 378) — boolean when the row declared
+  /** Seller offer opt-out (migration 378) â€” boolean when the row declared
    *  it, null on promoted-unit passthroughs that predate the column. */
   openToOffers: boolean | null;
-  seller: { id: string; username: string; avatar: null; rating: null; reviewCount: null; location: null } | null;
+  /** Seller reputation carried by every card in this route. `null` means the
+   *  seller has no scored published/restored review â€” never a fabricated 0.0;
+   *  `sellerFeedbackCount` is 0 only when there is no published review. */
+  sellerRating: number | null;
+  sellerFeedbackCount: number;
+  seller: { id: string; username: string; avatar: null; rating: number | null; reviewCount: number | null; location: null } | null;
   promoted?: boolean;
   disclosure?: string;
-  /** Present on promoted units only — the client posts it to /promotions/:id/click on tap-through. */
+  /** Present on promoted units only â€” the client posts it to /promotions/:id/click on tap-through. */
   promotionId?: string;
 };
 
 function toPromotedSearchItem(
   placement: PromotedListingPlacement,
   media: ListingMediaItem[],
+  standing: ListingSellerStanding,
 ): SearchListingItem {
   const row = placement.listing;
   return {
@@ -645,8 +797,10 @@ function toPromotedSearchItem(
     condition: row.condition,
     category: row.category,
     // Sponsored units carry the same market/postage projection as organic
-    // rows — a promoted listing under a live auction must not render
-    // less truthfully than its neighbours.
+    // rows â€” a promoted listing under a live auction must not render
+    // less truthfully than its neighbours. The standing comes from the same
+    // batched resolver the chat cards use, so the seller block states the
+    // same reputation an organic card does (no separate aggregate here).
     auctionEndsAt: row.auction_ends_at ?? null,
     bidCount: row.auction_bid_count ?? null,
     currentBidGbp:
@@ -656,7 +810,19 @@ function toPromotedSearchItem(
     shippingMethod: row.shipping_method ?? null,
     shippingPayer: row.shipping_payer ?? null,
     openToOffers: row.accepts_offers ?? null,
-    seller: null,
+    sellerRating: standing.sellerRating,
+    sellerFeedbackCount: standing.sellerReviewCount,
+    seller:
+      standing.sellerUsername
+        ? {
+            id: row.seller_id,
+            username: standing.sellerUsername,
+            avatar: null,
+            rating: standing.sellerRating,
+            reviewCount: standing.sellerReviewCount,
+            location: null,
+          }
+        : null,
   };
 }
 
@@ -690,14 +856,16 @@ export const registerSearchExtendedRoutes = ({
       priceMax?: number;
       sustainableOnly?: boolean;
       acceptsOffers?: boolean;
+      /** Rating floor the buyer set â€” sponsored units must obey it too. */
+      minSellerRating?: number;
     },
   ): Promise<SearchListingItem[]> => {
     try {
       const viewerId = request.authUser?.userId ?? null;
       const organicIds = new Set(items.map((i) => i.id));
       // The full explicit filter set is forwarded so a Sponsored unit can
-      // never violate a filter the buyer set (priceMax, condition, …).
-      const placements = (await fetchPromotedListingsForQuery(db, {
+      // never violate a filter the buyer set (priceMax, condition, â€¦).
+      const candidates = (await fetchPromotedListingsForQuery(db, {
         query: q,
         filters: {
           category: filters.category ?? null,
@@ -716,6 +884,32 @@ export const registerSearchExtendedRoutes = ({
         limit: 4,
       })).filter((p) => !organicIds.has(p.listing.id));
 
+      if (candidates.length === 0) return items;
+
+      // Reputation for the sponsored units: the paid-serving query does not
+      // carry the review aggregate, so the SAME shared resolver the chat cards
+      // use reads every candidate's standing in ONE batched statement (keyed
+      // by listing id) â€” never a query per unit â€” and the rating floor is
+      // applied here before a unit can occupy a slot. A throw fails the whole
+      // blend closed (organic page unchanged), the route's existing promotion
+      // error contract: a card may not be served while its stated facts are
+      // unknown.
+      const standings = await resolveListingSellerStandings(
+        readDb,
+        candidates.map((p) => p.listing.id),
+      );
+      // A candidate with no standing row (listing deleted between the two
+      // reads) cannot state truthful reputation facts, so it is never served.
+      const knownCandidates = candidates.filter((p) => standings.has(p.listing.id));
+      const placements =
+        filters.minSellerRating === undefined
+          ? knownCandidates
+          : knownCandidates.filter((p) => {
+              const rating = standings.get(p.listing.id)!.sellerRating;
+              // No rating is not a high rating â€” unrated sellers are excluded
+              // by a floor, exactly like the SQL predicate (IS NOT NULL).
+              return rating !== null && rating >= filters.minSellerRating!;
+            });
       if (placements.length === 0) return items;
 
       const mediaByListing = await loadListingMedia(
@@ -723,15 +917,19 @@ export const registerSearchExtendedRoutes = ({
         placements.map((p) => p.listing.id),
       );
       const promotedItems = placements.map((p) =>
-        toPromotedSearchItem(p, mediaByListing.get(p.listing.id) ?? []),
+        toPromotedSearchItem(
+          p,
+          mediaByListing.get(p.listing.id) ?? [],
+          standings.get(p.listing.id)!,
+        ),
       );
       const { items: blended, served } = blendPromotedIntoResultsWithServed(
         items,
         promotedItems,
       );
 
-      // Served-impression truth: the blend's `served` set — not the
-      // candidate list — is what was emitted into this response. On a page
+      // Served-impression truth: the blend's `served` set â€” not the
+      // candidate list â€” is what was emitted into this response. On a page
       // shorter than the slot rate the sponsored-share cap drops every
       // candidate, so `served` is empty and nothing is recorded; a page
       // that reached a boundary records exactly the units it carried.
@@ -769,7 +967,7 @@ export const registerSearchExtendedRoutes = ({
   };
 
   app.get('/search/listings', async (request) => {
-    const { q, limit, category, condition, size, categories, conditions, brands, sizes, priceMin, priceMax, includeSold, sustainableOnly, acceptsOffers, sort, page, facetEncoding } =
+    const { q, limit, category, condition, size, categories, conditions, brands, sizes, priceMin, priceMax, includeSold, sustainableOnly, acceptsOffers, minSellerRating, sort, page, facetEncoding } =
       searchListingsQuerySchema.parse(request.query);
     const searchPolicyVersion = 'listing-search-postgres-v3.2';
     const startTime = Date.now();
@@ -781,7 +979,7 @@ export const registerSearchExtendedRoutes = ({
     const categoryList = listingCsvValues(categories, facetEncoding)?.sort();
     const conditionList = listingCsvValues(conditions, facetEncoding)?.sort();
 
-    // The same filter set the organic query applied — sponsored units are
+    // The same filter set the organic query applied â€” sponsored units are
     // held to it too (see applyPromotedSlots).
     const promotionFilters = {
       category,
@@ -795,10 +993,25 @@ export const registerSearchExtendedRoutes = ({
       priceMax,
       sustainableOnly,
       acceptsOffers,
+      minSellerRating,
     };
 
-    // Build cache params from the normalized query
-    const cacheParams: SearchQueryParams = {
+    // Build cache params from the normalized query.
+    //
+    // `minSellerRating` MUST ride the filter bag: the cache hashes filters
+    // generically (Object.entries in lib/searchCache.ts), so omitting it would
+    // let a 4.5-floor request read a page computed for no floor. The field is
+    // typed here rather than widening SearchQueryParams in lib (out of this
+    // route's ownership); the hash itself already covers it at runtime.
+    //
+    // The policy version is NOT bumped for this additive change: retrieval
+    // semantics are unchanged, and a pre-deploy entry can only be missing the
+    // two new fields for one 60s TTL (120s grace) before it is recomputed â€”
+    // it never carries a wrong rating.
+    type SearchListingsCacheParams = SearchQueryParams & {
+      filters: NonNullable<SearchQueryParams['filters']> & { minSellerRating?: number };
+    };
+    const cacheParams: SearchListingsCacheParams = {
       q,
       filters: {
         category,
@@ -812,6 +1025,7 @@ export const registerSearchExtendedRoutes = ({
         priceMax,
         sustainableOnly,
         acceptsOffers,
+        minSellerRating,
         includeSold,
       },
       sort,
@@ -819,21 +1033,30 @@ export const registerSearchExtendedRoutes = ({
       limit,
     };
 
-    // ── Cache-first read with stale-while-revalidate ──
+    // â”€â”€ Cache-first read with stale-while-revalidate â”€â”€
     const revalidate = async (): Promise<void> => {
       const freshResult = await computeSearchResults(
         readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
         searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
+        minSellerRating,
       );
       await setCachedSearchResult(redis, cacheParams, freshResult);
     };
 
     const cached = await getCachedOrRevalidate(redis, cacheParams, revalidate);
-    // Cached results from an older retrieval policy may contain broadened
-    // matches for an out-of-range exact page. Recompute before serving them.
-    if (cached?.decision?.policyVersion === searchPolicyVersion) {
+    const cachedItems = (cached?.items ?? []) as SearchListingItem[];
+    // A cache entry written before this deploy predates the reputation fields
+    // (60s TTL, 120s grace). Serving it would emit cards with no seller
+    // standing â€” the exact gap this change closes â€” so it is recomputed once
+    // and overwritten rather than patched with a fabricated null/0. Cached
+    // results from an older retrieval policy may also contain broadened
+    // matches for an out-of-range exact page; those are recomputed too.
+    const cacheHasReputationFacts = cachedItems.every(
+      (item) => 'sellerRating' in item && 'sellerFeedbackCount' in item,
+    );
+    if (cached?.decision?.policyVersion === searchPolicyVersion && cacheHasReputationFacts) {
       const responseTimeMs = Date.now() - startTime;
-      const zeroResults = (cached.total ?? cached.items.length) === 0;
+      const zeroResults = (cached.total ?? cachedItems.length) === 0;
 
       // Track analytics (fire-and-forget)
       void recordSearchAnalytics(redis, {
@@ -846,16 +1069,17 @@ export const registerSearchExtendedRoutes = ({
 
       return {
         ...cached,
-        items: await applyPromotedSlots(request, cached.items as SearchListingItem[], q, promotionFilters),
+        items: await applyPromotedSlots(request, cachedItems, q, promotionFilters),
         fromCache: true,
         responseTimeMs,
       };
     }
 
-    // ── Cache miss: compute results from DB ──
+    // â”€â”€ Cache miss: compute results from DB â”€â”€
     const computed = await computeSearchResults(
       readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
       searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
+      minSellerRating,
     );
 
     const responseTimeMs = Date.now() - startTime;
@@ -913,6 +1137,7 @@ export const registerSearchExtendedRoutes = ({
         includeSold: p.includeSold,
         sustainableOnly: p.sustainableOnly,
         acceptsOffers: p.acceptsOffers,
+        minSellerRating: p.minSellerRating,
       });
     } catch (err) {
       request.log.warn({ err }, 'catalogue facet query failed');
@@ -921,8 +1146,8 @@ export const registerSearchExtendedRoutes = ({
     }
   });
 
-  // ── Price histogram facet ─────────────────────────────────────────────────
-  // The same facet params as the result endpoints — the slider fetches with
+  // â”€â”€ Price histogram facet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // The same facet params as the result endpoints â€” the slider fetches with
   // the current facet state MINUS the price bounds so the domain never
   // collapses while a bound is applied (the bounds are still honoured when
   // a caller does send them). Cached under the same TTL/SWR grammar as the
@@ -939,14 +1164,14 @@ export const registerSearchExtendedRoutes = ({
     const priceMax = p.priceMax ?? p.maxPrice;
     if (priceMin !== undefined && priceMax !== undefined && priceMin > priceMax) {
       reply.code(400);
-      // Same contract line as GET /listings — the range can't be inverted.
+      // Same contract line as GET /listings â€” the range can't be inverted.
       return { ok: false, error: 'priceMin must not exceed priceMax', code: 'INVALID_PRICE_RANGE' };
     }
     const startTime = Date.now();
     const q = p.q?.trim() || undefined;
 
     // Multi-value filters arrive as CSV strings; normalise to sorted
-    // arrays (sorted for stable cache-key hashing — mirrors /search/listings).
+    // arrays (sorted for stable cache-key hashing â€” mirrors /search/listings).
     const csvList = (raw?: string) => listingCsvValues(raw, p.facetEncoding)?.sort();
 
     const filterInput = {
@@ -965,6 +1190,7 @@ export const registerSearchExtendedRoutes = ({
       includeSold: p.includeSold,
       sustainableOnly: p.sustainableOnly,
       acceptsOffers: p.acceptsOffers,
+      minSellerRating: p.minSellerRating,
     };
 
     const cacheParams: PriceHistogramQueryParams = {
@@ -986,14 +1212,15 @@ export const registerSearchExtendedRoutes = ({
         includeSold: p.includeSold,
         sustainableOnly: p.sustainableOnly,
         acceptsOffers: p.acceptsOffers,
+        minSellerRating: p.minSellerRating,
       },
     };
 
-    // ── Cache-first read with the same stale-while-revalidate grammar ──
+    // â”€â”€ Cache-first read with the same stale-while-revalidate grammar â”€â”€
     const cached = await getCachedPriceHistogram(redis, cacheParams);
     if (cached) {
       if (cached.stale) {
-        // Serve the stale distribution and refresh in the background —
+        // Serve the stale distribution and refresh in the background â€”
         // a 60s-old histogram is still honest to draw.
         void computePriceHistogram(readDb, filterInput, p.buckets)
           .then((fresh) => setCachedPriceHistogram(redis, cacheParams, fresh))
@@ -1007,7 +1234,7 @@ export const registerSearchExtendedRoutes = ({
     }
 
     const computed = await computePriceHistogram(readDb, filterInput, p.buckets);
-    // Fire-and-forget — identical to /search/listings' cache write.
+    // Fire-and-forget â€” identical to /search/listings' cache write.
     void setCachedPriceHistogram(redis, cacheParams, computed);
     return {
       ...computed,
@@ -1016,7 +1243,7 @@ export const registerSearchExtendedRoutes = ({
     };
   });
 
-  // ── Search analytics endpoint ─────────────────────────────────────────────────
+  // â”€â”€ Search analytics endpoint â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.get('/search/analytics', async () => {
     const { getSearchAnalytics } = await import('../lib/searchCache.js');
@@ -1024,11 +1251,11 @@ export const registerSearchExtendedRoutes = ({
     return { ok: true, analytics };
   });
 
-  // ── Trending searches endpoint ────────────────────────────────────────────────
+  // â”€â”€ Trending searches endpoint â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Real trending queries from the frequency tracker (Redis sorted set
   // populated by trackQueryFrequency on every /search/listings call).
   // Returns only queries that crossed the hot threshold in the current
-  // window — an empty list means there is no real trend data, and clients
+  // window â€” an empty list means there is no real trend data, and clients
   // must not fabricate trends in that case.
 
   app.get('/search/trending', async (request) => {

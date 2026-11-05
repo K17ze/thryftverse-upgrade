@@ -1,9 +1,6 @@
 /**
- * Audio tools — extracted audio browser for the creator department.
- *
- * Per AGENTS.md §11 (truthful UI): the audio library backend does not yet
- * exist, so the browser surfaces an honest empty state rather than a
- * fabricated song list.
+ * Audio tools — finalized user audio upload and mix controls for the creator
+ * composition editor. The UI does not claim a licensed or curated library.
  */
 export { AudioBrowserSheet } from './AudioBrowserSheet';
 export type { AudioBrowserSheetProps } from './AudioBrowserSheet';

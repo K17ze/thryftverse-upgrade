@@ -25,7 +25,7 @@ import { useToast } from '../context/ToastContext';
 import { FlagshipScreen } from '../components/flagship';
 import { Video, ResizeMode } from '../components/compat/Video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Control, Radius, Space } from '../theme/designTokens';
+import { Control, Radius, Space, ZIndex } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -410,7 +410,7 @@ function createStyles(colors: ThemeColors) {
     closeBtn: {
       position: 'absolute',
       left: 12,
-      zIndex: 10,
+      zIndex: ZIndex.elevated,
       width: Control.hit,
       height: Control.hit,
       borderRadius: Radius.full,
@@ -420,7 +420,7 @@ function createStyles(colors: ThemeColors) {
     actionsRow: {
       position: 'absolute',
       right: 12,
-      zIndex: 10,
+      zIndex: ZIndex.elevated,
       flexDirection: 'row',
       gap: Space.sm },
     actionBtn: {

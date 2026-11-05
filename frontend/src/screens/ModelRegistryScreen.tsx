@@ -12,6 +12,7 @@
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   View,
   Text,
@@ -24,11 +25,7 @@ import { AppIcon } from '../components/common/AppIcon';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import {
-  Space,
-  FontFamily,
-  Stroke,
-  Control } from '../theme/designTokens';
+import { Control, FontFamily, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { BottomSheet } from '../components/BottomSheet';
@@ -341,7 +338,7 @@ export default function ModelRegistryScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + Space.md }}
         keyExtractor={(item) => `${item.modelId}@${item.modelVersion}`}
         onEndReached={() => { void loadMore(); }}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={ListPrefetch.feed}
         showsVerticalScrollIndicator={false}
         ListFooterComponent={
           loadingMore ? (
@@ -557,7 +554,7 @@ const createSkeletonStyles = (colors: ThemeColors) =>
       justifyContent: 'center' },
     line: {
       height: 10,
-      borderRadius: 4,
+      borderRadius: Radius.sm,
       backgroundColor: colors.surfaceAlt },
     lineShort: {
       width: '55%' } });

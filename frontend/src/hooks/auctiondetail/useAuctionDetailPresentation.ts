@@ -108,6 +108,10 @@ export interface AuctionDetailPresentation {
   /** Min-next-bid lockup for the live dock value / outbid row. Null
    *  when the backend reports no minimum. */
   minimumNextBidLockup: AuctionValueLockup | null;
+  /** The bidder's own armed maximum, formatted ("Your max bid"). Null unless the
+   *  backend knows the viewer is the current leader — the server only emits
+   *  `viewerMaxBidGbp` while that is true. */
+  viewerMaxBidText: string | null;
   /** Anti-sniping presentation state — 'may_extend' while a bid inside
    *  the trigger window would push the close, 'extended' once a
    *  committed bid already has. Drives the countdown suffix and the
@@ -365,6 +369,18 @@ export function useAuctionDetailPresentation({
     return formatValueLockup(auction.minimumNextBidGbp);
   }, [auction, formatValueLockup]);
 
+  // "Your max bid" — eBay names this surface in its own string table ("Your max
+  // bid", "Revise"). The payload has carried `viewerMaxBidGbp` since the proxy-bid
+  // work (services/marketApi.ts:153) but nothing rendered it, so a bidder could not
+  // see the ceiling that decides every automatic bid placed on their behalf. The
+  // server nulls the field when the viewer is not the leader, so its presence is
+  // itself the "this is armed" signal.
+  const viewerMaxBidText = React.useMemo<string | null>(() => {
+    const maxBidGbp = auction?.viewerMaxBidGbp ?? null;
+    if (maxBidGbp == null || maxBidGbp <= 0) return null;
+    return formatValueLockup(maxBidGbp).izeText;
+  }, [auction, formatValueLockup]);
+
   // ── Truthful terminal sale-state labels (audit P0.5) ──
   // `ended` is not `settled`. Derive the sale title from the authoritative
   // effective state + backend payment status so the body never says "Sold"
@@ -491,6 +507,7 @@ export function useAuctionDetailPresentation({
     terminalPrimaryText,
     terminalEquivalentText,
     minimumNextBidLockup,
+    viewerMaxBidText,
     extensionState,
     isPaymentConfirmed,
     hasValidWinner,

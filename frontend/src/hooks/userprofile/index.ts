@@ -11,10 +11,8 @@ export type {
 } from './types';
 export {
   COVER_HEIGHT,
-  GRID_GAP,
   CARD_ASPECT,
   SHOP_COLS,
-  LOOK_GAP,
   LOOK_COLS,
   COLLAPSED_BAR_HEIGHT,
   PROFILE_WEB_BASE,

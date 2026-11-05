@@ -289,10 +289,22 @@ export interface StreamChatMessage {
   createdAt: string;
 }
 
+export async function setPinnedStreamChatMessage(sessionId: string, messageId: string | null): Promise<void> {
+  await fetchJson(`/streaming/sessions/${encodeURIComponent(sessionId)}/chat/pinned`, messageId == null
+    ? { method: 'DELETE' }
+    : { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId }) });
+}
+
 interface BackendChatResponse {
   ok: boolean;
   messages?: StreamChatMessage[];
   message?: StreamChatMessage;
+  pinnedMessage?: StreamChatMessage | null;
+}
+
+export async function fetchStreamChatSnapshot(sessionId: string, limit = 50, signal?: AbortSignal): Promise<{ messages: StreamChatMessage[]; pinnedMessage: StreamChatMessage | null }> {
+  const res = await fetchJson<BackendChatResponse>(`/streaming/sessions/${encodeURIComponent(sessionId)}/chat?limit=${limit}`, undefined, { signal });
+  return { messages: res.messages ?? [], pinnedMessage: res.pinnedMessage ?? null };
 }
 
 export async function fetchStreamChatMessages(
@@ -300,12 +312,7 @@ export async function fetchStreamChatMessages(
   limit = 50,
   signal?: AbortSignal,
 ): Promise<StreamChatMessage[]> {
-  const res = await fetchJson<BackendChatResponse>(
-    `/streaming/sessions/${encodeURIComponent(sessionId)}/chat?limit=${limit}`,
-    undefined,
-    { signal },
-  );
-  return res.messages ?? [];
+  return (await fetchStreamChatSnapshot(sessionId, limit, signal)).messages;
 }
 
 export async function sendStreamChatMessage(

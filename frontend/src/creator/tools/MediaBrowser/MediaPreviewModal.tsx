@@ -17,6 +17,7 @@ import type { ThemeColors } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { formatDuration, type MediaAsset } from './mediaBrowserTypes';
 
 interface LargePreviewModalProps {
@@ -26,16 +27,30 @@ interface LargePreviewModalProps {
 }
 
 export function LargePreviewModal({ asset, onClose, colors }: LargePreviewModalProps) {
+  const { t } = useAppTranslation('creator');
   if (!asset) return null;
   return (
     <Modal visible={!!asset} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[previewStyles.backdrop, { backgroundColor: colors.mediaOverlayScrim }]} onPress={onClose} accessibilityRole="image">
+      {/* The scrim is decoration and a dismiss target, not content: as an
+          accessibility element it grouped its children, so the labelled Close
+          button below was swallowed into an unnamed "image". */}
+      <Pressable
+        style={[previewStyles.backdrop, { backgroundColor: colors.mediaOverlayScrim }]}
+        onPress={onClose}
+        accessible={false}
+        importantForAccessibility="no"
+      >
         <View style={previewStyles.content}>
           <Image
             source={{ uri: asset.uri }}
             style={previewStyles.image}
             contentFit="contain"
             transition={Motion.duration.deleteDismiss}
+            // Reuses the messaging media-preview a11y label — the same
+            // "Media preview" announcement ChatMediaPreviewScreen gives
+            // its full-screen media. No creator-namespaced equivalent
+            // exists and locale keys are frozen this wave.
+            accessibilityLabel={t('messaging:mediaPreview.mediaA11y')}
           />
           {asset.mediaType === 'video' && asset.durationMs != null && (
             <View style={[previewStyles.durationBadge, { backgroundColor: colors.mediaOverlayScrim }]}>
@@ -46,7 +61,7 @@ export function LargePreviewModal({ asset, onClose, colors }: LargePreviewModalP
             </View>
           )}
         </View>
-        <Pressable style={[previewStyles.closeBtn, { backgroundColor: colors.scrimTextTertiary }]} onPress={onClose} hitSlop={HitSlop.around(IconSize.hero)} accessibilityLabel="Close preview" accessibilityHint="Returns to the media grid" accessibilityRole="button">
+        <Pressable style={[previewStyles.closeBtn, { backgroundColor: colors.scrimTextTertiary }]} onPress={onClose} hitSlop={HitSlop.around(IconSize.hero)} accessibilityLabel={t('composer.closePreview')} accessibilityHint={t('common:accessibility.backHint')} accessibilityRole="button">
           <AppIcon name="close" size={IconSize.hero} color="textInverse" opticalCenter={true} accessible={false} />
         </Pressable>
       </Pressable>

@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { Text as RNText, TextProps as RNTextProps, StyleSheet, StyleProp, TextStyle } from 'react-native';
-import {} from '../../theme/designTokens';
+import { LetterSpacing } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAccessibilityPreferences } from '../../context/AccessibilityPreferencesContext';
@@ -22,9 +22,26 @@ interface TextComponentProps extends RNTextProps {
 /**
  * Returns a font-size multiplier derived from the user's in-app text size
  * preference. This is applied ON TOP of the OS-level font scale that RN
- * handles natively via `maxFontSizeMultiplier`. The product of the two
- * scales allows users to reach 200%+ effective text size when both the
- * OS setting and the in-app setting are maxed out.
+ * handles natively via `maxFontSizeMultiplier`.
+ *
+ * WCAG 2.2 SC 1.4.4 (Resize Text) requires 200%. No single control in this app
+ * reaches it, so the requirement is met by the PRODUCT of the two controls, and
+ * that product must be checked whenever either end moves:
+ *
+ *   in-app top stop (TEXT_SIZE_SCALE.xlarge) ................ 1.5
+ *   lowest per-role OS cap in this file (1.5) ............... x 1.5 = 2.25
+ *   mid per-role OS cap (1.8) ............................... x 1.8 = 2.70
+ *   uncapped per-role cap (2) ............................... x 2.0 = 3.00
+ *
+ * All four exceed 2.0, so the caps below are a layout guard rather than an
+ * accessibility ceiling. Before this pair of changes the arithmetic was
+ * 1.27 x 1.5 = 1.91 — under the requirement at the lowest cap — which is why
+ * the top of the in-app scale was raised to 1.5 rather than the caps being
+ * raised here: uncapping to 2.0 would have pushed a 2.0-cap role to 4x and
+ * gambled the layout of every screen to fix a shortfall of 0.09.
+ *
+ * If you change either number, recompute this table. There is no test that
+ * enforces it; this comment is the contract.
  */
 function useTextSizeMultiplier(): number {
   const { textSizeScale } = useAccessibilityPreferences();
@@ -403,12 +420,12 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.priceList.size,
     lineHeight: TypographyV2.priceList.lineHeight,
     fontFamily: TypographyV2.priceList.fontFamily,
-    letterSpacing: 0 },
+ },
   priceCompact: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0 },
+ },
   priceLarge: {
     fontSize: TypographyV2.priceHero.size,
     lineHeight: TypographyV2.priceHero.lineHeight,

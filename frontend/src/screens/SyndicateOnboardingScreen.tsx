@@ -256,8 +256,8 @@ const styles = StyleSheet.create({
   },
   welcomeBadge: {
     marginTop: Space.md,
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.xs / 2 + 1,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xxs + 1,
     borderRadius: Radius.full,
   },
   welcomeBadgeText: {
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     textTransform: 'uppercase',
     letterSpacing: LetterSpacing.caps - 0.02,
-    marginBottom: Space.xs / 2,
+    marginBottom: Space.xxs,
   },
   checklistItem: {
     flexDirection: 'row',
@@ -313,8 +313,8 @@ const styles = StyleSheet.create({
     marginBottom: Space.lg,
   },
   dot: {
-    width: Space.xs / 2 + 2,
-    height: Space.xs / 2 + 2,
+    width: Space.xs,
+    height: Space.xs,
     borderRadius: Radius.sm,
   },
   dotActive: {

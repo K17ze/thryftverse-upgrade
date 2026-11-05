@@ -43,20 +43,15 @@ import type { RefreshControlProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlagshipScreen, FlagshipScreenProps } from './FlagshipScreen';
 import { useAppTheme } from '../../theme/ThemeContext';
-import {
-  Space,
-  Radius,
-  Stroke,
-  Type,
-  FontFamily,
-  Control,
-} from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space, Stroke, Type, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import {
   Density,
   DensityConfig,
   useDensity,
 } from '../../theme/density';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -353,7 +348,7 @@ export function SettingsCanvasScreen({
                 },
               ]}
             >
-              <Text style={[styles.searchIcon, { color: colors.textMuted }]}>⌕</Text>
+              <AppIcon name="search-outline" size={IconSize.compact} color={colors.textMuted} decorative style={styles.searchIcon} />
               <TextInput
                 style={[styles.searchInput, { color: colors.textPrimary }]}
                 placeholder={searchPlaceholder}
@@ -555,7 +550,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 10,
+    zIndex: ZIndex.elevated,
   },
   sheet: {
     flex: 1,
@@ -587,9 +582,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.sm,
   },
   searchIcon: {
-    fontSize: 18,
     marginRight: Space.xs,
-    fontFamily: FontFamily.regular,
   },
   searchInput: {
     flex: 1,

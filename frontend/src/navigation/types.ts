@@ -176,7 +176,21 @@ export type RootStackParamList = {
   // ── Auctions & Trading ──
   AuctionHome: undefined;
   SellerAuctionCentre: undefined;
-  CreateAuction: { listingId?: string } | undefined;
+  CreateAuction:
+    | {
+        listingId?: string;
+        /** Sell-form auction economics carried into the create wizard
+         *  (F1 supply side). All fields optional and read defensively:
+         *  money fields are display-currency decimal strings verbatim
+         *  from the sell inputs; duration is hours. Absent/invalid
+         *  fields keep the screen's own defaults. */
+        auctionPrefill?: {
+          startingBid?: string;
+          reservePrice?: string;
+          auctionDurationHours?: number;
+        };
+      }
+    | undefined;
   AuctionDetail: {
     auctionId: string;
     /** Auto-open the BidSheet on arrival (e.g. from an outbid notification) */
@@ -195,7 +209,6 @@ export type RootStackParamList = {
         authPhotos?: string[];
       }
     | undefined;
-  MarketLedger: undefined;
   CoOwnHub: {
     initialSegment?: 'active' | 'new_issues' | 'watchlist';
   } | undefined;
@@ -220,14 +233,6 @@ export type RootStackParamList = {
   };
   CorporateActionVote: { actionId: string; assetId: string };
   DistributionHistory: { assetId?: string } | undefined;
-  // ── Co-Own pools (group buys) ──
-  // Pool directory — the viewer's pools first, then open pools by
-  // joinability. Mirrors web /co-own/pools.
-  SyndicatePools: undefined;
-  /** One pool — detail, members, order history, contribute/withdraw. */
-  SyndicatePoolDetail: { syndicateId: string };
-  /** Pool creation wizard — `assetId` preselects the buy target. */
-  CreateSyndicatePool: { assetId?: string } | undefined;
 
   // ── Chat & Messaging ──
   // Optional listingId preserves the source listing context when navigating
@@ -268,6 +273,10 @@ export type RootStackParamList = {
   UserProfileResolve: { username: string };
   // Unified followers/following list — mode determines which to show.
   ConnectionList: { userId: string; mode: 'followers' | 'following' };
+  // Standalone seller reviews — a pushed surface reached from the item page's
+  // "See all reviews" row. Reviews stay a tab on the seller profile; this
+  // route is the surface that row opens, and it is deep-linkable on its own.
+  SellerReviews: { sellerId: string; sellerName?: string };
 
   // ── Wallet & Payments ──
   Wallet: undefined;
@@ -276,6 +285,10 @@ export type RootStackParamList = {
   WalletConvert: undefined;
   // Fiat↔fiat currency exchange across wallet pockets (multi-currency FX)
   WalletExchange: undefined;
+  WalletSend: undefined;
+  CoOwnStatements: undefined;
+  CoOwnIssuances: undefined;
+  CoOwnRecurring: undefined;
   WalletHistory: undefined;
   /**
    * Orders ledger — optional deep-link scope. `tab` selects the rail
@@ -337,7 +350,9 @@ export type RootStackParamList = {
   // `itemId` drives the listing-checkout path. `orderId` (with its
   // `reservationId`) resumes an existing order — e.g. the one created when a
   // seller accepted an offer — and is authoritative when both are present.
-  Checkout: { itemId?: string; orderId?: string; reservationId?: string };
+  // `quantity` is the multi-unit count chosen on the item page (migration 392);
+  // absent means one unit, which is what a unique listing always is.
+  Checkout: { itemId?: string; orderId?: string; reservationId?: string; quantity?: number };
   AddressForm:
     | {
         mode: 'add' | 'edit';
@@ -523,6 +538,21 @@ export type RootStackParamList = {
       shippingMethod?: string;
       shippingPayer?: string;
       listingMode?: 'sell_now' | 'auction' | 'co_own';
+      /** Second-level picker value (display name, same convention as
+       *  `category`). Rendered when present. */
+      subcategory?: string;
+      /** Authoring-only eco badges published with the listing. */
+      sustainabilityTags?: string[];
+      /** Offer-settings pair from the collapsed "enhance" section. */
+      acceptsOffers?: boolean;
+      /** Floor as a percent of list price (e.g. 80 = "80% of price"). */
+      minOfferPct?: number;
+      /** Auction economics entered on the sell form. Same unit convention
+       *  as `price` (display-entered fiat). Rendered only for
+       *  `listingMode === 'auction'`. */
+      startingBid?: number;
+      reservePrice?: number;
+      auctionDurationHours?: number;
     };
     origin?: 'sell' | 'edit';
   };
@@ -692,10 +722,15 @@ export const ROOT_STACK_ROUTES = [
   'UserProfile',
   'UserProfileResolve',
   'ConnectionList',
+  'SellerReviews',
   'Wallet',
   'SellerEarnings',
   'WalletConvert',
   'WalletExchange',
+  'WalletSend',
+  'CoOwnStatements',
+  'CoOwnIssuances',
+  'CoOwnRecurring',
   'WalletHistory',
   'MyOrders',
   'MyReturns',

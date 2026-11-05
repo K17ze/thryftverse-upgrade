@@ -34,6 +34,8 @@ export function CropTopBar({
   imageLoadFailed }: CropTopBarProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
+  /** Processing or a failed load — either way this surface cannot commit a crop. */
+  const blocked = isProcessing || imageLoadFailed;
 
   return (
     <View style={styles.topBar}>
@@ -78,12 +80,18 @@ export function CropTopBar({
 
       <PressScale
         onPress={onDone}
-        disabled={isProcessing || imageLoadFailed}
-        style={[styles.doneBtn, { backgroundColor: colors.brand, opacity: isProcessing ? 0.5 : 1 }]}
+        // One condition, three consequences. The button used to be disabled for
+        // `imageLoadFailed` while still drawn at full opacity and announced as
+        // enabled, so a failed load left the only commit action inert with no
+        // explanation.
+        disabled={blocked}
+        style={[styles.doneBtn, { backgroundColor: colors.brand, opacity: blocked ? 0.5 : 1 }]}
         accessibilityLabel="Apply crop"
-        accessibilityHint="Applies the crop"
+        accessibilityHint={imageLoadFailed
+          ? 'Unavailable: the photo could not be loaded'
+          : 'Applies the crop'}
         accessibilityRole="button"
-        accessibilityState={{ disabled: isProcessing }}
+        accessibilityState={{ disabled: blocked }}
       >
         {isProcessing
           ? <ActivityIndicator size="small" color={colors.textInverse} />

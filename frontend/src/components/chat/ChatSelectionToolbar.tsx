@@ -9,6 +9,7 @@ import { Caption } from "../ui/Text";
 
 import { useAppTheme } from "../../theme/ThemeContext";
 import { Space, Control } from "../../theme/designTokens";
+import { IconSize } from '../../theme/iconTokens';
 
 export interface ChatSelectionToolbarProps {
   selectedCount: number;
@@ -42,7 +43,7 @@ export function ChatSelectionToolbar({
         activeOpacity={0.7}
         scaleValue={0.92}
         hapticFeedback="light"
-        hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 12, right: 12 }}
+        hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
         accessibilityRole="button"
         accessibilityLabel="Exit selection mode"
         accessibilityHint="Closes the message selection toolbar"

@@ -28,12 +28,13 @@ import { useRenderTrace } from '../performance/renderTrace';
 import { SustainabilityBadge } from './product/SustainabilityBadge';
 import type { DiscoveryListingSummary } from '../contracts/DiscoveryListingSummary';
 
-import { Space, Radius, Control, AvatarSize, FontFamily, HitSlop } from '../theme/designTokens';
+import { AvatarSize, Control, FontFamily, HitSlop, LetterSpacing, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { synthesizeListingIdentity } from '../services/listingMapper';
 import { recordPromotionClick } from '../services/promotionsApi';
 import { discoveryGallery } from '../presentation/discoveryGallery';
 import { DiscoveryMediaPager } from './discover/DiscoveryMediaPager';
+import { IconSize } from '../theme/iconTokens';
 
 /** Shared text-shadow offset for glyph legibility on media surfaces.
  *  Extracted so all on-media glyphs use the same offset geometry. */
@@ -160,9 +161,6 @@ function ProductCardBase({
   }, [item.promotionId, onPress]);
 
   const hasPriceDrop = typeof item.originalPrice === 'number' && item.originalPrice > item.price;
-  const priceDropPercent = hasPriceDrop
-    ? Math.round(((item.originalPrice! - item.price) / item.originalPrice!) * 100)
-    : 0;
 
   const cardContent = (
     <View style={[styles.container, item.isSold && styles.soldContainer]}>
@@ -172,7 +170,7 @@ function ProductCardBase({
         style={styles.imageWrap}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel={`${identityLine}, ${formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}${item.condition ? `, ${item.condition}` : ''}${item.isSold ? ', Sold' : ''}`}
+        accessibilityLabel={`${identityLine}, ${formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}${hasPriceDrop ? `, discounted from ${formatFromFiat(item.originalPrice!, 'GBP', { displayMode: 'fiat' })}` : ''}${item.condition ? `, ${item.condition}` : ''}${item.isSold ? ', Sold' : ''}`}
         accessibilityHint="Opens item details"
         testID={testID}
       >
@@ -214,12 +212,14 @@ function ProductCardBase({
         {/* Badge cascade — priority: price drop > sold > condition > sustainability.
             Top-left corner is mutually exclusive: a price reduction is the
             stronger deal signal, so it wins over the eco chip. Both are
-            suppressed once the item is sold. */}
-        {!item.isSold && hasPriceDrop ? (
-          <View style={styles.priceDropBadge}>
-            <Text style={styles.conditionText}>-{priceDropPercent}%</Text>
-          </View>
-        ) : !item.isSold && showSustainabilityChip && item.sustainabilityGrade ? (
+            suppressed once the item is sold.
+            Wave-34 (item 8): the price drop no longer draws a corner text
+            badge at all — the references encode it in the price row itself
+            (DEP-010 `discountPriceTagSmall` 12dp / DEP-014 `saleIcon` 12×12
+            inline in the row beside the price and the strikethrough original).
+            The corner stays with the sustainability chip whenever a drop is
+            absent, and the exclusion rule above is unchanged. */}
+        {!item.isSold && hasPriceDrop ? null : !item.isSold && showSustainabilityChip && item.sustainabilityGrade ? (
           <View style={styles.sustainabilityChipWrap}>
             <SustainabilityBadge
               score={{
@@ -244,7 +244,7 @@ function ProductCardBase({
           </View>
         ) : hasMultiple ? (
           <View style={styles.mediaBadge}>
-            <AppIcon concept="gallery" variant="filled" size={13} color="scrimTextPrimary" decorative />
+            <AppIcon concept="gallery" variant="filled" size={IconSize.xs} color="scrimTextPrimary" decorative />
           </View>
         ) : null}
 
@@ -257,7 +257,7 @@ function ProductCardBase({
               style={styles.actionHitTarget}
               onPress={handleToggleSave}
               hapticFeedback="light"
-              hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 6, right: 6 }}
+              hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel={isSaved ? 'Remove from saved' : 'Save item'}
               accessibilityHint="Toggles this product in your saved page"
@@ -278,7 +278,7 @@ function ProductCardBase({
             <AnimatedHeart
               isActive={isFav}
               onToggle={handleToggleFav}
-              size={21}
+              size={IconSize.standard}
               activeColor={colors.dangerText}
               inactiveColor={colors.scrimTextPrimary}
             />
@@ -310,7 +310,20 @@ function ProductCardBase({
           ) : null}
           <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
           <View style={styles.priceRow}>
+            {hasPriceDrop ? (
+              // The discount mark is the reference's small sale tag: a fixed
+              // micro price-tag glyph inline in the price row, never a corner
+              // text badge (DEP-010/DEP-014). The exact former price beside
+              // it (struck through, muted) carries the same fact the badge
+              // percentage used to — and it is readable at thumbnail size.
+              <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
+            ) : null}
             <Text style={styles.priceHero}>{formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}</Text>
+            {hasPriceDrop ? (
+              <Text style={styles.priceWas}>
+                {formatFromFiat(item.originalPrice!, 'GBP', { displayMode: 'fiat' })}
+              </Text>
+            ) : null}
           </View>
           {sellerUsername ? (
             <View style={styles.sellerRow}>
@@ -385,7 +398,8 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   // Art direction (AGENTS.md §15 — media storytelling):
   //  - Media is the primary visual anchor; chrome recedes.
   //  - No decorative border or shadow on the media itself.
-  //  - borderRadius 12pt (Radius.lg) — within the media/field radius budget.
+  //  - borderRadius 16pt (Radius.xl) — Pinterest's canonical card-media
+  //    corner (rounding_400), shared with the discovery tiles.
   //  - backgroundColor is a placeholder tone only (surfaceAlt), never chrome.
   //  - No gradient overlay on the card — price sits BELOW the media in the
   //    info section, not over it. Gradients are used ONLY when text
@@ -396,7 +410,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   imageWrap: {
     position: 'relative',
     overflow: 'hidden',
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     backgroundColor: colors.surfaceAlt },
   image: {
     width: '100%' },
@@ -541,16 +555,18 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     flex: 1 },
   sellerVerifiedIcon: {
     flexShrink: 0 },
-  // Price-drop badge — top-left, red. Only the strongest deal signal
-  // occupies this corner; otherwise the sustainability chip takes it.
-  priceDropBadge: {
-    position: 'absolute',
-    top: Space.sm,
-    left: Space.sm,
-    backgroundColor: colors.danger,
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs,
-    borderRadius: Radius.md },
+  // The price-drop corner badge was retired 2026-11-04 (wave-34 item 8):
+  // the references encode a drop in the price row — a fixed micro sale tag
+  // plus the struck-through original (DEP-010/014) — and this card now does
+  // the same, leaving the corner to the sustainability chip.
+  priceWas: {
+    marginLeft: Space.sm,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted,
+    textDecorationLine: 'line-through',
+    fontVariant: ['tabular-nums'] },
   conditionText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -833,7 +849,7 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.scrimTextPrimary,
-    letterSpacing: 0.3,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
     fontVariant: ['tabular-nums'] },
   // Save button — transparent 44pt hit target (AGENTS.md §4: separate hit
@@ -855,7 +871,7 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
     textShadowOffset: GLYPH_TEXT_SHADOW_OFFSET,
     textShadowRadius: 3 },
   info: {
-    paddingTop: Space.xs + 2,
+    paddingTop: Space.xsSm,
     paddingHorizontal: Space.xxs,
     gap: Space.xxs },
   // Paid-placement disclosure — quiet text-only label above the title.
@@ -875,15 +891,16 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
     letterSpacing: TypographyV2.meta.letterSpacing },
-  // Price — body size, semibold, primary. It leads the metadata block
+  // Price — bodyStrong (15/600, tabular). It leads the metadata block
   // (Depop order: price then name) and is the one element allowed to
-  // carry real weight under the media.
+  // carry real weight under the media. Same price grammar the home,
+  // browse, and flagship cards ship.
   price: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: FontFamily.semibold,
+    fontSize: TypographyV2.priceGrid.size,
+    lineHeight: TypographyV2.priceGrid.lineHeight,
+    fontFamily: TypographyV2.priceGrid.fontFamily,
     color: colors.textPrimary,
-    letterSpacing: TypographyV2.body.letterSpacing,
+    letterSpacing: TypographyV2.priceGrid.letterSpacing,
     fontVariant: ['tabular-nums'] } });
 
 export default ProductCard;

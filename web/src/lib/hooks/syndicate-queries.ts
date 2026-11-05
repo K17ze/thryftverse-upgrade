@@ -34,6 +34,7 @@ import {
 } from '@/components/wallet/useWalletData';
 import type { WalletLedgerEntry } from '@/components/wallet/ledgerViewModel';
 import { walletKeys } from '@/components/wallet/walletKeys';
+import { GBP_PER_USD } from '@/components/wallet/convertViewModel';
 
 const SYNDICATES_KEY = ['syndicates'] as const;
 /** Per-pool detail key — live mode reads one pool straight off
@@ -57,11 +58,12 @@ async function fetchSyndicates(): Promise<Syndicate[]> {
   if (DATA_MODE === 'live') {
     // Follow the opaque-offset cursor until the list is exhausted — the
     // hub splits "yours" from "discover" locally, so it needs the whole
-    // surface, bounded at 5 pages (1k pools) like the other aggregate
-    // reads bound their fan-out.
+    // surface. Detect broken cursors instead of truncating the inventory.
     const items: Syndicate[] = [];
     let cursor: string | null = null;
-    for (let page = 0; page < 5; page += 1) {
+    const seen = new Set<string>();
+    do {
+      if(cursor){if(seen.has(cursor))throw new Error('Pool pagination did not advance');seen.add(cursor);}
       const next = await syndicatesService.fetchSyndicates({
         limit: 200,
         cursor: cursor ?? undefined,
@@ -69,7 +71,7 @@ async function fetchSyndicates(): Promise<Syndicate[]> {
       items.push(...next.items);
       cursor = next.nextCursor;
       if (!cursor) break;
-    }
+    } while(cursor);
     return items;
   }
   await tick();
@@ -119,8 +121,8 @@ export interface NewSyndicateInput {
 
 /**
  * Contribution outcomes beyond the pool rules: 'insufficient_funds'
- * when the funding pocket can't cover the commitment — the GBP wallet
- * in fixture mode, the 1ZE position in live mode (the backend rejects a
+ * when the funding pocket can't cover the commitment — the 1ZE position
+ * in both fixture and live modes (the backend rejects a
  * short escrow debit with INSUFFICIENT_1ZE_BALANCE, which maps onto the
  * same verdict).
  */
@@ -139,16 +141,18 @@ function assetFor(s: Syndicate): CoOwnAsset | undefined {
 }
 
 // ── Wallet settlement ─────────────────────────────────────────────────
-// A contribution is real money out of the GBP pocket: debited on commit,
-// credited back when the commitment is released (withdraw / dissolve).
-// The session ledger is the source of truth for what was actually moved —
-// seeded memberships never touched the wallet, so refunds only ever pay
-// out amounts this session debited.
+// Pool commitments are tracked in GBP for target/member math, and settle in
+// 1ZE in both modes. Fixture conversion uses the same documented at-par
+// USD anchor as the fixture conversion screen. The session ledger records
+// actual 1ZE movements so the wallet never presents a GBP debit as escrow.
+// Seeded memberships never moved funds, so refunds only pay contributions
+// this session debited.
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const DEBIT_PREFIX = (poolId: string, userId: string) => `sync-${poolId}-${userId}`;
 const REFUND_PREFIX = (poolId: string, userId: string) => `synr-${poolId}-${userId}`;
+const gbpToFixtureIze = (amountGbp: number) => Math.ceil((amountGbp / GBP_PER_USD) * 1000) / 1000;
 
 /** GBP still held against this member's commitment in the session ledger. */
 export function syndicateStakeInWallet(
@@ -159,12 +163,12 @@ export function syndicateStakeInWallet(
   if (!wallet) return 0;
   const debit = DEBIT_PREFIX(poolId, userId);
   const refund = REFUND_PREFIX(poolId, userId);
-  let out = 0;
+  let outIze = 0;
   for (const e of wallet.session) {
-    if (e.id.startsWith(debit)) out -= e.amount;
-    else if (e.id.startsWith(refund)) out += e.amount;
+    if (e.id.startsWith(debit)) outIze -= e.amount;
+    else if (e.id.startsWith(refund)) outIze += e.amount;
   }
-  return round2(Math.max(0, out));
+  return round2(Math.max(0, outIze * GBP_PER_USD));
 }
 
 /** Credit a released commitment back to the wallet + session ledger. */
@@ -176,12 +180,15 @@ export function creditSyndicateRefund(
 ): void {
   if (amountGbp <= 0) return;
   const now = new Date().toISOString();
+  const amountIze = gbpToFixtureIze(amountGbp);
   queryClient.setQueryData<WalletData>(walletKeys.all(userId), (old) => {
-    if (!old) return old;
+    if (!old?.ize) return old;
     const entry: WalletLedgerEntry = {
       id: `${REFUND_PREFIX(pool.id, userId)}-${Date.now().toString(36)}-${(counter++).toString(36)}`,
       kind: 'refund',
-      amount: round2(amountGbp),
+      amount: amountIze,
+      currency: '1ZE',
+      asset: '1ZE',
       status: 'completed',
       date: now,
       description: `Pool commitment returned — ${pool.name}`,
@@ -189,7 +196,12 @@ export function creditSyndicateRefund(
     };
     return {
       ...old,
-      available: round2(old.available + amountGbp),
+      ize: {
+        ...old.ize,
+        settled: round2(old.ize.settled + amountIze),
+        available: round2(old.ize.available + amountIze),
+        withdrawable: round2(old.ize.withdrawable + amountIze),
+      },
       session: [entry, ...old.session],
     };
   });
@@ -263,10 +275,9 @@ export function useSyndicateActions() {
      * When a contribution closes the target, a milestone lands in the
      * order history and the pool reads as funded.
      *
-     * Settlement: in fixture mode the commitment debits the wallet's GBP
-     * pocket and lands in the session ledger, so withdraw/dissolve can
-     * refund exactly what was put up. Live mode is a real 1ZE escrow
-     * debit — the server answers rule violations with the same `issue`
+     * Settlement: fixture mode debits the 1ZE pocket using its documented
+     * GBP/USD anchor rate and records a 1ZE ledger entry. Live mode is a real
+     * 1ZE escrow debit — the server answers rule violations with the same `issue`
      * union the local check produces, and the returned pool refreshes
      * the detail + list caches and the wallet surfaces it debited.
      */
@@ -316,7 +327,7 @@ export function useSyndicateActions() {
           queryKey: [...walletKey],
           queryFn: () => fetchWallet(actor.id),
         }));
-      if (!wallet || wallet.available + 0.005 < amountGbp) {
+      if (!wallet?.ize || wallet.ize.available + 0.0005 < gbpToFixtureIze(amountGbp)) {
         return { ok: false, issue: 'insufficient_funds' };
       }
 
@@ -375,14 +386,17 @@ export function useSyndicateActions() {
         }),
       );
 
-      // The money side: the commitment leaves the GBP pocket now and is
+      // The money side: the commitment leaves the 1ZE pocket now and is
       // returned by creditSyndicateRefund if it's released before settle.
       queryClient.setQueryData<WalletData>(walletKey, (old) => {
-        if (!old) return old;
+        if (!old?.ize) return old;
+        const amountIze = gbpToFixtureIze(amountGbp);
         const debit: WalletLedgerEntry = {
           id: `${DEBIT_PREFIX(target.id, actor.id)}-${Date.now().toString(36)}-${(counter++).toString(36)}`,
           kind: 'purchase',
-          amount: -amountGbp,
+          amount: -amountIze,
+          currency: '1ZE',
+          asset: '1ZE',
           status: 'completed',
           date: now,
           description: `Pool commitment — ${target.name}`,
@@ -390,7 +404,12 @@ export function useSyndicateActions() {
         };
         return {
           ...old,
-          available: round2(old.available - amountGbp),
+          ize: {
+            ...old.ize,
+            settled: round2(old.ize.settled - amountIze),
+            available: round2(old.ize.available - amountIze),
+            withdrawable: round2(old.ize.withdrawable - amountIze),
+          },
           session: [debit, ...old.session],
         };
       });

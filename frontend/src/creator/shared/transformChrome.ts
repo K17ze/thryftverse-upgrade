@@ -36,6 +36,21 @@
  *   com.depop
  *     no named crop or selection stroke at all; the M3 baselines it does carry are 1dp
  *     (m3_btn_stroke_size, m3_card_stroke_width).
+ *   com.instagram.android (decompiled jadx tree at
+ *     .flagship/oct13-rea/tmp_ig_java — instagram/features/creation/photo/crop/
+ *     CropHighlightView + its delegate X/C01110Ayu, installed by the crop
+ *     screen X/C0Auy)
+ *     the crop "darken" paint is configured in C01110Ayu's constructor:
+ *     Paint.setColor(<2130969269>) then Paint.setAlpha(204) — 204/255 =
+ *     0.80 — and A00() draws the four outside-crop dim bands with that
+ *     paint. The crop screen then swaps only the colour via
+ *     CropHighlightView.setDarkenPaintColor(2131099736); the colour
+ *     resource itself is not in the retained dump, so 0.80 is the last
+ *     alpha the code sets explicitly.
+ *     → measured disagreement, kept visible rather than averaged:
+ *     our crop.dimColor is rgba(0,0,0,0.40) (transformChrome.ts:138) —
+ *     half Instagram's 0.80. The kit cropper's 40% dim (f70423i above)
+ *     is the nearer neighbour; Instagram sits at the dark end.
  *
  * The classes that own those surfaces exist in the same artifact:
  * com.pinterest.kit.view.ImageCropperLayout,

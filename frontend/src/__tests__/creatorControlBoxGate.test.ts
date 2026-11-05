@@ -81,6 +81,16 @@ const FLOOR_REGISTER = [
   { file: 'creator/surfaces/cropSheet/cropSheetStyles.ts', styleKey: 'ratioChip', reason: 'compact aspect-ratio chip; the declared 44pt box matches Pinterest closeup_action_button_size = 44dp and anket_inline_survey_btn_height = 44dp' },
   { file: 'creator/tools/text/InlineTextColorControls.tsx', styleKey: 'targetPill', reason: 'compact color-target pill; the declared 44pt box matches Pinterest closeup_action_button_size = 44dp and anket_inline_survey_btn_height = 44dp' },
   { file: 'creator/tools/text/InlineTextEditor.tsx', styleKey: 'fontPresetTarget', reason: 'compact font-preset target; minWidth and minHeight are both 44pt, matching Pinterest closeup_action_button_size = 44dp' },
+  // Raised to the floor from below it, not kept compact: 36pt pills in the capture
+  // and publish paths were the smallest commit actions in the department.
+  { file: 'creator/capture/CreatorCameraStyles.ts', styleKey: 'stagingDoneBtn', reason: 'commit action of the capture staging tray; was 36pt, now the 44pt inline-control floor, growable with dynamic type' },
+  { file: 'creator/surfaces/CreatorPreviewOverlay.tsx', styleKey: 'publishBtnWrap', reason: 'publish pill; was 36pt, now the 44pt inline-control floor via minHeight so the label can grow' },
+  // Publish-sheet inline actions (2026-11-03, sell-flow work): each declares the
+  // 44pt Control.hit box — the compact reference floor — inside a sheet whose
+  // rows own the line height.
+  { file: 'creator/publish/CreatorPublishStyles.ts', styleKey: 'cancelUploadBtn', reason: 'upload-cancel pill in the publish sheet; minHeight: Control.hit is the complete 44pt box' },
+  { file: 'creator/publish/CreatorPublishStyles.ts', styleKey: 'saveDraftLink', reason: 'draft-save inline text action; 44pt box, the sheet rows own the line height' },
+  { file: 'creator/publish/CreatorPublishStyles.ts', styleKey: 'viewLink', reason: 'link-view inline text action; same 44pt inline family as saveDraftLink' },
 ];
 
 const registeredEntry = (decl: Decl) =>

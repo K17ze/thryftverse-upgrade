@@ -42,7 +42,9 @@ import Reanimated, {
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../common/AppIcon';
-import { Space, Radius, Stroke, Elevation} from '../../../theme/designTokens';
+import { IconSize } from '../../../theme/iconTokens';
+import { Control, Elevation, LetterSpacing, Radius, Space, Stroke } from '../../../theme/designTokens';
+import { SheetChrome } from '../../../theme/sheetChrome';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -121,6 +123,15 @@ export function ContextMenu({
   const backdropOpacity = useSharedValue(0);
 
   const resolvedAccent = accentColor ?? colors.brand;
+
+  // Danger-last: the reference menus put the destructive action at the
+  // bottom of the list behind a divider. Non-destructive order is the
+  // caller's; every `danger` action is collected into a trailing group.
+  const safeActions = useMemo(() => {
+    const normal = actions.filter((a) => !a.danger);
+    const dangerous = actions.filter((a) => a.danger);
+    return dangerous.length > 0 ? [...normal, ...dangerous] : actions;
+  }, [actions]);
 
   // Keep the latest onOpen in a ref so the memoised gesture always calls
   // the current callback without rebuilding.
@@ -218,32 +229,48 @@ export function ContextMenu({
             <View style={[styles.handle, { backgroundColor: colors.border }]} />
             <Text style={[styles.title, { color: colors.textSecondary }]}>{title}</Text>
 
-            <View style={styles.actionRow}>
-              {actions.map((action) => {
+            {/* Action list — the flagship menu grammar is a vertical list of
+                icon+label rows, not a grid of bordered tiles. The row box is
+                the house `Control.row` (48pt): Depop `min_touch_area_size` and
+                `category_list_item_height` are 48dp, Pinterest names
+                `ayp_menu_item_padding` = 12dp, and its menu text is 16sp
+                (`abc_text_size_menu_material`, `ayp_menu_item_text_size` —
+                the house bodyStrong rung is the matching emphasized-body
+                step). Destructive actions always render last, separated from
+                the normal group by the divider the references name
+                (`material_divider_thickness`, Depop `divider` — a hairline). */}
+            <View style={styles.actionList}>
+              {safeActions.map((action, index) => {
                 const isDanger = !!action.danger;
                 const color = isDanger ? colors.dangerText : resolvedAccent;
+                const firstDanger = isDanger && (index === 0 || !safeActions[index - 1].danger);
                 return (
-                  <Pressable
-                    key={action.id}
-                    style={({ pressed }) => [
-                      styles.actionBtn,
-                      { borderColor: isDanger ? colors.danger : colors.border },
-                      pressed && { opacity: 0.6 },
-                    ]}
-                    onPress={() => handleAction(action)}
-                    accessibilityLabel={action.label}
-                    accessibilityRole="button"
-                  >
-                    {action.icon && <AppIcon name={action.icon} size="standard" color={color} decorative />}
-                    <Text
-                      style={[
-                        styles.actionLabel,
-                        { color: isDanger ? colors.dangerText : colors.textPrimary },
+                  <React.Fragment key={action.id}>
+                    {firstDanger && index > 0 && (
+                      <View style={[styles.actionDivider, { backgroundColor: colors.borderSubtle }]} />
+                    )}
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.actionRowBtn,
+                        pressed && { backgroundColor: colors.surfaceAlt },
                       ]}
+                      onPress={() => handleAction(action)}
+                      accessibilityLabel={action.label}
+                      accessibilityRole="button"
                     >
-                      {action.label}
-                    </Text>
-                  </Pressable>
+                      {action.icon && (
+                        <AppIcon name={action.icon} size={IconSize.standard} color={color} decorative />
+                      )}
+                      <Text
+                        style={[
+                          styles.actionRowLabel,
+                          { color: isDanger ? colors.dangerText : colors.textPrimary },
+                        ]}
+                      >
+                        {action.label}
+                      </Text>
+                    </Pressable>
+                  </React.Fragment>
                 );
               })}
             </View>
@@ -262,39 +289,47 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
+    // Radius.sheet is the named takeover-surface corner (eBay
+    // `bottom_sheet_corner_radius` = 24dp) — the role this sheet plays.
+    borderTopLeftRadius: Radius.sheet,
+    borderTopRightRadius: Radius.sheet,
     paddingHorizontal: Space.md,
-    paddingBottom: 34,
+    // 34 was a hair above the published step (the Depop-style off-rung the
+    // 2026-11-01 evidence wave rejects); the sheet's bottom inset is `xl` (32).
+    paddingBottom: Space.xl,
     paddingTop: Space.sm,
     ...Elevation.modal },
   handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
+    // The standard 32x4 grabber — SheetChrome owns it
+    // (`m3_comp_sheet_bottom_docked_drag_handle_*` across all three
+    // reference APKs); this menu used to draw a private 36-wide handle.
+    width: SheetChrome.grabber.width,
+    height: SheetChrome.grabber.height,
+    borderRadius: SheetChrome.grabber.borderRadius,
     alignSelf: 'center',
     marginBottom: Space.sm + Space.xs },
   title: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     textAlign: 'center',
-    marginBottom: Space.md,
+    marginBottom: Space.xs,
     textTransform: 'uppercase',
-    letterSpacing: 0.5 },
-  actionRow: {
+    letterSpacing: LetterSpacing.caps },
+  actionList: {
+    marginHorizontal: -Space.xs },
+  actionRowBtn: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-around',
-    gap: Space.smMd },
-  actionBtn: {
     alignItems: 'center',
-    justifyContent: 'center',
-    width: 72,
-    paddingVertical: Space.sm,
-    gap: Space.xs,
-    borderWidth: Stroke.standard,
-    borderRadius: Radius.lg },
-  actionLabel: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    textAlign: 'center' } });
+    gap: Space.smMd,
+    // Control.row — Depop `min_touch_area_size` / `category_list_item_height`
+    // are 48dp; the reference row box, not a taller tile.
+    minHeight: Control.row,
+    paddingHorizontal: Space.smMd,
+    borderRadius: Radius.md },
+  actionRowLabel: {
+    flex: 1,
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily },
+  actionDivider: {
+    height: Stroke.hairline,
+    marginHorizontal: Space.smMd } });

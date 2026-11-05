@@ -28,6 +28,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { loadStripe } from '@stripe/stripe-js';
+import { clearPendingTopupReturn, loadPendingTopupReturn, savePendingTopupReturn, walletTopupReturnUrl } from './topupReturnRecovery';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -51,8 +53,8 @@ type LiveStep = 'input' | 'processing' | 'receipt';
 
 type LiveReceipt =
   | { kind: 'success'; title: string; subtitle: string }
-  | { kind: 'pending'; title: string; subtitle: string; actionUrl: string }
-  | { kind: 'native_checkout'; title: string; subtitle: string }
+  | { kind: 'pending'; title: string; subtitle: string; actionUrl?: string }
+  | { kind: 'browser_checkout'; title: string; subtitle: string }
   | { kind: 'error'; title: string; subtitle: string }
   | { kind: 'unknown'; title: string; subtitle: string };
 
@@ -301,6 +303,7 @@ export function AddMoneyLiveFlow({
     if (pollGenRef.current !== gen || result.status === 'aborted') return;
 
     if (result.status === 'succeeded') {
+      if (user?.id) clearPendingTopupReturn(window.localStorage, user.id, intentId);
       settleRefresh();
       setReceipt({
         kind: 'success',
@@ -312,6 +315,7 @@ export function AddMoneyLiveFlow({
       return;
     }
     if (result.status === 'failed') {
+      if (user?.id) clearPendingTopupReturn(window.localStorage, user.id, intentId);
       setReceipt({
         kind: 'error',
         title: "Payment didn't go through",
@@ -335,6 +339,22 @@ export function AddMoneyLiveFlow({
         '',
     });
   };
+
+  const watchSettlementRef = useRef(watchSettlement);
+  watchSettlementRef.current = watchSettlement;
+
+  const restoredTopupOwnerRef = useRef<string | null>(null);
+  useEffect(() => {
+    pollGenRef.current += 1;
+    if (!user?.id) { restoredTopupOwnerRef.current = null; return; }
+    if (restoredTopupOwnerRef.current === user.id) return;
+    restoredTopupOwnerRef.current = user.id;
+    const pending = loadPendingTopupReturn(window.localStorage, user.id);
+    if (!pending) return;
+    setStep('receipt');
+    setReceipt({ kind: 'pending', title: 'Checking your card top-up', subtitle: 'Your wallet credit is shown only after the server confirms payment settlement.' });
+    void watchSettlementRef.current(pending.intentId, { title: 'Checking your card top-up', subtitle: '' });
+  }, [user?.id]);
 
   // ── Card / Apple Pay → 1ZE (mirrors native handleCardAdd) ──
   const handleCardAdd = async () => {
@@ -449,19 +469,27 @@ export function AddMoneyLiveFlow({
       }
 
       if (sheetConfig) {
-        // The only collection surface this provider exposes is the
-        // native PaymentSheet — the sheet payload carries SDK secrets +
-        // a thryftverse:// returnUrl, no hosted page a browser can open.
-        // Honest dead-end: the quote and intent are real, nothing was
-        // charged, and paying in the app still credits this wallet.
+        // Stripe.js is the browser confirmation surface. It handles a
+        // required 3DS/SCA challenge; a Stripe.js success is not treated
+        // as a wallet credit until the owner-scoped server intent settles.
+        savePendingTopupReturn(window.localStorage, user.id, intent.id);
+        const stripe = await loadStripe(sheetConfig.publishableKey);
+        if (!stripe) throw new Error('Secure browser payment could not be loaded');
+        const confirmation = await stripe.confirmCardPayment(sheetConfig.paymentIntentClientSecret, {
+          return_url: walletTopupReturnUrl(window.location.origin, intent.id),
+        });
+        if (confirmation.error) throw new Error(confirmation.error.message ?? 'Card authentication did not complete');
+        if (!confirmation.paymentIntent || !['succeeded', 'processing', 'requires_capture'].includes(confirmation.paymentIntent.status)) {
+          throw new Error(`Payment is ${confirmation.paymentIntent?.status ?? 'unconfirmed'}`);
+        }
         setReceipt({
-          kind: 'native_checkout',
-          title: 'Finish this top-up in the Thryftverse app',
-          subtitle: `${formatPrice(op.fiatAmount, op.fiatCurrency)} → ${formatIze(op.izeAmount)} 1ZE. This provider's secure card checkout only runs on the mobile app in this build — nothing was charged. Pay there and your wallet updates.`,
+          kind: 'browser_checkout',
+          title: 'Confirming your payment',
+          subtitle: `${formatPrice(op.fiatAmount, op.fiatCurrency)} → ${formatIze(op.izeAmount)} 1ZE. Your wallet will update after the payment provider confirms settlement.`,
         });
         setStep('receipt');
         void watchSettlement(intent.id, {
-          title: 'Finish this top-up in the Thryftverse app',
+          title: 'Confirming your payment',
           subtitle: '',
         });
         return;
@@ -537,7 +565,24 @@ export function AddMoneyLiveFlow({
       setStep('receipt');
       show(`${formatIze(p.izeAmount)} 1ZE added to your wallet`, 'success');
     } catch (error) {
-      if (isOutcomeAmbiguous(error)) {
+      if (isOutcomeAmbiguous(error) && fiatBuyKeyRef.current) {
+        // A dropped connection is not a failed purchase. The buy writes its own
+        // idempotency row, so ask the server what the key did before showing an
+        // "unknown" receipt the buyer has to resolve by eye.
+        const lookup = await payoutsService.lookupBuyIzeAttempt(user.id, fiatBuyKeyRef.current);
+        if (lookup.status === 'acknowledged') {
+          const p = lookup.purchase;
+          fiatBuyKeyRef.current = null;
+          settleRefresh();
+          setReceipt({
+            kind: 'success',
+            title: `${formatIze(p.izeAmount)} 1ZE added to your wallet`,
+            subtitle: `Paid ${formatPrice(p.fiatAmount, p.fiatCurrency)} · Fee (${p.feeBps} bps) ${formatPrice(p.feeFiat, p.fiatCurrency)} · 1ZE received ${formatIze(p.izeAmount)}`,
+          });
+          setStep('receipt');
+          show(`${formatIze(p.izeAmount)} 1ZE added to your wallet`, 'success');
+          return;
+        }
         setReceipt({
           kind: 'unknown',
           title: "We couldn't confirm the purchase",
@@ -591,7 +636,7 @@ export function AddMoneyLiveFlow({
   const receiptIcon: Record<LiveReceipt['kind'], AppIconName> = {
     success: 'check',
     pending: 'clock',
-    native_checkout: 'phone',
+    browser_checkout: 'card',
     error: 'alert',
     unknown: 'help',
   };
@@ -807,7 +852,7 @@ export function AddMoneyLiveFlow({
                 variant="subtle"
                 size="md"
                 fullWidth
-                onClick={() => openActionUrl(receipt.actionUrl)}
+                onClick={() => receipt.actionUrl && openActionUrl(receipt.actionUrl)}
               >
                 Reopen the payment tab
               </Button>

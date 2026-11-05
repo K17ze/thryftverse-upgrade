@@ -52,6 +52,7 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { DATA_MODE } from '@/lib/api/client';
 import * as auctionsService from '@/lib/api/services/auctions';
+import type { AuctionBidTerms } from '@/lib/api/services/auctions';
 import { auctionOutcome, minNextBid } from '@/lib/data/fixtures-auctions';
 import { recordOrder } from '@/lib/data/fixtures-commerce';
 import { formatPrice } from '@/lib/utils/format';
@@ -71,6 +72,7 @@ interface BidPanelProps {
   /** The underlying listing still exists — buy-now can route to checkout. */
   hasListing: boolean;
   bids?: AuctionBid[];
+  bidTerms?: AuctionBidTerms | null;
 }
 
 export function BidPanel({
@@ -78,6 +80,7 @@ export function BidPanel({
   listing,
   hasListing,
   bids,
+  bidTerms,
 }: BidPanelProps) {
   const { show } = useToast();
   const { isGuest, user } = useSession();
@@ -107,7 +110,7 @@ export function BidPanel({
   const [buyOutcome, setBuyOutcome] = useState<'unknown' | null>(null);
   const [checkingBuy, setCheckingBuy] = useState(false);
 
-  const minimum = minNextBid(auction);
+  const minimum = bidTerms?.auction.minimumNextBidGbp ?? minNextBid(auction);
   const ended = auction.lifecycle === 'ended';
   const upcoming = auction.lifecycle === 'upcoming';
   // The scheduled-lot floor — the wire's rule is starting bid plus the
@@ -497,17 +500,23 @@ export function BidPanel({
             ? ` · ${auction.watcherCount} watching`
             : ''}
         </p>
-        {auction.reservePrice != null && !ended ? (
+        {((bidTerms?.reserve.status != null && bidTerms.reserve.status !== 'not_set') || auction.reservePrice != null) && !ended ? (
           <p
             className={`text-meta font-semibold ${
-              auction.currentBid >= auction.reservePrice
+              (bidTerms?.reserve.status === 'met' || (bidTerms?.reserve.status == null && auction.reservePrice != null && auction.currentBid >= auction.reservePrice))
                 ? 'text-success-text'
                 : 'text-warning-text'
             }`}
           >
-            {auction.currentBid >= auction.reservePrice ? 'Reserve met' : 'Reserve not met'}
+            {bidTerms?.reserve.status === 'met' || (bidTerms?.reserve.status == null && auction.reservePrice != null && auction.currentBid >= auction.reservePrice) ? 'Reserve met' : 'Reserve not met'}
           </p>
         ) : null}
+        {bidTerms ? <p className="text-meta text-text-muted">
+          {bidTerms.antiSniping.enabled && bidTerms.antiSniping.windowSeconds != null && bidTerms.antiSniping.extensionSeconds != null
+            ? `Final ${bidTerms.antiSniping.windowSeconds}s bids add ${bidTerms.antiSniping.extensionSeconds}s · ${bidTerms.antiSniping.extensionsUsed}/${bidTerms.antiSniping.maxExtensions ?? '∞'} extensions used.`
+            : 'This auction closes at its scheduled end.'}
+          {bidTerms.retraction.viewer?.participant ? ` Retraction window: ${bidTerms.retraction.closeWindowHours}h after participation; ${bidTerms.retraction.recentBidMinutes} minutes after a new bid.` : ''}
+        </p> : null}
       </div>
 
       {/* Buy now — the secondary path on dual-format lots, so it sits

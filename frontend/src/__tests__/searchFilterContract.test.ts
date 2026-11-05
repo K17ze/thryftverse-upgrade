@@ -364,6 +364,54 @@ describe('useBrowseSavedSearch — truthful saved state', () => {
     expect(h.addSavedSearch.mock.calls[0][0].filters.category).toBeUndefined();
     expect(h.addSavedSearch.mock.calls[0][0].query).toBe('boots');
   });
+
+  it('persists the offer and seller-rating facets', () => {
+    h.storeState.browseFilters = { ...BASE_FILTERS, openToOffers: true, minSellerRating: 4.8 };
+    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    act(() => {
+      read().handleSaveSearch();
+    });
+    expect(h.addSavedSearch).toHaveBeenCalledWith({
+      query: 'Sneakers',
+      filters: {
+        brands: ['Nike'],
+        sizes: ['UK 9'],
+        condition: 'Like new',
+        sort: 'Newest',
+        minPrice: 20,
+        maxPrice: 100,
+        openToOffers: true,
+        minSellerRating: 4.8,
+        category: 'sneakers' },
+      alertsEnabled: true });
+  });
+
+  it('is not saved when the stored search carries a rating floor the current filters dropped', () => {
+    h.storeState.browseFilters = { ...BASE_FILTERS };
+    h.storeState.savedSearches = [{
+      id: 's1', createdAt: '',
+      ...matchingSaved,
+      filters: { ...matchingSaved.filters, minSellerRating: 4.8 } }];
+    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    expect(read().isCurrentSaved).toBe(false);
+  });
+
+  it('is saved when the stored search and current filters share the same rating floor', () => {
+    h.storeState.browseFilters = { ...BASE_FILTERS, minSellerRating: 4.8 };
+    h.storeState.savedSearches = [{
+      id: 's1', createdAt: '',
+      ...matchingSaved,
+      filters: { ...matchingSaved.filters, minSellerRating: 4.8 } }];
+    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    expect(read().isCurrentSaved).toBe(true);
+  });
+
+  it('is not saved when the offers facet differs', () => {
+    h.storeState.browseFilters = { ...BASE_FILTERS, openToOffers: true };
+    h.storeState.savedSearches = [{ id: 's1', createdAt: '', ...matchingSaved }];
+    const read = renderSavedSearchHook({ title: 'Sneakers', categoryId: 'sneakers' });
+    expect(read().isCurrentSaved).toBe(false);
+  });
 });
 
 // ============================================================================
@@ -394,6 +442,7 @@ const BROWSE_FILTERS = {
   priceMin: null,
   priceMax: null,
   openToOffers: false,
+  minSellerRating: null,
 };
 
 function renderBrowseListingsHook(options: Parameters<typeof useBrowseListings>[0]) {

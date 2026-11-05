@@ -11,7 +11,7 @@ import Reanimated, {
   withSpring,
   withSequence,
   runOnJS } from 'react-native-reanimated';
-import { Space, Radius, Typography, Stroke, Control, Elevation } from '../../theme/designTokens';
+import { Control, Elevation, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -758,7 +758,7 @@ function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
               { color: sticker.payload.textColor ?? colors.scrimTextPrimary },
               sticker.payload.textStyle === 'editorial' && { fontFamily: TypographyV2.screenTitle.fontFamily, fontSize: TypographyV2.screenTitle.size },
               sticker.payload.textStyle === 'minimal' && { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size },
-              sticker.payload.textStyle === 'label' && { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, letterSpacing: 0.5 },
+              sticker.payload.textStyle === 'label' && { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, },
               sticker.payload.textStyle === 'outline' && { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size },
             ]}
           >
@@ -896,7 +896,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     position: 'absolute' },
   stickerInner: {
     minWidth: 44,
-    minHeight: 44,
+    minHeight: Control.hit,
     justifyContent: 'center',
     // Subtle drop shadow so stickers feel like they're floating above the
     // media, not pasted on — Instagram-style sticker depth.
@@ -1001,7 +1001,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
   listingWrap: {
     backgroundColor: colors.overlay,
     borderRadius: Radius.md,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm,
     gap: Space.xxs },
   listingImage: {
@@ -1031,7 +1031,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     gap: Space.xs,
     backgroundColor: colors.overlay,
     borderRadius: Radius.full,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs },
   lookText: {
     color: colors.scrimTextPrimary,

@@ -60,7 +60,7 @@ export function UserProfileTopUtilityRow({
   return (
     <View pointerEvents="box-none" style={styles.coverActionLayer}>
       <Reanimated.View
-        style={[styles.topUtilityRow, { top: Math.max(insets.top + 6, 14) }, topUtilityStyle]}
+        style={[styles.topUtilityRow, { top: Math.max(insets.top + Space.xsSm, Space.smMd) }, topUtilityStyle]}
         pointerEvents={collapsedVisible ? 'none' : 'auto'}
       >
         <AnimatedPressable
@@ -100,7 +100,7 @@ export function UserProfileTopUtilityRow({
 
 const styles = StyleSheet.create({
   coverActionLayer: { position: 'absolute', top: 0, left: 0, right: 0, height: COVER_HEIGHT, zIndex: 8 },
-  topUtilityRow: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topUtilityRow: { position: 'absolute', left: Space.smMd, right: Space.smMd, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   topUtilityRight: { flexDirection: 'row', gap: Space.sm },
   topUtilityIconBtn: {
     width: Control.hit, height: Control.hit, borderRadius: RadiusRoleValue.contentBlock,

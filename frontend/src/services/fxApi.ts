@@ -1,3 +1,4 @@
+import {currencyMinorExponent} from '../../../packages/domain/fiatMoney';
 import { ApiRequestError, fetchJson, isRecord } from '../lib/apiClient';
 import { CURRENCIES, type SupportedCurrencyCode } from '../constants/currencies';
 import { formatFiatAmount } from '../utils/currency';
@@ -201,17 +202,7 @@ export async function executeFxQuote(quoteId: string) {
 // The FX contract carries amounts as minor-unit integers (pence, cents).
 // ISO-4217 minor-unit exponents: the 0-dp and 3-dp sets override the
 // 2-dp default used by everything else.
-const MINOR_EXPONENT_OVERRIDES: Record<string, number> = {
-  // 0 decimal places
-  BIF: 0, CLP: 0, DJF: 0, GNF: 0, ISK: 0, JPY: 0, KMF: 0, KRW: 0,
-  PYG: 0, RWF: 0, UGX: 0, VND: 0, VUV: 0, XAF: 0, XOF: 0, XPF: 0,
-  // 3 decimal places
-  BHD: 3, IQD: 3, JOD: 3, KWD: 3, LYD: 3, OMR: 3, TND: 3,
-};
-
-export function currencyMinorExponent(currency: string): number {
-  return MINOR_EXPONENT_OVERRIDES[currency.toUpperCase()] ?? 2;
-}
+export {currencyMinorExponent} from '../../../packages/domain/fiatMoney';
 
 /** Major units (what the user types) → minor-unit string for the API. */
 export function majorToMinorUnits(majorAmount: number, currency: string): string {

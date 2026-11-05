@@ -82,6 +82,7 @@ export function PhotoEditSheet({
     rotateBy,
     retryCapability,
     runAiApply,
+    cancelAiApply,
     revertAi,
     apply,
   } = usePhotoEditWorkflow(open, src, onApply);
@@ -230,6 +231,7 @@ export function PhotoEditSheet({
             setAiPhase={setAiPhase}
             onRetryCapability={retryCapability}
             onRunAiApply={() => void runAiApply()}
+            onCancelAiApply={cancelAiApply}
             onRevertAi={revertAi}
           />
         ) : null}

@@ -17,7 +17,7 @@ import * as commerceService from '@/lib/api/services/commerce';
 import * as checkoutService from '@/lib/api/services/checkout';
 import { parseApiError } from '@/lib/api/http';
 import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
-import { intentSettlement, waitForPaymentSettlement } from '@/lib/commerce/payments';
+import { confirmOrderPaymentInBrowser, intentSettlement, waitForPaymentSettlement } from '@/lib/commerce/payments';
 import { invalidateListingSurfaces } from '@/lib/queryFamilies';
 import { recordOrder } from '@/lib/data/fixtures-commerce';
 import { pickItemShippingQuote, selectRefreshedShippingQuote } from './checkoutViewModel';
@@ -31,6 +31,7 @@ interface UseCheckoutPaymentExecutionOptions {
   items: Listing[];
   parcels: ParcelDeliveryVm[];
   liveQuotes: Record<string, CheckoutDeliveryQuote[]>;
+  combinedPostage: ReadonlyMap<string, boolean>;
   selectedAddress: Address | null;
   liveAddressNumericId: number;
   paymentId: string | null;
@@ -53,6 +54,7 @@ export function useCheckoutPaymentExecution({
   items,
   parcels,
   liveQuotes,
+  combinedPostage,
   selectedAddress,
   liveAddressNumericId,
   paymentId,
@@ -263,6 +265,10 @@ export function useCheckoutPaymentExecution({
             gatewayId: useOneze ? 'oneze_internal' : undefined,
           });
           if (!isCurrent()) return;
+          if (!useOneze && intentSettlement(intent.status) === 'open') {
+            await confirmOrderPaymentInBrowser(boundOrder.id);
+            if (!isCurrent()) return;
+          }
           const immediate = intentSettlement(intent.status);
           const outcome =
             immediate === 'open' ? await waitForPaymentSettlement(intent.id, isCurrent) : immediate;
@@ -444,6 +450,10 @@ export function useCheckoutPaymentExecution({
               gatewayId: useOneze ? 'oneze_internal' : undefined,
             });
             if (!isCurrent()) return;
+            if (!useOneze && intentSettlement(intent.status) === 'open') {
+              await confirmOrderPaymentInBrowser(created.id);
+              if (!isCurrent()) return;
+            }
             const immediate = intentSettlement(intent.status);
             const outcome =
               immediate === 'open' ? await waitForPaymentSettlement(intent.id, isCurrent) : immediate;
@@ -570,6 +580,7 @@ export function useCheckoutPaymentExecution({
     try {
       const orders = recordOrder(items, {
         delivery: deliveryChoices(),
+        combinedPostage,
         verificationRequested: verification,
       });
       if (useOneze) debitOnezePocket(onezeRequired);

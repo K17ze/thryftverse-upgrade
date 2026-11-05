@@ -68,7 +68,8 @@ export function BoardEmptyGraphic({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: Radius.lg,
+    // cardMedia (16) — board media shares the canonical tile corner.
+    borderRadius: Radius.xl,
     overflow: 'hidden',
     position: 'relative',
     alignSelf: 'center' },
@@ -76,9 +77,9 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill },
   dot: {
     position: 'absolute',
-    width: 4,
-    height: 4,
-    borderRadius: Radius.sm },
+    width: Space.xs,
+    height: Space.xs,
+    borderRadius: Radius.full },
   center: {
     flex: 1,
     alignItems: 'center',

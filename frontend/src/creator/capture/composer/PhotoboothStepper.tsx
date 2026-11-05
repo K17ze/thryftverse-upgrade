@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     width: PIP_SIZE,
     height: PIP_SIZE,
     borderRadius: Radius.full,
-    borderWidth: 1.5 },
+    borderWidth: Stroke.emphasis },
   cancelBadge: {
     position: 'absolute',
     right: -2,

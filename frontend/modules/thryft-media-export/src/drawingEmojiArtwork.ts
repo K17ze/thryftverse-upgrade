@@ -1,6 +1,7 @@
 import catalog from '../assets/creator-emoji/catalog.json';
+import { DRAWING_EMOJI_ARTWORK_ID } from './drawingEmojiArtworkMeta';
 
-export const DRAWING_EMOJI_ARTWORK_ID = catalog.artworkId;
+export { DRAWING_EMOJI_ARTWORK_ID };
 export const DRAWING_EMOJI_CREDIT_TITLE = `Twemoji ${catalog.version}`;
 export const DRAWING_EMOJI_ATTRIBUTION = catalog.attribution;
 export const DRAWING_EMOJI_LICENSE_URL = catalog.licenseUrl;

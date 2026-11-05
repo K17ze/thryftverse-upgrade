@@ -82,22 +82,57 @@ export async function readDatabaseNow(runner: ClockQueryRunner): Promise<Date> {
 }
 
 // ── Canonical auction lifecycle ──────────────────────────────────────────────
-// Precedence: cancelled_at > settled_at > winner terminal (Buy Now) >
-// scheduled end > scheduled start > live.
+// Precedence: cancelled_at > settled_at > persisted post-end status > winner
+// terminal (Buy Now) > scheduled end > scheduled start > live.
+//
+// The post-end members exist because the DB keeps the auction's real outcome in
+// `auctions.status` after the clock says the lot is over: 'awaiting_payment'
+// (winner must pay), 'reserve_not_met' (seller may accept the highest bid),
+// 'payment_expired' and 'second_chance_offered' (a real second-chance offer is
+// open). Collapsing all of those into a bare 'ended' is what made the whole
+// post-auction half of the department unreachable in the app: the dock, the
+// winner-pay route and the second-chance actions are all gated on these values,
+// and no payload could ever emit one.
 
 export type CanonicalLifecycle =
   | 'cancelled'
   | 'settled'
   | 'ended'
   | 'live'
-  | 'upcoming';
+  | 'upcoming'
+  | 'awaiting_payment'
+  | 'reserve_not_met'
+  | 'payment_expired'
+  | 'second_chance_offered';
 
 export type TerminalReason =
   | 'cancelled'
   | 'settled'
   | 'buy_now'
   | 'scheduled_end'
+  | 'awaiting_payment'
+  | 'reserve_not_met'
+  | 'payment_expired'
+  | 'second_chance_offered'
   | null;
+
+/** Persisted auction outcomes that outrank the date-based answer. */
+const POST_END_STATUSES = [
+  'awaiting_payment',
+  'reserve_not_met',
+  'payment_expired',
+  'second_chance_offered',
+] as const;
+
+type PostEndStatus = (typeof POST_END_STATUSES)[number];
+
+function asPostEndStatus(status: string | null | undefined): PostEndStatus | null {
+  if (typeof status !== 'string') return null;
+  const normalised = status.trim().toLowerCase();
+  return (POST_END_STATUSES as readonly string[]).includes(normalised)
+    ? (normalised as PostEndStatus)
+    : null;
+}
 
 export interface CanonicalLifecycleInput {
   cancelledAt: string | null;
@@ -105,6 +140,12 @@ export interface CanonicalLifecycleInput {
   winnerBidderId: string | null;
   startsAt: string | Date;
   endsAt: string | Date;
+  /** The persisted `auctions.status`, when the caller has it. Optional so the
+   *  pre-auction validation paths (create, prebid fold) can keep asking the pure
+   *  clock question without inventing a status. When present, a post-end outcome
+   *  wins over the date answer — the row already knows how it ended, and 'ended'
+   *  alone strands the winner-pay, accept-highest-bid and second-chance flows. */
+  status?: string | null;
   /** Required. The caller must say which clock it is deciding under, and for an
    *  auction that clock is the database's (`readDatabaseNow`). An optional clock
    *  here is how the process clock got used by accident: every call site left
@@ -115,6 +156,25 @@ export interface CanonicalLifecycleInput {
 export interface CanonicalLifecycleResult {
   lifecycle: CanonicalLifecycle;
   terminalReason: TerminalReason;
+}
+
+/**
+ * True for every lifecycle in which bidding is over — the three terminal states
+ * plus the four post-end outcomes the row can persist. Callers that mean "this
+ * lot can no longer be bid on" should ask this, not compare against 'ended': a
+ * winner whose lot is awaiting payment is still a winner, and a reserve-not-met
+ * lot is still over.
+ */
+export function isPostAuctionLifecycle(lifecycle: CanonicalLifecycle): boolean {
+  return (
+    lifecycle === 'ended'
+    || lifecycle === 'settled'
+    || lifecycle === 'cancelled'
+    || lifecycle === 'awaiting_payment'
+    || lifecycle === 'reserve_not_met'
+    || lifecycle === 'payment_expired'
+    || lifecycle === 'second_chance_offered'
+  );
 }
 
 export function resolveCanonicalLifecycle(
@@ -134,22 +194,32 @@ export function resolveCanonicalLifecycle(
     return { lifecycle: 'settled', terminalReason: 'settled' };
   }
 
-  // 3. Winner set (Buy Now terminal) — auction is ended regardless of dates
+  // 3. A persisted post-end outcome. The clock can only say "the deadline
+  //    passed"; the row knows whether the winner owes money, whether the reserve
+  //    was missed, or whether a second-chance offer is open. Those four states
+  //    are the entire post-auction surface, so they outrank the date branches —
+  //    but never cancellation or settlement, which are final.
+  const postEnd = asPostEndStatus(input.status);
+  if (postEnd) {
+    return { lifecycle: postEnd, terminalReason: postEnd };
+  }
+
+  // 4. Winner set (Buy Now terminal) — auction is ended regardless of dates
   if (input.winnerBidderId) {
     return { lifecycle: 'ended', terminalReason: 'buy_now' };
   }
 
-  // 4. Scheduled end time passed
+  // 5. Scheduled end time passed
   if (endsAt <= now) {
     return { lifecycle: 'ended', terminalReason: 'scheduled_end' };
   }
 
-  // 5. Not yet started
+  // 6. Not yet started
   if (startsAt > now) {
     return { lifecycle: 'upcoming', terminalReason: null };
   }
 
-  // 6. Live
+  // 7. Live
   return { lifecycle: 'live', terminalReason: null };
 }
 

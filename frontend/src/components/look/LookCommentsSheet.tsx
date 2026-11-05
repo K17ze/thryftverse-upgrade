@@ -335,7 +335,7 @@ const CommentRow = React.memo(function CommentRow({
           {comment.author.verified && (
             <AppIcon
               name="checkmark-circle"
-              size={13}
+              size={IconSize.xs}
               color={colors.brand}
               accessibilityLabel={t('comments.verified')}
             />
@@ -435,7 +435,7 @@ function createRowStyles(colors: ThemeColors) {
     authorChip: {
       backgroundColor: colors.brandSubtle,
       borderRadius: Radius.sm,
-      paddingHorizontal: Space.xs + 2,
+      paddingHorizontal: Space.xsSm,
       paddingVertical: Space.xxs,
     },
     authorChipText: {
@@ -1029,11 +1029,11 @@ export function LookCommentsSheet({
             </Text>
             <Pressable
               onPress={cancelReply}
-              hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
+              hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: 8, right: 8 }}
               accessibilityRole="button"
               accessibilityLabel={t('comments.cancelReply')}
             >
-              <AppIcon name="close-circle" size={18} color={colors.textMuted} accessible={false} />
+              <AppIcon name="close-circle" size={IconSize.compact} color={colors.textMuted} accessible={false} />
             </Pressable>
           </View>
         )}
@@ -1063,7 +1063,7 @@ export function LookCommentsSheet({
               {isSending ? (
                 <ActivityIndicator size="small" color={colors.textInverse} />
               ) : (
-                <AppIcon name="arrow-up" size={18} color={colors.textInverse} accessible={false} />
+                <AppIcon name="arrow-up" size={IconSize.compact} color={colors.textInverse} accessible={false} />
               )}
             </AnimatedPressable>
           </KeyboardStickyView>
@@ -1075,7 +1075,7 @@ export function LookCommentsSheet({
               accessibilityRole="button"
               accessibilityLabel={t('comments.signIn')}
             >
-              <AppIcon name="log-in-outline" size={18} color={colors.brand} accessible={false} />
+              <AppIcon name="log-in-outline" size={IconSize.compact} color={colors.brand} accessible={false} />
               <Text style={styles.signInBtnText}>{t('comments.signIn')}</Text>
             </Pressable>
           </View>
@@ -1186,7 +1186,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     skeletonLines: {
       flex: 1,
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
     },
     menuContent: {
       paddingHorizontal: Space.md,
@@ -1291,7 +1291,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     input: {
       flex: 1,
-      minHeight: 36,
+      minHeight: Control.chrome,
       maxHeight: 100,
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.lg,
@@ -1302,8 +1302,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
     },
     sendBtn: {
-      width: 36,
-      height: 36,
+      width: Control.hit,
+      height: Control.hit,
       borderRadius: Radius.full,
       backgroundColor: colors.brand,
       alignItems: 'center',

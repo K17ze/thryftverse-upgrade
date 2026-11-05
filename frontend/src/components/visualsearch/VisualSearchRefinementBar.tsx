@@ -10,6 +10,7 @@ import { createVisualSearchStyles } from './visualSearchStyles';
 import { FacetChipRail } from './FacetChipRail';
 import { COLOR_FACETS, STYLE_FACETS } from './visualSearchTypes';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
   description: string;
@@ -73,7 +74,7 @@ function VisualSearchRefinementBarBase({
     <View style={styles.refinementWrap}>
       <Text style={styles.refinementLabel}>{t('refine.describeLabel')}</Text>
       <View style={styles.textInputWrap}>
-        <AppIcon name="search-outline" size={18} color={colors.textMuted} style={styles.textInputIcon} accessible={false} />
+        <AppIcon name="search-outline" size={IconSize.compact} color={colors.textMuted} style={styles.textInputIcon} accessible={false} />
         <TextInput
           style={styles.textInput}
           value={description}
@@ -86,8 +87,8 @@ function VisualSearchRefinementBarBase({
           accessibilityLabel={t('refine.describeA11y')}
         />
         {description.length > 0 && (
-          <AnimatedPressable onPress={() => { haptic.light(); onChangeDescription(''); }} hitSlop={HitSlop.around(18)} accessibilityLabel={t('refine.clearDescription')} accessibilityRole="button" accessibilityHint={t('refine.clearDescriptionHint')}>
-            <AppIcon name="close-circle" size={18} color={colors.textMuted} accessible={false} />
+          <AnimatedPressable onPress={() => { haptic.light(); onChangeDescription(''); }} hitSlop={HitSlop.around(IconSize.compact)} accessibilityLabel={t('refine.clearDescription')} accessibilityRole="button" accessibilityHint={t('refine.clearDescriptionHint')}>
+            <AppIcon name="close-circle" size={IconSize.compact} color={colors.textMuted} accessible={false} />
           </AnimatedPressable>
         )}
       </View>
@@ -103,7 +104,7 @@ function VisualSearchRefinementBarBase({
             style={[styles.categoryPill, !selectedCategory && styles.categoryPillActive]}
             onPress={() => { haptic.selection(); onSelectCategory(null); }}
             activeOpacity={0.85}
-            hitSlop={12}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
             accessibilityLabel={t('refine.allCategories')}
             accessibilityHint={t('refine.allCategoriesHint')}
@@ -119,7 +120,7 @@ function VisualSearchRefinementBarBase({
                 style={[styles.categoryPill, active && styles.categoryPillActive]}
                 onPress={() => { haptic.selection(); onSelectCategory(active ? null : category); }}
                 activeOpacity={0.85}
-                hitSlop={12}
+                hitSlop={HitSlop.around(IconSize.compact)}
                 accessibilityRole="button"
                 accessibilityLabel={t('refine.categoryA11y', { category, count })}
                 accessibilityHint={t('refine.categoryHint', { category })}
@@ -211,7 +212,7 @@ function VisualSearchRefinementBarBase({
               style={styles.suggestionChip}
               onPress={() => { haptic.selection(); onChangeBrand(b); }}
               activeOpacity={0.85}
-              hitSlop={12}
+              hitSlop={HitSlop.around(IconSize.compact)}
               accessibilityRole="button"
               accessibilityLabel={t('refine.brandSetA11y', { brand: b })}
               accessibilityHint={t('refine.brandSetHint', { brand: b })}
@@ -235,7 +236,7 @@ function VisualSearchRefinementBarBase({
             style={styles.clearBtn}
             onPress={onClear}
             activeOpacity={0.85}
-            hitSlop={12}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
             accessibilityLabel={t('refine.clearAll')}
             accessibilityHint={t('refine.clearAllHint')}

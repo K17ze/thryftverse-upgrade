@@ -595,7 +595,7 @@ const createStyles = (colors: ThemeColors) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       marginBottom: Space.xs },
     skeletonRow: {
       flexDirection: 'row',
@@ -611,7 +611,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: Space.xxs },
     body: {
       flex: 1,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       minWidth: 0 },
     titleRow: {
       flexDirection: 'row',
@@ -655,7 +655,7 @@ const createStyles = (colors: ThemeColors) =>
     // Per-listing rollup — same flat grammar as the section: hairline-
     // separated rows, thumb + title + quiet spend line, no new chrome.
     rollup: {
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     disclosureRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -667,7 +667,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
     enrolRowBorder: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
@@ -685,7 +685,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center' },
     enrolBody: {
       flex: 1,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       minWidth: 0 },
     enrolTitle: {
       fontSize: TypographyV2.body.size,
@@ -693,7 +693,7 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: TypographyV2.body.letterSpacing,
       color: colors.textPrimary },
     enrolMore: {
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
     sheetBody: {
       flex: 1,
       paddingTop: Space.xs },

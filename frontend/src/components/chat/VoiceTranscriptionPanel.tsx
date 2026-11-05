@@ -185,7 +185,7 @@ export function VoiceTranscriptionPanel({
         accessibilityLabel="Show transcript for this voice message"
         accessibilityHint="Requests an automatic transcription. The text is derived, not the sender's own words."
       >
-        <AppIcon name="document" size={13} color={colors.textMuted} />
+        <AppIcon name="document" size={IconSize.xs} color={colors.textMuted} />
         <Text style={styles.triggerText}>Transcript</Text>
       </Pressable>
     );
@@ -266,7 +266,7 @@ export function VoiceTranscriptionPanel({
         <Pressable
           onPress={() => handleRate('good')}
           style={[styles.rateBtn, userRating === 'good' && styles.rateBtnActive]}
-          hitSlop={HitSlop.around(28)}
+          hitSlop={HitSlop.around(IconSize.xl)}
           accessibilityRole="button"
           accessibilityLabel="Mark transcription as accurate"
         >
@@ -279,7 +279,7 @@ export function VoiceTranscriptionPanel({
         <Pressable
           onPress={() => handleRate('bad')}
           style={[styles.rateBtn, userRating === 'bad' && styles.rateBtnActive]}
-          hitSlop={HitSlop.around(28)}
+          hitSlop={HitSlop.around(IconSize.xl)}
           accessibilityRole="button"
           accessibilityLabel="Mark transcription as inaccurate"
         >

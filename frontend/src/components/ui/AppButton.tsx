@@ -1,8 +1,8 @@
 import React from 'react';
 import { AccessibilityRole, ActivityIndicator, PressableProps, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
+import { ButtonGeometry, PressScale, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 
 // ============================================================================
@@ -48,7 +48,7 @@ type VariantTokens = {
   subtitleColor: string;
 };
 
-function resolveVariantTokens(variant: AppButtonVariant, colors: any): VariantTokens {
+function resolveVariantTokens(variant: AppButtonVariant, colors: ThemeColors): VariantTokens {
   switch (variant) {
     case 'secondary':
       return {
@@ -63,11 +63,17 @@ function resolveVariantTokens(variant: AppButtonVariant, colors: any): VariantTo
         titleColor: colors.textPrimary,
         subtitleColor: colors.textSecondary };
     case 'danger':
+      // The label sits on the danger FILL, so it is painted from the fill's own
+      // foreground pair. `background`/`textInverse` invert against `brand`, not
+      // against `danger`: the near-black label measured 2.40:1 here in dark
+      // (color.md CO-1/CO-2). `onDanger` measures 8.74 on this fill in both
+      // themes. The `primary` variant keeps its inverse label, which measures
+      // 18.48 dark / 18.88 light on `brand`.
       return {
         backgroundColor: colors.danger,
         borderColor: colors.danger,
-        titleColor: colors.background,
-        subtitleColor: colors.background };
+        titleColor: colors.onDanger,
+        subtitleColor: colors.onDanger };
     case 'primary':
     default:
       return {
@@ -139,7 +145,7 @@ export function AppButton({
       disabled={disabled || loading}
       activeOpacity={activeOpacity}
       disableAnimation={false}
-      scaleValue={0.985}
+      scaleValue={PressScale.gentle}
       hapticFeedback={resolvedHaptic}
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityHint={accessibilityHint}
@@ -158,7 +164,7 @@ export function AppButton({
               </View>
             ) : null}
             <View style={[styles.textCol, resolvedAlign === 'center' && styles.textColCentered]}>
-              <Text maxFontSizeMultiplier={2} style={[styles.title, { color: tokens.titleColor }, titleStyle]}>{title}</Text>
+              <Text maxFontSizeMultiplier={2} style={[styles.title, size === 'sm' && styles.titleSm, { color: tokens.titleColor }, titleStyle]}>{title}</Text>
               {subtitle ? (
                 <Text style={[styles.subtitle, { color: tokens.subtitleColor }, subtitleStyle]}>{subtitle}</Text>
               ) : null}
@@ -184,29 +190,38 @@ const styles = StyleSheet.create({
   alignStart: {
     alignItems: 'flex-start' },
   disabled: {
-    opacity: 0.52 },
-  // The quiet end of the ladder. It was 44 - the floor - which is the box a
-  // glyph-only control gets, not the box a labelled button gets. The references
-  // size a text button from the 48dp box (eBay `ui_ebaybutton_height` = 48dp,
-  // Depop `min_touch_area_size` = 48dp) and Design.md's own bands top out there
-  // ("44-48pt", "44-52pt"). 48 is the bottom of a 48/52/56 ladder; a button is
-  // never asked to be smaller than the target the theme publishes.
+    opacity: State.disabledOpacity },
+  // The compact rung of Pinterest's two-rung button ladder — 36dp min height,
+  // 12dp rounding, 12dp horizontal padding (`comp_button_small_*`, published
+  // here as `ButtonGeometry.sm`). It is the only sub-48 box a labelled button
+  // may draw: the 44/52/56 heights the ladder carried before are gone, and the
+  // 36pt rung is registered in controlBoxContract's FLOOR_REGISTER rather than
+  // borrowed silently.
   sizeSm: {
-    minHeight: Control.row,
-    borderRadius: Radius.md,
-    paddingHorizontal: Space.sm + 2 },
+    minHeight: ButtonGeometry.sm.minHeight,
+    borderRadius: ButtonGeometry.sm.radius,
+    paddingHorizontal: ButtonGeometry.sm.paddingHorizontal },
+  // The canonical rung — `ButtonGeometry.lg` publishes Pinterest
+  // `comp_button_large_*` = 48dp min height, 16dp rounding, 16dp horizontal
+  // padding (eBay `ui_ebaybutton_height` = 48dp and Depop `min_touch_area_size`
+  // = 48dp agree on the height). md and lg share it: the reference ladder has
+  // exactly two rungs, so there is no third height for the middle size to
+  // claim and no radius that changes with size.
   sizeMd: {
-    minHeight: 52,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Space.md },
+    minHeight: ButtonGeometry.lg.minHeight,
+    borderRadius: ButtonGeometry.lg.radius,
+    paddingHorizontal: ButtonGeometry.lg.paddingHorizontal },
   sizeLg: {
-    minHeight: 56,
-    borderRadius: Radius.xl,
-    paddingHorizontal: Space.md },
+    minHeight: ButtonGeometry.lg.minHeight,
+    borderRadius: ButtonGeometry.lg.radius,
+    paddingHorizontal: ButtonGeometry.lg.paddingHorizontal },
   contentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2 },
+    // `comp_button_icon_padding` = 6 — the icon/label gap is part of the
+    // button's published geometry (`ButtonGeometry.lg.iconGap` —
+    // `ButtonGeometry.sm.iconGap` is the same rung).
+    gap: ButtonGeometry.lg.iconGap },
   contentCentered: {
     justifyContent: 'center' },
   // Icon wrapper — transparent centering only. Per AGENTS.md §4, do not
@@ -223,11 +238,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 0,
     flexShrink: 1 },
+  // Button labels are chrome, not body copy: Pinterest sizes them 16sp at the
+  // large rung (`comp_button_large_text_size`, ui_300) at semibold. The app's
+  // 16pt semibold role is `sectionTitle`.
   title: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: TypographyV2.body.letterSpacing },
+    fontSize: TypographyV2.sectionTitle.size,
+    lineHeight: TypographyV2.sectionTitle.lineHeight,
+    fontFamily: TypographyV2.sectionTitle.fontFamily,
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing },
+  // The small rung's label is 14sp in the reference (`comp_button_small_text_size`,
+  // ui_200); `bodyStrong` is the closest existing semibold role at 15pt.
+  titleSm: {
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    letterSpacing: TypographyV2.bodyStrong.letterSpacing },
   subtitle: {
     marginTop: Space.xxs,
     fontSize: TypographyV2.meta.size,

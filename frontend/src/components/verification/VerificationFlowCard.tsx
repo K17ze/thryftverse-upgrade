@@ -4,6 +4,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { HitSlop } from '../../theme/designTokens';
 import { createVerificationScreenStyles } from './verificationScreenStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface VerificationFlowCardProps {
   /** Step title rendered in the card header. */
@@ -38,7 +39,7 @@ export function VerificationFlowCard({
           accessibilityLabel={closeAccessibilityLabel}
           accessibilityHint={closeAccessibilityHint}
           accessibilityRole="button"
-          hitSlop={HitSlop.around(22)}
+          hitSlop={HitSlop.around(IconSize.standard)}
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
         >
           <AppIcon name="close-outline" size="standard" color="textMuted" decorative />

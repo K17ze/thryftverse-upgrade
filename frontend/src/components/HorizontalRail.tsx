@@ -1,5 +1,9 @@
 import React from 'react';
-import { StyleProp, ViewStyle } from 'react-native';
+import {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  StyleProp,
+  ViewStyle } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 interface HorizontalRailProps {
@@ -9,7 +13,7 @@ interface HorizontalRailProps {
   showsHorizontalScrollIndicator?: boolean;
   snapToInterval?: number;
   decelerationRate?: 'normal' | 'fast';
-  onScroll?: (event: any) => void;
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   scrollEventThrottle?: number;
   accessibilityLabel?: string;
 }

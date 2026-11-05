@@ -15,6 +15,12 @@ interface Params {
   selectedCondition: ConditionOption;
   priceMin: string;
   priceMax: string;
+  /** "Open to offers" draft — counted like useFilterResultCount so the
+   *  per-option counts never promise rows the Apply set would exclude. */
+  openToOffers?: boolean;
+  /** Seller-rating floor draft (0–5); null/absent = no floor. Same strict
+   *  predicate as the server: unrated sellers are excluded by any floor. */
+  minSellerRating?: number | null;
 }
 
 export interface FacetCounts {
@@ -49,6 +55,8 @@ export function useFacetCounts({
   selectedCondition,
   priceMin,
   priceMax,
+  openToOffers,
+  minSellerRating,
 }: Params): FacetCounts {
   return useMemo(() => {
     const normalizedCategory = toKey(categoryId);
@@ -64,10 +72,15 @@ export function useFacetCounts({
     const conditionCounts: Record<string, number> = {};
 
     const matchesContext = (listing: Listing): boolean => {
-      if (normalizedCategory !== 'search' && listing.category?.toLowerCase() !== normalizedCategory) {
+      // 'search' and 'all' are both unscoped contexts — 'all' is the
+      // marketplace-wide browse bucket, so scoping counts to a literal
+      // "all" category would zero every facet (same fix as
+      // useFilterResultCount / useBrowseListings).
+      const scoped = normalizedCategory !== 'search' && normalizedCategory !== 'all';
+      if (scoped && listing.category?.toLowerCase() !== normalizedCategory) {
         return false;
       }
-      if (normalizedCategory !== 'search' && normalizedSubcategory) {
+      if (scoped && normalizedSubcategory) {
         if (!listing.subcategory?.toLowerCase()?.includes(normalizedSubcategory)) {
           return false;
         }
@@ -87,6 +100,14 @@ export function useFacetCounts({
       }
       if (minVal != null && !Number.isNaN(minVal) && listing.price < minVal) return false;
       if (maxVal != null && !Number.isNaN(maxVal) && listing.price > maxVal) return false;
+      // Offer/rating facets narrow every facet count — they are single-value
+      // facets with no option rows of their own, so they belong to the
+      // shared context predicate (same semantics as useFilterResultCount).
+      if (openToOffers && listing.acceptsOffers === false) return false;
+      if (minSellerRating != null) {
+        const sellerRating = listing.seller?.rating;
+        if (sellerRating == null || !Number.isFinite(sellerRating) || sellerRating < minSellerRating) return false;
+      }
       return true;
     };
 
@@ -137,5 +158,7 @@ export function useFacetCounts({
     selectedCondition,
     priceMin,
     priceMax,
+    openToOffers,
+    minSellerRating,
   ]);
 }

@@ -435,8 +435,8 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     color: colors.textPrimary,
     padding: 0 },
   searchClearBtn: {
-    width: 24,
-    height: 24,
+    width: Control.hit,
+    height: Control.hit,
     justifyContent: 'center',
     alignItems: 'center' },
   // ── Category tabs ──

@@ -202,9 +202,9 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      marginBottom: Space.xs / 2 },
+      marginBottom: Space.xxs },
     headerIcon: {
-      marginRight: Space.xs / 2 },
+      marginRight: Space.xxs },
     sectionTitle: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: FontFamily.semibold },
@@ -220,7 +220,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     chip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xs + 1,
       borderRadius: Radius.full,
@@ -233,7 +233,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       fontFamily: FontFamily.semibold },
     summary: {
       marginTop: Space.md,
-      padding: Space.sm + 2,
+      padding: Space.smPlus,
       borderRadius: Radius.md },
     summaryHeader: {
       flexDirection: 'row',
@@ -247,7 +247,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: Space.xs,
-      paddingVertical: Space.xs / 2 },
+      paddingVertical: Space.xxs },
     summaryCheck: {
       marginTop: Space.xs / 4,
       marginRight: Space.xs / 4 },

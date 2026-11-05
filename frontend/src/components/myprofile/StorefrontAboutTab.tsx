@@ -16,6 +16,10 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { SellerTrustSummary } from '../../platform/product';
 import type { StorefrontPolicies } from '../../services/storefrontApi';
 
+// Scroll-bottom clearance under the tab rail — a rung-composed 100pt so the
+// last row clears the dock. Shared literal across the storefront tab bodies.
+const SCROLL_BOTTOM_CLEARANCE = Space.xxl * 2 + Space.xs;
+
 export interface CoOwnHoldingPreview {
   id: string;
   title: string;
@@ -56,7 +60,7 @@ export function StorefrontAboutTab({
     <Reanimated.View
       key="about"
       entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
-      style={{ backgroundColor: colors.background, paddingBottom: 100, paddingTop: Space.md }}
+      style={{ backgroundColor: colors.background, paddingBottom: SCROLL_BOTTOM_CLEARANCE, paddingTop: Space.md }}
     >
       {/* ── CO-OWN PORTFOLIO PREVIEW — recessed into About tab ── */}
       {coOwnHoldings.length > 0 ? (
@@ -69,7 +73,7 @@ export function StorefrontAboutTab({
         >
           <View style={styles.portfolioHeader}>
             <Text style={styles.portfolioLabel}>{tt('about.coOwnPortfolio')}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs / 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xxs }}>
               <Text style={styles.portfolioHoldingUnits}>{tt('about.viewAll')}</Text>
               <AppIcon concept="chevron-right" size="micro" color="textMuted" decorative />
             </View>
@@ -202,7 +206,8 @@ function createStyles(colors: ThemeColors) {
     portfolioLabel: {
       fontSize: TypographyV2.label.size,
       fontFamily: FontFamily.bold,
-      letterSpacing: TypographyV2.label.letterSpacing,
+      // `label` tracking is uppercase-tuned; this copy is sentence-case.
+      letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textSecondary },
     portfolioHoldings: {
       flexDirection: 'row',
@@ -211,10 +216,10 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2 },
+      gap: Space.xsSm },
     portfolioHoldingImage: {
-      width: 48,
-      height: 48,
+      width: Space.xxl,
+      height: Space.xxl,
       borderRadius: RadiusRoleValue.mediaThumbnail,
       flexShrink: 0 },
     portfolioHoldingInfo: {
@@ -238,8 +243,9 @@ function createStyles(colors: ThemeColors) {
     aboutSectionTitle: {
       fontSize: TypographyV2.label.size,
       fontFamily: FontFamily.bold,
-      letterSpacing: TypographyV2.label.letterSpacing,
-      paddingTop: Space.md + 4,
+      // `label` tracking is uppercase-tuned; this copy is sentence-case.
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      paddingTop: Space.mdLg,
       paddingBottom: Space.sm,
       color: colors.textPrimary },
     aboutRow: {
@@ -252,7 +258,7 @@ function createStyles(colors: ThemeColors) {
     aboutLabel: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,
-      letterSpacing: TypographyV2.label.letterSpacing,
+      letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textMuted },
     aboutValue: {
       fontSize: TypographyV2.body.size,
@@ -269,7 +275,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.regular,
       textAlign: 'center',
-      paddingVertical: Space.xl + Space.sm,
+      paddingVertical: Space.xlXxl,
       color: colors.textMuted },
     editShopLink: {
       flexDirection: 'row',
@@ -277,7 +283,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       marginHorizontal: Space.md,
       marginTop: Space.lg,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       minHeight: Control.row },
     editShopLinkText: {
       fontSize: TypographyV2.bodyStrong.size,

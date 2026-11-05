@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation/types';
-import { Space, Radius, Typography, Control, Stroke, Elevation, HitSlop } from '../theme/designTokens';
+import { AspectRatio, Control, Elevation, HitSlop, Radius, Space, Stroke, Typography } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -72,7 +72,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
   const { colors, isDark } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
   // 16px screen padding + 8px gap between cards
-  const CARD_W = (SCREEN_W - Space.md * 2 - Space.sm) / 2;
+  const CARD_W = (SCREEN_W - Space.xl - Space.sm) / 2;
   const CARD_H = CARD_W * (16 / 9);
   const styles = useMemo(() => createStyles(colors, CARD_W), [colors, CARD_W]);
   const { show } = useToast();
@@ -362,7 +362,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
               scaleValue={0.97}
               hapticFeedback="light"
               activeOpacity={0.7}
-              hitSlop={HitSlop.around(28)}
+              hitSlop={HitSlop.around(IconSize.xl)}
               accessibilityLabel={t('archive.unsaveLabel')}
               accessibilityRole="button"
               accessibilityHint={t('archive.unsaveHint')}
@@ -376,7 +376,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
               scaleValue={0.97}
               hapticFeedback="medium"
               activeOpacity={0.7}
-              hitSlop={HitSlop.around(28)}
+              hitSlop={HitSlop.around(IconSize.xl)}
               accessibilityLabel={t('archive.deleteLabel')}
               accessibilityRole="button"
               accessibilityHint={t('archive.deleteHint')}
@@ -441,7 +441,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             scaleValue={0.97}
             hapticFeedback="light"
             activeOpacity={0.7}
-            hitSlop={HitSlop.around(28)}
+            hitSlop={HitSlop.around(IconSize.xl)}
             accessibilityLabel={t('archive.manageLabel', { title: item.title })}
             accessibilityRole="button"
             accessibilityHint={t('archive.manageHint')}
@@ -534,7 +534,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             accessibilityHint={t('archive.retryHint')}
             accessibilityRole="button"
           >
-            <AppIcon name="refresh-outline" size={18} color="textInverse" accessible={false} />
+            <AppIcon name="refresh-outline" size={IconSize.compact} color="textInverse" accessible={false} />
             <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
           </AnimatedPressable>
         </View>
@@ -618,7 +618,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
       {filter !== 'highlights' && (
         <View style={styles.searchRow}>
           <View style={styles.searchBar}>
-            <AppIcon name="search-outline" size={18} color="textMuted" accessible={false} />
+            <AppIcon name="search-outline" size={IconSize.compact} color="textMuted" accessible={false} />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -638,7 +638,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
                 accessibilityLabel={t('archive.clearSearch')}
                 accessibilityRole="button"
               >
-                <AppIcon name="close-circle" size={18} color="textMuted" accessible={false} />
+                <AppIcon name="close-circle" size={IconSize.compact} color="textMuted" accessible={false} />
               </AnimatedPressable>
             )}
           </View>
@@ -801,7 +801,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
     topTitle: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: TypographyV2.sectionTitle.fontFamily,
@@ -837,7 +837,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
     paddingBottom: Space.sm },
   filterChip: {
     paddingVertical: Space.xs + 1,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     borderRadius: Radius.full },
   filterChipActive: {
     backgroundColor: colors.brand },
@@ -855,7 +855,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     height: 40,
     paddingHorizontal: Space.md,
     borderRadius: Radius.md,
@@ -885,7 +885,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
     ...Elevation.card },
   cardMedia: {
     width: cardW,
-    aspectRatio: 9 / 16,
+    aspectRatio: AspectRatio.portraitTall,
     backgroundColor: colors.surfaceAlt,
     overflow: 'hidden' },
   cardPlaceholder: {
@@ -905,7 +905,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
   cardOverlayRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs - 2,
+    gap: Space.xxs,
     alignSelf: 'flex-end' },
   viewCountPill: {
     flexDirection: 'row',
@@ -913,8 +913,8 @@ function createStyles(colors: ThemeColors, cardW: number) {
     gap: Space.xxs,
     backgroundColor: colors.overlay,
     borderRadius: Radius.full,
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2 },
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs },
   viewCountText: {
     color: colors.scrimTextPrimary,
     fontSize: TypographyV2.meta.size,
@@ -949,8 +949,8 @@ function createStyles(colors: ThemeColors, cardW: number) {
     alignSelf: 'flex-end',
     backgroundColor: colors.overlay,
     borderRadius: Radius.full,
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2 },
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs },
   frameCountText: {
     color: colors.scrimTextPrimary,
     fontSize: TypographyV2.meta.size,
@@ -1021,8 +1021,8 @@ function createStyles(colors: ThemeColors, cardW: number) {
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingHorizontal: Space.md + 4,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.mdLg,
     paddingVertical: Space.sm,
     borderRadius: Radius.full,
     backgroundColor: colors.brand,
@@ -1043,7 +1043,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 4,
+    paddingVertical: Space.smMd,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle },
   sheetRowText: {

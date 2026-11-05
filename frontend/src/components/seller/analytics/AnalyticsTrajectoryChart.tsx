@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control, Stroke } from '../../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { haptics } from '../../../utils/haptics';
 import { Canvas, Path, LinearGradient, vec, Skia, DashPathEffect } from '@shopify/react-native-skia';
@@ -200,7 +200,7 @@ export function AnalyticsTrajectoryChart({
                             ? colors.borderSubtle
                             : colors.textPrimary,
                           opacity: isZero && !isSelected ? 0.35 : 1,
-                          borderRadius: 2,
+                          borderRadius: Radius.xs,
                         },
                         isSelected && styles.barPillarSelected,
                       ]}
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: Space.sm,
@@ -314,7 +314,6 @@ const styles = StyleSheet.create({
   peakBadgeText: {
     fontSize: TypographyV2.meta.size - 1,
     fontFamily: FontFamily.bold,
-    letterSpacing: 0.3,
   },
 
   chartRow: {

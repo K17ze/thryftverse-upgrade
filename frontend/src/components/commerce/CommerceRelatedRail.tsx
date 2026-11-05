@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, PressScale, CommerceLayout, FontFamily } from '../../theme/designTokens';
+import { CommerceLayout, FontFamily, LetterSpacing, PressScale, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { CachedImage } from '../CachedImage';
@@ -139,7 +139,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: Space.md,
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
-    letterSpacing: -0.3 },
+ },
   scrollContent: {
     paddingHorizontal: Space.md,
     gap: Space.sm + Space.xs },
@@ -175,7 +175,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold,
     color: colors.scrimTextPrimary,
-    letterSpacing: 0.3 },
+ },
   cardBody: {
     paddingTop: Space.sm },
   cardTitle: {

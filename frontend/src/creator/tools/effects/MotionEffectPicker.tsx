@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   touch: {
     alignItems: 'center',
     minWidth: Control.hit,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
   },
   thumbWrap: {

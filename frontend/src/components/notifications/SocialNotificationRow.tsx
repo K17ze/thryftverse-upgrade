@@ -9,12 +9,14 @@ import {
   NotificationRowBase,
   NotificationThumbnail } from './NotificationRowBase';
 import {
+  Control,
   Radius,
   FontFamily,
   Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { Ionicons } from '@expo/vector-icons';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
+import { IconSize } from '../../theme/iconTokens';
 
 /**
  * The glyph shown in the avatar circle when the actor has no avatar image,
@@ -128,7 +130,6 @@ export function SocialNotificationRow({
       style={styles.avatarWrap}
       accessibilityRole="button"
       accessibilityLabel={t('a11y.viewProfile', { name: actorName })}
-      hitSlop={8}
       hapticFeedback="light"
     >
       {avatar}
@@ -137,13 +138,13 @@ export function SocialNotificationRow({
     <View style={styles.avatarWrap}>{avatar}</View>
   );
 
-  // Trailing: object thumbnail (smaller, secondary) — the same per-type
-  // glyph stands in when the object carries no image.
+  // Trailing: object thumbnail (smaller, secondary). No image → no tile:
+  // glyph placeholders duplicated the leading visual and read as noise
+  // (2026-11-04 notification-surface pass, DEP-025).
   const trailing = event.objectRef ? (
     <NotificationThumbnail
       uri={objectImage}
-      fallbackIcon={fallbackIcon}
-      size={40}
+      size={IconSize.xxl}
       colors={colors}
     />
   ) : undefined;
@@ -213,9 +214,16 @@ export function describeSocialEvent(
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    avatarWrap: {
-      alignItems: 'center',
-      justifyContent: 'center' },
+  // The avatar is 40 and the profile target used to reach 56 only through
+  // `hitSlop={8}` — a box padded from outside its own bounds, which overlaps the
+  // row's other controls. The wrapper now declares the floor box (`Control.hit`
+  // = 44dp) and the avatar stays the 40dp media it is: the target is the box, the
+  // 40 is what is drawn inside it.
+  avatarWrap: {
+    minWidth: Control.hit,
+    minHeight: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center' },
     avatar: {
       width: 40,
       height: 40,

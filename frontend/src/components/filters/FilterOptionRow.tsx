@@ -4,6 +4,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { createFilterStyles } from './filterStyles';
 
 interface Props {
@@ -64,7 +65,9 @@ function FilterOptionRowBase({
       activeOpacity={0.6}
       hapticFeedback={role === 'radio' ? 'selection' : 'light'}
       accessibilityRole={role}
-      accessibilityState={role === 'radio' ? { selected } : { checked: selected }}
+      // Both roles report through `checked`: radios announced via `selected`
+      // are silent on VoiceOver, which reserves that state for tabs.
+      accessibilityState={{ checked: selected }}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
     >
@@ -72,11 +75,14 @@ function FilterOptionRowBase({
       <Text
         style={[styles.optionText, selected && styles.optionTextSelected]}
         numberOfLines={1}
+        // The row's 56pt floor is a minHeight, so larger OS text grows the
+        // row instead of being clipped by a fixed height.
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       >
         {label}
       </Text>
       {count != null && count > 0 ? (
-        <Text style={styles.optionCount} accessibilityElementsHidden>
+        <Text style={styles.optionCount} accessibilityElementsHidden maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           ({count.toLocaleString()})
         </Text>
       ) : null}

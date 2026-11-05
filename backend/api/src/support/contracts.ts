@@ -205,6 +205,7 @@ export interface SupportArticleVersion {
 
 export interface SupportKnowledgeSearchResult {
   articleId: string;
+  slug: string;
   articleVersionId: string;
   title: string;
   snippet: string;

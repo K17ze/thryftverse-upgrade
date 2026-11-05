@@ -179,6 +179,7 @@ import {
   enqueueAnalyticsAggregationJob,
   enqueuePushReceiptReconciliationJob,
   enqueueScheduledPublicationSweepJob,
+  enqueueListingScheduleSweepJob,
   enqueueMediaIngestReconcileJob,
   enqueueMultipartSessionSweepJob,
   enqueueOrphanUploadIntentSweepJob,
@@ -498,6 +499,16 @@ import {
 } from './routes/auctionBidTerms.js';
 import { registerListingInteractionRoutes } from './routes/listings.js';
 import { registerListingMarketRoutes } from './routes/listingMarket.js';
+import { registerListingPricingRoutes } from './routes/listingPricing.js';
+import { registerListingLifecycleRoutes } from './routes/listingLifecycle.js';
+import {
+  listingAutoRelistMaxSchema,
+  listingReturnPolicySchema,
+  listingScheduledAtSchema,
+  listingShippingOptionsSchema,
+  resolvePdpReturnPolicy,
+} from './lib/listingCommerceFields.js';
+import { parseSellerSustainabilityTags } from '../../../packages/contracts/sustainabilityTags.js';
 import { checkFraudNonBlocking } from './lib/fraudDetection.js';
 import { FraudShadowScoringService } from './lib/fraudShadowScoring.js';
 import { evaluateRisk, recordEntityLink, recordExecution } from './lib/riskDecision.js';
@@ -11627,6 +11638,8 @@ function stopPushReceiptReconciliationScheduler(): void {
 
 let scheduledPublicationSweepTimer: NodeJS.Timeout | null = null;
 let scheduledPublicationStartupTimer: NodeJS.Timeout | null = null;
+let listingScheduleSweepTimer: NodeJS.Timeout | null = null;
+let listingScheduleStartupTimer: NodeJS.Timeout | null = null;
 
 function startScheduledPublicationSweepScheduler(): void {
   if (scheduledPublicationSweepTimer) {
@@ -11661,6 +11674,42 @@ function stopScheduledPublicationSweepScheduler(): void {
   clearInterval(scheduledPublicationSweepTimer);
   scheduledPublicationSweepTimer = null;
 }
+
+// Promotes listings whose scheduled_at has come due (status 'scheduled' ->
+// activation-gated 'active'). 30s cadence, mirrors the publication sweep.
+function startListingScheduleSweepScheduler(): void {
+  if (listingScheduleSweepTimer) {
+    return;
+  }
+  const enqueueSweep = () => {
+    void enqueueListingScheduleSweepJob('scheduled').catch((error) => {
+      app.log.error({ err: error }, 'Failed scheduling listing schedule sweep job');
+    });
+  };
+  listingScheduleSweepTimer = setInterval(enqueueSweep, 30_000);
+  listingScheduleSweepTimer.unref?.();
+  listingScheduleStartupTimer = setTimeout(enqueueSweep, 10_000);
+  listingScheduleStartupTimer.unref?.();
+}
+
+function stopListingScheduleSweepScheduler(): void {
+  if (listingScheduleStartupTimer) {
+    clearTimeout(listingScheduleStartupTimer);
+    listingScheduleStartupTimer = null;
+  }
+  if (!listingScheduleSweepTimer) {
+    return;
+  }
+  clearInterval(listingScheduleSweepTimer);
+  listingScheduleSweepTimer = null;
+}
+
+// Promotes listings whose scheduled_at has come due (status 'scheduled' →
+// activation-gated 'active'). Mirrors the publication-sweep cadence: 30s
+// interval + 10s startup probe, both unref'd and cleared on shutdown.
+
+
+
 
 // ─── Media ingest reconciliation ────────────────────────────────────────────
 // The durable media_processing_jobs row commits before the BullMQ enqueue —
@@ -18106,6 +18155,15 @@ app.post('/listings', {
     // but silently stripped here — wired through now.
     materialComposition: z.string().min(1).max(500).optional(),
     weightKg: z.number().positive().max(1000).optional(),
+    // Stock on hand (migration 392) + seller sustainability tags (390).
+    quantityAvailable: z.number().int().min(1).max(999).optional(),
+    sustainabilityTags: z.array(z.string()).max(5).refine(tags=>{try{parseSellerSustainabilityTags(tags);return true;}catch{return false;}},'Unsupported seller sustainability tag').optional(),
+    // Structured commerce fields (migration 395) — typed validators in
+    // lib/listingCommerceFields.ts; absent = NULL column.
+    shippingOptions: listingShippingOptionsSchema.optional(),
+    returnPolicy: listingReturnPolicySchema.optional(),
+    scheduledAt: listingScheduledAtSchema.optional(),
+    autoRelistMax: listingAutoRelistMaxSchema.optional(),
     // Structured per-category specifics (listings.attributes JSONB) —
     // validated against the category-attribute registry when provided.
     attributes: listingAttributesSchema.optional(),
@@ -18237,6 +18295,9 @@ app.post('/listings', {
     targetStatus === 'active' && publishOutcome !== 'allow'
       ? 'risk_pending'
       : targetStatus;
+  if (payload.scheduledAt && effectiveStatus === 'active') {
+    effectiveStatus = 'scheduled';
+  }
 
   const listingText = `${payload.title}\n${payload.description}`;
   const textModerationResult = await moderateListingText(payload.id, listingText);
@@ -18371,9 +18432,11 @@ app.post('/listings', {
           id, seller_id, title, description, price_gbp, image_url,
           status, pause_source, category, subcategory, brand, size, condition,
           original_price_gbp, shipping_method, shipping_payer, min_offer_pct,
-          material_composition, weight_kg, attributes, accepts_offers
+          material_composition, weight_kg, attributes, accepts_offers,
+          quantity_available, sustainability_tags,
+          shipping_options, return_policy, scheduled_at, auto_relist_max
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21, COALESCE($22::integer, 1), $23::text[], $24::jsonb, $25::jsonb, $26, COALESCE($27::smallint, 0))
         ON CONFLICT (id) DO UPDATE
         SET title = EXCLUDED.title,
             description = EXCLUDED.description,
@@ -18396,6 +18459,12 @@ app.post('/listings', {
             weight_kg = COALESCE(EXCLUDED.weight_kg, listings.weight_kg),
             attributes = COALESCE(EXCLUDED.attributes, listings.attributes),
             accepts_offers = COALESCE(EXCLUDED.accepts_offers, listings.accepts_offers),
+            quantity_available = COALESCE($22::integer, listings.quantity_available),
+            sustainability_tags = CASE WHEN $28::boolean THEN EXCLUDED.sustainability_tags ELSE listings.sustainability_tags END,
+            shipping_options = COALESCE(EXCLUDED.shipping_options, listings.shipping_options),
+            return_policy = COALESCE(EXCLUDED.return_policy, listings.return_policy),
+            scheduled_at = COALESCE(EXCLUDED.scheduled_at, listings.scheduled_at),
+            auto_relist_max = COALESCE(EXCLUDED.auto_relist_max, listings.auto_relist_max),
             updated_at = NOW()
         WHERE listings.seller_id = EXCLUDED.seller_id
         RETURNING id
@@ -18427,6 +18496,13 @@ app.post('/listings', {
         payload.materialComposition ?? null,
         payload.weightKg ?? null,
         payload.attributes !== undefined ? JSON.stringify(payload.attributes) : null,
+        payload.quantityAvailable ?? null,
+        parseSellerSustainabilityTags(payload.sustainabilityTags ?? []),
+        payload.shippingOptions !== undefined ? JSON.stringify(payload.shippingOptions) : null,
+        payload.returnPolicy !== undefined ? JSON.stringify(payload.returnPolicy) : null,
+        payload.scheduledAt ?? null,
+        payload.autoRelistMax ?? null,
+        payload.sustainabilityTags !== undefined,
       ],
     );
     if (!inserted.rowCount) {
@@ -18720,7 +18796,17 @@ app.get('/listings/:listingId', async (request, reply) => {
     attributes: Record<string, unknown> | null;
     min_offer_pct: number | null;
     accepts_offers: boolean;
+    quantity_available: number | null;
+    sustainability_tags: string[] | null;
+    shipping_options: unknown;
+    return_policy: unknown;
+    scheduled_at: string | null;
+    auto_relist_max: number | null;
+    auto_relist_count: number | null;
     seller_username: string | null;
+    seller_avatar: string | null;
+    seller_location: string | null;
+    seller_created_at: string | null;
   }>(
     `
       SELECT
@@ -18730,7 +18816,9 @@ app.get('/listings/:listingId', async (request, reply) => {
         l.updated_at, l.media_frozen_at,
         l.sustainability_grade, l.material_composition, l.weight_kg,
         l.attributes, l.min_offer_pct, l.accepts_offers,
-        u.username AS seller_username
+        l.quantity_available, l.sustainability_tags, l.shipping_options, l.return_policy, l.scheduled_at, l.auto_relist_max, l.auto_relist_count,
+        u.username AS seller_username, u.avatar AS seller_avatar,
+        u.location AS seller_location, u.created_at AS seller_created_at
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
       WHERE l.id = $1
@@ -18762,9 +18850,37 @@ app.get('/listings/:listingId', async (request, reply) => {
     }
   }
 
-  const [mediaByListing, sellerPolicies] = await Promise.all([
+  const [mediaByListing, sellerPolicies, sellerTrustResult] = await Promise.all([
     loadListingMedia(readDb, [listingId]),
     loadPublishedSellerPolicies(readDb, row.seller_id),
+    // Trimmed seller-trust projection for the PDP seller card — same
+    // published-review and settled-order filters as routes/sellers.ts,
+    // one round-trip. The full dossier still loads via /sellers/:id.
+    row.seller_id
+      ? readDb.query<{
+          avg_rating: string | null;
+          review_count: string;
+          completed_sales: string;
+          response_rate: string | null;
+        }>(
+          `SELECT
+             (SELECT AVG(r.rating) FILTER (WHERE NOT r.is_auto)::numeric(3,2)
+                FROM order_reviews r
+                LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+               WHERE r.seller_id = $1
+                 AND COALESCE(ps.state, 'published') IN ('published', 'restored')) AS avg_rating,
+             (SELECT COUNT(*)::text
+                FROM order_reviews r
+                LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+               WHERE r.seller_id = $1
+                 AND COALESCE(ps.state, 'published') IN ('published', 'restored')) AS review_count,
+             (SELECT COUNT(*)::text FROM orders
+               WHERE seller_id = $1 AND status IN ('paid', 'shipped', 'delivered', 'completed')) AS completed_sales,
+             (SELECT response_rate FROM seller_trust WHERE user_id = $1 LIMIT 1) AS response_rate
+          `,
+          [row.seller_id],
+        )
+      : Promise.resolve({ rows: [] as { avg_rating: string | null; review_count: string; completed_sales: string; response_rate: string | null }[] }),
   ]);
   const listingMedia = mediaByListing.get(listingId) ?? [];
 
@@ -18883,6 +18999,12 @@ app.get('/listings/:listingId', async (request, reply) => {
       originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
       shippingMethod: row.shipping_method,
       shippingPayer: row.shipping_payer,
+      quantityAvailable: row.quantity_available ?? 1,
+      sustainabilityTags: row.sustainability_tags ?? [],
+      shippingOptions: row.shipping_options ?? null,
+      scheduledAt: row.scheduled_at ?? null,
+      autoRelistMax: row.auto_relist_max ?? 0,
+      autoRelistCount: row.auto_relist_count ?? 0,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       mediaFrozenAt: row.media_frozen_at,
@@ -18908,10 +19030,13 @@ app.get('/listings/:listingId', async (request, reply) => {
         ? {
             id: row.seller_id,
             username: row.seller_username,
-            avatar: null,
-            rating: null,
-            reviewCount: null,
-            location: null,
+            avatar: row.seller_avatar ?? null,
+            rating: sellerTrustResult.rows[0]?.avg_rating != null ? Number(sellerTrustResult.rows[0].avg_rating) : null,
+            reviewCount: sellerTrustResult.rows[0]?.review_count != null ? Number(sellerTrustResult.rows[0].review_count) : 0,
+            completedSales: sellerTrustResult.rows[0]?.completed_sales != null ? Number(sellerTrustResult.rows[0].completed_sales) : 0,
+            responseRate: sellerTrustResult.rows[0]?.response_rate != null ? Number(sellerTrustResult.rows[0].response_rate) : null,
+            memberSince: row.seller_created_at ?? null,
+            location: row.seller_location ?? null,
           }
         : null,
       // Per spec 04_DIRECT Â§5: backend-backed engagement summary.
@@ -18934,6 +19059,7 @@ app.get('/listings/:listingId', async (request, reply) => {
       currency: 'GBP',
       shippingMethod: row.shipping_method,
       shippingPayer: row.shipping_payer,
+      shippingOptions: row.shipping_options ?? null,
       sellerPolicies,
       protectionPolicy: {
         available: true,
@@ -18941,12 +19067,7 @@ app.get('/listings/:listingId', async (request, reply) => {
         summary:
           'Items covered by Thryftverse Buyer Protection. If your item doesn\u2019t arrive or doesn\u2019t match the description, you may be eligible for a refund.',
       },
-      returnPolicy: {
-        accepted: null,
-        windowDays: null,
-        conditions: null,
-        summary: 'Return policy confirmed at checkout based on seller status and your location.',
-      },
+      returnPolicy: resolvePdpReturnPolicy(row.return_policy),
       authenticity,
     },
   };
@@ -20017,6 +20138,12 @@ app.patch('/listings/:listingId', async (request, reply) => {
   // Seller offer opt-out (migration 378) — false closes the listing to
   // offers; POST /listings/:id/offers then rejects with OFFERS_DISABLED.
   add('accepts_offers', payload.acceptsOffers);
+  add('quantity_available', payload.quantityAvailable);
+  add('sustainability_tags', payload.sustainabilityTags);
+  add('shipping_options', payload.shippingOptions !== undefined ? JSON.stringify(payload.shippingOptions) : undefined);
+  add('return_policy', payload.returnPolicy !== undefined ? JSON.stringify(payload.returnPolicy) : undefined);
+  add('scheduled_at', payload.scheduledAt);
+  add('auto_relist_max', payload.autoRelistMax);
   const imageSetIndex = sets.findIndex((entry) => entry.startsWith('image_url ='));
 
   // Media-manifest fields carry no column write of their own — they are
@@ -21409,6 +21536,7 @@ registerListingInteractionRoutes({ app, db, readDb, optionalAuthenticate, ensure
 
 // W27-B: public per-listing bid/ask market book — readDb only, aggregates only.
 registerListingMarketRoutes({ app, readDb });
+registerListingPricingRoutes({ app, readDb, optionalAuthenticate });
 // â”€â”€ Agent runs: durable execution status â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 app.get('/agent-runs', async (request) => {
@@ -43903,6 +44031,7 @@ const start = async () => {
     startPushReceiptReconciliationScheduler();
     startAutoFeedbackSweepScheduler();
     startScheduledPublicationSweepScheduler();
+    startListingScheduleSweepScheduler();
     startMediaIngestReconcileScheduler();
     startMultipartSessionSweepScheduler();
     startOrphanIntentSweepScheduler();
@@ -46178,6 +46307,7 @@ registerListingIntelligenceRoutes({
 });
 
 registerListingTemplateRoutes({ app, db, readDb, resolveAuthenticatedUserId });
+registerListingLifecycleRoutes({ app, db });
 registerChatComposerStateRoutes({ app, db, resolveAuthenticatedUserId });
 registerVoiceMessageRoutes({ app, db, resolveAuthenticatedUserId });
 
@@ -46237,6 +46367,7 @@ const shutdown = async () => {
   stopPushReceiptReconciliationScheduler();
   stopAutoFeedbackSweepScheduler();
   stopScheduledPublicationSweepScheduler();
+  stopListingScheduleSweepScheduler();
   stopMediaIngestReconcileScheduler();
   stopMultipartSessionSweepScheduler();
   stopOrphanIntentSweepScheduler();

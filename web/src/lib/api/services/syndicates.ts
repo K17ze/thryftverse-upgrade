@@ -25,6 +25,16 @@
  */
 
 import { ApiRequestError, fetchJson, isRecord } from '../http';
+import {
+  parseCoOwnSyndicateExecutionsResponse,
+  parseCoOwnSyndicatePageResponse,
+  parseCoOwnSyndicateResponse,
+} from '../../../../../packages/contracts/coown.js';
+import type {
+  CoOwnSyndicateExecutionContract,
+  CoOwnSyndicateMemberContract,
+  CoOwnSyndicateReadContract,
+} from '../../../../../packages/contracts/coown.js';
 import type {
   ContributionIssue,
   Syndicate,
@@ -35,70 +45,31 @@ import type {
 
 // ── Wire shapes ───────────────────────────────────────────────────────
 
-interface SyndicateMemberApi {
-  id: string;
-  userId: string;
-  username: string;
-  displayName?: string | null;
-  avatar?: string | null;
-  role: 'organizer' | 'member';
-  contributionGbp: number | string;
-  joinedAt: string;
-}
-
-interface SyndicateExecutionApi {
-  id: string;
-  kind: 'contribution' | 'purchase' | 'refund' | 'note';
-  actorUsername?: string | null;
-  amountGbp?: number | string | null;
-  units?: number | null;
-  note?: string | null;
-  at: string;
-}
-
-interface SyndicateApi {
-  id: string;
-  name: string;
-  assetId: string;
-  organizerId: string;
-  organizerUsername: string;
-  memberCap: number;
-  unitsTarget: number;
-  minContributionGbp: number | string;
-  maxContributionGbp: number | string;
-  termsNote?: string | null;
-  status: string;
-  members?: SyndicateMemberApi[];
-  executions?: SyndicateExecutionApi[];
-  createdAt: string;
-}
+type SyndicateMemberApi = CoOwnSyndicateMemberContract;
+type SyndicateExecutionApi = CoOwnSyndicateExecutionContract;
+type SyndicateApi = CoOwnSyndicateReadContract;
 
 // ── Boundary mapping — parse once here, never in components ───────────
 
-const STATUS_VALUES: readonly SyndicateStatus[] = ['open', 'executed', 'dissolved'];
-
 function mapMember(row: SyndicateMemberApi): SyndicateMember {
   return {
-    id: String(row.id),
-    userId: String(row.userId),
-    username: String(row.username),
+    id: row.id,
+    userId: row.userId,
+    username: row.username,
     displayName: row.displayName ?? null,
     avatar: row.avatar ?? null,
-    role: row.role === 'organizer' ? 'organizer' : 'member',
-    contributionGbp: Number(row.contributionGbp) || 0,
-    joinedAt: String(row.joinedAt),
+    role: row.role,
+    contributionGbp: row.contributionGbp,
+    joinedAt: row.joinedAt,
   };
 }
 
 function mapExecution(row: SyndicateExecutionApi): SyndicateExecution {
   return {
     id: String(row.id),
-    kind:
-      row.kind === 'contribution' || row.kind === 'purchase' || row.kind === 'refund'
-        ? row.kind
-        : 'note',
+    kind: row.kind,
     actorUsername: row.actorUsername ?? null,
-    amountGbp: row.amountGbp == null ? null : Number(row.amountGbp) || 0,
+    amountGbp: row.amountGbp ?? null,
     units: row.units ?? null,
     note: row.note ?? null,
     at: String(row.at),
@@ -107,20 +78,17 @@ function mapExecution(row: SyndicateExecutionApi): SyndicateExecution {
 
 function mapSyndicate(row: SyndicateApi): Syndicate {
   return {
-    id: String(row.id),
-    name: String(row.name),
-    assetId: String(row.assetId),
-    organizerId: String(row.organizerId),
-    organizerUsername: String(row.organizerUsername),
-    memberCap: Number(row.memberCap) || 0,
-    unitsTarget: Number(row.unitsTarget) || 0,
-    minContributionGbp: Number(row.minContributionGbp) || 0,
-    maxContributionGbp: Number(row.maxContributionGbp) || 0,
+    id: row.id,
+    name: row.name,
+    assetId: row.assetId,
+    organizerId: row.organizerId,
+    organizerUsername: row.organizerUsername,
+    memberCap: row.memberCap,
+    unitsTarget: row.unitsTarget,
+    minContributionGbp: row.minContributionGbp,
+    maxContributionGbp: row.maxContributionGbp,
     termsNote: row.termsNote ?? null,
-    // An unknown status must never render as open — treat it as closed.
-    status: STATUS_VALUES.includes(row.status as SyndicateStatus)
-      ? (row.status as SyndicateStatus)
-      : 'dissolved',
+    status: row.status,
     members: (row.members ?? []).map(mapMember),
     executions: (row.executions ?? []).map(mapExecution),
     createdAt: String(row.createdAt),
@@ -155,14 +123,10 @@ export async function fetchSyndicates(
   } = {},
   signal?: AbortSignal,
 ): Promise<SyndicatesPage> {
-  const payload = await fetchJson<{
-    ok?: boolean;
-    items?: SyndicateApi[];
-    nextCursor?: string | null;
-  }>(`/co-own/syndicates${toQuery(params)}`, undefined, { signal });
+  const payload = parseCoOwnSyndicatePageResponse<SyndicateApi>(await fetchJson<unknown>(`/co-own/syndicates${toQuery(params)}`, undefined, { signal }));
   return {
     items: (payload.items ?? []).map(mapSyndicate),
-    nextCursor: payload.nextCursor ?? null,
+    nextCursor: payload.nextCursor,
   };
 }
 
@@ -174,11 +138,11 @@ export async function fetchSyndicate(
   signal?: AbortSignal,
 ): Promise<Syndicate | null> {
   try {
-    const payload = await fetchJson<{ ok: boolean; syndicate?: SyndicateApi }>(
+    const payload = parseCoOwnSyndicateResponse<SyndicateApi>(await fetchJson<unknown>(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}`,
       undefined,
       { signal },
-    );
+    ));
     return payload.ok && payload.syndicate ? mapSyndicate(payload.syndicate) : null;
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 404) return null;
@@ -193,15 +157,11 @@ export async function fetchSyndicateExecutions(
   options: { limit?: number } = {},
   signal?: AbortSignal,
 ): Promise<{ serverTimestamp: string | null; items: SyndicateExecution[] }> {
-  const payload = await fetchJson<{
-    ok?: boolean;
-    serverTimestamp?: string | null;
-    items?: SyndicateExecutionApi[];
-  }>(
+  const payload = parseCoOwnSyndicateExecutionsResponse(await fetchJson<unknown>(
     `/co-own/syndicates/${encodeURIComponent(syndicateId)}/executions${toQuery({ limit: options.limit })}`,
     undefined,
     { signal },
-  );
+  ));
   return {
     serverTimestamp: payload.serverTimestamp ?? null,
     items: (payload.items ?? []).map(mapExecution),
@@ -233,7 +193,7 @@ export interface NewSyndicateApiInput {
 /** POST /co-own/syndicates — opens a pool; the caller becomes its
  *  organizer member (committed total starts at 0 until they contribute). */
 export async function createSyndicate(input: NewSyndicateApiInput): Promise<Syndicate> {
-  const payload = await fetchJson<{ ok: true; syndicate: SyndicateApi }>(
+  const payload = parseCoOwnSyndicateResponse<SyndicateApi>(await fetchJson<unknown>(
     '/co-own/syndicates',
     {
       method: 'POST',
@@ -241,7 +201,7 @@ export async function createSyndicate(input: NewSyndicateApiInput): Promise<Synd
       body: JSON.stringify(input),
     },
     { maxRetries: 0 },
-  );
+  ));
   return mapSyndicate(payload.syndicate);
 }
 
@@ -252,7 +212,7 @@ export async function contributeToSyndicate(
   syndicateId: string,
   input: { amountGbp: number; idempotencyKey: string },
 ): Promise<{ syndicate: Syndicate; funded: boolean }> {
-  const payload = await fetchJson<{ ok: true; syndicate: SyndicateApi; funded?: boolean }>(
+  const rawPayload = await fetchJson<unknown>(
     `/co-own/syndicates/${encodeURIComponent(syndicateId)}/contributions`,
     {
       method: 'POST',
@@ -261,7 +221,10 @@ export async function contributeToSyndicate(
     },
     { maxRetries: 0 },
   );
-  return { syndicate: mapSyndicate(payload.syndicate), funded: payload.funded === true };
+  const payload = parseCoOwnSyndicateResponse<SyndicateApi>(rawPayload);
+  const funded = (rawPayload as { funded?: unknown }).funded;
+  if (typeof funded !== 'boolean') throw new TypeError('Invalid Co-Own syndicate contribution response funded');
+  return { syndicate: mapSyndicate(payload.syndicate), funded };
 }
 
 /** POST /co-own/syndicates/:id/withdrawals — releases escrowed units back
@@ -271,7 +234,7 @@ export async function withdrawFromSyndicate(
   syndicateId: string,
   input: { amountGbp: number; idempotencyKey: string },
 ): Promise<Syndicate> {
-  const payload = await fetchJson<{ ok: true; syndicate: SyndicateApi }>(
+  const payload = parseCoOwnSyndicateResponse<SyndicateApi>(await fetchJson<unknown>(
     `/co-own/syndicates/${encodeURIComponent(syndicateId)}/withdrawals`,
     {
       method: 'POST',
@@ -279,7 +242,7 @@ export async function withdrawFromSyndicate(
       body: JSON.stringify(input),
     },
     { maxRetries: 0 },
-  );
+  ));
   return mapSyndicate(payload.syndicate);
 }
 
@@ -287,11 +250,11 @@ export async function withdrawFromSyndicate(
  *  queued pooled buy against the asset's primary allocation and records
  *  proportional member holdings. Requires a funded, still-open pool. */
 export async function executeSyndicate(syndicateId: string): Promise<Syndicate> {
-  const payload = await fetchJson<{ ok: true; syndicate: SyndicateApi }>(
+  const payload = parseCoOwnSyndicateResponse<SyndicateApi>(await fetchJson<unknown>(
     `/co-own/syndicates/${encodeURIComponent(syndicateId)}/execute`,
     { method: 'POST' },
     { maxRetries: 0 },
-  );
+  ));
   return mapSyndicate(payload.syndicate);
 }
 

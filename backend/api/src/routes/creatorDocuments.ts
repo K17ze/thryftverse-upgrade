@@ -277,7 +277,7 @@ const MusicLayerPayloadSchema = z.object({
   artistName: z.string().max(120).optional(),
   artworkUrl: z.string().optional(),
   previewUrl: z.string().optional(),
-  // Upload receipts for the audio + artwork assets - walked by the
+  // Upload receipts for the audio + artwork assets — walked by the
   // server's extractMediaReferences (roles 'music-audio'/'music-artwork').
   previewFinalizationId: z.string().optional(),
   previewMediaAssetId: z.string().optional(),

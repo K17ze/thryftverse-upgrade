@@ -21,6 +21,7 @@ import { PasswordStrengthBar } from '../components/settings/PasswordStrengthBar'
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
 import { FlagshipScreen, FlagshipHeader, FlagshipStickyFooter, FlagshipFormSection } from '../components/flagship';
+import { IconSize } from '../theme/iconTokens';
 
 export default function ChangePasswordScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -74,7 +75,7 @@ export default function ChangePasswordScreen() {
   };
 
   const eyeIcon = (
-    <AnimatedPressable onPress={() => setIsSecure(!isSecure)} hitSlop={HitSlop.around(20)} accessibilityRole="button" accessibilityLabel={isSecure ? 'Show passwords' : 'Hide passwords'}>
+    <AnimatedPressable onPress={() => setIsSecure(!isSecure)} hitSlop={HitSlop.around(IconSize.md)} accessibilityRole="button" accessibilityLabel={isSecure ? 'Show passwords' : 'Hide passwords'}>
       <AppIcon
         name={isSecure ? 'eyeOff' : 'eye'}
         size="md"
@@ -267,7 +268,7 @@ function createStyles(colors: ThemeColors) {
     matchDot: {
       width: Space.sm,
       height: Space.sm,
-      borderRadius: Space.sm / 2 },
+      borderRadius: Space.xs },
     matchText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.medium },

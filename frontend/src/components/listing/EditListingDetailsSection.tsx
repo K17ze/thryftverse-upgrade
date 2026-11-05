@@ -16,6 +16,10 @@ interface EditListingDetailsSectionProps {
   title: string;
   onChangeTitle: (v: string) => void;
   category: string;
+  subcategory: string;
+  /** No children under the picked root — the type row shows "optional"
+   *  and stays disabled (same affordance as the sell form's type row). */
+  subcategoryDisabled: boolean;
   brand: string;
   size: string;
   condition: string;
@@ -38,6 +42,8 @@ export function EditListingDetailsSection({
   title,
   onChangeTitle,
   category,
+  subcategory,
+  subcategoryDisabled,
   brand,
   size,
   condition,
@@ -105,6 +111,21 @@ export function EditListingDetailsSection({
         onPress={() => onOpenPicker('Category')}
         disabled={isEditingRestricted}
         accessibilityLabel={t('listing:edit.selectCategory')}
+      />
+      <EditListingHairline />
+
+      {/* ── Type (second-level taxonomy) — editable like create; disabled
+          until the picked root actually has children. A category change
+          resets the value in the screen's picker handler. ── */}
+      <EditListingPickerRow
+        label={t('listing:create.subcategory')}
+        value={subcategory}
+        placeholder={t('listing:edit.selectSubcategory')}
+        status={subcategory ? 'filled' : 'optional'}
+        icon="chevron-forward"
+        onPress={() => onOpenPicker('Subcategory')}
+        disabled={isEditingRestricted || subcategoryDisabled}
+        accessibilityLabel={t('listing:edit.selectSubcategory')}
       />
       <EditListingHairline />
 

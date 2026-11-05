@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
-import { Radius, Space, Stroke } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /**
@@ -224,14 +224,14 @@ const styles = StyleSheet.create({
   pillLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.25 },
+ },
   pillLabelMd: {
     fontSize: TypographyV2.meta.size },
   // ── Block variant (formerly PremiumStatusPill) ─────────────────────
   blockBase: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.smMd,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
@@ -246,16 +246,17 @@ const styles = StyleSheet.create({
     paddingVertical: Space.xsSm,
     borderRadius: Radius.md },
   dot: {
-    width: 6,
-    height: 6,
-    borderRadius: Radius.sm },
+    // The 6dp presence indicator the references name (`comp_indicator_default_
+    // container_size` → `Space.xsSm`) — a circle, so `Radius.full`.
+    width: Space.xsSm,
+    height: Space.xsSm,
+    borderRadius: Radius.full },
   blockIcon: {
     marginRight: 0 },
   blockLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.3,
     textTransform: 'capitalize' },
   blockLabelSm: {
     fontSize: TypographyV2.meta.size,
-    letterSpacing: 0.2 } });
+ } });

@@ -86,7 +86,7 @@ const progressOverlayStyles = StyleSheet.create({
     borderRadius: RadiusRoleValue.contentBlock,
     borderWidth: Stroke.hairline,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     ...Elevation.none,
   },
   row: {

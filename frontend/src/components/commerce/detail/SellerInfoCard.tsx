@@ -194,7 +194,7 @@ export function SellerInfoCard({
         {!isOwner && onMessage ? (
           <Pressable
             onPress={() => handleAction(onMessage)}
-            hitSlop={HitSlop.around(20)}
+            hitSlop={HitSlop.around(IconSize.md)}
             style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}
             accessibilityLabel={tt('detail.messageSellerA11y', { name: seller.username })}
             accessibilityRole="button"
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    minHeight: 44 },
+    minHeight: Control.hit },
   // Identity region is the shop navigation target. It flexes so the
   // trailing actions never get squeezed, and the press feedback covers
   // the avatar + name as one unit.
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily },
   identityText: {
     flex: 1,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
     flexShrink: 1,
     minWidth: 0 },
   nameRow: {
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   awayBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2,
+    gap: Space.xxs,
     flexShrink: 0 },
   awayBadgeText: {
     fontSize: TypographyV2.meta.size,
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
   sublineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   sublineText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     paddingHorizontal: Space.sm + Space.xs,
     paddingVertical: Space.xs + 1,
-    minHeight: 32,
+    minHeight: Control.chromeCompact,
     justifyContent: 'center',
     flexShrink: 0 },
   followPillText: {

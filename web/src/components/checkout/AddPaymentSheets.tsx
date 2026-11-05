@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from 'react';
 import { DATA_MODE } from '@/lib/api/client';
+import { StripeCardSetupSheet } from './StripeCardSetupSheet';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
@@ -234,10 +235,12 @@ export function AddCardSheet({
   open,
   onClose,
   onSave,
+  onComplete,
 }: {
   open: boolean;
   onClose: () => void;
   onSave: (p: Omit<PaymentMethod, 'id' | 'isDefault'>) => void;
+  onComplete?: () => void;
 }) {
   const [form, setForm] = useState<CardForm>(EMPTY_CARD);
   const [errors, setErrors] = useState<Partial<CardForm>>({});
@@ -289,28 +292,7 @@ export function AddCardSheet({
   // local form would mint a row checkout could never charge. The sheet
   // says so instead of collecting a PAN it cannot use.
   if (DATA_MODE === 'live') {
-    return (
-      <Sheet open={open} onClose={onClose} title="Add payment card">
-        <div className="flex flex-col items-start gap-4">
-          <div className="flex items-start gap-3">
-            <Icon name="lock" size={18} className="mt-0.5 shrink-0 text-commerce-trust" />
-            <div>
-              <p className="text-body text-text-primary">
-                Cards are added through secure tokenisation
-              </p>
-              <p className="mt-1 text-caption text-text-secondary">
-                We never store card numbers — new cards are collected by our payment provider.
-                Add a card in the Thryftverse app and it appears here automatically. Saved cards
-                and the 1ZE wallet still work on web checkout.
-              </p>
-            </div>
-          </div>
-          <Button variant="outline" size="lg" fullWidth onClick={onClose}>
-            Got it
-          </Button>
-        </div>
-      </Sheet>
-    );
+    return <StripeCardSetupSheet open={open} onClose={onClose} onComplete={() => { onComplete?.(); onClose(); }} />;
   }
 
   return (

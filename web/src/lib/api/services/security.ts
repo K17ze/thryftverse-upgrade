@@ -26,6 +26,27 @@ import type {
 
 // ── Session inventory ───────────────────────────────────────────────────────
 
+export interface CompromiseIncident { caseId: string; state: string; detectedAt: string; detectedBy: string; sessionsRevokedCount: number | null; payoutHoldActive: boolean; withdrawalHoldActive: boolean; protectedChangeHoldActive: boolean; recoveryMethod: string | null; recoveryStartedAt: string | null; cooldownUntil: string | null; nextAction: { label: string; route: string }; supportRoute: string; impactedCapabilities: string[] }
+export async function declareAccountCompromise(details?: string) {
+  const payload = await fetchJson<{ ok: boolean; incident: Pick<CompromiseIncident, 'caseId' | 'state' | 'nextAction' | 'impactedCapabilities'> }>('/account-security/incidents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(details ? { details } : {}) }, { maxRetries: 0 });
+  return payload.incident;
+}
+export async function fetchCompromiseIncident(caseId: string, signal?: AbortSignal) {
+  const payload = await fetchJson<{ ok: boolean; incident: CompromiseIncident }>(`/account-security/incidents/${encodeURIComponent(caseId)}`, undefined, { signal });
+  return payload.incident;
+}
+export async function createAccountRecoveryChallenge(caseId: string, factor: 'email' | 'phone' | 'totp' | 'passkey' = 'email') {
+  const payload = await fetchJson<{ ok: boolean; challenge: { challengeId: string; factor: string; expiresInSeconds: number } }>(`/account-security/recovery/${encodeURIComponent(caseId)}/challenges`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ factor }) }, { maxRetries: 0 });
+  return payload.challenge;
+}
+export async function verifyAccountRecoveryChallenge(caseId: string, challengeId: string, proof: string) {
+  return fetchJson<{ ok: boolean; verified: boolean; restoreToken: string; nextAction: { label: string; route: string } }>(`/account-security/recovery/${encodeURIComponent(caseId)}/challenges/${encodeURIComponent(challengeId)}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proof }) }, { maxRetries: 0 });
+}
+export async function restoreAccountAccess(caseId: string, restoreToken: string) {
+  const payload = await fetchJson<{ ok: boolean; restoration: { caseId: string; state: string; cooldownUntil: string; monitoredUntil: string; nextAction: { label: string; route: string } } }>(`/account-security/incidents/${encodeURIComponent(caseId)}/restore`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restoreToken }) }, { maxRetries: 0 });
+  return payload.restoration;
+}
+
 interface ApiSecuritySession extends SecuritySession {
   userAgent?: string | null;
   isRevoked?: boolean;

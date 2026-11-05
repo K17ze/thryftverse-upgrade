@@ -145,7 +145,10 @@ const collectSites = (): Site[] => {
         continue;
       }
       if (sides.length) {
-        const values = sides.map((s) => Number(s[1]));
+        // Reader fix 2026-11-03: s[1] is the side name, s[2] is its value. Reading the
+        // name made every four-side object 'asymmetric' no matter what it said, so four
+        // equal-sided literals hid in the wrong register. Values, not names.
+        const values = sides.map((s) => Number(s[2]));
         const equal = values.length === 4 && values.every((v) => v === values[0]);
         sites.push({ file: file_, line, raw, kind: equal ? 'equal-literal' : 'asymmetric-literal', drawnBox: null, smallestSide: Math.min(...values) });
         continue;
@@ -166,21 +169,54 @@ const byKind = (kind: Site['kind']) => sites.filter((s) => s.kind === kind);
  * expressions). Each one is a class that is still open, with the reason it is open
  * and what would close it. A number going up means new debt was added; a number
  * going down is the point.
+ *
+ * Re-anchored 2026-11-03 (wave-35) with this reader against the current tree: 533
+ * `hitSlop` props, 392 derived on every side, 54 derived vertically, 9 equal-sided,
+ * 26 asymmetric, 52 other expressions. The same pass fixes this reader: it parsed a
+ * side's NAME (`Number(s[1])`) instead of its value, so every four-side numeric
+ * object filed itself as 'asymmetric' no matter what it said. Counts that crossed
+ * that fix are marked where they moved.
+ * Fresh basis, this run's own evidence, not carried over: in the aapt2-decoded
+ * resource tables of all four reference APKs the named touch dimensions are boxes on
+ * controls, and 48dp is the dominant box in the touch band — 41 named occurrences
+ * across depok, eBay, Pinterest and Vinted (`abc_action_button_min_height_material`,
+ * eBay `min_touch_target_unit`, Depop `click_area_height`, Vinted `unit_11`), with
+ * 48/64/56 as the box ladder (.flagship/nov03-rea/CROSS-REFERENCE.md,
+ * normalized-reference-tokens.json). The wave closed call sites by giving each
+ * control the box it draws, which is the shape the references declare.
  */
 const OPEN_CLASS_CEILINGS = {
   // No box is stated at the call site, so the control's size cannot be read from the
   // text next to it. Closing this means reading those files and giving the control a
   // box of its own - which is what the reference applications do.
-  'equal-literal': 142, // measured: 142
+  // 76 -> 9 measured 2026-11-03 (wave-35): 67 closed by deriving the slop from the box
+  // the control draws (ledger .flagship/nov03-rea/hitarea-sweep-ledger.json; mapping
+  // audited to preserve every replaced numeric box, .flagship/nov03-rea/attribution-audit.json).
+  // The five sites whose file states a different box were re-derived from what they draw
+  // (standard glyph -> IconSize.standard; a control declaring minHeight: Control.row ->
+  // Control.row). Fifteen text controls that name no box keep the compact derivation as a
+  // recorded floor guarantee — every text control is taller than the assumed glyph, so the
+  // target only grew relative to the literal it replaced — and are listed open debt.
+  // The 9 that remain: explicit `hitSlop={0}` states (a stated "no slop here") and sites
+  // the ledger recorded as already at or above derivation.
+  'equal-literal': 9, // measured 2026-11-03: 9
   // Clearance deliberately differs per side. Some of these are right; some are the
   // same defect in a shape that hides it. Each needs the file read, not a rule.
-  'asymmetric-literal': 246, // measured: 246
+  // 44 -> 26 measured 2026-11-03: the wave closed 18 four-side-equal objects that the
+  // buggy reader had filed here (under the fixed reader they would have been
+  // equal-sided); the 26 left genuinely differ per side and stay open for per-file
+  // reading.
+  'asymmetric-literal': 26, // measured 2026-11-03: 26
   // Values taken from a token that is not a derivation (Control.hit / 2 and similar).
   // These are decisions about a box that has to be checked against that box.
-  'other-expression': 56, // measured by this file's own reader: 56
+  // 52 -> 52: wave-35 neither opened nor closed this class; each remains a decision
+  // that needs the file read.
+  'other-expression': 52, // measured 2026-11-03: 52, unchanged
   // Derived vertically, left alone horizontally: the control sits in a row, and the
   // honest fix there is a wider box, which needs a device before it can be verified.
-  'derived-vertical-only': 125, // measured: 125
+  // 54 -> 54: unchanged by wave-35 (it rewrote boxes, not the horizontal decision);
+  // this class closes only with device-verified row boxes.
+  'derived-vertical-only': 54, // measured 2026-11-03: 54, unchanged
 } as const;
 
 describe('touch area is derived from the box a control draws', () => {

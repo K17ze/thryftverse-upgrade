@@ -4,6 +4,7 @@ import { useStore } from '../../store/useStore';
 import { listCoOwnAssets, fetchCoOwnHoldings } from '../../services/marketApi';
 import { fetchFollowCounts } from '../../services/profileApi';
 import { fetchLooksFromApi, type LookApiItem } from '../../services/looksApi';
+import { fetchMoodboards, type Moodboard } from '../../services/moodboardApi';
 import { fetchMyStorefront, type StorefrontResponse } from '../../services/storefrontApi';
 import { parseApiError } from '../../lib/apiClient';
 import { useSellerTrust } from '../../platform/product';
@@ -118,6 +119,26 @@ export function useMyProfileData(userId: string | undefined) {
     }
   }, [userId]);
 
+  // Boards tab — the owner's own moodboards via /me/moodboards (owned +
+  // member boards, private included — web parity for the self surface).
+  const [myBoards, setMyBoards] = useState<Moodboard[]>([]);
+  const [boardsLoading, setBoardsLoading] = useState(false);
+  const [boardsError, setBoardsError] = useState(false);
+
+  const loadMyBoards = useCallback(async () => {
+    if (!userId) return;
+    setBoardsLoading(true);
+    setBoardsError(false);
+    try {
+      const boards = await fetchMoodboards();
+      setMyBoards(boards);
+    } catch {
+      setBoardsError(true);
+    } finally {
+      setBoardsLoading(false);
+    }
+  }, [userId]);
+
   // Own storefront — announcement + seller-authored policies for the About
   // tab. Focus-refreshed so edits made in Edit Profile appear on return.
   // Failure leaves null; the tab falls back to platform/trust copy.
@@ -130,12 +151,13 @@ export function useMyProfileData(userId: string | undefined) {
   useFocusEffect(
     useCallback(() => {
       void loadMyLooks();
+      void loadMyBoards();
       if (userId) {
         fetchMyStorefront()
           .then(setMyStorefront)
           .catch(() => {});
       }
-    }, [loadMyLooks, userId]),
+    }, [loadMyLooks, loadMyBoards, userId]),
   );
 
   useEffect(() => {
@@ -159,6 +181,10 @@ export function useMyProfileData(userId: string | undefined) {
     looksLoading,
     looksError,
     loadMyLooks,
+    myBoards,
+    boardsLoading,
+    boardsError,
+    loadMyBoards,
     myStorefront,
   };
 }

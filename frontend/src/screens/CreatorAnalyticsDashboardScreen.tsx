@@ -22,6 +22,7 @@ import type { ContentRankingItem } from '../services/creatorAnalyticsApi';
 import {
   useCreatorAnalyticsDashboard,
   useCreatorPayout } from '../hooks/creatoranalytics';
+import { IconSize } from '../theme/iconTokens';
 import {
   CreatorAnalyticsPeriodSelector,
   CreatorAnalyticsFreshnessStrip,
@@ -227,7 +228,7 @@ export default function CreatorAnalyticsDashboardScreen() {
         {/* ── 4. SUPPRESSED DIMENSIONS — inline callout ─────────────── */}
         {currentSummary.suppressedDimensions.length > 0 && (
           <View style={styles.suppressedCallout}>
-            <AppIcon concept="info" size={13} color="textMuted" decorative />
+            <AppIcon concept="info" size={IconSize.xs} color="textMuted" decorative />
             <Text style={[styles.suppressedText, { color: colors.textMuted }]}>
               {currentSummary.suppressedDimensions
                 .map((d) => `${SUPPRESSED_DIMENSION_LABELS[d.dimension] ?? d.dimension} ${SUPPRESSED_REASON_LABELS[d.reason] ?? 'unavailable'}`)

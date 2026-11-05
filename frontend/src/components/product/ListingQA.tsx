@@ -1,21 +1,15 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  TextInput } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { Alert } from 'react-native';
+import { useHaptic } from '../../hooks/useHaptic';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { useStore } from '../../store/useStore';
-import { useHaptic } from '../../hooks/useHaptic';
 import { useToast } from '../../context/ToastContext';
 import { useSignupWall } from '../../hooks/useSignupWall';
 import { SkeletonBlock } from '../flagship';
@@ -471,7 +465,7 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm,
     marginBottom: Space.md,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt },
   blockedNoticeText: {
@@ -482,7 +476,7 @@ function createStyles(colors: ThemeColors) {
   emptyWrap: {
     alignItems: 'center',
     paddingVertical: Space.lg,
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   emptyText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -551,7 +545,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.sm,
     backgroundColor: colors.brandSubtle,

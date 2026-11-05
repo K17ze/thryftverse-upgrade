@@ -276,7 +276,7 @@ export function ReturnCaseLedgerRow({
             accessibilityRole="button"
             accessibilityLabel={actionControl.accessibleLabel}
             accessibilityHint="Opens the actions available on this return"
-            hitSlop={HitSlop.around(12)}
+            hitSlop={HitSlop.around(IconSize.micro)}
             style={({ pressed }) => [
               styles.actionControl,
               pressed && styles.actionControlPressed,

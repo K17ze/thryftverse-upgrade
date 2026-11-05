@@ -130,7 +130,7 @@ export function useCheckoutInstruments(): CheckoutInstruments {
         addAddress,
         addPaymentMethod: () => {
           throw new Error(
-            'Cards are added through secure provider tokenisation — not available on web checkout.',
+            'Use the browser Stripe card setup sheet to save a provider token.',
           );
         },
       };

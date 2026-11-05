@@ -1,12 +1,15 @@
 import React from 'react';
-import { View, Text, TextInput, Pressable } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
+import { PriceInput } from '../price/PriceInput';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useCurrencyContext } from '../../context/CurrencyContext';
 import { convertGbpToDisplayAmount } from '../../utils/currencyAuthoringFlows';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { offerShippingNote } from '../../utils/checkoutFlow';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
+import { MakeOfferExplainerCard } from './MakeOfferExplainerCard';
 
 export interface MakeOfferPriceSectionProps {
   isCounterOffer: boolean;
@@ -20,6 +23,10 @@ export interface MakeOfferPriceSectionProps {
   /** Entered amount sits under the floor — show the honest floor + the
    *  message-seller reroute instead of a doomed submit. */
   isOfferBelowFloor: boolean;
+  /** Who pays shipping on this listing — the shipping-delta line under the
+   *  amount field states the fact only when the record carries it. */
+  shippingPayer?: string | null;
+  shippingMethod?: string | null;
   onMessageSeller: () => void;
   onChangeOffer: (value: string) => void;
   onQuickOffer: (percentage: number) => void;
@@ -37,6 +44,8 @@ export function MakeOfferPriceSection({
   discountPct,
   offerFloorGbp,
   isOfferBelowFloor,
+  shippingPayer,
+  shippingMethod,
   onMessageSeller,
   onChangeOffer,
   onQuickOffer,
@@ -46,6 +55,11 @@ export function MakeOfferPriceSection({
   const { currencySymbol, formatFromFiat } = useFormattedPrice();
   const { currencyCode, fxRates } = useCurrencyContext();
   const quickOfferPercentages = [0.8, 0.9, 0.95];
+  // DEP-035/038: the shipping-delta line sits under the amount field so the
+  // buyer sees the total-cost implication before the CTA — the same fact the
+  // PDP dock, purchase sheet and detail offer sheet state, resolved by the
+  // shared helper. Null when the listing record carries neither fact.
+  const shippingNote = offerShippingNote(shippingPayer, shippingMethod);
 
   return (
     /* ── Price input ──
@@ -57,26 +71,39 @@ export function MakeOfferPriceSection({
        like a number, not a form field — so we use a larger,
        centered layout with a hairline underline. */
     <View>
+    {/* The sheet explains before it asks for money: the stable explainer
+        row sits above the entry, exactly where the reference sheet puts its
+        explainer CardView (DEP-035). The reactive below-floor notice below
+        stays — different job, same floor fact. */}
+    <MakeOfferExplainerCard offerFloorGbp={offerFloorGbp} />
     <View style={styles.priceSection}>
       <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
         {isCounterOffer ? t('offers:make.label.yourCounterOffer') : t('offers:make.label.yourOffer')}
       </Text>
 
-      <View style={[styles.priceInputContainer, { borderBottomColor: colors.border }]}>
-        <Text style={[styles.currencySymbol, { color: colors.brand }]}>
-          {currencySymbol}
-        </Text>
-        <TextInput
-          style={[styles.priceInput, { color: colors.textPrimary }]}
-          value={offerPrice}
-          onChangeText={onChangeOffer}
-          keyboardType="decimal-pad"
-          selectionColor={colors.brand}
-          placeholderTextColor={colors.textMuted}
-          placeholder="0.00"
-          accessibilityLabel={t('offers:make.a11y.offerAmount')}
-        />
-      </View>
+      {/* The amount is the visual object — currency glyph at display weight,
+          hairline underline, tabular figures. Same shared price component the
+          filter entry and the buyout form use (`components/price/PriceInput`);
+          the offer grammar is text entry throughout, never a slider (DEP-036). */}
+      <PriceInput
+        variant="amount"
+        value={offerPrice}
+        onChangeText={onChangeOffer}
+        placeholder="0.00"
+        accessibilityLabel={t('offers:make.a11y.offerAmount')}
+      />
+
+      {/* Shipping delta — the total-cost implication under the field, before
+          the CTA (DEP-035/038). Same muted fact-row grammar as the floor
+          context rows below; absent when the listing states no shipping fact. */}
+      {shippingNote ? (
+        <View style={styles.contextRow}>
+          <AppIcon name="cube-outline" size="sm" color="textSecondary" accessible={false} />
+          <Text style={[styles.contextText, { color: colors.textSecondary }]}>
+            {shippingNote}
+          </Text>
+        </View>
+      ) : null}
 
       {/* Discount indicator — dynamic, shows how much below asking */}
       {discountPct != null && (
@@ -101,7 +128,6 @@ export function MakeOfferPriceSection({
               key={pct}
               style={[styles.quickOfferChip, { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle }]}
               onPress={() => onQuickOffer(pct)}
-              hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={t('offers:make.a11y.quickOffer', { percent: Math.round(pct * 100), amount: `${currencySymbol}${displayAmount.toFixed(0)}` })}
             >

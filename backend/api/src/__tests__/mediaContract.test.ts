@@ -436,6 +436,16 @@ describe('multipart recovery contract', () => {
     expect(writes.some(({ sql }) => sql.startsWith('INSERT INTO upload_finalizations'))).toBe(true);
   });
 
+  it('completes a multipart look upload with the same look scope as single-PUT finalization', async () => {
+    mockStorage();
+    const { app, writes } = harness();
+    const response = await app.inject({ method: 'POST', url: '/uploads/multipart/session-1/complete', payload: { parts } });
+    expect(response.statusCode).toBe(200);
+    const write = writes.find(({ sql }) => sql.startsWith('INSERT INTO upload_finalizations'));
+    expect(write?.sql).toContain('$10, NOW()');
+    expect(write?.values?.[9]).toBe('look');
+  });
+
   it('recovers when S3 assembled the file but the completion response was lost', async () => {
     const send = mockStorage();
     send.mockImplementation(async (command) => {

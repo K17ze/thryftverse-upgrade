@@ -14,6 +14,7 @@ import {
   countEnabledPushNotificationToggles,
   DEFAULT_QUIET_HOURS,
   DEFAULT_SETTINGS_PREFERENCES,
+  DEVICE_SETTINGS_PREF_STORAGE_KEY,
   getStoredPushNotificationToggles,
   getStoredSettingsPreferences,
   PUSH_NOTIF_PREF_STORAGE_KEY,
@@ -56,13 +57,18 @@ describe('settings preference persistence', () => {
   });
 
   it('reads stored settings preferences when payload is valid', async () => {
-    asyncStorageMock.getItem.mockResolvedValueOnce(
-      JSON.stringify({ language: 'French (FR)', emailNotificationsEnabled: false, analyticsOptOut: true })
-    );
+    asyncStorageMock.getItem
+      .mockResolvedValueOnce(JSON.stringify({ language: 'French (FR)' }))
+      .mockResolvedValueOnce(JSON.stringify({ language: 'German (DE)', mySizes: ['legacy-private'] }))
+      .mockResolvedValueOnce(JSON.stringify({ emailNotificationsEnabled: false, analyticsOptOut: true }));
 
-    const preferences = await getStoredSettingsPreferences();
+    const preferences = await getStoredSettingsPreferences('account-a');
 
-    expect(asyncStorageMock.getItem).toHaveBeenCalledWith(SETTINGS_PREF_STORAGE_KEY);
+    expect(asyncStorageMock.getItem.mock.calls).toEqual([
+      [DEVICE_SETTINGS_PREF_STORAGE_KEY],
+      [SETTINGS_PREF_STORAGE_KEY],
+      ['thryftverse:settings-account-pref:v1:account-a'],
+    ]);
     expect(preferences).toEqual({
       language: 'French (FR)',
       emailNotificationsEnabled: false,
@@ -99,7 +105,7 @@ describe('settings preference persistence', () => {
   });
 
   it('writes settings preferences to storage', async () => {
-    asyncStorageMock.setItem.mockResolvedValueOnce(undefined);
+    asyncStorageMock.setItem.mockResolvedValue(undefined);
 
     await setStoredSettingsPreferences({
       language: 'Spanish (ES)',
@@ -115,26 +121,31 @@ describe('settings preference persistence', () => {
       recommendationPersonalization: true,
       thirdPartySharing: false,
       autoTranslateMessages: false,
-    });
+    }, 'account-a');
 
-    expect(asyncStorageMock.setItem).toHaveBeenCalledWith(
-      SETTINGS_PREF_STORAGE_KEY,
-      JSON.stringify({
-        language: 'Spanish (ES)',
-        emailNotificationsEnabled: true,
-        quietHours: DEFAULT_QUIET_HOURS,
-        mySizes: [],
-        filterPresets: [],
-        analyticsOptOut: true,
-        developerMode: false,
-        biometricEnabled: true,
-        biometricLoginEnabled: false,
-        personalizedAds: false,
-        recommendationPersonalization: true,
-        thirdPartySharing: false,
-        autoTranslateMessages: false,
-      })
-    );
+    expect(asyncStorageMock.setItem.mock.calls).toEqual([
+      [DEVICE_SETTINGS_PREF_STORAGE_KEY, JSON.stringify({
+        language: 'Spanish (ES)', developerMode: false, biometricEnabled: true, biometricLoginEnabled: false,
+      })],
+      ['thryftverse:settings-account-pref:v1:account-a', JSON.stringify({
+        emailNotificationsEnabled: true, quietHours: DEFAULT_QUIET_HOURS, mySizes: [], filterPresets: [],
+        analyticsOptOut: true, personalizedAds: false, recommendationPersonalization: true,
+        thirdPartySharing: false, autoTranslateMessages: false,
+      })],
+    ]);
+  });
+  it('keeps unowned legacy private values quarantined while retaining safe device preferences', async () => {
+    asyncStorageMock.getItem
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(JSON.stringify({ language: 'Japanese (JA)', mySizes: ['legacy-size'], analyticsOptOut: true }))
+      .mockResolvedValueOnce(null);
+
+    const preferences = await getStoredSettingsPreferences('account-b');
+
+    expect(preferences.language).toBe('Japanese (JA)');
+    expect(preferences.mySizes).toEqual([]);
+    expect(preferences.analyticsOptOut).toBe(false);
+    expect(asyncStorageMock.setItem).not.toHaveBeenCalled();
   });
 });
 
@@ -155,9 +166,9 @@ describe('push notification toggle persistence', () => {
       JSON.stringify({ messages: false, offers: true, wishlist: 'invalid', unknown: false })
     );
 
-    const toggles = await getStoredPushNotificationToggles(defaultToggles);
+    const toggles = await getStoredPushNotificationToggles(defaultToggles, 'account-a');
 
-    expect(asyncStorageMock.getItem).toHaveBeenCalledWith(PUSH_NOTIF_PREF_STORAGE_KEY);
+    expect(asyncStorageMock.getItem).toHaveBeenCalledWith(`${PUSH_NOTIF_PREF_STORAGE_KEY}:account-a`);
     expect(toggles).toEqual({
       messages: false,
       offers: true,
@@ -181,10 +192,10 @@ describe('push notification toggle persistence', () => {
     };
 
     asyncStorageMock.setItem.mockResolvedValueOnce(undefined);
-    await setStoredPushNotificationToggles(nextToggles);
+    await setStoredPushNotificationToggles(nextToggles, 'account-a');
 
     expect(asyncStorageMock.setItem).toHaveBeenCalledWith(
-      PUSH_NOTIF_PREF_STORAGE_KEY,
+      `${PUSH_NOTIF_PREF_STORAGE_KEY}:account-a`,
       JSON.stringify(nextToggles)
     );
   });

@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.row,
     borderTopWidth: StyleSheet.hairlineWidth },
   pressed: {

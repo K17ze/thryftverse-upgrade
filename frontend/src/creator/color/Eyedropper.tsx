@@ -187,7 +187,7 @@ export function Eyedropper({
               accessibilityLabel={`Pick color ${toHexString(entry.color).toUpperCase()}`}
               accessibilityHint="Picks this color"
               accessibilityRole="button"
-              hitSlop={HitSlop.around(36)}
+              hitSlop={HitSlop.around(Control.chrome)}
             />
           ))}
           {palette.length === 0 && (

@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { HitSlop } from '../../theme/designTokens';
+import { HitSlop, LetterSpacing } from '../../theme/designTokens';
 
 import {
   View,
@@ -42,6 +42,7 @@ import {
 
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../navigation/types";
+import { IconSize } from '../../theme/iconTokens';
 
 export type ChatMessageItemNavigation = NativeStackNavigationProp<
   RootStackParamList,
@@ -153,7 +154,7 @@ export function ChatMessageItem({
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      letterSpacing: 0.4,
+      letterSpacing: LetterSpacing.caps,
       textTransform: 'uppercase' },
 
     msgRow: {
@@ -377,7 +378,7 @@ export function ChatMessageItem({
           onPress={() => onToggleMessageSelection(msg.id)}
           activeOpacity={0.7}
           hapticFeedback="light"
-          hitSlop={HitSlop.around(14)}
+          hitSlop={HitSlop.around(IconSize.xs)}
           accessibilityRole="button"
           accessibilityLabel={
             selectedMessageIds.has(msg.id)
@@ -631,11 +632,11 @@ const dividerStyles = StyleSheet.create({
     flex: 1,
     height: StyleSheet.hairlineWidth },
   badge: {
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs,
     borderRadius: Radius.full },
   text: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.3,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' } });

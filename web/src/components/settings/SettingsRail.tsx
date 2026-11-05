@@ -25,6 +25,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
+import { scrollElementTo } from '@/lib/lenis';
 import {
   SETTINGS_DESTINATIONS,
   settingsSectionId,
@@ -96,7 +97,7 @@ function AnchorLink({
         const el = document.getElementById(id);
         if (!el) return;
         e.preventDefault();
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollElementTo(el);
         window.history.replaceState(null, '', `#${id}`);
       }}
       className={`pressable flex min-h-11 items-center rounded-md px-3 text-body ${

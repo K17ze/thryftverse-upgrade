@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Radius, FontFamily } from '../../../theme/designTokens';
+import { FontFamily, LetterSpacing, Radius, Space } from '../../../theme/designTokens'
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type {
   CommerceDetailFamily,
@@ -148,7 +148,7 @@ export function CommerceDetailIdentity({
           ) : null}
           {showDiscountBadge ? (
             <View style={[styles.discountBadge, { backgroundColor: colors.danger }]}>
-              <Text style={[styles.discountBadgeText, { color: colors.textInverse }]}>
+              <Text style={[styles.discountBadgeText, { color: colors.onDanger }]}>
                 {showDiscountBadge}
               </Text>
             </View>
@@ -217,16 +217,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.priceHero.size,
     lineHeight: TypographyV2.priceHero.lineHeight + 2,
     fontFamily: TypographyV2.priceHero.fontFamily,
-    letterSpacing: -0.5 },
+ },
   titleDirect: {
     fontSize: TypographyV2.priceList.size,
     lineHeight: TypographyV2.priceList.lineHeight + 2,
     fontFamily: FontFamily.medium,
-    letterSpacing: -0.2 },
+ },
   titleAuction: {
     fontSize: TypographyV2.priceHero.size - 2,
     lineHeight: TypographyV2.priceHero.lineHeight - 1,
-    letterSpacing: -0.4 },
+ },
   titleCoOwn: {
     // Pillar 1: rescale from 28pt (priceHero) to 20pt (priceList) so the
     // Co-Own title matches the item-detail typography scale. A 28pt title
@@ -235,11 +235,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     // Pinterest, Masterworks) and aligns with the dock's priceList value.
     fontSize: TypographyV2.priceList.size,
     lineHeight: TypographyV2.priceList.lineHeight + 3,
-    letterSpacing: -0.3 },
+ },
   titleMedia: {
     fontSize: TypographyV2.priceHero.size - 1,
     lineHeight: TypographyV2.priceHero.lineHeight - 1,
-    letterSpacing: -0.6,
     textShadowColor: colors.shadow,
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 12 },
@@ -276,12 +275,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.priceList.size + 2,
     lineHeight: TypographyV2.priceList.lineHeight + 3,
     fontFamily: TypographyV2.priceList.fontFamily,
-    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'] },
   primaryValueMedia: {
     fontSize: TypographyV2.priceList.size + 2,
     lineHeight: TypographyV2.priceList.lineHeight + 3,
-    letterSpacing: -0.3,
     textShadowColor: colors.shadow,
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 8 },
@@ -297,11 +294,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   // Discount badge — small danger-tinted pill with the savings %.
   // eBay pattern: draws the eye to the deal without dominating.
   discountBadge: {
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
     alignSelf: 'flex-start',
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   discountBadgeText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

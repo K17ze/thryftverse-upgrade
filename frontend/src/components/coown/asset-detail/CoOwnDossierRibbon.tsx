@@ -7,7 +7,7 @@ import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space } from '../../../theme/designTokens';
+import { Control, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import { formatContractRatePercent } from '../assetFeeDisclosure';
@@ -94,8 +94,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
-    minHeight: 56,
+    paddingVertical: Space.smPlus,
+    minHeight: Control.topBar,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },

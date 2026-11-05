@@ -32,6 +32,7 @@ import { ShipmentDetails } from '../components/orders/ShipmentDetails';
 import { TransactionBreakdown } from '../components/orders/TransactionBreakdown';
 import { OrderSupportSection } from '../components/orders/OrderSupportSection';
 import { OrderAuthenticationSection } from '../components/orders/OrderAuthenticationSection';
+import { OrderVerificationDecision } from '../components/orders/OrderVerificationDecisionCard';
 import { ReturnCaseCard } from '../components/orders/ReturnCaseCard';
 import { FullscreenMediaViewer } from '../components/product/FullscreenMediaViewer';
 import { returnCaseEvidenceViewerMedia } from '../components/returns/ReturnCaseClaimFacts';
@@ -64,6 +65,8 @@ import {
 import {
   orderDetailScreenStyles as styles,
   createOrderDetailThemedStyles } from '../components/orders/orderDetailScreenStyles';
+import { HitSlop } from '../theme/designTokens';
+import { IconSize } from '../theme/iconTokens';
 
 type RouteT = RouteProp<RootStackParamList, 'OrderDetail'>;
 
@@ -273,7 +276,7 @@ export default function OrderDetailScreen() {
             <Text style={[styles.refreshErrorText, themed.refreshErrorText]}>{loadError}</Text>
             <Pressable
               onPress={() => { haptics.tap(); void refreshOrder(false); }}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
               accessibilityRole="button"
               accessibilityLabel="Retry refresh"
             >
@@ -470,6 +473,17 @@ export default function OrderDetailScreen() {
               authentication={orderAuthentication}
               verificationRequested={true}
             />
+            <View style={[styles.sectionDivider, themed.sectionDivider]} />
+          </>
+        ) : null}
+
+        {/* 7b-2. Buyer decision on a differs_* verification verdict. Renders
+            nothing unless the record is awaiting a decision, so it is mounted
+            unconditionally — the browser has had these two writes all along
+            and a mobile buyer could only watch the status. */}
+        {orderId ? (
+          <>
+            <OrderVerificationDecision orderId={orderId} />
             <View style={[styles.sectionDivider, themed.sectionDivider]} />
           </>
         ) : null}

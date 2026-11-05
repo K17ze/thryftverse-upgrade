@@ -8,6 +8,7 @@ import {
   ScrollView } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { AppIcon } from '../../components/common/AppIcon';
+import { FlagshipState } from '../../components/flagship/FlagshipState';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp, RootStackParamList } from '../../navigation/types';
 import {
@@ -15,7 +16,7 @@ import {
   withTiming,
   withSpring } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { IconGrammar, HitSlop, Space } from '../../theme/designTokens';
+import { Control, IconGrammar, HitSlop, Space } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { CreatorDraftService, DRAFT_UNDO_WINDOW_MS, type DraftMeta } from '../core/projectStore/drafts';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -238,7 +239,11 @@ export function CreatorDraftListScreen() {
           <Text style={styles.headerTitle}>Drafts</Text>
           <View style={styles.organizeBtn} />
         </View>
-        <DraftListSkeleton />
+        {/* Wave-38b: route the draft-list skeleton through FlagshipState's
+            `skeleton` slot — same geometry (the skeleton owns its layout),
+            plus the shared live-region announcement the bare skeleton
+            lacked. */}
+        <FlagshipState variant="loading" skeleton={<DraftListSkeleton />} />
       </View>
     );
   }
@@ -328,7 +333,7 @@ export function CreatorDraftListScreen() {
         <View style={{ padding: Space.md }} accessibilityLiveRegion="polite">
           <Text style={{ color: colors.textSecondary }}>{error}</Text>
           <Pressable onPress={() => { void loadDrafts(); }} accessibilityRole="button" accessibilityLabel="Retry loading drafts"
-            style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+            style={({ pressed }) => ({ minHeight: Control.hit, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
             <Text style={{ color: colors.textPrimary }}>Retry</Text>
           </Pressable>
         </View>
@@ -345,7 +350,7 @@ export function CreatorDraftListScreen() {
           <View style={styles.emptyState}>
             <Text style={styles.emptyTitle}>No drafts in this folder</Text>
             <Pressable onPress={() => setFolderFilter('all')} accessibilityRole="button" accessibilityLabel="Show all drafts"
-              style={{ minHeight: 44, justifyContent: 'center' }}>
+              style={{ minHeight: Control.hit, justifyContent: 'center' }}>
               <Text style={styles.emptyCtaText}>Show all drafts</Text>
             </Pressable>
           </View>

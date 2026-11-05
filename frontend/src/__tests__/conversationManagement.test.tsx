@@ -19,6 +19,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
+import { setAccountScope } from '../lib/accountScope';
 import { useStore } from '../store/useStore';
 import { useConversationManagementData } from '../hooks/useConversationManagementData';
 import { resolveConversationIdentity } from '../components/chat/ConversationManagementRow';
@@ -53,6 +54,7 @@ vi.mock('../services/accountApi', async (importOriginal) => ({
 }));
 
 function resetStore() {
+  setAccountScope(null);
   useStore.setState(useStore.getInitialState(), true);
 }
 
@@ -256,6 +258,8 @@ describe('quick reply CRUD truth', () => {
 describe('chat privacy truth', () => {
   beforeEach(() => {
     resetStore();
+    setAccountScope('privacy-owner');
+    useStore.setState({ currentUser: { id: 'privacy-owner', username: 'privacy-owner', avatar: null }, isAuthenticated: true });
     vi.clearAllMocks();
   });
 

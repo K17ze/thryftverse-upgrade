@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { CachedImage } from '../CachedImage';
@@ -192,7 +192,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     gap: Space.sm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
-    minHeight: 56,
+    minHeight: Control.topBar,
   },
   repeatRow: {
     flexDirection: 'row',
@@ -221,7 +221,6 @@ const createStyles = (colors: any) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    letterSpacing: 0.5,
   },
   info: {
     flex: 1,

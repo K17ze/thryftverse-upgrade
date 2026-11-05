@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.sm,
     gap: Space.xs },
   filterChip: {
-    paddingVertical: Space.sm - 2,
+    paddingVertical: Space.xsSm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.full,
     borderWidth: Stroke.standard,

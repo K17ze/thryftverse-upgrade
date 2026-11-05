@@ -11,7 +11,7 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { Motion } from '../../theme/motionTokens';
-import { Space, Radius, Typography, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Typography, Stroke, IconSize, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -33,6 +33,56 @@ import type { CommerceStatusTone } from '../../utils/conversationClassification'
  */
 export type InboxDeliveryStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
 
+/**
+ * The reply/offer mark the inbox row carries for the last turn, mirroring
+ * eBay's `ReplyIcon.iconType` over
+ * `REPLY_TYPE = {AI_REPLIED, NOT_REPLIED, USER_REPLIED, OFFER, NONE}`
+ * (`com.ebay.mobile` 6.277.0.3, `ConversationCardConstants`, decoded from the
+ * shipped DEX `<clinit>`). `OFFER` is its own member there and is drawn as its
+ * own glyph here - it is never folded into a generic "replied" icon. `'none'`
+ * and an absent prop draw nothing.
+ */
+export type InboxReplyKind =
+  | 'ai_replied'
+  | 'not_replied'
+  | 'user_replied'
+  | 'offer'
+  | 'none';
+
+/**
+ * 56dp - the leading column the inbox row reserves for the thread avatar.
+ * eBay's `ConversationCardConstants` (`com.ebay.mobile` 6.277.0.3, `<clinit>`)
+ * sizes the avatar *container* at 56dp with 48dp art centred inside it.
+ * No token in `designTokens.ts` owns this role - the two 56s there are a bar
+ * height (`ChromeGeometry.tabBar`) and the utility-rail avatar
+ * (`AvatarSize.lg`) - so the container is named here with its source rather
+ * than borrowed from an unrelated rung. `InboxRow` reads it back to align the
+ * row separator with the text column.
+ */
+export const INBOX_AVATAR_SLOT_WIDTH = 56;
+
+/**
+ * 8dp - eBay's unread indicator dot (`ConversationCardConstants`). A mark for
+ * "unread" itself; two or more unread messages keep the count pill, which is
+ * a different mark and not what this token sizes.
+ */
+export const INBOX_UNREAD_DOT_SIZE = Space.sm;
+
+/**
+ * 16dp - eBay's reply/offer glyph (`ReplyIcon` is declared at 16dp in
+ * `ConversationCardConstants`). `IconSize.sm` is the ladder's 16pt rung; a
+ * second 16 written here would be a number the icon scale cannot audit.
+ */
+export const INBOX_REPLY_GLYPH_SIZE = IconSize.sm;
+
+interface ReplyGlyphSpec {
+  name: keyof typeof Ionicons.glyphMap;
+  color: string;
+  /** Spoken form appended to the row's accessibility label. */
+  a11y: string;
+  filled?: boolean;
+}
+
 export interface InboxConversationRowProps {
   displayTitle: string;
   lastMessage: string;
@@ -41,6 +91,18 @@ export interface InboxConversationRowProps {
   unreadCount?: number;
   /** Delivery state of the user's own last message (see type docs). */
   deliveryStatus?: InboxDeliveryStatus;
+  /**
+   * Reply/offer mark for the last turn (eBay `ReplyIcon.iconType`). Absent or
+   * `'none'` draws no glyph. Derived upstream from a real reply fact - the row
+   * never guesses it.
+   */
+  replyKind?: InboxReplyKind;
+  /**
+   * A label the backend authored for this conversation (eBay
+   * `Signal{type: REPEAT_BUYER}` `label`), rendered as a compact chip. Absent
+   * draws nothing, and this row never invents a signal to fill the space.
+   */
+  signalLabel?: string;
   isPinned: boolean;
   isMuted: boolean;
   isGroup: boolean;
@@ -120,6 +182,8 @@ function InboxConversationRowBase({
   unread,
   unreadCount,
   deliveryStatus,
+  replyKind,
+  signalLabel,
   isPinned,
   isMuted,
   isGroup,
@@ -171,11 +235,16 @@ function InboxConversationRowBase({
   const commerceThumbUri = contextThumbUri ?? (itemId ? itemThumbUri ?? null : null);
   const showCommerceThumb = !!commerceThumbUri;
 
+  // The tint is a *fill* role; the label is painted from the readable *Text*
+  // role. `success`/`warning`/`danger` as badge ink measure 2.04 / 2.82 / 2.07
+  // on their own tints (dark danger and success; light warning) — a status word
+  // is text, so it takes `*Text` (color.md CO-1/CO-3). Brand is a text-safe
+  // role already and keeps its tint pairing.
   const toneColors: Record<CommerceStatusTone, { bg: string; fg: string }> = {
     brand: { bg: colors.brandSubtle, fg: colors.brand },
-    success: { bg: colors.successSubtle, fg: colors.success },
-    warning: { bg: colors.warningSubtle, fg: colors.warning },
-    danger: { bg: colors.dangerSubtle, fg: colors.danger },
+    success: { bg: colors.successSubtle, fg: colors.successText },
+    warning: { bg: colors.warningSubtle, fg: colors.warningText },
+    danger: { bg: colors.dangerSubtle, fg: colors.dangerText },
     neutral: { bg: colors.surfaceAlt, fg: colors.textSecondary },
   };
   const tone = toneColors[commerceStatusTone] ?? toneColors.neutral;
@@ -194,6 +263,27 @@ function InboxConversationRowBase({
             : deliveryStatus === 'sent'
               ? { name: 'checkmark', color: colors.textMuted, a11y: 'sent' }
               : null;
+
+  // Reply/offer glyph — the reference's third independent status (beside the
+  // unread dot and the signal chip), not a restyling of the delivery mark.
+  // OFFER keeps its own glyph *and* its own colour role (warning, the
+  // commerce "attention" ink) so it can never be read as a generic reply.
+  const replyGlyph: ReplyGlyphSpec | null =
+    replyKind === 'offer'
+      ? { name: 'pricetag', color: colors.warningText, a11y: 'offer', filled: true }
+      : replyKind === 'ai_replied'
+        ? { name: 'sparkles', color: colors.brand, a11y: 'AI replied' }
+        : replyKind === 'user_replied'
+          ? { name: 'arrow-undo', color: colors.textSecondary, a11y: 'you replied' }
+          : replyKind === 'not_replied'
+            ? { name: 'chatbubble-outline', color: colors.textMuted, a11y: 'no reply yet' }
+            : null;
+
+  // Unread is one state with two weights: the dot for "unread" itself, the
+  // count pill once the server says more than one message is waiting. Both
+  // yield to a draft, exactly as the previous single pill did.
+  const showUnreadCount = unread && !draftText && unreadCount != null && unreadCount > 1;
+  const showUnreadDot = unread && !draftText && !showUnreadCount;
 
   const accessibilityParts: string[] = [
     displayTitle,
@@ -214,6 +304,10 @@ function InboxConversationRowBase({
   // Arabic for 1, 2 and 100. The count is handed over as a number either way.
   if (isGroup && memberCount) accessibilityParts.push(t('groups:members.totalCount', { count: memberCount }));
   if (commerceStatusLabel) accessibilityParts.push(commerceStatusLabel);
+  // New states speak last so the label of a row that carries none of them is
+  // byte-for-byte what it was before these props existed.
+  if (replyGlyph) accessibilityParts.push(replyGlyph.a11y);
+  if (signalLabel) accessibilityParts.push(signalLabel);
 
   return (
     <AnimatedPressable
@@ -228,7 +322,12 @@ function InboxConversationRowBase({
       testID={testID}
     >
       <View style={[styles.row, unread && styles.rowUnread]}>
-        <View style={styles.avatarWrap}>{avatarElement}</View>
+        <View
+          style={styles.avatarWrap}
+          testID={testID ? `${testID}-avatar-slot` : undefined}
+        >
+          {avatarElement}
+        </View>
         <View style={styles.body}>
           <View style={styles.topLine}>
             <View style={styles.nameRow}>
@@ -244,6 +343,16 @@ function InboxConversationRowBase({
               {isMuted && (
                 <AppIcon name="volume-mute" size="micro" color="textMuted" style={styles.metaIcon} decorative />
               )}
+              {signalLabel ? (
+                <View
+                  style={styles.signalChip}
+                  testID={testID ? `${testID}-signal-chip` : undefined}
+                >
+                  <Text style={styles.signalChipText} numberOfLines={1}>
+                    {signalLabel}
+                  </Text>
+                </View>
+              ) : null}
             </View>
             <Text
               style={[styles.time, unread && styles.timeUnread]}
@@ -269,10 +378,20 @@ function InboxConversationRowBase({
             {deliveryIcon ? (
               <AppIcon
                 name={deliveryIcon.name}
-                size={13}
+                size={IconSize.xs}
                 color={deliveryIcon.color}
                 style={styles.deliveryIcon}
                 decorative
+              />
+            ) : null}
+            {replyGlyph ? (
+              <AppIcon
+                name={replyGlyph.name}
+                size={INBOX_REPLY_GLYPH_SIZE}
+                color={replyGlyph.color}
+                variant={replyGlyph.filled ? 'filled' : 'outline'}
+                decorative
+                testID={testID ? `${testID}-reply-glyph` : undefined}
               />
             ) : null}
             {isTyping ? (
@@ -297,14 +416,27 @@ function InboxConversationRowBase({
                 </Text>
               </View>
             ) : null}
-            {unread && !draftText ? (
-              // Muted conversations keep their unread marker but at a
-              // subdued weight — "unread" is still true, just quiet.
-              <View style={[styles.unreadBadge, isMuted && styles.unreadBadgeMuted]}>
+            {showUnreadCount ? (
+              // Two or more unread messages: the count pill. `99+` is the
+              // existing ceiling and is deliberately unchanged.
+              <View
+                style={[styles.unreadBadge, isMuted && styles.unreadBadgeMuted]}
+                testID={testID ? `${testID}-unread-count` : undefined}
+              >
                 <Text style={[styles.unreadBadgeText, isMuted && styles.unreadBadgeTextMuted]}>
-                  {unreadCount && unreadCount > 1 ? (unreadCount > 99 ? '99+' : unreadCount) : ''}
+                  {unreadCount! > 99 ? '99+' : unreadCount}
                 </Text>
               </View>
+            ) : showUnreadDot ? (
+              // Muted conversations keep their unread marker but at a subdued
+              // weight — "unread" is still true, just quiet. The mark is
+              // decorative: the row's own label already says "unread".
+              <View
+                style={[styles.unreadDot, isMuted && styles.unreadDotMuted]}
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                testID={testID ? `${testID}-unread-dot` : undefined}
+              />
             ) : null}
           </View>
         </View>
@@ -331,7 +463,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm,
     minHeight: 68 },
   rowUnread: {},
+  // The declared 56dp leading column (see INBOX_AVATAR_SLOT_WIDTH). The
+  // avatar art is 48dp (`AvatarSize.thread`) and is centred in it, so the
+  // row's own box and touch target are untouched — only the column the next
+  // text line starts after moves.
   avatarWrap: {
+    width: INBOX_AVATAR_SLOT_WIDTH,
+    alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative' },
   body: {
     flex: 1,
@@ -349,6 +488,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     minWidth: 0 },
   // Name: Type.bodyStrong — clear, readable, emphasis on identity
   name: {
+    flexShrink: 1,
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
@@ -358,6 +498,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   metaIcon: {
     marginLeft: Space.xxs },
+  // Signal chip — a label the backend authored for this conversation (eBay
+  // `Signal`), never a state derived from the row's other props. It shrinks
+  // and truncates rather than pushing the identity line past its column.
+  signalChip: {
+    flexShrink: 1,
+    borderRadius: Radius.full,
+    backgroundColor: colors.surfaceAlt,
+    paddingHorizontal: Space.xs,
+    paddingVertical: Space.xxs },
+  signalChipText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: Typography.family.semibold,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    color: colors.textSecondary },
   // Timestamp: Type.caption — quiet metadata, tabular-nums for stable layout
   time: {
     fontSize: TypographyV2.meta.size,
@@ -407,7 +561,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size - 1,
     fontFamily: Typography.family.semibold,
     letterSpacing: TypographyV2.meta.letterSpacing },
-  // Unread count badge — compact pill, single unread shows empty dot-width.
+  // Unread marker — eBay's 8dp dot for "unread" itself (see
+  // INBOX_UNREAD_DOT_SIZE); the 18pt pill below is the separate count mark
+  // for two or more unread messages. Muted conversations keep whichever mark
+  // applies, at a subdued weight.
+  unreadDot: {
+    width: INBOX_UNREAD_DOT_SIZE,
+    height: INBOX_UNREAD_DOT_SIZE,
+    borderRadius: Radius.full,
+    backgroundColor: colors.brand },
+  unreadDotMuted: {
+    backgroundColor: colors.textMuted },
+  // Unread count pill — only for counts above one, with `99+` as the ceiling.
   unreadBadge: {
     minWidth: 18,
     height: 18,
@@ -427,10 +592,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textMuted },
   // Delivery status glyph — sits before the preview on the bottom line.
   deliveryIcon: {
-    marginRight: 1 },
-  // Commerce thumbnail — 40×40 listing context, rounded media edge.
+    // The nearest published step (xxs) rather than a 1pt strand; the glyph
+    // gap reads the same and the row now sits on the grid (spacing gate).
+    marginRight: Space.xxs },
+  // Commerce thumbnail — the published dock anchor, named rather than
+  // re-typed (wave-34 item 10); same 40px, now it retunes with the ladder.
   itemThumb: {
-    width: 40,
-    height: 40,
+    width: ThumbSize.dock,
+    height: ThumbSize.dock,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt } });

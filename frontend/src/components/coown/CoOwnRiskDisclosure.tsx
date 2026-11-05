@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { CoOwnRiskDisclosures } from '../../services/marketApi';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface CoOwnRiskDisclosureProps {
   /** Structured risk disclosures from the backend. When provided, these
@@ -93,7 +94,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
           style={({ pressed }) => [styles.expandBtn, pressed && styles.pressed]}
           accessibilityLabel={expanded ? 'Hide remaining risks' : `View all ${resolvedRisks.length} risks`}
           accessibilityRole="button"
-          hitSlop={HitSlop.around(14)}
+          hitSlop={HitSlop.around(IconSize.xs)}
         >
           <Text style={[styles.expandText, { color: colors.textSecondary }]}>
             {expanded ? 'Show fewer' : `View all risks`}
@@ -113,7 +114,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
           style={({ pressed }) => [styles.reportBtn, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel="Report an issue with this Co-Own asset"
-          hitSlop={HitSlop.around(14)}
+          hitSlop={HitSlop.around(IconSize.xs)}
         >
           <AppIcon concept="flag" size="xs" color="textSecondary" decorative />
           <Text style={[styles.reportText, { color: colors.textSecondary }]}>Report an issue</Text>
@@ -177,7 +178,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: -0.2,
   },
   risksList: {
     gap: Space.sm,

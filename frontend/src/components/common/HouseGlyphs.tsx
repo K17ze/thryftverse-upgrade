@@ -58,7 +58,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
 const GRID = 24;
 /** One line weight for the whole layer, on the 24 grid. See the header note on
  *  why this is not `IconStroke.standard`. */
-const STROKE = 1.6;
+const STROKE = 2.0;
 /* A detail that cuts a hole in an inked mass, or carries a line through a filled
  * figure, must be heavier than the base line at every size the base is allowed
  * to reach — see houseStrokeFor below. */

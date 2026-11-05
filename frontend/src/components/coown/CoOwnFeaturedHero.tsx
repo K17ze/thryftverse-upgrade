@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-na
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Elevation, Stroke} from '../../theme/designTokens';
+import { Elevation, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 
@@ -157,7 +157,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   statusText: {
     fontSize: TypographyV2.meta.size,
     fontWeight: '600',
-    letterSpacing: 0.3,
   },
   content: {
     padding: Space.md,
@@ -167,14 +166,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.label.size,
     fontWeight: '600',
     color: colors.textSecondary,
-    letterSpacing: 0.2,
   },
   title: {
     fontSize: TypographyV2.screenTitle.size,
     fontFamily: TypographyV2.screenTitle.fontFamily,
     color: colors.textPrimary,
     lineHeight: TypographyV2.screenTitle.lineHeight,
-    letterSpacing: -0.5,
     marginBottom: Space.xs,
   },
   priceRow: {
@@ -187,7 +184,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.priceHero.size,
     fontFamily: TypographyV2.priceHero.fontFamily,
     color: colors.textPrimary,
-    letterSpacing: -0.5,
   },
   perUnit: {
     fontSize: TypographyV2.body.size,
@@ -229,7 +225,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     gap: Space.sm,
     backgroundColor: colors.brand,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
   },
   actionText: {

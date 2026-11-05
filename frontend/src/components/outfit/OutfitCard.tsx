@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, Elevation } from '../../theme/designTokens';
+import { AspectRatio, Elevation, Radius, Space, Stroke } from '../../theme/designTokens'
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { T } from '../ui/Text';
@@ -98,7 +98,7 @@ function createStyles(colors: ThemeColors) {
     },
     thumbGrid: {
       width: '100%',
-      aspectRatio: 1,
+      aspectRatio: AspectRatio.square,
       padding: Space.sm,
     },
     emptyGrid: {
@@ -115,7 +115,7 @@ function createStyles(colors: ThemeColors) {
     },
     thumbSlot: {
       width: '48%',
-      aspectRatio: 1,
+      aspectRatio: AspectRatio.square,
     },
     thumb: {
       width: '100%',

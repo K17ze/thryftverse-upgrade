@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { Space, AspectRatio, Radius } from '../../theme/designTokens';
-import { DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
+import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
 
 interface Props {
   numColumns?: number;
@@ -36,10 +36,18 @@ const HEIGHT_PATTERN_BASELINE = 175;
 export function MasonrySkeleton({
   numColumns = 2,
   itemCount = 6,
-  // Defaults mirror PinterestMasonryGrid's geometry — 8pt edge rail, 6pt
+  // Defaults mirror PinterestMasonryGrid's geometry — 8pt edge rail, 9pt
   // gutter — so the loading frame lands on the same silhouette.
+  //
+  // The gutter must be the SAME constant the real grid reads, not a
+  // lookalike. It used to be `Space.xs + 2` (6) against the grid's
+  // `DISCOVERY_GRID_GAP` (9) while this comment claimed they matched: at a
+  // 390pt viewport that is 1.5pt of column-width error per column plus a 2pt
+  // height delta, so every discovery load visibly settled when the response
+  // replaced the skeleton. Reading the grid's own constant removes the whole
+  // class of drift, not just this instance.
   horizontalPadding = DISCOVERY_GRID_PADDING,
-  gap = Space.xs + 2,
+  gap = DISCOVERY_GRID_GAP,
   availableWidth,
 }: Props) {
   const { width: screenWidth } = useWindowDimensions();

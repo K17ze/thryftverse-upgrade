@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -114,7 +114,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.sectionTitle.size,
       lineHeight: TypographyV2.sectionTitle.lineHeight,
       fontFamily: FontFamily.bold,
-      letterSpacing: -0.2,
     },
     viewAllHit: {
       minHeight: Control.row,

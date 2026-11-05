@@ -16,7 +16,7 @@ import { useBackendData } from '../context/BackendDataContext';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Elevation, Stroke } from '../theme/designTokens';
+import { Elevation, HitSlop, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -27,6 +27,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import type { Listing } from '../domain';
+import { IconSize } from '../theme/iconTokens';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -219,7 +220,7 @@ export default function CreateCollectionScreen() {
               accessibilityLabel="Toggle private collection"
               accessibilityRole="switch"
               accessibilityState={{ checked: isPrivate }}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.compact)}
             >
               <View style={[styles.togglePill, isPrivate && styles.togglePillActive]}>
                 <View style={[styles.toggleKnob, isPrivate && styles.toggleKnobActive]} />
@@ -424,8 +425,8 @@ function createStyles(colors: ThemeColors) {
     width: 110,
     borderRadius: Radius.lg,
     borderWidth: Stroke.standard,
-    padding: Space.xs + 2,
-    gap: Space.xs / 2 },
+    padding: Space.xsSm,
+    gap: Space.xxs },
   itemThumbWrap: {
     position: 'relative',
     width: '100%',

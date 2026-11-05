@@ -345,7 +345,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       flex: 1 },
     emptyStateText: {
       fontSize: TypographyV2.meta.size,
@@ -354,7 +354,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1 },
     goalRow: {
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
     goalRowLast: {
@@ -366,7 +366,7 @@ function createStyles(colors: ThemeColors) {
     goalHint: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       letterSpacing: TypographyV2.meta.letterSpacing },
     chipRow: {
       flexDirection: 'row',
@@ -374,8 +374,8 @@ function createStyles(colors: ThemeColors) {
       gap: Space.xs,
       marginTop: Space.sm },
     chip: {
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.xs + 2,
+      paddingHorizontal: Space.smPlus,
+      paddingVertical: Space.xsSm,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
       minHeight: Control.chromeCompact,

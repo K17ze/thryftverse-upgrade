@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../navigation/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../platform/server/queryKeys';
 import { useToast } from '../../context/ToastContext';
@@ -57,7 +59,7 @@ export function useEditListingSave({
   validate,
 }: UseEditListingSaveParams) {
   const { t } = useAppTranslation('listing');
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { show: showToast } = useToast();
   const queryClient = useQueryClient();
   const { refreshListings } = useBackendData();
@@ -66,9 +68,16 @@ export function useEditListingSave({
   const [isSaving, setIsSaving] = useState(false);
   const [saveStage, setSaveStage] = useState<EditListingSaveStage>('idle');
 
-  const { title, description, price, originalPrice, minOfferPct, acceptsOffers, category, brand, size, condition, shippingMethod, shippingPayer } = values;
+  const { title, description, price, originalPrice, minOfferPct, acceptsOffers, category, subcategory, brand, size, condition, sustainabilityTags, materialComposition, weightKg, shippingMethod, shippingPayer } = values;
 
-  const handleSave = useCallback(async () => {
+  /**
+   * The full save pipeline — validate → upload media → attach → PATCH.
+   * `options.targetStatus` rides the same patch: a server draft publishes
+   * through this path by sending `status: 'active'`; activation
+   * completeness stays server-side, so a failed activation lands in the
+   * normal catch → errorMsg branch rather than a client pre-check.
+   */
+  const handleSave = useCallback(async (options?: { targetStatus?: 'active' }) => {
     const error = validate();
     if (error) {
       setErrorMsg(error);
@@ -165,7 +174,7 @@ export function useEditListingSave({
       if (coverItem && !coverUri) {
         throw new Error(t('listing:edit.mediaFailedRetry'));
       }
-      await patchListingOnApi(itemId, {
+      const patched = await patchListingOnApi(itemId, {
         title: title.trim(),
         description: description.trim(),
         priceGbp: Number(sanitizeDecimalInput(price)),
@@ -173,9 +182,26 @@ export function useEditListingSave({
         // not a lowercased key — multiword categories like 'Kids & Baby'
         // round-trip intact.
         category: category || undefined,
+        // Same convention as create — the second-level taxonomy display
+        // name. The PATCH schema accepts min(1) or omitted, so '' is not a
+        // legal clear value; the row is cleared only by picking a new type
+        // (category change resets it before save).
+        subcategory: subcategory || undefined,
         brand: brand || undefined,
         size: size || undefined,
         condition: condition || undefined,
+        // Seller-declared sustainability inputs — create publishes them and
+        // the PATCH schema accepts them (sustainability_tags as an array:
+        // [] clears; material_composition/weight_kg are optional, not
+        // nullable — an empty field is omitted rather than sent as '').
+        sustainabilityTags: [...sustainabilityTags],
+        materialComposition: materialComposition.trim() || undefined,
+        weightKg: (() => {
+          const trimmedWeight = weightKg.trim();
+          if (trimmedWeight === '') return undefined;
+          const w = Number(sanitizeDecimalInput(trimmedWeight));
+          return Number.isFinite(w) && w > 0 ? w : undefined;
+        })(),
         originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
         // '' clears the floor (PATCH null semantics); a set value is already
         // validated as an integer 0–100 by validateEditListingFields.
@@ -188,7 +214,16 @@ export function useEditListingSave({
         attachmentOrder,
         removedAttachmentIds: removedRemoteIds.length > 0 ? removedRemoteIds : undefined,
         coverMediaId: coverMediaId ?? null,
+        // draft→publish: the only difference from a field save is the
+        // requested lifecycle target; the server decides the landing
+        // status (a held activation lands 'risk_pending', never 'active').
+        status: options?.targetStatus,
         expectedUpdatedAt: expectedUpdatedAt ?? undefined });
+
+      const publishing = options?.targetStatus === 'active';
+      // The committed landing status is the truth for a publish — surface
+      // it rather than claiming "published" for a risk-held row.
+      const landedStatus = publishing ? patched.status ?? 'active' : undefined;
 
       // Results are synced into state and attachments are created — drop
       // the queue snapshot so nothing leaks into a future save.
@@ -196,7 +231,14 @@ export function useEditListingSave({
 
       setSaveStage('completed');
       haptics.success();
-      showToast(t('listing:edit.updated'), 'success');
+      if (publishing) {
+        showToast(
+          landedStatus === 'active' ? t('sell:draft.published') : legacyT('manage.stateChanged'),
+          landedStatus === 'active' ? 'success' : 'info',
+        );
+      } else {
+        showToast(t('listing:edit.updated'), 'success');
+      }
       // Refresh feed + invalidate cached detail so the edit propagates
       // immediately when the user returns to the feed or profile.
       void refreshListings();
@@ -218,7 +260,7 @@ export function useEditListingSave({
     } finally {
       setIsSaving(false);
     }
-  }, [validate, isOwner, itemId, expectedUpdatedAt, title, description, price, brand, size, condition, category, originalPrice, minOfferPct, acceptsOffers, shippingMethod, shippingPayer, mediaItems, removedRemoteIds, setErrorMsg, setMediaItems, uploadQueueRef, showToast, navigation, queryClient, refreshListings, currentUser?.id, t]);
+  }, [validate, isOwner, itemId, expectedUpdatedAt, title, description, price, brand, size, condition, category, subcategory, sustainabilityTags, materialComposition, weightKg, originalPrice, minOfferPct, acceptsOffers, shippingMethod, shippingPayer, mediaItems, removedRemoteIds, setErrorMsg, setMediaItems, uploadQueueRef, showToast, navigation, queryClient, refreshListings, currentUser?.id, t]);
 
   return { isSaving, saveStage, handleSave };
 }

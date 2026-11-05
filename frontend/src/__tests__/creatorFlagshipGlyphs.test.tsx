@@ -43,8 +43,11 @@ describe('Flagship Creator Story Glyphs (Instagram / Snapchat Quality)', () => {
     const dValues = paths.map((p: any) => p.props.d);
     // Check for capital A coordinates
     expect(dValues.some((d: string) => d.includes('M4 19.5 8 5'))).toBe(true);
-    // Check for lowercase a stem/bowl
-    expect(dValues.some((d: string) => d.includes('M14.5 19.5v-7'))).toBe(true);
+    // Check for the current lower-case a bowl and stem. The glyph was
+    // redrawn as a compact double-storey form; test its actual geometry rather
+    // than coordinates from the previous silhouette.
+    expect(dValues.some((d: string) => d.includes('M17.2 12.6a3.3 3.4'))).toBe(true);
+    expect(dValues.some((d: string) => d.includes('M20.5 12.8v6.7'))).toBe(true);
   });
 
   it('renders TextGlyph ("text") in selected filled state with solid Aa paths', () => {

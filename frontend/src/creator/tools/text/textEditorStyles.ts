@@ -63,7 +63,7 @@ export function useEditorStyles(colors: ThemeColors) {
           borderRadius: Radius.md,
           paddingHorizontal: Space.md,
           paddingVertical: Space.sm,
-          minHeight: 48 },
+          minHeight: Control.row },
         sectionLabel: {
           fontFamily: Typography.family.semibold,
           fontSize: TypographyV2.label.size,

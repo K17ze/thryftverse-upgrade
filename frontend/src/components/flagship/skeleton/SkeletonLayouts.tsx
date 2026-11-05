@@ -11,6 +11,7 @@ import {
   IconGrammar,
 } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { ZIndex } from '../../../theme/designTokens';
 import {
   SkeletonBlock,
   SkeletonCircle,
@@ -55,7 +56,7 @@ export const ListingCardSkeleton = memo(function ListingCardSkeleton({
   cardWidth?: number;
 }) {
   const { width: screenWidth } = useWindowDimensions();
-  const cardW = cardWidth ?? (screenWidth - Space.md * 2 - LISTING_GAP) / LISTING_COLUMNS;
+  const cardW = cardWidth ?? (screenWidth - Space.xl - LISTING_GAP) / LISTING_COLUMNS;
   const cardH = cardW / AspectRatio.marketplace; // 4:5
 
   return (
@@ -167,7 +168,7 @@ export const FeedSkeleton = memo(function FeedSkeleton({
   count?: number;
 }) {
   const { width: screenWidth } = useWindowDimensions();
-  const cardW = (screenWidth - Space.md * 2 - LISTING_GAP) / LISTING_COLUMNS;
+  const cardW = (screenWidth - Space.xl - LISTING_GAP) / LISTING_COLUMNS;
 
   // Round-robin masonry: assign cards to two columns, varying the image
   // aspect ratio for natural height rhythm (4:5, 1:1, 3:4).
@@ -857,7 +858,7 @@ const styles = StyleSheet.create({
   profileAvatar: {
     position: 'absolute',
     borderWidth: Stroke.emphasis,
-    zIndex: 10,
+    zIndex: ZIndex.elevated,
     overflow: 'hidden',
   },
   profileBody: {

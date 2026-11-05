@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
+import { ListPrefetch } from '../../constants/listPrefetch';
 import {
   View,
   StyleSheet,
@@ -29,9 +30,8 @@ import type {
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
 import { mapListingToDiscoverySummary } from '../../contracts/DiscoveryListingSummary';
 import { ProductDiscoveryTile } from '../ProductCard';
-import { Space, Typography, Radius } from '../../theme/designTokens';
-import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
-import { typographyV2Style } from '../../theme/typography.v2';
+import { Space, Typography, Radius, GlyphShadow } from '../../theme/designTokens';
+import { MAX_FONT_SCALE, TypographyV2, typographyV2Style } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useStore } from '../../store/useStore';
@@ -536,7 +536,7 @@ export function PinterestMasonryGrid({
       keyExtractor={keyExtractor}
       getItemType={getItemType}
       onEndReached={onEndReached}
-      onEndReachedThreshold={0.5}
+      onEndReachedThreshold={ListPrefetch.feed}
       overrideItemLayout={overrideItemLayout}
       onScroll={onScroll}
       showsVerticalScrollIndicator={false}
@@ -610,7 +610,7 @@ function DiscoveryMediaImage({
         importantForAccessibility="no-hide-descendants"
         style={[style as StyleProp<ViewStyle>, { alignItems: 'center', justifyContent: 'center' }]}
       >
-        <AppIcon name="image-outline" size={18} color={colors.textMuted} accessible={false} />
+        <AppIcon name="image-outline" size={IconSize.compact} color={colors.textMuted} accessible={false} />
       </View>
     );
   }
@@ -789,7 +789,7 @@ function LookDiscoveryTile({
           onLoad={handleCoverLoad}
         />
         <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.6)']}
+          colors={['transparent', colors.mediaOverlayScrim]}
           locations={[0.48, 1]}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
@@ -799,7 +799,7 @@ function LookDiscoveryTile({
             {unit.title}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xxs, marginTop: Space.xxs }}>
-            <Text style={{ color: colors.scrimTextPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.caption.size, lineHeight: 16 }} numberOfLines={1}>
+            <Text style={{ color: colors.scrimTextPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.caption.size, lineHeight: TypographyV2.caption.lineHeight }} numberOfLines={1}>
               @{creator}
             </Text>
             {creatorVerified && (
@@ -811,7 +811,7 @@ function LookDiscoveryTile({
                 // on-media role — never `colors.brand` (near-black in the
                 // light theme). The soft shadow is its controlled backing.
                 color={colors.mediaOverlayText}
-                glyphStyle={{ textShadowColor: colors.mediaOverlayScrim, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }}
+                glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
                 accessibilityLabel={t('grid.verifiedCreator')}
               />
             )}
@@ -821,9 +821,9 @@ function LookDiscoveryTile({
           <View style={{ position: 'absolute', top: Space.sm, right: Space.sm }}>
             <AppIcon
               name="bag-handle-outline"
-              size={15}
+              size={IconSize.sm}
               color={colors.scrimTextPrimary}
-              glyphStyle={{ textShadowColor: colors.mediaOverlayScrim, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }}
+              glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
               accessible={false}
             />
           </View>
@@ -888,7 +888,7 @@ function PosterDiscoveryTile({
           onLoad={handleCoverLoad}
         />
         <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.6)']}
+          colors={['transparent', colors.mediaOverlayScrim]}
           locations={[0.5, 1]}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
@@ -896,7 +896,7 @@ function PosterDiscoveryTile({
         <AppIcon name="play" size={IconSize.sm} color={colors.scrimTextPrimary} style={{ position: 'absolute', top: Space.sm, right: Space.sm }} accessible={false} />
         <View style={{ position: 'absolute', left: Space.smMd, right: Space.smMd, bottom: Space.smMd, flexDirection: 'row', alignItems: 'center', gap: Space.xxs }}>
           <Text
-            style={{ color: colors.scrimTextPrimary, fontFamily: Typography.family.semibold, fontSize: TypographyV2.caption.size, lineHeight: 16 }}
+            style={{ color: colors.scrimTextPrimary, fontFamily: Typography.family.semibold, fontSize: TypographyV2.caption.size, lineHeight: TypographyV2.caption.lineHeight }}
             numberOfLines={1}
           >
             @{creator}
@@ -909,7 +909,7 @@ function PosterDiscoveryTile({
               // light over the dark scrim; `colors.brand` is near-black in
               // the light theme and would disappear over photography.
               color={colors.mediaOverlayText}
-              glyphStyle={{ textShadowColor: colors.mediaOverlayScrim, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }}
+              glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
               accessibilityLabel={t('grid.verifiedCreator')}
             />
           )}
@@ -993,7 +993,7 @@ function MoodboardDiscoveryTile({
           </View>
         ) : null}
         <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.62)']}
+          colors={['transparent', colors.mediaOverlayScrim]}
           locations={[0.48, 1]}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
@@ -1123,7 +1123,7 @@ function RecommendationBreakRow({ label, gap }: { label: string; gap: number }) 
     () => ({
       ...typographyV2Style('label'),
       textTransform: 'none' as const,
-      letterSpacing: 0.2,
+      letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textSecondary }),
     [colors.textSecondary],
   );
@@ -1175,7 +1175,7 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: Space.lg,
     gap: Space.sm },
   endOfListHairline: {
-    width: 40,
+    width: Space.xlXxl,
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.borderSubtle },
   endOfListText: {

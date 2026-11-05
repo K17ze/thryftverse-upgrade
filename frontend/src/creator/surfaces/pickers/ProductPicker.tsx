@@ -16,6 +16,7 @@ import {
   FlashList,
   ListRenderItem } from '@shopify/flash-list';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { FlagshipState } from '../../../components/flagship/FlagshipState';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { IconGrammar, Control, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -401,9 +402,11 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
           </Pressable>
         </View>
       ) : activeLoading ? (
-        <View style={styles.loadingBody}>
-          <ActivityIndicator size="large" color={colors.brand} />
-        </View>
+        // Wave-38: the results region is an area load — the shared
+        // loading surface at the same compact density the picker's own
+        // empty states use. The small search-row spinner above stays:
+        // it is control-local progress, not an area loader.
+        <FlagshipState compact variant="loading" title="Loading listings…" />
       ) : (
         <FlashList
           data={activeResults}
@@ -412,21 +415,28 @@ export const ProductPicker = React.memo(function ProductPicker({ onClose, onAddL
           style={styles.resultList}
           keyboardShouldPersistTaps="handled"
           drawDistance={250}
+          // Wave-38: the picker's empty pages render through the shared
+          // compact surface (copy preserved verbatim) instead of a bespoke
+          // text row — the same grammar the pickers' own media grids use.
           ListEmptyComponent={
             activeTab === 'search'
               ? hasSearched && !isSearchLoading
-                ? <View style={styles.emptyState}><Text style={styles.emptyText}>No listings found</Text></View>
+                ? <FlagshipState compact variant="empty" title="No listings found" />
                 : null
               : !activeLoading
-                ? <View style={styles.emptyState}>
-                    <Text style={styles.emptyText}>
-                      {activeTab === 'closet'
+                ? (
+                  <FlagshipState
+                    compact
+                    variant="empty"
+                    title={
+                      activeTab === 'closet'
                         ? 'No active listings in your closet'
                         : activeTab === 'saved'
                           ? 'No saved items yet'
-                          : 'No recently viewed items'}
-                    </Text>
-                  </View>
+                          : 'No recently viewed items'
+                    }
+                  />
+                )
                 : null
           }
         />

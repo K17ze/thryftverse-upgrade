@@ -32,6 +32,7 @@ import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { localizeEntryMedia } from '../studio/context/entryMediaLocalize';
+import { POSTER_DEFAULT_BACKGROUND } from '../core/projectStore/composition/constants';
 import {
   useCreatorColorHistory,
   toHexString,
@@ -86,7 +87,7 @@ export function BackgroundSheet({
   const [draft, setDraft] = useState<CreatorBackground>(currentBackground);
   // CreatorColor for the Solid tab's CreatorColorPicker.
   const [solidColor, setSolidColor] = useState<CreatorColor>(
-    () => fromHexString(currentBackground.value || '#1a1a1a') ?? { space: 'srgb', r: 0.1, g: 0.1, b: 0.1, a: 1 },
+    () => fromHexString(currentBackground.value || POSTER_DEFAULT_BACKGROUND) ?? { space: 'srgb', r: 0.1, g: 0.1, b: 0.1, a: 1 },
   );
   // GradientDefinition for the Gradient tab's GradientEditor.
   const [gradientDef, setGradientDef] = useState<GradientDefinition>(() => ({
@@ -102,7 +103,7 @@ export function BackgroundSheet({
   useEffect(() => {
     if (visible) {
       setDraft(currentBackground);
-      setSolidColor(fromHexString(currentBackground.value || '#1a1a1a') ?? { space: 'srgb', r: 0.1, g: 0.1, b: 0.1, a: 1 });
+      setSolidColor(fromHexString(currentBackground.value || POSTER_DEFAULT_BACKGROUND) ?? { space: 'srgb', r: 0.1, g: 0.1, b: 0.1, a: 1 });
       // Build gradient definition from draft: prefer gradientStops, else
       // derive from value/secondaryValue (preset), else default.
       setGradientDef(backgroundToGradient(currentBackground));

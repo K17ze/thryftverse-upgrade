@@ -16,6 +16,7 @@ import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { IconSize } from '../../../theme/iconTokens';
 
 // ── Quiz Picker ───────────────────────────────────────────────────
 // Instagram 2026 parity: multiple-choice quiz with correct answer.
@@ -121,12 +122,12 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
               accessibilityHint="Sets this as the correct answer"
               accessibilityRole="button"
               // quizCorrectDot draws a 28pt box; derive the remainder up to 48.
-              hitSlop={HitSlop.around(28)}
+              hitSlop={HitSlop.around(IconSize.xl)}
             >
               {correctIdx === i && <AppIcon concept="check" size="sm" color="scrimTextPrimary" decorative />}
             </Pressable>
             <TextInput
-              style={[styles.textInput, { flex: 1, minHeight: 44 }]}
+              style={[styles.textInput, { flex: 1, minHeight: Control.hit }]}
               placeholder={`Option ${i + 1}`}
               placeholderTextColor={colors.textMuted}
               value={opt}

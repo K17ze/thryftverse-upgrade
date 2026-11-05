@@ -112,6 +112,7 @@
       "removeCondition": "Remove the condition filter",
       "openToOffers": "Open to offers",
       "removeOffers": "Remove the offers filter",
+      "removeSellerRating": "Remove the seller rating filter",
       "clearAllA11y": "Clear all filters"
     }
   },
@@ -272,6 +273,7 @@
       "size": "Size",
       "condition": "Condition",
       "priceRange": "Price",
+      "sellerRating": "Seller rating",
       "advanced": "Advanced",
       "expand": "Expand {{section}}",
       "collapse": "Collapse {{section}}"
@@ -298,6 +300,8 @@
     },
     "sizes": {
       "empty": "No sizes match",
+      "searchPlaceholder": "Search sizes",
+      "clearA11y": "Clear size search",
       "cellA11y": "{{action}} size {{size}}",
       "actionSave": "Save",
       "actionRemove": "Remove",
@@ -311,6 +315,15 @@
     },
     "condition": {
       "anyA11y": "Any condition"
+    },
+    "sellerRating": {
+      "any": "Any",
+      "anyA11y": "Any seller rating",
+      "fourAndUp": "4★ & up",
+      "fourAndUpA11y": "Seller rating 4 out of 5 or higher",
+      "fourPointEightAndUp": "4.8★ & up",
+      "fourPointEightAndUpA11y": "Seller rating 4.8 out of 5 or higher",
+      "unratedNote": "Sellers without a rating aren’t shown."
     },
     "price": {
       "min": "Min",
@@ -346,6 +359,7 @@
       "priceRange": "{{min}} – {{max}}",
       "priceUnder": "Under {{max}}",
       "priceOver": "Over {{min}}",
+      "sellerRating": "{{rating}}★ & up",
       "clearAll": "Clear all",
       "clearAllA11y": "Clear all filters"
     }
@@ -1124,6 +1138,7 @@
     "tabs": {
       "listings": "Shop",
       "looks": "Looks",
+      "boards": "Boards",
       "about": "About",
       "reviews": "Reviews"
     },
@@ -1156,14 +1171,18 @@
       "backHint": "Returns to previous screen",
       "retryProfileA11y": "Retry loading profile",
       "retryContentA11y": "Retry loading content",
+      "loadingBoards": "Loading Boards",
       "loadErrorListings": "Couldn't load listings",
       "loadErrorLooks": "Couldn't load Looks",
       "loadErrorReviews": "Couldn't load reviews",
+      "loadErrorBoards": "Couldn't load Boards",
       "emptyForSaleTitle": "{{username}} hasn't listed any items… yet",
       "emptyForSaleBody": "",
       "emptySoldTitle": "{{username}} hasn't sold anything… yet",
       "emptySoldBody": "Check back later.",
       "emptyLooksTitle": "{{username}} hasn't published any Looks… yet",
+      "emptyBoardsTitle": "{{username}} hasn't created any Boards… yet",
+      "emptyBoardsBody": "",
       "emptyLooksBody": "",
       "emptyReviewsTitle": "{{username}} has no reviews yet",
       "emptyReviewsBody": ""
@@ -1220,6 +1239,13 @@
       "titlePlaceholder": "e.g. Vintage Levi's 501 Denim Jacket",
       "descriptionPlaceholder": "Describe the item's condition, size, and details",
       "selectCategory": "Select category",
+      "selectSubcategory": "Select type",
+      "sustainability": "Sustainability",
+      "materialComposition": "Material composition",
+      "materialPlaceholder": "e.g. 80% cotton, 20% polyester",
+      "weight": "Weight (kg)",
+      "weightPlaceholder": "e.g. 0.45",
+      "impactHelper": "Used to estimate the item's environmental impact.",
       "selectCondition": "Select condition",
       "selectSize": "Select size",
       "selectBrand": "Select brand",
@@ -1264,6 +1290,7 @@
       "title": "Sell",
       "createListing": "Create listing",
       "editTitle": "Edit listing",
+      "errorValidWeight": "Enter a valid weight up to 1000 kg.",
       "listingTitle": "Title",
       "description": "Description",
       "price": "Price",
@@ -1381,6 +1408,7 @@
       "dismissSafetyWarning": "Dismiss safety warning",
       "dismissCautionWarning": "Dismiss caution warning",
       "removeAttachment": "Remove attachment",
+    "attachmentPreviewA11y": "Attachment {{index}} preview",
       "addAttachment": "Add attachment",
       "openCamera": "Open camera",
       "quickReply": "Quick reply: {{label}}"
@@ -1435,6 +1463,8 @@
       "tabBadge": "{{label}} tab{{plural}}",
       "newBadge": ", {{count}} new",
       "openConversation": "Open {{title}}",
+      "boughtBefore": "Bought from them before",
+      "soldBefore": "Sold to them before",
       "performAction": "{{action}} {{title}}",
       "performSecondaryAction": "{{action}} {{title}}",
       "linkedListing": "Linked listing: {{title}}, {{price}}, {{availability}}",
@@ -2168,6 +2198,10 @@
         "belowMinimum": "The seller isn't accepting offers below {{amount}}.",
         "a11yMessageSeller": "Message the seller to negotiate"
       },
+      "explainer": {
+        "howItWorks": "Send an offer and the seller can accept, decline or counter. Your offer stays valid for the time you choose below.",
+        "withFloor": "This listing has a minimum offer of {{amount}}."
+      },
       "expiry": {
         "validFor": "Valid for",
         "hint": "The seller has {{hours}} hours to respond."
@@ -2191,7 +2225,7 @@
         "previous": "Previous",
         "newOffer": "New offer",
         "validFor": "Valid for {{hours}} hours",
-        "commitment": "If they accept, you're charged and the sale is final."
+        "commitment": "If they accept, an order is created for you. You pay at checkout."
       },
       "footer": {
         "loading": "Loading…",
@@ -2486,6 +2520,7 @@
       "subtotal": "Subtotal",
       "shipping": "Shipping",
       "tax": "Tax",
+      "vatIncluded": "VAT included",
       "total": "Total",
       "payNow": "Pay now",
       "paymentMethod": "Payment method",
@@ -2762,6 +2797,7 @@
     "tabs": {
       "shop": "Shop",
       "looks": "Looks",
+      "boards": "Boards",
       "about": "About",
       "reviews": "Reviews"
     },
@@ -2796,6 +2832,14 @@
       "emptyTitle": "No Looks yet",
       "emptySubtitle": "Create your first Look to showcase your style.",
       "createLook": "Create Look"
+    },
+    "boards": {
+      "errorTitle": "Couldn't load your Boards",
+      "errorSubtitle": "Check your connection and try again.",
+      "tryAgain": "Try again",
+      "emptyTitle": "No Boards yet",
+      "emptySubtitle": "Create your first Board to gather your inspiration.",
+      "createBoard": "Create Board"
     },
     "reviews": {
       "errorTitle": "Couldn't load reviews",
@@ -2865,6 +2909,7 @@
       "holidayModeHint": "Opens the away-mode controls so you can resume your shop or set a return date",
       "importListingsHint": "Start a catalogue import from eBay or a file",
       "loadingLooks": "Loading your Looks",
+      "loadingBoards": "Loading your Boards",
       "viewCoOwnPortfolio": "View Co-Own portfolio",
       "viewCoOwnPortfolioHint": "Opens your Co-Own holdings hub",
       "dismissCompletion": "Dismiss profile completion prompt",
@@ -4835,6 +4880,15 @@
       "refreshRate": "Refresh exchange rate",
       "retryAuth": "Retry biometric authentication",
       "cancelAuth": "Cancel authentication"
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "Select type",
+    "field": {
+      "subcategory": "Type"
+    },
+    "a11y": {
+      "selectSubcategory": "Select type"
     }
   },
   "closet": {
@@ -7464,6 +7518,25 @@
       "backToEdit": "Back to edit",
       "returnToPublish": "Return to publish",
       "returnToSave": "Return to save"
+    },
+    "spec": {
+      "subcategory": "Subcategory",
+      "sustainability": "Sustainability",
+      "offers": "Offers"
+    },
+    "section": {
+      "auction": "Auction"
+    },
+    "auction": {
+      "startingBid": "Starting bid",
+      "reserve": "Reserve price",
+      "duration": "Duration",
+      "hours": "{{hours}}h"
+    },
+    "offers": {
+      "accepted": "Accepts offers",
+      "notAccepted": "Does not accept offers",
+      "abovePct": "Accepts offers from {{pct}}% of price"
     }
   },
   "inventory": {
@@ -7605,6 +7678,84 @@
       "reasonEmptyPatch": "Nothing to change",
       "reasonServerError": "Server error — retry",
       "reasonUnknown": "Unknown error"
+    }
+  },
+  "sell": {
+    "form": {
+      "fields": {
+        "title": "title",
+        "description": "description",
+        "price": "price",
+        "category": "category",
+        "subcategory": "subcategory",
+        "brand": "brand",
+        "size": "size",
+        "condition": "condition",
+        "images": "photos",
+        "shippingMethod": "shipping method",
+        "shippingPayer": "shipping payer"
+      },
+      "ready": "Ready to publish",
+      "missing": "Missing: {{fields}}",
+      "suggested": "Suggested: {{fields}}",
+      "counter": "{{count}}/{{max}}"
+    },
+    "templates": {
+      "label": "Listing templates",
+      "hint": "Reuse saved details — your photos stay with this item",
+      "subtitle": "Reuse listing details. Your title and media stay with this item.",
+      "namePlaceholder": "Template name",
+      "nameA11y": "Template name",
+      "save": "Save current details as template",
+      "applyA11y": "Apply {{name}}",
+      "delete": "Delete",
+      "deleteA11y": "Delete template {{name}}",
+      "actionFailed": "Template action failed"
+    },
+    "quickActions": {
+      "bulkA11y": "Bulk listing — list multiple items at once",
+      "bulkHint": "Opens the bulk listing tool",
+      "inventoryA11y": "Inventory dashboard",
+      "inventoryHint": "Opens the inventory management screen",
+      "hubA11y": "Seller hub",
+      "hubHint": "Opens the seller hub dashboard"
+    },
+    "sustainability": {
+      "label": "Sustainability"
+    },
+    "authPhotos": {
+      "add": "Add authentication photo",
+      "addHint": "Opens the photo library",
+      "remove": "Remove authentication photo",
+      "photoA11y": "Authentication photo {{index}}"
+    },
+    "specifics": {
+      "title": "Item specifics",
+      "requiredGroup": "Required",
+      "requiredHint": "Buyers need these specifics to find your item.",
+      "optionalGroup": "Optional specifics",
+      "optionalHint": "Extra details buyers filter by",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "selectValue": "Select {{name}}",
+      "notSpecified": "Not specified",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "progress": {
+      "improve": "Improve your chances of selling",
+      "ready": "Now more buyers can find your item",
+      "firstListingNudge": "Your first listing is live in minutes — clear photos and honest condition notes sell fastest.",
+      "schedule": {
+        "label": "Schedule listing",
+        "immediately": "Immediately",
+        "tonight": "Tonight, 8 pm",
+        "tomorrow": "Tomorrow, 10 am"
+      }
+    },
+    "autorelist": {
+      "label": "Auto-relist this item",
+      "hint": "If your item doesn't sell, we'll relist it up to 3 times."
     }
   }
 }

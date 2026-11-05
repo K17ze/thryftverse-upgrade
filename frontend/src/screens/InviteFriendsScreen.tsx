@@ -23,6 +23,7 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { fetchReferralCode, fetchReferralHistory, fetchReferralStats } from '../services/referralsApi';
 import { readerLocale } from '../utils/readerLocale';
+import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'InviteFriends'>;
 
@@ -313,7 +314,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
             { icon: 'link-outline', label: 'Copy link', color: MUTED, onPress: () => void handleCopyLink(), a11y: 'Copy invite link' },
             { icon: 'share-social-outline', label: 'More', color: MUTED, onPress: handleShare, a11y: 'Share invite link' },
           ] as Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; color: string; onPress: () => void; a11y: string }>).map(s => (
-            <AnimatedPressable key={s.label} style={styles.shareIconBtn} onPress={s.onPress} accessibilityLabel={s.a11y} accessibilityRole="button" hitSlop={HitSlop.around(24)}>
+            <AnimatedPressable key={s.label} style={styles.shareIconBtn} onPress={s.onPress} accessibilityLabel={s.a11y} accessibilityRole="button" hitSlop={HitSlop.around(IconSize.lg)}>
               <AppIcon name={s.icon} size="lg" color={s.color} decorative />
               <Text style={styles.shareIconLabel}>{s.label}</Text>
             </AnimatedPressable>
@@ -488,7 +489,7 @@ function createStyles(colors: ThemeColors) {
     codeText: {
       fontSize: TypographyV2.screenTitle.size,
       lineHeight: TypographyV2.screenTitle.lineHeight,
-      letterSpacing: Space.xs / 2,
+      letterSpacing: Space.xxs,
       fontFamily: TypographyV2.screenTitle.fontFamily,
       color: colors.textPrimary },
     linkRow: {
@@ -513,7 +514,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       justifyContent: 'space-around',
       marginBottom: Space.xl },
-    shareIconBtn: { alignItems: 'center', gap: Space.xs + 2 },
+    shareIconBtn: { alignItems: 'center', gap: Space.xsSm },
     shareIconLabel: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
@@ -538,7 +539,7 @@ function createStyles(colors: ThemeColors) {
     statCell: {
       flex: 1,
       alignItems: 'center',
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     statValue: {
       fontSize: TypographyV2.screenTitle.size,
       lineHeight: TypographyV2.screenTitle.lineHeight,
@@ -573,7 +574,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surfaceAlt },
     loyaltyInfo: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     loyaltyTierName: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: TypographyV2.sectionTitle.fontFamily,
@@ -583,7 +584,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted },
     loyaltyProgressTrack: {
-      height: Space.xs + 2,
+      height: Space.xsSm,
       borderRadius: Radius.sm,
       backgroundColor: colors.border,
       marginBottom: Space.md,
@@ -638,7 +639,7 @@ function createStyles(colors: ThemeColors) {
       borderBottomColor: colors.border },
     historyInfo: {
       flex: 1,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       marginRight: Space.sm },
     historyName: {
       fontSize: TypographyV2.body.size,
@@ -651,7 +652,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted },
     badge: {
-      paddingVertical: Space.xs / 2,
+      paddingVertical: Space.xxs,
       paddingHorizontal: Space.sm,
       borderRadius: Radius.sm },
     badgeText: {

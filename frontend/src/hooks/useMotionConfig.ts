@@ -23,25 +23,14 @@ export function useMotionConfig() {
   const reducedMotion = useReducedMotion();
 
   return useMemo(() => {
+    // Collapse by KEY SET, not by enumeration: a hand-listed reduced branch drifts
+    // the moment a token is added. The previous hand-listed version left
+    // `spring.sheetFlagship` and four durations (snapToGuide, layerLift, railSwap,
+    // deleteDismiss) uncollapsed, so reduced-motion users still got that motion.
     const spring = reducedMotion
-      ? {
-          tap: REDUCED_SPRING,
-          press: REDUCED_SPRING,
-          settle: REDUCED_SPRING,
-          sheet: REDUCED_SPRING,
-          entrance: REDUCED_SPRING,
-          reorder: REDUCED_SPRING,
-          lift: REDUCED_SPRING,
-          success: REDUCED_SPRING,
-          sharedElement: REDUCED_SPRING,
-          urgency: REDUCED_SPRING,
-          indicator: REDUCED_SPRING,
-          glide: REDUCED_SPRING,
-          snapTo: REDUCED_SPRING,
-          layerLift: REDUCED_SPRING,
-          railSwap: REDUCED_SPRING,
-          deleteDismiss: REDUCED_SPRING,
-        }
+      ? (Object.fromEntries(
+          Object.keys(Motion.spring).map((name) => [name, REDUCED_SPRING]),
+        ) as unknown as typeof Motion.spring)
       : Motion.spring;
 
     // Transitions collapse to instant (duration 0) under reduced motion,
@@ -59,7 +48,9 @@ export function useMotionConfig() {
 
     return {
       duration: reducedMotion
-        ? { ...Motion.duration, touch: 0, pressRelease: 0, fast: 0, normal: 0, slow: 0, slower: 0, crawl: 0 }
+        ? (Object.fromEntries(
+            Object.keys(Motion.duration).map((name) => [name, 0]),
+          ) as unknown as typeof Motion.duration)
         : Motion.duration,
       // Tiers collapse to instant (0ms) under reduced motion so every
       // surface that references a tier settles instantly without travel.
@@ -73,8 +64,15 @@ export function useMotionConfig() {
         : Motion.stagger,
       gestures: Motion.gestures,
       mapping: Motion.mapping,
-      // Timing config for withTiming calls — instant when reduced motion is on.
-      timing: REDUCED_TIMING,
+      // Timing config for withTiming calls. This used to be REDUCED_TIMING in
+      // BOTH branches, so every consumer that passed `motionConfig.timing` to
+      // withTiming — LookSourceTray's expand height, content opacity, chevron and
+      // sheet background are four live examples — snapped instantly for users who
+      // had NOT asked for reduced motion. A withTiming config must carry a
+      // duration when motion is allowed.
+      timing: reducedMotion
+        ? REDUCED_TIMING
+        : { duration: Motion.duration.normal, easing: Motion.easing.entrance },
       // Convenience: true when full motion is allowed. Use to gate decorative
       // animation (shimmer, parallax) without branching on duration === 0.
       isEnabled: !reducedMotion,

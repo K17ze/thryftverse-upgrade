@@ -56,7 +56,7 @@ export const walletScreenStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    marginTop: Space.xs + 2 },
+    marginTop: Space.xsSm },
   localFiatText: {
     flex: 1,
     fontSize: TypographyV2.meta.size,
@@ -105,7 +105,7 @@ export const walletScreenStyles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     gap: Space.md },
   subBalanceLabel: {
     fontSize: TypographyV2.body.size,
@@ -128,7 +128,7 @@ export const walletScreenStyles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 0,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: Space.md,
@@ -172,7 +172,7 @@ export const walletScreenStyles = StyleSheet.create({
   skeletonSubRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Space.sm + 2 },
+    paddingVertical: Space.smPlus },
 
   // ── Safeguarding info (flat canvas, hairline divider — no card) ──
   disclosureSection: {

@@ -620,6 +620,43 @@ export async function createSupportConversation(input: {
   return { id: payload.conversation.id };
 }
 
+export async function fetchSupportKnowledge(query: string, signal?: AbortSignal) {
+  const payload = await fetchJson<{ ok: boolean; results?: Array<{ articleId: string; slug: string; articleVersionId: string; title: string; snippet: string; sectionAnchor: string | null; effectiveDate: string; jurisdiction: string | null; audience: string; rank: number }> }>(`/support/knowledge/search?q=${encodeURIComponent(query)}`, undefined, { signal });
+  return payload.results ?? [];
+}
+export async function fetchSupportBootstrap(signal?: AbortSignal) {
+  return fetchJson<{ ok: boolean; recentConversations: import('@/lib/contracts/support').SupportConversation[]; recentCases: unknown[] }>('/support/bootstrap', undefined, { signal });
+}
+export async function fetchSupportArticle(slug: string, signal?: AbortSignal) {
+  return fetchJson<{ ok: boolean; article: { id: string; slug: string; title: string }; version: { id: string; bodyMarkdown: string; effectiveFrom: string } }>(`/support/knowledge/articles/${encodeURIComponent(slug)}`, undefined, { signal });
+}
+export async function fetchSupportConversation(id: string, signal?: AbortSignal) {
+  return fetchJson<{ ok: boolean; conversation: import('@/lib/contracts/support').SupportConversation }>(`/support/conversations/${encodeURIComponent(id)}`, undefined, { signal });
+}
+export async function fetchSupportConversationMessages(id: string, limit = 50, cursor?: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ limit: String(limit) }); if (cursor) params.set('cursor', cursor);
+  const payload = await fetchJson<{ ok: boolean; messages: import('@/lib/contracts/support').SupportMessage[] }>(`/support/conversations/${encodeURIComponent(id)}/messages?${params}`, undefined, { signal });
+  const items = payload.messages ?? [];
+  const last = items[items.length - 1];
+  return { messages: items, nextCursor: items.length === limit && last ? `sm1|${last.createdAt}|${last.id}` : null };
+}
+export async function requestConversationHandoff(id: string, reason?: string) {
+  return fetchJson<{ ok: boolean; handoff: import('@/lib/contracts/support').SupportHandoff }>(`/support/conversations/${encodeURIComponent(id)}/handoff`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) }, { maxRetries: 0 });
+}
+export async function fetchSupportAction(id: string) {
+  return fetchJson<{ ok: boolean; action: import('@/lib/contracts/support').SupportActionProposal }>(`/support/actions/${encodeURIComponent(id)}`);
+}
+export async function fetchSupportConversationActions(id: string, signal?: AbortSignal) {
+  const payload = await fetchJson<{ ok: boolean; actions: import('@/lib/contracts/support').SupportActionProposal[] }>(`/support/conversations/${encodeURIComponent(id)}/actions`, undefined, { signal });
+  return payload.actions ?? [];
+}
+export async function confirmSupportAction(id: string) {
+  return fetchJson<{ ok: boolean }>(`/support/actions/${encodeURIComponent(id)}/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, { maxRetries: 0 });
+}
+export async function rejectSupportAction(id: string, reason?: string) {
+  return fetchJson<{ ok: boolean }>(`/support/actions/${encodeURIComponent(id)}/reject`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) }, { maxRetries: 0 });
+}
+
 /**
  * POST /support/conversations/:id/messages — the first message carries the
  * composed notice body (the route appends a customer message, 201).

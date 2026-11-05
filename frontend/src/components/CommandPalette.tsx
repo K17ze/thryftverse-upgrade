@@ -55,6 +55,7 @@ import {
   type Command,
   type CommandCategory,
   type CommandNavigation } from '../services/commandPaletteApi';
+import { IconSize } from '../theme/iconTokens';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -311,7 +312,7 @@ export function CommandPalette() {
               {query.length > 0 ? (
                 <Pressable
                   onPress={handleClear}
-                  hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: 8, right: 8 }}
                   accessibilityLabel="Clear search"
                   accessibilityRole="button"
                   accessibilityHint="Removes the current search text"
@@ -321,7 +322,7 @@ export function CommandPalette() {
               ) : null}
               <Pressable
                 onPress={handleClose}
-                hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
+                hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: 8, right: 8 }}
                 accessibilityLabel="Close command palette"
                 accessibilityRole="button"
                 accessibilityHint="Closes the command palette"
@@ -421,7 +422,7 @@ const CommandRow = React.memo(function CommandRow({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
       style={({ pressed }) => [
         styles.row,
         highlighted && styles.rowHighlighted,

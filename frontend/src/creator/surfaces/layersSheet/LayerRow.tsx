@@ -28,6 +28,7 @@ import type { CreatorLayer } from '../../core/projectStore/composition';
 import { getLayerAccentColor } from '../../../components/poster/shared/layerAccents';
 import { LAYER_GLYPHS, LAYER_ICONS, getLayerColor, getLayerDisplayName } from './layersSheetShared';
 import { styles } from './layersSheetStyles';
+import { IconSize } from '../../../theme/iconTokens';
 
 export interface LayerRowLayout { id: string; pageId: string; index: number; y: number; height: number }
 export interface LayerStackDrag { id: string; fromIndex: number; toIndex: number; height: number }
@@ -282,7 +283,7 @@ export function LayerRow({
               accessibilityLabel={layer.hidden ? 'Show layer' : 'Hide layer'}
               accessibilityHint="Toggles layer visibility"
               accessibilityRole="button"
-              hitSlop={HitSlop.around(24)}
+              hitSlop={HitSlop.around(IconSize.lg)}
             >
               <AppIcon name={layer.hidden ? 'eye-off-outline' : 'eye-outline'} size="lg" color="textSecondary" decorative />
             </PressScale>
@@ -292,7 +293,7 @@ export function LayerRow({
               accessibilityLabel="More layer actions"
               accessibilityHint="Opens duplicate, delete and reorder options"
               accessibilityRole="button"
-              hitSlop={HitSlop.around(20)}
+              hitSlop={HitSlop.around(IconSize.md)}
             >
               <AppIcon name="ellipsis-horizontal" size="md" color="textMuted" decorative />
             </PressScale>

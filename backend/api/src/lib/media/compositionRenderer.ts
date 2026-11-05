@@ -32,7 +32,7 @@ import { findCreatorEmojiArtwork } from './creatorEmojiArtwork.js';
 import { renderDrawingLayer } from './drawingRenderer.js';
 import { svgSolidColor } from './svgSolidColor.js';
 import { logger } from '../logger.js';
-import { fetchPinnedRemoteMedia } from '../safeRemoteMediaFetch.js';
+import { fetchReceiptMediaSource } from '../receiptMediaSource.js';
 import { runFfmpeg, runFfmpegStreaming } from './ffmpeg.js';
 import { StreamingMultipartUpload } from './streamingUpload.js';
 import { probeMedia } from './ffprobe.js';
@@ -111,6 +111,8 @@ export interface RenderCompositionOptions {
    * progress.
    */
   onProgress?: (fraction: number) => void;
+  /** Cancel an in-flight FFmpeg video render when the HTTP request closes. */
+  signal?: AbortSignal;
   /**
    * Stream the video transcode's output into S3 multipart parts while
    * FFmpeg is still encoding (transcode-upload overlap). The output uses
@@ -817,7 +819,8 @@ export function getVideoRenderPath(doc: unknown): 'trivial' | 'remux' | 'transco
 // ── Source fetching ────────────────────────────────────────────────────
 
 /**
- * Fetch a remote source through the shared pinned transport
+ * Read configured storage through bounded SDK reads, or fetch other remote
+ * sources through the shared pinned transport
  * (`fetchPinnedRemoteMedia`): DNS is resolved once, blocklist-checked, and
  * the connection is pinned to the validated address set so re-resolution
  * at connect time cannot reopen the SSRF window. Redirects are revalidated
@@ -835,22 +838,7 @@ async function fetchSourceBuffer(
   allowedUrls: ReadonlySet<string>,
   maxBytes: number = SOURCE_IMAGE_MAX_BYTES,
 ): Promise<Buffer> {
-  if (!allowedUrls.has(url)) {
-    throw new Error('fetch refused: document URL has no matching media receipt');
-  }
-  const result = await fetchPinnedRemoteMedia({
-    url,
-    maxBytes,
-    timeoutMs: SOURCE_FETCH_TIMEOUT_MS,
-  });
-  if (!result.ok) {
-    throw new Error(
-      result.statusCode !== undefined
-        ? `fetch failed: HTTP ${result.statusCode}`
-        : `fetch failed: ${result.code} (${result.message})`,
-    );
-  }
-  return result.buffer;
+  return fetchReceiptMediaSource(url, allowedUrls, maxBytes, SOURCE_FETCH_TIMEOUT_MS);
 }
 
 // ── Focal-point crop ───────────────────────────────────────────────────
@@ -3586,7 +3574,9 @@ function planAnimatedOverlay(
   const kfs = layer.keyframes;
   const track = (prop: ParsedKeyframe['property']) =>
     kfs ? samplePropertyTrack(kfs, prop, fps, outputDurationMs) : null;
-  const pos = track('position');
+  const legacyPos = track('position');
+  const posX = track('positionX');
+  const posY = track('positionY');
   const scale = track('scale');
   const rot = track('rotation');
   const opa = track('opacity');
@@ -3597,8 +3587,8 @@ function planAnimatedOverlay(
   // around the authored pose, exactly as the preview composes it.
   const motion = sampleMotionTrack(layer, fps, outputDurationMs);
   const frames = motion?.length ?? 0;
-  const posSamples = pos ?? (motion ? new Array<number>(frames).fill(layer.x) : null);
-  const posYSamples = motion ? new Array<number>(frames).fill(layer.y) : null;
+  const posSamples = posX ?? legacyPos ?? (motion ? new Array<number>(frames).fill(layer.x) : null);
+  const posYSamples = posY ?? (motion ? new Array<number>(frames).fill(layer.y) : null);
   const scaleSamples = scale ?? (motion ? new Array<number>(frames).fill(layer.scale) : null);
   const rotSamples = rot ?? (motion ? new Array<number>(frames).fill(layer.rotation) : null);
   if (motion) {
@@ -3698,6 +3688,7 @@ async function renderVideoComposition(
   canvasBackgroundColor = '#1a1a1a',
   streamOutput?: RenderCompositionOptions['streamOutput'],
   allowedUrls: ReadonlySet<string> = new Set([sourceUrl]),
+  signal?: AbortSignal,
 ): Promise<RenderedComposition | null> {
   const trimStartMs = num(layer.payload['trimStartMs'], 0);
   const trimEndMs = num(layer.payload['trimEndMs'], 0);
@@ -3807,6 +3798,7 @@ async function renderVideoComposition(
       await runFfmpeg(buildRemuxArgs(), onProgress, {
         totalDurationMs: outputDurationMs,
         timeoutMs: VIDEO_RENDER_TIMEOUT_MS,
+        signal,
       });
 
       const buffer = await readFile(outputPath);
@@ -4426,6 +4418,7 @@ async function renderVideoComposition(
 
     await runFfmpeg(buildArgs(false), onProgress, {
       totalDurationMs: outputDurationMs, timeoutMs: VIDEO_RENDER_TIMEOUT_MS,
+      signal,
     });
 
     const buffer = await readFile(outputPath);
@@ -4557,6 +4550,7 @@ export async function renderComposition(
       bgColor,
       options?.streamOutput,
       allowedUrls,
+      options?.signal,
     );
   }
 

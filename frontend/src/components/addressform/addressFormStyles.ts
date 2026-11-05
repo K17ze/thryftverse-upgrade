@@ -40,12 +40,12 @@ export function createAddressFormStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginBottom: Space.xs + 2 },
+    marginBottom: Space.xsSm },
   input: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: 0,
     minHeight: Control.row },
   separator: {
@@ -65,7 +65,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
   postcodeSuggestion: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginTop: Space.sm,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.smMd,
@@ -84,7 +84,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
   saveErrorRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm },
   saveErrorText: {
@@ -99,7 +99,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: Control.row,
-    paddingVertical: Space.sm + 2 },
+    paddingVertical: Space.smPlus },
   countryText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -122,7 +122,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
     flex: 1 },
   defaultToggleTextCol: {
     flex: 1,
-    gap: Space.xs - 2 },
+    gap: Space.xxs },
   defaultToggleTitle: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

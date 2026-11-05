@@ -15,12 +15,17 @@ interface Props {
 }
 
 function getConfig(colors: ReturnType<typeof useAppTheme>['colors']): Record<AuctionState, { label: string; bg: string; fg: string; dot?: boolean; icon?: keyof typeof Ionicons.glyphMap }> {
+  // The tint is painted from the *fill* role; the word is painted from the
+  // readable *Text* role. `danger`/`success` are fills — as label ink they
+  // measure 2.07:1 and 2.04:1 on their own tints in dark mode, and in light
+  // mode `dangerText` equals `danger`, so the fill was only ever safe there by
+  // coincidence (color.md CO-1/CO-3). The tint keeps the fill token.
   return {
-    live: { label: 'LIVE', bg: colors.dangerSubtle, fg: colors.danger, dot: true },
+    live: { label: 'LIVE', bg: colors.dangerSubtle, fg: colors.dangerText, dot: true },
     upcoming: { label: 'UPCOMING', bg: colors.borderSubtle, fg: colors.textSecondary, icon: 'time-outline' },
     ended: { label: 'ENDED', bg: colors.borderSubtle, fg: colors.textMuted },
-    cancelled: { label: 'CANCELLED', bg: colors.dangerSubtle, fg: colors.danger },
-    settled: { label: 'SETTLED', bg: colors.successSubtle, fg: colors.success },
+    cancelled: { label: 'CANCELLED', bg: colors.dangerSubtle, fg: colors.dangerText },
+    settled: { label: 'SETTLED', bg: colors.successSubtle, fg: colors.successText },
   };
 }
 

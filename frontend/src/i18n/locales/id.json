@@ -70,6 +70,9 @@
       "closePickerHint": "Tutup lembar pemilih",
       "goBack": "Kembali",
       "backHint": "Kembali ke layar sebelumnya"
+    },
+    "filters": {
+      "removeSellerRating": "Hapus filter penilaian penjual"
     }
   },
   "home": {
@@ -188,6 +191,27 @@
     "follow": {
       "following": "Mengikuti",
       "follow": "Ikuti"
+    }
+  },
+  "filters": {
+    "sizes": {
+      "searchPlaceholder": "Cari ukuran",
+      "clearA11y": "Hapus pencarian ukuran"
+    },
+    "sections": {
+      "sellerRating": "Penilaian penjual"
+    },
+    "sellerRating": {
+      "any": "Semua",
+      "anyA11y": "Semua penilaian penjual",
+      "fourAndUp": "4★ ke atas",
+      "fourAndUpA11y": "Penilaian penjual 4 dari 5 atau lebih tinggi",
+      "fourPointEightAndUp": "4.8★ ke atas",
+      "fourPointEightAndUpA11y": "Penilaian penjual 4.8 dari 5 atau lebih tinggi",
+      "unratedNote": "Penjual tanpa penilaian tidak ditampilkan."
+    },
+    "applied": {
+      "sellerRating": "{{rating}}★ ke atas"
     }
   },
   "settings": {
@@ -362,13 +386,23 @@
     }
   },
   "profile": {
-    "userProfile": "Profil {{name}}"
+    "userProfile": "Profil {{name}}",
+    "tabs": {
+      "boards": "Boards"
+    },
+    "states": {
+      "loadingBoards": "Memuat Boards",
+      "loadErrorBoards": "Tidak dapat memuat Boards",
+      "emptyBoardsTitle": "{{username}} belum membuat Boards…",
+      "emptyBoardsBody": ""
+    }
   },
   "listing": {
     "create": {
       "title": "Jual",
       "createListing": "Buat listing",
       "editTitle": "Edit listing",
+      "errorValidWeight": "Masukkan berat valid hingga 1000 kg.",
       "listingTitle": "Judul",
       "description": "Deskripsi",
       "price": "Harga",
@@ -435,6 +469,13 @@
       "titlePlaceholder": "mis. Jaket denim Levi's 501 vintage",
       "descriptionPlaceholder": "Jelaskan kondisi, ukuran, dan detail barang",
       "selectCategory": "Pilih kategori",
+      "selectSubcategory": "Pilih jenis",
+      "sustainability": "Keberlanjutan",
+      "materialComposition": "Komposisi bahan",
+      "materialPlaceholder": "mis. 80% katun, 20% poliester",
+      "weight": "Berat (kg)",
+      "weightPlaceholder": "mis. 0,45",
+      "impactHelper": "Digunakan untuk memperkirakan dampak lingkungan barang.",
       "selectCondition": "Pilih kondisi",
       "selectSize": "Pilih ukuran",
       "selectBrand": "Pilih merek",
@@ -489,7 +530,8 @@
       "removeAttachment": "Hapus lampiran",
       "addAttachment": "Tambah lampiran",
       "openCamera": "Buka kamera",
-      "quickReply": "Balasan cepat: {{label}}"
+      "quickReply": "Balasan cepat: {{label}}",
+      "attachmentPreviewA11y": "Pratinjau lampiran {{index}}"
     },
     "conversation": {
       "title": "Pesan",
@@ -539,7 +581,9 @@
       "listingHint": "Membuka halaman detail listing",
       "scrollToBottom": "Gulir ke bawah{{unread}}",
       "scrollToBottomHint": "Menggulir ke pesan terbaru",
-      "unread": ", {{count}} belum dibaca"
+      "unread": ", {{count}} belum dibaca",
+      "boughtBefore": "Pernah membeli dari penjual ini",
+      "soldBefore": "Pernah menjual ke pembeli ini"
     },
     "requests": {
       "title": "Permintaan pesan",
@@ -789,6 +833,7 @@
       "subtotal": "Subtotal",
       "shipping": "Pengiriman",
       "tax": "Pajak",
+      "vatIncluded": "PPN termasuk",
       "total": "Total",
       "payNow": "Bayar sekarang",
       "paymentMethod": "Metode pembayaran",
@@ -1142,6 +1187,7 @@
     "tabs": {
       "shop": "Toko",
       "looks": "Looks",
+      "boards": "Boards",
       "about": "Tentang",
       "reviews": "Ulasan"
     },
@@ -1161,6 +1207,14 @@
       "emptyTitle": "Belum ada Looks",
       "emptySubtitle": "Buat Look pertama Anda untuk memamerkan gaya Anda.",
       "createLook": "Buat Look"
+    },
+    "boards": {
+      "errorTitle": "Tidak dapat memuat Boards Anda",
+      "errorSubtitle": "Periksa koneksi Anda dan coba lagi.",
+      "tryAgain": "Coba lagi",
+      "emptyTitle": "Belum ada Boards",
+      "emptySubtitle": "Buat Board pertama Anda untuk mengumpulkan inspirasi Anda.",
+      "createBoard": "Buat Board"
     },
     "about": {
       "coOwnPortfolio": "PORTOFOLIO CO-OWN",
@@ -1219,6 +1273,7 @@
       "holidayMode": "Mode libur aktif — ketuk untuk mengelola",
       "importListingsHint": "Mulai impor katalog dari eBay atau file",
       "loadingLooks": "Memuat Looks Anda",
+      "loadingBoards": "Memuat Boards Anda",
       "viewCoOwnPortfolio": "Lihat portofolio Co-Own",
       "viewCoOwnPortfolioHint": "Membuka pusat kepemilikan Co-Own Anda",
       "dismissCompletion": "Tutup permintaan pelengkapan profil",
@@ -2113,28 +2168,28 @@
   },
   "creator": {
     "effects": {
-     "title": "Efek",
-     "closeHint": "Menutup panel efek",
-     "done": "Selesai",
-     "doneHint": "Tutup panel efek",
-     "styleEntry": "Efek gaya",
-     "styleEntryHint": "Telusuri efek foto",
-     "rail": "Preset filter",
-     "railHint": "Geser ke samping untuk melihat filter. Tekan dan tahan untuk membandingkan dengan aslinya.",
-     "intensity": "Intensitas filter",
-     "intensityHint": "Mengatur intensitas filter",
-     "none": "Tanpa filter",
-     "noneHint": "Menghapus filter yang diterapkan",
-     "thumbLabel": "Pratinjau filter {{name}}",
-     "thumbHint": "Menerapkan filter {{name}} ke foto Anda",
-     "auto": "Otomatis",
-     "applied": "Diterapkan",
-     "autoLabel": "Koreksi warna otomatis",
-     "autoRemoveHint": "Menghapus koreksi warna otomatis",
-     "autoApplyHint": "Terapkan koreksi warna dengan satu ketukan",
-     "empty": "Pilih foto"
-  },
-   "adjust": {
+      "title": "Efek",
+      "closeHint": "Menutup panel efek",
+      "done": "Selesai",
+      "doneHint": "Tutup panel efek",
+      "styleEntry": "Efek gaya",
+      "styleEntryHint": "Telusuri efek foto",
+      "rail": "Preset filter",
+      "railHint": "Geser ke samping untuk melihat filter. Tekan dan tahan untuk membandingkan dengan aslinya.",
+      "intensity": "Intensitas filter",
+      "intensityHint": "Mengatur intensitas filter",
+      "none": "Tanpa filter",
+      "noneHint": "Menghapus filter yang diterapkan",
+      "thumbLabel": "Pratinjau filter {{name}}",
+      "thumbHint": "Menerapkan filter {{name}} ke foto Anda",
+      "auto": "Otomatis",
+      "applied": "Diterapkan",
+      "autoLabel": "Koreksi warna otomatis",
+      "autoRemoveHint": "Menghapus koreksi warna otomatis",
+      "autoApplyHint": "Terapkan koreksi warna dengan satu ketukan",
+      "empty": "Pilih foto"
+    },
+    "adjust": {
       "exposure": "Eksposur",
       "contrast": "Kontras",
       "highlights": "Highlight",
@@ -2471,18 +2526,18 @@
     }
   },
   "ageGate": {
-      "statement": "Kamu harus berusia 18 tahun atau lebih untuk menggunakan Thryftverse.",
-      "declaration": "Ini pernyataan mandiri yang disimpan di perangkatmu. Beberapa fitur mungkin memerlukan verifikasi usia nanti.",
-      "confirm": "Usia saya 18 tahun atau lebih",
-      "confirmLabel": "Konfirmasi bahwa saya berusia 18 tahun atau lebih",
-      "confirmHint": "Menyatakan bahwa kamu berusia minimal 18 tahun dan melanjutkan ke marketplace",
-      "under": "Usia saya di bawah 18",
-      "underLabel": "Beri tahu bahwa usia saya di bawah 18",
-      "underHint": "Menyatakan bahwa kamu di bawah usia yang disyaratkan",
-      "deniedTitle": "Thryftverse untuk usia 18 tahun ke atas",
-      "deniedBody": "Aplikasi ini hanya tersedia untuk pengguna berusia 18 tahun ke atas.",
-      "close": "Tutup aplikasi",
-      "iosCloseHint": "Geser ke atas dari bagian bawah layar untuk menutup aplikasi."
+    "statement": "Kamu harus berusia 18 tahun atau lebih untuk menggunakan Thryftverse.",
+    "declaration": "Ini pernyataan mandiri yang disimpan di perangkatmu. Beberapa fitur mungkin memerlukan verifikasi usia nanti.",
+    "confirm": "Usia saya 18 tahun atau lebih",
+    "confirmLabel": "Konfirmasi bahwa saya berusia 18 tahun atau lebih",
+    "confirmHint": "Menyatakan bahwa kamu berusia minimal 18 tahun dan melanjutkan ke marketplace",
+    "under": "Usia saya di bawah 18",
+    "underLabel": "Beri tahu bahwa usia saya di bawah 18",
+    "underHint": "Menyatakan bahwa kamu di bawah usia yang disyaratkan",
+    "deniedTitle": "Thryftverse untuk usia 18 tahun ke atas",
+    "deniedBody": "Aplikasi ini hanya tersedia untuk pengguna berusia 18 tahun ke atas.",
+    "close": "Tutup aplikasi",
+    "iosCloseHint": "Geser ke atas dari bagian bawah layar untuk menutup aplikasi."
   },
   "pulseFeed": {
     "filter": {
@@ -2532,6 +2587,86 @@
         "opsAlert": "Peringatan layanan",
         "safetyOutcome": "Peninjauan keamanan selesai"
       }
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "Pilih jenis",
+    "field": {
+      "subcategory": "Jenis"
+    },
+    "a11y": {
+      "selectSubcategory": "Pilih jenis"
+    }
+  },
+  "preview": {
+    "spec": {
+      "subcategory": "Subkategori",
+      "sustainability": "Keberlanjutan",
+      "offers": "Penawaran"
+    },
+    "section": {
+      "auction": "Lelang"
+    },
+    "auction": {
+      "startingBid": "Tawaran awal",
+      "reserve": "Harga cadangan",
+      "duration": "Durasi",
+      "hours": "{{hours}} jam"
+    },
+    "offers": {
+      "accepted": "Menerima penawaran",
+      "notAccepted": "Tidak menerima penawaran",
+      "abovePct": "Menerima penawaran mulai {{pct}}% dari harga"
+    }
+  },
+  "sell": {
+    "form": {
+      "fields": {
+        "title": "judul",
+        "description": "deskripsi",
+        "price": "harga",
+        "category": "kategori",
+        "subcategory": "subkategori",
+        "brand": "merek",
+        "size": "ukuran",
+        "condition": "kondisi",
+        "images": "foto",
+        "shippingMethod": "metode pengiriman",
+        "shippingPayer": "pembayar ongkir"
+      },
+      "ready": "Siap terbitkan",
+      "missing": "Belum diisi: {{fields}}",
+      "suggested": "Disarankan: {{fields}}",
+      "counter": "{{count}}/{{max}}"
+    },
+    "templates": {
+      "label": "Template listing",
+      "hint": "Gunakan kembali detail tersimpan — foto Anda tetap pada item ini",
+      "subtitle": "Gunakan kembali detail listing. Judul dan media Anda tetap pada item ini.",
+      "namePlaceholder": "Nama template",
+      "nameA11y": "Nama template",
+      "save": "Simpan detail saat ini sebagai template",
+      "applyA11y": "Terapkan {{name}}",
+      "delete": "Hapus",
+      "deleteA11y": "Hapus template {{name}}",
+      "actionFailed": "Aksi template gagal"
+    },
+    "quickActions": {
+      "bulkA11y": "Listing massal — buat beberapa listing sekaligus",
+      "bulkHint": "Membuka alat listing massal",
+      "inventoryA11y": "Dasbor inventaris",
+      "inventoryHint": "Membuka layar manajemen inventaris",
+      "hubA11y": "Pusat Penjual",
+      "hubHint": "Membuka dasbor Pusat Penjual"
+    },
+    "sustainability": {
+      "label": "Keberlanjutan"
+    },
+    "authPhotos": {
+      "add": "Tambah foto autentikasi",
+      "addHint": "Membuka galeri foto",
+      "remove": "Hapus foto autentikasi",
+      "photoA11y": "Foto autentikasi {{index}}"
     }
   }
 }

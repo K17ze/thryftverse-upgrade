@@ -101,6 +101,24 @@ export const UNAVAILABLE_REGION_POSTAGE_OPTION: CheckoutPostageOption = {
 export const SELLER_COVERED_POSTAGE_LABEL = 'Free delivery — covered by seller';
 
 /**
+ * The shipping fact an offer composer states under its amount field
+ * (DEP-035/038: the sheet shows the shipping delta before the CTA so the
+ * buyer sees the total-cost implication before submitting). The same rule
+ * the PDP dock and purchase sheet already run — seller-covered postage is
+ * the one stated fact; a buyer-paid or unqualified listing defers to
+ * checkout rather than guessing a number the listing does not carry, and a
+ * listing that states neither fact renders no line at all.
+ */
+export function offerShippingNote(
+  shippingPayer: string | null | undefined,
+  shippingMethod?: string | null,
+): string | null {
+  if (shippingPayer === 'seller') return SELLER_COVERED_POSTAGE_LABEL;
+  if (shippingPayer === 'buyer' || shippingMethod) return 'Shipping calculated at checkout';
+  return null;
+}
+
+/**
  * The same fact in the form that fits a label/value row ("Shipping cost"
  * → this). Two shapes exist so one sentence is never squeezed into a table
  * cell or a table cell's phrasing leaked into a summary line; the fact is

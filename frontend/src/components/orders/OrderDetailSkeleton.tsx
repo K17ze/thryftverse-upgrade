@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   transactionSection: {
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     paddingVertical: Space.sm,
   },
   txRow: {

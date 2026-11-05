@@ -39,7 +39,7 @@ import { HashtagPicker } from './pickers/HashtagPicker';
 import { TimePicker } from './pickers/TimePicker';
 import { WeatherPicker } from './pickers/WeatherPicker';
 
-export type AssetPickerMode = 'media' | 'product' | 'mention' | 'look' | 'text' | 'shape' | 'vote' | 'draw' | 'gif' | 'music' | 'quiz' | 'question' | 'emojiSlider' | 'countdown' | 'stickers' | 'link' | 'location' | 'hashtag' | 'time' | 'weather';
+export type AssetPickerMode = 'media' | 'photoOverlay' | 'product' | 'mention' | 'look' | 'text' | 'shape' | 'vote' | 'draw' | 'gif' | 'music' | 'quiz' | 'question' | 'emojiSlider' | 'countdown' | 'stickers' | 'link' | 'location' | 'hashtag' | 'time' | 'weather';
 
 export interface CreatorAssetPickerProps {
   visible: boolean;
@@ -316,6 +316,17 @@ export function AssetPickerContent({ mode, onClose, onAddLayer, editingLayer, dr
   switch (mode) {
     case 'media':
       return <MediaPicker onClose={onClose} onAddLayer={onAddLayer} />;
+    case 'photoOverlay':
+      // IG "photo sticker" grammar — a picked photo lands as a
+      // sub-frame media layer the author repositions, not a new frame.
+      return (
+        <MediaPicker
+          onClose={onClose}
+          onAddLayer={onAddLayer}
+          placement="overlay"
+          canvasAspect={drawingScene?.document.canvas.aspectRatio}
+        />
+      );
     case 'product':
       return <ProductPicker onClose={onClose} onAddLayer={onAddLayer} />;
     case 'mention':

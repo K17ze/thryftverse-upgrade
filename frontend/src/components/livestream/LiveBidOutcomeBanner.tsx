@@ -54,9 +54,9 @@ export function LiveBidOutcomeBanner({ checkPending, onCheck, onDismiss }: LiveB
           accessibilityState={{ busy: checkPending }}
         >
           {checkPending ? (
-            <ActivityIndicator size="small" color={colors.textInverse} />
+            <ActivityIndicator size="small" color={colors.onWarning} />
           ) : (
-            <Text style={[styles.unknownCheckBtnText, { color: colors.textInverse }]}>
+            <Text style={[styles.unknownCheckBtnText, { color: colors.onWarning }]}>
               {t('unknown.checkResult')}
             </Text>
           )}
@@ -93,7 +93,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm },
   unknownBannerText: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   unknownBannerTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,

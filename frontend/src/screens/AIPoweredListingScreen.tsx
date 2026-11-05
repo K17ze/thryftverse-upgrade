@@ -6,12 +6,12 @@ import {
   TextInput,
   Pressable,
   Image,
-  Modal,
   ScrollView,
   KeyboardAvoidingView,
   Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
@@ -30,40 +30,48 @@ import { useNotifications } from '../hooks/useNotifications';
 import { haptics } from '../utils/haptics';
 import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
 import {
-  buildPublishErrors,
-  composeDescriptionWithTags } from '../utils/sellScreenLogic';
-import {
   evaluateListingCompleteness,
   type ListingFieldValues } from '../contracts/listingCategoryPolicy';
 import { MediaUploadQueue } from '../services/mediaUploadQueue';
+import { useListingPublishPipeline } from '../hooks/sell/useListingPublishPipeline';
 import {
-  executePublication,
-  type PublicationContext } from '../services/listingPublication';
-import { patchListingOnApi } from '../services/listingsApi';
-import type { ListingMediaDraftItem } from '../utils/mediaUploadAsset';
+  getListingMediaSpec,
+  pickerMediaKindFilter,
+  resolveListingMediaSpec,
+  specValidationOptions,
+  type ListingMediaSpec } from '../services/listingMediaSpec';
+import {
+  convertCaptureUri,
+  convertPickerAsset,
+  validateMediaAssets,
+  type ListingMediaDraftItem,
+  type MediaUploadAsset } from '../utils/mediaUploadAsset';
 import { makeStableId } from '../utils/createStableId';
 import { consumeEnhancementResult } from '../services/enhancementResultHandoff';
 import { SortablePhotoStrip } from '../components/SortablePhotoStrip';
+import { ListingCameraSheet } from '../components/listing/ListingCameraSheet';
+import { BottomSheetPicker } from '../components/BottomSheetPicker';
+import { EmptyState } from '../components/EmptyState';
+import { Video, ResizeMode } from '../components/compat/Video';
 import { ListingPreviewCard } from '../components/sell/ListingPreviewCard';
 import { SustainabilityTags } from '../components/sell/SustainabilityTags';
+import {
+  buildAISellDraftPatch,
+  draftSeedString,
+  draftSeedStringArray,
+  mediaItemDisplayUri,
+  restoreSellDraftMedia,
+  type RestoredListingMediaDraftItem,
+  type SellDraftMediaSeed } from '../components/sell/logic/aiListingDraftModel';
 import {
   type FieldSuggestion,
   type ListingField } from '../services/aiListingApi';
 import { useTaxonomy } from '../context/TaxonomyContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import type { ListingMode } from '../components/listing/ListingModeSelector';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AIPoweredListing'>;
-
-interface DraftPhoto {
-  /** Stable asset id — carried into the publish media manifest and the
-   *  persisted draft so a publication retry/resume reuses the same ids
-   *  the recovery context recorded (no duplicate uploads/attachments). */
-  id: string;
-  uri: string;
-  width?: number;
-  height?: number;
-}
 
 export default function AIPoweredListingScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
@@ -72,61 +80,86 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   const currentUser = useStore((s) => s.currentUser);
   const { showError, showInfo } = useNotifications();
   const { categories, conditions } = useTaxonomy();
-  const { currencySymbol } = useFormattedPrice();
   const { t } = useAppTranslation('aiListing');
   const updateSellDraft = useStore((s) => s.updateSellDraft);
-  const clearSellDraft = useStore((s) => s.clearSellDraft);
-  // Persisted server-draft linkage — lets a retry resume against the same
-  // listing row instead of minting a duplicate (mirrors
-  // useListingPublishPipeline.serverRecoveryContext).
-  const persistedServerListingId = useStore((s) => s.sellDraft.serverListingId);
-  const persistedServerPublication = useStore((s) => s.sellDraft.serverPublication);
   const categoryOptions = useMemo(
     () => categories.filter((n) => n.parentId === null).map((n) => n.name),
     [categories],
   );
   const conditionOptions = useMemo(() => conditions.map((n) => n.name), [conditions]);
 
-  // ── Draft restore (adapted from useSellDraftPersistence) ──
+  // ── Draft restore (shared sell draft) ──
   // The canonical hook owns the full sell-form field set; this flow owns a
   // subset, so the restore is seeded inline from the shared sell draft.
-  // Only the keys this screen can author are read — and the persist effect
-  // below writes only those keys — so sell-only draft fields (shipping,
-  // listing mode, offer floor) survive a visit to this flow untouched.
+  // Media items go through restoreSellDraftMedia — an upload claim without
+  // a durable finalization record is marked needsReupload instead of being
+  // trusted (the old `startsWith('http')` fabrication died at attach).
   const draftSeedRef = useRef<Record<string, unknown> | null>(null);
   if (draftSeedRef.current === null) {
     draftSeedRef.current = useStore.getState().sellDraft as Record<string, unknown>;
   }
   const draftSeed = draftSeedRef.current;
 
-  const [photos, setPhotos] = useState<DraftPhoto[]>(() => {
-    const items = draftSeed.mediaDraftItems as ListingMediaDraftItem[] | undefined;
-    if (items && items.length > 0) {
-      return items.map((m) => ({
-        id: m.id || makeStableId('ai_photo'),
-        uri: m.publicUrl || m.uri,
-        width: m.width,
-        height: m.height,
-      }));
-    }
-    const uris = (draftSeed.photos as string[] | undefined) ?? [];
-    return uris.map((uri) => ({ id: makeStableId('ai_photo'), uri }));
-  });
-  const [title, setTitle] = useState(() => (draftSeed.title as string) || '');
-  const [description, setDescription] = useState(() => (draftSeed.description as string) || '');
-  const [category, setCategory] = useState(() => (draftSeed.categoryId as string) || '');
-  const [brand, setBrand] = useState(() => (draftSeed.brand as string) || '');
-  const [condition, setCondition] = useState(() => (draftSeed.condition as string) || '');
-  const [size, setSize] = useState(() => (draftSeed.size as string) || '');
-  const [price, setPrice] = useState(() => (draftSeed.price as string) || '');
-  const [tags, setTags] = useState<string[]>(() => (draftSeed.tags as string[]) ?? []);
+  const [mediaDraftItems, setMediaDraftItems] = useState<RestoredListingMediaDraftItem[]>(() =>
+    restoreSellDraftMedia({
+      mediaDraftItems: draftSeed.mediaDraftItems as ListingMediaDraftItem[] | undefined,
+      photos: draftSeed.photos as string[] | undefined,
+      serverPublication: draftSeed.serverPublication as SellDraftMediaSeed['serverPublication'],
+    }),
+  );
+  const [title, setTitle] = useState(() => draftSeedString(draftSeed, 'title'));
+  const [description, setDescription] = useState(() => draftSeedString(draftSeed, 'description'));
+  const [category, setCategory] = useState(() => draftSeedString(draftSeed, 'categoryId'));
+  const [subcategory, setSubcategory] = useState(() => draftSeedString(draftSeed, 'subcategoryId'));
+  const [brand, setBrand] = useState(() => draftSeedString(draftSeed, 'brand'));
+  const [condition, setCondition] = useState(() => draftSeedString(draftSeed, 'condition'));
+  const [size, setSize] = useState(() => draftSeedString(draftSeed, 'size'));
+  const [price, setPrice] = useState(() => draftSeedString(draftSeed, 'price'));
+  const [tags, setTags] = useState<string[]>(() => draftSeedStringArray(draftSeed, 'tags'));
   const [tagInput, setTagInput] = useState('');
   const [pickerMode, setPickerMode] = useState<'Category' | 'Condition' | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [sustainabilityTags, setSustainabilityTags] = useState<string[]>([]);
-  const [materialComposition, setMaterialComposition] = useState<string>('');
-  const [weightKg, setWeightKg] = useState<string>('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [sustainabilityTags, setSustainabilityTags] = useState<string[]>(
+    () => draftSeedStringArray(draftSeed, 'sustainabilityTags'),
+  );
+  const [materialComposition, setMaterialComposition] = useState<string>(
+    () => draftSeedString(draftSeed, 'materialComposition'),
+  );
+  const [weightKg, setWeightKg] = useState<string>(() => draftSeedString(draftSeed, 'weightKg'));
+
+  // Sell-authored fields the AI form does not expose. Read once from the
+  // shared draft — defensive optional access while F1's DraftListing type
+  // additions are in flight — and carried through publish so a listing
+  // authored partly on SellScreen is never silently stripped here.
+  const seedListingMode: ListingMode =
+    draftSeed.listingMode === 'co_own' || draftSeed.listingMode === 'auction'
+      ? draftSeed.listingMode
+      : 'sell_now';
+  const seedOriginalPrice = draftSeedString(draftSeed, 'originalPrice');
+  const seedMinOfferPct = draftSeedString(draftSeed, 'minOfferPct');
+  const seedAcceptsOffers =
+    typeof draftSeed.acceptsOffers === 'boolean' ? draftSeed.acceptsOffers : true;
+  const seedStartingBid = draftSeedString(draftSeed, 'startingBid');
+  // Auction economics travel with the shared draft. They are required by the
+  // publish pipeline (which hands them to the auction wizard) and were simply
+  // never read on this screen, so the AI listing path dropped them.
+  const seedReservePrice = draftSeedString(draftSeed, 'reservePrice');
+  const seedAuctionDurationHours =
+    typeof draftSeed.auctionDurationHours === 'number' ? draftSeed.auctionDurationHours : 0;
+  const seedShareCountInput = draftSeedString(draftSeed, 'shareCountInput');
+  const seedSharePriceInput = draftSeedString(draftSeed, 'sharePriceInput');
+  const seedOfferingWindowHours =
+    typeof draftSeed.offeringWindowHours === 'number' ? draftSeed.offeringWindowHours : 0;
+  const seedAuthPhotos = draftSeedStringArray(draftSeed, 'authPhotos');
+  const seedShippingMethod: 'standard' | 'express' | null =
+    draftSeed.shippingMethod === 'standard' || draftSeed.shippingMethod === 'express'
+      ? draftSeed.shippingMethod
+      : null;
+  const seedShippingPayer: 'buyer' | 'seller' | null =
+    draftSeed.shippingPayer === 'buyer' || draftSeed.shippingPayer === 'seller'
+      ? draftSeed.shippingPayer
+      : null;
 
   // Track which fields the seller has manually edited — these are never
   // overwritten by suggestions. This is the dirty-field protection (P0).
@@ -134,84 +167,34 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   // Track which suggestions have been dismissed by the seller.
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<ListingField>>(new Set());
 
-  // Recovery context from the last failed publish attempt. Reused on retry
-  // so the reserved listing id and completed uploads/attachments are never
-  // redone — mirrors useListingPublishPipeline.recoveryRef.
-  const recoveryRef = useRef<PublicationContext | null>(null);
-
-  /**
-   * Recovery context for a listing row the server already holds — either
-   * the failed publish attempt's context (in-session resume) or the
-   * persisted server-draft linkage restored with the sell draft. Returns
-   * null when no server-side listing exists yet.
-   */
-  const serverRecoveryContext = useCallback((): PublicationContext | null => {
-    if (recoveryRef.current?.listingId) return recoveryRef.current;
-    if (persistedServerListingId && persistedServerPublication) {
-      return {
-        ...persistedServerPublication,
-        listingId: persistedServerListingId,
-        listingCreated: true,
-        offlineQueued: false,
-        lastError: undefined,
-      };
-    }
-    return null;
-  }, [persistedServerListingId, persistedServerPublication]);
-
-  /** Persist only the resumable parts of the context in the sell draft. */
-  const persistServerDraftLinkage = useCallback(
-    (ctx: PublicationContext) => {
-      updateSellDraft({
-        serverListingId: ctx.listingId,
-        serverPublication: {
-          clientPublicationId: ctx.clientPublicationId,
-          mode: ctx.mode,
-          stage: ctx.stage,
-          listingId: ctx.listingId,
-          listingCreated: ctx.listingCreated,
-          offlineQueued: ctx.offlineQueued,
-          uploadedMediaByAssetId: ctx.uploadedMediaByAssetId,
-          uploadedFinalizationByAssetId: ctx.uploadedFinalizationByAssetId,
-          attachedAssetIds: ctx.attachedAssetIds,
-          coverImageUrl: ctx.coverImageUrl,
-          listingStatus: ctx.listingStatus,
-        },
-      });
-    },
-    [updateSellDraft],
-  );
-
   // ── Draft persist on change ──
-  // Patches only the keys this screen authors — the shared sell draft also
-  // backs SellScreen, and merge semantics keep its extra fields intact.
-  // mediaDraftItems is written alongside photos so a restore on either
-  // surface sees the same photo set (the canonical applier prefers it).
-  useEffect(() => {
-    updateSellDraft({
-      photos: photos.map((p) => p.uri),
-      mediaDraftItems: photos.map((p) => ({
-        id: p.id,
-        uri: p.uri,
-        kind: 'image' as const,
-        source: p.uri.startsWith('http') ? ('remote' as const) : ('local' as const),
-        status: p.uri.startsWith('http') ? ('uploaded' as const) : ('draft' as const),
-        publicUrl: p.uri.startsWith('http') ? p.uri : undefined,
-        width: p.width,
-        height: p.height,
-      })),
-      title,
-      description,
-      price,
-      brand,
-      size,
-      condition,
-      categoryId: category,
-      tags,
-    });
-  }, [photos, title, description, price, brand, size, condition, category, tags, updateSellDraft]);
+  // Patches only the keys this screen authors (plus the sell-only fields it
+  // must keep alive — sustainability/material/weight/subcategory were being
+  // silently wiped). mediaDraftItems carries the REAL items: a video keeps
+  // kind:'video' and no remote/uploaded state is fabricated from a URI
+  // prefix.
+  const photoUris = useMemo(() => mediaDraftItems.map(mediaItemDisplayUri), [mediaDraftItems]);
 
-  const photoUris = useMemo(() => photos.map((p) => p.uri), [photos]);
+  useEffect(() => {
+    updateSellDraft(
+      buildAISellDraftPatch({
+        photos: photoUris,
+        mediaDraftItems,
+        title,
+        description,
+        price,
+        brand,
+        size,
+        condition,
+        category,
+        subcategory,
+        tags,
+        sustainabilityTags,
+        materialComposition,
+        weightKg,
+      }) as Parameters<typeof updateSellDraft>[0],
+    );
+  }, [photoUris, mediaDraftItems, title, description, price, brand, size, condition, category, subcategory, tags, sustainabilityTags, materialComposition, weightKg, updateSellDraft]);
 
   const {
     suggestion,
@@ -229,14 +212,24 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
     useCallback(() => {
       const handoff = consumeEnhancementResult();
       if (!handoff) return;
-      setPhotos((prev) =>
-        prev.map((p) =>
-          p.uri === handoff.originalUri
+      setMediaDraftItems((prev) =>
+        prev.map((m) =>
+          mediaItemDisplayUri(m) === handoff.originalUri
             // New image content → new asset id: the recovery context keys
             // uploads/finalizations by id, so keeping the old id would
-            // attach the pre-enhancement image.
-            ? { ...p, id: makeStableId('ai_photo'), uri: handoff.enhancedUri }
-            : p,
+            // attach the pre-enhancement image. The enhanced bytes are
+            // local, so the item owes a fresh upload.
+            ? {
+                ...m,
+                id: makeStableId('ai_photo'),
+                uri: handoff.enhancedUri,
+                kind: 'image',
+                source: 'local',
+                status: 'draft',
+                publicUrl: undefined,
+                needsReupload: true,
+              }
+            : m,
         ),
       );
       showInfo(t('toast.photoEnhanced'), handoff.appliedOperationLabel);
@@ -258,7 +251,75 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
     analyze();
   }, [photoUris, analyze, resetSuggestion]);
 
+  // -- Media spec (server-driven listing media policy, same as SellScreen) --
+  const [mediaSpec, setMediaSpec] = useState<ListingMediaSpec>(resolveListingMediaSpec);
+  useEffect(() => {
+    let alive = true;
+    void getListingMediaSpec().then((spec) => {
+      if (alive) setMediaSpec(spec);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const [cameraSheetVisible, setCameraSheetVisible] = useState(false);
+
   // -- Photo capture / pick ------------------------------------------------
+  const appendMediaAsset = useCallback(
+    (asset: MediaUploadAsset) => {
+      setMediaDraftItems((prev) => {
+        // Validation is the gatekeeper for the spec cap; this is only the
+        // race safety-net (drop silently rather than evict a different item).
+        if (prev.length >= mediaSpec.maxCount) return prev;
+        if (prev.some((m) => m.uri === asset.uri)) return prev;
+        const draftItem: ListingMediaDraftItem = {
+          id: asset.id,
+          uri: asset.uri,
+          kind: asset.kind,
+          source: 'local',
+          fileName: asset.fileName,
+          mimeType: asset.mimeType,
+          fileSize: asset.fileSize,
+          width: asset.width,
+          height: asset.height,
+          durationMs: asset.durationMs,
+          status: 'draft' };
+        return [...prev, draftItem];
+      });
+    },
+    [mediaSpec.maxCount],
+  );
+
+  // Validate → report → append, mirroring useSellScreenActions.processValidatedAssets.
+  const processMediaAssets = useCallback(
+    (assets: MediaUploadAsset[]) => {
+      const existing = mediaDraftItems.map((m) => ({
+        id: m.id,
+        uri: m.uri,
+        fileName: m.fileName ?? 'existing',
+        mimeType: m.mimeType ?? 'image/jpeg',
+        kind: m.kind,
+        fileSize: m.fileSize,
+        width: m.width,
+        height: m.height,
+        durationMs: m.durationMs,
+      }));
+      const validation = validateMediaAssets(assets, existing, specValidationOptions(mediaSpec));
+      if (validation.errors.length > 0) {
+        showError(
+          t('toast.pickFailedTitle'),
+          validation.errors.map((e) => e.message).join('. '),
+        );
+      }
+      for (const asset of validation.assets) {
+        appendMediaAsset(asset);
+      }
+      if (validation.assets.length > 0) {
+        haptics.success();
+      }
+    },
+    [mediaDraftItems, mediaSpec, appendMediaAsset, showError, t],
+  );
+
   const handlePickFromLibrary = useCallback(async () => {
     haptics.tap();
     try {
@@ -267,61 +328,57 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
         showError(t('toast.photoAccessTitle'), t('toast.photoAccessBody'));
         return;
       }
+      // The spec drives what the picker even offers — a policy that accepts
+      // only images must not present videos for the validator to reject.
+      const kindFilter = pickerMediaKindFilter(mediaSpec);
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: kindFilter === 'images'
+          ? ImagePicker.MediaTypeOptions.Images
+          : kindFilter === 'videos'
+            ? ImagePicker.MediaTypeOptions.Videos
+            : ImagePicker.MediaTypeOptions.All,
         allowsMultipleSelection: true,
-        selectionLimit: 8,
-        quality: 0.85,
+        selectionLimit: Math.max(1, mediaSpec.maxCount - mediaDraftItems.length),
+        quality: 0.9,
         exif: false });
-      if (result.canceled) return;
-      const assets = result.assets.map((a) => ({
-        id: makeStableId('ai_photo'),
-        uri: a.uri,
-        width: a.width,
-        height: a.height }));
-      setPhotos((prev) => [...prev, ...assets].slice(0, 8));
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+      processMediaAssets(result.assets.map(convertPickerAsset));
     } catch {
       showError(t('toast.pickFailedTitle'), t('toast.pickFailedBody'));
     }
-  }, [showError, t]);
+  }, [mediaSpec, mediaDraftItems.length, processMediaAssets, showError, t]);
 
-  const handlePickFromCamera = useCallback(async () => {
+  // Opens the shared flagship camera (ListingCameraSheet → CreatorCamera):
+  // multi-capture staging tray + CreatorCamera's own permission UX. The
+  // system camera (ImagePicker.launchCameraAsync) is gone — it offered
+  // none of those affordances and bypassed validateMediaAssets entirely.
+  const handlePickFromCamera = useCallback(() => {
     haptics.tap();
-    try {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) {
-        showError(t('toast.cameraAccessTitle'), t('toast.cameraAccessBody'));
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.85,
-        allowsEditing: false,
-        exif: false });
-      if (result.canceled) return;
-      const asset = result.assets[0];
-      if (!asset) return;
-      setPhotos((prev) =>
-        [...prev, { id: makeStableId('ai_photo'), uri: asset.uri, width: asset.width, height: asset.height }].slice(0, 8),
-      );
-    } catch {
-      showError(t('toast.captureFailedTitle'), t('toast.captureFailedBody'));
-    }
-  }, [showError, t]);
+    setCameraSheetVisible(true);
+  }, []);
 
-  const handleRemovePhoto = useCallback((uri: string) => {
+  const handleCameraCapture = useCallback(
+    (uris: string[]) => {
+      setCameraSheetVisible(false);
+      if (uris.length === 0) return;
+      processMediaAssets(uris.map(convertCaptureUri));
+    },
+    [processMediaAssets],
+  );
+
+  const handleRemovePhoto = useCallback((id: string) => {
     haptics.tap();
-    setPhotos((prev) => prev.filter((p) => p.uri !== uri));
+    setMediaDraftItems((prev) => prev.filter((m) => m.id !== id));
   }, []);
 
   // -- Photo reorder (SortablePhotoStrip) ---------------------------------
-  // The first item is the cover — reordering moves the cover with it.
-  const handleReorderPhotos = useCallback((newOrder: string[]) => {
-    setPhotos((prev) => {
-      const byUri = new Map(prev.map((p) => [p.uri, p]));
-      return newOrder
-        .map((uri) => byUri.get(uri))
-        .filter((p): p is DraftPhoto => !!p);
+  // Reorders by stable item id — the first item is always the cover.
+  const handleReorderPhotos = useCallback((newOrderIds: string[]) => {
+    setMediaDraftItems((prev) => {
+      const byId = new Map(prev.map((m) => [m.id, m]));
+      return newOrderIds
+        .map((id) => byId.get(id))
+        .filter((m): m is RestoredListingMediaDraftItem => !!m);
     });
   }, []);
 
@@ -340,7 +397,14 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
       haptics.selection();
       if (field === 'title' && typeof candidate === 'string') setTitle(candidate);
       else if (field === 'description' && typeof candidate === 'string') setDescription(candidate);
-      else if (field === 'category' && typeof candidate === 'string') setCategory(candidate);
+      else if (field === 'category' && typeof candidate === 'string') {
+        setCategory((prev) => {
+          // Category change invalidates a carried subcategory (SellScreen
+          // clears it the same way).
+          if (prev !== candidate) setSubcategory('');
+          return candidate;
+        });
+      }
       else if (field === 'brand' && typeof candidate === 'string') setBrand(candidate);
       else if (field === 'tags' && Array.isArray(candidate)) setTags(candidate as string[]);
       else if (
@@ -390,7 +454,10 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   }, [markDirty]);
   const handleCategorySelect = useCallback((val: string) => {
     markDirty('category');
-    setCategory(val);
+    setCategory((prev) => {
+      if (prev !== val) setSubcategory('');
+      return val;
+    });
     setPickerMode(null);
     haptics.selection();
   }, [markDirty]);
@@ -435,23 +502,40 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
     return [];
   }, [pickerMode, categoryOptions, conditionOptions]);
 
-  // -- Publish -------------------------------------------------------------
-  const uploadQueueRef = useRef<MediaUploadQueue | null>(null);
-  if (uploadQueueRef.current === null) {
-    uploadQueueRef.current = new MediaUploadQueue();
-  }
+  // -- Publish pipeline -----------------------------------------------------
+  const uploadQueueRef = useRef(new MediaUploadQueue());
 
   // Stop orphaned upload workers on unmount so background uploads don't
   // continue after the screen is gone.
   useEffect(() => {
+    const queue = uploadQueueRef.current;
     return () => {
-      uploadQueueRef.current?.destroy();
+      queue.destroy();
     };
   }, []);
 
-  // The picker stores the taxonomy display name; the category policy and
-  // the ListingSuccess route contract key on the taxonomy id, so resolve
-  // it once here ('Women' → 'women').
+  // photos[] is a projection of mediaDraftItems — the shared pipeline asks
+  // for a setPhotos so it can clear the projection after a successful
+  // publish; the adapter reconciles items to the URI list it is given
+  // (only ever [] today).
+  const setPhotosFromUris = useCallback<React.Dispatch<React.SetStateAction<string[]>>>(
+    (action) => {
+      setMediaDraftItems((prev) => {
+        const current = prev.map(mediaItemDisplayUri);
+        const next = typeof action === 'function' ? action(current) : action;
+        if (next.length === current.length && next.every((u, i) => u === current[i])) {
+          return prev;
+        }
+        return next
+          .map((uri) => prev.find((m) => mediaItemDisplayUri(m) === uri))
+          .filter((m): m is ListingMediaDraftItem => !!m);
+      });
+    },
+    [],
+  );
+
+  // The picker stores the taxonomy display name; the category policy keys
+  // on the taxonomy id, so resolve it once here ('Women' → 'women').
   const categoryTaxonomyId = useMemo(
     () => categories.find((n) => n.parentId === null && n.name === category)?.id ?? null,
     [categories, category],
@@ -476,12 +560,56 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
       category: categoryTaxonomyId,
       size: size || null,
       condition: condition || null,
-      images: photos.length > 0 ? photoUris : null,
+      images: photoUris.length > 0 ? photoUris : null,
     };
     return evaluateListingCompleteness(fieldValues);
-  }, [title, description, numericPrice, hasValidPrice, categoryTaxonomyId, size, condition, photos.length, photoUris]);
+  }, [title, description, numericPrice, hasValidPrice, categoryTaxonomyId, size, condition, photoUris]);
 
   const sizeRequired = completeness.policy.requiredForActivation.includes('size');
+
+  // ── Shared publish pipeline (F1-owned) ──
+  // One publish path: validation → executePublication (upload → create →
+  // attach) with idempotent recovery + the resume-PATCH (attachmentOrder /
+  // removedAttachmentIds / minOfferPct / acceptsOffers / shipping included —
+  // the deleted in-file copy omitted all of them). Sell-only inputs come
+  // from the shared draft so this flow never clears them.
+  const { isPublishing, handlePublish } = useListingPublishPipeline({
+    listingMode: seedListingMode,
+    title,
+    desc: description,
+    tags,
+    sustainabilityTags,
+    price,
+    originalPrice: seedOriginalPrice,
+    minOfferPct: seedMinOfferPct,
+    acceptsOffers: seedAcceptsOffers,
+    category,
+    subcategory,
+    brand,
+    size,
+    condition,
+    startingBid: seedStartingBid,
+    reservePrice: seedReservePrice,
+    auctionDurationHours: seedAuctionDurationHours,
+    shareCountInput: seedShareCountInput,
+    sharePriceInput: seedSharePriceInput,
+    offeringWindowHours: seedOfferingWindowHours,
+    authPhotos: seedAuthPhotos,
+    shippingMethod: seedShippingMethod,
+    shippingPayer: seedShippingPayer,
+    mediaDraftItems,
+    completeness,
+    isOffline,
+    currentUser,
+    // The screen's prop is route-narrowed; the pipeline drives cross-route
+    // replaces (ListingSuccess/CreateAuction/CreateCoOwn) so it takes the
+    // full-stack navigator type — same object, widened contract.
+    navigation: navigation as unknown as NativeStackNavigationProp<RootStackParamList>,
+    uploadQueueRef,
+    setMediaDraftItems,
+    setErrors: setFieldErrors,
+    setErrorMsg: setPublishError,
+  });
 
   const canPublish = useMemo(() => {
     return (
@@ -489,188 +617,29 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
       hasDescription &&
       hasValidPrice &&
       !!currentUser?.id &&
-      !isSubmitting
+      !isPublishing
     );
-  }, [completeness.canActivate, hasDescription, hasValidPrice, currentUser?.id, isSubmitting]);
+  }, [completeness.canActivate, hasDescription, hasValidPrice, currentUser?.id, isPublishing]);
 
-  const handlePublish = useCallback(async () => {
-    if (!currentUser?.id) {
-      setPublishError(t('publish.signInToPublish'));
-      haptics.error();
-      return;
-    }
-    if (isOffline) {
-      setPublishError(t('publish.offline'));
-      haptics.error();
-      return;
-    }
-    const trimmedTitle = title.trim();
-    const trimmedDescription = description.trim();
-    // Same validation domain as SellScreen: policy-driven required fields
-    // (description/category/condition/images, plus size when the policy is
-    // size-bound) → field errors → a single truthful banner message.
-    const fieldErrors = buildPublishErrors({
-      missingRequired: completeness.missingRequired,
-      listingMode: 'sell_now',
-      trimmedDescription,
-      numericPrice,
-      shareCountInput: '',
-      sharePriceInput: '',
-      authPhotosLength: 0,
-      startingBid: '',
-    });
-    if (Object.keys(fieldErrors).length > 0) {
-      setPublishError(Object.values(fieldErrors).join(' '));
-      haptics.error();
-      return;
-    }
+  // Field-level publish errors (missing title/photo/etc.) are the specific
+  // truth; the pipeline's generic banner copy is the fallback.
+  const displayPublishError = useMemo(() => {
+    const specific = Object.values(fieldErrors).filter(Boolean);
+    return specific.length > 0 ? specific.join(' ') : publishError;
+  }, [fieldErrors, publishError]);
 
-    setIsSubmitting(true);
+  const clearPublishFeedback = useCallback(() => {
+    setFieldErrors({});
     setPublishError(null);
-
-    try {
-      const queue = uploadQueueRef.current!;
-      // Build draft media items in the shared contract shape so the
-      // publication pipeline can upload, verify, and attach them with
-      // the same idempotent/recoverable semantics as the standard sell
-      // flow. Item ids are the STABLE per-photo ids (DraftPhoto.id) — not
-      // re-minted per attempt — so a retry's recovery context matches the
-      // same assets the first attempt uploaded/attached.
-      const mediaDraftItems: ListingMediaDraftItem[] = photos.map((p, i) => ({
-        id: p.id,
-        uri: p.uri,
-        fileName: p.uri.split('/').pop() || `photo_${i}.jpg`,
-        mimeType: 'image/jpeg',
-        kind: 'image' as const,
-        source: p.uri.startsWith('http') ? ('remote' as const) : ('local' as const),
-        publicUrl: p.uri.startsWith('http') ? p.uri : undefined,
-        width: p.width,
-        height: p.height,
-        status: p.uri.startsWith('http') ? ('uploaded' as const) : ('draft' as const),
-      }));
-
-      // Resume against the listing row the server already holds — a retry
-      // after create-succeeded/attach-failed re-attaches only what is
-      // missing instead of minting a duplicate listing.
-      const recovery = serverRecoveryContext();
-      const resumedServerListing = recovery?.listingCreated === true && !!recovery.listingId;
-
-      // Collected tags AND sustainability chips are seller-asserted labels
-      // with no dedicated listings column — both persist as hashtags in
-      // the description body so the collected fields are durable and
-      // searchable rather than silently dropped.
-      const composedDescription = composeDescriptionWithTags(
-        trimmedDescription,
-        [...tags, ...sustainabilityTags],
-      );
-
-      const result = await executePublication(
-        {
-          mode: 'sell_now',
-          mediaDraftItems,
-          title: trimmedTitle,
-          description: composedDescription,
-          priceGbp: numericPrice,
-          category: category || undefined,
-          brand: brand || undefined,
-          condition: condition || undefined,
-          size: size.trim() || undefined,
-          // Shipping method/payer are intentionally NOT asserted here — the
-          // seller never chose them on this flow, so hardcoding values would
-          // fabricate a delivery commitment. Omitted fields stay unset and
-          // the seller configures delivery on Manage/Edit after publish.
-          materialComposition: materialComposition.trim() || undefined,
-          weightKg: Number(sanitizeDecimalInput(weightKg)) || undefined,
-          sellerId: currentUser.id,
-          existingRecovery: recovery,
-        },
-        queue,
-      );
-
-      // A resumed server draft was created as 'draft' — the media step does
-      // not transition it. PATCH the same row to 'active' with the current
-      // field values so the backend's activation gate stays authoritative.
-      let committedStatus = result.status;
-      if (result.ok && result.listingId && resumedServerListing) {
-        const coverItem = mediaDraftItems.find(
-          (m) => result.context.attachedAssetIds.includes(m.id),
-        );
-        try {
-          const patched = await patchListingOnApi(result.listingId, {
-            title: trimmedTitle,
-            description: composedDescription,
-            priceGbp: numericPrice,
-            category: category || undefined,
-            brand: brand || undefined,
-            condition: condition || undefined,
-            size: size.trim() || undefined,
-            materialComposition: materialComposition.trim() || undefined,
-            weightKg: Number(sanitizeDecimalInput(weightKg)) || undefined,
-            status: 'active',
-            imageUrl: result.context.coverImageUrl,
-            coverFinalizationId: coverItem
-              ? result.context.uploadedFinalizationByAssetId[coverItem.id]
-              : undefined,
-          });
-          committedStatus = patched.status ?? committedStatus;
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : t('publish.failed');
-          result.context.lastError = msg;
-          result.context.stage = 'failed_recoverable';
-          result.ok = false;
-          result.error = msg;
-        }
-      }
-
-      if (!result.ok || !result.listingId) {
-        // Keep the recovery context for the in-session retry and persist
-        // the linkage so a later session resumes the same listing row.
-        recoveryRef.current = result.context;
-        persistServerDraftLinkage(result.context);
-        const rawMsg = result.error || t('publish.failed');
-        setPublishError(
-          result.context.listingCreated
-            ? `${rawMsg} — your listing was created. Tap publish to retry attaching media.`
-            : rawMsg,
-        );
-        haptics.error();
-        return;
-      }
-
-      const listingId = result.listingId;
-      recoveryRef.current = null;
-      clearSellDraft();
-      queue.reset();
-      haptics.success();
-      navigation.replace('ListingSuccess', {
-        listingId,
-        title: trimmedTitle,
-        price: numericPrice,
-        // Route contract is the taxonomy id (ListingSuccessScreen renders
-        // it verbatim — the id→label display mapping is owned by that
-        // screen's agent, do not paper over it here).
-        categoryId: categoryTaxonomyId ?? undefined,
-        // May be undefined while media is still finalizing server-side —
-        // ListingSuccess tolerates a missing cover rather than a fake one.
-        photoUri: result.context.coverImageUrl,
-        status: committedStatus });
-    } catch (e: unknown) {
-      const isNetwork =
-        isOffline ||
-        (typeof e === 'object' && e !== null && 'code' in e && (e as { code?: string }).code === 'NETWORK_ERROR');
-      const rawMsg =
-        typeof e === 'object' && e && 'message' in e && typeof (e as Error).message === 'string'
-          ? (e as Error).message
-          : t('publish.failed');
-      setPublishError(isNetwork ? t('publish.offline') : rawMsg);
-      haptics.error();
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [currentUser, isOffline, photos, title, description, category, brand, condition, size, tags, materialComposition, weightKg, sustainabilityTags, completeness, numericPrice, categoryTaxonomyId, navigation, serverRecoveryContext, persistServerDraftLinkage, clearSellDraft, t]);
+  }, []);
 
   const numericPriceForPreview = Number(sanitizeDecimalInput(price)) || 0;
-  const previewCoverUri = photoUris[0] ?? null;
+  // Cover = first image in the seller's order (same rule executePublication
+  // applies — a video cannot serve as the still cover image).
+  const previewCoverUri = useMemo(() => {
+    const cover = mediaDraftItems.find((m) => m.kind === 'image');
+    return cover ? mediaItemDisplayUri(cover) : null;
+  }, [mediaDraftItems]);
   const sellerName = currentUser?.username ?? currentUser?.handle ?? null;
   const sellerAvatar = currentUser?.avatar ?? null;
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -694,7 +663,6 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   const tagsSuggestion = shouldShowSuggestion('tags');
   const priceSuggestion = shouldShowSuggestion('price');
   const conditionField = getField('condition');
-  const priceGuidance = suggestion?.priceGuidance;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -721,9 +689,9 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          {/* -- 1. PHOTO CAPTURE SECTION -- */}
+          {/* -- 1. PHOTO CAPTURE SECTION (empty media slot when no photos) -- */}
           <PhotoCaptureSection
-            photos={photos}
+            items={mediaDraftItems}
             onPickFromLibrary={handlePickFromLibrary}
             onPickFromCamera={handlePickFromCamera}
             onRemovePhoto={handleRemovePhoto}
@@ -734,7 +702,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
           />
 
           {/* -- 2. ANALYSIS ERROR -- */}
-          {analysisError && photos.length > 0 && !isAnalyzing && (
+          {analysisError && mediaDraftItems.length > 0 && !isAnalyzing && (
             <ErrorBanner
               message={analysisError}
               onRetry={() => {
@@ -748,333 +716,334 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
           )}
 
           {/* -- 3. PUBLISH ERROR -- */}
-          {publishError && (
+          {displayPublishError && (
             <ErrorBanner
-              message={publishError}
+              message={displayPublishError}
               onRetry={() => {
-                setPublishError(null);
+                clearPublishFeedback();
                 handlePublish();
               }}
-              onDismiss={() => setPublishError(null)}
+              onDismiss={clearPublishFeedback}
               colors={colors}
               styles={styles}
             />
           )}
 
-          {/* -- 4. EMPTY STATE (no photos) -- */}
-          {photos.length === 0 && (
-            <EmptyState colors={colors} styles={styles} />
-          )}
+          {/* -- 4. FORM FIELDS -- always mounted; the composer is never
+              gated behind photos (media empty-state lives above). */}
+          <View>
+            {/* Analyzing state — scoped to the suggestion rail only; the
+                form itself stays mounted so seller edits, keyboard state
+                and scroll position survive a re-analysis. */}
+            {isAnalyzing && (
+              <View
+                style={styles.analyzingRow}
+                accessibilityLabel={t('accessibility.loadingSuggestions')}
+                accessibilityHint={t('accessibility.loadingSuggestionsHint')}
+                accessibilityState={{ busy: true }}
+              >
+                <PremiumSkeletonTile width={IconSize.sm} height={IconSize.sm} borderRadius={Radius.full} />
+                <PremiumSkeletonTile width="45%" height={TypographyV2.meta.size + 2} borderRadius={Radius.sm} />
+              </View>
+            )}
 
-          {/* -- 6. FORM FIELDS -- always visible when photos exist, not hidden behind analysis */}
-          {photos.length > 0 && (
-            <View>
-              {/* Analyzing state — scoped to the suggestion rail only; the
-                  form itself stays mounted so seller edits, keyboard state
-                  and scroll position survive a re-analysis. */}
-              {isAnalyzing && (
-                <View
-                  style={styles.analyzingRow}
-                  accessibilityLabel={t('accessibility.loadingSuggestions')}
-                  accessibilityHint={t('accessibility.loadingSuggestionsHint')}
-                  accessibilityState={{ busy: true }}
+            {/* Title */}
+            <FieldLabel label={t('fields.title')} required colors={colors} styles={styles} />
+            <TextInput
+              style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
+              value={title}
+              onChangeText={handleTitleChange}
+              placeholder={t('placeholders.title')}
+              placeholderTextColor={colors.textMuted}
+              returnKeyType="next"
+            />
+            {titleSuggestion && (
+              <SuggestionRow
+                suggestion={titleSuggestion}
+                onAccept={() => handleAcceptSuggestion('title', titleSuggestion.candidate)}
+                onDismiss={() => handleDismissSuggestion('title')}
+                colors={colors}
+                styles={styles}
+              />
+            )}
+
+            {/* Description */}
+            <FieldLabel label={t('fields.description')} required colors={colors} styles={styles} />
+            <TextInput
+              style={[styles.fieldTextarea, { color: colors.textPrimary, borderColor: colors.border }]}
+              value={description}
+              onChangeText={handleDescriptionChange}
+              placeholder={t('placeholders.description')}
+              placeholderTextColor={colors.textMuted}
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+            />
+            {descSuggestion && (
+              <SuggestionRow
+                suggestion={descSuggestion}
+                onAccept={() => handleAcceptSuggestion('description', descSuggestion.candidate)}
+                onDismiss={() => handleDismissSuggestion('description')}
+                colors={colors}
+                styles={styles}
+              />
+            )}
+
+            {/* Category + Brand row */}
+            <View style={styles.fieldRow}>
+              <View style={{ flex: 1, marginRight: Space.sm }}>
+                <FieldLabel label={t('fields.category')} required colors={colors} styles={styles} />
+                <Pressable
+                  style={({ pressed }) => [styles.pickerField, { borderColor: colors.border }, pressed && { opacity: 0.6 }]}
+                  onPress={() => setPickerMode('Category')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('accessibility.selectCategory')}
+                  accessibilityHint={t('accessibility.opensCategoryPicker')}
                 >
-                  <PremiumSkeletonTile width={IconSize.sm} height={IconSize.sm} borderRadius={Radius.full} />
-                  <PremiumSkeletonTile width="45%" height={TypographyV2.meta.size + 2} borderRadius={Radius.sm} />
-                </View>
-              )}
-
-              {/* Title */}
-              <FieldLabel label={t('fields.title')} required colors={colors} styles={styles} />
-              <TextInput
-                style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
-                value={title}
-                onChangeText={handleTitleChange}
-                placeholder={t('placeholders.title')}
-                placeholderTextColor={colors.textMuted}
-                returnKeyType="next"
-              />
-              {titleSuggestion && (
-                <SuggestionRow
-                  suggestion={titleSuggestion}
-                  onAccept={() => handleAcceptSuggestion('title', titleSuggestion.candidate)}
-                  onDismiss={() => handleDismissSuggestion('title')}
-                  colors={colors}
-                  styles={styles}
-                />
-              )}
-
-              {/* Description */}
-              <FieldLabel label={t('fields.description')} required colors={colors} styles={styles} />
-              <TextInput
-                style={[styles.fieldTextarea, { color: colors.textPrimary, borderColor: colors.border }]}
-                value={description}
-                onChangeText={handleDescriptionChange}
-                placeholder={t('placeholders.description')}
-                placeholderTextColor={colors.textMuted}
-                multiline
-                numberOfLines={4}
-                textAlignVertical="top"
-              />
-              {descSuggestion && (
-                <SuggestionRow
-                  suggestion={descSuggestion}
-                  onAccept={() => handleAcceptSuggestion('description', descSuggestion.candidate)}
-                  onDismiss={() => handleDismissSuggestion('description')}
-                  colors={colors}
-                  styles={styles}
-                />
-              )}
-
-              {/* Category + Brand row */}
-              <View style={styles.fieldRow}>
-                <View style={{ flex: 1, marginRight: Space.sm }}>
-                  <FieldLabel label={t('fields.category')} required colors={colors} styles={styles} />
-                  <Pressable
-                    style={({ pressed }) => [styles.pickerField, { borderColor: colors.border }, pressed && { opacity: 0.6 }]}
-                    onPress={() => setPickerMode('Category')}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('accessibility.selectCategory')}
-                    accessibilityHint={t('accessibility.opensCategoryPicker')}
+                  <Text
+                    style={[
+                      styles.pickerValue,
+                      { color: category ? colors.textPrimary : colors.textMuted },
+                    ]}
+                    numberOfLines={1}
                   >
-                    <Text
-                      style={[
-                        styles.pickerValue,
-                        { color: category ? colors.textPrimary : colors.textMuted },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {category || t('placeholders.selectCategory')}
-                    </Text>
-                    <AppIcon name="chevronDown" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
-                  </Pressable>
-                  {categorySuggestion && (
-                    <SuggestionRow
-                      suggestion={categorySuggestion}
-                      onAccept={() => handleAcceptSuggestion('category', categorySuggestion.candidate)}
-                      onDismiss={() => handleDismissSuggestion('category')}
-                      colors={colors}
-                      styles={styles}
-                      compact
-                    />
-                  )}
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <FieldLabel label={t('fields.brand')} colors={colors} styles={styles} />
-                  <TextInput
-                    style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
-                    value={brand}
-                    onChangeText={handleBrandChange}
-                    placeholder={t('placeholders.brand')}
-                    placeholderTextColor={colors.textMuted}
+                    {category || t('placeholders.selectCategory')}
+                  </Text>
+                  <AppIcon name="chevronDown" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
+                </Pressable>
+                {categorySuggestion && (
+                  <SuggestionRow
+                    suggestion={categorySuggestion}
+                    onAccept={() => handleAcceptSuggestion('category', categorySuggestion.candidate)}
+                    onDismiss={() => handleDismissSuggestion('category')}
+                    colors={colors}
+                    styles={styles}
+                    compact
                   />
-                  {brandSuggestion && (
-                    <SuggestionRow
-                      suggestion={brandSuggestion}
-                      onAccept={() => handleAcceptSuggestion('brand', brandSuggestion.candidate)}
-                      onDismiss={() => handleDismissSuggestion('brand')}
-                      colors={colors}
-                      styles={styles}
-                      compact
-                    />
-                  )}
-                </View>
+                )}
               </View>
 
-              {/* Condition + Price row */}
-              <View style={styles.fieldRow}>
-                <View style={{ flex: 1, marginRight: Space.sm }}>
-                  <FieldLabel label={t('fields.condition')} required colors={colors} styles={styles} />
-                  <Pressable
-                    style={({ pressed }) => [styles.pickerField, { borderColor: colors.border }, pressed && { opacity: 0.6 }]}
-                    onPress={() => setPickerMode('Condition')}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('accessibility.selectCondition')}
-                    accessibilityHint={t('accessibility.opensConditionPicker')}
-                  >
-                    <Text
-                      style={[
-                        styles.pickerValue,
-                        { color: condition ? colors.textPrimary : colors.textMuted },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {condition || t('placeholders.selectCondition')}
-                    </Text>
-                    <AppIcon name="chevronDown" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
-                  </Pressable>
-                  {/* Condition always requires seller attestation — no suggestion */}
-                  {conditionField?.abstained && !condition && (
-                    <Text style={[styles.attentionHint, { color: colors.warningText }]}>
-                      {conditionField.reason}
-                    </Text>
-                  )}
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <FieldLabel label={t('fields.price')} required colors={colors} styles={styles} />
-                  <TextInput
-                    style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
-                    value={price}
-                    onChangeText={handlePriceChange}
-                    placeholder="0.00"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="decimal-pad"
-                  />
-                  {priceSuggestion && (
-                    <SuggestionRow
-                      suggestion={priceSuggestion}
-                      onAccept={() => handleAcceptSuggestion('price', priceSuggestion.candidate)}
-                      onDismiss={() => handleDismissSuggestion('price')}
-                      colors={colors}
-                      styles={styles}
-                      compact
-                    />
-                  )}
-                </View>
-              </View>
-
-              {/* Size — required for activation on size-bound categories
-                  (policy-driven, e.g. shoes); optional elsewhere. */}
-              <FieldLabel label={t('fields.size')} required={sizeRequired} colors={colors} styles={styles} />
-              <TextInput
-                style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
-                value={size}
-                onChangeText={setSize}
-                placeholder={t('placeholders.size')}
-                placeholderTextColor={colors.textMuted}
-                returnKeyType="next"
-              />
-
-              {/* Tags */}
-              <FieldLabel label={t('fields.tags')} colors={colors} styles={styles} />
-              <View style={styles.tagsWrap}>
-                {tags.map((tag) => (
-                  <View key={tag} style={[styles.tagChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Text style={[styles.tagText, { color: colors.brand }]}>{tag}</Text>
-                    <Pressable
-                      hitSlop={HitSlop.around(IconSize.xs)}
-                      onPress={() => handleRemoveTag(tag)}
-                      style={({ pressed }) => pressed && { opacity: 0.5 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('accessibility.removeTag', { tag })}
-                      accessibilityHint={t('accessibility.removeTagHint', { tag })}
-                    >
-                      <AppIcon name="close" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
-                    </Pressable>
-                  </View>
-                ))}
-                <View style={[styles.tagInputWrap, { borderColor: colors.border }]}>
-                  <TextInput
-                    style={[styles.tagInput, { color: colors.textPrimary }]}
-                    value={tagInput}
-                    onChangeText={setTagInput}
-                    placeholder={t('placeholders.addTag')}
-                    placeholderTextColor={colors.textMuted}
-                    onSubmitEditing={handleAddTag}
-                    returnKeyType="done"
-                  />
-                  {tagInput.trim().length > 0 && (
-                    <Pressable
-                      hitSlop={HitSlop.around(IconSize.sm)}
-                      onPress={handleAddTag}
-                      style={({ pressed }) => pressed && { opacity: 0.5 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('accessibility.addTag')}
-                      accessibilityHint={t('accessibility.addTagHint')}
-                    >
-                      <AppIcon name="plus" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
-                    </Pressable>
-                  )}
-                </View>
-              </View>
-              {tagsSuggestion && (
-                <SuggestionRow
-                  suggestion={tagsSuggestion}
-                  onAccept={() => handleAcceptSuggestion('tags', tagsSuggestion.candidate)}
-                  onDismiss={() => handleDismissSuggestion('tags')}
-                  colors={colors}
-                  styles={styles}
+              <View style={{ flex: 1 }}>
+                <FieldLabel label={t('fields.brand')} colors={colors} styles={styles} />
+                <TextInput
+                  style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
+                  value={brand}
+                  onChangeText={handleBrandChange}
+                  placeholder={t('placeholders.brand')}
+                  placeholderTextColor={colors.textMuted}
                 />
-              )}
-
-              {/* Sustainability tags */}
-              <SustainabilityTags
-                selectedTags={sustainabilityTags}
-                onTagsChange={setSustainabilityTags}
-              />
-
-              {/* Material composition + weight — used to calculate real environmental impact */}
-              <FieldLabel label={t('fields.materialComposition')} colors={colors} styles={styles} />
-              <TextInput
-                style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
-                value={materialComposition}
-                onChangeText={setMaterialComposition}
-                placeholder={t('placeholders.material')}
-                placeholderTextColor={colors.textMuted}
-              />
-              <FieldLabel label={t('fields.weight')} colors={colors} styles={styles} />
-              <TextInput
-                style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
-                value={weightKg}
-                onChangeText={(v) => setWeightKg(sanitizeDecimalInput(v))}
-                placeholder={t('placeholders.weight')}
-                placeholderTextColor={colors.textMuted}
-                keyboardType="decimal-pad"
-              />
-              <Text style={[styles.impactHelperText, { color: colors.textMuted }]}>
-                {t('impact.helper')}
-              </Text>
-
-              {/* Listing preview */}
-              <View style={styles.sectionLabelWrap}>
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                  {t('preview.label')}
-                </Text>
+                {brandSuggestion && (
+                  <SuggestionRow
+                    suggestion={brandSuggestion}
+                    onAccept={() => handleAcceptSuggestion('brand', brandSuggestion.candidate)}
+                    onDismiss={() => handleDismissSuggestion('brand')}
+                    colors={colors}
+                    styles={styles}
+                    compact
+                  />
+                )}
               </View>
-              <ListingPreviewCard
-                coverPhotoUri={previewCoverUri}
-                title={title}
-                price={numericPriceForPreview}
-                condition={condition || null}
-                sellerName={sellerName}
-                sellerAvatar={sellerAvatar}
-              />
             </View>
-          )}
-        </ScrollView>
 
-        {/* -- Sticky publish footer — lives inside the KeyboardAvoidingView
-            so the keyboard lifts it instead of covering the publish action. */}
-        {photos.length > 0 && (
-          <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
-            <AppButton
-              title={isSubmitting ? t('publish.publishing') : t('publish.reviewPublish')}
-              onPress={handlePublish}
-              disabled={!canPublish}
-              loading={isSubmitting}
-              variant="primary"
-              size="lg"
-              accessibilityLabel={t('accessibility.publishListing')}
-              accessibilityHint={t('accessibility.publishListingHint')}
-              icon={<AppIcon name="verified" focused size={IconSize.sm} color={colors.textInverse} opticalCenter accessible={false} />}
+            {/* Condition + Price row */}
+            <View style={styles.fieldRow}>
+              <View style={{ flex: 1, marginRight: Space.sm }}>
+                <FieldLabel label={t('fields.condition')} required colors={colors} styles={styles} />
+                <Pressable
+                  style={({ pressed }) => [styles.pickerField, { borderColor: colors.border }, pressed && { opacity: 0.6 }]}
+                  onPress={() => setPickerMode('Condition')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('accessibility.selectCondition')}
+                  accessibilityHint={t('accessibility.opensConditionPicker')}
+                >
+                  <Text
+                    style={[
+                      styles.pickerValue,
+                      { color: condition ? colors.textPrimary : colors.textMuted },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {condition || t('placeholders.selectCondition')}
+                  </Text>
+                  <AppIcon name="chevronDown" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
+                </Pressable>
+                {/* Condition always requires seller attestation — no suggestion */}
+                {conditionField?.abstained && !condition && (
+                  <Text style={[styles.attentionHint, { color: colors.warningText }]}>
+                    {conditionField.reason}
+                  </Text>
+                )}
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <FieldLabel label={t('fields.price')} required colors={colors} styles={styles} />
+                <TextInput
+                  style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
+                  value={price}
+                  onChangeText={handlePriceChange}
+                  placeholder="0.00"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="decimal-pad"
+                />
+                {priceSuggestion && (
+                  <SuggestionRow
+                    suggestion={priceSuggestion}
+                    onAccept={() => handleAcceptSuggestion('price', priceSuggestion.candidate)}
+                    onDismiss={() => handleDismissSuggestion('price')}
+                    colors={colors}
+                    styles={styles}
+                    compact
+                  />
+                )}
+              </View>
+            </View>
+
+            {/* Size — required for activation on size-bound categories
+                (policy-driven, e.g. shoes); optional elsewhere. */}
+            <FieldLabel label={t('fields.size')} required={sizeRequired} colors={colors} styles={styles} />
+            <TextInput
+              style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
+              value={size}
+              onChangeText={setSize}
+              placeholder={t('placeholders.size')}
+              placeholderTextColor={colors.textMuted}
+              returnKeyType="next"
+            />
+
+            {/* Tags */}
+            <FieldLabel label={t('fields.tags')} colors={colors} styles={styles} />
+            <View style={styles.tagsWrap}>
+              {tags.map((tag) => (
+                <View key={tag} style={[styles.tagChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Text style={[styles.tagText, { color: colors.brand }]}>{tag}</Text>
+                  <Pressable
+                    hitSlop={HitSlop.around(IconSize.xs)}
+                    onPress={() => handleRemoveTag(tag)}
+                    style={({ pressed }) => pressed && { opacity: 0.5 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('accessibility.removeTag', { tag })}
+                    accessibilityHint={t('accessibility.removeTagHint', { tag })}
+                  >
+                    <AppIcon name="close" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
+                  </Pressable>
+                </View>
+              ))}
+              <View style={[styles.tagInputWrap, { borderColor: colors.border }]}>
+                <TextInput
+                  style={[styles.tagInput, { color: colors.textPrimary }]}
+                  value={tagInput}
+                  onChangeText={setTagInput}
+                  placeholder={t('placeholders.addTag')}
+                  placeholderTextColor={colors.textMuted}
+                  onSubmitEditing={handleAddTag}
+                  returnKeyType="done"
+                />
+                {tagInput.trim().length > 0 && (
+                  <Pressable
+                    hitSlop={HitSlop.around(IconSize.sm)}
+                    onPress={handleAddTag}
+                    style={({ pressed }) => pressed && { opacity: 0.5 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('accessibility.addTag')}
+                    accessibilityHint={t('accessibility.addTagHint')}
+                  >
+                    <AppIcon name="plus" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
+                  </Pressable>
+                )}
+              </View>
+            </View>
+            {tagsSuggestion && (
+              <SuggestionRow
+                suggestion={tagsSuggestion}
+                onAccept={() => handleAcceptSuggestion('tags', tagsSuggestion.candidate)}
+                onDismiss={() => handleDismissSuggestion('tags')}
+                colors={colors}
+                styles={styles}
+              />
+            )}
+
+            {/* Sustainability tags */}
+            <SustainabilityTags
+              selectedTags={sustainabilityTags}
+              onTagsChange={setSustainabilityTags}
+            />
+
+            {/* Material composition + weight — used to calculate real environmental impact */}
+            <FieldLabel label={t('fields.materialComposition')} colors={colors} styles={styles} />
+            <TextInput
+              style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
+              value={materialComposition}
+              onChangeText={setMaterialComposition}
+              placeholder={t('placeholders.material')}
+              placeholderTextColor={colors.textMuted}
+            />
+            <FieldLabel label={t('fields.weight')} colors={colors} styles={styles} />
+            <TextInput
+              style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
+              value={weightKg}
+              onChangeText={(v) => setWeightKg(sanitizeDecimalInput(v))}
+              placeholder={t('placeholders.weight')}
+              placeholderTextColor={colors.textMuted}
+              keyboardType="decimal-pad"
+            />
+            <Text style={[styles.impactHelperText, { color: colors.textMuted }]}>
+              {t('impact.helper')}
+            </Text>
+
+            {/* Listing preview */}
+            <View style={styles.sectionLabelWrap}>
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+                {t('preview.label')}
+              </Text>
+            </View>
+            <ListingPreviewCard
+              coverPhotoUri={previewCoverUri}
+              title={title}
+              price={numericPriceForPreview}
+              condition={condition || null}
+              sellerName={sellerName}
+              sellerAvatar={sellerAvatar}
             />
           </View>
-        )}
+        </ScrollView>
+
+        {/* -- Sticky publish footer — always mounted; the button's disabled
+            state is the gate (completeness policy + price + sign-in), not
+            whether photos exist yet. Lives inside the KeyboardAvoidingView
+            so the keyboard lifts it instead of covering the action. */}
+        <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+          <AppButton
+            title={isPublishing ? t('publish.publishing') : t('publish.reviewPublish')}
+            onPress={handlePublish}
+            disabled={!canPublish}
+            loading={isPublishing}
+            variant="primary"
+            size="lg"
+            accessibilityLabel={t('accessibility.publishListing')}
+            accessibilityHint={t('accessibility.publishListingHint')}
+            icon={<AppIcon name="verified" focused size={IconSize.sm} color={colors.textInverse} opticalCenter accessible={false} />}
+          />
+        </View>
       </KeyboardAvoidingView>
 
-      {/* -- Picker bottom sheet -- */}
-      {pickerMode && (
-        <PickerSheet
-          options={pickerOptions}
-          selectedValue={pickerMode === 'Category' ? category : condition}
-          onSelect={pickerMode === 'Category' ? handleCategorySelect : handleConditionSelect}
-          onClose={() => setPickerMode(null)}
-          title={pickerMode === 'Category' ? t('picker.selectCategory') : t('picker.selectCondition')}
-          colors={colors}
-        />
-      )}
+      {/* -- Picker bottom sheet (shared BottomSheetPicker — replaces the
+          in-file PickerSheet duplicate) -- */}
+      <BottomSheetPicker
+        visible={pickerMode !== null}
+        onClose={() => setPickerMode(null)}
+        title={pickerMode === 'Category' ? t('picker.selectCategory') : t('picker.selectCondition')}
+        options={pickerOptions}
+        selectedValue={pickerMode === 'Category' ? category : condition}
+        onSelect={pickerMode === 'Category' ? handleCategorySelect : handleConditionSelect}
+      />
+
+      {/* -- Shared flagship camera sheet (CreatorCamera multi-capture) -- */}
+      <ListingCameraSheet
+        visible={cameraSheetVisible}
+        onClose={() => setCameraSheetVisible(false)}
+        onCapture={handleCameraCapture}
+        maxPhotos={Math.max(0, mediaSpec.maxCount - mediaDraftItems.length)}
+      />
     </View>
   );
 }
@@ -1126,7 +1095,7 @@ function SuggestionRow({ suggestion, onAccept, onDismiss, colors, styles, compac
       </View>
       <View style={styles.suggestionActions}>
         <Pressable
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconSize.sm)}
           onPress={onAccept}
           style={({ pressed }) => [
             styles.suggestionAcceptBtn,
@@ -1186,19 +1155,19 @@ function FieldLabel({
 // ===========================================================================
 
 interface PhotoCaptureSectionProps {
-  photos: DraftPhoto[];
+  items: RestoredListingMediaDraftItem[];
   onPickFromLibrary: () => void;
   onPickFromCamera: () => void;
-  onRemovePhoto: (uri: string) => void;
+  onRemovePhoto: (id: string) => void;
   onEnhancePhoto: (uri: string) => void;
-  /** Reordered photo URIs — the first item is always the cover. */
-  onReorderPhotos: (newOrder: string[]) => void;
+  /** Reordered item ids — the first item is always the cover. */
+  onReorderPhotos: (newOrderIds: string[]) => void;
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 }
 
 function PhotoCaptureSection({
-  photos,
+  items,
   onPickFromLibrary,
   onPickFromCamera,
   onRemovePhoto,
@@ -1210,97 +1179,109 @@ function PhotoCaptureSection({
 
   return (
     <View style={styles.photoSection}>
-      {photos.length > 0 && (
-        // Same reorderable strip as SellScreen/EditListing — the seller can
-        // drag to reorder and the first item is the cover.
-        <SortablePhotoStrip
-          photos={photos.map((p) => p.uri)}
-          onReorder={onReorderPhotos}
-          onAddPhoto={onPickFromLibrary}
-          renderItem={(index) => {
-            const photo = photos[index];
-            if (!photo) return null;
-            return (
-              <View style={styles.photoThumbFill}>
-                <Image source={{ uri: photo.uri }} style={styles.photoImage} />
-                {index === 0 && (
-                  <View style={[styles.coverBadge, { backgroundColor: colors.brand }]}>
-                    <Text style={[styles.coverBadgeText, { color: colors.textInverse }]}>{t('photo.cover')}</Text>
-                  </View>
-                )}
-                <Pressable
-                  style={({ pressed }) => [styles.photoRemoveBtn, pressed && { opacity: 0.5 }]}
-                  onPress={() => onRemovePhoto(photo.uri)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('accessibility.removePhoto')}
-                  accessibilityHint={t('accessibility.removePhotoHint')}
-                >
-                  <AppIcon name="close" size={IconSize.md} color={colors.textInverse} opticalCenter accessible={false} />
-                </Pressable>
-                <Pressable
-                  style={({ pressed }) => [styles.photoEnhanceBtn, { backgroundColor: colors.overlay }, pressed && { opacity: 0.6 }]}
-                  onPress={() => onEnhancePhoto(photo.uri)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('accessibility.enhancePhoto')}
-                  accessibilityHint={t('accessibility.enhancePhotoHint')}
-                >
-                  <AppIcon name="palette" size={IconSize.micro} color="brand" opticalCenter accessible={false} />
-                  <Text style={[styles.photoEnhanceText, { color: colors.brand }]}>{t('photo.enhance')}</Text>
-                </Pressable>
-              </View>
-            );
-          }}
+      {items.length === 0 ? (
+        // Same empty-media grammar as SellScreen: the capture affordances
+        // are the empty state's own CTAs, and the form below stays mounted.
+        <EmptyState
+          icon="camera"
+          title={t('empty.title')}
+          subtitle={t('empty.body')}
+          ctaLabel={t('photo.library')}
+          onCtaPress={onPickFromLibrary}
+          secondaryCtaLabel={t('photo.camera')}
+          onSecondaryCtaPress={onPickFromCamera}
         />
+      ) : (
+        <>
+          {/* Same reorderable strip as SellScreen/EditListing — the seller
+              can drag to reorder and the first item is the cover. Reorder
+              is keyed by stable item id, not URI. */}
+          <SortablePhotoStrip
+            photos={items.map(mediaItemDisplayUri)}
+            itemIds={items.map((m) => m.id)}
+            onReorder={onReorderPhotos}
+            onAddPhoto={onPickFromLibrary}
+            renderItem={(index) => {
+              const item = items[index];
+              if (!item) return null;
+              const displayUri = mediaItemDisplayUri(item);
+              const isVideo = item.kind === 'video';
+              return (
+                <View style={styles.photoThumbFill}>
+                  {isVideo ? (
+                    <Video
+                      source={{ uri: displayUri }}
+                      style={styles.photoImage}
+                      resizeMode={ResizeMode.COVER}
+                      shouldPlay={false}
+                      isMuted
+                      isLooping={false}
+                    />
+                  ) : (
+                    <Image source={{ uri: displayUri }} style={styles.photoImage} />
+                  )}
+                  {isVideo && (
+                    <View style={[styles.videoBadge, { backgroundColor: colors.overlay }]} pointerEvents="none">
+                      <AppIcon name="play" variant="filled" size={IconSize.micro} color="scrimTextPrimary" accessible={false} />
+                    </View>
+                  )}
+                  {index === 0 && (
+                    <View style={[styles.coverBadge, { backgroundColor: colors.brand }]}>
+                      <Text style={[styles.coverBadgeText, { color: colors.textInverse }]}>{t('photo.cover')}</Text>
+                    </View>
+                  )}
+                  <Pressable
+                    style={({ pressed }) => [styles.photoRemoveBtn, pressed && { opacity: 0.5 }]}
+                    onPress={() => onRemovePhoto(item.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('accessibility.removePhoto')}
+                    accessibilityHint={t('accessibility.removePhotoHint')}
+                  >
+                    <AppIcon name="close" size={IconSize.md} color={colors.textInverse} opticalCenter accessible={false} />
+                  </Pressable>
+                  {/* Enhancement edits stills — a video item keeps its own
+                      toolset, so the enhance affordance is images-only. */}
+                  {!isVideo && (
+                    <Pressable
+                      style={({ pressed }) => [styles.photoEnhanceBtn, { backgroundColor: colors.overlay }, pressed && { opacity: 0.6 }]}
+                      onPress={() => onEnhancePhoto(displayUri)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('accessibility.enhancePhoto')}
+                      accessibilityHint={t('accessibility.enhancePhotoHint')}
+                    >
+                      <AppIcon name="palette" size={IconSize.micro} color="brand" opticalCenter accessible={false} />
+                      <Text style={[styles.photoEnhanceText, { color: colors.brand }]}>{t('photo.enhance')}</Text>
+                    </Pressable>
+                  )}
+                </View>
+              );
+            }}
+          />
+
+          <View style={styles.captureRow}>
+            <Pressable
+              style={({ pressed }) => [styles.captureBtn, { borderColor: colors.border, backgroundColor: colors.surface }, pressed && { opacity: 0.6 }]}
+              onPress={onPickFromCamera}
+              accessibilityRole="button"
+              accessibilityLabel={t('accessibility.takePhotoWithCamera')}
+              accessibilityHint={t('accessibility.takePhotoWithCameraHint')}
+            >
+              <AppIcon name="camera" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
+              <Text style={[styles.captureBtnText, { color: colors.textPrimary }]}>{t('photo.camera')}</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.captureBtn, { borderColor: colors.border, backgroundColor: colors.surface }, pressed && { opacity: 0.6 }]}
+              onPress={onPickFromLibrary}
+              accessibilityRole="button"
+              accessibilityLabel={t('accessibility.pickPhotosFromGallery')}
+              accessibilityHint={t('accessibility.pickPhotosFromGalleryHint')}
+            >
+              <AppIcon name="image" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
+              <Text style={[styles.captureBtnText, { color: colors.textPrimary }]}>{t('photo.library')}</Text>
+            </Pressable>
+          </View>
+        </>
       )}
-
-      <View style={styles.captureRow}>
-        <Pressable
-          style={({ pressed }) => [styles.captureBtn, { borderColor: colors.border, backgroundColor: colors.surface }, pressed && { opacity: 0.6 }]}
-          onPress={onPickFromCamera}
-          accessibilityRole="button"
-          accessibilityLabel={t('accessibility.takePhotoWithCamera')}
-          accessibilityHint={t('accessibility.takePhotoWithCameraHint')}
-        >
-          <AppIcon name="camera" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
-          <Text style={[styles.captureBtnText, { color: colors.textPrimary }]}>{t('photo.camera')}</Text>
-        </Pressable>
-        <Pressable
-          style={({ pressed }) => [styles.captureBtn, { borderColor: colors.border, backgroundColor: colors.surface }, pressed && { opacity: 0.6 }]}
-          onPress={onPickFromLibrary}
-          accessibilityRole="button"
-          accessibilityLabel={t('accessibility.pickPhotosFromGallery')}
-          accessibilityHint={t('accessibility.pickPhotosFromGalleryHint')}
-        >
-          <AppIcon name="image" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
-          <Text style={[styles.captureBtnText, { color: colors.textPrimary }]}>{t('photo.library')}</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-// ===========================================================================
-// Empty state
-// ===========================================================================
-
-function EmptyState({
-  colors,
-  styles }: {
-  colors: ThemeColors;
-  styles: ReturnType<typeof createStyles>;
-}) {
-  const { t } = useAppTranslation('aiListing');
-  return (
-    <View style={styles.emptyState}>
-      <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
-        <AppIcon name="camera" size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
-      </View>
-      <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
-        {t('empty.title')}
-      </Text>
-      <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
-        {t('empty.body')}
-      </Text>
     </View>
   );
 }
@@ -1351,75 +1332,6 @@ function ErrorBanner({ message, onRetry, onDismiss, colors, styles }: ErrorBanne
 }
 
 // ===========================================================================
-// Picker sheet
-// ===========================================================================
-
-interface PickerSheetProps {
-  options: string[];
-  selectedValue: string;
-  onSelect: (val: string) => void;
-  onClose: () => void;
-  title: string;
-  colors: ThemeColors;
-}
-
-function PickerSheet({ options, selectedValue, onSelect, onClose, title, colors }: PickerSheetProps) {
-  const insets = useSafeAreaInsets();
-  const { t } = useAppTranslation('aiListing');
-  return (
-    // A real Modal — the previous absoluteFill overlay rendered a fake
-    // sheet inside the layout tree and announced the container as a button.
-    <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={[pickerStyles.overlay, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common:accessibility.closePicker')} accessibilityHint={t('common:accessibility.closePickerHint')}>
-        <Pressable
-          style={[
-            pickerStyles.sheet,
-            {
-              backgroundColor: colors.background,
-              paddingBottom: insets.bottom + Space.md,
-              borderTopColor: colors.border },
-          ]}
-          onPress={(e) => e.stopPropagation()}
-          accessibilityViewIsModal
-        >
-        <View style={[pickerStyles.handle, { backgroundColor: colors.border }]} />
-        <Text style={[pickerStyles.title, { color: colors.textPrimary }]}>{title}</Text>
-        <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
-          {options.map((opt) => {
-            const selected = opt === selectedValue;
-            return (
-              <Pressable
-                key={opt}
-                style={({ pressed }) => [
-                  pickerStyles.row,
-                  { borderBottomColor: colors.border },
-                  pressed && { opacity: 0.5 },
-                ]}
-                onPress={() => onSelect(opt)}
-                accessibilityRole="button"
-                accessibilityLabel={t('accessibility.selectOption', { option: opt })}
-                accessibilityHint={t('accessibility.chooseOption', { option: opt })}
-              >
-                <Text
-                  style={[
-                    pickerStyles.rowText,
-                    { color: selected ? colors.brand : colors.textPrimary },
-                  ]}
-                >
-                  {opt}
-                </Text>
-                {selected && <AppIcon name="verified" focused size={IconSize.sm} color="brand" opticalCenter accessible={false} />}
-              </Pressable>
-            );
-          })}
-          </ScrollView>
-        </Pressable>
-      </Pressable>
-    </Modal>
-  );
-}
-
-// ===========================================================================
 // Styles
 // ===========================================================================
 
@@ -1441,6 +1353,17 @@ function createStyles(colors: ThemeColors) {
     photoImage: {
       width: '100%',
       height: '100%' },
+    /* Play glyph over the paused frame — same scrim-circle grammar as the
+       SortablePhotoStrip default video thumb (decorative; aria-hidden). */
+    videoBadge: {
+      position: 'absolute',
+      top: Space.xsSm,
+      right: Space.xsSm,
+      width: Space.lg,
+      height: Space.lg,
+      borderRadius: Radius.full,
+      alignItems: 'center',
+      justifyContent: 'center' },
     coverBadge: {
       position: 'absolute',
       top: Space.xs,
@@ -1483,7 +1406,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: Space.xs,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
       minHeight: Control.row },
@@ -1499,16 +1422,16 @@ function createStyles(colors: ThemeColors) {
     fieldInput: {
       borderWidth: Stroke.standard,
       borderRadius: Radius.md,
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
+      paddingVertical: Space.smPlus,
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       minHeight: Control.row + Space.sm },
     fieldTextarea: {
       borderWidth: Stroke.standard,
       borderRadius: Radius.md,
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
+      paddingVertical: Space.smPlus,
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       minHeight: Space.xxl + Space.xxl + Space.sm },
@@ -1520,18 +1443,13 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       borderWidth: Stroke.standard,
       borderRadius: Radius.md,
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
+      paddingVertical: Space.smPlus,
       minHeight: Control.row + Space.sm },
     pickerValue: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       flex: 1 },
-    priceRangeHint: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      marginTop: Space.xs,
-      marginBottom: Space.md },
     attentionHint: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.body.fontFamily,
@@ -1549,11 +1467,11 @@ function createStyles(colors: ThemeColors) {
       gap: Space.sm,
       marginTop: Space.xs,
       paddingVertical: Space.sm,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt },
     suggestionRowCompact: {
-      paddingVertical: Space.xs + 2 },
+      paddingVertical: Space.xsSm },
     suggestionContent: {
       flex: 1 },
     suggestionCandidate: {
@@ -1570,7 +1488,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.sm },
     suggestionAcceptBtn: {
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       borderRadius: Radius.sm,
       borderWidth: Stroke.standard },
     suggestionAcceptText: {
@@ -1623,33 +1541,11 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.semibold,
       letterSpacing: LetterSpacing.wide + 0.28,
       textTransform: 'uppercase' },
-    // Empty state
-    emptyState: {
-      alignItems: 'center',
-      paddingVertical: Space.xl,
-      paddingHorizontal: Space.md },
-    emptyIcon: {
-      width: Space.xxl + Space.lg,
-      height: Space.xxl + Space.lg,
-      borderRadius: Radius.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: Space.md },
-    emptyTitle: {
-      fontSize: TypographyV2.sectionTitle.size,
-      fontFamily: FontFamily.bold,
-      marginBottom: Space.xs },
-    emptyDesc: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      color: colors.textSecondary,
-      textAlign: 'center',
-      lineHeight: TypographyV2.body.lineHeight },
     // Error banner
     errorBanner: {
       borderRadius: Radius.md,
       borderWidth: Stroke.hairline,
-      padding: Space.sm + 2,
+      padding: Space.smPlus,
       marginBottom: Space.md },
     errorHeader: {
       flexDirection: 'row',
@@ -1676,36 +1572,3 @@ function createStyles(colors: ThemeColors) {
       paddingTop: Space.sm,
       paddingBottom: Space.md } });
 }
-
-const pickerStyles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'transparent',
-    justifyContent: 'flex-end' },
-  sheet: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    paddingTop: Space.sm,
-    paddingHorizontal: Space.md,
-    borderTopWidth: StyleSheet.hairlineWidth },
-  handle: {
-    width: Space.xxl + Space.sm,
-    height: Stroke.standard * 4,
-    borderRadius: Radius.sm,
-    backgroundColor: 'transparent',
-    alignSelf: 'center',
-    marginBottom: Space.sm },
-  title: {
-    fontSize: TypographyV2.sectionTitle.size,
-    fontFamily: FontFamily.semibold,
-    marginBottom: Space.sm },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.row },
-  rowText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily } });

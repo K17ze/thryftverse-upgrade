@@ -68,6 +68,8 @@ export interface Listing {
   featured?: boolean | null;
   /** Backend-computed sustainability grade (A/B/C/D). Null when no impact data available (fail-closed). */
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
+  /** Seller-declared sustainability tags; distinct from the computed grade. */
+  sustainabilityTags?: string[];
   /** Material composition (e.g. "cotton") — drives impact calculations when present. */
   materialComposition?: string | null;
   /** Item weight in kg — drives impact calculations when present. */

@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   },
   textCol: {
     flex: 1,
-    gap: Space.xs / 2 + 1,
+    gap: Space.xxs + 1,
   },
   metaRow: {
     flexDirection: 'row',

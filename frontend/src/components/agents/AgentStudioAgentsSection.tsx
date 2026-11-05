@@ -160,7 +160,7 @@ export function AgentStudioAgentsSection({
                   accessibilityRole="button"
                   accessibilityLabel={t('agents.viewLabel', { name: bot.name, status: statusLabel })}
                 >
-                  <AgentIcon category={bot.category} name={bot.name} size={20} color={colors.textPrimary} />
+                  <AgentIcon category={bot.category} name={bot.name} size={IconSize.md} color={colors.textPrimary} />
                   <View style={styles.flatRowText}>
                     {/* Name and status reflow together: at large text the
                         status wraps beneath a long name instead of pinning

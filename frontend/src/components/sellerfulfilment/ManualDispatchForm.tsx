@@ -7,6 +7,7 @@ import { HitSlop } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
 import { MANUAL_CARRIERS } from './fulfilmentViewModels';
 import { createSellerFulfilmentStyles } from './sellerFulfilmentScreenStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface ManualDispatchFormProps {
   trackingNumber: string;
@@ -59,7 +60,7 @@ export function ManualDispatchForm({
               }}
               accessibilityRole="button"
               accessibilityLabel={`Select ${carrier}`}
-              hitSlop={HitSlop.around(16)}
+              hitSlop={HitSlop.around(IconSize.sm)}
             >
               <Text style={[
                 styles.carrierOptionText,
@@ -98,7 +99,7 @@ export function ManualDispatchForm({
               onChangeTrackingNumber(trimmed);
             }
           }}
-          hitSlop={HitSlop.around(18)}
+          hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityRole="button"
           accessibilityLabel="Paste tracking number from clipboard"
         >

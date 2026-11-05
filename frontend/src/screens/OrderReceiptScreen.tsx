@@ -197,7 +197,7 @@ export default function OrderReceiptScreen() {
           {/* Item row skeleton */}
           <View style={styles.skeletonItemRow}>
             <SkeletonLoader width={56} height={56} borderRadius={Radius.md} />
-            <View style={{ flex: 1, gap: Space.xs + 2 }}>
+            <View style={{ flex: 1, gap: Space.xsSm }}>
               <SkeletonLoader width="70%" height={14} borderRadius={Radius.md} />
               <SkeletonLoader width="40%" height={12} borderRadius={Radius.sm} />
             </View>
@@ -617,7 +617,7 @@ export default function OrderReceiptScreen() {
           accessibilityRole="button"
           accessibilityLabel="Save or share receipt"
         >
-          <AppIcon name="share-social-outline" size={18} color="brand" />
+          <AppIcon name="share-social-outline" size={IconSize.compact} color="brand" />
           <Text style={[styles.saveBtnText, themed.viewDetailBtnText]}>Share receipt</Text>
         </Pressable>
       </ScrollView>
@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
   successHeader: {
     alignItems: 'center',
     paddingVertical: Space.lg,
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   successIconWrap: {
     width: Space.xxl + Space.xxl + Space.xs,
     height: Space.xxl + Space.xxl + Space.xs,
@@ -737,9 +737,9 @@ const styles = StyleSheet.create({
   statusStamp: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs - 2,
+    gap: Space.xxs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs - 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full },
   statusStampDot: {
     width: 6,
@@ -792,7 +792,7 @@ const styles = StyleSheet.create({
   immutableNotice: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   immutableText: {
     flex: 1,
     fontSize: TypographyV2.meta.size,
@@ -801,7 +801,7 @@ const styles = StyleSheet.create({
   pendingNotice: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginTop: Space.xs },
   pendingText: {
     flex: 1,
@@ -864,7 +864,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent' },
   itemizedInfo: {
     flex: 1,
-    gap: Space.xs - 2 },
+    gap: Space.xxs },
   itemizedTitle: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

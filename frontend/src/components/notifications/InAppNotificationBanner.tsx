@@ -30,6 +30,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { triggerHaptic, HapticType } from '../../utils/haptics';
 import type { InAppNotification, NotificationType } from '../../services/inAppNotificationsApi';
+import { IconSize } from '../../theme/iconTokens';
 
 // ---------------------------------------------------------------------------
 // Type → visual config
@@ -255,7 +256,7 @@ export function InAppNotificationBanner({
             <AnimatedPressable
               onPress={handleTapDismiss}
               style={styles.dismissBtn}
-              hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 10, right: 10 }}
+              hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: 10, right: 10 }}
               accessibilityRole="button"
               accessibilityLabel={t('a11y.dismissNotification')}
               accessibilityHint={t('a11y.dismissNotificationHint')}
@@ -295,8 +296,8 @@ const styles = StyleSheet.create({
   content: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingHorizontal: Space.sm + 2,
-    paddingTop: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
+    paddingTop: Space.smPlus,
     paddingBottom: Space.sm,
     gap: Space.sm },
   typeIcon: {

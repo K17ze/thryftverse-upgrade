@@ -41,7 +41,7 @@ export function MediaGridSkeleton() {
   const rows = 4;
   const { width: screenWidth } = useWindowDimensions();
   const thumbSize = Math.floor(
-    (screenWidth - Space.md * 2 - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS,
+    (screenWidth - Space.xl - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS,
   );
   return (
     <View style={{ paddingHorizontal: Space.md, paddingVertical: Space.sm }}>

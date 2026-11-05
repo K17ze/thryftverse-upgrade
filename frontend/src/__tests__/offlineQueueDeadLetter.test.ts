@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setAccountScope } from '../lib/accountScope';
 
 const asyncStorageMock = vi.hoisted(() => ({
   getItem: vi.fn().mockResolvedValue(null),
@@ -46,6 +47,7 @@ async function exhaustRetries(fetchImpl: () => Promise<Response>) {
 
 describe('offlineQueue dead-letter handling (R76)', () => {
   beforeEach(() => {
+    setAccountScope('test-owner');
     resetQueue();
     vi.clearAllMocks();
   });
@@ -84,7 +86,7 @@ describe('offlineQueue dead-letter handling (R76)', () => {
     useOfflineQueue.setState({
       deadLetterQueue: [
         {
-          id: 'dead-1',
+          ownerId: 'test-owner', id: 'dead-1',
           url: 'https://api.test/save',
           options: { method: 'POST' },
           timestamp: 1,
@@ -105,7 +107,7 @@ describe('offlineQueue dead-letter handling (R76)', () => {
     useOfflineQueue.setState({
       deadLetterQueue: [
         {
-          id: 'dead-1',
+          ownerId: 'test-owner', id: 'dead-1',
           url: 'https://api.test/save',
           options: { method: 'POST', body: '{"a":1}' },
           timestamp: 1,
@@ -137,7 +139,7 @@ describe('offlineQueue dead-letter handling (R76)', () => {
     useOfflineQueue.setState({
       deadLetterQueue: [
         {
-          id: 'dead-1',
+          ownerId: 'test-owner', id: 'dead-1',
           url: 'https://api.test/retry',
           options: { method: 'POST' },
           timestamp: 1,
@@ -148,7 +150,7 @@ describe('offlineQueue dead-letter handling (R76)', () => {
 
     useOfflineQueue.getState().retryDeadLetter('dead-1');
     await vi.waitFor(() => {
-      expect(fetchImpl).toHaveBeenCalledWith('https://api.test/retry', { method: 'POST' });
+      expect(fetchImpl).toHaveBeenCalledWith('https://api.test/retry', { method: 'POST' }, expect.objectContaining({ ownerId: 'test-owner' }));
     });
     expect(useOfflineQueue.getState().queue).toHaveLength(0);
   });
@@ -156,8 +158,8 @@ describe('offlineQueue dead-letter handling (R76)', () => {
   it('retryAllDeadLetters requeues every terminal failure', () => {
     useOfflineQueue.setState({
       deadLetterQueue: [
-        { id: 'a', url: 'https://api.test/a', options: { method: 'POST' }, timestamp: 1, retryCount: 9 },
-        { id: 'b', url: 'https://api.test/b', options: { method: 'PUT' }, timestamp: 2, retryCount: 9 },
+        { ownerId: 'test-owner', id: 'a', url: 'https://api.test/a', options: { method: 'POST' }, timestamp: 1, retryCount: 9 },
+        { ownerId: 'test-owner', id: 'b', url: 'https://api.test/b', options: { method: 'PUT' }, timestamp: 2, retryCount: 9 },
       ],
     });
 
@@ -172,8 +174,8 @@ describe('offlineQueue dead-letter handling (R76)', () => {
   it('dismissDeadLetter and clearDeadLetters drop failures without requeueing', () => {
     useOfflineQueue.setState({
       deadLetterQueue: [
-        { id: 'a', url: 'https://api.test/a', options: { method: 'POST' }, timestamp: 1, retryCount: 9 },
-        { id: 'b', url: 'https://api.test/b', options: { method: 'PUT' }, timestamp: 2, retryCount: 9 },
+        { ownerId: 'test-owner', id: 'a', url: 'https://api.test/a', options: { method: 'POST' }, timestamp: 1, retryCount: 9 },
+        { ownerId: 'test-owner', id: 'b', url: 'https://api.test/b', options: { method: 'PUT' }, timestamp: 2, retryCount: 9 },
       ],
     });
 
@@ -189,10 +191,10 @@ describe('offlineQueue dead-letter handling (R76)', () => {
   it('clearQueue drops pending writes but preserves dead letters for review', () => {
     useOfflineQueue.setState({
       queue: [
-        { id: 'pending', url: 'https://api.test/p', options: { method: 'POST' }, timestamp: 1, retryCount: 0 },
+        { ownerId: 'test-owner', id: 'pending', url: 'https://api.test/p', options: { method: 'POST' }, timestamp: 1, retryCount: 0 },
       ],
       deadLetterQueue: [
-        { id: 'dead', url: 'https://api.test/d', options: { method: 'POST' }, timestamp: 2, retryCount: 9 },
+        { ownerId: 'test-owner', id: 'dead', url: 'https://api.test/d', options: { method: 'POST' }, timestamp: 2, retryCount: 9 },
       ],
     });
 

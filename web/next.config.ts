@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import {resolve} from 'node:path';
 import { resolveDataMode } from './src/lib/dataMode';
 
 // ── Environment boundary — fail the build on misconfiguration rather
@@ -85,7 +86,7 @@ const nextConfig: NextConfig = {
   // Verification builds can be redirected away from the dev server's
   // live .next directory: BUILD_DIST_DIR=.next-verify next build.
   ...(process.env.BUILD_DIST_DIR ? { distDir: process.env.BUILD_DIST_DIR } : {}),
-  outputFileTracingRoot: __dirname,
+  outputFileTracingRoot: resolve(__dirname, '..'),
   images: {
     qualities: [75, 80, 90],
     // Prefer avif where the client accepts it (Next negotiates on the

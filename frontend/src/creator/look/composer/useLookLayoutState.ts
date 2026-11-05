@@ -11,7 +11,6 @@ import { useBackendData } from '../../../context/BackendDataContext';
 import {
   autoCompose,
   clampCellGap,
-  computeOverflow,
   LAYOUT_DEFINITIONS,
   LOOK_CELL_GAP_DEFAULT,
 } from '../layout/autoCompose';
@@ -95,6 +94,8 @@ export function useLookLayoutState({
   // autoCompose so every preview thumbnail re-derives at the chosen gap,
   // and committing re-applies the layout the document is currently built
   // from at the new spacing — one undoable document edit, not a toggle.
+  // Until the slider is touched, layouts keep their authored geometry —
+  // `spacingTouched` is what turns the constant into user input.
   const [layoutSpacing, setLayoutSpacingState] = useState(LOOK_CELL_GAP_DEFAULT);
   const [spacingTouched, setSpacingTouched] = useState(false);
   const setLayoutSpacing = useCallback((value: number) => {
@@ -196,7 +197,6 @@ export function useLookLayoutState({
       const transform = transforms[index];
       return transform ? [{ id: layer.id, updates: transformToLayerUpdate(transform) }] : [];
     });
-    void computeOverflow; // overflow slots are preview-only; commit maps real layers only
     applyLayerLayout(page.id, updates, 'Adjust spacing', { includePositioned: includePositionedPhotos });
     haptic.selection();
   }, [page, appliedLayoutId, selectedLayoutId, layoutMediaLayers, applyLayerLayout, transformToLayerUpdate, canvasWidth, canvasHeight, includePositionedPhotos, haptic]);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Typography } from '../../theme/designTokens';
+import { AspectRatio, LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -92,7 +92,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     backgroundColor: 'transparent' },
   imageWrap: {
     position: 'relative',
-    aspectRatio: 4 / 3,
+    aspectRatio: AspectRatio.landscape,
     borderRadius: Radius.lg,
     overflow: 'hidden' },
   imageContainer: {
@@ -124,12 +124,11 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
     color: colors.textMuted,
-    letterSpacing: 0.2 },
+ },
   title: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
     color: colors.textPrimary,
-    letterSpacing: -0.2,
     lineHeight: TypographyV2.meta.lineHeight },
   time: {
     fontFamily: Typography.family.regular,

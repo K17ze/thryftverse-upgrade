@@ -199,3 +199,22 @@ export function withScreenErrorBoundary(
     return Wrapped;
   };
 }
+
+// ──────────────────────────────────────────────────────────────────────────
+// ScreenBoundaryLayout — the structural net, attached to a navigator's
+// `layout` prop instead of to individual screens.
+// ----------------------------------------------------------------------------
+// Per-screen wrapping depends on an author remembering it: 29 of 180 screens
+// had a boundary, so a render throw anywhere else unmounted the whole
+// navigator and left a blank frame with no recovery. A `layout` boundary is
+// applied by the navigator to every screen it renders, including screens added
+// later, so coverage stops being a convention and becomes a property of the
+// navigator.
+//
+// Named `withScreenErrorBoundary` wrappers stay in place above this net: they
+// catch first and carry the real route name. Anything this net catches was
+// never named, so the label says so rather than inventing a screen name.
+// ──────────────────────────────────────────────────────────────────────────
+export function ScreenBoundaryLayout({ children }: { children: React.ReactNode }) {
+  return <ScreenErrorBoundary screenName="UnnamedScreen">{children}</ScreenErrorBoundary>;
+}

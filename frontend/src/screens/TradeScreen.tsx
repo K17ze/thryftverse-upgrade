@@ -27,6 +27,7 @@ import {
   fetchCoOwnAssetById,
   fetchCoOwnHoldings,
   fetchCoOwnEligibility,
+  fetchCoOwnPolicy,
   previewCoOwnOrder,
   reserveCoOwnOrder,
   type CoOwnEligibilityResult,
@@ -35,7 +36,7 @@ import { AppButton } from '../components/ui/AppButton';
 import { AppInput } from '../components/ui/AppInput';
 import { AppSegmentControl } from '../components/ui/AppSegmentControl';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { Control, Space, FontFamily, DockConstants, LetterSpacing, Numeric, Stroke} from '../theme/designTokens';
+import { Control, DockConstants, FontFamily, LetterSpacing, Numeric, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { useHaptic } from '../hooks/useHaptic';
@@ -65,6 +66,7 @@ import { useCoOwnFeatureFlags } from '../hooks/useCoOwnFeatureFlags';
 import { track } from '../analytics/track';
 import { t } from '../i18n';
 import { useCoOwnOrderBookStream } from '../hooks/useCoOwnOrderBookStream';
+import { COOWN_DEFAULT_TIME_IN_FORCE } from '../../../packages/contracts/coown.js';
 
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -107,6 +109,15 @@ export default function TradeScreen() {
   // Advisory only — the backend re-evaluates eligibility transactionally before any money mutation.
   // The server is the source of truth; this state only drives the disabled UI + reason copy.
   const [eligibilityResult, setEligibilityResult] = React.useState<CoOwnEligibilityResult | null>(null);
+  const [maxOrderUnits, setMaxOrderUnits] = React.useState(CO_OWN_MAX_UNITS);
+
+  React.useEffect(() => {
+    let active = true;
+    fetchCoOwnPolicy().then((policy) => {
+      if (active && Number.isInteger(policy.maxOrderUnits) && policy.maxOrderUnits > 0) setMaxOrderUnits(policy.maxOrderUnits);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   const [side, setSide] = React.useState<TradeSide>(route.params?.side ?? 'buy');
   const [quantityInput, setQuantityInput] = React.useState('1');
@@ -119,7 +130,7 @@ export default function TradeScreen() {
   const [ticketOrderType, setTicketOrderType] = React.useState<CoOwnTicketOrderType>(
     route.params?.limitPrice ? 'limit' : 'protected_instant'
   );
-  const [ticketDuration, setTicketDuration] = React.useState<CoOwnTicketDuration>('GFD');
+  const [ticketDuration, setTicketDuration] = React.useState<CoOwnTicketDuration>(COOWN_DEFAULT_TIME_IN_FORCE);
 
   const [asset, setAsset] = React.useState<MarketCoOwnAsset | null>(null);
   const [yourUnits, setYourUnits] = React.useState(0);
@@ -351,13 +362,13 @@ export default function TradeScreen() {
     && (!orderBook || (orderBook.source === 'live' && orderBook.reconciliationState === 'reconciled'))
   );
   const canUseMarketSource = isPrimaryOfferingBuy || marketIsAuthoritative;
-  const canSubmit = isTradeSubmitEnabled({ assetFound: !!asset, eligibility, quote })
+  const canSubmit = isTradeSubmitEnabled({ assetFound: !!asset, eligibility, quote, maxUnits: maxOrderUnits })
     && !hasIncompleteRights
     && canUseMarketSource
     && !isOffline;
   const submitDisabledReason = React.useMemo(() => {
     if (!featureFlags.canPlaceOrders) return 'Trading temporarily unavailable';
-    const tradeReason = getTradeSubmitDisabledReason({ assetFound: !!asset, eligibility, quote, hasIncompleteRights });
+    const tradeReason = getTradeSubmitDisabledReason({ assetFound: !!asset, eligibility, quote, hasIncompleteRights, maxUnits: maxOrderUnits });
     if (tradeReason) return tradeReason;
     if (featureFlags.maxOrderSize !== null && quote.quantity > featureFlags.maxOrderSize) {
       return `Maximum ${featureFlags.maxOrderSize} units per order`;
@@ -391,7 +402,7 @@ export default function TradeScreen() {
     const decision = evaluateTradeSubmit({
       orderMode, side, quantityInput, limitPriceInput: String(effectiveLimitPrice), marketPrice,
       feeRate,
-      assetFound: !!asset, eligibility, maxSellUnits: yourUnits });
+      assetFound: !!asset, eligibility, maxSellUnits: yourUnits, maxUnits: maxOrderUnits });
 
     if (!decision.ok) { show(decision.message, 'error'); return; }
     if (!asset) { show(t('trade.error.assetNotFound'), 'error'); return; }
@@ -542,8 +553,8 @@ export default function TradeScreen() {
     ? visibleBook.asks.reduce((total, level) => total + level.size, 0)
     : visibleBook.bids.reduce((total, level) => total + level.size, 0);
   const maxUnits = side === 'sell'
-    ? Math.min(CO_OWN_MAX_UNITS, yourUnits, executableUnits || yourUnits)
-    : Math.min(CO_OWN_MAX_UNITS, executableUnits);
+    ? Math.min(maxOrderUnits, yourUnits, executableUnits || yourUnits)
+    : Math.min(maxOrderUnits, executableUnits);
   // 1ZE is the canonical settlement unit. GBP/TVUSD are secondary references.
   const settlementLabel = '1ZE';
 
@@ -775,7 +786,7 @@ export default function TradeScreen() {
                 <Text style={[styles.inputLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.4}>Quantity</Text>
                 <AppInput
                   value={quantityInput}
-                  onChangeText={(v) => setQuantityInput(sanitizeTradeQuantityInput(v))}
+                  onChangeText={(v) => setQuantityInput(sanitizeTradeQuantityInput(v, maxOrderUnits))}
                   keyboardType="number-pad"
                   placeholder="1"
                   suffix="units"
@@ -1066,7 +1077,7 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     paddingHorizontal: Space.smMd,
     paddingVertical: Space.sm,
-    borderRadius: 8,
+    borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     marginBottom: Space.sm },
   paperBannerText: {
@@ -1083,7 +1094,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: RadiusRoleValue.mediaThumbnail,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: Space.lg },
@@ -1230,7 +1241,7 @@ const styles = StyleSheet.create({
     gap: Space.sm },
   durationChip: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: RadiusRoleValue.pillAvatar,
     borderWidth: StyleSheet.hairlineWidth },
   durationText: {

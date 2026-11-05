@@ -3,9 +3,12 @@ import type { Pool, PoolClient } from 'pg';
 import type { Redis } from 'ioredis';
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { parseCoOwnAssetRead } from '../../../../packages/contracts/coown.js';
 import type { AuthRole, AuthenticatedUser } from '../lib/auth.js';
 import { COOWN_POLICY, COMMERCE_POLICY_VERSION } from '../lib/commercePolicies.js';
 import { formatGbp } from '../lib/moneyFormat.js';
+import { startCoOwnRecurringOrderScheduler } from '../lib/coOwnRecurringScheduler.js';
+import { loadCoOwnWindowMetricsPage } from '../lib/coOwnWindowMetrics.js';
 import { publishRealtimeEvent } from '../lib/realtime.js';
 import { evaluateRisk } from '../lib/riskDecision.js';
 import {
@@ -1728,6 +1731,28 @@ app.post('/co-own/drip/enroll', async (request, reply) => {
 
 /* ── Co-Own Recurring Orders ── */
 
+function exactMinorUnits(value: string | number | null): string | null {
+  if (value === null) return null;
+  const text = String(value);
+  if (!/^-?\d+$/.test(text)) return null;
+  try {
+    const integer = BigInt(text);
+    return integer > BigInt(Number.MAX_SAFE_INTEGER) || integer < BigInt(Number.MIN_SAFE_INTEGER)
+      ? integer.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeMinorUnits(value: string | number | null): number | null {
+  if (value === null) return null;
+  const exact = exactMinorUnits(value);
+  if (exact !== null) return null;
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 // GET /co-own/recurring-orders — list user's recurring orders
 app.get('/co-own/recurring-orders', async (request, reply) => {
   if (!request.authUser) {
@@ -1746,9 +1771,14 @@ app.get('/co-own/recurring-orders', async (request, reply) => {
     active: boolean;
     executions_count: number;
     created_at: string;
+    last_execution_status: string | null;
+    last_execution_at: string | null;
+    last_execution_error: string | null;
+    last_order_id: string | null;
   }>(
     `SELECT id, asset_id, side, units_per_execution, frequency, next_execution_at,
-            max_price_gbp_minor, active, executions_count, created_at
+            max_price_gbp_minor::text AS max_price_gbp_minor, active, executions_count, created_at,
+            last_execution_status, last_execution_at, last_execution_error, last_order_id
      FROM coown_recurring_orders WHERE user_id = $1 ORDER BY created_at DESC`,
     [request.authUser.userId]
   );
@@ -1762,10 +1792,18 @@ app.get('/co-own/recurring-orders', async (request, reply) => {
       unitsPerExecution: row.units_per_execution,
       frequency: row.frequency,
       nextExecutionAt: row.next_execution_at,
-      maxPriceGbpMinor: row.max_price_gbp_minor == null ? null : Number(row.max_price_gbp_minor),
+      // Keep legacy BIGINT caps exact. The numeric field remains safe for
+      // existing clients; the additive exact field carries values that cannot
+      // be represented as a JavaScript integer without rounding.
+      maxPriceGbpMinor: safeMinorUnits(row.max_price_gbp_minor),
+      maxPriceGbpMinorExact: exactMinorUnits(row.max_price_gbp_minor),
       active: row.active,
       executionsCount: row.executions_count,
       createdAt: row.created_at,
+      lastExecutionStatus: row.last_execution_status,
+      lastExecutionAt: row.last_execution_at,
+      lastExecutionError: row.last_execution_error,
+      lastOrderId: row.last_order_id,
     })),
   };
 });
@@ -1779,9 +1817,9 @@ app.post('/co-own/recurring-orders', async (request, reply) => {
 
   const bodySchema = z.object({
     assetId: z.string().min(2).max(128),
-    unitsPerExecution: z.number().int().min(1).max(10000),
+    unitsPerExecution: z.number().int().min(1).max(COOWN_POLICY.maxOrderUnits),
     frequency: z.enum(['weekly', 'biweekly', 'monthly']),
-    maxPriceGbpMinor: z.number().int().positive().optional(),
+    maxPriceGbpMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   });
 
   const { assetId, unitsPerExecution, frequency, maxPriceGbpMinor } = bodySchema.parse(request.body ?? {});
@@ -1851,6 +1889,7 @@ app.delete('/co-own/recurring-orders/:id', async (request, reply) => {
     `UPDATE coown_recurring_orders SET active = FALSE, updated_at = NOW() WHERE id = $1 AND user_id = $2`,
     [id, request.authUser.userId]
   );
+
 
   return { ok: true };
 });
@@ -2007,10 +2046,24 @@ interface CoOwnAssetListRow {
   listing_tier: 'preview' | 'listed' | 'badged' | 'delisted';
 }
 
+/** Match Fastify's JSON date serialization before validating provider output.
+ * PostgreSQL may hydrate timestamp columns as Date objects while already
+ * projected strings must retain their original spelling. */
+function serializeCoOwnDateValues(value: unknown): unknown {
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(serializeCoOwnDateValues);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, field]) => [key, serializeCoOwnDateValues(field)]),
+    );
+  }
+  return value;
+}
+
 function toCoOwnAssetListItem(row: CoOwnAssetListRow, isReconciliationHalted: boolean) {
   const offeringStatus = computeOfferingStatus(row.is_open, row.available_units);
   const marketStatus = computeMarketStatus(offeringStatus, row.has_exit, isReconciliationHalted);
-  return {
+  return parseCoOwnAssetRead(serializeCoOwnDateValues({
     id: row.id,
     listingId: row.listing_id,
     issuerId: row.issuer_id,
@@ -2058,7 +2111,7 @@ function toCoOwnAssetListItem(row: CoOwnAssetListRow, isReconciliationHalted: bo
     lastTradePriceGbp: row.last_trade_price_gbp == null ? null : Number(row.last_trade_price_gbp),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-  };
+  }));
 }
 
 app.get('/co-own/assets', async (request) => {
@@ -2081,6 +2134,9 @@ app.get('/co-own/assets', async (request) => {
     sort: z
       .enum(['volume', 'price_asc', 'price_desc', 'newest', 'movers'])
       .default('volume'),
+    // Screener-only projection: candle rows for this page, keeping large
+    // catalogue reads at one API request per page instead of one per asset.
+    priceInterval: z.enum(['1h','4h','1d','1w']).optional(),
   });
   const parsedQuery = querySchema.parse(request.query);
   const openOnly = parseQueryBoolean(parsedQuery.openOnly, false);
@@ -2235,12 +2291,18 @@ app.get('/co-own/assets', async (request) => {
   const hasMore = result.rows.length > limit;
   const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
+  const items=pageRows.map((row) => toCoOwnAssetListItem(row, isReconciliationHalted));
+  const windowMetrics=parsedQuery.priceInterval
+    ? await loadCoOwnWindowMetricsPage(db,items.map((item)=>item.id),parsedQuery.priceInterval)
+    : undefined;
+
   return {
     ok: true,
     nextCursor: hasMore
       ? Buffer.from(String(offset + limit)).toString('base64')
       : null,
-    items: pageRows.map((row) => toCoOwnAssetListItem(row, isReconciliationHalted)),
+    items,
+    ...(windowMetrics?{windowMetrics}:{}),
   };
 });
 
@@ -2546,7 +2608,7 @@ app.post('/co-own/assets', async (request, reply) => {
     unitPriceGbp: z.number().positive(),
     unitPriceStable: z.number().positive(),
     settlementMode: z.literal('ONEZE'),
-    issuerJurisdiction: z.string().min(2).max(10).optional(),
+    issuerJurisdiction: z.string().trim().min(2).max(120).optional(),
     // ── Trust profile (WS1) ──
     legalVehicleType: z.enum(['spv', 'llc', 'trust', 'series_llc', 'none']),
     legalVehicleName: z.string().min(2).max(180).optional(),
@@ -2643,6 +2705,37 @@ app.post('/co-own/assets', async (request, reply) => {
     }
 
     if (listing.status !== 'active') {
+      // An ambiguous successful POST pauses the source listing in this same
+      // transaction. Resolve that committed result before rejecting the
+      // retry; the listing itself is the stable issuance identity.
+      const replay = await client.query<{
+        id: string; listing_id: string; issuer_id: string; title: string;
+        image_url: string | null; total_units: number; available_units: number;
+        unit_price_gbp: number | string; unit_price_stable: number | string;
+        settlement_mode: 'GBP' | 'TVUSD' | 'HYBRID' | 'ONEZE'; issuer_jurisdiction: string | null;
+        is_open: boolean; created_at: string; updated_at: string;
+      }>(
+        `SELECT id, listing_id, issuer_id, title, image_url, total_units, available_units,
+                unit_price_gbp, unit_price_stable, settlement_mode, issuer_jurisdiction,
+                is_open, created_at, updated_at
+         FROM coOwn_assets WHERE listing_id = $1 AND issuer_id = $2 ORDER BY created_at DESC LIMIT 1`,
+        [payload.listingId, payload.issuerId],
+      );
+      if (replay.rows[0]) {
+        await client.query('ROLLBACK');
+        const asset = replay.rows[0];
+        return {
+          ok: true,
+          asset: {
+            id: asset.id, listingId: asset.listing_id, issuerId: asset.issuer_id,
+            title: asset.title, imageUrl: asset.image_url, totalUnits: asset.total_units,
+            availableUnits: asset.available_units, unitPriceGbp: Number(asset.unit_price_gbp),
+            unitPriceStable: Number(asset.unit_price_stable), settlementMode: asset.settlement_mode,
+            issuerJurisdiction: asset.issuer_jurisdiction, isOpen: asset.is_open,
+            listingTier: 'preview', createdAt: asset.created_at, updatedAt: asset.updated_at,
+          },
+        };
+      }
       await client.query('ROLLBACK');
       reply.code(409);
       return { ok: false, error: 'Listing is not available for co-own (it may already be sold, paused, or fractionalized)', code: 'LISTING_NOT_COOWNABLE' };
@@ -6932,7 +7025,7 @@ app.get('/co-own/assets/:assetId', async (request, reply) => {
 
   return {
     ok: true,
-    item: {
+    item: parseCoOwnAssetRead(serializeCoOwnDateValues({
       id: row.id,
       listingId: row.listing_id,
       issuerId: row.issuer_id,
@@ -7056,7 +7149,7 @@ app.get('/co-own/assets/:assetId', async (request, reply) => {
       candles,
       rights,
       riskDisclosures,
-    },
+    })),
   };
 });
 
@@ -8226,5 +8319,5 @@ app.get('/co-own/seller/:userId/verification-demands', async (request, reply) =>
   };
 });
 
-// __BLOCK2F_PLACEHOLDER__
+startCoOwnRecurringOrderScheduler(app, db as import('pg').Pool);
 };

@@ -102,60 +102,56 @@ export async function getStoredProfileMedia(): Promise<StoredProfileMedia> {
   }
 }
 
+let mediaWriteQueue: Promise<void> = Promise.resolve();
+
+function enqueueMediaWrite(write: () => Promise<void>): Promise<void> {
+  const pending = mediaWriteQueue.then(write, write);
+  mediaWriteQueue = pending.catch(() => undefined);
+  return pending;
+}
+
 export async function setStoredUserAvatarForUser(userId: string, uri: string): Promise<void> {
-  const normalizedUserId = normalizeUserId(userId);
-  if (!normalizedUserId) {
-    return;
-  }
+  return enqueueMediaWrite(async () => {
+    const normalizedUserId = normalizeUserId(userId);
+    if (!normalizedUserId) {
+      return;
+    }
 
-  const current = await getStoredProfileMedia();
-  const existing = current.byUserId[normalizedUserId] ?? DEFAULT_PROFILE_MEDIA_RECORD;
+    const current = await getStoredProfileMedia();
+    const existing = current.byUserId[normalizedUserId] ?? DEFAULT_PROFILE_MEDIA_RECORD;
 
-  await writeProfileMedia({
-    ...current,
-    byUserId: {
-      ...current.byUserId,
-      [normalizedUserId]: {
-        ...existing,
-        avatar: normalizeUri(uri),
+    await writeProfileMedia({
+      ...current,
+      byUserId: {
+        ...current.byUserId,
+        [normalizedUserId]: {
+          ...existing,
+          avatar: normalizeUri(uri),
+        },
       },
-    },
+    });
   });
 }
 
 export async function setStoredUserCoverForUser(userId: string, uri: string): Promise<void> {
-  const normalizedUserId = normalizeUserId(userId);
-  if (!normalizedUserId) {
-    return;
-  }
+  return enqueueMediaWrite(async () => {
+    const normalizedUserId = normalizeUserId(userId);
+    if (!normalizedUserId) {
+      return;
+    }
 
-  const current = await getStoredProfileMedia();
-  const existing = current.byUserId[normalizedUserId] ?? DEFAULT_PROFILE_MEDIA_RECORD;
+    const current = await getStoredProfileMedia();
+    const existing = current.byUserId[normalizedUserId] ?? DEFAULT_PROFILE_MEDIA_RECORD;
 
-  await writeProfileMedia({
-    ...current,
-    byUserId: {
-      ...current.byUserId,
-      [normalizedUserId]: {
-        ...existing,
-        cover: normalizeUri(uri),
+    await writeProfileMedia({
+      ...current,
+      byUserId: {
+        ...current.byUserId,
+        [normalizedUserId]: {
+          ...existing,
+          cover: normalizeUri(uri),
+        },
       },
-    },
-  });
-}
-
-export async function setStoredUserAvatar(uri: string): Promise<void> {
-  const current = await getStoredProfileMedia();
-  await writeProfileMedia({
-    ...current,
-    avatar: normalizeUri(uri),
-  });
-}
-
-export async function setStoredUserCover(uri: string): Promise<void> {
-  const current = await getStoredProfileMedia();
-  await writeProfileMedia({
-    ...current,
-    cover: normalizeUri(uri),
+    });
   });
 }

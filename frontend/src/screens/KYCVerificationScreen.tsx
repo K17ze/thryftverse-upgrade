@@ -11,7 +11,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control } from '../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { AppInput } from '../components/ui/AppInput';
@@ -25,6 +25,7 @@ import {
   fetchKycStatus,
   type KycStatus } from '../services/complianceApi';
 import { parseApiError } from '../lib/apiClient';
+import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'KYCVerification'>;
 
@@ -319,7 +320,7 @@ export default function KYCVerificationScreen({ navigation }: Props) {
           />
           <Pressable
             onPress={handleBack}
-            hitSlop={12}
+            hitSlop={HitSlop.around(Control.row)}
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
@@ -353,7 +354,7 @@ export default function KYCVerificationScreen({ navigation }: Props) {
           />
           <Pressable
             onPress={handleBack}
-            hitSlop={12}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
@@ -390,7 +391,7 @@ export default function KYCVerificationScreen({ navigation }: Props) {
           />
           <Pressable
             onPress={() => navigation.navigate('VerificationStatus')}
-            hitSlop={12}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
             accessibilityLabel="Contact support or view status"
           >
@@ -427,7 +428,7 @@ export default function KYCVerificationScreen({ navigation }: Props) {
           />
           <Pressable
             onPress={handleBack}
-            hitSlop={12}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
@@ -498,7 +499,7 @@ export default function KYCVerificationScreen({ navigation }: Props) {
           </Text>
           <Pressable
             onPress={openStripePrivacy}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="link"
             accessibilityLabel="Read Stripe's privacy policy"
           >
@@ -603,7 +604,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       marginTop: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth },
     countryLabel: {
@@ -627,7 +628,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.brand,
-      paddingVertical: Space.xs / 2 },
+      paddingVertical: Space.xxs },
 
     // Footer
     footer: {

@@ -534,7 +534,7 @@ export default function MoodboardHomeScreen() {
                 style={styles.searchEmptyCta}
                 onPress={() => setSearchQuery('')}
                 activeOpacity={0.8}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
                 accessibilityRole="button"
                 accessibilityLabel={t('home.clearSearchA11y')}
               >
@@ -793,7 +793,7 @@ function useStyles() {
         userCardMeta: {
           paddingHorizontal: Space.sm,
           paddingVertical: Space.sm,
-          gap: Space.xs - 2 },
+          gap: Space.xxs },
         userCardMetaRow: {
           flexDirection: 'row',
           alignItems: 'center',
@@ -873,7 +873,7 @@ function useStyles() {
           marginTop: Space.xs,
           backgroundColor: colors.brand,
           paddingHorizontal: Space.xl,
-          paddingVertical: Space.sm + 2,
+          paddingVertical: Space.smPlus,
           borderRadius: Radius.full },
         inlineEmptyCtaText: {
           fontSize: TypographyV2.bodyStrong.size,

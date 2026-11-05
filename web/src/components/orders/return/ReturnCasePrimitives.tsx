@@ -39,7 +39,9 @@ export type FormKind =
   | 'inspection'
   | 'remedy'
   | 'appeal'
-  | 'remedy_reject';
+  | 'remedy_reject'
+  | 'withdraw'
+  | 'evidence_request';
 
 export const REMEDY_OPTIONS: { remedy: ReturnRemedy; label: string }[] = [
   { remedy: 'full_refund', label: 'Full refund' },

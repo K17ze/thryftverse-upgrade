@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
+import { useNavigation } from '@react-navigation/native';
 import { ItemDetailTrustBlock } from '../components/itemdetail/ItemDetailTrustBlock';
 import { IconSize } from '../theme/iconTokens';
 import { Control } from '../theme/designTokens';
@@ -161,23 +162,28 @@ describe('ItemDetailTrustBlock', () => {
     act(() => invalid.unmount());
   });
 
-  it('renders the reviews link with the real count only when reviews exist', () => {
-    const onViewSeller = vi.fn();
+  it('renders the reviews link with the real count and opens the reviews surface', () => {
+    // The row owns its destination: it pushes SellerReviews directly instead
+    // of routing through the seller profile's Reviews tab.
+    const nav = useNavigation() as unknown as { navigate: ReturnType<typeof vi.fn> };
+    nav.navigate.mockClear();
     const renderer = renderBlock({
       seller: sellerWith({ reviewCount: 128 }),
-      onViewSeller,
     });
     const rows = findRows(renderer, 'reviews');
     expect(rows).toHaveLength(1);
     expect(allText(renderer)).toContain('See all reviews');
     expect(allText(renderer)).toContain('128');
     act(() => rows[0].props.onPress());
-    expect(onViewSeller).toHaveBeenCalledTimes(1);
+    expect(nav.navigate).toHaveBeenCalledWith('SellerReviews', {
+      sellerId: 'seller_1',
+      sellerName: 'sellerone',
+    });
+    expect(nav.navigate).not.toHaveBeenCalledWith('UserProfile', expect.anything());
     act(() => renderer.unmount());
 
     const none = renderBlock({
       seller: sellerWith({ reviewCount: 0 }),
-      onViewSeller,
     });
     expect(findRows(none, 'reviews')).toHaveLength(0);
     act(() => none.unmount());

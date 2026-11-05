@@ -4,9 +4,10 @@ import { Motion } from '../../theme/motionTokens';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Control, Space, Radius } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
+import { IconSize } from '../../theme/iconTokens';
 
 export type CoOwnAssetStatus = 'open' | 'closed' | 'paused';
 
@@ -105,7 +106,7 @@ export function CoOwnFeaturedAsset({
                 accessibilityLabel={actionLabel}
               >
                 <Text style={styles.actionText}>{actionLabel}</Text>
-                <AppIcon concept="forward" variant="filled" size={15} color="scrimTextPrimary" decorative />
+                <AppIcon concept="forward" variant="filled" size={IconSize.sm} color="scrimTextPrimary" decorative />
               </Pressable>
             ) : null}
           </View>
@@ -132,7 +133,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   imageFallbackText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   // Gradient overlay for text legibility on any image
   gradientOverlay: {
@@ -163,7 +163,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   statusText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.3,
     color: colors.scrimTextPrimary,
   },
   // Editorial content overlaid on image — bottom-left
@@ -180,14 +179,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   eyebrow: {
     fontSize: TypographyV2.label.size,
     fontFamily: TypographyV2.label.fontFamily,
-    letterSpacing: 0.2,
     color: colors.scrimTextSecondary,
   },
   title: {
     fontSize: TypographyV2.display.size,
     fontFamily: TypographyV2.display.fontFamily,
     lineHeight: TypographyV2.display.lineHeight,
-    letterSpacing: -0.5,
     color: colors.scrimTextPrimary,
     marginBottom: Space.xxs,
   },

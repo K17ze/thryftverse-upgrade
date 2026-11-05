@@ -386,8 +386,8 @@ export default function AgentLedgerScreen({ navigation }: Props) {
             onPress={() => void loadTrace(run.id)}
             accessibilityRole="button"
             accessibilityLabel={t('trace.retry')}
-            hitSlop={HitSlop.around(16)}
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, marginTop: Space.xs / 2 })}
+            hitSlop={HitSlop.around(IconSize.sm)}
+            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, marginTop: Space.xxs })}
           >
             <Text style={[styles.traceRetryText, { color: colors.brand }]}>{t('trace.retry')}</Text>
           </Pressable>
@@ -485,7 +485,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
                   <SkeletonBlock width={40} height={12} />
                 </View>
                 <SkeletonBlock width={200} height={12} style={{ marginTop: Space.xs }} />
-                <SkeletonBlock width={140} height={12} style={{ marginTop: Space.xs / 2 }} />
+                <SkeletonBlock width={140} height={12} style={{ marginTop: Space.xxs }} />
               </View>
             </View>
           ))}
@@ -520,7 +520,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
             onPress={() => load(false)}
             accessibilityRole="button"
             accessibilityLabel={t('error.retry')}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.xl)}
             style={({ pressed }) => [styles.retryBtn, { backgroundColor: colors.surfaceAlt, opacity: pressed ? 0.7 : 1 }]}
           >
             <Text style={[styles.retryText, { color: colors.textPrimary }]}>{t('error.retry')}</Text>
@@ -649,7 +649,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
                         disabled={isBusy}
                         accessibilityRole="button"
                         accessibilityLabel={isApproving ? t('approvals.approving') : t('approvals.approveAction', { botName })}
-                        hitSlop={HitSlop.around(24)}
+                        hitSlop={HitSlop.around(IconSize.lg)}
                         style={({ pressed }) => [
                           styles.actionBtn,
                           { opacity: isApproving ? 0.5 : pressed ? 0.7 : 1 },
@@ -664,7 +664,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
                         disabled={isBusy}
                         accessibilityRole="button"
                         accessibilityLabel={isRejecting ? t('approvals.rejecting') : t('approvals.rejectAction', { botName })}
-                        hitSlop={HitSlop.around(24)}
+                        hitSlop={HitSlop.around(IconSize.lg)}
                         style={({ pressed }) => [
                           styles.actionBtn,
                           { opacity: isRejecting ? 0.5 : pressed ? 0.7 : 1 },
@@ -759,7 +759,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
                       disabled={cancellingId === run.id}
                       accessibilityRole="button"
                       accessibilityLabel={cancellingId === run.id ? t('cancel.cancelling') : t('cancel.cancelAction', { botName: name })}
-                      hitSlop={HitSlop.around(20)}
+                      hitSlop={HitSlop.around(IconSize.md)}
                       style={({ pressed }) => [
                         styles.cancelBtn,
                         { borderColor: colors.danger, opacity: cancellingId === run.id ? 0.5 : pressed ? 0.7 : 1 },
@@ -829,7 +829,7 @@ function createStyles(colors: ThemeColors) {
     rowBody: {
       flex: 1,
       minWidth: 0,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
     },
     rowHeader: {
       flexDirection: 'row',
@@ -853,7 +853,7 @@ function createStyles(colors: ThemeColors) {
     metaLine: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       flexWrap: 'wrap',
     },
     statusText: {
@@ -889,10 +889,10 @@ function createStyles(colors: ThemeColors) {
     cancelBtn: {
       alignSelf: 'flex-start',
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs / 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
       borderWidth: StyleSheet.hairlineWidth,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
     },
     cancelBtnText: {
       fontSize: TypographyV2.meta.size,
@@ -932,7 +932,7 @@ function createStyles(colors: ThemeColors) {
     quoteWrap: {
       borderLeftWidth: 2,
       paddingLeft: Space.sm,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
     },
     quoteText: {
       fontSize: TypographyV2.meta.size,
@@ -947,7 +947,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.xs,
     },
     actionBtn: {
-      paddingVertical: Space.xs / 2,
+      paddingVertical: Space.xxs,
     },
     approveText: {
       fontSize: TypographyV2.bodyStrong.size,
@@ -964,7 +964,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.md,
       paddingLeft: Space.md + Control.chrome + Space.sm,
       paddingBottom: Space.md,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
     },
     traceStep: {
       flexDirection: 'row',
@@ -1005,7 +1005,7 @@ function createStyles(colors: ThemeColors) {
       paddingTop: Space.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
     },
     traceErrorText: {
       fontSize: TypographyV2.meta.size,

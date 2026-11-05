@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Typography, Radius, Space, Stroke, Control, LetterSpacing } from '../../theme/designTokens';
+import { Control, DockConstants, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { ThemeColors } from '../../theme/ThemeContext';
 
@@ -15,7 +15,6 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: Typography.family.extrabold,
     color: colors.textPrimary,
-    letterSpacing: -0.5,
     paddingHorizontal: Space.lg,
     paddingTop: Space.xxl },
   // Hero — the dominant object. A single typographic statement anchored just
@@ -31,7 +30,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     lineHeight: TypographyV2.display.lineHeight,
     letterSpacing: TypographyV2.display.letterSpacing,
-    marginBottom: Space.sm + 2,
+    marginBottom: Space.smPlus,
     maxWidth: 300 },
   heroSupport: {
     fontSize: TypographyV2.bodyCopy.size,
@@ -42,14 +41,14 @@ export function createAuthLandingStyles(colors: ThemeColors) {
   footer: {
     paddingHorizontal: Space.lg,
     paddingBottom: Space.xxl,
-    gap: Space.sm + 2 },
+    gap: Space.smPlus },
   // Offline notice — quiet text+icon line, no panel. Sign-in still attempts;
   // the notice only explains why a tap may fail before the user asks.
   offlineNotice: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginBottom: Space.xs },
   offlineNoticeText: {
     fontSize: TypographyV2.meta.size,
@@ -61,9 +60,9 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     marginHorizontal: Space.lg,
-    marginBottom: Space.xs + 2,
+    marginBottom: Space.xsSm,
     borderRadius: Radius.lg,
     backgroundColor: colors.dangerSubtle,
     borderWidth: Stroke.standard,
@@ -78,7 +77,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     paddingHorizontal: Space.lg,
     paddingVertical: Space.md + 2,
     marginHorizontal: Space.lg,
-    marginBottom: Space.xs + 2,
+    marginBottom: Space.xsSm,
     borderRadius: Radius.lg,
     backgroundColor: colors.surface,
     borderWidth: Stroke.standard,
@@ -86,7 +85,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
   twoFactorNoticeHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginBottom: Space.xs },
   twoFactorNoticeIcon: {
     width: Control.icon,
@@ -105,10 +104,10 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
     lineHeight: TypographyV2.meta.lineHeight,
-    marginBottom: Space.sm + 2 },
+    marginBottom: Space.smPlus },
   twoFactorNoticePrimaryBtn: {
     backgroundColor: colors.brand,
-    minHeight: 52,
+    minHeight: DockConstants.primaryButtonHeight,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.full,
@@ -118,7 +117,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     color: colors.textInverse,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: 0.2 },
+ },
   twoFactorNoticeCancel: {
     alignSelf: 'center',
     marginTop: Space.sm,
@@ -157,28 +156,28 @@ export function createAuthLandingStyles(colors: ThemeColors) {
   // dark — which is exactly what Apple's own style guide prescribes.
   appleBtn: {
     flexDirection: 'row',
-    minHeight: 52,
+    minHeight: DockConstants.primaryButtonHeight,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     backgroundColor: colors.textPrimary },
   appleBtnText: {
     color: colors.background,
     fontSize: TypographyV2.body.size,
     fontFamily: Typography.family.semibold,
-    letterSpacing: 0.1 },
+ },
   googleBtn: {
     flexDirection: 'row',
-    minHeight: 52,
+    minHeight: DockConstants.primaryButtonHeight,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     backgroundColor: colors.surface,
     borderWidth: Stroke.standard,
     borderColor: colors.border },
@@ -186,7 +185,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: 0.1 },
+ },
   socialBtnDisabled: {
     opacity: 0.7 },
   // Email entry — same geometry as the social capsules, outline treatment
@@ -195,13 +194,13 @@ export function createAuthLandingStyles(colors: ThemeColors) {
   // expressed by fill vs. stroke, never by shrinking the control.
   emailBtn: {
     flexDirection: 'row',
-    minHeight: 52,
+    minHeight: DockConstants.primaryButtonHeight,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     backgroundColor: 'transparent',
     borderWidth: Stroke.standard,
     borderColor: colors.border },
@@ -209,7 +208,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: 0.1 },
+ },
   // "or" — bare centred text, no rules either side (Depop welcome evidence:
   // hierarchy through absence, not ornament).
   orSeparator: {
@@ -230,7 +229,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily },
   primaryEmailButton: {
-    minHeight: 52,
+    minHeight: DockConstants.primaryButtonHeight,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.full,
@@ -260,7 +259,7 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     alignSelf: 'center',
     marginTop: Space.xs,
     paddingHorizontal: Space.md,

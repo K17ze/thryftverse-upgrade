@@ -17,6 +17,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { CONDITION_OPTIONS } from '@/components/sell/constants';
 import { INPUT_CLASS, INPUT_ERROR_CLASS } from '@/components/sell/SellField';
 import type { ListingCondition } from '@/lib/contracts/domain';
+import { scrollElementTo } from '@/lib/lenis';
 import {
   extractionCandidates,
   rowErrors,
@@ -90,9 +91,8 @@ export function ItemStep({
 
   const jumpToIssue = (issue: ItemIssue) => {
     setFocusField(issue.field);
-    document
-      .getElementById(fieldId(issue.field))
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const el = document.getElementById(fieldId(issue.field));
+    if (el) scrollElementTo(el, 'center');
   };
 
   const detectedDiffers = (detected: string, current: string) =>

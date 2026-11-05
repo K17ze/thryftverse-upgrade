@@ -57,7 +57,7 @@ export function createConvertStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.md + Space.xs,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
     stepItem: {
@@ -105,7 +105,7 @@ export function createConvertStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
 
     // -- Amount input --
     amountWrap: {
@@ -124,7 +124,7 @@ export function createConvertStyles(colors: ThemeColors) {
       fontSize: TypographyV2.priceHero.size + 28,
       fontFamily: TypographyV2.priceHero.fontFamily,
       color: colors.textPrimary,
-      minWidth: Space.xxl * 3 + Space.xs + 2,
+      minWidth: Space.xxl * 3 + Space.xsSm,
       fontVariant: ['tabular-nums'] },
     availableText: {
       textAlign: 'center',
@@ -138,7 +138,7 @@ export function createConvertStyles(colors: ThemeColors) {
     balanceError: {
       textAlign: 'center',
       marginTop: Space.xs,
-      marginBottom: Space.md + 4,
+      marginBottom: Space.mdLg,
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -269,7 +269,7 @@ export function createConvertStyles(colors: ThemeColors) {
       marginBottom: Space.lg,
       maxWidth: 320 },
     footer: {
-      paddingVertical: Space.md + 4,
+      paddingVertical: Space.mdLg,
       paddingHorizontal: Space.md + Space.xs,
       borderTopWidth: Stroke.standard,
       borderTopColor: colors.border,

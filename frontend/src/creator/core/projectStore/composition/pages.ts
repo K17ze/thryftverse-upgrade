@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { CreatorLayerSchema } from './layers';
+import { POSTER_DEFAULT_BACKGROUND } from './constants';
 
 // ── Page schema ────────────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ export type CreatorPage = z.infer<typeof CreatorPageSchema>;
 
 export const CreatorBackgroundSchema = z.object({
   type: z.enum(['color', 'gradient', 'image', 'blur']).default('color'),
-  value: z.string().default('#1a1a1a'),
+  value: z.string().default(POSTER_DEFAULT_BACKGROUND),
   secondaryValue: z.string().optional(),
   // Custom gradient stops — when type='gradient' and the user has edited
   // stops via the GradientEditor. Each stop has a 0..1 position and a hex

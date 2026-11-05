@@ -26,7 +26,7 @@ import { getListingCoverUri } from '../utils/media';
 import { AppButton } from '../components/ui/AppButton';
 import { AppInput } from '../components/ui/AppInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { Space, Radius, Typography, Stroke, Control, HitSlop } from '../theme/designTokens';
+import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Stroke, Typography, ZIndex } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -43,6 +43,8 @@ import {
   buildAuctionPayloadAmounts,
   validateAuctionDraft,
   auctionDraftFingerprint,
+  isAuctionPickerEligibleStatus,
+  buildAuctionPrefillSeed,
   type AuctionDraftField,
   type AuctionDraftErrorKey,
 } from '../components/auction/create/auctionDraft';
@@ -85,20 +87,37 @@ export default function CreateAuctionScreen() {
 
   const sellerListings = useMemo(() => {
     if (!sellerId) return [];
-    return listings.filter((item) => item.sellerId === sellerId);
+    return listings.filter(
+      (item) => item.sellerId === sellerId && isAuctionPickerEligibleStatus(item.status));
   }, [listings, sellerId]);
 
-  // Support route param listingId if coming from Sell or other screens
-  const initialListingId = route.params?.listingId ?? sellerListings[0]?.id ?? '';
+  // Economics carried from the sell form's auction fields (contract:
+  // `auctionPrefill` on the route params — see auctionDraft.ts). The read
+  // is defensive; anything absent keeps the defaults below untouched.
+  const auctionPrefillSeed = useMemo(
+    () => buildAuctionPrefillSeed(route.params?.auctionPrefill),
+    // Params are fixed for the lifetime of this route entry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []);
+
+  // Support route param listingId if coming from Sell or other screens.
+  // Deliberately no sellerListings[0] fallback: silently hanging a new
+  // auction on the first eligible row fabricates a choice the seller
+  // never made — an empty selection with a picker CTA is the honest
+  // state (see the piece hero below).
+  const initialListingId = route.params?.listingId ?? '';
   const [selectedListingId, setSelectedListingId] = useState(initialListingId);
   const [startInMinutes, setStartInMinutes] = useState(0);
-  const [durationHours, setDurationHours] = useState(6);
-  const [startingBidInput, setStartingBidInput] = useState('');
+  const [durationHours, setDurationHours] = useState(
+    auctionPrefillSeed.durationHours ?? 6);
+  const [startingBidInput, setStartingBidInput] = useState(
+    auctionPrefillSeed.startingBidInput ?? '');
   // Seller-configurable minimum bid step (display-currency units). The
   // ladder preview and the create payload always agree: when the field is
   // blank the suggested increment for the floor is what gets enforced.
   const [minIncrementInput, setMinIncrementInput] = useState('');
-  const [reservePriceInput, setReservePriceInput] = useState('');
+  const [reservePriceInput, setReservePriceInput] = useState(
+    auctionPrefillSeed.reservePriceInput ?? '');
   const [buyNowEnabled, setBuyNowEnabled] = useState(true);
   const [buyNowInput, setBuyNowInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -149,10 +168,13 @@ export default function CreateAuctionScreen() {
     [currencyCode, fxRates]
   );
 
+  // An existing selection is cleared when its listing leaves the eligible
+  // set (sold/paused/held elsewhere) — but an empty selection is NEVER
+  // filled silently: the seller picks through the sheet.
   useEffect(() => {
-    if (!sellerListings.length) return;
+    if (!selectedListingId) return;
     if (!sellerListings.some((item) => item.id === selectedListingId)) {
-      setSelectedListingId(sellerListings[0].id);
+      setSelectedListingId('');
     }
   }, [sellerListings, selectedListingId]);
 
@@ -163,8 +185,10 @@ export default function CreateAuctionScreen() {
 
   // The piece the current bid/buy-now defaults were computed for. A piece
   // switch through the picker sheet must recompute them — otherwise the old
-  // listing's prices silently ride onto the new selection.
-  const defaultsForRef = useRef<string | null>(null);
+  // listing's prices silently ride onto the new selection. Initialized to
+  // the route-param piece so an auctionPrefill bid survives the first
+  // defaults pass on the SAME piece (a genuine switch still recomputes).
+  const defaultsForRef = useRef<string | null>(initialListingId || null);
   useEffect(() => {
     if (!selectedListing) return;
     const pieceChanged = defaultsForRef.current !== selectedListing.id;
@@ -480,7 +504,7 @@ export default function CreateAuctionScreen() {
                       </Text>
                     </View>
 
-                    {sellerListings.length > 1 && (
+                    {(sellerListings.length > 1 || !selectedListing) && (
                       <AnimatedPressable
                         style={styles.switchPieceBtn}
                         onPress={() => {
@@ -490,7 +514,9 @@ export default function CreateAuctionScreen() {
                       >
                         <AppIcon name="swap-horizontal" size={IconSize.xs} color="brand" />
                         <Text style={styles.switchPieceText}>
-                          {t('auction.create.switchPiece', { count: sellerListings.length })}
+                          {selectedListing
+                            ? t('auction.create.switchPiece', { count: sellerListings.length })
+                            : t('auction.create.picker.title')}
                         </Text>
                       </AnimatedPressable>
                     )}
@@ -634,7 +660,7 @@ export default function CreateAuctionScreen() {
 
                   {startingBidNum > 0 && (
                     <View style={styles.izeConversionPill}>
-                      <AppIcon name="cube-outline" size={13} color="brand" />
+                      <AppIcon name="cube-outline" size={IconSize.xs} color="brand" />
                       <Text style={styles.izeConversionText}>
                         {t('auction.create.equivalentTo', { amount: formatIzeAmount(toIze(startingBidNum, currencyCode, fxRates)) })}
                       </Text>
@@ -728,7 +754,7 @@ export default function CreateAuctionScreen() {
 
                   {reservePriceNum ? (
                     <View style={styles.izeConversionPill}>
-                      <AppIcon name="shield-checkmark" size={13} color="brand" />
+                      <AppIcon name="shield-checkmark" size={IconSize.xs} color="brand" />
                       <Text style={styles.izeConversionText}>
                         {t('auction.create.protectedAt', { amount: formatIzeAmount(toIze(reservePriceNum, currencyCode, fxRates)) })}
                       </Text>
@@ -810,7 +836,7 @@ export default function CreateAuctionScreen() {
                       ) : null}
                       {buyNowPriceNum ? (
                         <View style={styles.izeConversionPill}>
-                          <AppIcon name="flash" size={13} color="warningText" />
+                          <AppIcon name="flash" size={IconSize.xs} color="warningText" />
                           <Text style={styles.izeConversionText}>
                             {t('auction.create.instantBuyoutAt', { amount: formatIzeAmount(toIze(buyNowPriceNum, currencyCode, fxRates)) })}
                           </Text>
@@ -898,7 +924,7 @@ export default function CreateAuctionScreen() {
                   }}
                 
                   accessibilityRole="button">
-                  <AppIcon name="arrow-back" size={18} color="textPrimary" />
+                  <AppIcon name="arrow-back" size={IconSize.compact} color="textPrimary" />
                   <Text style={styles.dockBackText}>{t('auction.create.backToTiming')}</Text>
                 </Pressable>
 
@@ -927,7 +953,7 @@ export default function CreateAuctionScreen() {
           did not scale past a handful of listings and gave no way to find
           one. */}
       <AuctionListingPickerSheet
-        visible={showItemPicker && sellerListings.length > 1}
+        visible={showItemPicker && sellerListings.length > 0}
         listings={sellerListings}
         selectedId={selectedListingId}
         onSelect={(id) => {
@@ -1040,7 +1066,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: Typography.family.bold,
       color: colors.textPrimary,
-      letterSpacing: 0.8,
     },
     headerSubtitle: {
       fontSize: TypographyV2.meta.size - 1,
@@ -1057,7 +1082,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.md,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       backgroundColor: colors.surfaceAlt,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
@@ -1086,7 +1111,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: Typography.family.semibold,
       color: colors.textMuted,
-      letterSpacing: 0.5,
     },
     phaseLabelActive: {
       color: colors.textPrimary,
@@ -1119,7 +1143,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
-      letterSpacing: 1,
       marginBottom: Space.xxs,
     },
     sectionHeading: {
@@ -1142,7 +1165,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingHorizontal: Space.xs + 2,
+      paddingHorizontal: Space.xsSm,
       paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
       backgroundColor: colors.brandSubtle,
@@ -1151,7 +1174,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.brand,
-      letterSpacing: 0.5,
     },
 
     // ── Piece Hero Card ──
@@ -1222,7 +1244,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       width: '48%',
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.lg,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderColor: colors.border,
       padding: Space.sm,
     },
@@ -1235,7 +1257,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: Space.xs + 2,
+      marginBottom: Space.xsSm,
     },
     windowIconWrap: {
       width: 28,
@@ -1252,7 +1274,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
-      letterSpacing: 0.5,
     },
     windowBadgeSelected: {
       color: colors.brand,
@@ -1271,7 +1292,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     trafficInsightBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       backgroundColor: colors.brandSubtle,
       padding: Space.sm,
       borderRadius: Radius.md,
@@ -1299,7 +1320,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       borderRadius: Radius.md,
       paddingVertical: Space.sm,
       paddingHorizontal: Space.md,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderColor: colors.border,
     },
     durationChipSelected: {
@@ -1330,7 +1351,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       alignItems: 'center',
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.md,
-      padding: Space.xs + 2,
+      padding: Space.xsSm,
       gap: Space.sm,
       marginBottom: Space.sm,
       borderWidth: StyleSheet.hairlineWidth,
@@ -1436,7 +1457,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       paddingVertical: Space.xs,
       borderRadius: Radius.sm,
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderColor: colors.border,
     },
     presetChipText: {
@@ -1512,19 +1533,18 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       borderColor: colors.border,
       padding: Space.md,
       marginTop: Space.sm,
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
     },
     settlementHeading: {
       fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
-      letterSpacing: 1,
       marginBottom: Space.xxs,
     },
     settlementRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
     },
     settlementLabel: {
       flex: 1,
@@ -1545,18 +1565,10 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       backgroundColor: colors.surface,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
-      ...Platform.select({
-        ios: {
-          shadowColor: colors.shadow,
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: 0.1,
-          shadowRadius: 8,
-        },
-        android: {
-          elevation: 8,
-        },
-      }),
-    },
+      // Wave-34 item 10 (VNT-012): the hand-rolled r8/e8 upward cast is the
+      // published dock rung — floating's light with the offset aimed at the
+      // content the dock actually sits above.
+      ...Elevation.dock },
     dockFullBtn: {
       width: '100%',
     },
@@ -1573,7 +1585,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       paddingVertical: Space.smMd,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderColor: colors.border,
     },
     dockBackText: {
@@ -1596,14 +1608,14 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: Space.lg,
-      zIndex: 100,
+      zIndex: ZIndex.sticky,
     },
     resultCard: {
       width: '100%',
       maxWidth: 400,
       backgroundColor: colors.surface,
       borderRadius: Radius.xl,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderColor: colors.border,
       padding: Space.lg,
       alignItems: 'center',
@@ -1621,7 +1633,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.screenTitle.size,
       fontFamily: Typography.family.bold,
       color: colors.textPrimary,
-      letterSpacing: 0.8,
     },
     resultSubtitle: {
       fontSize: TypographyV2.meta.size,
@@ -1660,7 +1671,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.bold,
       color: colors.textMuted,
-      letterSpacing: 0.8,
     },
     resultSummaryValue: {
       fontSize: TypographyV2.body.size,
@@ -1670,7 +1680,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     },
     resultActions: {
       width: '100%',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
     },
     resultPrimaryBtn: {
       width: '100%',

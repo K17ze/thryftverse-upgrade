@@ -11,7 +11,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useHaptics } from '../../platform/haptics';
 import { REDUCED_SPRING } from '../../theme/motionTokens';
-import { Control, Space, Stroke } from '../../theme/designTokens';
+import { Control, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 const ReanimatedView = Reanimated.View;
@@ -104,11 +104,14 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       minHeight: Control.row },
     disabled: {
-      opacity: 0.5 },
+      // A disabled radio still shows its state — that state is data the reader
+      // has to keep reading, so it takes the input alpha, not the action one.
+      opacity: State.disabledInputOpacity },
     outer: {
       width: OUTER_SIZE,
       height: OUTER_SIZE,
-      borderRadius: OUTER_SIZE / 2,
+      // A circle is a named shape (`Radius.full`), not halved box arithmetic.
+      borderRadius: Radius.full,
       borderWidth: OUTER_BORDER_WIDTH,
       alignItems: 'center',
       justifyContent: 'center',
@@ -116,7 +119,7 @@ function createStyles(colors: ThemeColors) {
     dot: {
       width: DOT_SIZE,
       height: DOT_SIZE,
-      borderRadius: DOT_SIZE / 2,
+      borderRadius: Radius.full,
       backgroundColor: colors.brand },
     label: {
       flex: 1,

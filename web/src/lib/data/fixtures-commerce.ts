@@ -421,20 +421,59 @@ export interface RecordOrderOptions {
   /** Per-parcel delivery selection, keyed by sellerId. Seller-covered
    *  parcels stay free regardless of any entry here. */
   delivery?: Record<string, RecordOrderDeliveryChoice>;
+  /** SellerId → explicit combined-postage preference used by checkout
+   *  fixtures. Missing means the seller has not opted in. */
+  combinedPostage?: ReadonlyMap<string, boolean> | Record<string, boolean>;
   /** Buyer-requested item verification — a request flag on the order,
    *  no fee (the backend exposes no verification price). Items at/above
    *  the authentication threshold are flagged regardless. */
   verificationRequested?: boolean;
 }
 
+function fixtureCombinedPostageEnabled(
+  group: ReturnType<typeof sellerGroups>[number],
+  configured: RecordOrderOptions['combinedPostage'],
+): boolean {
+  if (configured && typeof (configured as ReadonlyMap<string, boolean>).get === 'function') {
+    const value = (configured as ReadonlyMap<string, boolean>).get(group.sellerId);
+    if (value !== undefined) return value === true;
+  } else if (configured) {
+    const value = (configured as Record<string, boolean>)[group.sellerId];
+    if (value !== undefined) return value === true;
+  }
+  return group.seller?.combinedPostage === true;
+}
+
+/** Split a seller-level fixture discount over individual order rows without
+ *  losing a penny. The largest fractional remainders receive the residual;
+ *  listing id breaks ties deterministically. */
+function allocateFixtureDiscountPence(
+  items: Listing[],
+  discountPence: number,
+): Map<string, number> {
+  const totalWeight = items.reduce((sum, item) => sum + Math.max(0, Math.round(item.price * 100)), 0);
+  if (totalWeight <= 0 || discountPence <= 0) return new Map(items.map((item) => [item.id, 0]));
+  const shares = items.map((item) => {
+    const exact = discountPence * Math.max(0, Math.round(item.price * 100)) / totalWeight;
+    return { id: item.id, pence: Math.floor(exact), remainder: exact - Math.floor(exact) };
+  });
+  let residual = discountPence - shares.reduce((sum, share) => sum + share.pence, 0);
+  for (const share of [...shares].sort((a, b) => b.remainder - a.remainder || a.id.localeCompare(b.id))) {
+    if (residual <= 0) break;
+    share.pence += 1;
+    residual -= 1;
+  }
+  return new Map(shares.map((share) => [share.id, share.pence]));
+}
+
+let fixtureOrderSequence = 0;
+
 /**
- * Fixture-mode purchase — creates one order per seller group, mirroring the
- * backend's one-order-per-parcel checkout contract. Each order's total is
- * ledger-honest for its parcel: discounted item subtotal + per-item
- * protection + that parcel's postage (the chosen delivery quote's price,
- * or the flat SHIPPING_FEE when nothing was selected). The purchased
- * listings are marked sold and detail/enrichment rows are written so every
- * order surface resolves without child-layer fallbacks.
+ * Fixture-mode purchase — creates one order per listing, matching live
+ * checkout's independent order/label contract. Postage is per item unless
+ * the seller explicitly opted into combined postage, in which case the
+ * largest quote (ties by listing id) is charged once. Seller discounts are
+ * allocated across the order rows in integer pence.
  */
 export function recordOrder(
   listings: Listing[],
@@ -443,59 +482,65 @@ export function recordOrder(
   const purchasable = listings.filter((l) => !l.isSold && l.status !== 'sold');
   const groups = sellerGroups(purchasable);
   const now = Date.now();
-  return groups.map((group, index) => {
+  return groups.flatMap((group) => {
     const choice = options?.delivery?.[group.sellerId];
-    // itemPrice stays GROSS — the bundle discount is its own ledger line
-    // now (same shape as the live order: subtotal net, discount separate).
-    const itemPrice = round2(group.subtotal);
-    const bundleDiscount = round2(group.discount);
-    const protectionFee = round2(
-      group.items.reduce((sum, l) => sum + protectionFeeFor(l), 0),
+    const buyerPaid = group.items.filter((item) => item.shippingPayer !== 'seller');
+    const quotePence = Math.round((choice?.priceGbp ?? SHIPPING_FEE) * 100);
+    const combined = fixtureCombinedPostageEnabled(group, options?.combinedPostage) && buyerPaid.length > 1;
+    const payerId = combined ? [...buyerPaid].sort((a, b) => a.id.localeCompare(b.id))[0]?.id : null;
+    const discountPence = allocateFixtureDiscountPence(
+      group.items,
+      Math.round(group.discount * 100),
     );
-    const shippingFee = group.items.every((l) => l.shippingPayer === 'seller')
-      ? 0
-      : (choice?.priceGbp ?? SHIPPING_FEE);
-    const order: CommerceOrder = {
-      id: `ord-${now}${index > 0 ? `-${index}` : ''}`,
-      listingId: group.items[0]?.id ?? '',
-      buyerId: 'me',
-      sellerId: group.sellerId,
-      status: 'paid',
-      totalPrice: round2(itemPrice - bundleDiscount + protectionFee + shippingFee),
-      createdAt: new Date(now).toISOString(),
-      bundleDiscountGbp: bundleDiscount,
-      bundleDiscountPct: group.qualifies ? Math.round(BUNDLE_RULE.discountPct * 100) : 0,
-      listSubtotalGbp: itemPrice,
-    };
-    if (
-      options?.verificationRequested ||
-      group.items.some((l) => l.price >= AUTHENTICATION_THRESHOLD_GBP)
-    ) {
-      order.verificationRequested = true;
-      ORDER_ENRICHMENT[order.id] = { verificationRequested: true };
-    }
-    COMMERCE_ORDER_EXTRAS.push(order);
-    ORDER_DETAILS[order.id] = {
-      orderId: order.id,
-      // Carrier/service are real only when the buyer picked a delivery
-      // quote at checkout — a seller-covered or unchosen parcel has none
-      // yet, so null rather than an invented courier.
-      carrier: choice?.carrierId ?? null,
-      service: choice?.serviceName ?? null,
-      itemPrice,
-      bundleDiscount,
-      bundleDiscountPct: group.qualifies ? Math.round(BUNDLE_RULE.discountPct * 100) : 0,
-      protectionFee,
-      shippingFee,
-      timeline: [
-        { key: 'ordered', label: 'Order placed', at: order.createdAt },
-        { key: 'paid', label: 'Paid', at: order.createdAt },
-        { key: 'shipped', label: 'Shipped by seller', at: null },
-        { key: 'delivered', label: 'Delivered', at: null },
-      ],
-    };
-    group.items.forEach(markListingSold);
-    return order;
+
+    return group.items.map((item) => {
+      const itemPrice = round2(item.price);
+      const bundleDiscount = (discountPence.get(item.id) ?? 0) / 100;
+      const protectionFee = round2(protectionFeeFor(item));
+      const shippingFee = item.shippingPayer === 'seller'
+        ? 0
+        : combined
+          ? (item.id === payerId ? quotePence / 100 : 0)
+          : quotePence / 100;
+      const order: CommerceOrder = {
+        id: `ord-${now}-${fixtureOrderSequence++}`,
+        listingId: item.id,
+        buyerId: 'me',
+        sellerId: group.sellerId,
+        status: 'paid',
+        totalPrice: round2(itemPrice - bundleDiscount + protectionFee + shippingFee),
+        createdAt: new Date(now).toISOString(),
+        bundleDiscountGbp: bundleDiscount,
+        bundleDiscountPct: group.qualifies ? Math.round(BUNDLE_RULE.discountPct * 100) : 0,
+        listSubtotalGbp: itemPrice,
+      };
+      if (
+        options?.verificationRequested ||
+        item.price >= AUTHENTICATION_THRESHOLD_GBP
+      ) {
+        order.verificationRequested = true;
+        ORDER_ENRICHMENT[order.id] = { verificationRequested: true };
+      }
+      COMMERCE_ORDER_EXTRAS.push(order);
+      ORDER_DETAILS[order.id] = {
+        orderId: order.id,
+        carrier: choice?.carrierId ?? null,
+        service: choice?.serviceName ?? null,
+        itemPrice,
+        bundleDiscount,
+        bundleDiscountPct: group.qualifies ? Math.round(BUNDLE_RULE.discountPct * 100) : 0,
+        protectionFee,
+        shippingFee,
+        timeline: [
+          { key: 'ordered', label: 'Order placed', at: order.createdAt },
+          { key: 'paid', label: 'Paid', at: order.createdAt },
+          { key: 'shipped', label: 'Shipped by seller', at: null },
+          { key: 'delivered', label: 'Delivered', at: null },
+        ],
+      };
+      markListingSold(item);
+      return order;
+    });
   });
 }
 
@@ -513,6 +558,7 @@ export interface NewListingInput {
   description: string;
   /** Discovery tags authored in the sell flow — carried on the record. */
   tags?: string[];
+  sustainabilityTags?: string[];
 }
 
 export function recordListing(input: NewListingInput, seller: User): Listing {
@@ -542,6 +588,7 @@ export function recordListing(input: NewListingInput, seller: User): Listing {
     status: 'active',
   };
   if (input.tags?.length) listing.tags = [...input.tags];
+  listing.sustainabilityTags=input.sustainabilityTags?.length?[...input.sustainabilityTags]:[];
   MY_LISTINGS.unshift(listing);
   return listing;
 }
@@ -566,6 +613,7 @@ export function updateListing(id: string, input: NewListingInput): Listing | nul
   listing.subcategory = input.subcategory;
   listing.description = input.description;
   listing.tags = input.tags?.length ? [...input.tags] : undefined;
+  listing.sustainabilityTags=input.sustainabilityTags?.length?[...input.sustainabilityTags]:[];
   // Keep the derived protection total consistent with the new price —
   // same integer-pence fee math protectionFeeFor applies.
   if (listing.priceWithProtection != null) {
@@ -1463,6 +1511,12 @@ export function requestReturnStepIn(orderId: string): void {
 export type ReturnCaseTransition =
   | { type: 'decision'; decision: 'approved' | 'rejected'; reason: string }
   | { type: 'evidence'; urls: string[] }
+  | { type: 'evidence_remove'; evidenceId: string }
+  | { type: 'evidence_request'; note: string }
+  | { type: 'withdraw'; reason: 'keeping_item' | 'arranged_with_seller' | 'mistake' | 'other'; note?: string }
+  | { type: 'evidence_remove'; evidenceId: string }
+  | { type: 'evidence_request'; note: string }
+  | { type: 'withdraw'; reason: 'keeping_item' | 'arranged_with_seller' | 'mistake' | 'other'; note?: string }
   | { type: 'reverse_shipment'; carrier: string; trackingNumber: string; labelUrl?: string }
   | { type: 'receipt' }
   | { type: 'inspection'; notes: string; condition: string }
@@ -1490,6 +1544,24 @@ export function applyReturnCaseTransition(orderId: string, action: ReturnCaseTra
       rc.status = 'evidence_review';
       break;
     }
+    case 'evidence_remove':
+      rc.evidence = (rc.evidence ?? []).filter((item) => item.id !== action.evidenceId);
+      break;
+    case 'evidence_request':
+      rc.status = 'evidence_review';
+      break;
+    case 'withdraw':
+      rc.status = 'closed';
+      break;
+    case 'evidence_remove':
+      rc.evidence = (rc.evidence ?? []).filter((item) => item.id !== action.evidenceId);
+      break;
+    case 'evidence_request':
+      rc.status = 'evidence_review';
+      break;
+    case 'withdraw':
+      rc.status = 'closed';
+      break;
     case 'reverse_shipment':
       rc.status = 'reverse_shipped';
       rc.returnCarrier = action.carrier;

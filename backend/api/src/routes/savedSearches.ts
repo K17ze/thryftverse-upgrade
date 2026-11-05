@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { publishedReviewJoinSql } from '../lib/listingChatCardFacts.js';
 
 // ── Saved searches — server-persisted search subscriptions ───────────────
 //
@@ -50,6 +51,13 @@ const savedSearchFiltersSchema = z
     priceMin: z.number().nonnegative().max(1_000_000).optional(),
     priceMax: z.number().nonnegative().max(1_000_000).optional(),
     includeSold: z.boolean().optional(),
+    /** "Open to offers" facet (migration 378) — a seller who opted out can never
+     *  match a saved search that asked for offers. */
+    openToOffers: z.boolean().optional(),
+    /** Seller-rating floor (0-5), same strict semantics as browse/search: unrated
+     *  sellers are excluded even at 0. Persisted so an alert can never fire on a
+     *  listing the surface would have filtered out. */
+    minSellerRating: z.number().min(0).max(5).optional(),
   })
   .passthrough();
 
@@ -70,6 +78,10 @@ const MATCHABLE_FILTER_KEYS = [
   'maxPrice',
   'priceMin',
   'priceMax',
+  // A saved search needs at least one MATCHABLE constraint; these two are matched
+  // below, so a filter-only "4★ sellers, open to offers" subscription is valid.
+  'openToOffers',
+  'minSellerRating',
 ] as const;
 
 const createSavedSearchSchema = z
@@ -173,6 +185,12 @@ type ListingMatchRow = {
   brand: string | null;
   category: string | null;
   size: string | null;
+  /** Offer opt-out (migration 378) — `openToOffers` must honour it. */
+  accepts_offers: boolean | null;
+  /** Published-review average for the seller, null when unrated. Read from the
+   *  same shared aggregate the cards project so a rating floor in a saved search
+   *  cannot alert on a seller the browse surface would have excluded. */
+  seller_rating: string | number | null;
   condition: string | null;
   price_gbp: string;
 };
@@ -291,6 +309,26 @@ export function listingMatchesSavedSearch(
     if (maxPrice !== undefined && price > maxPrice) return false;
   }
 
+  // "Open to offers": the buyer explicitly asked for listings where offers are
+  // possible, so a seller who opted out cannot match. Undefined on the row means
+  // accept (the column is NOT NULL DEFAULT TRUE; a legacy row falls back to the
+  // same answer the query would give).
+  if (filters.openToOffers === true && listing.accepts_offers === false) {
+    return false;
+  }
+
+  // Seller-rating floor: identical semantics to `/listings` and `/search/listings`
+  // — unrated sellers are excluded at EVERY floor, including 0 ("no rating is not
+  // a good rating"). Comparison uses the unrounded average.
+  const minSellerRating = numberOrUndefined(filters.minSellerRating);
+  if (minSellerRating !== undefined) {
+    const rating =
+      listing.seller_rating == null ? null : Number(listing.seller_rating);
+    if (rating === null || !Number.isFinite(rating) || rating < minSellerRating) {
+      return false;
+    }
+  }
+
   return true;
 }
 
@@ -309,10 +347,12 @@ export async function evaluateSavedSearchAlertsForListing({
   batchSize?: number;
 }): Promise<{ evaluated: number; notified: number }> {
   const listingResult = await db.query<ListingMatchRow>(
-    `SELECT id, seller_id, title, description, brand, category, size, condition,
-            price_gbp::text
-       FROM listings
-      WHERE id = $1 AND status = 'active'
+    `SELECT l.id, l.seller_id, l.title, l.description, l.brand, l.category, l.size,
+            l.condition, l.price_gbp::text, l.accepts_offers,
+            seller_reviews.avg_rating AS seller_rating
+       FROM listings l
+       ${publishedReviewJoinSql('l.seller_id')}
+      WHERE l.id = $1 AND l.status = 'active'
       LIMIT 1`,
     [listingId],
   );

@@ -19,6 +19,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createConvertStyles } from './convertStyles';
 import { ConvertSummaryRow } from './ConvertSummaryRow';
 import { ConvertRateTimestamp } from './ConvertRateTimestamp';
+import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
   availableIze: number;
@@ -132,7 +133,7 @@ export function ConvertAmountStep({
                   Couldn't fetch quote.
                 </Text>
                 <Pressable
-                  hitSlop={HitSlop.around(16)}
+                  hitSlop={HitSlop.around(IconSize.sm)}
                   onPress={onRetryQuote}
                   accessibilityRole="button"
                   accessibilityLabel="Retry quote fetch"

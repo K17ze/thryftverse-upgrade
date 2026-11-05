@@ -113,10 +113,9 @@ export function useCollectionWorkflow() {
   const boardItemsQuery = useQuery({
     queryKey: ['collection-items', id, itemIds.join(',')],
     queryFn: async ({ signal }) => {
-      const resolvedListings = await Promise.all(
-        itemIds.map((lid) => fetchListingById(lid, signal).catch(() => null)),
-      );
-      return resolvedListings.filter((l): l is NonNullable<typeof l> => l !== null);
+      const {hydrateOrderedMembers} = await import('../../../../../packages/domain/collectionOrder');
+      const resolved = await hydrateOrderedMembers(itemIds, [], lid => fetchListingById(lid, signal));
+      return resolved.items;
     },
     enabled: LIVE && !isCloset && itemIds.length > 0,
     staleTime: 60_000,

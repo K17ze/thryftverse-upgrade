@@ -9,7 +9,8 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, Elevation } from '../../theme/designTokens';
+import { Control, Elevation, Radius, Space, ZIndex } from '../../theme/designTokens';
+import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -218,7 +219,7 @@ export function GroupMediaSourceSheet({
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
-    zIndex: 900,
+    zIndex: ZIndex.overlay,
     justifyContent: 'flex-end',
   },
   backdrop: {
@@ -233,11 +234,11 @@ const styles = StyleSheet.create({
     ...Elevation.modal,
   },
   handle: {
-    width: 40,
-    height: 4,
-    borderRadius: Radius.full,
+    width: SheetChrome.grabber.width,
+    height: SheetChrome.grabber.height,
+    borderRadius: SheetChrome.grabber.borderRadius,
     alignSelf: 'center',
-    marginBottom: Space.sm,
+    marginBottom: SheetChrome.handle.bottomPadding,
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -286,7 +287,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.md + 2,
     paddingHorizontal: Space.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 48,
+    minHeight: Control.row,
   },
   optionLabel: {
     flex: 1,

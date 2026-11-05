@@ -6,6 +6,7 @@
  */
 
 import { Icon } from '@/components/ui/Icon';
+import { scrollElementTo } from '@/lib/lenis';
 import {
   DESCRIPTION_MIN,
   isSizeRequiredCategory,
@@ -51,7 +52,8 @@ export function SellProgress({ steps }: SellProgressProps) {
   const current = steps.findIndex((s) => !s.done);
 
   const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const el = document.getElementById(id);
+    if (el) scrollElementTo(el);
   };
 
   return (

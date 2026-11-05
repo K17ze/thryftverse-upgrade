@@ -42,6 +42,7 @@ interface ConvertFormSectionProps {
   errorMessage: string;
   onReview: () => void;
   onSetPercentage: (pct: number) => void;
+  attemptLocked?: boolean;
 }
 
 export function ConvertFormSection({
@@ -69,6 +70,7 @@ export function ConvertFormSection({
   errorMessage,
   onReview,
   onSetPercentage,
+  attemptLocked = false,
 }: ConvertFormSectionProps) {
   return (
     <section aria-label="Convert form" className="mt-8 px-4 sm:px-6">
@@ -87,6 +89,7 @@ export function ConvertFormSection({
           <input
             id="convert-amount"
             value={amount}
+            disabled={attemptLocked}
             onChange={(e) => {
               setAmount(sanitizeAmount(e.target.value));
               if (step === 'error') setStep('amount');
@@ -114,7 +117,7 @@ export function ConvertFormSection({
             <Chip
               key={pct}
               onClick={() => onSetPercentage(pct)}
-              disabled={maxAmount <= 0}
+              disabled={attemptLocked || maxAmount <= 0}
             >
               {pct === 1.0 ? 'Max' : `${pct * 100}%`}
             </Chip>
@@ -132,6 +135,7 @@ export function ConvertFormSection({
         <button
           type="button"
           onClick={() => setDirection((d) => (d === 'ize_to_gbp' ? 'gbp_to_ize' : 'ize_to_gbp'))}
+          disabled={attemptLocked}
           aria-label="Swap conversion direction"
           className="pressable -my-2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-raised text-text-secondary hover:text-text-primary hover:border-brand transition-colors"
         >

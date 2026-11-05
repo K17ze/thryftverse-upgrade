@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Switch } from 'react-native';
-import { Space, Radius, Stroke, Control} from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -418,7 +418,7 @@ const createStyles = (themed: {
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     backgroundColor: themed.surface,
     borderRadius: Radius.lg,
     padding: Space.md,
@@ -452,7 +452,6 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: themed.textSecondary,
-    letterSpacing: 0.2,
     marginBottom: Space.sm },
 
   // Discount chips
@@ -462,13 +461,13 @@ const createStyles = (themed: {
     marginBottom: Space.md },
   discountChip: {
     flex: 1,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     backgroundColor: themed.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: themed.border,
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: Control.row,
     justifyContent: 'center' },
   discountChipActive: {
     backgroundColor: themed.brandSubtle,
@@ -490,8 +489,8 @@ const createStyles = (themed: {
     backgroundColor: themed.surface,
     borderRadius: Radius.md,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
-    minHeight: 48,
+    paddingVertical: Space.smPlus,
+    minHeight: Control.row,
     marginBottom: Space.md },
   customPriceToggleLeft: {
     flexDirection: 'row',
@@ -524,7 +523,7 @@ const createStyles = (themed: {
     backgroundColor: themed.surface,
     borderRadius: Radius.md,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: 56,
     marginBottom: Space.lg },
   toggleLeft: {
@@ -557,7 +556,7 @@ const createStyles = (themed: {
     marginBottom: Space.xs },
   expiryChip: {
     flex: 1,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     backgroundColor: themed.surface,
     borderWidth: StyleSheet.hairlineWidth,
@@ -612,7 +611,7 @@ const createStyles = (themed: {
   infoNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.xs },
   infoNoteText: {
     flex: 1,

@@ -681,14 +681,14 @@ const localStyles = StyleSheet.create({
     maxWidth: '82%',
     borderRadius: Radius.lg,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2 },
+    paddingVertical: Space.smPlus },
 
   // Assistant bubble (left-aligned, surface)
   bubbleAssistant: {
     maxWidth: '88%',
     borderRadius: Radius.lg,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     alignSelf: 'flex-start' },
   bubbleText: {
     fontSize: TypographyV2.body.size,
@@ -713,7 +713,7 @@ const localStyles = StyleSheet.create({
     gap: Space.xs },
   filterChip: {
     borderRadius: Radius.full,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs + 1,
     borderWidth: StyleSheet.hairlineWidth },
   filterChipText: {
@@ -731,7 +731,7 @@ const localStyles = StyleSheet.create({
     justifyContent: 'center',
     gap: Space.xs,
     borderRadius: Radius.full,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     minHeight: Control.row },
   viewResultsText: {
@@ -754,7 +754,7 @@ const localStyles = StyleSheet.create({
     paddingRight: Space.md },
   refineChip: {
     borderRadius: Radius.full,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs + 1,
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: Control.chrome,
@@ -805,7 +805,7 @@ const localStyles = StyleSheet.create({
   suggestionChip: {
     borderRadius: Radius.full,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: Control.hit,
     alignItems: 'center',

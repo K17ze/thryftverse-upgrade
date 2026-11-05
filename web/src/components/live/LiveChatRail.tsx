@@ -91,6 +91,7 @@ export function LiveChatRail({
                   Host
                 </span>
               ) : null}
+              {m.held ? <span className="ml-1.5 text-meta text-warning-text">Held for review · only you can see this</span> : null}
               <span className="text-scrim-text-tertiary">{'  '}</span>
               <span className="text-scrim-text-primary">{m.text}</span>
             </p>

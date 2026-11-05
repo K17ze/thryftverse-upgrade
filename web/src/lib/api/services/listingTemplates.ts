@@ -18,6 +18,7 @@
  */
 
 import { fetchJson } from '../http';
+import { parseListingTemplate } from '../../../../../packages/contracts/listingTemplates';
 import type { ListingTemplateFields } from '@/components/sell/model/listingTemplate';
 
 export interface ListingTemplateDto {
@@ -47,7 +48,8 @@ export async function fetchListingTemplates(
   const res = await fetchJson<ListResponse>('/listing-templates', {
     signal,
   });
-  return res.ok && Array.isArray(res.templates) ? res.templates : [];
+  if (!res.ok || !Array.isArray(res.templates)) throw new Error('Templates could not be loaded');
+  return res.templates.map(parseListingTemplate);
 }
 
 export async function createListingTemplate(input: {
@@ -62,7 +64,7 @@ export async function createListingTemplate(input: {
   if (!res.ok || !res.template) {
     throw new Error('Template was not created');
   }
-  return res.template;
+  return parseListingTemplate(res.template);
 }
 
 export async function deleteListingTemplate(id: string): Promise<void> {

@@ -1,8 +1,9 @@
 # ThryftVerse Web
 
-The web frontend for ThryftVerse — the flagship marketplace for pre-loved
-fashion. Replicates the mobile app's departments, surfaces, and design system
-1:1 for the desktop + mobile web.
+The canonical Next.js browser application for Thryftverse. It shares product
+domains and backend contracts with the Expo app, while platform support and
+feature depth vary by workflow. It is the supported browser acceptance target;
+the Expo React Native Web runtime is a preview and does not imply browser parity.
 
 - **Stack:** Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS v4 ·
   TanStack Query · Zustand · Zod
@@ -14,10 +15,19 @@ fashion. Replicates the mobile app's departments, surfaces, and design system
 ## Run
 
 ```bash
-cd web
-npm install
-npm run dev        # http://localhost:3000
+npm run frontend:web        # from the repository root
+# or: cd web && npm install && npm run dev
 ```
+
+`npm run frontend:web:preview` starts Expo's React Native Web preview. Use that
+for layout/platform previews; use this Next.js application for browser-specific
+payments, background push, streaming, and persistent browser storage.
+
+The browser dependency boundary is checked with `npm --prefix web run
+typecheck:standalone`. It verifies types with root and native `node_modules`
+excluded from resolution, so a web-only install cannot accidentally rely on the
+Expo app's packages. Pure shared creator geometry, artwork and effect recipes
+remain source dependencies in the repository.
 
 Data modes (`.env`):
 
@@ -29,18 +39,23 @@ NEXT_PUBLIC_API_BASE_URL=http://localhost:4000  # backend/api base for live mode
 ### Live mode
 
 Set `NEXT_PUBLIC_DATA_MODE=live` and `NEXT_PUBLIC_API_BASE_URL` to the shared
-backend (`backend/api`, Fastify). All hooks then call the same
-`/api/v1/*` endpoints as the mobile app — auth (`/auth/*`), listings, feed,
-chat, notifications, orders, auctions, co-own, collections, seller-hub,
-support, streaming, wallet, saved lists, visual search, uploads.
+backend (`backend/api`, Fastify). Supported features call the same authenticated
+backend domain contracts as native clients. Some workflows remain platform
+limited or have different editing depth; consult the [capability index](../docs/product/README.md)
+and its implementation evidence rather than inferring parity from a route or
+service module.
 
 Auth session persists in `localStorage` (Bearer tokens, refresh-on-401). In
-live mode sign-in/sign-up/sign-out on `/auth/*` are real — no demo identity.
-Fixture mode keeps the bundled design dataset and session-local mutations.
+live mode sign-in/sign-up/sign-out use the backend session. Fixture mode keeps
+the bundled design dataset and browser-local demo persistence; that behavior is
+not a cross-device or backend durability check. Production builds must explicitly
+choose `live` or an intentional fixture demo, and live mode requires an API URL.
 
-Surfaces with no backend contract (syndicates, agents ledger, some seller-hub
-sub-reports) stay fixture-mode even under `live` — the honest empty/error
-state is shown where a route exists but returns nothing.
+Co-Own syndicates, annual statements, recurring orders and agent ledger flows
+have live backend integrations. External provider credentials and backend
+configuration still determine which runtime actions can complete. Fixture and
+live coverage can differ; unavailable capabilities should remain visible as
+unavailable/error states, never be inferred from demo data.
 
 ## Map
 

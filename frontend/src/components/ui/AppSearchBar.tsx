@@ -1,5 +1,6 @@
 import React, { forwardRef, useState } from 'react';
 import {
+  ActivityIndicator,
   View,
   TextInput,
   StyleSheet,
@@ -7,7 +8,7 @@ import {
   StyleProp,
   TextInputProps } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Stroke, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, ChromeGeometry, Stroke, HitSlop, State } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 
@@ -23,6 +24,10 @@ interface AppSearchBarProps {
   containerStyle?: StyleProp<ViewStyle>;
   inputProps?: Omit<TextInputProps, 'value' | 'onChangeText' | 'placeholder' | 'placeholderTextColor' | 'style'>;
   rightNode?: React.ReactNode;
+  /** Disables text entry and the trailing affordances (P1-4). */
+  disabled?: boolean;
+  /** Replaces the clear/camera affordance with a small spinner (P1-4). */
+  loading?: boolean;
 }
 
 export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function AppSearchBar(
@@ -34,7 +39,9 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
     onCameraPress,
     containerStyle,
     inputProps,
-    rightNode },
+    rightNode,
+    disabled = false,
+    loading = false },
   ref
 ) {
   const { colors } = useAppTheme();
@@ -47,11 +54,18 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
   };
 
   return (
-    <View style={[styles.container, isFocused && styles.containerFocused, containerStyle]}>
+    <View
+      style={[
+        styles.container,
+        isFocused && !disabled && styles.containerFocused,
+        disabled && styles.containerDisabled,
+        containerStyle,
+      ]}
+    >
       <AppIcon
         name="search"
         size={IconSize.md}
-        color={isFocused ? colors.textSecondary : colors.textMuted}
+        color={isFocused && !disabled ? colors.textSecondary : colors.textMuted}
         accessible={false}
       />
       <TextInput
@@ -62,20 +76,30 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
         placeholderTextColor={colors.textMuted}
         value={value}
         onChangeText={onChangeText}
+        editable={!disabled}
+        accessibilityState={{ disabled, busy: loading }}
         onFocus={(e) => { setIsFocused(true); inputProps?.onFocus?.(e); }}
         onBlur={(e) => { setIsFocused(false); inputProps?.onBlur?.(e); }}
         accessibilityLabel={placeholder}
         accessibilityRole="search"
       />
-      {value.length > 0 ? (
+      {loading ? (
+        <ActivityIndicator
+          size="small"
+          color={colors.textMuted}
+          accessibilityLabel="Searching"
+        />
+      ) : value.length > 0 ? (
         <AnimatedPressable
           onPress={handleClear}
+          disabled={disabled}
           hapticFeedback="light"
           scaleValue={0.96}
           activeOpacity={0.65}
           hitSlop={HitSlop.around(IconSize.md)}
           accessibilityLabel="Clear search"
           accessibilityRole="button"
+          accessibilityState={{ disabled }}
         >
           <AppIcon
             name="closeCircle"
@@ -88,12 +112,14 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
       ) : onCameraPress ? (
         <AnimatedPressable
           onPress={onCameraPress}
+          disabled={disabled}
           hapticFeedback="light"
           scaleValue={0.95}
           activeOpacity={0.7}
-          hitSlop={HitSlop.around(20)}
+          hitSlop={HitSlop.around(IconSize.md)}
           accessibilityLabel="Visual camera search"
           accessibilityRole="button"
+          accessibilityState={{ disabled }}
           accessibilityHint="Open camera to search for items visually"
         >
           <AppIcon concept="camera" size="md" color="textSecondary" decorative />
@@ -110,16 +136,24 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: Radius.lg,
-    borderWidth: 0,
-    borderColor: 'transparent',
+    // Pinterest `comp_searchfield_rounding` = 16dp and `comp_searchfield_minimum_
+    // height` = 48dp — `ChromeGeometry.searchField` publishes the height and
+    // `Radius.xl` names the corner.
+    borderRadius: Radius.xl,
+    // The field carries its 1dp boundary at rest — `borderInteractive` is the
+    // control-outline role (3:1, named for inputs) — and taps up to the 1.5pt
+    // input weight while focused, per `comp_searchfield_tapped_border_weight`.
+    borderWidth: Stroke.standard,
+    borderColor: colors.borderInteractive,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     gap: Space.sm,
-    minHeight: Control.row },
+    minHeight: ChromeGeometry.searchField },
   containerFocused: {
-    borderWidth: Stroke.standard,
+    borderWidth: Stroke.soft,
     borderColor: colors.textSecondary },
+  containerDisabled: {
+    opacity: State.disabledInputOpacity },
   input: {
     flex: 1,
     fontSize: TypographyV2.body.size,

@@ -26,6 +26,7 @@ import {
   FontFamily,
   Stroke,
   Control,
+  AspectRatio,
   DockConstants } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -33,6 +34,7 @@ import { BottomSheet } from '../components/BottomSheet';
 import { EmptyState } from '../components/EmptyState';
 import { ImportListingTile } from '../components/catalogImport/ImportListingTile';
 import { useCatalogImportItems } from '../hooks/useCatalogImportItems';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   approveImportBatch,
   CatalogImportError,
@@ -278,7 +280,7 @@ export default function CatalogImportReviewScreen() {
           paddingBottom: insets.bottom + DockConstants.singleActionHeight + Space.md }}
         keyExtractor={(item) => item.id}
         onEndReached={() => { if (hasMore) void loadMore(); }}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={ListPrefetch.feed}
         showsVerticalScrollIndicator={false}
       />
 
@@ -459,10 +461,10 @@ const createSkeletonStyles = (colors: ThemeColors) =>
     cell: {
       flex: 1,
       gap: Space.xs,
-      padding: Space.sm / 2 },
+      padding: Space.xs },
     media: {
       width: '100%',
-      aspectRatio: 1,
+      aspectRatio: AspectRatio.square,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt },
     line: {
@@ -532,7 +534,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: Space.sm },
     tileCell: {
       flex: 1,
-      padding: Space.sm / 2 },
+      padding: Space.xs },
     dock: {
       position: 'absolute',
       left: 0,

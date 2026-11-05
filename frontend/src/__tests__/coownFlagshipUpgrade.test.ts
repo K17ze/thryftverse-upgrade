@@ -233,19 +233,8 @@ describe('COOWN-FLAGSHIP: Co-Own department flagship upgrade', () => {
 
   // ── 10. Ledger and leaderboard ──
   describe('ledger and leaderboard upgrade', () => {
-    it('MarketLedgerScreen does not use MetricGrid', () => {
-      const src = readSrc('screens/MarketLedgerScreen.tsx');
-      expect(src).not.toContain('MetricGrid');
-    });
-
-    it('MarketLedgerScreen uses FlagshipHeader', () => {
-      const src = readSrc('screens/MarketLedgerScreen.tsx');
-      expect(src).toContain('FlagshipHeader');
-    });
-
-    it('MarketLedgerScreen has summary card', () => {
-      const src = readSrc('screens/MarketLedgerScreen.tsx');
-      expect(src).toContain('summaryCard');
+    it('the retired market ledger screen is gone rather than unreachable', () => {
+      expect(() => readSrc('screens/MarketLedgerScreen.tsx')).toThrow();
     });
 
     it('AssetLeaderboardScreen uses FlagshipHeader', () => {
@@ -265,9 +254,11 @@ describe('COOWN-FLAGSHIP: Co-Own department flagship upgrade', () => {
       expect(src).toContain('RefreshControl');
     });
 
-    it('AssetLeaderboardScreen does not use speculative marketMovePct24h', () => {
+    it('AssetLeaderboardScreen derives period moves from batched window candles', () => {
       const src = readSrc('screens/AssetLeaderboardScreen.tsx');
-      expect(src).not.toContain('marketMovePct24h');
+      expect(src).toContain('collectCoOwnScreenerPages');
+      expect(src).toContain('candles[candles.length - 1]!.closeGbpMinor');
+      expect(src).toContain('marketMovePct24h: item.marketMovePct24h');
     });
   });
 });

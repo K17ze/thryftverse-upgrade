@@ -17,6 +17,7 @@ import {
   NAMED_FILTER_RECIPES,
   type RecipeNodeLike,
 } from '../../../../modules/thryft-media-export/src/colorPipeline';
+import { CREATOR_FILTER_CATALOG } from '../../../../../packages/domain/creatorCatalogs';
 
 /** Bump this when any preset's render data changes (invalidates thumbnail caches). */
 const PRESET_VERSION = 5;
@@ -58,81 +59,9 @@ function makePreset(
  * Ids match `NAMED_FILTER_RECIPES` — every renderer resolves the same
  * recipe for the same id.
  */
-export const FILTER_PRESETS: EffectPreset[] = [
-  makePreset('original', 'Original', 'original'),
-  makePreset('warm', 'Warm', 'warm'),
-  makePreset('cool', 'Cool', 'cool'),
-  makePreset('vivid', 'Vivid', 'dramatic'),
-  makePreset('vintage', 'Vintage', 'vintage'),
-  makePreset('mono', 'Mono', 'mono'),
-  makePreset('noir', 'Noir', 'mono'),
-  makePreset('fade', 'Fade', 'soft'),
-  makePreset('dramatic', 'Dramatic', 'dramatic'),
-  makePreset('soft', 'Soft', 'soft'),
-  makePreset('golden', 'Golden', 'warm'),
-  makePreset('forest', 'Forest', 'warm'),
-  makePreset('crimson', 'Crimson', 'warm'),
-  makePreset('azure', 'Azure', 'cool'),
-  makePreset('matte', 'Matte', 'vintage'),
-  makePreset('ember', 'Ember', 'warm'),
-  makePreset('glacier', 'Glacier', 'cool'),
-  makePreset('chrome', 'Chrome', 'mono'),
-  makePreset('dusk', 'Dusk', 'dramatic'),
-  makePreset('haze', 'Haze', 'soft'),
-  // ── IG classic catalog ports (colorPipeline recipe comments note which
-  //    are 1-D map ports vs 3-D LUT-derived approximations) ──
-  makePreset('clarendon', 'Clarendon', 'dramatic'),
-  makePreset('gingham', 'Gingham', 'vintage'),
-  makePreset('moon', 'Moon', 'mono'),
-  makePreset('lark', 'Lark', 'cool'),
-  makePreset('reyes', 'Reyes', 'vintage'),
-  makePreset('juno', 'Juno', 'warm'),
-  makePreset('slumber', 'Slumber', 'vintage'),
-  makePreset('crema', 'Crema', 'vintage'),
-  makePreset('ludwig', 'Ludwig', 'vintage'),
-  makePreset('aden', 'Aden', 'soft'),
-  makePreset('perpetua', 'Perpetua', 'cool'),
-  makePreset('amaro', 'Amaro', 'warm'),
-  makePreset('hefe', 'Hefe', 'dramatic'),
-  makePreset('hudson', 'Hudson', 'cool'),
-  makePreset('inkwell', 'Inkwell', 'mono'),
-  makePreset('nashville', 'Nashville', 'vintage'),
-  makePreset('sierra', 'Sierra', 'vintage'),
-  makePreset('valencia', 'Valencia', 'warm'),
-  makePreset('willow', 'Willow', 'mono'),
-  makePreset('xpro2', 'X-Pro II', 'dramatic'),
-  makePreset('lo_fi', 'Lo-Fi', 'dramatic'),
-  makePreset('mayfair', 'Mayfair', 'soft'),
-  makePreset('rise', 'Rise', 'soft'),
-  // ── IG creative-set ports ──
-  makePreset('tritone', 'Tritone', 'dramatic'),
-  makePreset('grainy', 'Grainy', 'vintage'),
-  makePreset('color_leak', 'Color Leak', 'warm'),
-  makePreset('cinema_blue', 'Cinema Blue', 'cool'),
-  makePreset('cinema_red', 'Cinema Red', 'dramatic'),
-  makePreset('boost', 'Boost', 'dramatic'),
-  makePreset('boost_cool', 'Boost Cool', 'cool'),
-  makePreset('boost_warm', 'Boost Warm', 'warm'),
-  makePreset('anti_lux', 'Anti Lux', 'soft'),
-  makePreset('ayra_starr', 'Starrgirl', 'cool'),
-  // ── IG city-name LUT ports (binary-derived tables) ──
-  makePreset('melbourne', 'Melbourne', 'cool'),
-  makePreset('oslo', 'Oslo', 'soft'),
-  makePreset('rio_de_janeiro', 'Rio De Janeiro', 'warm'),
-  makePreset('jaipur', 'Jaipur', 'warm'),
-  makePreset('cairo', 'Cairo', 'cool'),
-  makePreset('new_york', 'New York', 'vintage'),
-  makePreset('jakarta', 'Jakarta', 'soft'),
-  makePreset('tokyo', 'Tokyo', 'mono'),
-  // ── magic — decoded 32³ binary table (assets/filters/magic/map.png) ──
-  makePreset('magic', 'Magic', 'warm'),
-  // ── color_wide_lut family — descriptions-derived only; the .lutpk
-  //    payloads are remote hub assets absent from the dump (see the
-  //    family comment in colorPipeline.NAMED_FILTER_RECIPES) ──
-  makePreset('negative', 'Negative', 'dramatic'),
-  makePreset('greyscale', 'Greyscale', 'mono'),
-  makePreset('overexposed', 'Overexposed', 'soft'),
-];
+export const FILTER_PRESETS: EffectPreset[] = CREATOR_FILTER_CATALOG.map((preset) =>
+  makePreset(preset.id, preset.name, preset.category as EffectPresetCategory),
+);
 
 // ── Adjustment parameter metadata ───────────────────────────────────────
 

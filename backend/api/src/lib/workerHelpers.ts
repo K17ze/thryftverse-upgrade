@@ -17,6 +17,17 @@ export function toJsonString(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** Project notification content according to the user's lock-screen preview preference. */
+export function projectPushPreview(
+  title: string,
+  body: string,
+  policy: string | null | undefined,
+): { title: string; body: string } {
+  if (policy === 'hidden') return { title: 'New notification', body: 'Tap to view' };
+  if (policy === 'sender_only') return { title, body: 'New message' };
+  return { title, body };
+}
+
 export function roundTo(value: number, decimals: number): number {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
@@ -113,6 +124,7 @@ export type NotificationPushCategory = typeof NOTIFICATION_PUSH_CATEGORIES[numbe
 export function mapEventToPushCategory(eventType: string): NotificationPushCategory | null {
   // Messages
   if (eventType === 'chat_message') return 'messages';
+  if (eventType === 'support_case_opened') return 'orderUpdates';
 
   // Offers — the whole offer lifecycle (created/countered/accepted/declined/
   // expired/cancelled/sibling_declined) is preference-gated by `offers`.
@@ -278,7 +290,7 @@ export function quietWindowDecision(
  * messages/social, LOW for news).
  */
 export function mapEventTypeToChannelId(eventType: string): string {
-  if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed') return 'orders';
+  if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed' || eventType === 'support_case_opened') return 'orders';
   if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_') || eventType.startsWith('coown_')) return 'orders';
   if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auctions';
   if (eventType === 'chat_message' || eventType.startsWith('support.')) return 'messages';

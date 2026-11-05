@@ -160,17 +160,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   badgeAccent: {
     borderColor: colors.brand },
   badgeContent: {
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.xs + 2,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xsSm,
     flexDirection: 'row',
     alignItems: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center' },
   pulseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: Radius.sm,
+    // A presence dot: the references' 6dp indicator (`comp_indicator_default_
+    // container_size` → `Space.xsSm`), fully round — `Radius.full`, not a
+    // squircle corner on a 6pt box.
+    width: Space.xsSm,
+    height: Space.xsSm,
+    borderRadius: Radius.full,
     marginRight: Space.xsSm },
   icon: {
     marginRight: Space.xs },
@@ -192,7 +195,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   rowContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Space.xs + 2 } });
+    gap: Space.xsSm } });
 
 /**
  * ActivityBadgeRow — Horizontal stack of multiple badges for ItemDetail

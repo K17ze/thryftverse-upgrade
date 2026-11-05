@@ -78,13 +78,16 @@ export function buildLedger(
   );
 
   const settledSum = chronological
-    .filter((e) => e.status === 'completed')
+    .filter((e) => e.status === 'completed' && e.currency !== '1ZE')
     .reduce((sum, e) => sum + e.amount, 0);
   let running = round2(currentAvailable - settledSum);
 
   return chronological
     .map((entry) => {
-      if (entry.status === 'pending') return entry;
+      // Fixture GBP balances do not include the separate 1ZE pocket. Keep
+      // token rows visible with their own currency and no fabricated GBP
+      // running balance.
+      if (entry.status === 'pending' || entry.currency === '1ZE') return entry;
       const balance = round2(running + entry.amount);
       running = balance;
       return { ...entry, balance };

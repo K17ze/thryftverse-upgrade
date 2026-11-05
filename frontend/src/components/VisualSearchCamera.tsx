@@ -1,13 +1,5 @@
 import React from 'react';
-import {
-  View,
-  StyleSheet,
-  Pressable,
-  Animated,
-  Text,
-  Image,
-  ActivityIndicator,
-  GestureResponderEvent } from 'react-native';
+import { ActivityIndicator, Animated, GestureResponderEvent, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Camera, type CameraRef, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,14 +12,13 @@ import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Motion } from '../theme/motionTokens';
-import { Linking } from 'react-native';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 const SHUTTER_SIZE = 80;
 const SHUTTER_INNER = 64;
 
-interface VisualSearchCameraProps {
-  onPhotoCapture: (uri: string) => void;
+export interface VisualSearchCameraProps {
+  onPhotoCapture: (path: string) => void;
   onGallery: () => void;
   onClose: () => void;
   onSavedSearches?: () => void;
@@ -423,7 +414,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     position: 'absolute',
     width: 60,
     height: 60,
-    borderWidth: 2,
+    borderWidth: Stroke.emphasis,
     borderColor: colors.scrimTextPrimary,
     borderRadius: Radius.sm,
     pointerEvents: 'none' },
@@ -469,7 +460,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: Radius.xxl,
-    borderWidth: 2,
+    borderWidth: Stroke.emphasis,
     borderColor: colors.scrimTextPrimary,
     backgroundColor: colors.glassBorder },
   facingBtn: {

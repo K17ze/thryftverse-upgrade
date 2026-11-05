@@ -295,7 +295,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       fontFamily: FontFamily.regular, fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight, color: colors.inputText },
     sendButton: {
-      paddingHorizontal: Space.md, height: 40, borderRadius: Radius.full,
+      paddingHorizontal: Space.md, minHeight: Control.hit, borderRadius: Radius.full,
       alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brand },
     sendButtonDisabled: { opacity: 0.4 },
     sendText: { fontFamily: FontFamily.semibold, fontSize: TypographyV2.label.size, color: colors.textInverse } });

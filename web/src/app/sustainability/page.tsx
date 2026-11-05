@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { AppIconName } from '@/components/ui/Icon';
+import { RevealTitle } from '@/components/ui/RevealTitle';
 
 export const metadata: Metadata = {
   title: 'Sustainability',
@@ -46,9 +47,10 @@ export default function SustainabilityPage() {
       <p className="text-label text-text-muted">
         Sustainability
       </p>
-      <h1 className="mt-3 text-screen-title font-bold tracking-tight text-text-primary">
-        The greenest garment already exists.
-      </h1>
+      <RevealTitle
+        text="The greenest garment already exists."
+        className="mt-3 text-screen-title font-bold tracking-tight text-text-primary"
+      />
       <p className="mt-4 text-body leading-relaxed text-text-secondary">
         Fashion is one of the most resource-hungry industries on earth. Every
         resale extends a garment’s life — and every extension avoids the

@@ -258,7 +258,10 @@ describe('product-detail-flagship-reconstruction: visual acceptance', () => {
       // single priceHero number (dominantPriceValue). The transaction
       // surface with executable depth lives in AssetMarketSection.
       expect(src).toContain('dominantPriceValue');
-      expect(src).toContain('formatCoOwnIze(dominantPriceValue)');
+      // This field is a GBP unit price from the canonical Co-Own read model;
+      // settlement tokens are disclosed elsewhere and must not relabel it.
+      const identity = read(resolve(COMPONENTS, 'coown/asset-detail/AssetDetailIdentity.tsx'));
+      expect(identity).toContain('formatCoOwnGbp(dominantPriceValue)');
     });
   });
 

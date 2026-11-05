@@ -93,6 +93,30 @@ export interface FlagshipStateProps {
   skeleton?: React.ReactNode;
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /**
+   * The caller's recovery action is in flight. While true the primary action
+   * is non-re-entrant: it no-ops, announces `accessibilityState.busy`, freezes
+   * its press scale and swaps its label for the loading shimmer. Defaults to
+   * `false`, so the existing call sites keep their current behaviour.
+   */
+  busy?: boolean;
+  /**
+   * Wave-38 (2026-11-04): section-scaled density. The full surface fills an
+   * area; `compact` renders the same state as a row inside an existing flow —
+   * a tab tray gap, a picker page, a list-section gap, a bottom-sheet slot.
+   * The references draw exactly this split: Pinterest declares
+   * `EmptyStateSectionView`/`EmptyStateBannerView` beside the full
+   * `PinterestEmptyStateLayout`, and scales placeholders to their container
+   * (`BasePlaceholderLoadingLayout` → `TabBarPlaceholderLoadingLayout`);
+   * eBay has `EmptySectionCardKt` and container-shaped empties
+   * (`NoItemsAvailableBottomSheet`/`…Dialog`) next to its full
+   * `RetryableErrorScreen` (`.flagship/rea-20261104/CROSS-REFERENCE-20261104.md`).
+   * Compact keeps the same copy resolution, state model, glyphs, action
+   * non-re-entrancy and cooldown as the full surface — only geometry scales:
+   * the 24 pt icon band (AGENTS §4) instead of xl, `bodyStrong`/`meta` type,
+   * a left-aligned row instead of a centred stack.
+   */
+  compact?: boolean;
 }
 
 const DEFAULT_ICONS: Record<StateVariant, string> = {
@@ -105,6 +129,13 @@ const DEFAULT_ICONS: Record<StateVariant, string> = {
   conflict: 'refresh-outline' };
 
 const AnimatedLinearGradient = Reanimated.createAnimatedComponent(LinearGradient);
+
+/**
+ * Press cooldown for recovery actions. A retry is a server-state mutation, so
+ * the UI mirrors `queryClient.ts`'s failure cap rather than relying on the
+ * user to press gently: two presses closer than this fire once.
+ */
+export const RETRY_COOLDOWN_MS = 600;
 
 /**
  * FlagshipState — the canonical loading / empty / error / offline / unavailable
@@ -141,10 +172,29 @@ export function FlagshipState({
   onSecondaryAction,
   skeleton,
   children,
-  style }: FlagshipStateProps) {
+  style,
+  compact,
+  busy = false }: FlagshipStateProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const reducedMotionEnabled = useReducedMotion();
+
+  // ── Non-re-entrancy ─────────────────────────────────────────────────────
+  // A recovery action is a mutation against server state, not a local UI
+  // event, so a double-tap must not fire two retries. The `busy` prop lets
+  // the owner with a real mutation state drive the phase; the internal
+  // cooldown is the floor for the ~45 screens that pass no state yet. Branch
+  // order mirrors `common/AppIconButton.tsx`: refuse first, then haptic,
+  // then the handler.
+  const lastFiredAt = React.useRef(0);
+  const cooldownTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [coolingDown, setCoolingDown] = React.useState(false);
+
+  React.useEffect(() => () => {
+    if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+  }, []);
+
+  const isActionBusy = busy || coolingDown;
 
   // ── Copy resolution ─────────────────────────────────────────────────────
   // Priority: explicit props > context-aware registry copy > legacy domain
@@ -182,6 +232,22 @@ export function FlagshipState({
         </View>
       );
     }
+    if (compact) {
+      // Compact loading: an inline shimmer beside the line it belongs to.
+      return (
+        <View style={[styles.compactRow, style]} accessibilityLiveRegion="polite">
+          <LoadingShimmer colors={colors} reduced={reducedMotionEnabled} variant="inline" />
+          <View style={styles.compactCopy}>
+            <Text style={[styles.compactTitle, { color: colors.textPrimary }]}>
+              {resolvedHeadline}
+            </Text>
+            {resolvedBody ? (
+              <Text style={[styles.compactSub, { color: colors.textMuted }]}>{resolvedBody}</Text>
+            ) : null}
+          </View>
+        </View>
+      );
+    }
     return (
       <View style={[styles.center, style]} accessibilityLiveRegion="polite">
         <LoadingShimmer colors={colors} reduced={reducedMotionEnabled} />
@@ -201,6 +267,20 @@ export function FlagshipState({
   const isErrorish = variant === 'error' || variant === 'offline' || variant === 'partial' || variant === 'conflict';
 
   const handleAction = () => {
+    // Non-re-entrant: refuse while the owner's mutation is in flight or the
+    // 600ms cooldown is still running. Mirrors AppIconButton's
+    // `if (disabled || loading) return;` guard before any side effect.
+    if (isActionBusy) return;
+    const now = Date.now();
+    if (now - lastFiredAt.current < RETRY_COOLDOWN_MS) return;
+    lastFiredAt.current = now;
+    setCoolingDown(true);
+    if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+    cooldownTimer.current = setTimeout(() => {
+      cooldownTimer.current = null;
+      setCoolingDown(false);
+    }, RETRY_COOLDOWN_MS);
+
     // Recovery actions commit a real retry — medium haptic per AGENTS §13.
     if (isErrorish) {
       haptic.medium();
@@ -216,6 +296,51 @@ export function FlagshipState({
   };
 
   const enter = reducedMotionEnabled ? undefined : FadeIn.duration(Motion.transitions.listItem.duration);
+
+  if (compact) {
+    // Compact density: the same state model, copy resolution, non-re-entrant
+    // action and cooldown as the full surface, drawn as a row inside the
+    // caller's flow — 24 pt icon band, bodyStrong/meta type, left-aligned
+    // (see the `compact` prop docs for the reference grammar).
+    return (
+      <Reanimated.View
+        entering={enter}
+        style={[styles.compactRow, style]}
+        accessibilityLiveRegion={isErrorish ? 'assertive' : 'polite'}
+      >
+        <AppIcon name={effectiveIcon} size="lg" color={isErrorish ? 'dangerText' : 'textMuted'} decorative />
+        <View style={styles.compactCopy}>
+          <Text style={[styles.compactTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+            {resolvedHeadline}
+          </Text>
+          {resolvedBody ? (
+            <Text style={[styles.compactSub, { color: colors.textSecondary }]}>{resolvedBody}</Text>
+          ) : null}
+          {resolvedActionLabel && onAction && (
+            <AnimatedPressable
+              onPress={handleAction}
+              scaleValue={0.98}
+              disableAnimation={isActionBusy}
+              hapticFeedback="none"
+              accessibilityRole="button"
+              accessibilityLabel={resolvedActionLabel}
+              accessibilityState={{ busy: isActionBusy }}
+              accessibilityHint={isErrorish ? 'Tries loading this again' : undefined}
+              style={styles.compactActionBtn}
+            >
+              {isActionBusy ? (
+                <LoadingShimmer colors={colors} reduced={reducedMotionEnabled} variant="inline" />
+              ) : (
+                <Text style={[styles.compactAction, { color: colors.textPrimary }]}>
+                  {resolvedActionLabel}
+                </Text>
+              )}
+            </AnimatedPressable>
+          )}
+        </View>
+      </Reanimated.View>
+    );
+  }
 
   return (
     <Reanimated.View
@@ -254,13 +379,19 @@ export function FlagshipState({
           <AnimatedPressable
             onPress={handleAction}
             scaleValue={0.97}
+            disableAnimation={isActionBusy}
             hapticFeedback="none"
             accessibilityRole="button"
             accessibilityLabel={resolvedActionLabel}
+            accessibilityState={{ busy: isActionBusy }}
             accessibilityHint={isErrorish ? 'Tries loading this again' : undefined}
             style={[styles.actionBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
           >
-            <Text style={[styles.actionText, { color: colors.textPrimary }]}>{resolvedActionLabel}</Text>
+            {isActionBusy ? (
+              <LoadingShimmer colors={colors} reduced={reducedMotionEnabled} variant="inline" />
+            ) : (
+              <Text style={[styles.actionText, { color: colors.textPrimary }]}>{resolvedActionLabel}</Text>
+            )}
           </AnimatedPressable>
         </Reanimated.View>
       )}
@@ -337,11 +468,14 @@ const ShimmerBar = React.memo(function ShimmerBar({
   );
 });
 
-function LoadingShimmer({
+export function LoadingShimmer({
   colors,
-  reduced }: {
+  reduced,
+  variant = 'block' }: {
   colors: ReturnType<typeof useAppTheme>['colors'];
   reduced: boolean;
+  /** `inline` is the single-bar form used inside an action button. */
+  variant?: 'block' | 'inline';
 }) {
   const shimmerX = useSharedValue(-1);
 
@@ -363,6 +497,22 @@ function LoadingShimmer({
 
   const shimmerStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: shimmerX.value * 120 }] }));
+
+  if (variant === 'inline') {
+    return (
+      <View style={styles.inlineShimmer}>
+        <ShimmerBar
+          width={56}
+          height={10}
+          borderRadius={Radius.sm}
+          marginTop={0}
+          surfaceColor={colors.border}
+          reduced={reduced}
+          shimmerStyle={shimmerStyle}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.shimmerBlock}>
@@ -417,6 +567,11 @@ const styles = StyleSheet.create({
   shimmerBlock: {
     alignItems: 'center',
     width: 180 },
+  /** Reserves the same row height as the action label it replaces. */
+  inlineShimmer: {
+    minWidth: 56,
+    alignItems: 'center',
+    justifyContent: 'center' },
   shimmerGlyph: {
     width: 56,
     height: 56,
@@ -457,7 +612,37 @@ const styles = StyleSheet.create({
   secondaryText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing } });
+    letterSpacing: TypographyV2.meta.letterSpacing },
+  // ── compact density (wave-38) — the same state, drawn inside a flow ──
+  compactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.md,
+    paddingVertical: Space.md,
+    paddingHorizontal: Space.md },
+  compactCopy: { flex: 1 },
+  compactTitle: {
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    letterSpacing: TypographyV2.bodyStrong.letterSpacing },
+  compactSub: {
+    marginTop: Space.xs,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing },
+  compactActionBtn: {
+    // Sized by padding, not by a declared box — the same action grammar as
+    // the full surface above (padding-derived, no minHeight debt).
+    alignSelf: 'flex-start',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Space.sm,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.smMd },
+  compactAction: {
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    letterSpacing: TypographyV2.bodyStrong.letterSpacing } });
 
 const shimmerBarStyles = StyleSheet.create({
   base: {

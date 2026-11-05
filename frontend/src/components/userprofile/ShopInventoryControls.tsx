@@ -3,7 +3,8 @@ import { View, Text, TextInput, Pressable, StyleSheet, Keyboard } from 'react-na
 import { NativeSheet } from '../../platform/native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
-import { FontFamily, Space } from '../../theme/designTokens';
+import { FontFamily, Space, Control, Radius, Stroke, ChromeGeometry } from '../../theme/designTokens';
+import { DENSITY_CONFIGS } from '../../theme/density';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { UserListingSort } from '../../services/listingsApi';
@@ -73,12 +74,14 @@ export function ShopInventoryControls({ searchText, onSearchChange, onClearSearc
 
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: Space.md, paddingBottom: Space.sm, flexDirection: 'row', alignItems: 'center', gap: Space.sm },
-  inputRow: { flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingStart: Space.smMd },
-  input: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: Space.smPlus, paddingHorizontal: Space.sm, fontSize: 15, fontFamily: FontFamily.regular },
-  icon: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  sort: { minHeight: 44, flexDirection: 'row', alignItems: 'center', maxWidth: 130, gap: Space.xsSm },
-  label: { fontSize: 14, fontFamily: FontFamily.medium, flexShrink: 1 },
+  // Search capsule — the reference grammar draws the field fully rounded;
+  // ChromeGeometry.searchField is the published 48pt minimum.
+  inputRow: { flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: Stroke.standard, borderRadius: Radius.full, paddingStart: Space.smMd },
+  input: { flex: 1, minWidth: 0, minHeight: ChromeGeometry.searchField, paddingVertical: Space.smPlus, paddingHorizontal: Space.sm, fontSize: TypographyV2.bodyStrong.size, fontFamily: FontFamily.regular },
+  icon: { width: Control.hit, minHeight: Control.hit, alignItems: 'center', justifyContent: 'center' },
+  sort: { minHeight: Control.hit, flexDirection: 'row', alignItems: 'center', maxWidth: 130, gap: Space.xsSm },
+  label: { fontSize: TypographyV2.body.size, fontFamily: FontFamily.medium, flexShrink: 1 },
   options: { paddingHorizontal: Space.mdLg, paddingBottom: Space.lg },
   title: { fontSize: TypographyV2.itemTitle.size, fontFamily: TypographyV2.itemTitle.fontFamily, paddingVertical: Space.md },
-  option: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, gap: Space.smMd },
+  option: { minHeight: DENSITY_CONFIGS.compact.rowHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, gap: Space.smMd },
 });

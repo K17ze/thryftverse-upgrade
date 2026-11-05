@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
-import { Space, Radius, Typography, Stroke } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { formatShortDateTime } from '../../utils/dateFormat';
 
@@ -130,7 +130,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: Space.sm + 2 },
+    paddingVertical: Space.smPlus },
   stageColumn: {
     alignItems: 'center',
     gap: Space.xs,
@@ -147,7 +147,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   stageLabel: {
     fontSize: TypographyV2.meta.size - 2,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
     textAlign: 'center' },
   stageLabelActive: {
     fontFamily: Typography.family.semibold },
@@ -162,7 +161,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     height: Space.xl + Space.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Space.xs / 2 },
+    paddingHorizontal: Space.xxs },
   connectorLine: {
     width: '100%',
     height: Stroke.emphasis,
@@ -172,7 +171,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2 },
+    paddingVertical: Space.smPlus },
   failureIconWrap: {
     backgroundColor: colors.dangerSubtle },
   failureLabel: {

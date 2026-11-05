@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, Control, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, Stroke, HitSlop, Elevation, ButtonGeometry } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -90,7 +90,7 @@ export function SharePassportModal({
             <Pressable
               style={styles.closeBtn}
               onPress={onClose}
-              hitSlop={HitSlop.around(20)}
+              hitSlop={HitSlop.around(Space.xl)}
               accessibilityRole="button"
               accessibilityLabel="Close"
             >
@@ -167,15 +167,14 @@ function createStyles(colors: ThemeColors) {
     },
     sheetContent: {
       backgroundColor: colors.surface,
-      borderRadius: Radius.xxl,
+      // Radius.xl — the inset-dialog corner (eBay dialog_rounded_corner_radius).
+      borderRadius: Radius.xl,
       borderWidth: Stroke.standard,
       borderColor: colors.border,
       padding: Space.lg,
+      // Elevation.modal — the published dialog shadow role.
+      ...Elevation.modal,
       shadowColor: colors.overlay,
-      shadowOffset: { width: 0, height: 16 },
-      shadowOpacity: 0.35,
-      shadowRadius: 28,
-      elevation: 20,
     },
     modalHeader: {
       flexDirection: 'row',
@@ -191,7 +190,7 @@ function createStyles(colors: ThemeColors) {
     closeBtn: {
       width: Space.xl,
       height: Space.xl,
-      borderRadius: Radius.xl,
+      borderRadius: Radius.full,
       backgroundColor: colors.surfaceAlt,
       justifyContent: 'center',
       alignItems: 'center',
@@ -210,8 +209,9 @@ function createStyles(colors: ThemeColors) {
     },
     actionBtn: {
       flex: 1,
-      minHeight: Control.row,
-      borderRadius: Radius.lg,
+      // ButtonGeometry.lg — the shared 48pt / r16 labelled-action grammar.
+      minHeight: ButtonGeometry.lg.minHeight,
+      borderRadius: ButtonGeometry.lg.radius,
       flexDirection: 'row',
       justifyContent: 'center',
       alignItems: 'center',

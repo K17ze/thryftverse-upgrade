@@ -92,8 +92,7 @@ export function useTicketThreadWorkflow(ticketId: string) {
 
   const handleHandoff = () => {
     if (!ticket) return;
-    requestHandoff(ticket.id);
-    show('Specialist requested — they reply in this thread.', 'success');
+    void requestHandoff(ticket.id).then((ok) => show(ok ? 'Specialist request confirmed — they will reply in this thread.' : 'A specialist request could not be confirmed. Try again.', ok ? 'success' : 'error'));
   };
 
   const handleAccept = async () => {

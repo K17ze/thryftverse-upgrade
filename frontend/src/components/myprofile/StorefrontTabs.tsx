@@ -12,6 +12,10 @@ import { SkeletonLoader } from '../SkeletonLoader';
 import { MyProfileTabRail } from '../profile/MyProfileTabRail';
 import { ProfileLooksGrid } from '../profile/ProfileLooksGrid';
 import { ReviewSummaryBlock, ProfileReviewRow } from '../profile/ProfileReviews';
+import { MoodboardCollectionGrid } from '../profile/MoodboardCollectionGrid';
+import type { BoardItem } from '../profile/boardItems';
+import { AppButton } from '../ui/AppButton';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -25,7 +29,11 @@ import { ClosetGrid, type ClosetGridProps } from './ClosetGrid';
 import { StorefrontAboutTab, type CoOwnHoldingPreview } from './StorefrontAboutTab';
 import type { StorefrontPolicies } from '../../services/storefrontApi';
 
-type TabKey = 'listings' | 'looks' | 'about' | 'reviews';
+// Scroll-bottom clearance under the tab rail — a rung-composed 100pt so the
+// last row clears the dock. Shared by every tab body in this rail.
+const SCROLL_BOTTOM_CLEARANCE = Space.xxl * 2 + Space.xs;
+
+type TabKey = 'listings' | 'looks' | 'boards' | 'about' | 'reviews';
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 interface TabItem {
@@ -64,6 +72,15 @@ export interface StorefrontTabsProps {
   onRetryLooks: () => void;
   onCreateLook: () => void;
   looksNavigation: NavT;
+
+  // Boards tab — the owner's own moodboards (private included), always
+  // rendered with the create affordance like the closet collections rail.
+  boards: BoardItem[];
+  boardsLoading: boolean;
+  boardsError: boolean;
+  onRetryBoards: () => void;
+  onPressBoard: (id: string) => void;
+  onCreateBoard: () => void;
 
   // About tab
   coOwnHoldings: CoOwnHoldingPreview[];
@@ -113,6 +130,13 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
     onRetryLooks,
     onCreateLook,
     looksNavigation,
+    // Boards
+    boards,
+    boardsLoading,
+    boardsError,
+    onRetryBoards,
+    onPressBoard,
+    onCreateBoard,
     // About
     coOwnHoldings,
     website,
@@ -170,7 +194,7 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
           <Reanimated.View
             key="looks"
             entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
-            style={{ backgroundColor: colors.background, paddingBottom: 100, paddingTop: Space.md }}
+            style={{ backgroundColor: colors.background, paddingBottom: SCROLL_BOTTOM_CLEARANCE, paddingTop: Space.md }}
           >
             {looksLoading ? (
               <View style={{ paddingHorizontal: Space.md, gap: Space.md }} accessibilityLabel={tt('accessibility.loadingLooks')}>
@@ -209,6 +233,54 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
           </Reanimated.View>
         )}
 
+        {/* BOARDS TAB — the owner's moodboards (private included) in the
+            shared collection grid, with the closet create affordance. */}
+        {activeKey === 'boards' && (
+          <Reanimated.View
+            key="boards"
+            entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
+            style={{ backgroundColor: colors.background, paddingBottom: SCROLL_BOTTOM_CLEARANCE, paddingTop: Space.md }}
+          >
+            {boardsLoading ? (
+              <View style={{ paddingHorizontal: Space.md, gap: Space.md }} accessibilityLabel={tt('accessibility.loadingBoards')}>
+                <SkeletonLoader width="100%" height={240} borderRadius={RadiusRoleValue.elevatedPanel} />
+                <SkeletonLoader width="100%" height={240} borderRadius={RadiusRoleValue.elevatedPanel} />
+              </View>
+            ) : boardsError ? (
+              <EmptyState
+                density="compact"
+                icon="cloud-offline-outline"
+                title={tt('boards.errorTitle')}
+                subtitle={tt('boards.errorSubtitle')}
+                ctaLabel={tt('boards.tryAgain')}
+                onCtaPress={onRetryBoards}
+              />
+            ) : boards.length === 0 ? (
+              <EmptyState
+                density="compact"
+                icon="albums-outline"
+                title={tt('boards.emptyTitle')}
+                subtitle={tt('boards.emptySubtitle')}
+                ctaLabel={tt('boards.createBoard')}
+                onCtaPress={onCreateBoard}
+              />
+            ) : (
+              <>
+                <MoodboardCollectionGrid
+                  boards={boards}
+                  onPressBoard={onPressBoard}
+                />
+                <AppButton
+                  title={tt('boards.createBoard')}
+                  icon={<AppIcon concept="add" size="sm" color={colors.background} decorative />}
+                  onPress={onCreateBoard}
+                  style={{ marginTop: Space.lg, marginBottom: Space.md }}
+                />
+              </>
+            )}
+          </Reanimated.View>
+        )}
+
         {/* ABOUT TAB — flat editorial layout */}
         {/* Bio, location, and member-since are shown in the IdentityHero above.
             The About tab shows only information NOT already visible: website,
@@ -233,7 +305,7 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
           <Reanimated.View
             key="reviews"
             entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
-            style={{ backgroundColor: colors.background, paddingBottom: 100, paddingTop: Space.md }}
+            style={{ backgroundColor: colors.background, paddingBottom: SCROLL_BOTTOM_CLEARANCE, paddingTop: Space.md }}
           >
             {reviewSummary && reviewCount > 0 ? (
               <ReviewSummaryBlock summary={reviewSummary} />

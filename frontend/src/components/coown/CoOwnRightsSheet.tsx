@@ -24,6 +24,7 @@ import { Control, Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 import { readerLocale } from '../../utils/readerLocale';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface CoOwnRightsRow {
   label: string;
@@ -152,7 +153,7 @@ function RightsRowItem({
               accessibilityRole="link"
               accessibilityLabel="View document"
             >
-              <AppIcon name="document" size={13} color="textSecondary" decorative />
+              <AppIcon name="document" size={IconSize.xs} color="textSecondary" decorative />
               <Text style={[styles.docLinkText, { color: colors.textSecondary }]}>
                 View document
               </Text>
@@ -318,7 +319,7 @@ const styles = StyleSheet.create({
     gap: Space.xs,
   },
   tbcBadge: {
-    paddingHorizontal: Space.xs + 2,
+    paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
   },
@@ -335,7 +336,7 @@ const styles = StyleSheet.create({
   tbcDetail: {
     gap: Space.xxs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
@@ -363,7 +364,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     alignSelf: 'flex-start',

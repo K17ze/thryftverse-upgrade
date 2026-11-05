@@ -180,7 +180,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
     },
     optionText: {
       flex: 1,

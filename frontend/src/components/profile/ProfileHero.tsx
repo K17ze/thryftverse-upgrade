@@ -12,9 +12,8 @@ import type { SharedValue } from 'react-native-reanimated';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
-import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import {  Space, Typography, Radius, Stroke, HitSlop } from '../../theme/designTokens';
+import { ButtonGeometry, Control, HitSlop, ProfileLayout, Radius, Scrim, Space, State, Stroke, Typography, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FlagshipProfileMedia } from '../flagship';
 import { isVideoUri } from '../../utils/media';
@@ -24,14 +23,13 @@ import type { SellerTrustSummary, VerificationTier } from '../../platform/produc
 import { VERIFICATION_TIERS } from '../../platform/product';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { formatCompactCount, formatFullCount } from '../../utils/numberFormat';
+import { IconSize } from '../../theme/iconTokens';
 
-const COVER_HEIGHT = 160;
+const COVER_HEIGHT = ProfileLayout.coverHeight;
 // Depop `avatar_large` / `profile_image_large_size` = 100dp (resources.arsc)
 // — the seam avatar size the reference shop header ships.
-const AVATAR_SIZE = 100;
-const AVATAR_OVERLAP = AVATAR_SIZE / 2;
-const ACTION_RADIUS = 11;
-const ACTION_HEIGHT = 44;
+const AVATAR_SIZE = ProfileLayout.avatarSkeleton;
+const AVATAR_OVERLAP = ProfileLayout.avatarOverlap;
 
 interface ProfileHeroProps {
   targetProfile: { displayName?: string | null; username?: string; bio?: string | null; location?: string | null; website?: string | null; createdAt?: string } | null | undefined;
@@ -105,7 +103,7 @@ function BioText({ bio, style, linkStyle, seeMoreStyle, moreLabel, lessLabel, mo
  *   seam row: avatar (left, overlapping cover) + 3 primary stats (right, vertically centred)
  *   identity: full-width, left-aligned — name, @handle, bio, context, website
  *   trust line: ★ 4.8 (23) · Replies within 2h · Joined June 2026
- *   actions: flat 11pt radius, restrained
+ *   actions: 48pt labelled controls, Radius.xl (16) — the comp_button grammar
  */
 export function ProfileHero({
   targetProfile,
@@ -114,8 +112,8 @@ export function ProfileHero({
   displayCover,
   viewer,
   stats,
-  activeCount: _activeCount,
-  soldCount: _soldCount,
+  activeCount,
+  soldCount,
   memberSince,
   sellerTrust,
   traderClassification,
@@ -128,7 +126,7 @@ export function ProfileHero({
   onMore,
   onOpenConnections,
   onTabSelect: _onTabSelect,
-  onShopSegmentSelect: _onShopSegmentSelect }: ProfileHeroProps) {
+  onShopSegmentSelect }: ProfileHeroProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('profile');
   const reducedMotionHook = useReducedMotion();
@@ -142,7 +140,6 @@ export function ProfileHero({
 
   const initials = getInitials(targetProfile?.displayName || displayUsername || 'Thryft');
   const followerCount = stats?.followerCount ?? 0;
-  const followingCount = stats?.followingCount ?? 0;
   // Seller rating removed from the hero on request — the trust line keeps
   // response-time and member-since segments only.
   // Verification tier — only from seller trust (authoritative backend source).
@@ -162,13 +159,17 @@ export function ProfileHero({
           style={{ width: '100%' }}
           coverHeight={COVER_HEIGHT}
         />
-        {/* Top gradient fade for control contrast */}
+        {/* Top gradient fade for control contrast — Scrim.top is the
+            purpose-built edge scrim for glyph chrome over media. */}
         <LinearGradient
-          colors={['rgba(0,0,0,0.28)', 'rgba(0,0,0,0.12)', 'transparent']}
+          colors={Scrim.top.colors}
+          locations={Scrim.top.locations}
           style={styles.coverTopFade}
           pointerEvents="none"
         />
-        {/* Subtle bottom fade around the avatar seam — no hard dark strip */}
+        {/* Subtle bottom fade around the avatar seam — no hard dark strip.
+            Lighter than every Scrim level; the named stops start at 0.30,
+            which is a glyph-contrast ground, not this decorative softening. */}
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.10)']}
           style={styles.coverBottomFade}
@@ -184,7 +185,7 @@ export function ProfileHero({
             <CachedImage
               uri={displayAvatar}
               style={styles.avatar}
-              containerStyle={{ width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2 }}
+              containerStyle={{ width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: Radius.full }}
               contentFit="cover"
             />
           ) : (
@@ -199,7 +200,7 @@ export function ProfileHero({
           {/* ── Seam row — avatar (left) + unified stats (right) ──
               All profile stats live in a single row beside the avatar,
               matching the Instagram/Depop mobile pattern. Three stats:
-              For sale · Followers · Following.
+              For sale · Followers · Sold.
 
               Stats are the "reputation layer" —
               users process them at 0.5–1.5s. Grouping them in one row
@@ -211,33 +212,37 @@ export function ProfileHero({
               grammar — spacing alone separates the stats). Tabular numerals
               so digits align across stats.
 
-              Depop REA parity: the reference shop header exposes both
-              social edges — `followers` and `following` — beside the shop
-              counts (`profile_header_section_*` strings). `followingCount`
-              is part of the same aggregate stats payload, so the fourth
-              stat costs no extra fetch. */}
+              Shop status and social proof use the existing summary fields.
+              Tapping inventory counts opens the matching shop segment. */}
           <View style={styles.seamRow}>
             <View style={styles.seamSpacer} />
             <View style={styles.seamStats}>
               <Pressable
                 style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
+                onPress={() => onShopSegmentSelect('forsale')}
+                accessibilityRole="button"
+                accessibilityLabel={t('hero.forSaleA11y', { count: formatFullCount(activeCount) })}
+              >
+                <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(activeCount)}</Text>
+                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statForSale')}</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
                 onPress={() => onOpenConnections('followers')}
                 accessibilityRole="button"
                 accessibilityLabel={t('hero.followersA11y', { count: formatFullCount(followerCount) })}
-                hitSlop={{ top: 10, bottom: 10 }}
               >
                 <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(followerCount)}</Text>
                 <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowers')}</Text>
               </Pressable>
               <Pressable
                 style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
-                onPress={() => onOpenConnections('following')}
+                onPress={() => onShopSegmentSelect('sold')}
                 accessibilityRole="button"
-                accessibilityLabel={t('hero.followingA11y', { count: formatFullCount(followingCount) })}
-                hitSlop={{ top: 10, bottom: 10 }}
+                accessibilityLabel={t('hero.soldA11y', { count: formatFullCount(soldCount) })}
               >
-                <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(followingCount)}</Text>
-                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowing')}</Text>
+                <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(soldCount)}</Text>
+                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statSold')}</Text>
               </Pressable>
             </View>
           </View>
@@ -359,7 +364,7 @@ export function ProfileHero({
               accessibilityLabel={viewer.canMessage ? t('hero.messageSellerA11y') : t('hero.messagingUnavailableA11y')}
               accessibilityState={{ disabled: !viewer.canMessage }}
             >
-              <AppIcon concept="message" size={15} color="textPrimary" decorative />
+              <AppIcon concept="message" size={IconSize.sm} color="textPrimary" decorative />
               <Text style={[styles.actionBtnText, { color: colors.textPrimary }]}>{t('hero.message')}</Text>
             </AnimatedPressable>
             <AnimatedPressable
@@ -397,13 +402,13 @@ function createStyles(colors: ThemeColors) {
     top: 0,
     left: 0,
     right: 0,
-    height: 80 },
+    height: Space.xlXxl * 2 },
   coverBottomFade: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: 40 },
+    height: Space.xlXxl },
 
   // Hero root
   heroRoot: {
@@ -415,11 +420,11 @@ function createStyles(colors: ThemeColors) {
     position: 'absolute',
     top: -AVATAR_OVERLAP,
     left: Space.md,
-    zIndex: 10 },
+    zIndex: ZIndex.elevated },
   avatar: {
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2,
+    borderRadius: Radius.full,
     borderWidth: Stroke.mediaRing,
     borderColor: colors.background },
   avatarMonogram: {
@@ -427,10 +432,10 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'center' },
   monogramText: {
-    fontSize: TypographyV2.priceHero.size,
-    fontFamily: TypographyV2.priceHero.fontFamily,
+    fontSize: TypographyV2.hero.size,
+    fontFamily: TypographyV2.hero.fontFamily,
     color: colors.textSecondary,
-    letterSpacing: -0.5 },
+    letterSpacing: TypographyV2.hero.letterSpacing },
 
   // Identity canvas — no top padding; seamRow reserves avatar overlap space
   identityCanvas: {
@@ -461,23 +466,27 @@ function createStyles(colors: ThemeColors) {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    // The stat cell declares its own 44pt box (the inline-control floor every
+    // reference ships) instead of padding a text block with vertical hitSlop —
+    // closed under the touch-area derivation gate, 2026-11-03.
+    minHeight: Control.hit,
     paddingVertical: Space.xs },
-  // Stat value — bold, tabular numerals for digit alignment across stats.
-  // Type.subtitle (17/24/600) matches Instagram's stat value weight.
+  // Stat value — 16/700 tabular, the shared profile-stat grammar both
+  // heroes now publish (MyProfileIdentityHero ships the same pair).
   seamStatValue: {
     fontSize: TypographyV2.sectionTitle.size,
-    fontFamily: TypographyV2.sectionTitle.fontFamily,
+    fontFamily: Typography.family.bold,
     color: colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing,
     fontVariant: ['tabular-nums'] as ['tabular-nums'] },
-  // Stat label — muted, regular weight, tight spacing.
-  // Type.caption (12/16/400) is the industry standard for stat labels.
+  // Stat label — 13pt muted, regular weight; one consistent style shared
+  // with the owner hero's stat words.
   seamStatLabel: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.captionElevated.size,
+    fontFamily: Typography.family.regular,
     color: colors.textMuted,
     marginTop: Space.xxs,
-    letterSpacing: TypographyV2.meta.letterSpacing },
+    letterSpacing: TypographyV2.captionElevated.letterSpacing },
 
   // Identity — full-width, left-aligned
   displayNameRow: {
@@ -489,7 +498,7 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.screenTitle.fontFamily,
     lineHeight: TypographyV2.screenTitle.lineHeight,
     color: colors.textPrimary,
-    letterSpacing: -0.4,
+    letterSpacing: TypographyV2.screenTitle.letterSpacing,
     marginBottom: Space.xxs,
     flexShrink: 1 },
   verifiedBadge: {
@@ -545,7 +554,7 @@ function createStyles(colors: ThemeColors) {
   trustRating: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   trustRatingValue: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -561,9 +570,9 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted,
     marginHorizontal: Space.xs },
 
-  // Actions — Depop shop grammar: two equal 44pt controls (one filled,
-  // one hairline) + a transparent overflow target. Hairline top border
-  // separates the row from the identity canvas (SellerInfoCard grammar).
+  // Actions — Pinterest comp_button grammar: two equal 48pt labelled
+  // controls (one filled, one hairline) + a transparent overflow target.
+  // Hairline top border separates the row from the identity canvas.
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -573,16 +582,17 @@ function createStyles(colors: ThemeColors) {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderSubtle,
     backgroundColor: colors.background },
-  // Shared 44pt control body — the two action buttons read as one
-  // parallel pair, not a primary + tagalong.
+  // Shared labelled-control body — `ButtonGeometry.lg` publishes the
+  // comp_button floor: 48pt min height, Radius.xl (16) corner, 6pt
+  // icon-to-label gap. The two buttons read as one parallel pair.
   actionBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 3,
-    height: ACTION_HEIGHT,
-    borderRadius: ACTION_RADIUS },
+    gap: ButtonGeometry.lg.iconGap,
+    minHeight: ButtonGeometry.lg.minHeight,
+    borderRadius: ButtonGeometry.lg.radius },
   // Follow — the single filled control on the surface while unfollowed;
   // demotes to a hairline-outline "Following" state, matching the
   // collapsed-header grammar.
@@ -598,13 +608,14 @@ function createStyles(colors: ThemeColors) {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
   actionBtnText: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily },
+    // comp_button_large_text_size = 16sp — sectionTitle is the 16pt role.
+    fontSize: TypographyV2.sectionTitle.size,
+    fontFamily: TypographyV2.sectionTitle.fontFamily },
   // Overflow — transparent 44pt hit target, glyph only.
   moreHit: {
-    width: ACTION_HEIGHT,
-    height: ACTION_HEIGHT,
+    width: Control.hit,
+    height: Control.hit,
     alignItems: 'center',
     justifyContent: 'center' },
-  btnDisabled: { opacity: 0.5 } });
+  btnDisabled: { opacity: State.disabledOpacity } });
 }

@@ -10,6 +10,7 @@ import { CachedImage } from '../CachedImage';
 import { AppStatusPill } from '../ui/AppStatusPill';
 import { Meta, BodyEmphasis, Body } from '../ui/Text';
 import { formatShortDateTime, formatFullDateTime } from '../../utils/dateFormat';
+import { IconSize } from '../../theme/iconTokens';
 
 export type OrderSide = 'buy' | 'sell';
 // Use the canonical OrderStatus from coOwnModels (12-state machine per spec 10 §2.1-2.2)
@@ -276,7 +277,7 @@ export function OrderHistoryRow({
           >
             <AppIcon
               name={cancelFailed ? 'alert-circle-outline' : 'close-circle-outline'}
-              size={15}
+              size={IconSize.sm}
               color={cancelFailed ? 'dangerText' : 'textSecondary'}
               decorative
             />
@@ -422,7 +423,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   issuerChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
   },
   issuerAvatarWrap: {
     width: 20,

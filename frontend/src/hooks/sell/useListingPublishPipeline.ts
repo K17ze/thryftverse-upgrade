@@ -8,6 +8,8 @@ import {
   composeDescriptionWithTags,
   parseMinOfferPct,
 } from '../../utils/sellScreenLogic';
+import { draftMinimumViolations } from './listingValidation';
+import { buildCreateAuctionPrefill } from './listingDraftModel';
 import { buildCreateCoOwnPrefillFromSell } from '../../utils/syndicatePrefill';
 import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
 import type { MediaUploadQueue } from '../../services/mediaUploadQueue';
@@ -18,6 +20,10 @@ import {
   type PublicationStage,
 } from '../../services/listingPublication';
 import { patchListingOnApi } from '../../services/listingsApi';
+import {
+  validateListingAttributes,
+  type ListingAttributes,
+} from '../../services/categoryAttributes';
 import type { ListingMode } from '../../components/listing/ListingModeSelector';
 import type { ListingCompletenessResult } from '../../contracts/listingCategoryPolicy';
 import { track, trackFunnelStep } from '../../analytics';
@@ -38,6 +44,7 @@ interface ListingPublishPipelineParams {
   /** Collected hashtag chips — persisted into the description body so no
    *  authored field is silently dropped (no `tags` column exists). */
   tags: string[];
+  sustainabilityTags: string[];
   price: string;
   originalPrice: string;
   /** Raw seller input for the offer floor (% of list price, 0–100). */
@@ -50,13 +57,24 @@ interface ListingPublishPipelineParams {
   size: string;
   condition: string;
   startingBid: string;
+  reservePrice: string;
+  auctionDurationHours: number;
   shareCountInput: string;
   sharePriceInput: string;
   offeringWindowHours: number;
   authPhotos: string[];
   shippingMethod: 'standard' | 'express' | null;
   shippingPayer: 'buyer' | 'seller' | null;
-  photos: string[];
+  /** Authored item specifics (FE1). Optional — flows without a specifics
+   *  surface omit it and keep the lenient legacy contract (`undefined`
+   *  means "does not carry attributes", never a fabricated map). */
+  attributes?: ListingAttributes;
+  /** Seller-chosen go-live instant (ISO-8601, '' = immediate) — the GAP
+   *  `scheduledAt` create field; the server lands 'scheduled' when set. */
+  scheduledAt?: string;
+  /** Auto-relist toggle — maps to `autoRelistMax` ∈ {0..3} on the wire
+   *  (GAP auto_relist_max contract; this flow caps at 3). */
+  autoRelist?: boolean;
   mediaDraftItems: ListingMediaDraftItem[];
   completeness: ListingCompletenessResult;
   isOffline: boolean;
@@ -64,7 +82,6 @@ interface ListingPublishPipelineParams {
   navigation: NativeStackNavigationProp<RootStackParamList>;
   uploadQueueRef: React.MutableRefObject<MediaUploadQueue>;
   setMediaDraftItems: React.Dispatch<React.SetStateAction<ListingMediaDraftItem[]>>;
-  setPhotos: React.Dispatch<React.SetStateAction<string[]>>;
   setErrors: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   setErrorMsg: React.Dispatch<React.SetStateAction<string | null>>;
 }
@@ -82,6 +99,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     title,
     desc,
     tags,
+    sustainabilityTags,
     price,
     originalPrice,
     minOfferPct,
@@ -92,12 +110,17 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     size,
     condition,
     startingBid,
+    reservePrice,
+    auctionDurationHours,
     shareCountInput,
     sharePriceInput,
     offeringWindowHours,
     authPhotos,
     shippingMethod,
     shippingPayer,
+    attributes,
+    scheduledAt,
+    autoRelist,
     mediaDraftItems,
     completeness,
     isOffline,
@@ -105,7 +128,6 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     navigation,
     uploadQueueRef,
     setMediaDraftItems,
-    setPhotos,
     setErrors,
     setErrorMsg,
   } = params;
@@ -144,6 +166,24 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     return null;
   }, [sellDraft.serverListingId, sellDraft.serverPublication]);
 
+  /** Auto-relist cap for the wire — omitted entirely when the surface
+   *  doesn't carry the toggle, so flows without it never write a floor. */
+  const wireAutoRelistMax = autoRelist === undefined ? undefined : autoRelist ? 3 : 0;
+
+  /**
+   * The attributes map safe to send on the wire. The server's gate is
+   * `attributes !== undefined` → full registry validation (create and
+   * patch both enforce it), so an empty or registry-incomplete map is
+   * omitted rather than sent: a partial specifics edit must never sink a
+   * draft save, and publish's own validation already blocks incomplete
+   * required specifics before this point. */
+  const wireAttributes = useCallback((): ListingAttributes | undefined => {
+    if (!attributes || Object.keys(attributes).length === 0) return undefined;
+    return validateListingAttributes(category, attributes, condition, subcategory).ok
+      ? attributes
+      : undefined;
+  }, [attributes, category, condition, subcategory]);
+
   /**
    * PATCH body for a listing row that already exists server-side (a saved
    * draft being re-saved or activated). Sends the full editable field set —
@@ -176,6 +216,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       return {
         title: title.trim(),
         description: composeDescriptionWithTags(desc.trim(), tags),
+        sustainabilityTags: [...sustainabilityTags],
         priceGbp: Number(sanitizeDecimalInput(price)),
         category: category || undefined,
         subcategory: subcategory || undefined,
@@ -188,13 +229,21 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
         acceptsOffers,
         status: targetStatus,
+        // FE1 commerce fields — nullable `scheduledAt` clears a pending
+        // go-live on re-save ('' → null); attributes travel only when the
+        // map survives registry validation (an incomplete required-schema
+        // map would 422 the whole save — the publish path's own error
+        // pass blocks it first anyway).
+        attributes: wireAttributes(),
+        ...(scheduledAt !== undefined ? { scheduledAt: scheduledAt || null } : {}),
+        ...(wireAutoRelistMax !== undefined ? { autoRelistMax: wireAutoRelistMax } : {}),
         imageUrl: coverUrl,
         coverFinalizationId: coverItem ? ctx.uploadedFinalizationByAssetId[coverItem.id] : undefined,
         attachmentOrder: attachmentOrder.length > 0 ? attachmentOrder : undefined,
         removedAttachmentIds: removedAttachmentIds.length > 0 ? removedAttachmentIds : undefined,
       };
     },
-    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer],
+    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, sustainabilityTags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, wireAttributes, scheduledAt, wireAutoRelistMax],
   );
 
   /** Persist only the resumable parts of the context in the sell draft. */
@@ -255,6 +304,12 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       sharePriceInput,
       authPhotosLength: authPhotos.length,
       startingBid,
+      // Item specifics — only validated when the surface carries the
+      // field (undefined keeps the lenient legacy contract).
+      category,
+      subcategory,
+      condition,
+      attributes,
     });
 
     // Offer floor — mirrors the backend contract (integer 0–100 or unset).
@@ -332,6 +387,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         mediaDraftItems,
         title: trimmedTitle,
         description: composeDescriptionWithTags(trimmedDescription, tags),
+        sustainabilityTags,
         priceGbp: numericPrice,
         category,
         subcategory: subcategory || undefined,
@@ -344,6 +400,12 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
         acceptsOffers,
         sellerId: currentUser.id,
+        // FE1 commerce fields — attributes only ride the wire as a
+        // registry-valid map; '' schedules clear (omitted) and the
+        // server lands 'scheduled' when the instant is present.
+        attributes: wireAttributes(),
+        scheduledAt: scheduledAt || undefined,
+        autoRelistMax: wireAutoRelistMax,
         existingRecovery: recovery,
         onStageChange: setPublicationStage,
       },
@@ -380,7 +442,6 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       setPublicationStage('completed');
       clearSellDraft();
       setMediaDraftItems([]);
-      setPhotos([]);
       queue.reset();
       haptics.success();
       // Performance mark: listing creation complete.
@@ -397,7 +458,20 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
           status: committedStatus,
         });
       } else {
-        navigation.replace('CreateAuction', { listingId: result.listingId });
+        // Carry the seller's auction economics into the wizard — the sell
+        // form collects startingBid/reservePrice/duration, and before this
+        // they were silently discarded while CreateAuctionScreen recomputed
+        // its own defaults (E3 §3). `auctionPrefill` is the param contract
+        // F3's read side consumes; empty inputs are omitted so the screen
+        // keeps its own defaults for anything left blank.
+        navigation.replace('CreateAuction', {
+          listingId: result.listingId,
+          auctionPrefill: buildCreateAuctionPrefill({
+            startingBid,
+            reservePrice,
+            auctionDurationHours,
+          }),
+        });
       }
     } else {
       // Recovery context is authoritative at failure time — no stale reads.
@@ -418,7 +492,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     isPublishingRef.current = false;
     setIsPublishing(false);
-  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, price, minOfferPct, acceptsOffers, startingBid, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setPhotos, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, buildServerPatch]);
+  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireAutoRelistMax, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, buildServerPatch]);
 
   /**
    * Server-side draft save — the backend accepts `status: 'draft'` creates
@@ -446,10 +520,14 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     const trimmedTitle = title.trim();
     const trimmedDescription = desc.trim();
     const numericPrice = Number(sanitizeDecimalInput(price));
+    // The POST /listings schema floor for a draft save — shared predicate
+    // (draftMinimumViolations) so this gate can never drift from the
+    // backend minimums it mirrors.
+    const violations = draftMinimumViolations({ trimmedTitle, trimmedDescription, numericPrice });
     const draftErrors: Record<string, string> = {};
-    if (trimmedTitle.length < 3) draftErrors.title = t('listing.create.errorAddTitle');
-    if (trimmedDescription.length < 10) draftErrors.description = t('listing.create.errorAddDescription');
-    if (!Number.isFinite(numericPrice) || numericPrice < 0) draftErrors.price = t('listing.create.errorValidPrice');
+    if (violations.title) draftErrors.title = t('listing.create.errorAddTitle');
+    if (violations.description) draftErrors.description = t('listing.create.errorAddDescription');
+    if (violations.price) draftErrors.price = t('listing.create.errorValidPrice');
     const parsedFloor = parseMinOfferPct(minOfferPct);
     if (!parsedFloor.ok) draftErrors.minOfferPct = t('listing.create.errorMinOfferPct');
     if (Object.keys(draftErrors).length > 0) {
@@ -475,7 +553,8 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
           mode: listingMode === 'auction' ? 'auction' : 'sell_now',
           mediaDraftItems,
           title: trimmedTitle,
-          description: composeDescriptionWithTags(trimmedDescription, tags),
+        description: composeDescriptionWithTags(trimmedDescription, tags),
+        sustainabilityTags,
           priceGbp: numericPrice,
           category: category || undefined,
           subcategory: subcategory || undefined,
@@ -488,6 +567,9 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
           minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
           acceptsOffers,
           sellerId: currentUser.id,
+          attributes: wireAttributes(),
+          scheduledAt: scheduledAt || undefined,
+          autoRelistMax: wireAutoRelistMax,
           targetStatus: 'draft',
           allowNoMedia: true,
           existingRecovery: recovery,
@@ -534,7 +616,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       // saved draft does not read as a publish outcome.
       setPublicationStage((s) => (s === 'completed' ? 'idle' : s));
     }
-  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, uploadQueueRef, serverRecoveryContext, buildServerPatch, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast]);
+  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, scheduledAt, wireAutoRelistMax, wireAttributes, uploadQueueRef, serverRecoveryContext, buildServerPatch, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast]);
 
   return {
     isPublishing,

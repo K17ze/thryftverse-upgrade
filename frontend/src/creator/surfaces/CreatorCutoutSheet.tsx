@@ -125,7 +125,7 @@ export function CreatorCutoutSheet({
       RNImage.getSize(imageUri, (w: number, h: number) => {
         setImageSize({ width: w, height: h });
         // Fit within display area
-        const maxW = screenWidth - Space.md * 2;
+        const maxW = screenWidth - Space.xl;
         const maxH = screenWidth * 0.6;
         const ratio = Math.min(maxW / w, maxH / h);
         setDisplaySize({ width: w * ratio, height: h * ratio });

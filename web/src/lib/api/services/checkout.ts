@@ -142,6 +142,45 @@ export async function fetchLivePaymentMethods(
   return (payload.items ?? []).map(mapLivePaymentMethod);
 }
 
+export interface StripeSetupIntent {
+  setupIntentId: string;
+  setupIntentClientSecret: string;
+  publishableKey: string;
+}
+
+/** Create the owner-bound provider SetupIntent used by Stripe.js Elements.
+ * The idempotency key is per card-add attempt; raw card details never pass
+ * through the application API. */
+export async function createStripeSetupIntent(idempotencyKey: string): Promise<StripeSetupIntent> {
+  const payload = await fetchJson<{ ok: boolean; setupIntentId?: string; setupIntentClientSecret?: string; publishableKey?: string; error?: string }>(
+    '/v2/payments/setup-intents',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idempotencyKey }) },
+    { maxRetries: 0 },
+  );
+  if (!payload.ok || !payload.setupIntentId || !payload.setupIntentClientSecret || !payload.publishableKey) {
+    throw new Error(payload.error ?? 'Secure card setup could not be started');
+  }
+  return { setupIntentId: payload.setupIntentId, setupIntentClientSecret: payload.setupIntentClientSecret, publishableKey: payload.publishableKey };
+}
+
+export interface StripeOrderIntent {
+  paymentIntentClientSecret: string;
+  publishableKey: string;
+}
+
+/** Browser return/SCA handoff for an already-created order payment intent. */
+export async function createStripeOrderIntent(orderId: string): Promise<StripeOrderIntent> {
+  const payload = await fetchJson<{ ok: boolean; paymentIntentClientSecret?: string; publishableKey?: string; error?: string }>(
+    `/v2/payments/orders/${encodeURIComponent(orderId)}/sheet`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' },
+    { maxRetries: 0 },
+  );
+  if (!payload.ok || !payload.paymentIntentClientSecret || !payload.publishableKey) {
+    throw new Error(payload.error ?? 'Browser payment authentication is unavailable');
+  }
+  return { paymentIntentClientSecret: payload.paymentIntentClientSecret, publishableKey: payload.publishableKey };
+}
+
 // ── Shipping quotes (POST /shipping/quote) ───────────────────────────────────
 // Same endpoint commerceService.fetchShippingQuote calls, with the fuller
 // input the checkout needs: preferredCarrierId (the buyer's selection hint —

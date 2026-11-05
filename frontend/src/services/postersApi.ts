@@ -2,6 +2,7 @@ import { fetchJson } from '../lib/apiClient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getFreshPosters, POSTER_TEMPLATES } from '../data/posters';
 import { ENABLE_RUNTIME_MOCKS } from '../constants/runtimeFlags';
+import { POSTER_DEFAULT_BACKGROUND } from '../creator/core/projectStore/composition/constants';
 
 const POSTER_STORY_CACHE_KEY = 'thryftverse.poster-stories.cache.v1';
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -121,6 +122,8 @@ export type PosterMediaType = 'image' | 'video' | 'text';
 
 export interface PosterFrame {
   id: string;
+  /** Server-issued identity of the published frame media. */
+  mediaAssetId?: string | null;
   /** Playback URL — an m3u8 master playlist for processed videos. */
   mediaUrl: string;
   /** JPEG preview for video frames — use wherever a still image is needed. */
@@ -238,7 +241,7 @@ function getDevelopmentPosterStories(): PosterStory[] {
         mediaType: poster.image ? 'image' : 'text',
         sortOrder: 0,
         durationMs: 5000,
-        backgroundColor: template?.thumbnailColor ?? '#1A1A1A',
+        backgroundColor: template?.thumbnailColor ?? POSTER_DEFAULT_BACKGROUND,
         textOverlay: null,
         stickers: [],
         viewCount: 0,

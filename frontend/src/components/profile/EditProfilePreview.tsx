@@ -7,13 +7,14 @@ import {
   Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, AvatarSize, ProfileLayout, Scrim } from '../../theme/designTokens';
+import { Space, Radius, Stroke, AvatarSize, ProfileLayout, Scrim, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { UploadProgressRing, useLingeringActive } from '../flagship/FlagshipProfileMedia';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Motion } from '../../theme/motionTokens';
+import { IconSize } from '../../theme/iconTokens';
 
 const COVER_H = ProfileLayout.coverHeightEdit;
 const AVATAR_SIZE = AvatarSize.edit;
@@ -144,18 +145,18 @@ export function EditProfilePreview({
             accessibilityRole="button"
             accessibilityLabel={t('accessibility.changeAvatar')}
             disabled={isUploadingAvatar}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={HitSlop.around(Control.chromeCompact)}
           >
             {showAvatarRing ? (
               <UploadProgressRing
                 progress={avatarUploadProgress}
                 active={isUploadingAvatar}
-                size={20}
+                size={IconSize.md}
               />
             ) : hasAvatarError ? (
-              <AppIcon concept="error" variant="filled" size={13} color="dangerText" decorative />
+              <AppIcon concept="error" variant="filled" size={IconSize.xs} color="dangerText" decorative />
             ) : (
-              <AppIcon concept="camera" variant="filled" size={13} color="textInverse" decorative />
+              <AppIcon concept="camera" variant="filled" size={IconSize.xs} color="textInverse" decorative />
             )}
           </Pressable>
         </View>
@@ -199,7 +200,7 @@ function createStyles(colors: ThemeColors) {
   coverFallbackInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   coverFallbackText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -209,14 +210,14 @@ function createStyles(colors: ThemeColors) {
     bottom: 0,
     left: 0,
     right: 0,
-    height: 50 },
+    height: Space.xxl + Space.xxs },
   editCoverBtn: {
     position: 'absolute',
     right: Space.md,
     bottom: Space.md,
-    width: 44,
-    height: 44,
-    borderRadius: Radius.xxl,
+    width: Control.hit,
+    height: Control.hit,
+    borderRadius: Radius.full,
     backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center',
@@ -234,7 +235,7 @@ function createStyles(colors: ThemeColors) {
   avatarWrap: {
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2,
+    borderRadius: Radius.full,
     borderWidth: Stroke.emphasis,
     borderColor: colors.background,
     backgroundColor: colors.surface,
@@ -245,18 +246,18 @@ function createStyles(colors: ThemeColors) {
   avatarImage: {
     width: AVATAR_SIZE - Stroke.emphasis * 2,
     height: AVATAR_SIZE - Stroke.emphasis * 2,
-    borderRadius: (AVATAR_SIZE - Stroke.emphasis * 2) / 2 },
+    borderRadius: Radius.full },
   avatarFallback: {
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center' },
   editAvatarBtn: {
     position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 30,
-    height: 30,
-    borderRadius: Radius.xl,
+    right: -Space.xxs,
+    bottom: -Space.xxs,
+    width: Control.chromeCompact,
+    height: Control.chromeCompact,
+    borderRadius: Radius.full,
     backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
@@ -271,7 +272,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing,
     marginBottom: Space.xxs },
   username: {
     fontSize: TypographyV2.body.size,

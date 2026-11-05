@@ -44,7 +44,8 @@ import { parseApiError } from '../../lib/apiClient';
 import {
   createIzeMintQuote,
   createStripeIntentSheet,
-  buyIze } from '../../services/walletApi';
+  buyIze,
+  lookupBuyIzeByIdempotencyKey } from '../../services/walletApi';
 import {
   configureStripeMobile,
   getStripeReturnUrl } from '../../platform/payments/stripeMobile';
@@ -427,6 +428,29 @@ export function AddMoneySheet({
       onCompleted();
     } catch (error) {
       const parsed = parseApiError(error, 'Unable to add 1ZE right now.');
+      // A lost response is not a failed purchase. The buy writes its own
+      // idempotency row, so resolve the ambiguity before telling the buyer
+      // anything: an acknowledged result is a completed top-up.
+      const key = fiatBuyKeyRef.current;
+      if (key && (parsed.isNetworkError || parsed.status === undefined || parsed.status >= 500)) {
+        const lookup = await lookupBuyIzeByIdempotencyKey(userId, key);
+        if (lookup.status === 'acknowledged') {
+          const p = lookup.value;
+          fiatBuyKeyRef.current = null;
+          setAmountInput('');
+          const purchaseCurrency = (p.fiatCurrency as SupportedCurrencyCode) ?? FIAT_BALANCE_CURRENCY;
+          setReceipt({
+            title: `${formatIzeAmount(p.izeAmount)} added to your wallet`,
+            subtitle: `Paid ${formatFromFiat(p.fiatAmount, purchaseCurrency, { displayMode: 'fiat' })} · Fee (${formatFeeRateFromBasisPoints(p.feeBps)}) ${formatFromFiat(p.feeFiat, purchaseCurrency, { displayMode: 'fiat' })} · 1ZE received ${formatIzeAmount(p.izeAmount)}` });
+          onCompleted();
+          return;
+        }
+        show(
+          'We could not confirm that top-up yet. It will appear here once it settles — do not start another one.',
+          'info',
+        );
+        return;
+      }
       show(parsed.message, 'error');
     } finally {
       setIsProcessing(false);
@@ -746,7 +770,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     borderRadius: Radius.lg,
     borderWidth: Stroke.standard },

@@ -262,6 +262,8 @@ export interface UploadedMedia {
   /** Processor-measured post-orientation geometry. */
   width?: number | null;
   height?: number | null;
+  /** Processor-measured duration for finalized audio/video assets. */
+  durationMs?: number | null;
 }
 
 const MEDIA_PROCESSING_TIMEOUT_MS = 90_000;
@@ -564,6 +566,7 @@ export async function finalizePresignedMedia(
     blurhash: resolvedAsset?.blurhash ?? null,
     width: resolvedAsset?.width ?? null,
     height: resolvedAsset?.height ?? null,
+    durationMs: resolvedAsset?.durationMs ?? null,
   };
 }
 

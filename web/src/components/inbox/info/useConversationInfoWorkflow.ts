@@ -15,6 +15,7 @@ import { CLOSED_CONFIRM, type ConfirmSheetState } from '../ConfirmSheet';
 import type { MemberActionsTarget } from '../MemberActionsSheet';
 import type { QuickAction } from '../QuickActions';
 import { useSharedMedia, type SharedMediaItem } from '../SharedMediaGrid';
+import { prefersReducedMotion } from '@/lib/motion/tokens';
 import {
   conversationCreatedAt,
   fixtureConversation,
@@ -98,7 +99,10 @@ export function useConversationInfoWorkflow(conversationId: string) {
   }, [isGuest, router]);
 
   const scrollTo = (ref: React.RefObject<HTMLDivElement | null>) =>
-    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    ref.current?.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    });
 
   // Shared actions
   const handleToggleMute = () => {

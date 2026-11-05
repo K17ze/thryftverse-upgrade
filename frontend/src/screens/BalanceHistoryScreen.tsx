@@ -275,9 +275,9 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: 56,
-    gap: Space.sm + 2 },
+    gap: Space.smPlus },
   txIcon: {
     width: 36,
     height: 36,
@@ -308,7 +308,7 @@ function createStyles(colors: ThemeColors) {
   separator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.borderSubtle,
-    marginLeft: Space.md + 36 + Space.sm + 2 },
+    marginLeft: Space.md + 36 + Space.smPlus },
   loadMoreBtn: {
     alignItems: 'center',
     paddingVertical: Space.md,

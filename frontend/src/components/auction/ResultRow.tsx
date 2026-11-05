@@ -106,7 +106,7 @@ function createStyles(colors: ThemeColors) {
       height: Space.xxl + Space.xl + Space.xl - 4 },
     resultBody: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     resultTitle: {
       fontSize: TypographyV2.bodyStrong.size,
       lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -124,7 +124,7 @@ function createStyles(colors: ThemeColors) {
     resultActionWrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     resultActionLabel: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

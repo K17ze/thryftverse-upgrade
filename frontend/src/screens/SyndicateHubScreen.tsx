@@ -1,4 +1,5 @@
 import React from 'react';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -44,7 +45,7 @@ import {
 } from '../components/coown';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { useConnectivity } from '../hooks/useConnectivity';
-import { formatCoOwnGbp } from '../utils/currency';
+import { formatCoOwnGbp, formatRatePercent, percentNumberToRatio } from '../utils/currency';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type SortOption = CoOwnSortOption;
@@ -552,6 +553,9 @@ export default function CoOwnHubScreen() {
           {([
             ['Orders', () => navigation.navigate('CoOwnOrderHistory')],
             ['Income', () => navigation.navigate('DistributionHistory')],
+            ['Recurring orders', () => navigation.navigate('CoOwnRecurring')],
+            ['Annual statements', () => navigation.navigate('CoOwnStatements')],
+            ['My issuances', () => navigation.navigate('CoOwnIssuances')],
             ['Price alerts', () => navigation.navigate('CoOwnPriceAlerts')],
             ['Guide to Co-Own', () => navigation.navigate('CoOwnOnboarding')],
             ['Issue an asset', () => navigation.navigate('CreateCoOwn')],
@@ -623,7 +627,7 @@ export default function CoOwnHubScreen() {
 
   // eBay watching-row grammar: the price and its day move are one glance.
   const formatMove = React.useCallback(
-    (pct: number) => `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`,
+    (pct: number) => formatRatePercent(percentNumberToRatio(pct), 1, { signed: true }),
     []
   );
   const moveDirection = React.useCallback(
@@ -1050,7 +1054,7 @@ export default function CoOwnHubScreen() {
         }}
         scrollEventThrottle={16}
         onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.4}
+        onEndReachedThreshold={ListPrefetch.roster}
         ListFooterComponent={listFooter}
         refreshControl={
           <RefreshControl
@@ -1072,7 +1076,7 @@ const styles = StyleSheet.create({
   departmentDestinationText: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily },
   refreshFailure: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, gap: Space.smMd },
   refreshFailureText: { flex: 1, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
-  refreshRetry: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  refreshRetry: { minHeight: Control.hit, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   listContent: {
     paddingBottom: Space.xxl,
   },
@@ -1122,7 +1126,7 @@ const styles = StyleSheet.create({
   sectionHeadingGroup: {
     flex: 1,
     minWidth: 0,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   sectionTitle: {
     fontSize: TypographyV2.screenTitle.size,
@@ -1136,7 +1140,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   sectionActionText: {
     fontSize: TypographyV2.meta.size,
@@ -1150,7 +1154,7 @@ const styles = StyleSheet.create({
     width: POSITION_CARD_GAP,
   },
   inlineState: {
-    minHeight: Space.xxl + Space.xxl + Space.xxl - 24,
+    minHeight: Space.xxl + Space.xxl + Space.lg,
     marginHorizontal: Space.md,
     paddingVertical: Space.md,
     flexDirection: 'row',
@@ -1167,7 +1171,7 @@ const styles = StyleSheet.create({
   inlineStateBody: {
     flex: 1,
     minWidth: 0,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   inlineStateTitle: {
     fontSize: TypographyV2.bodyStrong.size,

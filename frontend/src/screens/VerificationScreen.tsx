@@ -3,13 +3,12 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RootStackParamList } from '../navigation/types';
 import { Space } from '../theme/designTokens';
-import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
+import { FlagshipHeader, FlagshipScreen, FlagshipState, SkeletonBlock } from '../components/flagship'
 import {
   VerificationStatusSection,
   KycFlowCard,
   Dac7Section,
   VerificationFooter } from '../components/verification';
-import { SkeletonBlock } from '../components/flagship';
 import { useVerificationStatus, useKycFlow, useDac7Flow } from '../hooks/verification';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 

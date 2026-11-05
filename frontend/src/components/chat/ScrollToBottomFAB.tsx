@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography , Space, Radius, Elevation  } from '../../theme/designTokens';
+import { Elevation, Radius, Space, Stroke, Typography, ZIndex } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -61,7 +61,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     position: 'absolute',
     bottom: Space.xl + 52,
     right: Space.md,
-    zIndex: 10,
+    zIndex: ZIndex.elevated,
   },
   button: {
     width: 44,
@@ -85,7 +85,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: Space.xs,
-    borderWidth: 2,
+    borderWidth: Stroke.emphasis,
     borderColor: colors.background,
   },
   badgeText: {

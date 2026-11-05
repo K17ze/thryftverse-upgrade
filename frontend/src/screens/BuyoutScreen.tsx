@@ -12,6 +12,7 @@ import { useToast } from '../context/ToastContext';
 import { parseApiError } from '../lib/apiClient';
 import { fetchCoOwnAssetById, fetchCoOwnHoldings, createCoOwnBuyoutOffer, listCoOwnBuyoutOffers, acceptCoOwnBuyoutOffer, MarketCoOwnAsset, MarketCoOwnBuyoutOffer } from '../services/marketApi';
 import { AppButton } from '../components/ui/AppButton';
+import { PriceInput } from '../components/price/PriceInput';
 import { CachedImage } from '../components/CachedImage';
 import { Space, Radius, DockConstants, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -370,15 +371,17 @@ export default function BuyoutScreen() {
         {/* Buyout offer form — flat section */}
         {!ownsAll && (
           <View style={styles.formSection}>
-            <Text style={[styles.formLabel, { color: colors.textSecondary }]}>Offer price (GBP £)</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary }]}
+            <Text style={[styles.formLabel, { color: colors.textSecondary }]}>Offer price</Text>
+            {/* Currency travels inside the field (DEP-048 grammar), resolved from
+                the reader's currency — this label used to hard-code "GBP £" and
+                misstate the currency for every non-GBP reader. */}
+            <PriceInput
+              variant="field"
               value={offerPrice}
               onChangeText={setOfferPrice}
-              placeholder="e.g. 500.00"
-              placeholderTextColor={colors.textMuted}
               keyboardType="decimal-pad"
-              accessibilityLabel="Offer price in pounds"
+              placeholder="e.g. 500.00"
+              accessibilityLabel="Offer price"
             />
 
             <Text style={[styles.formLabel, { color: colors.textSecondary, marginTop: Space.md }]}>Target units (optional)</Text>

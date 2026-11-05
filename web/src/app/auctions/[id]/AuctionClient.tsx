@@ -50,6 +50,7 @@ import {
 } from '@/lib/api/services/auctions';
 import { fetchListingById } from '@/lib/api/services/listings';
 import { fetchSellerSummary } from '@/lib/api/services/users';
+import { fetchAuctionBidTerms } from '@/lib/api/services/auctions';
 import { listingById, userById } from '@/lib/data/fixtures';
 import { mapListingToDiscoverySummary } from '@/lib/contracts/domain';
 import { getCategoryFocalPoint, getPrimaryMedia } from '@/lib/utils/media';
@@ -109,6 +110,12 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
     queryFn: ({ signal }) => fetchSellerSummary(auction!.sellerId, signal),
     enabled: LIVE && Boolean(auction?.sellerId),
     staleTime: 5 * 60_000,
+  });
+  const bidTermsQuery = useQuery({
+    queryKey: ['auction-bid-terms', id, user?.id ?? 'guest'],
+    queryFn: ({ signal }) => fetchAuctionBidTerms(id, signal),
+    enabled: LIVE && Boolean(id),
+    staleTime: 10_000,
   });
 
   const listing = auction
@@ -281,6 +288,7 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
               listing={listing}
               hasListing={!!listing}
               bids={bids}
+              bidTerms={bidTermsQuery.data ?? null}
             />
             {/* Seller's destructive verb — same precondition the board
                 row enforces (running, no terminal stamp, no bound winner)
@@ -321,7 +329,7 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
               bids={bids ?? []}
               viewerId={viewerId}
               viewerIsSeller={isSeller}
-              canRetract={auction.lifecycle === 'live' && !isSeller && user != null}
+              canRetract={bidTermsQuery.data?.retraction.viewer?.canRetract ?? (auction.lifecycle === 'live' && !isSeller && user != null)}
               onRetract={(bid) => {
                 setRetractError(null);
                 setRetractTarget(bid);

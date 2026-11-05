@@ -10,13 +10,15 @@ import Reanimated, {
   useSharedValue,
   useAnimatedStyle } from 'react-native-reanimated';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 interface AttachmentReviewSheetProps {
   visible: boolean;
@@ -73,7 +75,7 @@ export function AttachmentReviewSheet({
           </Text>
           <Pressable
             onPress={onClose}
-            hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 12, right: 12 }}
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
             accessibilityLabel={t('attachments.cancelAttachment')}
             accessibilityRole="button"
           >
@@ -132,9 +134,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Radius.xl,
     paddingBottom: Space.xxl + Space.sm },
   handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
+    width: SheetChrome.grabber.width,
+    height: SheetChrome.grabber.height,
+    borderRadius: SheetChrome.grabber.borderRadius,
     alignSelf: 'center',
     marginTop: Space.sm },
   header: {
@@ -144,7 +146,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingTop: Space.sm,
     paddingBottom: Space.xs,
-    minHeight: 44 },
+    minHeight: SheetChrome.header.minHeight },
   headerTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,

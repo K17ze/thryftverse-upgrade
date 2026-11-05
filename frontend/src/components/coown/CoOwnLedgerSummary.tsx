@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface CoOwnLedgerSummaryProps {
@@ -142,13 +142,12 @@ const styles = StyleSheet.create({
   itemValue: {
     fontSize: TypographyV2.priceList.size,
     fontFamily: TypographyV2.priceList.fontFamily,
-    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
   itemLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
   },
   // Phase 6: mark-used + window

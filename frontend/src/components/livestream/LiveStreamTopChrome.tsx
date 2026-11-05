@@ -7,7 +7,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Control, Radius, Space, ZIndex } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
@@ -134,7 +134,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingHorizontal: Space.sm,
-    zIndex: 10 },
+    zIndex: ZIndex.elevated },
   topLeftCluster: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -157,7 +157,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sellerNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2,
+    gap: Space.xxs,
     flexShrink: 1 },
   sellerName: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -177,7 +177,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   viewerMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   viewerText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

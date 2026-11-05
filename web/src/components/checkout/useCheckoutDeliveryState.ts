@@ -266,22 +266,23 @@ export function useCheckoutDeliveryState({
           !covered &&
           !quotePending &&
           group.items.some((item) => failedQuoteIds.has(item.id));
-        // Live: the Σ-per-item charge each option would bill the parcel —
-        // keyed by quoteId for the option sheet. The carrier resolved is
-        // the one the payment path would bind (liveParcelQuote's pick
-        // rule applied to this option), not necessarily the option's own
-        // — a carrier the parcel can't serve falls back to the first
-        // server-issued quote. Omitted while pending so no row can show
-        // a per-item figure as if it were the charge.
+        // QuoteId → actual option charge. Live follows the server quote
+        // picker; fixtures reuse the chosen seller quote for each item.
         let optionChargesGbp: Record<string, number> | undefined;
-        if (DATA_MODE === 'live' && !covered) {
+        const buyerPaidCount = group.items.filter((item) => item.shippingPayer !== 'seller').length;
+        const configuredCombined = combinedPostage?.get(group.sellerId);
+        const isCombinedPostage =
+          (configuredCombined ?? (DATA_MODE !== 'live' && group.seller?.combinedPostage === true)) &&
+          buyerPaidCount > 1;
+        if (!covered) {
           optionChargesGbp = {};
           for (const q of quotes) {
-            const boundCarrier = pickItemShippingQuote(
-              resolved ?? [],
-              q.carrierId,
-            )?.carrierId;
-            const charge = parcelChargeFor(group, boundCarrier);
+            const charge = DATA_MODE === 'live'
+              ? parcelChargeFor(
+                  group,
+                  pickItemShippingQuote(resolved ?? [], q.carrierId)?.carrierId,
+                )
+              : q.priceFromGbp * (isCombinedPostage ? 1 : buyerPaidCount);
             if (charge != null) optionChargesGbp[q.quoteId] = charge;
           }
         }
@@ -294,17 +295,14 @@ export function useCheckoutDeliveryState({
           quotes,
           selected,
           chargedItemCount:
-            DATA_MODE === 'live' && !covered
-              ? // W30-A: seller-covered items bill £0 — the charged count
-                // is the buyer-paid lines only.
-                group.items.filter((item) => item.shippingPayer !== 'seller').length
-              : undefined,
+            !covered && !isCombinedPostage ? buyerPaidCount : undefined,
           optionChargesGbp,
+          combinedPostage: isCombinedPostage,
           quotePending,
           quoteFailed,
         };
       }),
-    [groups, delivery, liveQuotes, failedQuoteIds, liveParcelQuote, parcelChargeFor, selectedAddress],
+    [groups, delivery, liveQuotes, failedQuoteIds, liveParcelQuote, parcelChargeFor, selectedAddress, combinedPostage],
   );
 
   const effectiveDelivery = useMemo<DeliverySelection>(() => {

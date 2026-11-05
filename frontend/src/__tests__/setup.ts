@@ -183,7 +183,15 @@ vi.mock('react-native-reanimated', () => {
       in: (f: any) => f,
       ease: (t: any) => t,
       cubic: (t: any) => t,
+      // Reanimated ships two bezier builders: `bezier` returns an
+      // `EasingFunctionFactory` ({ factory() }) and `bezierFn` returns the
+      // callable curve. `quad` exists because `easeOut` is built from it. A
+      // mock that omits a builder turns a module-scope token definition into an
+      // import-time crash for every test that touches it, so all of the shapes
+      // `motionTokens.ts` probes are modelled here.
       bezier: () => (t: any) => t,
+      bezierFn: (_x1: number, _y1: number, _x2: number, _y2: number) => (t: any) => t,
+      quad: (t: any) => t,
       linear: (t: any) => t,
     },
   };

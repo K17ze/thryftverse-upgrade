@@ -61,7 +61,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.dangerText,
   },
   retryBtn: {
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs + 1,
     borderRadius: RadiusRoleValue.compactControl,
     borderWidth: Stroke.standard,

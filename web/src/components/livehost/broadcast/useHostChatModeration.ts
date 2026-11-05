@@ -44,6 +44,7 @@ export function useHostChatModeration({
     initialViewers ?? null,
   );
   const [messages, setMessages] = useState<LiveChatMessage[]>([]);
+  const [pinnedMessageId, setPinnedMessageId] = useState<string | null>(null);
   const [chatters, setChatters] = useState<HostChatter[]>([]);
   const [mutedViewers, setMutedViewers] = useState<
     liveService.MutedStreamViewer[]
@@ -65,6 +66,8 @@ export function useHostChatModeration({
       seller: m.isSeller,
       mine: myId != null && m.userId === myId,
       userId: m.userId,
+      held: m.moderationState === 'quarantined',
+      moderationState: m.moderationState,
     }),
     [myId],
   );
@@ -103,8 +106,10 @@ export function useHostChatModeration({
 
     const load = async () => {
       try {
-        const rows = await liveService.fetchStreamChatMessages(sessionId);
+        const snapshot = await liveService.fetchStreamChatSnapshot(sessionId);
+        const rows = snapshot.messages;
         if (cancelled) return;
+        setPinnedMessageId(snapshot.pinnedMessage?.id ?? null);
         seenIds.current = new Set(rows.map((r) => r.id));
         const map = chatterMapRef.current;
         for (const r of rows) {
@@ -167,9 +172,11 @@ export function useHostChatModeration({
     if (!sid) return;
     if (phaseRef.current === 'live') {
       void liveService
-        .fetchStreamChatMessages(sid)
-        .then((rows) => {
+        .fetchStreamChatSnapshot(sid)
+        .then((snapshot) => {
           if (sessionIdRef.current !== sid) return;
+          const rows = snapshot.messages;
+          setPinnedMessageId(snapshot.pinnedMessage?.id ?? null);
           seenIds.current = new Set(rows.map((r) => r.id));
           const map = chatterMapRef.current;
           for (const r of rows) {
@@ -208,6 +215,15 @@ export function useHostChatModeration({
           | liveService.StreamChatMessage
           | undefined;
         if (message?.id) appendMessage(message);
+        return;
+      }
+      case 'live.chat.pinned': {
+        const message = payload.message as liveService.StreamChatMessage | undefined;
+        if (message) setPinnedMessageId(message.id);
+        return;
+      }
+      case 'live.chat.unpinned': {
+        setPinnedMessageId(null);
         return;
       }
       case 'live.viewer_count.update': {
@@ -331,15 +347,23 @@ export function useHostChatModeration({
     [sessionId],
   );
 
+  const pinMessage = useCallback(async (messageId: string | null) => {
+    if (!sessionId) return;
+    await liveService.setPinnedStreamChatMessage(sessionId, messageId);
+    setPinnedMessageId(messageId);
+  }, [sessionId]);
+
   return {
     viewerCount,
     messages,
+    pinnedMessageId,
     chatters,
     mutedViewers,
     send,
     muteViewer,
     unmuteViewer,
     kickViewer,
+    pinMessage,
     appendSystemLine,
   };
 }

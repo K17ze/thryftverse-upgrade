@@ -21,8 +21,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import {
-  useCoOwnAssets,
-  usePriceHistoryMap,
+  useCoOwnScreenerAssets,
 } from '@/lib/hooks/coown-queries';
 import type { CandlePoint, CoOwnAsset, PriceWindow } from '@/lib/contracts/coown';
 import { coOwnMarkGbp } from '@/lib/contracts/coown';
@@ -129,22 +128,16 @@ function LeaderboardSkeleton() {
 }
 
 export function LeaderboardView() {
-  const { data: assets, isLoading, isError, refetch } = useCoOwnAssets();
   const [period, setPeriod] = useState<Period>('24h');
   const [sort, setSort] = useState<SortState>({ key: 'volume', dir: 'desc' });
-
-  const assetIds = useMemo(() => (assets ?? []).map((a) => a.id), [assets]);
-  const history = usePriceHistoryMap(assetIds, PERIOD_WINDOW[period]);
-  const candlesById = useMemo(() => {
-    const map = new Map<string, CandlePoint[]>();
-    for (const h of history) map.set(h.assetId, h.candles);
-    return map;
-  }, [history]);
+  const {data:screener,isLoading,isError,refetch}=useCoOwnScreenerAssets(PERIOD_WINDOW[period]);
+  const assets=screener?.assets;
+  const candlesById=screener?.candlesById;
 
   const rows = useMemo<Row[]>(
     () =>
       (assets ?? []).map((asset) => {
-        const candles = candlesById.get(asset.id) ?? [];
+        const candles = candlesById?.[asset.id] ?? [];
         const movePct =
           windowReturn(candles) ?? (period === '24h' ? asset.marketMovePct24h : null);
         return { asset, candles, movePct, allocatedPct: pctAllocated(asset) };

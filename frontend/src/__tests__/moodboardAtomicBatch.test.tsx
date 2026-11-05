@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
+import { setAccountScope } from '../lib/accountScope';
 import TestRenderer, { act } from 'react-test-renderer';
 
 /**
@@ -365,6 +366,7 @@ const appliedResponse = (revision: number) => ({
   canonicalPatch: {} });
 
 beforeEach(() => {
+  setAccountScope('user-1');
   vi.useFakeTimers();
   vi.clearAllMocks();
   fakeDb.reset();
@@ -374,6 +376,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setAccountScope(null);
   vi.useRealTimers();
 });
 

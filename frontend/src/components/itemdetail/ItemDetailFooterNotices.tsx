@@ -87,7 +87,9 @@ const styles = StyleSheet.create({
   // ── Discovery ──
   recErrorRow: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.md,
+    // Section-gap rung — the tail notices keep the same 24pt section
+    // rhythm as the sections above them.
+    paddingVertical: Space.lg,
   },
   // ── Sync retry ──
   syncRetryWrap: {

@@ -125,12 +125,12 @@ const styles = StyleSheet.create({
   copyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   shippingLabelBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingVertical: Space.sm + 2,
+    gap: Space.xsSm,
+    paddingVertical: Space.smPlus,
     marginTop: Space.xs,
     minHeight: Control.row },
   shippingLabelBtnText: {

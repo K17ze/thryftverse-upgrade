@@ -3,13 +3,14 @@ import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-na
 import { AppIcon } from '../common/AppIcon';
 import Svg, { Path, Defs, LinearGradient, Stop, Circle } from 'react-native-svg';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, Radius, Space } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { listCoOwnExecutions, MarketCoOwnExecution } from '../../services/marketApi';
 import { haptics } from '../../utils/haptics';
 import { formatCoOwnIze, formatRatePercent, groupedNumber, ratePercentSpoken } from '../../utils/currency';
 import { formatFullCount } from '../../utils/numberFormat';
+import { IconSize } from '../../theme/iconTokens';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -253,7 +254,7 @@ export function CoOwnPriceChart({
         </View>
         <Pressable
           onPress={handleRetry}
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityLabel="Retry price history load"
           accessibilityRole="button"
           style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
@@ -304,7 +305,7 @@ export function CoOwnPriceChart({
           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Price</Text>
           {/* Phase 2: last-age badge */}
           {lastAgeLabel && (
-            <View style={[styles.lastAgeBadge, { backgroundColor: (isStaleLast ? colors.warning : colors.textMuted) + '22' /* TODO: replace with subtle token once dynamic color is resolved */ }]}>
+            <View style={[styles.lastAgeBadge, { backgroundColor: isStaleLast ? colors.warningSubtle : colors.surfaceAlt }]}>
               <AppIcon concept="pending" size="micro" color={isStaleLast ? 'warningText' : 'textMuted'} decorative />
               <Text style={[styles.lastAgeText, { color: isStaleLast ? colors.warningText : colors.textMuted }]}>
                 {lastAgeLabel}
@@ -313,7 +314,7 @@ export function CoOwnPriceChart({
           )}
         </View>
         {hasMovement && (
-          <View style={[styles.changeBadge, { backgroundColor: `${changeColor}15` /* TODO: replace with subtle token once changeColor is resolved */ }]}>
+          <View style={[styles.changeBadge, { backgroundColor: isPositive ? colors.coownUpSubtle : colors.coownDownSubtle }]}>
             <AppIcon
               name={isPositive ? 'trending-up' : 'trending-down'}
               size="micro"
@@ -355,7 +356,7 @@ export function CoOwnPriceChart({
                   onPress={() => handlePeriodChange(p)}
                   activeOpacity={0.8}
                   scaleValue={0.97}
-                  hitSlop={8}
+                  hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityRole="button"
                   accessibilityLabel={`Price chart period: ${p}`}
                   accessibilityState={{ selected: isActive }}
@@ -390,7 +391,7 @@ export function CoOwnPriceChart({
                 accessibilityLabel={showVolume ? 'Hide volume bars' : 'Show volume bars'}
                 accessibilityState={{ selected: showVolume }}
               >
-                <AppIcon name="stats-chart-outline" size={13} color={showVolume ? 'brand' : 'textMuted'} decorative />
+                <AppIcon name="stats-chart-outline" size={IconSize.xs} color={showVolume ? 'brand' : 'textMuted'} decorative />
               </AnimatedPressable>
             )}
             {/* Phase 2: line/candle toggle */}
@@ -411,7 +412,7 @@ export function CoOwnPriceChart({
                 <AppIcon
                   concept="analytics"
                   variant={chartMode === 'candle' ? 'outline' : 'filled'}
-                  size={13}
+                  size={IconSize.xs}
                   color={chartMode === 'candle' ? 'brand' : 'textMuted'}
                   decorative
                 />
@@ -550,7 +551,6 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: -0.2,
   },
   changeBadge: {
     flexDirection: 'row',
@@ -584,7 +584,6 @@ const styles = StyleSheet.create({
   periodChipText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   chartWrap: {
     alignItems: 'center',
@@ -641,7 +640,6 @@ const styles = StyleSheet.create({
   footerLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
   },
   footerValue: {
     fontSize: TypographyV2.meta.size,
@@ -669,13 +667,11 @@ const styles = StyleSheet.create({
   lastAgeText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
   },
   // ── Phase 2: change timestamp ──
   changeTimestamp: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
   },
   // ── Phase 2: controls row ──
   controlsRow: {
@@ -700,7 +696,6 @@ const styles = StyleSheet.create({
   sparseNote: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
     textAlign: 'center',
     marginTop: Space.xs,
   },
@@ -736,7 +731,7 @@ const styles = StyleSheet.create({
   },
   retryBtn: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center',

@@ -93,22 +93,64 @@ const MINOR_UNITS = 100;
  * never moves a score, while the count includes them because they render in the review list the
  * reader sees. Same filter `routes/sellers.ts` uses for the public seller profile, so a card and
  * a profile cannot disagree about the same seller.
+ *
+ * The three pieces below are the whole rule. Both shapes — the scalar-subquery SELECT-list
+ * fragment used by the chat queries and `publishedReviewJoinSql` used by row-set readers such as
+ * search cards — interpolate exactly these, so a change to eligibility or to either aggregate
+ * cannot drift between the two.
  */
+const PUBLISHED_REVIEW_ELIGIBILITY = `COALESCE(ps.state, 'published') IN ('published', 'restored')`;
+const PUBLISHED_REVIEW_AVG_EXPRESSION = 'AVG(r.rating) FILTER (WHERE NOT r.is_auto)::numeric(3,2)';
+const PUBLISHED_REVIEW_COUNT_EXPRESSION = 'COUNT(*)::text';
+
+/** The FROM/WHERE half of the rule, bound to the seller column of the driving row. */
+const publishedReviewSource = (sellerRef: string): string => `
+            FROM order_reviews r
+            LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+           WHERE r.seller_id = ${sellerRef}
+             AND ${PUBLISHED_REVIEW_ELIGIBILITY}`;
+
 const PUBLISHED_REVIEW_AGGREGATE = `
-        (
-          SELECT AVG(r.rating) FILTER (WHERE NOT r.is_auto)::numeric(3,2)
-            FROM order_reviews r
-            LEFT JOIN review_publication_state ps ON ps.review_id = r.id
-           WHERE r.seller_id = l.seller_id
-             AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+        (SELECT ${PUBLISHED_REVIEW_AVG_EXPRESSION}${publishedReviewSource('l.seller_id')}
         ) AS avg_rating,
-        (
-          SELECT COUNT(*)::text
-            FROM order_reviews r
-            LEFT JOIN review_publication_state ps ON ps.review_id = r.id
-           WHERE r.seller_id = l.seller_id
-             AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+        (SELECT ${PUBLISHED_REVIEW_COUNT_EXPRESSION}${publishedReviewSource('l.seller_id')}
         ) AS review_count`;
+
+/**
+ * The same rule as a LEFT JOIN LATERAL fragment over `sellerRef` (a seller-id column on the
+ * driving row — the alias-parameter grammar `reachJoinSql` uses in sellerReach.ts). It exists for
+ * readers that project MANY rows at once: a search page joins the aggregate once per statement
+ * instead of running a query per card, and a caller that exposes a rating floor can put its
+ * predicate on `seller_reviews.avg_rating` before LIMIT/OFFSET, so the page, the match count and
+ * the floor all describe the same seller set. The chat queries keep the scalar-subquery shape
+ * above because their SELECT lists already carry it; both shapes are built from the SAME three
+ * pieces, so the rule is defined once.
+ *
+ * `sellerRef` is interpolated into SQL, so callers must pass a trusted column reference (the
+ * repo's existing SQL-fragment helpers take the same contract) — never user input.
+ */
+export function publishedReviewJoinSql(sellerRef: string): string {
+  return `
+      LEFT JOIN LATERAL (
+        SELECT ${PUBLISHED_REVIEW_AVG_EXPRESSION} AS avg_rating,
+               ${PUBLISHED_REVIEW_COUNT_EXPRESSION} AS review_count${publishedReviewSource(sellerRef)}
+      ) seller_reviews ON true`;
+}
+
+/**
+ * The same rule as a scalar subquery returning the rounded average rating for
+ * `sellerRef`. This is the shape a WHERE predicate needs: the facet and histogram
+ * statements aggregate `listings` with their own GROUP BY and cannot join a
+ * LATERAL into it without a rewrite, yet they must apply exactly the same seller
+ * floor as the results route. Built from the same three pieces, so the rule stays
+ * defined once.
+ *
+ * `sellerRef` is interpolated into SQL — pass a trusted column reference, never
+ * user input (same contract as `publishedReviewJoinSql`).
+ */
+export function publishedReviewAvgScalarSql(sellerRef: string): string {
+  return `(SELECT ${PUBLISHED_REVIEW_AVG_EXPRESSION}${publishedReviewSource(sellerRef)})`;
+}
 
 export interface ListingSellerStanding {
   listingId: string;

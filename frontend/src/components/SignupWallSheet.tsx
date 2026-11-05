@@ -5,7 +5,7 @@ import { AppIcon } from './common/AppIcon';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, FontFamily } from '../theme/designTokens';
+import { FontFamily, LetterSpacing, Radius, Space } from '../theme/designTokens'
 import { TypographyV2 } from '../theme/typography.v2';
 import type { SignupAction } from '../hooks/useSignupWall';
 
@@ -164,7 +164,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textInverse,
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.bold,
-      letterSpacing: 0.2 },
+ },
     laterBtn: {
       height: 48,
       borderRadius: Radius.full,
@@ -175,4 +175,4 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textSecondary,
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.medium,
-      letterSpacing: 0.1 } });
+ } });

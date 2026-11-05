@@ -1,4 +1,5 @@
 import { sanitizeDecimalInput, sanitizeIntegerInput } from './currencyAuthoringFlows';
+import { limitCoOwnOrderPricePrecision } from '../../../packages/contracts/coown.js';
 import { gbpToMinor, mulGbpUnits, feeGbp, addGbp, subGbp, minorToGbp, parseGbpToMinor } from './money';
 
 export const CO_OWN_FEE_RATE = 0.01;
@@ -364,6 +365,7 @@ export interface TradeSubmitInput extends TradeQuoteInput {
   assetFound: boolean;
   eligibility: TradeEligibility;
   maxSellUnits: number;
+  maxUnits?: number;
 }
 
 export interface TradeSubmitDecision {
@@ -372,7 +374,7 @@ export interface TradeSubmitDecision {
   message: string;
 }
 
-export function sanitizeTradeQuantityInput(rawValue: string) {
+export function sanitizeTradeQuantityInput(rawValue: string, maxUnits = CO_OWN_MAX_UNITS) {
   const sanitized = sanitizeIntegerInput(rawValue);
   if (!sanitized) {
     return '';
@@ -383,11 +385,11 @@ export function sanitizeTradeQuantityInput(rawValue: string) {
     return '1';
   }
 
-  return String(Math.min(CO_OWN_MAX_UNITS, parsed));
+  return String(Math.min(maxUnits, parsed));
 }
 
 export function sanitizeTradePriceInput(rawValue: string) {
-  return sanitizeDecimalInput(rawValue);
+  return limitCoOwnOrderPricePrecision(sanitizeDecimalInput(rawValue));
 }
 
 export function buildTradeQuote(input: TradeQuoteInput): TradeQuote {
@@ -426,12 +428,13 @@ export function isTradeSubmitEnabled(input: {
   assetFound: boolean;
   eligibility: TradeEligibility;
   quote: TradeQuote;
+  maxUnits?: number;
 }) {
   return (
     input.assetFound
     && input.eligibility.ok
     && input.quote.isValidQty
-    && input.quote.quantity <= CO_OWN_MAX_UNITS
+    && input.quote.quantity <= (input.maxUnits ?? CO_OWN_MAX_UNITS)
     && (input.quote.orderMode === 'market' || input.quote.hasLimitPrice)
   );
 }
@@ -443,12 +446,13 @@ export function getTradeSubmitDisabledReason(input: {
   eligibility: TradeEligibility;
   quote: TradeQuote;
   hasIncompleteRights?: boolean;
+  maxUnits?: number;
 }): string | null {
   if (!input.assetFound) return 'Asset not loaded';
   if (input.hasIncompleteRights) return 'Rights incomplete — not yet tradable';
   if (!input.eligibility.ok) return input.eligibility.message ?? 'Trading restricted';
   if (!input.quote.isValidQty) return 'Enter a valid quantity';
-  if (input.quote.quantity > CO_OWN_MAX_UNITS) return `Maximum ${CO_OWN_MAX_UNITS} units per order`;
+  if (input.quote.quantity > (input.maxUnits ?? CO_OWN_MAX_UNITS)) return `Maximum ${input.maxUnits ?? CO_OWN_MAX_UNITS} units per order`;
   if (input.quote.orderMode === 'limit' && !input.quote.hasLimitPrice) return 'Enter a limit price';
   return null;
 }
@@ -480,11 +484,12 @@ export function evaluateTradeSubmit(input: TradeSubmitInput): TradeSubmitDecisio
     };
   }
 
-  if (quote.quantity > CO_OWN_MAX_UNITS) {
+  const maxUnits = input.maxUnits ?? CO_OWN_MAX_UNITS;
+  if (quote.quantity > maxUnits) {
     return {
       ok: false,
       kind: 'error',
-      message: `Quantity must be between 1 and ${CO_OWN_MAX_UNITS}`,
+      message: `Quantity must be between 1 and ${maxUnits}`,
     };
   }
 

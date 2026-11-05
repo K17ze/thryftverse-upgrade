@@ -29,7 +29,8 @@ import type {
   ItemDetailOverlayVisibility,
   ItemDetailOverlayControls,
 } from '../../hooks/itemDetail/useItemDetailOverlays';
-import { Space, FontFamily, Control, IconGrammar } from '../../theme/designTokens';
+import { Space, FontFamily, Control, IconGrammar, Radius } from '../../theme/designTokens';
+import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -302,7 +303,6 @@ export function ItemDetailSheets({
           </Text>
           <AnimatedPressable
             onPress={dismiss.qa}
-            hitSlop={12}
             style={styles.sheetCloseTarget}
             scaleValue={0.98}
             hapticFeedback="light"
@@ -404,6 +404,9 @@ export function ItemDetailSheets({
           title: displayTitle,
           price: item.price ?? 0,
           image: item.images?.[0],
+          offerFloorGbp: item.offerFloorGbp ?? null,
+          shippingPayer: commerce.shippingPayer ?? null,
+          shippingMethod: commerce.shippingMethod ?? null,
         } : null}
         sellerId={item?.sellerId ?? item?.seller?.id ?? null}
         onSent={onOfferSent}
@@ -485,7 +488,10 @@ const styles = StyleSheet.create({
   },
   // ── Purchase details ──
   purchaseSheetHeader: {
-    minHeight: Space.md * 4,
+    // Published sheet-header height (Pinterest `comp_sheet_header_min_height`
+    // = 64dp via `ChromeGeometry.sheetHeader`) — one header grammar for
+    // every sheet this screen raises.
+    minHeight: SheetChrome.header.minHeight,
     paddingLeft: Space.md,
     paddingRight: Space.xs,
     paddingVertical: Space.sm,
@@ -501,7 +507,7 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
   },
   purchaseSheetSubtitle: {
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.regular,
@@ -516,6 +522,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
     paddingVertical: Space.md,
+    // Same published sheet-header height as the purchase and condition
+    // sheets (`ChromeGeometry.sheetHeader` = 64dp) — one header grammar.
+    minHeight: SheetChrome.header.minHeight,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   qaSheetTitle: {
@@ -530,7 +539,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   overflowTitle: {
-    fontSize: TypographyV2.body.size,
+    fontSize: TypographyV2.sectionTitle.size,
+    lineHeight: TypographyV2.sectionTitle.lineHeight,
     fontFamily: FontFamily.semibold,
   },
   overflowRow: {
@@ -545,9 +555,11 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.medium,
   },
   conditionDot: {
-    width: Space.xs + 2,
-    height: Space.xs + 2,
-    borderRadius: (Space.xs + 2) / 2,
+    width: Space.xsSm,
+    height: Space.xsSm,
+    // Circle = pill shape (CIRCLE_SHAPE_TOKEN) — identical to the dot in
+    // the "Item details" evidence block, one grammar for the same mark.
+    borderRadius: Radius.full,
     flexShrink: 0,
   },
   // ── Condition definition sheet ──
@@ -561,7 +573,7 @@ const styles = StyleSheet.create({
     paddingLeft: Space.md,
     paddingRight: Space.xs,
     paddingVertical: Space.sm,
-    minHeight: Control.row + Space.sm,
+    minHeight: SheetChrome.header.minHeight,
   },
   conditionSheetTitle: {
     fontSize: TypographyV2.sectionTitle.size,
@@ -584,8 +596,8 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
   },
   conditionSheetDefinition: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + Space.xs,
+    fontSize: TypographyV2.bodyCopy.size,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     fontFamily: FontFamily.regular,
   },
   // ── Condition evidence gallery jump ──

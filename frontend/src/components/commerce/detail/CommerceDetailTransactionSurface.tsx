@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space } from '../../../theme/designTokens';
+import { LetterSpacing, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { CommerceDetailFamily } from './types';
 
@@ -227,14 +227,14 @@ const styles = StyleSheet.create({
   // label for horizontal space. The gap creates clear hierarchy.
   primaryRow: {
     flexDirection: 'column',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     // Bound the column inside the auction headline row so the value's
     // shrink-to-fit has a width to fit into and the state aside is
     // never pushed off-screen.
     flexShrink: 1,
     minWidth: 0 },
   primaryRowCoOwn: {
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   label: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -250,14 +250,14 @@ const styles = StyleSheet.create({
   primaryValueAuction: {
     fontSize: TypographyV2.display.size + 2,
     lineHeight: TypographyV2.display.lineHeight + 2,
-    letterSpacing: -0.8 },
+ },
   primaryValueCoOwn: {
     // Pillar 1: rescale from 32pt (display) to 20pt (priceList). The
     // identity block already owns the dominant 20pt price; the market
     // tab must not duplicate it at a larger size. Tabular figures kept.
     fontSize: TypographyV2.priceList.size,
     lineHeight: TypographyV2.priceList.lineHeight,
-    letterSpacing: -0.3 },
+ },
   // Subordinate conversion line — the local-currency equivalent under
   // the dominant value. Same demotion grammar as the auction value
   // lockup (featured 28pt → local 14pt) and the Buy Now sheet's

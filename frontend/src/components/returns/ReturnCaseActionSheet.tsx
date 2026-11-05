@@ -65,11 +65,11 @@ import {
   returnCaseShipmentCorrection,
 } from '../../utils/returnCase';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { HitSlop, Radius, Space } from '../../theme/designTokens';
+import { FontFamily, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { FontFamily } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
 import type { ReturnCaseActionSheetState } from '../../hooks/useReturnCaseActionSheet';
+import { IconSize } from '../../theme/iconTokens';
 
 /** Fixed widths for the reading state: bars in the shape of the controls they are
  *  waiting for, deterministic, so nothing reflows when the case arrives. */
@@ -213,7 +213,7 @@ export function ReturnCaseActionSheet<T>({
               }}
               accessibilityRole="button"
               accessibilityLabel="Read this return again"
-              hitSlop={HitSlop.around(12)}
+              hitSlop={HitSlop.around(IconSize.micro)}
               style={({ pressed }) => [
                 styles.retry,
                 pressed && styles.retryPressed,

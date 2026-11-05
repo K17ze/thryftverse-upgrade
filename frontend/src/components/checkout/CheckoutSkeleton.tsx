@@ -3,7 +3,9 @@ import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Control } from '../../theme/designTokens';
+import { Space, FontFamily, Control, CommerceLayout } from '../../theme/designTokens';
+import { CHECKOUT_ACTION_MIN_HEIGHT } from './CheckoutFooter';
+import { CHECKOUT_SELECTION_ROW_MIN_HEIGHT, CHECKOUT_SELECTION_ICON_SLOT } from './CheckoutSelectionRow';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 
@@ -46,20 +48,30 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
       paddingVertical: Space.sm,
     },
     skeletonImage: {
-      width: 72,
-      height: 72,
+      // The live CheckoutItemSummary media box, named — not an approximate
+      // square (wave-34 item 11 / VNT-039: the loading state declares the
+      // final geometry, so populating a populated checkout never reflows).
+      width: CommerceLayout.checkoutItemMediaWidth,
+      height: CommerceLayout.checkoutItemMediaHeight,
       borderRadius: RadiusRoleValue.mediaThumbnail,
       backgroundColor: colors.surfaceAlt,
     },
     skeletonTextCol: {
       flex: 1,
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       paddingVertical: Space.xs,
     },
     skeletonLine: {
-      height: 14,
+      // Line placeholders stand in for real text rows, so they take the
+      // real rows' heights (VNT-039; same grammar as ProductDetailSkeleton
+      // and the masonry skeletons). 14pt under-reserved both body (20) and
+      // meta (16) lines — the whole column grew when data landed.
+      height: TypographyV2.body.lineHeight,
       borderRadius: RadiusRoleValue.compactControl,
       backgroundColor: colors.surfaceAlt,
+    },
+    skeletonLineMeta: {
+      height: TypographyV2.meta.lineHeight,
     },
     skeletonLineShort: {
       width: '60%',
@@ -72,26 +84,26 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
       alignItems: 'center',
       gap: Space.md,
       paddingVertical: Space.md,
+      minHeight: CHECKOUT_SELECTION_ROW_MIN_HEIGHT,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
     skeletonIcon: {
-      width: 22,
-      height: 22,
+      width: CHECKOUT_SELECTION_ICON_SLOT,
+      height: CHECKOUT_SELECTION_ICON_SLOT,
       borderRadius: RadiusRoleValue.pillAvatar,
       backgroundColor: colors.surfaceAlt,
     },
     skeletonRowText: {
       flex: 1,
-      gap: Space.xs,
-    },
+      gap: Space.xxs },
     skeletonFooter: {
       position: 'absolute',
       bottom: 0,
       left: 0,
       right: 0,
       paddingHorizontal: Space.md,
-      paddingTop: Space.sm + 2,
+      paddingTop: Space.smPlus,
       paddingBottom: Math.max(insets.bottom, Space.md),
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
@@ -99,7 +111,7 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
       gap: Space.sm,
     },
     skeletonPayBtn: {
-      height: 52,
+      height: CHECKOUT_ACTION_MIN_HEIGHT,
       borderRadius: RadiusRoleValue.pillAvatar,
       backgroundColor: colors.surfaceAlt,
     },
@@ -126,7 +138,7 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
           <View style={skeletonStyles.skeletonImage} />
           <View style={skeletonStyles.skeletonTextCol}>
             <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineMedium]} />
-            <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineShort]} />
+            <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineMeta, skeletonStyles.skeletonLineShort]} />
           </View>
         </View>
         {/* Delivery address row skeleton */}
@@ -134,7 +146,7 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
           <View style={skeletonStyles.skeletonIcon} />
           <View style={skeletonStyles.skeletonRowText}>
             <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineShort]} />
-            <View style={[skeletonStyles.skeletonLine, { width: '90%' }]} />
+            <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineMeta, { width: '90%' }]} />
           </View>
         </View>
         {/* Delivery method row skeleton */}
@@ -142,7 +154,7 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
           <View style={skeletonStyles.skeletonIcon} />
           <View style={skeletonStyles.skeletonRowText}>
             <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineShort]} />
-            <View style={[skeletonStyles.skeletonLine, { width: '70%' }]} />
+            <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineMeta, { width: '70%' }]} />
           </View>
         </View>
         {/* Payment method row skeleton */}
@@ -150,15 +162,15 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
           <View style={skeletonStyles.skeletonIcon} />
           <View style={skeletonStyles.skeletonRowText}>
             <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineShort]} />
-            <View style={[skeletonStyles.skeletonLine, { width: '80%' }]} />
+            <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineMeta, { width: '80%' }]} />
           </View>
         </View>
       </View>
       {/* Footer skeleton */}
       <View style={skeletonStyles.skeletonFooter}>
         <View style={skeletonStyles.skeletonTotalRow}>
-          <View style={[skeletonStyles.skeletonLine, { width: 50 }]} />
-          <View style={[skeletonStyles.skeletonLine, { width: 90 }]} />
+          <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineMeta, { width: 50 }]} />
+          <View style={[skeletonStyles.skeletonLine, skeletonStyles.skeletonLineMeta, { width: 90 }]} />
         </View>
         <View style={skeletonStyles.skeletonPayBtn} />
       </View>

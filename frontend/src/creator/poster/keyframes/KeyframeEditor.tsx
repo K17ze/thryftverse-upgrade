@@ -543,7 +543,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     letterSpacing: LetterSpacing.normal },
   deleteButton: {
-    width: 32,
-    height: 32,
+    width: Control.hit,
+    height: Control.hit,
     alignItems: 'center',
     justifyContent: 'center' } });

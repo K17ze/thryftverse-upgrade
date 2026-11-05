@@ -2,8 +2,9 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke} from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface CoOwnEducationTopic {
   icon: React.ComponentProps<typeof AppIcon>['name'];
@@ -85,7 +86,7 @@ export function CoOwnEducationCard({
           accessibilityLabel={learnMoreLabel}
         >
           <Text style={[styles.learnMoreText, { color: colors.textPrimary }]}>{learnMoreLabel}</Text>
-          <AppIcon concept="forward" variant="filled" size={15} color="textPrimary" decorative />
+          <AppIcon concept="forward" variant="filled" size={IconSize.sm} color="textPrimary" decorative />
         </Pressable>
       ) : null}
     </View>
@@ -102,7 +103,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
-    letterSpacing: -0.3,
   },
   topicsList: {
     gap: 0,
@@ -126,7 +126,6 @@ const styles = StyleSheet.create({
   topicTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: -0.2,
   },
   topicText: {
     fontSize: TypographyV2.metaCopy.size,

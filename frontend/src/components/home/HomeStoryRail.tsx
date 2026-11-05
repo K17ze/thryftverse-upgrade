@@ -40,7 +40,7 @@ export function HomeStoryRail({ postersLoading, posters }: HomeStoryRailProps) {
               key={`poster-skeleton-${index}`}
               width={POSTER_CARD_WIDTH}
               height={POSTER_CARD_HEIGHT}
-              borderRadius={RadiusRoleValue.mediaThumbnail}
+              borderRadius={Radius.xl}
             />
           ))}
         </HorizontalRail>
@@ -135,19 +135,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   posterTile: {
     width: POSTER_CARD_WIDTH,
     height: POSTER_CARD_HEIGHT,
-    borderRadius: RadiusRoleValue.contentBlock,
+    borderRadius: Radius.xl,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: colors.surfaceAlt },
   posterTileRing: {
     width: POSTER_CARD_WIDTH,
     height: POSTER_CARD_HEIGHT,
-    borderRadius: RadiusRoleValue.contentBlock + Stroke.emphasis,
+    borderRadius: Radius.rail,
     borderWidth: Stroke.emphasis,
     borderColor: colors.brand },
   posterTileInner: {
     flex: 1,
-    borderRadius: RadiusRoleValue.contentBlock,
+    borderRadius: Radius.xl,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: colors.surfaceAlt },

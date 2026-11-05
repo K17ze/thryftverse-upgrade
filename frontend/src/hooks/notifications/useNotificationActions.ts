@@ -204,23 +204,10 @@ export function useNotificationActions({
     [navigation, show, notifications, setNotifications, setNotificationCount, onMutated]
   );
 
-  /**
-   * Quiet action affordance ("Dispatch now", "Review offer"). Semantically
-   * this is an open — mark read, then follow the resolved route — so it
-   * delegates to the open path rather than duplicating it.
-   */
-  const handleActionPress = React.useCallback(
-    (notification: NotificationCard) => {
-      void handleOpenNotification(notification);
-    },
-    [handleOpenNotification]
-  );
-
   return {
     handleSwipeMarkRead,
     handleSwipeDismiss,
     handleMarkAllAsRead,
     handleOpenNotification,
-    handleActionPress,
   };
 }

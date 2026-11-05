@@ -168,9 +168,9 @@ const styles = StyleSheet.create({
   discoverLinkInline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginTop: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     paddingHorizontal: Space.smMd,
     alignSelf: 'center',
   },

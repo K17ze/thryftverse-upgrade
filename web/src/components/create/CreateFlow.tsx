@@ -11,7 +11,7 @@
  * GET /posters?creatorId=&status=draft; discard is DELETE on each route.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,7 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
 import * as creator from '@/lib/api/services/creator';
 import type { CreatorDraft } from '@/lib/api/services/creator';
+import type { CreatorDocument } from '@/lib/api/services/creator';
 import { dropDraftReceipt } from '@/lib/creator/draftReceipts';
 import { parseApiError } from '@/lib/api/http';
 import { timeAgo } from '@/lib/utils/format';
@@ -31,8 +32,12 @@ import { isCameraCaptureSupported } from '@/lib/media/cameraSupport';
 import { CreateCameraSheet } from './CreateCameraSheet';
 import { LookComposer } from './LookComposer';
 import { PosterComposer } from './PosterComposer';
+import { CanonicalDocumentComposer } from './CanonicalDocumentComposer';
+import { canonicalDocumentFromLegacyDraft } from '@/lib/creator/migrateLegacyDraft';
+import { creatorFlowOwnerGeneration } from '@/lib/creator/ownerGeneration';
 
-type Mode = 'entry' | 'look' | 'poster';
+type Mode = 'entry' | 'look' | 'poster' | 'document';
+type DraftEntry = CreatorDraft | CreatorDocument;
 
 const CHOICES: { mode: 'look' | 'poster'; icon: AppIconName; title: string; sub: string }[] = [
   {
@@ -50,13 +55,29 @@ const CHOICES: { mode: 'look' | 'poster'; icon: AppIconName; title: string; sub:
 ];
 
 export function CreateFlow() {
+  const { user, isGuest, sessionLoading } = useSession();
+  const ownerGeneration = creatorFlowOwnerGeneration(user?.id, isGuest);
+  return (
+    <CreateFlowForOwner
+      key={ownerGeneration}
+      user={user}
+      isGuest={isGuest}
+      sessionLoading={sessionLoading}
+    />
+  );
+}
+
+function CreateFlowForOwner({
+  user,
+  isGuest,
+  sessionLoading,
+}: Pick<ReturnType<typeof useSession>, 'user' | 'isGuest' | 'sessionLoading'>) {
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
-  const { user, isGuest, sessionLoading } = useSession();
 
   const [mode, setMode] = useState<Mode>('entry');
-  const [resume, setResume] = useState<CreatorDraft | null>(null);
+  const [resume, setResume] = useState<DraftEntry | null>(null);
   const [confirmDiscardId, setConfirmDiscardId] = useState<string | null>(null);
   const [discardingId, setDiscardingId] = useState<string | null>(null);
   const [draftsError, setDraftsError] = useState<string | null>(null);
@@ -69,6 +90,7 @@ export function CreateFlow() {
    *  an effect so SSR and unsupported browsers never render a dead
    *  affordance; the honest fallback is the upload entry alone. */
   const [cameraSupported, setCameraSupported] = useState(false);
+  const recoveredAttempts = useRef(false);
 
   useEffect(() => {
     setCameraSupported(isCameraCaptureSupported());
@@ -76,7 +98,11 @@ export function CreateFlow() {
 
   const draftsQuery = useQuery({
     queryKey: ['creator-drafts', user?.id],
-    queryFn: ({ signal }) => creator.fetchCreatorDrafts(user!.id, signal),
+    queryFn: async ({ signal }) => {
+      const [legacy, canonical] = await Promise.all([creator.fetchCreatorDrafts(user!.id, signal), creator.fetchCreatorDocuments(signal)]);
+      const canonicalIds = new Set(canonical.map((doc) => doc.id));
+      return [...canonical, ...legacy.filter((draft) => !canonicalIds.has(draft.id))] as DraftEntry[];
+    },
     // Draft rows are live-backend entities — fixture mode has no
     // look/poster draft source, so the honest tray is an empty list, not
     // a dead request to :4000.
@@ -88,11 +114,30 @@ export function CreateFlow() {
     void qc.invalidateQueries({ queryKey: ['creator-drafts'] });
   }, [qc]);
 
-  const discard = async (draft: CreatorDraft) => {
+  const recoverCreatorAttempts = useCallback(async () => {
+    if (DATA_MODE !== 'live' || !user?.id || isGuest || recoveredAttempts.current) return;
+    recoveredAttempts.current = true;
+    try {
+      const results = await creator.recoverPendingCreatorPublications(window.localStorage, user.id);
+      if (results.length) { toast.show(`Recovered ${results.length} publication${results.length === 1 ? '' : 's'}`, 'success'); refreshDrafts(); }
+    } catch (error: unknown) { recoveredAttempts.current = false; setDraftsError(parseApiError(error, 'A creator publication is awaiting recovery. Retry from this page.').message); }
+  }, [user?.id, isGuest, refreshDrafts, toast]);
+
+  useEffect(() => { void recoverCreatorAttempts(); }, [recoverCreatorAttempts]);
+
+  const discard = async (draft: DraftEntry) => {
     setDiscardingId(draft.id);
     setDraftsError(null);
     try {
-      if (draft.kind === 'look') await creator.deleteLook(draft.id);
+      if ('pages' in draft) {
+        await creator.deleteCreatorDocument(draft.id);
+        const legacy = draft.legacyDraft as { kind?: unknown; id?: unknown } | undefined;
+        if (typeof legacy?.id === 'string') {
+          if (legacy.kind === 'look') await creator.deleteLook(legacy.id);
+          else if (legacy.kind === 'poster') await creator.deletePoster(legacy.id);
+        }
+      }
+      else if (draft.kind === 'look') await creator.deleteLook(draft.id);
       else await creator.deletePoster(draft.id);
       dropDraftReceipt(draft.id);
       setConfirmDiscardId(null);
@@ -110,6 +155,48 @@ export function CreateFlow() {
     setResume(null);
     setInitialFile(null);
   }, []);
+
+  const startCanonicalStory = async () => {
+    const id = `cd_${globalThis.crypto?.randomUUID?.() ?? Date.now()}`;
+    try {
+      const document = await creator.createCreatorDocument({
+        id, type: 'poster', version: 1,
+        canvas: { aspectRatio: 9 / 16, background: { type: 'color', value: '#1a1a1a' } },
+        pages: [{ id: `${id}_page_1`, durationMs: 5000, layers: [{ id: `${id}_text_1`, type: 'text', x: 0.5, y: 0.5, width: 0.8, height: 0.2, scale: 1, rotation: 0, zIndex: 1, opacity: 1, payload: { text: 'Your story', textStyle: 'clean', alignment: 'center', opacity: 1 } }] }],
+        metadata: { title: '', caption: '', visibility: 'public', allowReplies: true, allowReactions: true },
+      });
+      setResume(document); setMode('document');
+    } catch (error: unknown) { setDraftsError(parseApiError(error, 'Couldn’t start a creator document').message); }
+  };
+
+  const startCanonicalDocument = async (type: 'look' | 'poster', file?: File) => {
+    const id = `cd_${globalThis.crypto?.randomUUID?.() ?? Date.now()}`;
+    try {
+      const document = await creator.createCreatorDocument({
+        id, type, version: 1,
+        canvas: { aspectRatio: type === 'poster' ? 9 / 16 : 4 / 5, background: { type: 'color', value: '#1a1a1a' } },
+        pages: [{ id: `${id}_page_1`, durationMs: type === 'poster' ? 5000 : undefined, layers: [] }],
+        metadata: { title: '', caption: '', visibility: 'public', ...(type === 'poster' ? { expiresInHours: 24, allowReplies: true, allowReactions: true } : {}) },
+      });
+      setResume(document);
+      setInitialFile(file ?? null);
+      setMode('document');
+    } catch (error: unknown) {
+      setDraftsError(parseApiError(error, 'Couldn’t start a creator document').message);
+    }
+  };
+
+  const openLegacyDraft = async (draft: CreatorDraft) => {
+    try {
+      const migrated = canonicalDocumentFromLegacyDraft(draft);
+      const document = await creator.createCreatorDocument(migrated);
+      setResume(document);
+      setInitialFile(null);
+      setMode('document');
+    } catch (error: unknown) {
+      setDraftsError(parseApiError(error, 'Couldn’t migrate this draft into the shared editor').message);
+    }
+  };
 
   // ── Session resolving — skeleton mirrors the entry geometry ────────
   if (sessionLoading) {
@@ -147,9 +234,10 @@ export function CreateFlow() {
 
   // ── Composers ──────────────────────────────────────────────────────
   if (mode === 'look') {
+    if (DATA_MODE === 'live') return resume && !('pages' in resume) && resume.kind === 'look' ? <LookComposer draft={resume} initialFile={initialFile ?? undefined} onDraftSaved={refreshDrafts} onBack={backToEntry} /> : null;
     return (
       <LookComposer
-        draft={resume?.kind === 'look' ? resume : undefined}
+        draft={resume && !('pages' in resume) && resume.kind === 'look' ? resume : undefined}
         initialFile={resume ? undefined : (initialFile ?? undefined)}
         onDraftSaved={refreshDrafts}
         onBack={backToEntry}
@@ -157,14 +245,18 @@ export function CreateFlow() {
     );
   }
   if (mode === 'poster') {
+    if (DATA_MODE === 'live') return resume && !('pages' in resume) && resume.kind === 'poster' ? <PosterComposer draft={resume} initialFile={initialFile ?? undefined} onDraftSaved={refreshDrafts} onBack={backToEntry} /> : null;
     return (
       <PosterComposer
-        draft={resume?.kind === 'poster' ? resume : undefined}
+        draft={resume && !('pages' in resume) && resume.kind === 'poster' ? resume : undefined}
         initialFile={resume ? undefined : (initialFile ?? undefined)}
         onDraftSaved={refreshDrafts}
         onBack={backToEntry}
       />
     );
+  }
+  if (mode === 'document' && resume && 'pages' in resume) {
+    return <CanonicalDocumentComposer document={resume} initialFile={initialFile ?? undefined} onBack={backToEntry} onSaved={refreshDrafts} />;
   }
 
   // ── Entry: mode picker + drafts ────────────────────────────────────
@@ -184,6 +276,8 @@ export function CreateFlow() {
         </Link>
       </header>
 
+      {DATA_MODE === 'live' ? <button type="button" onClick={() => void startCanonicalStory()} className="pressable mt-5 flex w-full items-center gap-4 border-y border-border-subtle py-4 text-left"><Icon name="layers" size={22} className="shrink-0 text-text-secondary" /><span className="min-w-0 flex-1"><span className="block text-body font-semibold text-text-primary">Start a layered story</span><span className="mt-0.5 block text-caption text-text-secondary">A story with multiple frames you can edit on mobile and web</span></span><Icon name="forward" size={18} className="text-text-muted" /></button> : null}
+
       <div className="mt-6 border-t border-border-subtle">
         {CHOICES.map((choice) => (
           <div key={choice.mode} className="border-b border-border-subtle">
@@ -192,7 +286,8 @@ export function CreateFlow() {
               onClick={() => {
                 setResume(null);
                 setInitialFile(null);
-                setMode(choice.mode);
+                if (DATA_MODE === 'live') void startCanonicalDocument(choice.mode);
+                else setMode(choice.mode);
               }}
               className="pressable flex w-full items-center gap-4 py-5 text-left"
             >
@@ -259,7 +354,7 @@ export function CreateFlow() {
             <button
               type="button"
               className="font-semibold underline underline-offset-2"
-              onClick={() => void draftsQuery.refetch()}
+              onClick={() => { recoveredAttempts.current = false; void recoverCreatorAttempts(); void draftsQuery.refetch(); }}
             >
               Retry
             </button>
@@ -269,18 +364,25 @@ export function CreateFlow() {
         ) : (
           <ul className="mt-3 divide-y divide-border-subtle">
             {drafts.map((draft) => (
-              <li key={`${draft.kind}:${draft.id}`} className="flex items-center gap-3 py-3">
+              <li key={`${'pages' in draft ? 'document' : draft.kind}:${draft.id}`} className="flex items-center gap-3 py-3">
                 <button
                   type="button"
                   onClick={() => {
+                    if ('pages' in draft && draft.collaboratorState === 'invited') {
+                      void creator.acceptCreatorInvitation(draft.id, user!.id).then(() => { toast.show('Creator invitation accepted', 'success'); refreshDrafts(); }).catch((error: unknown) => setDraftsError(parseApiError(error, 'Couldn’t accept invitation').message));
+                      return;
+                    }
+                    if (!('pages' in draft) && DATA_MODE === 'live') { void openLegacyDraft(draft); return; }
                     setResume(draft);
                     setInitialFile(null);
-                    setMode(draft.kind);
+                    setMode('pages' in draft ? 'document' : draft.kind);
                   }}
                   className="pressable flex min-w-0 flex-1 items-center gap-3 text-left"
-                  aria-label={`Resume ${draft.kind} draft`}
+                  aria-label={'pages' in draft && draft.collaboratorState === 'invited' ? `Accept invitation to ${draft.metadata.title || draft.type}` : `Resume ${'pages' in draft ? 'creator document' : `${draft.kind} draft`}`}
                 >
-                  {draft.mediaType === 'video' ? (
+                  {'pages' in draft ? (
+                    <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-muted"><Icon name="layers" size={18} /></span>
+                  ) : draft.mediaType === 'video' ? (
                     <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-muted">
                       <Icon name="play" size={18} />
                     </span>
@@ -294,11 +396,11 @@ export function CreateFlow() {
                   )}
                   <span className="min-w-0">
                     <span className="clamp-1 block text-body font-medium text-text-primary">
-                      {draft.kind === 'look' ? draft.title || 'Untitled look' : draft.caption || 'Poster draft'}
+                      {'pages' in draft ? draft.metadata.title || `Untitled ${draft.type}` : draft.kind === 'look' ? draft.title || 'Untitled look' : draft.caption || 'Poster draft'}
                     </span>
                     <span className="mt-0.5 block text-caption text-text-muted">
-                      {draft.kind === 'look' ? 'Look' : 'Poster'}
-                      {draft.createdAt ? ` · ${timeAgo(draft.createdAt)}` : ''}
+                      {'pages' in draft ? `${draft.type === 'look' ? 'Look' : 'Poster'} · ${draft.pages.length} frames${draft.collaboratorState === 'invited' ? ' · invitation — select to accept' : ''}` : draft.kind === 'look' ? 'Look' : 'Poster'}
+                      {(('pages' in draft ? (typeof draft.serverUpdatedAt === 'string' ? draft.serverUpdatedAt : '') : draft.createdAt) ?? '') ? ` · ${timeAgo('pages' in draft ? (typeof draft.serverUpdatedAt === 'string' ? draft.serverUpdatedAt : '') : draft.createdAt ?? '')}` : ''}
                     </span>
                   </span>
                 </button>
@@ -325,7 +427,7 @@ export function CreateFlow() {
                 ) : (
                   <button
                     type="button"
-                    aria-label={`Discard ${draft.kind} draft`}
+                    aria-label={`Discard ${'pages' in draft ? 'document' : draft.kind} draft`}
                     onClick={() => setConfirmDiscardId(draft.id)}
                     className="pressable flex h-11 w-11 shrink-0 items-center justify-center text-text-muted transition-colors hover:text-danger-text"
                   >
@@ -355,10 +457,10 @@ export function CreateFlow() {
             const file = files[0];
             const target = cameraFor;
             setCameraFor(null);
-            if (file && target) {
+          if (file && target) {
               setResume(null);
-              setInitialFile(file);
-              setMode(target);
+              if (DATA_MODE === 'live') void startCanonicalDocument(target, file);
+              else { setInitialFile(file); setMode(target); }
             }
           }}
           remainingSlots={1}

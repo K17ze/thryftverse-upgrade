@@ -3,7 +3,7 @@ import { View, Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { portfolioScreenStyles as styles } from './portfolioScreenStyles';
-import { Space } from '../../theme/designTokens';
+import { Control, Space } from '../../theme/designTokens';
 
 export interface PortfolioPositionsHeaderProps {
   onViewDistributions: () => void;
@@ -28,7 +28,7 @@ export function PortfolioPositionsHeader({
           accessibilityLabel="View distribution history"
           scaleValue={0.985}
           hapticFeedback="light"
-          style={{ minHeight: 44, justifyContent: 'center', paddingRight: Space.sm }}
+          style={{ minHeight: Control.hit, justifyContent: 'center', paddingRight: Space.sm }}
         >
           <Text style={[styles.sectionLink, { color: colors.textSecondary }]}>Distributions</Text>
         </AnimatedPressable>
@@ -38,7 +38,7 @@ export function PortfolioPositionsHeader({
           accessibilityLabel="Open market overview"
           scaleValue={0.985}
           hapticFeedback="light"
-          style={{ minHeight: 44, justifyContent: 'center', paddingRight: Space.sm }}
+          style={{ minHeight: Control.hit, justifyContent: 'center', paddingRight: Space.sm }}
         >
           <Text style={[styles.sectionLink, { color: colors.textSecondary }]}>Market overview</Text>
         </AnimatedPressable>

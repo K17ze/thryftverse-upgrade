@@ -101,6 +101,25 @@ export function BrowseActiveFilterBadges({
       onRemove: () => updateBrowseFilters({ condition: 'Any' }) });
   }
 
+  // The two newest facets get badges too — an applied offers/rating
+  // constraint the results screen never shows is a filter that looks like
+  // magic (same grammar as the discovery results chip rail).
+  if (browseFilters.minSellerRating != null) {
+    badges.push({
+      key: 'sellerRating',
+      label: t('filters:applied.sellerRating', { rating: String(browseFilters.minSellerRating) }),
+      accessibilityLabel: t('common:filters.removeSellerRating'),
+      onRemove: () => updateBrowseFilters({ minSellerRating: null }) });
+  }
+
+  if (browseFilters.openToOffers) {
+    badges.push({
+      key: 'openToOffers',
+      label: t('common:filters.openToOffers'),
+      accessibilityLabel: t('common:filters.removeOffers'),
+      onRemove: () => updateBrowseFilters({ openToOffers: false }) });
+  }
+
   return (
     <View style={styles.activeBadgeRow}>
       {badges.map((badge, idx) => (

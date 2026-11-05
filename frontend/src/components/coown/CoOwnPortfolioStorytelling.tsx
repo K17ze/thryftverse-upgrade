@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.sm,
   },
   staleWarningText: {

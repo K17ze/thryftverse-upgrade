@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
-import { Space, DockConstants, Radius, Control, Scrim, HitSlop } from '../theme/designTokens';
+import { Control, DockConstants, HitSlop, LetterSpacing, Radius, Scrim, Space, ZIndex } from '../theme/designTokens'
 import { TypographyV2 } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useStore } from '../store/useStore';
@@ -29,6 +29,87 @@ import { t } from '../i18n';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ListingPreview'>;
+type PreviewParams = NonNullable<RootStackParamList['ListingPreview']>['preview'];
+type TranslateFn = typeof t;
+type FormatFromFiatFn = ReturnType<typeof useFormattedPrice>['formatFromFiat'];
+
+/**
+ * Specification rows — the mode-independent part of the preview table.
+ * Exported so the field matrix is unit-testable without mounting the
+ * screen. Only facts the draft actually carries appear (truthful UI:
+ * absent fact = absent row, never a fabricated '—'). Shipping is NOT a
+ * spec row — the shipping table below owns those facts (the duplicated
+ * row-vs-table that made the same data render twice is removed here).
+ */
+export function buildPreviewSpecRows(
+  preview: PreviewParams | undefined,
+  translate: TranslateFn,
+): CommerceSpecRowItem[] {
+  const rows: CommerceSpecRowItem[] = [];
+  if (preview?.size) rows.push({ key: 'size', label: translate('preview.spec.size'), value: preview.size });
+  if (preview?.condition) rows.push({ key: 'condition', label: translate('preview.spec.condition'), value: preview.condition });
+  if (preview?.category) rows.push({ key: 'category', label: translate('preview.spec.category'), value: preview.category });
+  if (preview?.subcategory) rows.push({ key: 'subcategory', label: translate('preview.spec.subcategory'), value: preview.subcategory });
+  if (preview?.brand) rows.push({ key: 'brand', label: translate('preview.spec.brand'), value: preview.brand });
+  if (preview?.acceptsOffers !== undefined) {
+    rows.push({
+      key: 'offers',
+      label: translate('preview.spec.offers'),
+      value: preview.acceptsOffers
+        ? preview.minOfferPct != null
+          ? translate('preview.offers.abovePct', { pct: preview.minOfferPct })
+          : translate('preview.offers.accepted')
+        : translate('preview.offers.notAccepted'),
+    });
+  }
+  if (preview?.sustainabilityTags && preview.sustainabilityTags.length > 0) {
+    rows.push({ key: 'sustainability', label: translate('preview.spec.sustainability'), value: preview.sustainabilityTags.join(', ') });
+  }
+  return rows;
+}
+
+/**
+ * Auction economics rows — what the seller entered on the sell form's
+ * auction fields, rendered instead of a meaningless '—' price slot for
+ * `listingMode === 'auction'`. Reserve/duration rows are omitted when
+ * the draft carries no value for them.
+ */
+export function buildPreviewAuctionRows(
+  preview: PreviewParams | undefined,
+  formatFromFiat: FormatFromFiatFn,
+  translate: TranslateFn,
+): CommerceSpecRowItem[] {
+  const rows: CommerceSpecRowItem[] = [];
+  if (preview?.startingBid != null) {
+    rows.push({ key: 'startingBid', label: translate('preview.auction.startingBid'), value: formatFromFiat(preview.startingBid, 'GBP', { displayMode: 'fiat' }) });
+  }
+  if (preview?.reservePrice != null) {
+    rows.push({ key: 'reservePrice', label: translate('preview.auction.reserve'), value: formatFromFiat(preview.reservePrice, 'GBP', { displayMode: 'fiat' }) });
+  }
+  if (preview?.auctionDurationHours != null && Number.isFinite(preview.auctionDurationHours) && preview.auctionDurationHours > 0) {
+    rows.push({ key: 'duration', label: translate('preview.auction.duration'), value: translate('preview.auction.hours', { hours: preview.auctionDurationHours }) });
+  }
+  return rows;
+}
+
+/**
+ * The price slot in the identity block: an auction preview has no fixed
+ * price, so the slot carries the entered starting bid (its own value,
+ * not a '—' stand-in). Sell-now and co-own keep `price`.
+ */
+export function previewHeroPriceText(
+  preview: PreviewParams | undefined,
+  formatFromFiat: FormatFromFiatFn,
+): string | null {
+  if (preview?.listingMode === 'auction') {
+    return preview.startingBid != null
+      ? formatFromFiat(preview.startingBid, 'GBP', { displayMode: 'fiat' })
+      : null;
+  }
+  return preview?.price != null
+    ? formatFromFiat(preview.price, 'GBP', { displayMode: 'fiat' })
+    : null;
+}
 
 export default function ListingPreviewScreen({ navigation, route }: Props) {
   const { preview, origin } = route.params ?? {};
@@ -43,29 +124,20 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
   const photos = preview?.photos ?? [];
   const title = preview?.title?.trim() || t('preview.untitled');
   const hasRealTitle = !!preview?.title?.trim();
+  const isAuction = preview?.listingMode === 'auction';
   const priceText = preview?.price != null
     ? formatFromFiat(preview.price, 'GBP', { displayMode: 'fiat' })
     : null;
   const originalPriceText = preview?.originalPrice != null && preview.originalPrice > 0
     ? formatFromFiat(preview.originalPrice, 'GBP', { displayMode: 'fiat' })
     : null;
-  const hasDiscount = priceText != null && originalPriceText != null && preview!.originalPrice! > (preview!.price ?? 0);
+  const hasDiscount = !isAuction && priceText != null && originalPriceText != null && preview!.originalPrice! > (preview!.price ?? 0);
+  const heroPriceText = previewHeroPriceText(preview, formatFromFiat);
 
-  const specs = useMemo<CommerceSpecRowItem[]>(() => {
-    const rows: CommerceSpecRowItem[] = [];
-    if (preview?.size) rows.push({ key: 'size', label: t('preview.spec.size'), value: preview.size });
-    if (preview?.condition) rows.push({ key: 'condition', label: t('preview.spec.condition'), value: preview.condition });
-    if (preview?.category) rows.push({ key: 'category', label: t('preview.spec.category'), value: preview.category });
-    if (preview?.brand) rows.push({ key: 'brand', label: t('preview.spec.brand'), value: preview.brand });
-    if (preview?.shippingMethod) {
-      const method = preview.shippingMethod.charAt(0).toUpperCase() + preview.shippingMethod.slice(1);
-      const payer = preview.shippingPayer === 'seller' ? t('preview.freeShipping') : t('preview.buyerPays');
-      rows.push({ key: 'shipping', label: t('preview.spec.shipping'), value: `${method} · ${payer}` });
-    } else {
-      rows.push({ key: 'shipping', label: t('preview.spec.shipping'), value: t('preview.checkoutConfirmed') });
-    }
-    return rows;
-  }, [preview]);
+  const specs = useMemo<CommerceSpecRowItem[]>(() => buildPreviewSpecRows(preview, t), [preview]);
+  const auctionRows = useMemo<CommerceSpecRowItem[]>(
+    () => buildPreviewAuctionRows(preview, formatFromFiat, t),
+    [preview, formatFromFiat]);
 
   const shippingRows = useMemo<CommerceSpecRowItem[]>(() => [
     {
@@ -159,7 +231,7 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
           <ListingIdentityBlock
             brand={preview?.brand}
             title={title}
-            price={priceText ?? '—'}
+            price={heroPriceText ?? '—'}
             originalPrice={hasDiscount ? originalPriceText : null}
             hasDiscount={hasDiscount}
           />
@@ -178,6 +250,17 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
             </Text>
           </View>
         </View>
+
+        {/* ── 3b. AUCTION ECONOMICS ──
+            Only for listingMode === 'auction': what the seller actually
+            entered (bid floor, optional reserve, duration) — the fact a
+            '—' price slot could not express. */}
+        {isAuction && auctionRows.length > 0 && (
+          <View style={styles.sectionGroup}>
+            <Text style={styles.sectionHeading}>{t('preview.section.auction')}</Text>
+            <CommerceSpecTable items={auctionRows} />
+          </View>
+        )}
 
         {/* ── 4. SPECIFICATIONS ──
             eBay vi_pages_labels_values_table grammar: flat canvas, hairline
@@ -278,7 +361,7 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
-    zIndex: 10 },
+    zIndex: ZIndex.elevated },
   controlBtn: {
     // 44pt transparent target — the visible shape is the plate inside.
     width: Control.hit,
@@ -308,7 +391,7 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.scrimTextPrimary,
-    letterSpacing: 0.8 },
+ },
   authoringHint: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -319,7 +402,7 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
   contextRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm },
   contextText: {
@@ -375,5 +458,5 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginTop: Space.xs / 2 } });
+    marginTop: Space.xxs } });
 }

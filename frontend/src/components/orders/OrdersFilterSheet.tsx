@@ -7,9 +7,11 @@ import {
   ScrollView } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { Control, HitSlop, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { BottomSheet } from '../BottomSheet';
+import { IconSize } from '../../theme/iconTokens';
 
 export type FilterClassification =
   | 'all'
@@ -78,7 +80,7 @@ export function OrdersFilterSheet({
             </Text>
             <Pressable
               onPress={onClose}
-              hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}
+              hitSlop={{ top: HitSlop.around(IconSize.standard), bottom: HitSlop.around(IconSize.standard), left: 12, right: 12 }}
               accessibilityRole="button"
               accessibilityLabel="Close filter sheet"
             >
@@ -176,7 +178,7 @@ export function OrdersFilterSheet({
             <Pressable
               style={[styles.clearBtn, { borderColor: colors.border }]}
               onPress={handleClear}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.compact)}
               accessibilityRole="button"
               accessibilityLabel="Clear all filters"
             >
@@ -187,7 +189,7 @@ export function OrdersFilterSheet({
             <Pressable
               style={[styles.applyBtn, { backgroundColor: colors.brand }]}
               onPress={handleApply}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.compact)}
               accessibilityRole="button"
               accessibilityLabel="Apply filters"
             >
@@ -211,7 +213,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: Space.md,
-    minHeight: 44 },
+    minHeight: SheetChrome.header.minHeight },
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     lineHeight: TypographyV2.sectionTitle.lineHeight,
@@ -246,7 +248,7 @@ const styles = StyleSheet.create({
     borderWidth: Stroke.standard,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48 },
+    minHeight: Control.row },
   clearBtnText: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -257,7 +259,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48 },
+    minHeight: Control.row },
   applyBtnText: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,

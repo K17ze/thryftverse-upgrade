@@ -1,4 +1,12 @@
-import { ApiRequestError, clearAuthSession, fetchJson, getAuthSession, setAuthSession } from '../lib/apiClient';
+import {
+  ApiRequestError,
+  clearAuthSession,
+  fetchJson,
+  getAuthSession,
+  getAuthSessionGeneration,
+  setAuthSession,
+  setAuthSessionForGeneration,
+} from '../lib/apiClient';
 import type { FetchJsonOptions } from '../lib/apiClient';
 
 /**
@@ -176,6 +184,7 @@ export interface DisableTwoFactorInput {
 }
 
 interface AuthSessionPayload {
+  user: Pick<AuthUser, 'id'>;
   accessToken: string;
   refreshToken: string;
   accessTokenExpiresInSeconds: number;
@@ -227,6 +236,7 @@ function toFriendlyError(error: unknown, fallback: string) {
 
 async function persistAuthSession(payload: AuthSessionPayload) {
   await setAuthSession({
+    userId: payload.user.id,
     accessToken: payload.accessToken,
     refreshToken: payload.refreshToken,
     accessTokenExpiresInSeconds: payload.accessTokenExpiresInSeconds,
@@ -583,8 +593,25 @@ export async function verifyEmailOtp(input: {
   }
 }
 
+async function expireRestoredSession(expectedGeneration: number) {
+  if (getAuthSessionGeneration() !== expectedGeneration) return;
+  const { getAuthStoreGeneration, useStore } = await import('../store/useStore');
+  const storeGeneration = getAuthStoreGeneration();
+  if (getAuthSessionGeneration() !== expectedGeneration) return;
+
+  await clearAuthSession();
+  if (
+    getAuthSessionGeneration() === expectedGeneration + 1 &&
+    getAuthStoreGeneration() === storeGeneration &&
+    useStore.getState().isAuthenticated
+  ) {
+    useStore.getState().logout({ sessionExpired: true });
+  }
+}
+
 export async function restoreAuthSession() {
   const session = await getAuthSession();
+  const generation = getAuthSessionGeneration();
   if (!session?.refreshToken) {
     return null;
   }
@@ -599,11 +626,18 @@ export async function restoreAuthSession() {
     });
 
     if (!isAuthSuccess(payload)) {
-      await clearAuthSession();
+      await expireRestoredSession(generation);
       return null;
     }
 
-    await persistAuthSession(payload);
+    const persisted = await setAuthSessionForGeneration(generation, {
+      userId: payload.user.id,
+      accessToken: payload.accessToken,
+      refreshToken: payload.refreshToken,
+      accessTokenExpiresInSeconds: payload.accessTokenExpiresInSeconds,
+      refreshTokenExpiresAt: payload.refreshTokenExpiresAt,
+    });
+    if (!persisted || getAuthSessionGeneration() !== generation) return null;
 
     return {
       user: payload.user,
@@ -611,7 +645,7 @@ export async function restoreAuthSession() {
     };
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 401) {
-      await clearAuthSession();
+      await expireRestoredSession(generation);
     }
     return null;
   }
@@ -634,17 +668,22 @@ export async function changePassword(input: {
 }
 
 export async function logoutFromSession() {
+  const logoutGeneration = getAuthSessionGeneration();
   // Deactivate this device's push registration before the session ends —
   // otherwise order/payment/message pushes keep arriving on a logged-out
   // (possibly shared or sold) device. Best-effort: never block sign-out.
   try {
+    if (getAuthSessionGeneration() !== logoutGeneration) return;
     const { deactivateCurrentPushDevice } = await import('../lib/pushDevice');
+    if (getAuthSessionGeneration() !== logoutGeneration) return;
     await deactivateCurrentPushDevice();
   } catch {
     // best-effort
   }
   try {
+    if (getAuthSessionGeneration() !== logoutGeneration) return;
     const session = await getAuthSession();
+    if (getAuthSessionGeneration() !== logoutGeneration) return;
     await fetchJson('/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -656,7 +695,9 @@ export async function logoutFromSession() {
     // Ignore logout network errors and always clear local session.
   }
 
-  await clearAuthSession();
+  if (getAuthSessionGeneration() === logoutGeneration) {
+    await clearAuthSession();
+  }
 }
 
 export async function requestTwoFactorEnrollment(): Promise<TwoFactorEnrollmentResult> {

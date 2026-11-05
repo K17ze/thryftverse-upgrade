@@ -6,6 +6,7 @@ import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Caption, BodyEmphasis, Meta } from '../ui/Text';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 interface ReplyQuoteProps {
   senderName: string;
@@ -51,7 +52,7 @@ export function ReplyQuote({
       <AnimatedPressable
         style={styles.closeBtn}
         onPress={onClose}
-        hitSlop={HitSlop.around(16)}
+        hitSlop={HitSlop.around(IconSize.sm)}
         accessibilityRole="button"
         accessibilityLabel={t('messageActions.dismissReply')}
         activeOpacity={0.7}
@@ -123,7 +124,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   indicatorContainer: {
     flexDirection: 'row',
-    marginBottom: Space.xs + 2,
+    marginBottom: Space.xsSm,
     marginLeft: Space.xs,
   },
   indicatorBar: {

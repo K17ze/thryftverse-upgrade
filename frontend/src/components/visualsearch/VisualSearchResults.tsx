@@ -4,8 +4,8 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Radius } from '../../theme/designTokens';
-import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
+import { Radius, FeedLayout } from '../../theme/designTokens';
+import { DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
 import { resolveDiscoveryFeedColumns } from '../../utils/discoveryFeedAssembly';
 import { AppButton } from '../ui/AppButton';
 import { EmptyState } from '../EmptyState';
@@ -92,14 +92,10 @@ function VisualSearchResultsBase({
   // media a Pinterest closeup result gets — while the skeleton below drew
   // 2 columns regardless, so loading and populated never agreed.
   const numColumns = resolveDiscoveryFeedColumns(windowWidth);
-  // Same math PinterestMasonryGrid applies to the media frame, so the
-  // skeleton lands on the populated grid's rail pixel-for-pixel.
-  const skeletonTileWidth = Math.max(
-    1,
-    Math.floor(
-      (windowWidth - DISCOVERY_GRID_PADDING * 2 - DISCOVERY_GRID_GAP * (numColumns - 1)) / numColumns,
-    ),
-  );
+  // Tile width called from the published source (FeedLayout.tileWidth — the
+  // same formula the masonry renderer applies), so the skeleton lands on the
+  // populated grid's rail pixel-for-pixel.
+  const skeletonTileWidth = FeedLayout.tileWidth(windowWidth, numColumns);
 
   // ── Loading skeleton grid ─────────────────────────────────────────────
   const renderSkeletonGrid = () => (

@@ -2,12 +2,13 @@ import React, { useCallback, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useStore } from '../../store/useStore';
 import { haptics } from '../../utils/haptics';
 import { requestPushPermissionWithSoftAsk } from '../../lib/pushPermission';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface CoOwnWatchButtonProps {
   assetId: string;
@@ -57,7 +58,7 @@ export function CoOwnWatchButton({ assetId, assetTitle }: CoOwnWatchButtonProps)
       <AppIcon
         concept="eye"
         focused={isWatched}
-        size={15}
+        size={IconSize.sm}
         color={isWatched ? 'brand' : 'textSecondary'}
         decorative
       />
@@ -81,17 +82,19 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: Space.sm + 2,
+    // Label-to-dot gap on the published xsSm step (6), not a remembered 5 —
+    // the spacing grid contract calls anything within four units of a step a
+    // value someone wrote from memory.
+    gap: Space.xsSm,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 36,
+    minHeight: Control.chrome,
   },
   label: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
   },
   notificationDot: {
     width: 6,

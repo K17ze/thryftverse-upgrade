@@ -5,7 +5,14 @@ import type { AuctionMarketItem, CoOwnAsset } from '../data/tradeHub';
 import type { ChatBot, Conversation, Message as ConversationMessage, ConversationBotDeployment } from '../domain';
 import type { ListingCondition } from '../contracts/taxonomy';
 import { MOCK_CHAT_BOTS, MOCK_CONVERSATIONS } from '../data/mockData';
-import { ENABLE_RUNTIME_MOCKS } from '../constants/runtimeFlags';
+import { ENABLE_RUNTIME_MOCKS, MOCK_MODE } from '../constants/runtimeFlags';
+import {
+  getStorePersistenceName,
+  mergePersistedStoreState,
+  transitionOwnerScopedPrivateState,
+  type AccountPrivateState,
+} from './storePersistence';
+import { getAccountScope, isAccountScopeCurrent, setAccountScope } from '../lib/accountScope';
 import { makeStableId } from '../utils/createStableId';
 import { setSentryUser } from '../platform/monitoring/sentry';
 import { identifyUser, resetIdentity, track } from '../analytics';
@@ -85,6 +92,7 @@ import {
   getCollection as getCollectionFromApi,
   addListingToCollection as addListingToCollectionOnApi,
   removeListingFromCollection as removeListingFromCollectionOnApi,
+  reorderCollectionItems,
   updateCollection as updateCollectionOnApi,
   deleteCollectionOnApi,
 } from '../services/collectionsApi';
@@ -140,8 +148,14 @@ interface ProfileMediaOverride {
   cover: string | null;
 }
 
-interface DraftListing {
+export interface DraftListing {
+  /** Taxonomy NODE ID for the root category (e.g. 'women'), NOT the display
+   *  name. Older drafts may hold a display name here — the restore path
+   *  (readSellDraft via useSellDraftPersistence) normalizes names to ids so
+   *  the form always carries the id contract. */
   categoryId?: string;
+  /** Taxonomy NODE ID for the category leaf (e.g. 'women-shoes'). Same
+   *  id-contract and name normalization as `categoryId`. */
   subcategoryId?: string;
   brand?: string;
   size?: string;
@@ -150,6 +164,9 @@ interface DraftListing {
   description?: string;
   price?: string;
   originalPrice?: string;
+  /** Legacy pre-mediaDraftItems URI list. Still written (derived from
+   *  mediaDraftItems) so older restore paths keep working; the canonical
+   *  restore prefers `mediaDraftItems` records. */
   photos?: string[];
   mediaDraftItems?: import('../utils/mediaUploadAsset').ListingMediaDraftItem[];
   /** Seller-declared minimum offer as % of list price (0–100) — maps to the
@@ -166,6 +183,13 @@ interface DraftListing {
    *  re-uploads or double-attaches media the server already holds. */
   serverPublication?: import('../services/listingPublication').PublicationContext;
   tags?: string[];
+  /** Seller offer opt-out (migration 378) — false closes the Make-offer
+   *  path on the published listing. Persisted so a resumed draft restores
+   *  the seller's choice verbatim. */
+  acceptsOffers?: boolean;
+  /** Eco badges authored in the enhance section — a real listings column
+   *  published verbatim on create/patch. */
+  sustainabilityTags?: string[];
   listingMode?: 'sell_now' | 'co_own' | 'auction';
   shippingMethod?: 'standard' | 'express' | null;
   shippingPayer?: 'buyer' | 'seller' | null;
@@ -177,6 +201,36 @@ interface DraftListing {
   sharePriceInput?: string;
   offeringWindowHours?: number;
   authPhotos?: string[];
+  /** Structured per-category specifics authored in the item-specifics
+   *  section (eBay Essential/Optional grammar). Registry-validated map —
+   *  keys/constraints come from services/categoryAttributes.ts; the same
+   *  map goes verbatim onto listings.attributes on create/patch. */
+  attributes?: Record<string, string | number | boolean>;
+  /** Seller-chosen go-live instant (ISO-8601) from the schedule-listing
+   *  row. Absent = publish immediately. Wire contract: `scheduledAt` →
+   *  listings.scheduled_at + status 'scheduled' (migration 393, GAP). */
+  scheduledAt?: string;
+  /** Auto-relist toggle from the enhance section. Maps to
+   *  `autoRelistMax` on the wire (0 = off; on = up to 3 relists per the
+   *  GAP auto_relist_max ∈ {0..3} contract). */
+  autoRelist?: boolean;
+  /** Structured shipping contract (GAP shared wire, authored by the
+   *  shipping section — FE3). Optional draft keys carried here so the
+   *  draft round-trips them; this lane does not read them. */
+  shippingOptions?: {
+    mode: 'flat' | 'calculated' | 'free';
+    options: { key: string; label: string; priceGbp: number; estimatedDays: string }[];
+    dispatchDays: number;
+    localPickup: boolean;
+  };
+  dispatchDays?: number;
+  /** Per-listing return policy (GAP shared wire — FE3 authored). */
+  returnPolicy?: {
+    accepted: boolean;
+    windowDays: number;
+    refundType: 'money_back' | 'money_back_or_replacement';
+    returnShippingPayer: 'buyer' | 'seller';
+  };
 }
 
 export interface UserLook {
@@ -211,6 +265,11 @@ export interface BrowseFilterState {
   /** "Open to offers" facet — serializes to `acceptsOffers=1` on
    *  GET /listings and /search/listings (migration 378). */
   openToOffers: boolean;
+  /** Seller-rating floor (0–5) — serializes to `minSellerRating` on
+   *  GET /search/listings (and /listings). null = no floor. The floor is
+   *  strict: a seller with no rating is excluded even at floor 0, because
+   *  "no rating" is not a good rating. */
+  minSellerRating: number | null;
 }
 
 export const DEFAULT_BROWSE_FILTERS: BrowseFilterState = BROWSE_FILTER_DEFAULTS;
@@ -226,6 +285,12 @@ interface SavedSearch {
     minPrice?: number;
     maxPrice?: number;
     category?: string;
+    /** "Open to offers" facet — persisted so a replay (and the server alert
+     *  matcher) applies the same constraint the buyer saved. */
+    openToOffers?: boolean;
+    /** Seller-rating floor (0-5). Null/absent = no floor. Unrated sellers are
+     *  excluded at every floor, matching the browse and search routes. */
+    minSellerRating?: number | null;
   };
   alertsEnabled: boolean;
   createdAt: string;
@@ -382,30 +447,6 @@ function deriveConversationStateArrays(conversations: Conversation[]) {
   };
 }
 
-async function persistLocalAuthSnapshot(
-  currentUser: User | null,
-  twoFactorEnabled: boolean
-) {
-  try {
-    const {
-      clearStoredAuthSnapshot,
-      setStoredAuthSnapshot,
-    } = await import('../preferences/authSnapshot');
-
-    if (!currentUser) {
-      await clearStoredAuthSnapshot();
-      return;
-    }
-
-    await setStoredAuthSnapshot({
-      user: currentUser,
-      twoFactorEnabled,
-    });
-  } catch {
-    // Best-effort persistence should not block local state updates.
-  }
-}
-
 // Collection for organizing saved items (like boards)
 export interface Collection {
   id: string;
@@ -429,6 +470,9 @@ export interface Outfit {
 }
 
 interface StoreState {
+  privateStateByOwnerId: Record<string, AccountPrivateState>;
+  privateStateActiveOwnerId: string | null;
+  unattributedLegacyPrivateState: AccountPrivateState;
   // Auth
   currentUser: User | null;
   isAuthenticated: boolean;
@@ -486,6 +530,7 @@ interface StoreState {
   addToCollectionOnApi: (collectionId: string, itemId: string) => Promise<void>;
   removeFromCollection: (collectionId: string, itemId: string) => void;
   removeFromCollectionOnApi: (collectionId: string, itemId: string) => Promise<void>;
+  reorderCollectionOnApi: (collectionId: string, itemIds: string[]) => Promise<void>;
   isInCollection: (collectionId: string, itemId: string) => boolean;
   isItemSavedAnywhere: (itemId: string) => boolean;
   getItemCollections: (itemId: string) => Collection[];
@@ -829,12 +874,86 @@ interface StoreState {
   setCreateSheetVisible: (visible: boolean) => void;
 }
 
+function resetTransientPrivateState(): Pick<StoreState,
+  | 'savedPaymentMethod' | 'customAuctions' | 'customCoOwns' | 'coOwnRuntime' | 'coOwnCompliance'
+  | 'marketLedger' | 'coOwnWatchStatus' | 'conversationsLoaded' | 'availableChatBots'
+  | 'quickRepliesLoaded' | 'quickRepliesLoadFailed' | 'providerConnections' | 'agentRuns'
+  | 'playgroundResult' | 'playgroundLoading' | 'pendingApprovals' | 'botVersions'
+  | 'conversationDeployments'
+> {
+  return {
+    savedPaymentMethod: null,
+    customAuctions: [],
+    customCoOwns: [],
+    coOwnRuntime: {},
+    coOwnCompliance: {
+      countryCode: 'GB',
+      kycVerified: false,
+      riskDisclosureAccepted: false,
+      stableCoinWalletConnected: false,
+      educationCompleted: false,
+      dac7Completed: false,
+      dac7Tin: undefined,
+      dac7Country: undefined,
+    },
+    marketLedger: [],
+    coOwnWatchStatus: {},
+    conversationsLoaded: ENABLE_RUNTIME_MOCKS,
+    availableChatBots: ENABLE_RUNTIME_MOCKS ? MOCK_CHAT_BOTS : [],
+    quickRepliesLoaded: false,
+    quickRepliesLoadFailed: false,
+    providerConnections: [],
+    agentRuns: [],
+    playgroundResult: null,
+    playgroundLoading: false,
+    pendingApprovals: [],
+    botVersions: {},
+    conversationDeployments: {},
+  };
+}
+
 let savedProductWrite: Promise<void> = Promise.resolve();
+let authStoreGeneration = 0;
+export function getAuthStoreGeneration() { return authStoreGeneration; }
+let authSnapshotWriteQueue: Promise<void> = Promise.resolve();
+
+function assertAccountScopeCurrent(scope: ReturnType<typeof getAccountScope>): void {
+  if (!isAccountScopeCurrent(scope)) {
+    throw new Error('Your session changed. Please try again.');
+  }
+}
+
+function persistLocalAuthSnapshot(
+  currentUser: User | null,
+  twoFactorEnabled: boolean,
+  expectedGeneration: number,
+) {
+  const write = authSnapshotWriteQueue.then(async () => {
+    if (authStoreGeneration !== expectedGeneration) return;
+    const {
+      clearStoredAuthSnapshot,
+      setStoredAuthSnapshot,
+    } = await import('../preferences/authSnapshot');
+    if (authStoreGeneration !== expectedGeneration) return;
+
+    if (!currentUser) {
+      await clearStoredAuthSnapshot();
+      return;
+    }
+
+    await setStoredAuthSnapshot({ user: currentUser, twoFactorEnabled });
+  });
+  authSnapshotWriteQueue = write.catch(() => undefined);
+  return authSnapshotWriteQueue;
+}
 
 export const useStore = create<StoreState>()(
   persist(
     (set, get) => ({
   currentUser: null, // Note: For a real app, load this from secure storage initially
+  privateStateByOwnerId: {},
+  privateStateActiveOwnerId: null,
+  unattributedLegacyPrivateState: {},
   isAuthenticated: false,
   sessionExpiredNotice: false,
   clearSessionExpiredNotice: () => set({ sessionExpiredNotice: false }),
@@ -843,8 +962,16 @@ export const useStore = create<StoreState>()(
   hasCompletedOnboarding: false,
   setHasCompletedOnboarding: (value) => set({ hasCompletedOnboarding: value }),
   login: (user) => {
-    set({ currentUser: user, isAuthenticated: true });
-    persistLocalAuthSnapshot(user, get().twoFactorEnabled);
+    authStoreGeneration += 1;
+    const previousOwnerId = get().currentUser?.id;
+    const ownerChanged = previousOwnerId !== null && previousOwnerId !== user.id;
+    if (ownerChanged) {
+      clearUserScopedQueryCache();
+    }
+    const ownerState = transitionOwnerScopedPrivateState(get(), user.id);
+    setAccountScope(user.id);
+    set({ ...ownerState, ...(ownerChanged ? resetTransientPrivateState() : {}), currentUser: user, isAuthenticated: true });
+    persistLocalAuthSnapshot(user, get().twoFactorEnabled, authStoreGeneration);
     // Attach Sentry user context for crash attribution. Only authenticated
     // users receive PII context; non-authenticated users stay unset.
     setSentryUser({
@@ -882,8 +1009,11 @@ export const useStore = create<StoreState>()(
     get().syncPersonalisationPreferences().catch(() => undefined);
   },
   logout: (opts) => {
-    set({ currentUser: null, isAuthenticated: false, twoFactorEnabled: false, biometricLoginPending: false, blockedUsers: [], mutedUsers: [], restrictedUsers: [], coOwnWatchlist: [], coOwnWatchStatus: {}, savedSearches: [], wishlist: [], savedProducts: [], collections: [], sessionExpiredNotice: opts?.sessionExpired === true });
-    persistLocalAuthSnapshot(null, false);
+    authStoreGeneration += 1;
+    setAccountScope(null);
+    const ownerState = transitionOwnerScopedPrivateState(get(), null);
+    set({ ...ownerState, ...resetTransientPrivateState(), currentUser: null, isAuthenticated: false, twoFactorEnabled: false, biometricLoginPending: false, blockedUsers: [], mutedUsers: [], restrictedUsers: [], coOwnWatchlist: [], coOwnWatchStatus: {}, sessionExpiredNotice: opts?.sessionExpired === true });
+    persistLocalAuthSnapshot(null, false, authStoreGeneration);
     // Centralized session termination (F14): purge the query cache here —
     // the single owner — so settings sign-out, token-expiry and biometric
     // paths all cancel in-flight requests and drop private caches before
@@ -901,8 +1031,18 @@ export const useStore = create<StoreState>()(
       return { currentUser: updatedUser };
     }),
   fetchMyProfile: async () => {
+    const ownerId = get().currentUser?.id;
+    const generation = authStoreGeneration;
+    if (!ownerId || !get().isAuthenticated) return;
+
     try {
       const profile = await fetchMyProfileFromApi();
+      if (
+        authStoreGeneration !== generation ||
+        !get().isAuthenticated ||
+        get().currentUser?.id !== ownerId
+      ) return;
+
       set((state) => ({
         currentUser: state.currentUser
           ? {
@@ -953,6 +1093,7 @@ export const useStore = create<StoreState>()(
   // unauthenticated sync keeps the local toggle — matching the pre-existing
   // local-only guest behaviour.
   toggleWishlist: (id) => {
+    const scope = getAccountScope();
     const previous = get().wishlist;
     const isFav = previous.includes(id);
     const next = isFav
@@ -970,6 +1111,7 @@ export const useStore = create<StoreState>()(
     }
     void setSavedListItem('wishlist', id, isFav ? 'remove' : 'add')
       .then((itemIds) => {
+        if (!isAccountScopeCurrent(scope)) return;
         set({ wishlist: itemIds });
         queryClient.setQueryData<string[]>(queryKeys.wishlist.items, itemIds);
       })
@@ -992,9 +1134,10 @@ export const useStore = create<StoreState>()(
         : state.savedProducts.filter((savedId) => savedId !== id) }));
       return Promise.resolve({ persisted: false });
     }
+    const scope = getAccountScope();
     const accountId = get().currentUser?.id;
     const write = async () => {
-      const sameAccount = () => !!accountId && get().isAuthenticated && get().currentUser?.id === accountId;
+      const sameAccount = () => isAccountScopeCurrent(scope) && !!accountId && get().isAuthenticated && get().currentUser?.id === accountId;
       if (!sameAccount()) throw new Error('Your session changed. Please try again.');
       const itemIds = await setSavedListItem('saved', id, saved ? 'add' : 'remove');
       if (!sameAccount()) throw new Error('Your session changed. Please try again.');
@@ -1009,18 +1152,24 @@ export const useStore = create<StoreState>()(
     return operation;
   },
   hydrateSavedLists: async () => {
-    if (!get().isAuthenticated) return;
+    const scope = getAccountScope();
+    if (!scope.ownerId || !get().isAuthenticated) return;
     const [wishlistRes, savedRes] = await Promise.all([
       fetchSavedList('wishlist'),
       fetchSavedList('saved'),
     ]);
+    if (!isAccountScopeCurrent(scope)) return;
     // Adopt local-only entries: saves made while logged out/offline are
     // pushed up so the account owns them, then the union becomes state.
     const adopt = async (list: 'wishlist' | 'saved', serverIds: string[], localIds: string[]) => {
+      if (!isAccountScopeCurrent(scope)) return serverIds;
       const serverSet = new Set(serverIds);
       const orphans = localIds.filter((id) => !serverSet.has(id));
-      await Promise.all(orphans.map((id) =>
-        setSavedListItem(list, id, 'add').catch(() => undefined)));
+      for (const id of orphans) {
+        if (!isAccountScopeCurrent(scope)) return serverIds;
+        await setSavedListItem(list, id, 'add').catch(() => undefined);
+      }
+      if (!isAccountScopeCurrent(scope)) return serverIds;
       return orphans.length > 0
         ? [...serverIds, ...orphans]
         : serverIds;
@@ -1029,6 +1178,7 @@ export const useStore = create<StoreState>()(
       adopt('wishlist', wishlistRes.itemIds, get().wishlist),
       adopt('saved', savedRes.itemIds, get().savedProducts),
     ]);
+    if (!isAccountScopeCurrent(scope)) return;
     set({ wishlist, savedProducts });
     queryClient.setQueryData<string[]>(queryKeys.wishlist.items, wishlist);
   },
@@ -1045,8 +1195,10 @@ export const useStore = create<StoreState>()(
     return id;
   },
   createCollectionOnApi: async (name, description, isPrivate) => {
+    const scope = getAccountScope();
     const accountId = get().currentUser?.id;
     const apiCollection = await createCollectionOnApi(name, description, isPrivate);
+    assertAccountScopeCurrent(scope);
     if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
       throw new Error('Your session changed. Please try again.');
     }
@@ -1069,8 +1221,9 @@ export const useStore = create<StoreState>()(
   },
   loadCollectionsFromApi: async () => {
     const accountId = get().currentUser?.id;
+    const accountScope = getAccountScope();
     const apiCollections = await listCollectionsFromApi();
-    if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
+    if (!isAccountScopeCurrent(accountScope) || !get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
       throw new Error('Your session changed. Please try again.');
     }
     const remoteIds = new Set(apiCollections.map((collection) => collection.id));
@@ -1103,7 +1256,9 @@ export const useStore = create<StoreState>()(
       ),
     })),
   updateCollectionOnApi: async (id, fields) => {
+    const scope = getAccountScope();
     await updateCollectionOnApi(id, fields);
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       collections: state.collections.map((c) =>
         c.id === id
@@ -1113,7 +1268,9 @@ export const useStore = create<StoreState>()(
     }));
   },
   deleteCollectionOnApi: async (id) => {
+    const scope = getAccountScope();
     await deleteCollectionOnApi(id);
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       collections: state.collections.filter((c) => c.id !== id),
     }));
@@ -1127,9 +1284,12 @@ export const useStore = create<StoreState>()(
       ),
     })),
   addToCollectionOnApi: async (collectionId, itemId) => {
+    const scope = getAccountScope();
     const accountId = get().currentUser?.id;
     await addListingToCollectionOnApi(collectionId, itemId);
+    assertAccountScopeCurrent(scope);
     const confirmed = await getCollectionFromApi(collectionId);
+    assertAccountScopeCurrent(scope);
     if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
       throw new Error('Your session changed. Please try again.');
     }
@@ -1142,6 +1302,21 @@ export const useStore = create<StoreState>()(
       ),
     }));
   },
+  reorderCollectionOnApi: async (collectionId, itemIds) => {
+    const scope = getAccountScope();
+    const owner = get().currentUser?.id;
+    if (!owner || !get().isAuthenticated) throw new Error('Sign in to reorder this collection.');
+    try {
+      const confirmed = await reorderCollectionItems(collectionId, itemIds);
+      assertAccountScopeCurrent(scope);
+      if (get().currentUser?.id !== owner) throw new Error('Your session changed.');
+      set(state => ({collections:state.collections.map(c=>c.id===collectionId ? {...c,itemIds:confirmed.itemIds,updatedAt:new Date(confirmed.updatedAt).getTime()} : c)}));
+      if (confirmed.itemIds.join('\0') !== itemIds.join('\0')) throw new Error('Collection changed on another device. The current order has been refreshed.');
+    } catch (error) {
+      if (isAccountScopeCurrent(scope) && get().currentUser?.id === owner) await get().loadCollectionsFromApi().catch(()=>{});
+      throw error;
+    }
+  },
   removeFromCollection: (collectionId, itemId) =>
     set((state) => ({
       collections: state.collections.map((c) =>
@@ -1151,9 +1326,12 @@ export const useStore = create<StoreState>()(
       ),
     })),
   removeFromCollectionOnApi: async (collectionId, itemId) => {
+    const scope = getAccountScope();
     const accountId = get().currentUser?.id;
     await removeListingFromCollectionOnApi(collectionId, itemId);
+    assertAccountScopeCurrent(scope);
     const confirmed = await getCollectionFromApi(collectionId);
+    assertAccountScopeCurrent(scope);
     if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
       throw new Error('Your session changed. Please try again.');
     }
@@ -1442,6 +1620,7 @@ export const useStore = create<StoreState>()(
   coOwnWatchlist: [],
   coOwnWatchStatus: {},
   toggleCoOwnWatch: (assetId) => {
+    const scope = getAccountScope();
     const isWatched = get().coOwnWatchlist.includes(assetId);
 
     // Mark the toggle as pending immediately — the UI shows a pending
@@ -1455,12 +1634,14 @@ export const useStore = create<StoreState>()(
       // Removing from watchlist — wait for server before removing locally
       removeFromCoOwnWatchlist(assetId)
         .then(() => {
+          if (!isAccountScopeCurrent(scope)) return;
           set((state) => ({
             coOwnWatchlist: state.coOwnWatchlist.filter((id) => id !== assetId),
             coOwnWatchStatus: { ...state.coOwnWatchStatus, [assetId]: 'confirmed' },
           }));
         })
         .catch(() => {
+          if (!isAccountScopeCurrent(scope)) return;
           // Server failed — keep the asset in the watchlist, mark as failed
           set((state) => ({
             coOwnWatchStatus: { ...state.coOwnWatchStatus, [assetId]: 'failed' },
@@ -1470,12 +1651,14 @@ export const useStore = create<StoreState>()(
       // Adding to watchlist — wait for server before adding locally
       addToCoOwnWatchlist(assetId)
         .then(() => {
+          if (!isAccountScopeCurrent(scope)) return;
           set((state) => ({
             coOwnWatchlist: [...state.coOwnWatchlist, assetId],
             coOwnWatchStatus: { ...state.coOwnWatchStatus, [assetId]: 'confirmed' },
           }));
         })
         .catch(() => {
+          if (!isAccountScopeCurrent(scope)) return;
           // Server failed — asset stays out of the watchlist, mark as failed
           set((state) => ({
             coOwnWatchStatus: { ...state.coOwnWatchStatus, [assetId]: 'failed' },
@@ -1485,8 +1668,11 @@ export const useStore = create<StoreState>()(
   },
   isCoOwnWatched: (assetId) => get().coOwnWatchlist.includes(assetId),
   hydrateCoOwnWatchlist: async () => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     try {
       const items = await fetchCoOwnWatchlist(200);
+      if (!isAccountScopeCurrent(scope)) return;
       set({
         coOwnWatchlist: items.map((item) => item.id),
         coOwnWatchStatus: {},
@@ -1514,6 +1700,7 @@ export const useStore = create<StoreState>()(
   // push `saved_search_match` notifications for `alertsEnabled` searches.
   savedSearches: [],
   addSavedSearch: (search) => {
+    const scope = getAccountScope();
     // Deduplicate by query string — if same query exists, update it instead
     const normalized = search.query.trim().toLowerCase();
     const existing = get().savedSearches.find(
@@ -1544,6 +1731,7 @@ export const useStore = create<StoreState>()(
       alertsEnabled: search.alertsEnabled,
     })
       .then((remote) => {
+        if (!isAccountScopeCurrent(scope)) return;
         // Server dedupe may resolve to a different canonical row (e.g. the
         // same query+filters saved on another device) — adopt its id.
         if (remote.id !== searchId) {
@@ -1563,18 +1751,23 @@ export const useStore = create<StoreState>()(
     const index = get().savedSearches.findIndex((s) => s.id === id);
     if (index < 0) return Promise.resolve();
     const removed = get().savedSearches[index];
+    const scope = getAccountScope();
     set((state) => ({
       savedSearches: state.savedSearches.filter((s) => s.id !== id),
     }));
-    return deleteSavedSearchOnApi(id).catch((error) => {
+    return deleteSavedSearchOnApi(id).then(() => {
+      assertAccountScopeCurrent(scope);
+    }).catch((error) => {
       // Rollback on failure so the UI tells the truth (§11): the server
       // row still exists, so the search must still render. Reinserted at
       // its original position.
-      set((state) => {
-        const next = [...state.savedSearches];
-        next.splice(Math.min(index, next.length), 0, removed);
-        return { savedSearches: next };
-      });
+      if (isAccountScopeCurrent(scope)) {
+        set((state) => {
+          const next = [...state.savedSearches];
+          next.splice(Math.min(index, next.length), 0, removed);
+          return { savedSearches: next };
+        });
+      }
       throw error;
     });
   },
@@ -1582,24 +1775,32 @@ export const useStore = create<StoreState>()(
     const current = get().savedSearches.find((s) => s.id === id);
     if (!current) return Promise.resolve();
     const next = !current.alertsEnabled;
+    const scope = getAccountScope();
     set((state) => ({
       savedSearches: state.savedSearches.map((s) =>
         s.id === id ? { ...s, alertsEnabled: next } : s
       ),
     }));
-    return setSavedSearchAlertsEnabledOnApi(id, next).then(() => undefined).catch((error) => {
+    return setSavedSearchAlertsEnabledOnApi(id, next).then(() => {
+      assertAccountScopeCurrent(scope);
+    }).catch((error) => {
       // Rollback on failure — the server still holds the previous value.
-      set((state) => ({
-        savedSearches: state.savedSearches.map((s) =>
-          s.id === id ? { ...s, alertsEnabled: current.alertsEnabled } : s
-        ),
-      }));
+      if (isAccountScopeCurrent(scope)) {
+        set((state) => ({
+          savedSearches: state.savedSearches.map((s) =>
+            s.id === id ? { ...s, alertsEnabled: current.alertsEnabled } : s
+          ),
+        }));
+      }
       throw error;
     });
   },
   hydrateSavedSearches: async () => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     try {
       const remote = await listSavedSearchesFromApi();
+      if (!isAccountScopeCurrent(scope)) return;
       const remoteMapped: SavedSearch[] = remote.map((r) => ({
         id: r.id,
         query: r.query,
@@ -1617,6 +1818,12 @@ export const useStore = create<StoreState>()(
           minPrice: typeof r.filters?.minPrice === 'number' ? r.filters.minPrice : undefined,
           maxPrice: typeof r.filters?.maxPrice === 'number' ? r.filters.maxPrice : undefined,
           category: typeof r.filters?.category === 'string' ? r.filters.category : undefined,
+          // The two newest facets must survive the round-trip or a replayed
+          // search silently loses the constraint the buyer saved (and the alert
+          // matcher would have been the only surface honouring it).
+          openToOffers: typeof r.filters?.openToOffers === 'boolean' ? r.filters.openToOffers : undefined,
+          minSellerRating:
+            typeof r.filters?.minSellerRating === 'number' ? r.filters.minSellerRating : undefined,
         },
         alertsEnabled: r.alertsEnabled,
         createdAt: r.createdAt,
@@ -1645,7 +1852,8 @@ export const useStore = create<StoreState>()(
       });
       // Backfill local-only entries so the matcher can alert on them too.
       for (const local of unsynced) {
-        upsertSavedSearchOnApi({
+        if (!isAccountScopeCurrent(scope)) return;
+        await upsertSavedSearchOnApi({
           id: local.id,
           query: local.query,
           filters: local.filters as RemoteSavedSearchFilters,
@@ -1684,18 +1892,20 @@ export const useStore = create<StoreState>()(
   twoFactorEnabled: false,
   setTwoFactorEnabled: (enabled) => {
     set({ twoFactorEnabled: enabled });
-    persistLocalAuthSnapshot(get().currentUser, enabled);
+    persistLocalAuthSnapshot(get().currentUser, enabled, authStoreGeneration);
   },
 
   accountPreferences: { holidayMode: false, privateProfile: false },
   updateAccountPreferences: (updates) => {
+    const scope = getAccountScope();
     const prev = get().accountPreferences;
     set((state) => ({
       accountPreferences: { ...state.accountPreferences, ...updates },
     }));
     return updateUserAccountPreferences(updates)
-      .then(() => true)
+      .then(() => isAccountScopeCurrent(scope))
       .catch(() => {
+        if (!isAccountScopeCurrent(scope)) return false;
         // Rollback on failure — restore previous state so the UI stays
         // truthful (same convention as updatePostagePreferences).
         set({ accountPreferences: prev });
@@ -1703,8 +1913,11 @@ export const useStore = create<StoreState>()(
       });
   },
   hydrateAccountPreferences: async () => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     try {
       const preferences = await fetchAccountPreferences();
+      if (!isAccountScopeCurrent(scope)) return;
       set({
         accountPreferences: {
           holidayMode: preferences.holidayMode,
@@ -1727,18 +1940,23 @@ export const useStore = create<StoreState>()(
 
   postagePreferences: { carrierKey: 'evri', freeShipping: false, bundleDiscount: true, bundleDiscountPct: 0, combinedPostage: false },
   updatePostagePreferences: (updates) => {
+    const scope = getAccountScope();
     const prev = get().postagePreferences;
     set((state) => ({
       postagePreferences: { ...state.postagePreferences, ...updates },
     }));
     void updateUserPostagePreferences(updates).catch(() => {
+      if (!isAccountScopeCurrent(scope)) return;
       // Rollback on failure — restore previous state so UI stays truthful
       set({ postagePreferences: prev });
     });
   },
   hydratePostagePreferences: async () => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     try {
       const postage = await fetchPostagePreferences();
+      if (!isAccountScopeCurrent(scope)) return;
       set({ postagePreferences: postage });
     } catch {
       // Silently keep cached/local defaults
@@ -1753,6 +1971,7 @@ export const useStore = create<StoreState>()(
   },
   personalisationPendingSync: false,
   updatePersonalisationPreferences: (updates) => {
+    const scope = getAccountScope();
     const prev = get().personalisationPreferences;
     set((state) => ({
       personalisationPreferences: { ...state.personalisationPreferences, ...updates },
@@ -1768,8 +1987,9 @@ export const useStore = create<StoreState>()(
     }
 
     return updateUserPersonalisation(updates)
-      .then(() => true)
+      .then(() => isAccountScopeCurrent(scope))
       .catch(() => {
+        if (!isAccountScopeCurrent(scope)) return false;
         // Rollback on failure — restore previous state so the UI stays
         // truthful (same convention as updatePostagePreferences).
         set({ personalisationPreferences: prev });
@@ -1777,12 +1997,14 @@ export const useStore = create<StoreState>()(
       });
   },
   syncPersonalisationPreferences: async () => {
-    if (!get().isAuthenticated) {
+    const scope = getAccountScope();
+    if (!scope.ownerId || !get().isAuthenticated) {
       return;
     }
     if (get().personalisationPendingSync) {
       try {
         await updateUserPersonalisation(get().personalisationPreferences);
+        if (!isAccountScopeCurrent(scope)) return;
         set({ personalisationPendingSync: false });
       } catch {
         // Keep the flag — the pending choices retry on the next login.
@@ -1793,6 +2015,7 @@ export const useStore = create<StoreState>()(
     // account's saved preferences win over local defaults.
     try {
       const remote = await fetchUserPersonalisation();
+      if (!isAccountScopeCurrent(scope)) return;
       set((state) => ({
         personalisationPreferences: {
           genderFilter: remote.genderFilter ?? state.personalisationPreferences.genderFilter,
@@ -1904,6 +2127,7 @@ export const useStore = create<StoreState>()(
     });
   },
   toggleConversationUnread: (id) => {
+    const scope = getAccountScope();
     const convo = get().conversations.find((c) => c.id === id);
     const wasUnread = convo ? convo.unread : false;
     const nextUnread = !wasUnread;
@@ -1912,7 +2136,10 @@ export const useStore = create<StoreState>()(
         c.id === id ? { ...c, unread: nextUnread, markedUnread: nextUnread } : c
       ),
     }));
-    return setConversationUnreadOnApi(id, nextUnread).catch((error) => {
+    return setConversationUnreadOnApi(id, nextUnread).then(() => {
+      assertAccountScopeCurrent(scope);
+    }).catch((error) => {
+      if (!isAccountScopeCurrent(scope)) throw error;
       set((state) => ({
         conversations: state.conversations.map((c) =>
           c.id === id ? { ...c, unread: wasUnread, markedUnread: wasUnread } : c
@@ -1935,6 +2162,7 @@ export const useStore = create<StoreState>()(
       messageRequests: state.messageRequests.filter((rid) => rid !== id),
     })),
   toggleConversationPinned: (id) => {
+    const scope = getAccountScope();
     const convo = get().conversations.find((c) => c.id === id);
     const wasPinned = convo ? Boolean(convo.isPinned) : false;
     const nextPinned = !wasPinned;
@@ -1943,7 +2171,10 @@ export const useStore = create<StoreState>()(
         c.id === id ? { ...c, isPinned: nextPinned } : c
       ),
     }));
-    return pinConversationOnApi(id, nextPinned).catch((error) => {
+    return pinConversationOnApi(id, nextPinned).then(() => {
+      assertAccountScopeCurrent(scope);
+    }).catch((error) => {
+      if (!isAccountScopeCurrent(scope)) throw error;
       set((state) => ({
         conversations: state.conversations.map((c) =>
           c.id === id ? { ...c, isPinned: wasPinned } : c
@@ -2164,8 +2395,11 @@ export const useStore = create<StoreState>()(
   isBlockedUser: (userId) => get().blockedUsers.includes(userId),
   setBlockedUsers: (userIds) => set({ blockedUsers: userIds }),
   hydrateBlockedUsers: async () => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     try {
       const entries = await getBlockedUsers();
+      if (!isAccountScopeCurrent(scope)) return;
       set({ blockedUsers: entries.map((e) => e.userId) });
     } catch {
       // Best-effort — block list hydration must not block app usage.
@@ -2186,8 +2420,11 @@ export const useStore = create<StoreState>()(
   isMutedUser: (userId) => get().mutedUsers.includes(userId),
   setMutedUsers: (userIds) => set({ mutedUsers: userIds }),
   hydrateMutedUsers: async () => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     try {
       const entries = await getMutedUsers();
+      if (!isAccountScopeCurrent(scope)) return;
       set({ mutedUsers: entries.map((e) => e.id) });
     } catch {
       // Best-effort — mute list hydration must not block app usage.
@@ -2204,8 +2441,11 @@ export const useStore = create<StoreState>()(
     set((state) => ({ restrictedUsers: state.restrictedUsers.filter((id) => id !== userId) })),
   setRestrictedUsers: (userIds) => set({ restrictedUsers: userIds }),
   hydrateRestrictedUsers: async () => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     try {
       const entries = await getRestrictedUsers();
+      if (!isAccountScopeCurrent(scope)) return;
       set({ restrictedUsers: entries.map((e) => e.id) });
     } catch {
       // Best-effort — restrict list hydration must not block app usage.
@@ -2213,6 +2453,7 @@ export const useStore = create<StoreState>()(
   },
   mutedConversationIds: [],
   toggleMutedConversation: (id) => {
+    const scope = getAccountScope();
     const wasMuted = get().mutedConversationIds.includes(id);
     // Optimistic update — flip local state immediately for snappy UX. Also
     // mirror the flag onto the conversation object so the derived arrays
@@ -2225,8 +2466,10 @@ export const useStore = create<StoreState>()(
         c.id === id ? { ...c, isMuted: !wasMuted } : c
       ),
     }));
-    return (wasMuted ? unmuteConversationOnApi(id) : muteConversationOnApi(id)).catch(
-      (error) => {
+    return (wasMuted ? unmuteConversationOnApi(id) : muteConversationOnApi(id)).then(() => {
+      assertAccountScopeCurrent(scope);
+    }).catch((error) => {
+        if (!isAccountScopeCurrent(scope)) throw error;
         // Rollback on failure so the UI tells the truth (§11).
         set((state) => ({
           mutedConversationIds: wasMuted
@@ -2270,11 +2513,13 @@ export const useStore = create<StoreState>()(
     })),
   readReceiptsEnabled: true,
   setReadReceiptsEnabled: (v) => {
+    const scope = getAccountScope();
     const previous = get().readReceiptsEnabled;
     set({ readReceiptsEnabled: v });
     return updateChatPrivacy({ readReceiptsEnabled: v })
-      .then(() => undefined)
+      .then(() => assertAccountScopeCurrent(scope))
       .catch((error) => {
+        if (!isAccountScopeCurrent(scope)) throw error;
         // Revert optimistic state so the UI tells the truth (§11): the setting
         // did not persist server-side. The toggle will visually snap back.
         set({ readReceiptsEnabled: previous });
@@ -2283,11 +2528,13 @@ export const useStore = create<StoreState>()(
   },
   allowMessagesFrom: 'everyone',
   setAllowMessagesFrom: (v) => {
+    const scope = getAccountScope();
     const previous = get().allowMessagesFrom;
     set({ allowMessagesFrom: v });
     return updateChatPrivacy({ allowMessagesFrom: v })
-      .then(() => undefined)
+      .then(() => assertAccountScopeCurrent(scope))
       .catch((error) => {
+        if (!isAccountScopeCurrent(scope)) throw error;
         // Revert optimistic state so the UI tells the truth (§11).
         set({ allowMessagesFrom: previous });
         throw error;
@@ -2295,6 +2542,7 @@ export const useStore = create<StoreState>()(
   },
   archivedConversationIds: [],
   toggleArchivedConversation: (id) => {
+    const scope = getAccountScope();
     const wasArchived = get().archivedConversationIds.includes(id);
     // Optimistic update — flip local state immediately for snappy UX. Also
     // mirror the flag onto the conversation object so the derived arrays
@@ -2307,8 +2555,10 @@ export const useStore = create<StoreState>()(
         c.id === id ? { ...c, isArchived: !wasArchived } : c
       ),
     }));
-    return (wasArchived ? unarchiveConversationOnApi(id) : archiveConversationOnApi(id)).catch(
-      (error) => {
+    return (wasArchived ? unarchiveConversationOnApi(id) : archiveConversationOnApi(id)).then(() => {
+      assertAccountScopeCurrent(scope);
+    }).catch((error) => {
+        if (!isAccountScopeCurrent(scope)) throw error;
         // Rollback on failure so the UI tells the truth (§11).
         set((state) => ({
           archivedConversationIds: wasArchived
@@ -2325,6 +2575,7 @@ export const useStore = create<StoreState>()(
   isArchivedConversation: (id) => get().archivedConversationIds.includes(id),
   messageRequests: [],
   acceptMessageRequest: (id) => {
+    const scope = getAccountScope();
     const wasRequest = get().messageRequests.includes(id);
     // Optimistic update — remove from the pending requests list immediately.
     // Also mirror the status onto the conversation object so the derived
@@ -2337,7 +2588,10 @@ export const useStore = create<StoreState>()(
         ),
       }));
     }
-    return acceptMessageRequestOnApi(id).catch((error) => {
+    return acceptMessageRequestOnApi(id).then(() => {
+      assertAccountScopeCurrent(scope);
+    }).catch((error) => {
+      if (!isAccountScopeCurrent(scope)) throw error;
       // Rollback on failure so the UI tells the truth (§11).
       if (wasRequest) {
         set((state) => ({
@@ -2351,6 +2605,7 @@ export const useStore = create<StoreState>()(
     });
   },
   declineMessageRequest: (id) => {
+    const scope = getAccountScope();
     const wasRequest = get().messageRequests.includes(id);
     const previousConversation = get().conversations.find((c) => c.id === id) ?? null;
     // Optimistic update — drop the request and the conversation immediately.
@@ -2358,7 +2613,10 @@ export const useStore = create<StoreState>()(
       messageRequests: state.messageRequests.filter((rid) => rid !== id),
       conversations: state.conversations.filter((c) => c.id !== id),
     }));
-    return declineMessageRequestOnApi(id).catch((error) => {
+    return declineMessageRequestOnApi(id).then(() => {
+      assertAccountScopeCurrent(scope);
+    }).catch((error) => {
+      if (!isAccountScopeCurrent(scope)) throw error;
       // Rollback on failure so the UI tells the truth (§11).
       set((state) => ({
         messageRequests: wasRequest ? [...state.messageRequests, id] : state.messageRequests,
@@ -2372,29 +2630,36 @@ export const useStore = create<StoreState>()(
   isMessageRequest: (id) => get().messageRequests.includes(id),
   offersInChatEnabled: true,
   setOffersInChatEnabled: (v) => {
+    const scope = getAccountScope();
     const previous = get().offersInChatEnabled;
     set({ offersInChatEnabled: v });
     return updateChatPrivacy({ offersInChatEnabled: v })
-      .then(() => undefined)
+      .then(() => assertAccountScopeCurrent(scope))
       .catch((error) => {
+        if (!isAccountScopeCurrent(scope)) throw error;
         set({ offersInChatEnabled: previous });
         throw error;
       });
   },
   orderUpdatesInChatEnabled: true,
   setOrderUpdatesInChatEnabled: (v) => {
+    const scope = getAccountScope();
     const previous = get().orderUpdatesInChatEnabled;
     set({ orderUpdatesInChatEnabled: v });
     return updateChatPrivacy({ orderUpdatesInChatEnabled: v })
-      .then(() => undefined)
+      .then(() => assertAccountScopeCurrent(scope))
       .catch((error) => {
+        if (!isAccountScopeCurrent(scope)) throw error;
         set({ orderUpdatesInChatEnabled: previous });
         throw error;
       });
   },
   hydrateChatPrivacy: async () => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     try {
       const prefs = await fetchChatPrivacy();
+      if (!isAccountScopeCurrent(scope)) return;
       // Server is the source of truth — overwrite all four fields so a
       // stale persisted snapshot can't outvote what is actually saved.
       set({
@@ -2430,8 +2695,10 @@ export const useStore = create<StoreState>()(
     buyerQuickReplies: state.buyerQuickReplies.filter((_, i) => i !== index),
   })),
   loadQuickRepliesFromApi: async () => {
+    const scope = getAccountScope();
     try {
       const apiReplies = await fetchQuickRepliesFromApi();
+      assertAccountScopeCurrent(scope);
       // sortOrder is the server's display contract — honour it rather than
       // trusting array order, so the rendered list always matches the order
       // the composer quick-reply rail will show.
@@ -2450,13 +2717,16 @@ export const useStore = create<StoreState>()(
         quickRepliesLoaded: true,
         quickRepliesLoadFailed: false,
       });
-    } catch {
+    } catch (error) {
+      if (!isAccountScopeCurrent(scope)) throw error;
       set({ quickRepliesLoadFailed: true });
       throw new Error('Quick replies could not be loaded');
     }
   },
   addQuickReplyOnApi: async (role, title, message) => {
+    const scope = getAccountScope();
     const created = await createQuickReplyOnApi({ role, title, body: message });
+    assertAccountScopeCurrent(scope);
     const reply: QuickReply = { id: created.id, title: created.title, message: created.body };
     if (role === 'seller') {
       get().addSellerQuickReply(reply);
@@ -2466,10 +2736,12 @@ export const useStore = create<StoreState>()(
     return reply;
   },
   updateQuickReplyOnApi: async (role, index, title, message) => {
+    const scope = getAccountScope();
     const replies = role === 'seller' ? get().sellerQuickReplies : get().buyerQuickReplies;
     const existing = replies[index];
     if (!existing) throw new Error('Quick reply not found');
     await updateQuickReplyOnApi(existing.id, { title, body: message });
+    assertAccountScopeCurrent(scope);
     const reply: QuickReply = { ...existing, title, message };
     if (role === 'seller') {
       get().updateSellerQuickReply(index, reply);
@@ -2478,10 +2750,12 @@ export const useStore = create<StoreState>()(
     }
   },
   removeQuickReplyOnApi: async (role, index) => {
+    const scope = getAccountScope();
     const replies = role === 'seller' ? get().sellerQuickReplies : get().buyerQuickReplies;
     const existing = replies[index];
     if (!existing) throw new Error('Quick reply not found');
     await deleteQuickReplyOnApi(existing.id);
+    assertAccountScopeCurrent(scope);
     if (role === 'seller') {
       get().removeSellerQuickReply(index);
     } else {
@@ -2501,6 +2775,7 @@ export const useStore = create<StoreState>()(
     return id;
   },
   createSupportTicketOnApi: async (ticket) => {
+    const scope = getAccountScope();
     const apiTicket = await createSupportTicketOnApi(
       ticket.orderId,
       ticket.topicId,
@@ -2508,6 +2783,7 @@ export const useStore = create<StoreState>()(
       ticket.details,
       ticket.evidenceMediaUrls
     );
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       supportTickets: [
         ...state.supportTickets,
@@ -2524,7 +2800,10 @@ export const useStore = create<StoreState>()(
     return apiTicket.id;
   },
   loadSupportTicketsFromApi: async () => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     const tickets = await listSupportTicketsFromApi();
+    if (!isAccountScopeCurrent(scope)) return;
     set(() => ({
       supportTickets: tickets.map((t) => ({
         id: t.id,
@@ -2540,7 +2819,10 @@ export const useStore = create<StoreState>()(
     }));
   },
   loadSupportTicketsForOrderFromApi: async (orderId) => {
+    const scope = getAccountScope();
+    if (!scope.ownerId) return;
     const tickets = await listSupportTicketsForOrderFromApi(orderId);
+    if (!isAccountScopeCurrent(scope)) return;
     set((state) => {
       const existingOther = state.supportTickets.filter((t) => t.orderId !== orderId);
       const incoming = tickets.map((t) => ({
@@ -2558,7 +2840,9 @@ export const useStore = create<StoreState>()(
     });
   },
   updateSupportTicketStatus: async (id, status) => {
+    const scope = getAccountScope();
     await updateSupportTicketStatusOnApi(id, status);
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       supportTickets: state.supportTickets.map((t) =>
         t.id === id ? { ...t, status, updatedAt: Date.now() } : t
@@ -2581,6 +2865,8 @@ export const useStore = create<StoreState>()(
 
   customBots: [],
   createCustomBot: async (bot) => {
+    const scope = getAccountScope();
+    const ownerId = get().currentUser?.id;
     const result = await createCustomBotOnApi({
       name: bot.name,
       slug: bot.slug,
@@ -2593,13 +2879,14 @@ export const useStore = create<StoreState>()(
       agentConfig: bot.agentConfig,
       providerConnectionId: bot.providerConnectionId ?? undefined,
     });
+    assertAccountScopeCurrent(scope);
 
     const newBot: ChatBot = {
       ...bot,
       id: result.id,
       type: 'custom',
-      creatorId: get().currentUser?.id ?? 'me',
-      ownerId: get().currentUser?.id ?? 'me',
+      creatorId: ownerId ?? 'me',
+      ownerId: ownerId ?? 'me',
       status: result.status as ChatBot['status'],
       runtimeMode: result.runtimeMode,
     };
@@ -2612,6 +2899,7 @@ export const useStore = create<StoreState>()(
     return result.id;
   },
   updateCustomBot: async (botId, updates) => {
+    const scope = getAccountScope();
     await updateCustomBotOnApi(botId, {
       name: updates.name,
       description: updates.description,
@@ -2627,6 +2915,7 @@ export const useStore = create<StoreState>()(
         ? { providerConnectionId: updates.providerConnectionId }
         : {}),
     });
+    assertAccountScopeCurrent(scope);
 
     set((state) => ({
       customBots: state.customBots.map((b) =>
@@ -2635,7 +2924,9 @@ export const useStore = create<StoreState>()(
     }));
   },
   deleteCustomBot: async (botId) => {
+    const scope = getAccountScope();
     await deleteCustomBotOnApi(botId);
+    assertAccountScopeCurrent(scope);
 
     set((state) => ({
       customBots: state.customBots.filter((b) => b.id !== botId),
@@ -2648,44 +2939,55 @@ export const useStore = create<StoreState>()(
     }));
   },
   loadBotsFromApi: async () => {
+    const scope = getAccountScope();
     try {
       const [systemBots, customBots] = await Promise.all([
         fetchChatBotsFromApi(),
         fetchCustomBotsFromApi(),
       ]);
+      assertAccountScopeCurrent(scope);
 
       set(() => ({
         availableChatBots: systemBots,
         customBots,
       }));
-    } catch {
+    } catch (error) {
+      if (!isAccountScopeCurrent(scope)) throw error;
       // If API fails, keep existing persisted state as fallback
     }
   },
   providerConnections: [],
   loadProviderConnections: async () => {
+    const scope = getAccountScope();
     try {
       const connections = await fetchConnectionsFromApi();
+      if (!isAccountScopeCurrent(scope)) return;
       set({ providerConnections: connections });
     } catch {
       // Non-fatal
     }
   },
   createProviderConnection: async (input) => {
+    const scope = getAccountScope();
     const result = await createConnectionFromApi(input);
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       providerConnections: [...state.providerConnections, result.connection],
     }));
   },
   deleteProviderConnection: async (connectionId) => {
+    const scope = getAccountScope();
     const result = await deleteConnectionFromApi(connectionId);
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       providerConnections: state.providerConnections.filter((c) => c.id !== connectionId),
     }));
     return result.affectedAgents;
   },
   reverifyProviderConnection: async (connectionId) => {
+    const scope = getAccountScope();
     const result = await reverifyConnectionFromApi(connectionId);
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       providerConnections: state.providerConnections.map((c) =>
         c.id === connectionId ? result.connection : c
@@ -2694,15 +2996,19 @@ export const useStore = create<StoreState>()(
   },
   agentRuns: [],
   loadAgentRuns: async (params) => {
+    const scope = getAccountScope();
     try {
       const runs = await fetchAgentRunsFromApi(params);
+      if (!isAccountScopeCurrent(scope)) return;
       set({ agentRuns: runs });
     } catch {
       // Non-fatal
     }
   },
   cancelAgentRun: async (runId) => {
+    const scope = getAccountScope();
     await cancelAgentRunFromApi(runId);
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       agentRuns: state.agentRuns.map((r) =>
         r.id === runId ? { ...r, status: 'cancelled' as const } : r
@@ -2712,12 +3018,14 @@ export const useStore = create<StoreState>()(
   playgroundResult: null,
   playgroundLoading: false,
   runPlayground: async (botId, message, conversationContext) => {
+    const scope = getAccountScope();
     set({ playgroundLoading: true });
     try {
       const result = await runPlaygroundFromApi(botId, message, conversationContext);
+      assertAccountScopeCurrent(scope);
       set({ playgroundResult: result, playgroundLoading: false });
     } catch (error) {
-      set({ playgroundLoading: false });
+      if (isAccountScopeCurrent(scope)) set({ playgroundLoading: false });
       throw error;
     }
   },
@@ -2726,28 +3034,36 @@ export const useStore = create<StoreState>()(
   },
   pendingApprovals: [],
   loadPendingApprovals: async () => {
+    const scope = getAccountScope();
     try {
       const approvals = await fetchPendingApprovalsFromApi();
+      if (!isAccountScopeCurrent(scope)) return;
       set({ pendingApprovals: approvals });
     } catch {
       // Non-fatal
     }
   },
   approveRequest: async (approvalId, editedArguments) => {
+    const scope = getAccountScope();
     await approveRequestFromApi(approvalId, editedArguments);
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       pendingApprovals: state.pendingApprovals.filter((a) => a.id !== approvalId),
     }));
   },
   rejectRequest: async (approvalId) => {
+    const scope = getAccountScope();
     await rejectRequestFromApi(approvalId);
+    assertAccountScopeCurrent(scope);
     set((state) => ({
       pendingApprovals: state.pendingApprovals.filter((a) => a.id !== approvalId),
     }));
   },
   botVersions: {},
   publishBot: async (botId, publishNotes) => {
+    const scope = getAccountScope();
     const result = await publishBotFromApi(botId, publishNotes);
+    assertAccountScopeCurrent(scope);
     // Update the bot's draft status in the store
     set((state) => ({
       customBots: state.customBots.map((b) =>
@@ -2755,12 +3071,16 @@ export const useStore = create<StoreState>()(
       ),
     }));
     // Reload versions
+    assertAccountScopeCurrent(scope);
     await get().loadBotVersions(botId);
+    assertAccountScopeCurrent(scope);
     return { versionId: result.versionId, versionNumber: result.versionNumber };
   },
   loadBotVersions: async (botId) => {
+    const scope = getAccountScope();
     try {
       const versions = await fetchBotVersionsFromApi(botId);
+      if (!isAccountScopeCurrent(scope)) return;
       set((state) => ({
         botVersions: {
           ...state.botVersions,
@@ -2772,15 +3092,21 @@ export const useStore = create<StoreState>()(
     }
   },
   rollbackBot: async (botId, versionId) => {
+    const scope = getAccountScope();
     await rollbackBotFromApi(botId, versionId);
+    assertAccountScopeCurrent(scope);
     // Reload the bot and its versions
     await get().loadBotsFromApi();
+    assertAccountScopeCurrent(scope);
     await get().loadBotVersions(botId);
+    assertAccountScopeCurrent(scope);
   },
   conversationDeployments: {},
   loadConversationDeployments: async (conversationId) => {
+    const scope = getAccountScope();
     try {
       const deployments = await fetchConversationDeploymentsFromApi(conversationId);
+      if (!isAccountScopeCurrent(scope)) return;
       set((state) => ({
         conversationDeployments: {
           ...state.conversationDeployments,
@@ -2961,7 +3287,7 @@ export const useStore = create<StoreState>()(
   setCreateSheetVisible: (visible) => set({ createSheetVisible: visible }),
 }),
     {
-      name: 'thryftverse-store',
+      name: getStorePersistenceName(MOCK_MODE),
       storage: createJSONStorage(() => ({
         getItem: (name: string): string | null => {
           const raw = appStorage.getString(name);
@@ -2974,7 +3300,7 @@ export const useStore = create<StoreState>()(
           appStorage.remove(name);
         },
       })),
-      version: 4,
+      version: 5,
       migrate: (persistedState, version) => {
         let state = { ...(persistedState as Partial<StoreState>) };
         if (version < 2 && ENABLE_RUNTIME_MOCKS && state.conversations) {
@@ -3011,9 +3337,14 @@ export const useStore = create<StoreState>()(
         }
         return state;
       },
+      merge: (persistedState, currentState) =>
+        mergePersistedStoreState(persistedState, currentState, MOCK_MODE, MOCK_CONVERSATIONS),
       partialize: (state) => ({
         // Only persist user-critical data, not transient UI state
         hasCompletedOnboarding: state.hasCompletedOnboarding,
+        privateStateByOwnerId: state.privateStateByOwnerId,
+        privateStateActiveOwnerId: state.privateStateActiveOwnerId,
+        unattributedLegacyPrivateState: state.unattributedLegacyPrivateState,
         wishlist: state.wishlist,
         savedProducts: state.savedProducts,
         collections: state.collections,
@@ -3054,6 +3385,8 @@ export const useStore = create<StoreState>()(
         customBots: state.customBots,
         supportTickets: state.supportTickets,
         outfits: state.outfits,
+        userLooks: state.userLooks,
+        __likedLooks: state.__likedLooks,
       }),
     },
   ),

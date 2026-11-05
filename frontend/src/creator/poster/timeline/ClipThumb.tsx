@@ -39,6 +39,21 @@ import { beginTimelineGesture, endTimelineGesture } from './TimelineGestureRegis
 const CLIP_HEIGHT = 64;
 const TRIM_HANDLE_WIDTH = 14;
 const TRIM_HIT_WIDTH = 44;
+/**
+ * One notch of a screen-reader trim/slip adjustment. Trim deltas are
+ * timeline ms (handleTrim converts ×speed and frame-quantizes, exactly
+ * like a drag commit); slip deltas are source ms (handleSlip consumes
+ * them directly). 500ms is a visible nudge that still allows precise
+ * placement over a typical clip without dozens of rotor swipes.
+ */
+const A11Y_ADJUST_STEP_MS = 500;
+
+/** Map an adjustable accessibility action to a direction (+1/-1/0). */
+function a11yDirection(event: { nativeEvent: { actionName: string } }): number {
+  return event.nativeEvent.actionName === 'increment' ? 1
+    : event.nativeEvent.actionName === 'decrement' ? -1
+      : 0;
+}
 
 export interface ClipThumbProps {
   clip: PosterClip;
@@ -333,7 +348,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         runOnJS(endTimelineGesture)(`slip:${clip.id}`);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canSlip, width, sourceWindowMs, slipHeadStartMs, slipHeadEndMs, onSlipCommit, haptic, slipDeltaSV, clip.id]);
+  }, [canSlip, width, pxPerMs, sourceWindowMs, clip.durationMs, slipHeadStartMs, slipHeadEndMs, onSlipCommit, haptic, slipDeltaSV, clip.id]);
 
   // The thumbnail slides opposite the finger while slipping — the clip
   // rect is the fixed window, the media moves beneath it.
@@ -411,6 +426,40 @@ export const ClipThumb = React.memo(function ClipThumb({
       transform: [{ translateX: -Math.max(0, trimDeltaSV.value) }],
     };
   });
+
+  // ── Accessibility adjust actions ──────────────────────────────────
+  // The trim handles and slip chip are drag-only gestures; an adjustable
+  // role with no value/actions would advertise an adjustment a
+  // screen-reader user cannot perform. Each action commits through the
+  // same bounded op path a drag end uses — frame-quantized, playhead-
+  // snapped and clamped to real source headroom by trimClip*/slipClip —
+  // so a11y editing is exactly as safe as dragging.
+  const handleStartTrimA11y = useCallback(
+    (event: { nativeEvent: { actionName: string } }) => {
+      const dir = a11yDirection(event);
+      if (dir === 0) return;
+      haptic.light();
+      onTrimCommit?.('start', dir * A11Y_ADJUST_STEP_MS);
+    },
+    [onTrimCommit, haptic],
+  );
+  const handleEndTrimA11y = useCallback(
+    (event: { nativeEvent: { actionName: string } }) => {
+      const dir = a11yDirection(event);
+      if (dir === 0) return;
+      haptic.light();
+      onTrimCommit?.('end', dir * A11Y_ADJUST_STEP_MS);
+    },
+    [onTrimCommit, haptic],
+  );
+  const handleSlipA11y = useCallback(
+    (event: { nativeEvent: { actionName: string } }) => {
+      const dir = a11yDirection(event);
+      if (dir === 0) return;
+      onSlipCommit?.(dir * A11Y_ADJUST_STEP_MS);
+    },
+    [onSlipCommit],
+  );
 
   const uri = clip.thumbnailUri || clip.sourceUri;
 
@@ -555,6 +604,12 @@ export const ClipThumb = React.memo(function ClipThumb({
               accessibilityLabel={t('composer.slipLabel')}
               accessibilityRole="adjustable"
               accessibilityHint={t('composer.slipHint')}
+              accessibilityValue={{ text: formatTimecode(clip.trimStartMs) }}
+              accessibilityActions={[
+                { name: 'increment' },
+                { name: 'decrement' },
+              ]}
+              onAccessibilityAction={handleSlipA11y}
             >
               <AppIcon name="swap-horizontal" size="xs" color="scrimTextPrimary" decorative />
             </View>
@@ -568,6 +623,12 @@ export const ClipThumb = React.memo(function ClipThumb({
                 accessibilityLabel={t('composer.trimStartLabel')}
                 accessibilityRole="adjustable"
                 accessibilityHint={t('composer.trimStartHint')}
+                accessibilityValue={{ text: formatTimecode(clip.trimStartMs) }}
+                accessibilityActions={[
+                  { name: 'increment' },
+                  { name: 'decrement' },
+                ]}
+                onAccessibilityAction={handleStartTrimA11y}
               >
                 {/* Centered grip bar — CapCut/Edits trim grammar: the white
                     handle is the affordance, the dark grip telegraphs drag. */}
@@ -584,6 +645,12 @@ export const ClipThumb = React.memo(function ClipThumb({
                 accessibilityLabel={t('composer.trimEndLabel')}
                 accessibilityRole="adjustable"
                 accessibilityHint={t('composer.trimEndHint')}
+                accessibilityValue={{ text: formatTimecode(clip.trimEndMs) }}
+                accessibilityActions={[
+                  { name: 'increment' },
+                  { name: 'decrement' },
+                ]}
+                onAccessibilityAction={handleEndTrimA11y}
               >
                 <View style={clipStyles.trimGrip} />
               </View>

@@ -377,31 +377,16 @@ const normalizePath = (raw: string) => raw.trim().replace(/[\s,]+/g, ' ');
 /** Stroke-width literals outside the file's declared set, and why they are not
  *  a violation. */
 const STROKE_LITERAL_ALLOWLIST = new Map<string, { values: Set<number>; reason: string }>([
-  [
-    'creator/controls/glyphs/styleGlyphs.tsx',
-    {
-      values: new Set([3.5]),
-      reason: 'StrokeGlyph renders a stroke-weight sample — the width it draws is the content, not a deviation',
-    },
-  ],
 ]);
 
 /** One silhouette intentionally shared across owners, and why. */
 const SHARED_MOTIFS = new Map<string, { file: string; owners: [string, string]; reason: string }>([
   [
-    'M4 9v6h4l5 4V5L8 9H4z',
+    'M3.5 9v6h4l5.5 4.4V4.6L7.5 9H3.5z',
     {
       file: 'creator/controls/glyphs/toolGlyphs.tsx',
       owners: ['AudioGlyph', 'AudioMutedGlyph'],
       reason: 'the muted state of the audio tool is the same speaker body under a cross',
-    },
-  ],
-  [
-    'M3 16h18',
-    {
-      file: 'creator/controls/glyphs/editingGlyphs.tsx',
-      owners: ['FadeInGlyph', 'FadeOutGlyph'],
-      reason: 'the fade pair shares its horizon line — the sun and its motion are what differs',
     },
   ],
 ]);

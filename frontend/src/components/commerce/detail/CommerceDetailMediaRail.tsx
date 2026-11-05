@@ -6,7 +6,7 @@ import Reanimated, {
   withTiming,
   interpolate } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, PressScale } from '../../../theme/designTokens';
+import { PressScale, Radius, Space, ZIndex } from '../../../theme/designTokens'
 import { IconSize, type IoniconsGlyphName } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
 import { Motion } from '../../../theme/motionTokens';
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     paddingHorizontal: Space.sm,
-    zIndex: 10,
+    zIndex: ZIndex.elevated,
   },
   rightCluster: {
     flexDirection: 'row',
@@ -210,7 +210,9 @@ const styles = StyleSheet.create({
   controlDisc: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    // Circular control disc — `Radius.full` (CIRCLE_SHAPE_TOKEN rule:
+    // circles are named, never halved at the call site).
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },

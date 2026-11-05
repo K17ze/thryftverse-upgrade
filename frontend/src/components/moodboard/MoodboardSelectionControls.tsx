@@ -13,7 +13,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, Radius, Control, Elevation } from '../../theme/designTokens';
+import { Control, Elevation, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -81,7 +81,7 @@ export function MultiSelectBadge({ count, onCancel }: MultiSelectBadgeProps) {
           {t('selection.selectedCount', { count })}
         </Text>
         <Pressable
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
           onPress={onCancel}
           accessibilityRole="button"
           accessibilityLabel={t('selection.cancel')}

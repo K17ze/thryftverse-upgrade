@@ -18,11 +18,11 @@ vi.mock('../platform/product/openProductDetail', () => ({ openProductDetail: vi.
 
 const listing = { id: 'real-listing', title: 'Coat', brand: null, size: null, condition: 'Very good' as const, sellerId: 'seller', price: 40, images: [], likes: 0, category: 'Outerwear', description: '', status: 'active' as const };
 const defaults: React.ComponentProps<typeof BrowseResults> = {
-  styles: createBrowseStyles(LIGHT_COLORS, 160), colors: LIGHT_COLORS,
+  styles: createBrowseStyles(LIGHT_COLORS), colors: LIGHT_COLORS,
   scrollY: { value: 0 } as React.ComponentProps<typeof BrowseResults>['scrollY'],
   refreshing: false, onRefresh: vi.fn(), backendLoading: false, showSkeleton: false,
   backendError: null, lastError: null, displayListings: [listing], hasAnyFiltering: false,
-  categoryId: 'all', gridDensity: 'comfortable', onClearFilters: vi.fn(), onRetryListings: vi.fn(),
+  categoryId: 'all', columns: 2, onClearFilters: vi.fn(), onRetryListings: vi.fn(),
   listHeaderComponent: React.createElement('header-control'), scrollRef: { current: null },
 };
 const grid = (tree: TestRenderer.ReactTestRenderer) => tree.root.findByType('grid' as never);

@@ -112,7 +112,7 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
   liveMetaItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   liveMetaText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -207,7 +207,7 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
   pinnedRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs / 2,
+    gap: Space.xxs,
     paddingHorizontal: Space.md },
   chatLine: {
     flexShrink: 1 },

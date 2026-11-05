@@ -72,13 +72,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     marginBottom: Space.xs,
     borderBottomWidth: StyleSheet.hairlineWidth },
   settlementLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   settlementLabel: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

@@ -9,7 +9,6 @@
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
 
-import { Control, HitSlop } from '../../../theme/designTokens';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Reanimated, {
@@ -26,7 +25,8 @@ export function MediaPickerTabs({
   tabIndicatorXSV,
   tabIndicatorWidthSV,
   colors,
-  styles }: {
+  styles,
+  hideVideos = false }: {
   activeCategory: MediaCategory;
   onSelectCategory: (cat: MediaCategory) => void;
   tabLayoutsRef: TabLayoutsRef;
@@ -34,6 +34,7 @@ export function MediaPickerTabs({
   tabIndicatorWidthSV: SharedValue<number>;
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
+  hideVideos?: boolean;
 }) {
   // ── Tab indicator animated style ─────────────────────────────────
   const tabIndicatorStyle = useAnimatedStyle(() => ({
@@ -45,7 +46,7 @@ export function MediaPickerTabs({
       <Reanimated.View
         style={[styles.categoryTabIndicator, { backgroundColor: colors.brand }, tabIndicatorStyle]}
       />
-      {MEDIA_CATEGORIES.map((cat) => {
+      {MEDIA_CATEGORIES.filter((cat) => !hideVideos || cat.key !== 'videos').map((cat) => {
         const active = activeCategory === cat.key;
         return (
           <Pressable
@@ -55,7 +56,12 @@ export function MediaPickerTabs({
               tabLayoutsRef.current[cat.key] = {
                 x: e.nativeEvent.layout.x,
                 width: e.nativeEvent.layout.width };
-              if (cat.key === 'recent' && tabIndicatorWidthSV.value === 0) {
+              // The rule is seeded from whichever tab is ACTIVE, not from
+              // 'recent'. Seeding 'recent' unconditionally left the underline at
+              // x=0 under Recent while Photos was the active label and filter —
+              // a selection indicator contradicting the content it described.
+              if (active && tabIndicatorWidthSV.value === 0) {
+                tabIndicatorXSV.value = e.nativeEvent.layout.x;
                 tabIndicatorWidthSV.value = e.nativeEvent.layout.width;
               }
             }}

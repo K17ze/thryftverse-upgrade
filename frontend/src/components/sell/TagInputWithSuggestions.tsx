@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control, HitSlop } from '../../theme/designTokens';
+import { Control, FontFamily, HitSlop, Radius, Space, ZIndex } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -125,15 +125,15 @@ const styles = StyleSheet.create({
   tagWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     alignItems: 'center',
     marginTop: Space.xs },
   tagChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.xs + 2,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xsSm,
     borderRadius: RadiusRoleValue.compactControl,
     borderWidth: StyleSheet.hairlineWidth },
   tagText: {
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    zIndex: 1000,
+    zIndex: ZIndex.dropdown,
     elevation: 1000,
     paddingVertical: Space.xs },
   tagSuggestionRow: {

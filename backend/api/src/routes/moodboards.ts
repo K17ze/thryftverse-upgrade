@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { createHash, randomUUID } from 'node:crypto';
+import {commandFingerprint} from '../../../../packages/domain/attempts.js';
 import { publishRealtimeEvent } from '../lib/realtime.js';
 import {
   listingImagePlaceholderByUrlSql,
@@ -93,7 +94,7 @@ const reorderItemSchema = z.object({
 const submitOperationSchema = z.object({
   clientOperationId: z.string().trim().min(1).max(120),
   baseRevision: z.coerce.number().int().min(0),
-  type: z.enum(['item.add', 'item.transform', 'item.remove', 'item.reorder', 'board.theme', 'board.rename', 'board.visibility']),
+  type: z.enum(['item.add', 'item.transform', 'item.remove', 'item.reorder', 'board.theme', 'board.rename', 'board.visibility', 'board.update']),
   itemId: z.string().trim().max(120).optional(),
   payload: z.record(z.unknown()),
 });
@@ -1812,29 +1813,6 @@ export function registerMoodboardRoutes({
       try {
         await client.query('BEGIN');
 
-        // 1. Idempotency insert. ON CONFLICT means a retried client operation id.
-        const insertResult = await client.query<{ id: string; applied_revision: string | number }>(
-          `INSERT INTO moodboard_operations (id, board_id, actor_id, client_operation_id, base_revision, applied_revision, operation_type, item_id, payload, created_at)
-           VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9)
-           ON CONFLICT (board_id, client_operation_id) DO NOTHING
-           RETURNING id, applied_revision`,
-          [operationId, moodboardId, actorUserId, op.clientOperationId, op.baseRevision, op.type, op.itemId ?? null, JSON.stringify(op.payload), now]
-        );
-
-        if (!insertResult.rowCount) {
-          // Duplicate — return the existing operation's canonical revision.
-          const existing = await client.query<{ id: string; applied_revision: string | number }>(
-            `SELECT id, applied_revision FROM moodboard_operations WHERE board_id = $1 AND client_operation_id = $2`,
-            [moodboardId, op.clientOperationId]
-          );
-          await client.query('COMMIT');
-          return {
-            outcome: 'duplicate',
-            operationId: existing.rows[0]?.id,
-            revision: Number(existing.rows[0]?.applied_revision),
-          };
-        }
-
         // 2. Lock the board row.
         const boardResult = await client.query<{ id: string; revision: string | number }>(
           `SELECT id, revision FROM moodboards WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
@@ -1857,6 +1835,34 @@ export function registerMoodboardRoutes({
           await client.query('ROLLBACK');
           reply.code(403);
           return { outcome: 'forbidden', recoverLocalCopy: true };
+        }
+
+        // 1. Idempotency insert. ON CONFLICT means a retried client operation id.
+        const insertResult = await client.query<{ id: string; applied_revision: string | number }>(
+          `INSERT INTO moodboard_operations (id, board_id, actor_id, client_operation_id, base_revision, applied_revision, operation_type, item_id, payload, created_at)
+           VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9)
+           ON CONFLICT (board_id, client_operation_id) DO NOTHING
+           RETURNING id, applied_revision`,
+          [operationId, moodboardId, actorUserId, op.clientOperationId, op.baseRevision, op.type, op.itemId ?? null, JSON.stringify(op.payload), now]
+        );
+
+        if (!insertResult.rowCount) {
+          // Duplicate — return the existing operation's canonical revision.
+          const existing = await client.query<{ id: string; applied_revision: string | number; actor_id: string; operation_type: string; item_id: string | null; base_revision: string | number; payload: Record<string, unknown> }>(
+            `SELECT id, applied_revision, actor_id, operation_type, item_id, base_revision, payload FROM moodboard_operations WHERE board_id = $1 AND client_operation_id = $2`,
+            [moodboardId, op.clientOperationId]
+          );
+          const prior = existing.rows[0];
+          if (!prior || prior.actor_id !== actorUserId || prior.operation_type !== op.type || prior.item_id !== (op.itemId ?? null) || Number(prior.base_revision) !== op.baseRevision || commandFingerprint(prior.payload) !== commandFingerprint(op.payload)) {
+            await client.query('ROLLBACK'); reply.code(409);
+            return {ok:false, code:'OPERATION_KEY_REUSED', error:'Operation identity was already used for a different edit'};
+          }
+          await client.query('COMMIT');
+          return {
+            outcome: 'duplicate',
+            operationId: existing.rows[0]?.id,
+            revision: Number(existing.rows[0]?.applied_revision),
+          };
         }
 
         // 4. Base revision conflict check.
@@ -1997,6 +2003,41 @@ export function registerMoodboardRoutes({
               [newSort, op.itemId, moodboardId]
             );
           }
+        } else if (op.type === 'board.update') {
+          const updates: string[] = [];
+          const values: unknown[] = [];
+          const allowed = new Set(['title', 'description', 'theme', 'visibility']);
+          const keys = Object.keys(payload);
+          if (!keys.length || keys.some(key => !allowed.has(key))) {
+            await client.query('ROLLBACK'); reply.code(400);
+            return { ok: false, error: 'Invalid board update' };
+          }
+          if (Object.prototype.hasOwnProperty.call(payload, 'title')) {
+            if (typeof payload.title !== 'string' || !payload.title.trim() || payload.title.length > 120) {
+              await client.query('ROLLBACK'); reply.code(400); return { ok:false,error:'Invalid title' };
+            }
+            values.push(payload.title.trim()); updates.push(`title = $${values.length}`);
+          }
+          if (Object.prototype.hasOwnProperty.call(payload, 'description')) {
+            if (payload.description !== null && (typeof payload.description !== 'string' || payload.description.length > 2000)) {
+              await client.query('ROLLBACK'); reply.code(400); return { ok:false,error:'Invalid description' };
+            }
+            values.push(payload.description); updates.push(`description = $${values.length}`);
+          }
+          if (Object.prototype.hasOwnProperty.call(payload, 'theme')) {
+            if (typeof payload.theme !== 'string' || !payload.theme.trim() || payload.theme.length > 80) {
+              await client.query('ROLLBACK'); reply.code(400); return { ok:false,error:'Invalid theme' };
+            }
+            values.push(payload.theme); updates.push(`theme = $${values.length}`);
+          }
+          if (Object.prototype.hasOwnProperty.call(payload, 'visibility')) {
+            if (payload.visibility !== 'public' && payload.visibility !== 'private') {
+              await client.query('ROLLBACK'); reply.code(400); return { ok:false,error:'Invalid visibility' };
+            }
+            values.push(payload.visibility); updates.push(`visibility = $${values.length}`);
+          }
+          values.push(moodboardId);
+          await client.query(`UPDATE moodboards SET ${updates.join(', ')} WHERE id = $${values.length}`, values);
         } else if (op.type === 'board.theme') {
           await client.query(
             `UPDATE moodboards SET theme = $1 WHERE id = $2`,

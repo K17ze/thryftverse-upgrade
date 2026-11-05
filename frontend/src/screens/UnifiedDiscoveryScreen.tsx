@@ -52,7 +52,7 @@ import type { GalleriaEditorial } from '../services/galleriaApi';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
-import { Control, FontFamily, Radius, Space } from '../theme/designTokens';
+import { Control, FontFamily, HitSlop, Radius, Space } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { FeedExplanationSheet } from '../components/algorithm/FeedExplanationSheet';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -107,7 +107,7 @@ const noticeStyles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.md,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderTopWidth: StyleSheet.hairlineWidth },
   text: {
     flex: 1,
@@ -191,6 +191,11 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
       s.filters.sort === discoveryFilters.sort &&
       (s.filters.minPrice ?? null) === discoveryFilters.priceMin &&
       (s.filters.maxPrice ?? null) === discoveryFilters.priceMax &&
+      // "Saved" must mean the FULL live selection matches. The two newest facets
+      // count: a search saved with a rating floor is not the same search as the
+      // one on screen once the floor is cleared or lowered.
+      Boolean(s.filters.openToOffers) === discoveryFilters.openToOffers &&
+      (s.filters.minSellerRating ?? null) === (discoveryFilters.minSellerRating ?? null) &&
       (s.filters.category ?? undefined) === undefined,
   );
   const handleSaveSearch = useCallback(() => {
@@ -207,7 +212,12 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
         condition: filters.condition,
         sort: filters.sort,
         minPrice: filters.priceMin ?? undefined,
-        maxPrice: filters.priceMax ?? undefined },
+        maxPrice: filters.priceMax ?? undefined,
+        // Persist the offer/rating facets too. Without them the server alert
+        // matcher would have nothing to evaluate and the replay would come back
+        // wider than what was saved.
+        openToOffers: filters.openToOffers || undefined,
+        minSellerRating: filters.minSellerRating ?? undefined },
       alertsEnabled: true });
   }, [search.query, isSearchSaved, addSavedSearch, haptic]);
   const feed = useDiscoveryFeed({
@@ -744,7 +754,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                 onPress={handleRetryNotice}
                 accessibilityRole="button"
                 accessibilityLabel={t('feedback.retrySave')}
-                hitSlop={8}
+                hitSlop={HitSlop.around(IconSize.compact)}
                 style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
               >
                 <Text style={[noticeStyles.action, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
@@ -760,7 +770,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                 onPress={handleUndoHide}
                 accessibilityRole="button"
                 accessibilityLabel={t('feedback.undoHide', { title: feedbackNotice.listing.title })}
-                hitSlop={8}
+                hitSlop={HitSlop.around(IconSize.compact)}
                 style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
               >
                 <Text style={[noticeStyles.action, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>

@@ -3,12 +3,13 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, PressScale, Radius, Space } from '../../theme/designTokens';
+import { Control, LetterSpacing, PressScale, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnDepthPreview } from './CoOwnDepthPreview';
 import { formatFullCount } from '../../utils/numberFormat';
-import { formatCoOwnGbp } from '../../utils/currency';
+import { FEE_RATE_PERCENT_DIGITS, formatCoOwnGbp, formatRatePercent, percentNumberToRatio } from '../../utils/currency';
+import { IconSize } from '../../theme/iconTokens';
 
 export type CoOwnTradeSide = 'buy' | 'sell';
 export type CoOwnTradeMode = 'market' | 'limit';
@@ -183,7 +184,7 @@ export function CoOwnTradeComposer({
         </View>
         <View style={[styles.quoteRow, { borderColor: colors.border }]}>
           <Text style={[styles.quoteLabel, { color: colors.textMuted }]} numberOfLines={1}>
-            Fee ({(feeRate * 100).toFixed(2).replace(/\.00$/, '')}%)
+            Fee ({formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)})
           </Text>
           <View style={styles.quoteValueWrap}>{feeLabel}</View>
         </View>
@@ -253,7 +254,7 @@ export function CoOwnTradeComposer({
               <DetailRow label="Worst price" value={formatCoOwnGbp(fillEstimate.worstPrice)} colors={colors} />
               <DetailRow label="Units" value={String(fillEstimate.unitsFilled)} colors={colors} />
               <DetailRow label="Gross" value={formatCoOwnGbp(fillEstimate.gross)} colors={colors} />
-              <DetailRow label={`Fee (${(feeRate * 100).toFixed(2).replace(/\.00$/, '')}%)`} value={feeLabel} colors={colors} />
+              <DetailRow label={`Fee (${formatRatePercent(feeRate, FEE_RATE_PERCENT_DIGITS)})`} value={feeLabel} colors={colors} />
               <DetailRow label="Total" value={totalLabel} colors={colors} emphasis />
             </View>
           )}
@@ -294,7 +295,7 @@ export function CoOwnTradeComposer({
             <View style={styles.detailBlock}>
               <Text style={[styles.detailHeader, { color: colors.textMuted }]}>After this order</Text>
               <Text style={[styles.postTradeText, { color: colors.textPrimary }]}>
-                {postTradePreview.unitsAfter} units · {postTradePreview.ownershipPct.toFixed(2)}% of outstanding
+                {postTradePreview.unitsAfter} units · {formatRatePercent(percentNumberToRatio(postTradePreview.ownershipPct), 2)} of outstanding
               </Text>
               <Text style={[styles.postTradeDenom, { color: colors.textMuted }]}>
                 {formatFullCount(postTradePreview.outstandingUnits)} outstanding
@@ -340,7 +341,7 @@ export function CoOwnTradeComposer({
           (sells are disposals, not new commitments). */}
       {isBuy ? (
         <View style={[styles.riskDisclosureRow, { borderColor: colors.borderSubtle }]}>
-          <AppIcon concept="warning" size={13} color="textMuted" decorative />
+          <AppIcon concept="warning" size={IconSize.xs} color="textMuted" decorative />
           <Text style={[styles.riskDisclosureText, { color: colors.textMuted }]}>
             Fractional ownership is irrevocable. Subject to corporate actions. No guaranteed return. Past performance does not indicate future results.
           </Text>
@@ -414,7 +415,6 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
-    letterSpacing: -0.2,
   },
   productPrice: {
     fontSize: TypographyV2.meta.size,
@@ -428,7 +428,6 @@ const styles = StyleSheet.create({
   sideText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.label.fontFamily,
-    letterSpacing: 0.5,
   },
   availRow: {
     flexDirection: 'row',
@@ -446,7 +445,7 @@ const styles = StyleSheet.create({
   availLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
   },
   availValue: {
@@ -508,7 +507,6 @@ const styles = StyleSheet.create({
   totalValue: {
     fontSize: TypographyV2.priceHero.size,
     fontFamily: TypographyV2.priceHero.fontFamily,
-    letterSpacing: -0.5,
     flexShrink: 0,
     fontVariant: ['tabular-nums'],
   },
@@ -610,7 +608,7 @@ const styles = StyleSheet.create({
   },
   durationChip: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.full,
   },
   durationText: {

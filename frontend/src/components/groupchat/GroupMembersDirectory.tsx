@@ -13,10 +13,11 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, FontFamily, Radius, Space, Stroke, HitSlop } from '../../theme/designTokens';
+import { Control, FontFamily, HitSlop, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { GroupInfoRow } from './GroupInfoRow';
 import { GroupMemberRow, type GroupMemberRole } from './GroupMemberRow';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface GroupDirectoryMember {
   id: string;
@@ -148,7 +149,7 @@ export function GroupMembersDirectory({
           {searchQuery.length > 0 ? (
             <Pressable
               onPress={() => setSearchQuery('')}
-              hitSlop={HitSlop.around(14)}
+              hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
               accessibilityLabel="Clear member search"
             >
@@ -288,7 +289,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size - 1,
     fontFamily: FontFamily.semibold,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: LetterSpacing.caps,
   },
   searchToggle: {
     width: Control.hit,

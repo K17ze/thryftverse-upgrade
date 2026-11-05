@@ -834,6 +834,62 @@ describe('renderComposition — video path', () => {
     expect(white).toBeGreaterThan(500);
   });
 
+  it('burns a treated text layer into the video as silhouette copies under the fill', async () => {
+    // `textTreatment` is a silhouette stack, not a new layer kind — the
+    // video overlay path rasterises it through the same
+    // `renderAuthoredText` the still path uses, so the copies land in the
+    // burned-in PNG beneath the fill rather than refusing or dropping.
+    const doc = videoDocWithLayers([
+      {
+        id: 'text_1', type: 'text',
+        x: 0.5, y: 0.5, width: 0.8, height: 0.15,
+        scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1,
+        payload: { text: 'Treated', textColor: '#ffffff', fontSize: 48, textTreatment: 'extrude' },
+      },
+    ], { videoDurationMs: 10000 });
+
+    // Classification: a treated text layer is a normal authored overlay —
+    // burn-in required, never the trivial/remux path.
+    expect(getVideoRenderPath(doc)).toBe('transcode');
+    expect(isCompositionNonTrivial(doc)).toBe(true);
+
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
+    expect(ffmpegMock.runFfmpeg).toHaveBeenCalledTimes(1);
+    const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
+    expect(args.join(' ')).not.toContain('drawtext');
+    const fc = args[args.indexOf('-filter_complex') + 1] as string;
+    expect(fc).toContain('overlay=0:0');
+
+    const raster = writtenPngs()[0]!;
+    // The fill paints white; the extrude gradient shades its deepest
+    // copies toward 0.3·fill, so dark silhouette ink must exist beside it.
+    const white = await pixelCount(raster, (r, g, b, a) => a > 200 && r > 240 && g > 240 && b > 240);
+    const dark = await pixelCount(raster, (r, g, b, a) => a > 200 && r < 120 && g < 120 && b < 120);
+    expect(white).toBeGreaterThan(500);
+    expect(dark).toBeGreaterThan(50);
+  });
+
+  it('renders an animated text overlay at its rest state on the video path', async () => {
+    // `textAnimation` is a playback-time effect: the exported video draws
+    // the rest state — the same contract the still export and the
+    // on-device overlay already follow.
+    const doc = videoDocWithLayers([
+      {
+        id: 'text_1', type: 'text',
+        x: 0.5, y: 0.5, width: 0.8, height: 0.15,
+        scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1,
+        payload: { text: 'Moving', textColor: '#ff0000', fontSize: 48, textAnimation: 'wave' },
+      },
+    ], { videoDurationMs: 10000 });
+
+    expect(getVideoRenderPath(doc)).toBe('transcode');
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
+    const fc = (ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[]);
+    expect(fc.join(' ')).toContain('overlay=0:0');
+    const red = await pixelCount(writtenPngs()[0]!, (r, g, b, a) => a > 200 && r > 200 && g < 60 && b < 60);
+    expect(red).toBeGreaterThan(500);
+  });
+
   it('remuxes a trim-only video with -c copy (no re-encode)', async () => {
     await renderComposition(
       videoDoc({ trimStartMs: 1000, trimEndMs: 5000, videoDurationMs: 10000 }),

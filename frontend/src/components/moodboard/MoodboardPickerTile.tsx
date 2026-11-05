@@ -71,12 +71,19 @@ export const PickerTile = React.memo(function PickerTile({ item, onPress }: Pick
           accessible={false}
         />
       </View>
-      <Text style={styles.pickerTileTitle} numberOfLines={1}>
-        {item.title}
-      </Text>
-      <Text style={styles.pickerTilePrice} numberOfLines={1}>
-        {priceLabel}
-      </Text>
+      {/* Text block — lego_section_rep rhythm: the section rep's text inset
+          is 6dp below the tile (`lego_section_rep_text_inset_default`), and
+          the two text lines sit 2dp apart
+          (`lego_section_rep_vertical_spacing_between_text`). Title is the
+          content line (primary ink), price the attribute line (secondary). */}
+      <View style={styles.pickerTileText}>
+        <Text style={[styles.pickerTileTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+          {item.title}
+        </Text>
+        <Text style={[styles.pickerTilePrice, { color: colors.textSecondary }]} numberOfLines={1}>
+          {priceLabel}
+        </Text>
+      </View>
     </AnimatedPressable>
   );
 });
@@ -86,7 +93,9 @@ export const PickerTile = React.memo(function PickerTile({ item, onPress }: Pick
 // ---------------------------------------------------------------------------
 const styles = StyleSheet.create({
   pickerTile: {
-    alignItems: 'flex-start',
+    alignItems: 'flex-start' },
+  pickerTileText: {
+    marginTop: Space.xsSm,
     gap: Space.xxs },
   pickerTileMedia: {
     width: PICKER_TILE_SIZE,

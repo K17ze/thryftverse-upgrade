@@ -280,7 +280,7 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
                     accessibilityRole="button"
                     accessibilityLabel={`${legalAction.label} on this return`}
                     accessibilityHint="Opens the actions available on this return"
-                    hitSlop={HitSlop.around(12)}
+                    hitSlop={HitSlop.around(IconSize.micro)}
                     style={({ pressed }) => [
                       styles.actionControl,
                       pressed && styles.actionControlPressed,

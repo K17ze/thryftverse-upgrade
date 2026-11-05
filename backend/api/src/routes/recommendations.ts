@@ -310,6 +310,37 @@ async function resolveIntentEpoch(
   }
 }
 
+/**
+ * Consent → serve-mode policy.
+ *
+ * There are two independent opt-outs: the privacy consent
+ * (`user_privacy_consents.recommendation_personalisation`, written by the
+ * settings toggle) and the legacy profile-mode switch
+ * (`user_intent_versions.profile_mode`). Either one must make the serve report
+ * `non_profiled`; neither may report `personalized` over the other's opt-out —
+ * otherwise one control silently overrides the other.
+ *
+ * Migration 232 creates `recommendation_personalisation` with `DEFAULT TRUE`,
+ * and `GET /users/me/consent` reports TRUE when the row is absent, so a user
+ * who has never touched the toggle is opted in. An absent row therefore keeps
+ * the historical behaviour rather than reading as an opt-out.
+ */
+export const RECOMMENDATION_PERSONALISATION_CONSENT_DEFAULT = true;
+
+export function resolveEffectiveServeMode({
+  profileMode,
+  personalisedConsent,
+}: {
+  profileMode: string;
+  /** `null` means the user has no consent row (never toggled). */
+  personalisedConsent: boolean | null;
+}): 'personalized' | 'non_profiled' {
+  const consent =
+    personalisedConsent ?? RECOMMENDATION_PERSONALISATION_CONSENT_DEFAULT;
+  if (!consent) return 'non_profiled';
+  return profileMode === 'non_profiled' ? 'non_profiled' : 'personalized';
+}
+
 function qualityScore(row: ListingRow): number {
   const fields = [
     row.image_url,
@@ -918,7 +949,6 @@ export function registerRecommendationRoutes({
     const userId = resolveAuthenticatedUserId(request, requestedUserId);
     const { surface, sessionId } = recommendationQuerySchema.parse(request.query);
     const intentEpoch = await resolveIntentEpoch(redis, userId, request.log);
-    const cacheKey = `recommendations:v2:${userId}:${surface}:${POLICY_VERSION}:${intentEpoch}`;
 
     let dbIntentVersion = 0;
     let profileMode = 'personalized';
@@ -934,6 +964,45 @@ export function registerRecommendationRoutes({
     } catch (error) {
       request.log.warn({ err: error, userId }, 'Intent version read failed');
     }
+
+    // The privacy consent is read once per serve, next to the profile-mode
+    // row — never per candidate. A failed read keeps the documented opt-in
+    // default (the column DEFAULT and the GET /users/me/consent fallback),
+    // so a transient database error never silently opts a consenting user
+    // out, and an opted-out user's stored row is what turns personalisation
+    // off on the next successful read.
+    let personalisedConsent: boolean | null = null;
+    try {
+      const consentRow = await db.query<{ recommendation_personalisation: boolean }>(
+        `SELECT recommendation_personalisation
+         FROM user_privacy_consents WHERE user_id = $1 LIMIT 1`,
+        [userId],
+      );
+      if (consentRow.rows.length > 0) {
+        personalisedConsent = consentRow.rows[0].recommendation_personalisation;
+      }
+    } catch (error) {
+      request.log.warn({ err: error, userId }, 'Recommendation consent read failed');
+    }
+    const effectiveProfileMode = resolveEffectiveServeMode({
+      profileMode,
+      personalisedConsent,
+    });
+    // Only an explicit privacy opt-out suppresses behaviour-derived
+    // processing. The legacy profile-mode switch keeps its existing
+    // label-only behaviour, so a user who has consented to personalisation
+    // keeps the ranking they have today; the consent control is the one that
+    // must actually change processing.
+    const personalisationSuppressed = personalisedConsent === false;
+
+    // The consent toggle does not bump the intent epoch, and it changes
+    // processing even when the effective mode already reads non_profiled
+    // (the legacy profile-mode switch stays label-only), so the cache key
+    // carries the consent state as well as the effective mode. A serve must
+    // never reuse a slate produced under the other consent state.
+    const cacheModeKey = personalisationSuppressed ? 'consent_opt_out' : effectiveProfileMode;
+    const cacheKey =
+      `recommendations:v2:${userId}:${surface}:${cacheModeKey}:${POLICY_VERSION}:${intentEpoch}`;
     const generatedAt = new Date().toISOString();
     const requestId = `rec_${crypto.randomUUID()}`;
 
@@ -1137,11 +1206,17 @@ export function registerRecommendationRoutes({
     // is skipped, never silently compared cross-space.
     let itemToItemRetrieval: Record<string, unknown> | null = null;
     try {
-      const anchorListingIds = [...new Set(
-        interactionsResult.rows
-          .filter((row) => POSITIVE_ANCHOR_ACTIONS.has(row.action))
-          .map((row) => row.listing_id),
-      )].slice(0, 6);
+      // Item-to-item retrieval is seeded from the user's own positive
+      // interactions — behaviour-derived personalisation. A consent-suppressed
+      // serve selects no anchors, so no similarity query runs and no
+      // interaction-shaped candidate enters the pool.
+      const anchorListingIds = personalisationSuppressed
+        ? []
+        : [...new Set(
+            interactionsResult.rows
+              .filter((row) => POSITIVE_ANCHOR_ACTIONS.has(row.action))
+              .map((row) => row.listing_id),
+          )].slice(0, 6);
       if (anchorListingIds.length > 0 && await hasMediaEmbeddingVectorColumn(db)) {
         const servingLineage = await resolveServingEmbeddingLineage(db);
         if (servingLineage) {
@@ -1253,12 +1328,14 @@ export function registerRecommendationRoutes({
     }
 
     // user_affinity — listings matching the user's "show more like this"
-    // directives on category/brand facets.
+    // directives on category/brand facets. The source is intent-derived, so a
+    // consent-suppressed serve skips it; the explicit "never show" exclusions
+    // further above still hold because they are a control, not a taste model.
     const moreLabels = topicDirectives
       .filter((directive) => directive.band === 'more')
       .map((directive) => directive.label.trim().toLowerCase())
       .filter((label) => label.length > 0);
-    if (moreLabels.length > 0) {
+    if (!personalisationSuppressed && moreLabels.length > 0) {
       try {
         const affinity = await db.query<ListingRow>(
           candidateListingsSql(
@@ -1396,7 +1473,14 @@ export function registerRecommendationRoutes({
             request_id: requestId,
             as_of: generatedAt,
             result_limit: 24,
-            topic_directives: topicDirectives,
+            // A consent-suppressed serve sends ranking no behaviour-derived
+            // input: with no interaction history the decision service scores
+            // on quality/popularity/freshness only and reports cold_start —
+            // the standard feed. Explicit "never show" directives still ride
+            // along because they are a mandatory control, not personalisation.
+            topic_directives: personalisationSuppressed
+              ? topicDirectives.filter((directive) => directive.band === 'excluded')
+              : topicDirectives,
             candidates: eligibleListingRows.map((row) => ({
               listing_id: row.id,
               seller_id: row.seller_id,
@@ -1419,19 +1503,21 @@ export function registerRecommendationRoutes({
                 : null,
               available: true,
             })),
-            recent_interactions: interactionsResult.rows.map((row) => ({
-              listing_id: row.listing_id,
-              action: row.action,
-              strength: Number(row.strength),
-              created_at: row.created_at,
-              title: row.title,
-              description: row.description,
-              category: row.category ?? '',
-              brand: row.brand ?? '',
-              size: row.size ?? '',
-              condition: row.condition ?? '',
-              price_gbp: Number(row.price_gbp),
-            })),
+            recent_interactions: personalisationSuppressed
+              ? []
+              : interactionsResult.rows.map((row) => ({
+                  listing_id: row.listing_id,
+                  action: row.action,
+                  strength: Number(row.strength),
+                  created_at: row.created_at,
+                  title: row.title,
+                  description: row.description,
+                  category: row.category ?? '',
+                  brand: row.brand ?? '',
+                  size: row.size ?? '',
+                  condition: row.condition ?? '',
+                  price_gbp: Number(row.price_gbp),
+                })),
           }),
         });
         if (!response.ok) {
@@ -1598,7 +1684,17 @@ export function registerRecommendationRoutes({
       result.source === 'fallback' ? 'degraded_baseline' :
       result.decision.cold_start ? 'cold_start' :
       'personalized';
-    const serveMode = profileMode === 'non_profiled' ? 'non_profiled' : baseServeMode;
+    // Both opt-outs — the privacy consent and the legacy profile-mode switch —
+    // resolve to this one label, so the client and the persisted serve row
+    // report the same non-personalised mode regardless of which control the
+    // user used.
+    const serveMode = effectiveProfileMode === 'non_profiled' ? 'non_profiled' : baseServeMode;
+    if (personalisedConsent === false) {
+      // Stamped before recordServe so the persisted serve diagnostics prove
+      // the consent toggle actually suppressed personalisation, rather than
+      // the mode merely coinciding with the profile-mode switch.
+      result.decision.diagnostics.personalisation_consent = false;
+    }
 
     await recordServe(
       db, result, userId, surface, sessionId, latencyMs, dbIntentVersion,

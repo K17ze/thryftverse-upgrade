@@ -326,7 +326,7 @@ function createStyles(colors: ThemeColors) {
     summarySubtitle: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       letterSpacing: TypographyV2.meta.letterSpacing },
     progressRow: {
       flexDirection: 'row',
@@ -335,7 +335,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.md },
     progressTrack: {
       flex: 1,
-      height: Space.xs + 2,
+      height: Space.xsSm,
       borderRadius: Radius.sm,
       backgroundColor: colors.border,
       overflow: 'hidden' },

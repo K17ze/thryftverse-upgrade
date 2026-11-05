@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, AvatarSize, ThumbSize, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, Stroke, AvatarSize, ThumbSize, HitSlop, ButtonGeometry } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -197,12 +197,11 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
             disabled={!canOpenListing}
             accessibilityRole={canOpenListing ? 'button' : undefined}
             accessibilityLabel={canOpenListing ? `Open listing ${item.listing!.title}` : undefined}
-            hitSlop={{ top: 6, bottom: 6 }}
           >
             <CachedImage
               uri={item.listing.imageUrl}
               style={styles.reviewHeaderThumb}
-              containerStyle={{ width: AvatarSize.md + 4, height: AvatarSize.md + 4, borderRadius: Radius.sm }}
+              containerStyle={{ width: AvatarSize.md + 4, height: AvatarSize.md + 4, borderRadius: Radius.md }}
               contentFit="cover"
             />
           </Pressable>
@@ -284,9 +283,9 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
           disabled={!canOpenListing}
           accessibilityRole={canOpenListing ? 'button' : undefined}
           accessibilityLabel={canOpenListing ? `Open listing ${item.listing!.title}` : undefined}
-          hitSlop={HitSlop.around(18)}
+          hitSlop={HitSlop.around(IconSize.compact)}
         >
-          <AppIcon concept="cart" size={13} color="textMuted" decorative />
+          <AppIcon concept="cart" size={IconSize.xs} color="textMuted" decorative />
           <Text style={styles.reviewListingTitle} numberOfLines={1}>{item.listing.title}</Text>
         </Pressable>
       ) : null}
@@ -319,34 +318,34 @@ function createStyles(colors: ThemeColors) {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border },
   reviewSummaryTop: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
-  reviewSummaryAvg: { alignItems: 'center', minWidth: 80 },
+  reviewSummaryAvg: { alignItems: 'center', minWidth: Space.xlXxl + Space.xlXxl },
   reviewSummaryAvgValue: { fontSize: TypographyV2.priceHero.size, fontFamily: TypographyV2.priceHero.fontFamily, color: colors.textPrimary, letterSpacing: TypographyV2.priceHero.letterSpacing, fontVariant: ['tabular-nums'] as ['tabular-nums'] },
-  reviewSummaryStars: { flexDirection: 'row', gap: Space.xs / 4, marginTop: Space.xs / 2 },
-  reviewSummaryCount: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, marginTop: Space.xs / 2 },
+  reviewSummaryStars: { flexDirection: 'row', gap: Space.xxs, marginTop: Space.xxs },
+  reviewSummaryCount: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, marginTop: Space.xxs },
   reviewSummaryDist: { flex: 1, gap: Space.xs },
   reviewSummaryAsOf: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, marginTop: Space.sm },
-  distRow: { flexDirection: 'row', alignItems: 'center', gap: Space.xs + 2 },
+  distRow: { flexDirection: 'row', alignItems: 'center', gap: Space.xsSm },
   distStar: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary, width: Space.sm },
   distTrack: { flex: 1, height: 3, borderRadius: Radius.full, backgroundColor: colors.surfaceAlt, overflow: 'hidden' },
   distFill: { height: '100%', backgroundColor: colors.brand, borderRadius: Radius.full },
   distCount: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, width: Space.xl, textAlign: 'right', fontVariant: ['tabular-nums'] as ['tabular-nums'] },
   reviewRow: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.md + 2,
+    paddingVertical: Space.mdLg,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border },
   // Full reviewer identity region — tappable as one unit
-  reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: Space.sm + 2, marginBottom: Space.sm },
+  reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: Space.smPlus, marginBottom: Space.sm },
   reviewAvatar: { width: AvatarSize.md, height: AvatarSize.md, borderRadius: Radius.full },
   reviewAvatarFallback: { backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   reviewAvatarInitials: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary },
-  reviewIdentityCol: { flex: 1, gap: Space.xs / 2 },
-  reviewNameRow: { flexDirection: 'row', alignItems: 'center', gap: Space.xs + 1 },
+  reviewIdentityCol: { flex: 1, gap: Space.xxs },
+  reviewNameRow: { flexDirection: 'row', alignItems: 'center', gap: Space.xsSm },
   reviewName: { fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textPrimary, flexShrink: 1, lineHeight: TypographyV2.bodyStrong.lineHeight },
-  verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: Space.xs / 2, flexShrink: 0 },
-  verifiedBadgeText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.successText, letterSpacing: 0.15 },
-  reviewMetaRow: { flexDirection: 'row', alignItems: 'center', gap: Space.xs / 2 },
-  reviewDate: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, marginLeft: Space.xs + 2 },
+  verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: Space.xxs, flexShrink: 0 },
+  verifiedBadgeText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.successText, letterSpacing: TypographyV2.meta.letterSpacing },
+  reviewMetaRow: { flexDirection: 'row', alignItems: 'center', gap: Space.xxs },
+  reviewDate: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, marginLeft: Space.xsSm },
   reviewComment: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary, lineHeight: TypographyV2.body.lineHeight, marginTop: Space.sm },
   photoRow: { flexDirection: 'row', gap: Space.sm, marginTop: Space.sm },
   reviewPhoto: { width: ThumbSize.md, height: ThumbSize.md, borderRadius: Radius.md },
@@ -361,29 +360,32 @@ function createStyles(colors: ThemeColors) {
   sellerResponseBox: {
     borderLeftWidth: Stroke.emphasis,
     borderLeftColor: colors.border,
-    paddingLeft: Space.sm + 2,
+    paddingLeft: Space.smPlus,
     marginTop: Space.sm,
     gap: Space.xs },
   sellerResponseHeader: { flexDirection: 'row', alignItems: 'center', gap: Space.xs },
   sellerResponseLabel: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary, flex: 1 },
   sellerResponseDate: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted },
   sellerResponseText: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary, lineHeight: TypographyV2.body.lineHeight },
+  // Compact labelled action — ButtonGeometry.sm is the published
+  // 36pt / r12 compact button grammar (comp_button_small_*).
   respondBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 1,
+    gap: Space.xsSm,
     marginTop: Space.sm,
-    paddingVertical: Space.xs + 2,
-    paddingHorizontal: Space.md,
-    borderRadius: Radius.full,
+    paddingVertical: ButtonGeometry.sm.paddingVertical,
+    paddingHorizontal: ButtonGeometry.sm.paddingHorizontal,
+    minHeight: ButtonGeometry.sm.minHeight,
+    borderRadius: ButtonGeometry.sm.radius,
     backgroundColor: colors.brandSubtle,
     alignSelf: 'flex-start' },
-  respondBtnText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.brand },
-  reviewHeaderThumb: { width: AvatarSize.md + 4, height: AvatarSize.md + 4, borderRadius: Radius.sm },
+  respondBtnText: { fontSize: ButtonGeometry.sm.textSize, fontFamily: TypographyV2.meta.fontFamily, color: colors.brand },
+  reviewHeaderThumb: { width: AvatarSize.md + 4, height: AvatarSize.md + 4, borderRadius: Radius.md },
   reviewListingContext: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, marginTop: Space.sm, paddingVertical: Space.xs },
   reviewListingPressed: { opacity: 0.6 },
   reviewListingTitle: { flex: 1, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary },
   reportRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: Space.xs },
-  reportLink: { paddingVertical: Space.xs / 2, paddingHorizontal: Space.xs },
+  reportLink: { paddingVertical: Space.xxs, paddingHorizontal: Space.xs },
   reportLinkText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted } });
 }

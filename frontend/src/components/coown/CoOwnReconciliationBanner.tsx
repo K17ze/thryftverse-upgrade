@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     marginHorizontal: Space.md,
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   },
   contactBtn: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     flexShrink: 0,

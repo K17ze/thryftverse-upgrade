@@ -12,6 +12,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { SelectableUser } from '../../utils/chatGroupHelpers';
 import { createGroupChatStyles } from './createGroupChatStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface GroupMemberSelectRowProps {
   user: SelectableUser;
@@ -49,7 +50,7 @@ export function GroupMemberSelectRow({ user, selected, onToggle }: GroupMemberSe
         {selected ? (
           <AppIcon name="check" size="sm" color="textInverse" accessible={false} />
         ) : (
-          <AppIcon name="ellipse-outline" size={22} color="textMuted" accessible={false} />
+          <AppIcon name="ellipse-outline" size={IconSize.standard} color="textMuted" accessible={false} />
         )}
       </View>
     </AnimatedPressable>

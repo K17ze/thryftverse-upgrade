@@ -41,7 +41,7 @@ import { useConnectivity } from '../hooks/useConnectivity';
 import { toHomeDiscoveryItemVM, type HomeDiscoveryItemVM } from '../presentation/homeDiscoveryViewModel';
 import { preloadCriticalImages } from '../utils/imagePreloader';
 import { AppButton } from '../components/ui/AppButton';
-import { Space, Control, Radius, FontFamily } from '../theme/designTokens';
+import { Space, Control, Radius, FontFamily, FeedLayout } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { appStorage } from '../storage/mmkv';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
@@ -91,8 +91,6 @@ function safeMarkInteractive(attributes: Record<string, string | number | boolea
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
-const HEADER_EXPANDED = 58;
-const HEADER_COLLAPSED = 52;
 // Posters rail was moved off Home (it renders at the top of the Inbox).
 const NO_POSTER_STORIES: never[] = [];
 
@@ -164,7 +162,13 @@ export default function HomeScreen() {
     activeSignal: selectedSignalChip,
     selectSignal: handleSelectSignalChip,
     isPersonalized: hasPersonalizedSignals,
-  } = useDynamicAlgorithmSignals({ surface: 'home' });
+  } = useDynamicAlgorithmSignals({
+    surface: 'home',
+    // Chips derive from the slate this screen already fetched. Without this the
+    // hook opened its own feed — a second serve per Home visit with its own random
+    // session id, which double-counted every impression.
+    recommendationItemsSource: React.useCallback(() => forYouFeed.items, [forYouFeed.items]),
+  });
 
   // Viewability-driven video autoplay: only the most-visible feed tile plays
   // its video. Settlement delay (350ms) avoids spinning up players during fast
@@ -200,8 +204,8 @@ export default function HomeScreen() {
   const refreshTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPrefetchedIndexRef = React.useRef(-1);
 
-  const headerExpandedHeight = React.useMemo(() => HEADER_EXPANDED + insets.top, [insets.top]);
-  const headerCollapsedHeight = React.useMemo(() => HEADER_COLLAPSED + insets.top, [insets.top]);
+  const headerExpandedHeight = React.useMemo(() => FeedLayout.headerExpanded + insets.top, [insets.top]);
+  const headerCollapsedHeight = React.useMemo(() => FeedLayout.headerCollapsed + insets.top, [insets.top]);
 
   // Spring-driven header height — settles towards the scroll-derived target
   // with physics instead of tracking it linearly. This gives the collapse a
@@ -421,10 +425,10 @@ export default function HomeScreen() {
   const showFeedLoadingSkeleton = isSyncing && !lastError && forYouFeed.listings.length === 0 && followingFeed.listings.length === 0;
 
   const gridTileWidth = React.useMemo(
-    // FlashList numColumns=2 gives each column windowWidth/2.
-    // flashListItem paddingHorizontal: Space.xs (4pt) → 8pt gutter, 4pt edge.
-    // Tile width = column width - 2 * padding = windowWidth/2 - Space.sm.
-    () => Math.floor((windowWidth - Space.sm * 2) / 2),
+    // Feed geometry (FeedLayout): tile width = (width − 2×edge rails −
+    // (columns−1) gutters) / columns — the published formula (wave-34 item
+    // 4). Columns come from the same ladder HomeMasonryFeed renders with.
+    () => FeedLayout.tileWidth(windowWidth, FeedLayout.columnsFor(windowWidth)),
     [windowWidth],
   );
 
@@ -758,6 +762,10 @@ export default function HomeScreen() {
         // Paginating the unseen `listings` store would fetch data nothing
         // renders, and a "Loading more" footer would lie.
         ListHeaderComponent={
+          // The header counter-insets the feed content pad so its chrome
+          // (tabs, chips, banners, skeleton rail) keeps the 16pt keyline it
+          // was authored on — the same edge the tiles now land on.
+          <View style={{ marginHorizontal: -FeedLayout.gridContentInset }}>
           <HomeFeedHeader
             feedMode={feedMode}
             onFeedModeChange={setFeedMode}
@@ -787,6 +795,7 @@ export default function HomeScreen() {
             onBrowse={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Explore' })}
             gridTileWidth={gridTileWidth}
           />
+          </View>
         }
         supportingContent={supportingContent}
         ListFooterComponent={
@@ -950,6 +959,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background },
   feedContent: {
+    paddingHorizontal: FeedLayout.gridContentInset,
     paddingBottom: 120 },
   peekBackdrop: {
     flex: 1,
@@ -978,7 +988,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: FontFamily.bold,
     color: colors.textPrimary,
-    letterSpacing: -0.2 },
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing },
   peekActionsRow: {
     marginTop: Space.md,
     flexDirection: 'row',

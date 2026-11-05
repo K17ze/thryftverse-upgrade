@@ -6,6 +6,7 @@ import { HitSlop } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { EvidenceItem } from '../../utils/reportLogic';
 import type { ReportScreenStyles } from './reportScreenStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 interface ReportEvidenceGridProps {
   items: EvidenceItem[];
@@ -75,7 +76,7 @@ export function ReportEvidenceGrid({ items, mode, styles, onRemove }: ReportEvid
             <Pressable
               style={styles.evidenceRemoveBtn}
               onPress={() => onRemove?.(item.id)}
-              hitSlop={HitSlop.around(24)}
+              hitSlop={HitSlop.around(IconSize.lg)}
               accessibilityRole="button"
               accessibilityLabel={t('accessibility.removeEvidencePhoto', { index: i + 1 })}
             >

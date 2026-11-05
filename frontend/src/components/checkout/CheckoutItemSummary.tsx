@@ -1,12 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, HitSlop, CommerceLayout } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { describeSellerStanding } from '../../utils/sellerStanding';
+import { IconSize } from '../../theme/iconTokens';
 
 interface SellerInfo {
   id: string;
@@ -59,7 +60,7 @@ function CheckoutItemSummaryBase({
           {seller.id && onPressSeller ? (
             <Pressable
               onPress={onPressSeller}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
               accessibilityRole="button"
               accessibilityLabel={`View ${sellerName} profile`}
             >
@@ -72,7 +73,7 @@ function CheckoutItemSummaryBase({
           {seller.id && onPressMessage ? (
             <Pressable
               onPress={onPressMessage}
-              hitSlop={HitSlop.around(16)}
+              hitSlop={HitSlop.around(IconSize.sm)}
               accessibilityRole="button"
               accessibilityLabel="Message seller"
             >
@@ -103,8 +104,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.md,
     paddingVertical: Space.sm },
   image: {
-    width: 96,
-    height: 120,
+    // Published role geometry — the skeleton of this row draws the same box
+    // (CommerceLayout.checkoutItemMedia*, VNT-039), so populating never
+    // reflows the row.
+    width: CommerceLayout.checkoutItemMediaWidth,
+    height: CommerceLayout.checkoutItemMediaHeight,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt },
   info: {

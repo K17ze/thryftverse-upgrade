@@ -224,7 +224,7 @@ export function CreatorCropSheet({
   }, [visible, reduceMotion, stageOpacitySV, stageScaleSV]);
 
   // ── Calculate display dimensions ─────────────────────────────────
-  const displayW = screenWidth - Space.md * 2;
+  const displayW = screenWidth - Space.xl;
   const displayH = imageSize.width > 0
     ? displayW * (imageSize.height / imageSize.width)
     : displayW;

@@ -187,15 +187,81 @@ export const IconHitTarget = {
 } as const;
 
 // ============================================================================
-// STROKE WEIGHT NORMS
+// STROKE WEIGHT — optical, not absolute
 // ============================================================================
+/**
+ * Stroke weight is a *ratio* of nominal size, not a point value.
+ *
+ * Instagram's 32 shipped 24px icons hold a constant 2.0 / 24 = 8.33% of
+ * nominal at every render size — verified as `stroke-width="2.0"` in 8 stroked
+ * files and as the same 2.0 outer→inner edge gap in the 22 flattened ones
+ * (`x_pano_outline_24.svg` edges through 13.414 / 10.586; `adjust_outline_24`
+ * at 23.000 / 21.000). Their stroke scales with the glyph because it is baked
+ * into the vector; we draw a fixed-pt `strokeWidth` and must do the same
+ * multiplication ourselves.
+ *
+ * The previous model was three absolute weights applied unchanged at all 11
+ * `IconSize` stops, so a glyph's weight relative to its own box swung 4× down
+ * the ladder — 14.58% of nominal at 12pt, 3.65% at 48pt:
+ *
+ *   stop       pt   old 1.75pt   % of nominal   strokeFor(pt)   % of nominal
+ *   micro      12      1.75         14.58%      1.250 (clamp)     10.42%
+ *   xs         14      1.75         12.50%      1.250 (clamp)      8.93%
+ *   sm         16      1.75         10.94%      1.333              8.33%
+ *   compact    18      1.75          9.72%      1.500              8.33%
+ *   md         20      1.75          8.75%      1.667              8.33%
+ *   standard   22      1.75          7.95%      1.833              8.33%
+ *   lg         24      1.75          7.29%      2.000              8.33%
+ *   xl         28      1.75          6.25%      2.333              8.33%
+ *   hero       32      1.75          5.47%      2.667              8.33%
+ *   xxl        40      1.75          4.38%      3.333              8.33%
+ *   display    48      1.75          3.65%      4.000              8.33%
+ *
+ * The swing is now 1.25× instead of 4.0×. The two smallest stops are the only
+ * ones off the 8.33% line, deliberately: a 1.0pt stroke at 12pt is where a
+ * line stops reading as a line and starts aliasing, so the floor holds it at
+ * 1.25. Nothing here was validated on a device — the percentages are
+ * arithmetic, and the render check is pending.
+ */
+export const ICON_STROKE_UNIT = 2 / 24;
+
+/** Floor for `strokeFor`: below 1.25pt a stroke aliases rather than reads. */
+export const ICON_STROKE_MIN = 1.25;
+
+/** Ceiling for `strokeFor`: above 4.5pt a 48pt glyph reads chunky, not bold. */
+export const ICON_STROKE_MAX = 4.5;
+
+/**
+ * Optical stroke weight for a glyph drawn at `size` points — a constant
+ * 8.33% of nominal (Instagram's 2/24), clamped so hairline sizes do not vanish
+ * and display sizes do not go chunky.
+ *
+ * This is the default read. `AppIcon.tsx` does not consume it yet — the
+ * consumer migration is a separate change; until then the deprecated
+ * `IconStroke` aliases below keep the old import surface compiling.
+ */
+export function strokeFor(size: number): number {
+  return Math.min(ICON_STROKE_MAX, Math.max(ICON_STROKE_MIN, size * ICON_STROKE_UNIT));
+}
+
+/**
+ * @deprecated Absolute stroke constants — use `strokeFor(size)`.
+ *
+ * These are kept only so existing imports keep compiling. They are now
+ * *derived from* the optical function rather than being independent numbers:
+ *
+ *   hairline = strokeFor(12) = 1.25  (was 1.0 — the old value was 14.58% of a
+ *                                     12pt glyph, 4× heavier than display)
+ *   standard = strokeFor(21) = 1.75  (same value, now derived)
+ *   bold     = strokeFor(27) = 2.25  (same value, now derived)
+ *
+ * A caller that has a size must pass it: the whole point is that one weight
+ * cannot be right at 12pt and at 48pt.
+ */
 export const IconStroke = {
-  /** 1.0pt - Hairline precision accents */
-  hairline: 1.0,
-  /** 1.75pt - Standard flagship outline stroke (balanced across DPR) */
-  standard: 1.75,
-  /** 2.25pt - Bold emphasis / active state indicator */
-  bold: 2.25,
+  hairline: strokeFor(12),
+  standard: strokeFor(21),
+  bold: strokeFor(27),
 } as const;
 
 // ============================================================================

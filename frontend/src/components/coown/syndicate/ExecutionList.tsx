@@ -105,8 +105,8 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.sm + 2,
-    paddingVertical: Space.sm + 2,
+    gap: Space.smPlus,
+    paddingVertical: Space.smPlus,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   kindBadge: {
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     minWidth: 0,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   line: {
     fontSize: TypographyV2.body.size,

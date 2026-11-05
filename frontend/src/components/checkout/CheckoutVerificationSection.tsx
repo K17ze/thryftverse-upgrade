@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Radius, Stroke, Control } from '../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 
@@ -75,8 +75,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   toggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
-    paddingVertical: Space.sm + 2,
+    gap: Space.smPlus,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     borderRadius: Radius.none,
     borderWidth: 0,
@@ -128,7 +128,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: FontFamily.semibold,
     color: colors.successText,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: LetterSpacing.caps,
   },
   subtitle: {
     fontSize: TypographyV2.body.size,

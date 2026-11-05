@@ -18,9 +18,9 @@ export interface AuctionHomeLayout {
  */
 export function useAuctionHomeLayout(): AuctionHomeLayout {
   const { width } = useWindowDimensions();
-  const fullWidth = width - Space.md * 2;
-  const gridCardWidth = (width - Space.md * 2 - Space.sm) / 2;
-  const categoryCardWidth = (width - Space.md * 2 - Space.sm * 2) / 3;
+  const fullWidth = width - Space.xl;
+  const gridCardWidth = (width - Space.xl - Space.sm) / 2;
+  const categoryCardWidth = (width - Space.xl - Space.md) / 3;
   const isSmallWidth = width < 360;
   const featuredWidth = isSmallWidth ? fullWidth : fullWidth * 0.62;
   const supportingColumnWidth = isSmallWidth ? 0 : fullWidth - featuredWidth - Space.sm;

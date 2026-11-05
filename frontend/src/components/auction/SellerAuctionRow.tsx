@@ -181,10 +181,10 @@ function createStyles(colors: ThemeColors) {
     borderRadius: Radius.md },
   rowLiveDot: {
     position: 'absolute',
-    top: Space.xs + 2,
-    left: Space.xs + 2,
-    width: Space.xs / 2 + 2,
-    height: Space.xs / 2 + 2,
+    top: Space.xsSm,
+    left: Space.xsSm,
+    width: Space.xs,
+    height: Space.xs,
     borderRadius: Radius.sm,
     backgroundColor: colors.danger,
     borderWidth: Stroke.emphasis,
@@ -193,7 +193,7 @@ function createStyles(colors: ThemeColors) {
     flex: 1,
     minHeight: ROW_IMAGE_SIZE,
     justifyContent: 'center',
-    gap: Space.sm - 2 },
+    gap: Space.xsSm },
   rowIdentity: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -214,7 +214,7 @@ function createStyles(colors: ThemeColors) {
     lineHeight: TypographyV2.label.lineHeight,
     fontFamily: TypographyV2.label.fontFamily,
     letterSpacing: TypographyV2.label.letterSpacing,
-    paddingTop: Space.xs / 2 + 1 },
+    paddingTop: Space.xxs + 1 },
   rowCommercial: {
     flexDirection: 'row',
     alignItems: 'center',

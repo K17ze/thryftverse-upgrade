@@ -16,10 +16,12 @@ import type { RootStackParamList } from './types';
  * | wallet/activity   | wallet/history  | WalletActivity → WalletHistory  |
  * | auctions/all      | auctions        | Auctions → AuctionHome          |
  *
- * Deep-link paths for Galleria ('galleria'), PulseFeed ('pulse'), and
- * ConversationalSearch ('ai-search') were moved from the Home tab to the
- * Explore tab during IA convergence (item-26 Phase 3). The paths themselves
- * are unchanged — only the tab resolution changed — so no rewrite is needed.
+ * Deep-link paths for Galleria ('galleria'), PulseFeed ('pulse') and
+ * ConversationalSearch ('ai-search') moved between tabs during IA convergence
+ * (item-26 Phase 3) and now live in the ROOT stack alongside LookDetail,
+ * GalleriaCollectionDetail, MoodboardHome and YourAlgorithm. Their paths are
+ * unchanged; they are declared at root level so the parser resolves to the
+ * navigator that actually registers them.
  */
 const LEGACY_PATH_REWRITES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^wallet\/activity$/, 'wallet/history'],
@@ -109,10 +111,6 @@ export const linking: LinkingOptions<RootStackParamList> = {
           Home: {
             screens: {
               Home: 'home',
-              LookDetail: 'looks/:lookId',
-              GalleriaCollectionDetail: 'galleria/collections/:collectionId',
-              MoodboardHome: 'moodboards',
-              YourAlgorithm: 'algorithm',
             },
           },
           Explore: {
@@ -121,12 +119,6 @@ export const linking: LinkingOptions<RootStackParamList> = {
               CategoryDetail: 'category/:categoryId',
               CollectionDetail: 'collection/:collectionId',
               SavedSearches: 'saved-searches',
-              // Discovery surfaces — moved from HomeStack during IA convergence (item-26 Phase 3).
-              // Backward-compat: old deep-link paths (pulse, galleria, ai-search)
-              // are preserved so external URLs continue to resolve.
-              PulseFeed: 'pulse',
-              Galleria: 'galleria',
-              ConversationalSearch: 'ai-search',
             },
           },
           Inbox: 'inbox',
@@ -155,6 +147,19 @@ export const linking: LinkingOptions<RootStackParamList> = {
       // The desk sits beside the reader paths — a member-only surface, so
       // an unsigned deep link lands on the sign-in gate inside the screen.
       GalleriaDesk: 'galleria/desk',
+      // Discovery surfaces live in the ROOT stack (AppNavigator), not inside
+      // HomeStack/ExploreStack. Declaring them under the tab stacks made
+      // linking resolve to a navigator that has no such screen, so shared
+      // links to a look, a moodboard, the algorithm page, pulse, galleria or
+      // conversational search opened nothing. Paths are unchanged — only the
+      // navigator that owns them is corrected.
+      LookDetail: 'looks/:lookId',
+      GalleriaCollectionDetail: 'galleria/collections/:collectionId',
+      MoodboardHome: 'moodboards',
+      YourAlgorithm: 'algorithm',
+      PulseFeed: 'pulse',
+      Galleria: 'galleria',
+      ConversationalSearch: 'ai-search',
 
       // Settings & account (root stack — cross-tab)
       EditProfile: 'me/edit',
@@ -184,9 +189,6 @@ export const linking: LinkingOptions<RootStackParamList> = {
       Portfolio: 'portfolio',
       CoOwnOrderHistory: 'co-own/orders',
       AssetLeaderboard: 'leaderboard',
-      // Co-Own group-buy pools (web parity: /co-own/pools). 'create' is
-      // declared before the :syndicateId pattern so the literal segment
-      // can't be captured as a pool id.
 
       // Chat / social
       Chat: 'chat/:conversationId',
@@ -201,6 +203,10 @@ export const linking: LinkingOptions<RootStackParamList> = {
         alias: [{ path: 'u/:userId' }],
       },
       UserProfileResolve: 'user-resolve/:username',
+      // Seller reviews — a shareable surface of its own (the item page's
+      // "See all reviews" row). `sellerName` is presentation-only and never
+      // required for the reviews fetch, so the token is not in the path.
+      SellerReviews: 'seller/:sellerId/reviews',
       BotDirectory: 'bots',
       BotDetail: 'bot/:botId',
 
@@ -214,6 +220,10 @@ export const linking: LinkingOptions<RootStackParamList> = {
       WalletHistory: 'wallet/history',
       WalletConvert: 'wallet/convert',
       WalletExchange: 'wallet/exchange',
+      WalletSend: 'wallet/send',
+      CoOwnStatements: 'co-own/statements',
+      CoOwnIssuances: 'co-own/issuances',
+      CoOwnRecurring: 'co-own/recurring',
       AddBankAccount: 'wallet/bank-account',
 
       // Agent ledger — transparent record of agent actions and approvals

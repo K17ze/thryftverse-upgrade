@@ -12,6 +12,7 @@ import {
 import { CONDITION_NAMES } from '../contracts/taxonomy';
 import type { ListingMediaRecord } from '../contracts/listingMedia';
 import type { ListingAttributes } from './categoryAttributes';
+import { filterSellerSustainabilityTags } from '../../../packages/contracts/sustainabilityTags';
 
 /**
  * Canonical backend listing → frontend Listing view-model mapper.
@@ -56,6 +57,8 @@ export interface BackendListingRow {
   shippingPayer?: string | null;
   seller?: ListingSeller | null;
   likes?: number | null;
+  /** Units still purchasable (migration 392). Absent on older payloads. */
+  quantityAvailable?: number | null;
   views?: number | null;
   engagement?: ListingEngagementSummaryApi | null;
   /** Pinned/featured listing — shown first in the Shop grid when true. */
@@ -68,6 +71,7 @@ export interface BackendListingRow {
    *  tap-through so seller stats count real taps. Never present organically. */
   promotionId?: string | null;
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
+  sustainabilityTags?: string[] | null;
   materialComposition?: string | null;
   weightKg?: number | null;
   /** Structured per-category specifics (listings.attributes JSONB) —
@@ -273,6 +277,13 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
         : null,
     likes: typeof row.likes === 'number' && row.likes > 0 ? row.likes : 0,
     views: typeof row.views === 'number' && row.views > 0 ? row.views : 0,
+    // Units still purchasable (migration 392). Deliberately `null` when the wire
+    // omits it rather than defaulting to 1: the item page must not claim a stock
+    // count for an older payload it cannot vouch for.
+    quantityAvailable:
+      typeof row.quantityAvailable === 'number' && Number.isFinite(row.quantityAvailable)
+        ? row.quantityAvailable
+        : null,
     isSold: status === 'sold',
     sellerId: nonBlank(row.sellerId),
     seller: normalizeSeller(row),
@@ -292,6 +303,7 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
     // stamped as promoted — an organic row can never leak a tracking id.
     promotionId: row.promoted === true ? nonBlank(row.promotionId) : undefined,
     sustainabilityGrade: row.sustainabilityGrade ?? null,
+    sustainabilityTags: filterSellerSustainabilityTags(row.sustainabilityTags),
     materialComposition: row.materialComposition ?? null,
     weightKg: row.weightKg ?? null,
     attributes: normalizeAttributes(row.attributes),

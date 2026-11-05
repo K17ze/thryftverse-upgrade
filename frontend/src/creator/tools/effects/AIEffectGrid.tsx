@@ -249,7 +249,7 @@ export function AIEffectGrid({
               accessibilityHint="Shows this effect category"
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
-              hitSlop={HitSlop.around(32)}
+              hitSlop={HitSlop.around(IconSize.hero)}
               style={[
                 styles.tab,
                 isActive && { borderColor: colors.brand, backgroundColor: colors.brandSubtle },

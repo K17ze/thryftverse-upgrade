@@ -29,13 +29,20 @@ export function SettingsAdvancedSection({ visible }: SettingsAdvancedSectionProp
   return (
     <>
       <SettingsSection title={ts('sections.advanced')}>
-        <SettingsRow
-          icon="terminal-outline"
-          title={ts('rows.runtimeSmokeTest')}
-          subtitle={ts('rows.runtimeSmokeTestSubtitle')}
-          onPress={() => navigation.navigate('RuntimeSmokeTest')}
-          isFirst
-        />
+        {/* The RuntimeSmokeTest screen is registered only in __DEV__
+            (AppNavigator `__DEV__ ? <Stack.Screen .../> : null`). The row used to
+            render whenever developer mode was on, so a release build showed a row
+            that navigated nowhere — a dead tap behind seven version taps. The row
+            follows the route. */}
+        {__DEV__ ? (
+          <SettingsRow
+            icon="terminal-outline"
+            title={ts('rows.runtimeSmokeTest')}
+            subtitle={ts('rows.runtimeSmokeTestSubtitle')}
+            onPress={() => navigation.navigate('RuntimeSmokeTest')}
+            isFirst
+          />
+        ) : null}
         {/* Model artifact registry — admin-gated ops surface (migration 144).
             Server enforces admin auth on every endpoint. */}
         <SettingsRow
@@ -43,6 +50,7 @@ export function SettingsAdvancedSection({ visible }: SettingsAdvancedSectionProp
           title={t('modelRegistry.settingsRow')}
           subtitle={t('modelRegistry.settingsRowSubtitle')}
           onPress={() => navigation.navigate('ModelRegistry')}
+          isFirst={!__DEV__}
           isLast
         />
       </SettingsSection>

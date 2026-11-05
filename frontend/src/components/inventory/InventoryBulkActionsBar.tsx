@@ -49,7 +49,7 @@ export function InventoryBulkActionsBar({
           onPress={onSelectAll}
           accessibilityRole="button"
           accessibilityLabel={allSelected ? t('bulk.deselectAll') : t('bulk.selectAll')}
-          hitSlop={HitSlop.around(14)}
+          hitSlop={HitSlop.around(IconSize.xs)}
           style={styles.bulkSelectAllBtn}
         >
           <AppIcon

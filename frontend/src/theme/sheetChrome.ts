@@ -7,19 +7,24 @@
  * - com.ebay.mobile names a 24dp bottom-sheet corner radius; this app's named
  *   role is `Radius.sheet`.
  * - All three apps name a 640dp bottom-sheet maximum width.
- * - com.pinterest names a 60dp bottom-sheet header cell; all three name
- *   `m3_btn_dialog_btn_min_width` = 64dp and `abc_alert_dialog_button_dimen`
- *   = 48dp.
- * - The tables name `mtrl_min_touch_target_size` = 48dp,
- *   `min_touch_target_unit` = 48dp, `abc_action_button_min_height_material` =
- *   48dp, and Depop `click_area_height` = 48dp; this app's aliases are
- *   imported below.
+ * - com.pinterest's Gestalt sheet header is `comp_sheet_header_min_height`
+ *   = 64dp (its app-level `bottom_sheet_header_cell_height` = 60dp is the
+ *   legacy cell variant); all three name `m3_btn_dialog_btn_min_width` = 64dp
+ *   and `abc_alert_dialog_button_dimen` = 48dp.
+ * - The tables name `mtrl_min_touch_target_size` = 48dp in all three apps and
+ *   `min_touch_target_unit` = 48dp alongside `abc_action_button_min_height_material`
+ *   = 48dp; this app's aliases are imported below.
+ *   (An earlier revision also cited a Depop `click_area_height` = 48dp. That key
+ *   is not in the retained table — `.flagship/oct26-chrome-audit/
+ *   chrome-standard-table.txt` names the 48dp floor as
+ *   `mtrl_min_touch_target_size` / `min_touch_target_unit` only. The conclusion
+ *   was right; the citation was not, so it is removed rather than repeated.)
  *
  * Bounded negative result: com.snapchat.android strips 3,809 of its 3,864
  * resource names, so it names none of these. That is a limitation of that
  * artifact, not a licence to leave our sheet unmeasured.
  */
-import { Control, HitSlop, Radius } from './designTokens';
+import { ChromeGeometry, Control, HitSlop, Radius } from './designTokens';
 import { IconHitTarget } from './iconTokens';
 import { useWindowDimensions } from 'react-native';
 
@@ -39,9 +44,25 @@ export const SheetChrome = {
     /** Pinterest, Depop and eBay `m3_bottom_sheet_drag_handle_bottom_padding` = 20dp. */
     bottomPadding: 20,
   },
-  /** Pinterest `bottom_sheet_header_cell_height` = 60dp. */
+  /**
+   * Pinterest `comp_sheet_header_min_height` = 64dp (sema-tokens.md §9) — the
+   * Gestalt header component's own min height, read from `ChromeGeometry` so
+   * the sheet authority and the chrome grammar publish one number.
+   * `bottom_sheet_header_cell_height` = 60dp is the app-level header *cell*
+   * this field used to cite; the comp token is the designed value.
+   */
   header: {
-    minHeight: 60,
+    minHeight: ChromeGeometry.sheetHeader,
+  },
+  /**
+   * One row in the refinement (filter) list. eBay names this row outright in its
+   * own resource table: `best_offer_simple_refine_item_height` = 56dp — a filter
+   * option is taller than a settings row (48dp) because it carries a checkbox or
+   * radio plus, often, a count. Read from com.ebay.mobile 6.277.0.3's
+   * aapt2-decoded `resources.arsc` (1,707 named dimens).
+   */
+  refineRow: {
+    minHeight: 56,
   },
   done: {
     /** Pinterest, Depop and eBay `m3_btn_dialog_btn_min_width` = 64dp. */

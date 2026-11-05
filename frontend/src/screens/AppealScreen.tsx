@@ -462,7 +462,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surfaceAlt },
     decisionSummaryCopy: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     decisionLabel: {
       color: colors.textPrimary,
       fontFamily: Typography.family.semibold,
@@ -492,7 +492,7 @@ function createStyles(colors: ThemeColors) {
     grounds: {
       marginTop: Space.lg },
     groundsLabel: {
-      marginBottom: Space.xs + 2,
+      marginBottom: Space.xsSm,
       color: colors.textPrimary,
       fontFamily: Typography.family.semibold,
       fontSize: TypographyV2.sectionTitle.size,
@@ -522,7 +522,7 @@ function createStyles(colors: ThemeColors) {
     evidence: {
       marginTop: Space.lg },
     evidenceLabel: {
-      marginBottom: Space.xs + 2,
+      marginBottom: Space.xsSm,
       color: colors.textPrimary,
       fontFamily: Typography.family.semibold,
       fontSize: TypographyV2.meta.size,
@@ -541,7 +541,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       paddingHorizontal: Space.xs },
     submittedDocName: {
       color: colors.textSecondary,

@@ -148,7 +148,8 @@ export type MoodboardOperationType =
   | 'item.reorder'
   | 'board.theme'
   | 'board.rename'
-  | 'board.visibility';
+  | 'board.visibility'
+  | 'board.update';
 
 /** A client-submitted operation with idempotency key and base revision. */
 export interface MoodboardOperationRequest {
@@ -569,6 +570,29 @@ export async function fetchPublicMoodboards(): Promise<Moodboard[]> {
   } catch (error) {
     throw error;
   }
+}
+
+/**
+ * Fetch a member's public moodboards — the Boards tab on the public
+ * profile. Mirrors the web `useOwnerBoards` non-owner path
+ * (`GET /moodboards?creatorId=`); only `visibility = 'public'` boards are
+ * returned, so no client-side privacy filter is needed. `offset` supports
+ * the infinite page walk (the wire carries `hasMore`/`nextOffset`, and a
+ * short final page terminates the walk).
+ * Errors propagate to the caller — no silent mock fallback.
+ */
+export async function fetchUserPublicMoodboards(
+  creatorId: string,
+  limit = 24,
+  offset = 0,
+): Promise<Moodboard[]> {
+  const params = new URLSearchParams({
+    creatorId,
+    limit: String(limit),
+  });
+  if (offset > 0) params.set('offset', String(offset));
+  const data = await fetchJson<ApiMoodboardListResponse>(`/moodboards?${params.toString()}`);
+  return data.items.map(mapApiMoodboard);
 }
 
 /**

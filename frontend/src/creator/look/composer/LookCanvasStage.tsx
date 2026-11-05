@@ -178,10 +178,12 @@ export function LookCanvasStage({
             onMultiDragCommit={handleMultiDragCommit}
             onLayerDelete={removeLayer}
             onTrashZoneEnter={() => {
-              // Medium haptic when the dragged layer enters the trash
-              // zone — "you're about to delete" feedback.
+              // One taptic event for one moment. This used to fire medium AND
+              // warning back-to-back on the same rising edge — a double buzz — and
+              // because `warning` is the one haptic class useHaptic exempts from
+              // Reduce Motion, a Reduce Motion user felt a different tone for the
+              // same event. The poster tray that mirrors this surface fires one.
               haptic.medium();
-              haptic.warning();
             }}
             showSafeZone={showSafeZone}
             safeZoneTop={safeZoneInsets(insets).top}

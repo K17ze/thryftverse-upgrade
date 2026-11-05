@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useIsFocused, useRoute, useScrollToTop } from '@react-navigation/native';
 
 import { useAppTheme } from '../theme/ThemeContext';
+import { FeedLayout } from '../theme/designTokens';
 // Side-effect import: initializes i18next for this screen's namespaced copy.
 import '../i18n/i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -31,22 +32,30 @@ import {
   BrowseResults,
   createBrowseStyles } from '../components/browse';
 
-const GRID_SPACING = 16;
-
 type BrowseRoute = RouteProp<RootStackParamList, 'Browse'>;
 
 export default function BrowseScreen() {
   const { colors, isDark } = useAppTheme();
   const { t: browseT } = useAppTranslation('browse');
   const { width: windowWidth } = useWindowDimensions();
-  const itemWidth = (windowWidth - 40 - GRID_SPACING) / 2;
+  // Grid columns come from the published ladder (FeedLayout.columnsFor —
+  // VNT-024/059): 2 columns on phones — the density every reference ships —
+  // widening only at the ladder's width-qualified rungs. The tile width is
+  // the same formula the masonry renderer applies, so baked style widths and
+  // rendered cells can no longer disagree (the retired compact/3-column
+  // switch baked 2-column widths into a 3-column list).
+  const gridColumns = FeedLayout.columnsFor(windowWidth);
+  // Tile width stays derived from the same ladder the grid renders — the
+  // grid-columns contract pins this call so any baked-width style can never
+  // drift from the cells PinterestMasonryGrid actually draws.
+  const itemWidth = FeedLayout.tileWidth(windowWidth, gridColumns);
   const {
     signals: browseSignals,
     activeSignal: activeBrowseSignal,
     selectSignal: selectBrowseSignal,
   } = useDynamicAlgorithmSignals({ surface: 'browse' });
 
-  const styles = useMemo(() => createBrowseStyles(colors, itemWidth), [colors, itemWidth]);
+  const styles = useMemo(() => createBrowseStyles(colors), [colors]);
 
   const route = useRoute<BrowseRoute>();
   const { title, categoryId, subcategoryId, searchQuery } = route.params || { title: 'Browse All', categoryId: 'search' };
@@ -58,10 +67,9 @@ export default function BrowseScreen() {
   const { savePickerItemId, handleQuickSave, handleSaveLongPress, closeSavePicker } = useSaveToCollectionPicker();
   const { listings, isSyncing, lastError, refreshListings, hasMore, isLoadingMore, loadMoreListings } = useBackendData();
 
-  // One density only — compact packs more product per page; the density
-  // toggle was removed from the header (the hook stays for the stored
-  // pref read but its value is no longer user-switchable here).
-  const gridDensity = 'compact' as const;
+  // Column count is the published ladder's decision — the retired density
+  // switch meant "3 columns on phones", which no surface should offer: the
+  // references hold phones at two.
 
   // Context-scoped filters: this surface owns the `browse:<category>` bucket.
   // Activation runs on focus — back-navigation from a pushed screen (or a
@@ -212,7 +220,7 @@ export default function BrowseScreen() {
         displayListings={displayListings}
         hasAnyFiltering={hasAnyFiltering}
         categoryId={categoryId}
-        gridDensity={gridDensity}
+        columns={gridColumns}
         onClearFilters={handleClearFilters}
         onRetryListings={() => void refreshListings()}
         onRetryBackend={retryBackendListings}

@@ -80,7 +80,7 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
               <ActivityIndicator color={colors.textPrimary} size="small" />
             ) : (
               <>
-                <AppIcon name="logo-google" size={18} color="textPrimary" accessible={false} />
+                <AppIcon name="logo-google" size={IconSize.compact} color="textPrimary" accessible={false} />
                 <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signIn.continueWithGoogle')}</Text>
               </>
             )}

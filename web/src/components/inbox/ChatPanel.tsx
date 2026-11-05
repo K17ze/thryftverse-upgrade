@@ -39,10 +39,12 @@ import { ChatPanelEarlyStates } from './panel/ChatPanelEarlyStates';
 import { ChatComposerSlot } from './panel/ChatComposerSlot';
 import { useChatPanelWorkflow } from './panel/useChatPanelWorkflow';
 import { isMine, isSystem } from './panel/ChatStreamUtils';
+import { useChatTheme } from './ChatThemePicker';
 
 export function ChatPanel({ conversationId }: { conversationId: string }) {
   const router = useRouter();
   const workflow = useChatPanelWorkflow(conversationId);
+  const chatTheme = useChatTheme(conversationId);
 
   // Early states: Guest barrier, loading skeleton, error retry, or not-found
   if (workflow.isGuest || workflow.isLoading || workflow.isError || !workflow.conversation) {
@@ -64,6 +66,7 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
       role="region"
       aria-label={`Conversation with ${title}`}
       className="flex h-full min-w-0 flex-col bg-background"
+      style={{ backgroundColor: chatTheme.background }}
     >
       <ChatHeader
         conversationId={conversationId}

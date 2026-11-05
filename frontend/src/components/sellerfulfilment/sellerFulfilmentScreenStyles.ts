@@ -27,7 +27,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       justifyContent: 'center' },
     itemInfo: {
       flex: 1,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       justifyContent: 'center' },
     itemTitle: {
       fontSize: TypographyV2.itemTitle.size,
@@ -85,7 +85,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: Space.xs,
-      paddingVertical: Space.xs + 2 },
+      paddingVertical: Space.xsSm },
     labelErrorText: {
       flex: 1,
       fontSize: TypographyV2.meta.size,
@@ -148,7 +148,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textSecondary,
-      marginBottom: Space.xs + 2,
+      marginBottom: Space.xsSm,
       marginTop: Space.sm },
     carrierSelector: {
       flexDirection: 'row',
@@ -176,7 +176,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       minHeight: Control.row },
     carrierOptionText: {
       fontSize: TypographyV2.bodyStrong.size,
@@ -209,7 +209,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
     warningInline: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       marginTop: Space.md,
       paddingVertical: Space.sm },
     warningText: {
@@ -241,7 +241,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
     extensionChips: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: Space.xs + 2 },
+      gap: Space.xsSm },
     extensionChip: {
       minWidth: Control.hit,
       height: Control.hit,

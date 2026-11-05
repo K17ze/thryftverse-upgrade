@@ -12,6 +12,8 @@ interface BrowseFiltersSnapshot {
   priceMin: number | null;
   priceMax: number | null;
   openToOffers?: boolean;
+  /** Seller-rating floor (0–5); null/absent = no floor. */
+  minSellerRating?: number | null;
 }
 
 // Draft filter selection for the sheet: seeded from the persisted
@@ -26,6 +28,7 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
   const [priceMin, setPriceMin] = useState<string>(browseFilters.priceMin != null ? String(browseFilters.priceMin) : '');
   const [priceMax, setPriceMax] = useState<string>(browseFilters.priceMax != null ? String(browseFilters.priceMax) : '');
   const [openToOffers, setOpenToOffers] = useState<boolean>(browseFilters.openToOffers === true);
+  const [sellerRating, setSellerRating] = useState<number | null>(browseFilters.minSellerRating ?? null);
 
   // Collapsible section state — progressive disclosure per 2026 mobile filter UX
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['sort', 'price']));
@@ -57,10 +60,13 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     setPriceMin('');
     setPriceMax('');
     setOpenToOffers(false);
+    setSellerRating(null);
   }, []);
 
   // Applies a saved preset's full selection — sort, brands, sizes,
-  // condition AND price bounds (older presets simply carry none).
+  // condition, price bounds AND the offer/rating facets (older presets
+  // simply carry none, which reads as "facet off" — a preset is a complete
+  // selection, so stale facets must not survive the apply).
   const applyPresetSelection = useCallback((preset: FilterPreset) => {
     setActiveSort(preset.sort as SortOption);
     setSelectedBrands(preset.brands);
@@ -68,6 +74,8 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     setSelectedCondition(preset.condition as ConditionOption);
     setPriceMin(preset.priceMin != null ? String(preset.priceMin) : '');
     setPriceMax(preset.priceMax != null ? String(preset.priceMax) : '');
+    setOpenToOffers(preset.openToOffers === true);
+    setSellerRating(preset.minSellerRating ?? null);
   }, []);
 
   // Snapshot of the fields a preset persists — passed to FilterPresets.
@@ -82,12 +90,14 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
       sizes: selectedSizes,
       condition: selectedCondition,
       priceMin: parsedMin != null && !Number.isNaN(parsedMin) ? parsedMin : null,
-      priceMax: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null };
+      priceMax: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null,
+      openToOffers,
+      minSellerRating: sellerRating };
   },
-  [activeSort, selectedBrands, selectedSizes, selectedCondition, priceMin, priceMax]);
+  [activeSort, selectedBrands, selectedSizes, selectedCondition, priceMin, priceMax, openToOffers, sellerRating]);
 
   const hasActiveSelection =
-    selectedBrands.length > 0 || selectedSizes.length > 0 || selectedCondition !== 'Any' || activeSort !== 'Recommended' || priceMin.trim() !== '' || priceMax.trim() !== '' || openToOffers;
+    selectedBrands.length > 0 || selectedSizes.length > 0 || selectedCondition !== 'Any' || activeSort !== 'Recommended' || priceMin.trim() !== '' || priceMax.trim() !== '' || openToOffers || sellerRating != null;
 
   const activeFilterCount =
     selectedBrands.length
@@ -96,7 +106,8 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     + (activeSort !== 'Recommended' ? 1 : 0)
     + (priceMin.trim() !== '' ? 1 : 0)
     + (priceMax.trim() !== '' ? 1 : 0)
-    + (openToOffers ? 1 : 0);
+    + (openToOffers ? 1 : 0)
+    + (sellerRating != null ? 1 : 0);
 
   return {
     activeSort,
@@ -113,6 +124,8 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     setPriceMax,
     openToOffers,
     setOpenToOffers,
+    sellerRating,
+    setSellerRating,
     expandedSections,
     toggleSection,
     handleClear,

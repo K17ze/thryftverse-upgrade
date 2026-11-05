@@ -93,7 +93,7 @@ export function StickerBrowserSheet({
       1,
       Math.min(
         GRID_COLUMNS,
-        Math.floor((sheetContentWidth - Space.md * 2 + Space.xs) / (CELL_TOUCH + Space.xs)),
+        Math.floor((sheetContentWidth - Space.xl + Space.xs) / (CELL_TOUCH + Space.xs)),
       ),
     ),
     [sheetContentWidth],
@@ -430,7 +430,7 @@ const StickerCell = React.memo(function StickerCell({
 function createStyles(colors: ThemeColors, contentWidth: number, columns: number) {
   /** Square cell side: capped sheet width minus padding and inter-cell gaps. */
   const CELL_SIZE = Math.floor(
-    (contentWidth - Space.md * 2 - Space.xs * (columns - 1)) / columns,
+    (contentWidth - Space.xl - Space.xs * (columns - 1)) / columns,
   );
   return StyleSheet.create({
     container: {

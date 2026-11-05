@@ -64,8 +64,8 @@ services:
 
   api:
     build:
-      context: ./api
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: backend/api/Dockerfile
     container_name: thryftverse-api
     depends_on:
       postgres:
@@ -80,6 +80,7 @@ services:
       NODE_ENV: development
       PORT: 4000
       APP_URL: http://localhost:4000
+      MEDIA_PROCESSING_CALLBACK_URL: ${MEDIA_PROCESSING_CALLBACK_URL:-http://api:4000}
       # PgBouncer — pool.ts rewrites the port to 6432 when enabled.
       # DATABASE_URL points at the pgbouncer container; PGBOUNCER_ENABLED
       # also caps the client-side pool_max to 10 (see src/db/pool.ts).
@@ -118,6 +119,9 @@ services:
       AUTH_REFRESH_TOKEN_TTL_SECONDS: 2592000
       AUTH_PASSWORD_HASH_COST: 12
       AUTH_EMAIL_PROVIDER: log
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}
       API_SECURITY_ADMIN_TOKEN: local-security-admin-token
       API_RATE_LIMIT_MAX: 140
       API_RATE_LIMIT_WINDOW: "1 minute"

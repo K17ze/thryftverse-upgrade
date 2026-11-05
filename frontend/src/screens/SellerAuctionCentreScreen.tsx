@@ -304,7 +304,7 @@ function createRelistStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'flex-end',
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       paddingHorizontal: Space.md,
       paddingBottom: Space.sm,
       marginTop: -Space.xs },

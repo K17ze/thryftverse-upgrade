@@ -1,16 +1,20 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
 import type { NativeStackScreenProps, RootStackParamList } from '../../navigation/types';
-import { patchListingOnApi, deleteListingOnApi, type ListingApiItem } from '../../services/listingsApi';
+import { patchListingOnApi, deleteListingOnApi, relistListingOnApi, type ListingApiItem } from '../../services/listingsApi';
 import {
   submitSellerHubBatchCommand,
   type SellerHubBatchItem,
   type SellerHubBatchResponse,
 } from '../../services/sellerHubApi';
-import { parseApiError } from '../../lib/apiClient';
+import { ApiRequestError, parseApiError } from '../../lib/apiClient';
 import { createStableId } from '../../utils/createStableId';
 import { useToast } from '../../context/ToastContext';
 import { t } from '../../i18n';
+import { namespaceT } from '../../i18n/i18n';
 import { useHaptic } from '../useHaptic';
+import { useStore } from '../../store/useStore';
+import { seedSellDraftFromListing } from '../../utils/sellDraftSeed';
+import { listingToDraftResult } from '../sell/listingToDraft';
 import type { InventoryConfirmSheetState } from './types';
 
 type InventoryNavigation = NativeStackScreenProps<RootStackParamList, 'InventoryManagement'>['navigation'];
@@ -57,6 +61,8 @@ export function useInventoryActions({
 }: UseInventoryActionsParams) {
   const { show } = useToast();
   const haptic = useHaptic();
+  const updateSellDraft = useStore((s) => s.updateSellDraft);
+  const clearSellDraft = useStore((s) => s.clearSellDraft);
 
   // Action-in-flight tracking (per-row optimistic status updates)
   const [pendingActionIds, setPendingActionIds] = useState<Set<string>>(new Set());
@@ -86,14 +92,71 @@ export function useInventoryActions({
   }, [navigation, haptic]);
 
   /**
-   * eBay `seller_hub_lists_action_sell_similar` — opens the listing composer.
-   * The Sell route takes no params, so this is an honest "start a similar
-   * listing" affordance, not a fabricated prefill.
+   * eBay `seller_hub_lists_action_sell_similar` — seeds the shared
+   * `sellDraft` store with the listing's fields (utils/sellDraftSeed) so
+   * the composer opens pre-filled, identical to the manage surface's
+   * verb (R5: this path used to open a blank form). Media is not copied —
+   * remote photos can't re-attach without a verified finalization.
    */
   const handleSellSimilar = useCallback((item: ListingApiItem) => {
     haptic.light();
+    seedSellDraftFromListing(item);
     navigation.navigate('Sell');
   }, [navigation, haptic]);
+
+  /**
+   * eBay `RELIST_ITEM` — server clone of a sold/ended listing into a new
+   * listing id. The clone lands on EditListing when it comes back a draft
+   * (the draft→publish footer activates it), ManageListing otherwise.
+   * 404 → the endpoint isn't deployed on this backend: fall back to the
+   * local sell-similar seed (the pre-BE2 behaviour). 409 → source is not
+   * in a relistable state.
+   */
+  const handleRelist = useCallback(async (item: ListingApiItem) => {
+    haptic.medium();
+    const sellT = namespaceT('sell');
+    try {
+      const res = await relistListingOnApi(item.id);
+      show(sellT('relist.success'), 'success');
+      void load(true);
+      if ((res.status ?? 'draft') === 'draft') {
+        navigation.navigate('EditListing', { itemId: res.listingId });
+      } else {
+        navigation.navigate('ManageListing', { itemId: res.listingId });
+      }
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.status === 404) {
+        seedSellDraftFromListing(item);
+        navigation.navigate('Sell');
+        return;
+      }
+      if (e instanceof ApiRequestError && e.status === 409) {
+        show(sellT('relist.notEligible'), 'error');
+        return;
+      }
+      show(sellT('relist.failed'), 'error');
+    }
+  }, [navigation, haptic, show, load]);
+
+  /**
+   * Server-draft resume — eBay drafts-bucket grammar. Maps the listing
+   * row onto a resumable sell draft (real serverListingId/serverPublication
+   * linkage + honest media via restoreSellDraftMedia), then opens the
+   * Sell composer so Publish PATCHes the same row to 'active'.
+   */
+  const handleResumeDraft = useCallback((item: ListingApiItem) => {
+    haptic.light();
+    const result = listingToDraftResult(item);
+    clearSellDraft();
+    updateSellDraft(result.draft);
+    if (result.droppedRemote > 0) {
+      // Some media could not be honestly restored — say so rather than
+      // letting the seller publish a listing with fewer photos than the
+      // server draft holds.
+      show(namespaceT('sell')('draft.mediaDropped'), 'info');
+    }
+    navigation.navigate('Sell');
+  }, [navigation, haptic, clearSellDraft, updateSellDraft, show]);
 
   const handleTogglePause = useCallback(async (item: ListingApiItem) => {
     if (pendingActionIds.has(item.id)) return;
@@ -457,6 +520,8 @@ export function useInventoryActions({
     closeRowActions,
     handleEdit,
     handleSellSimilar,
+    handleRelist,
+    handleResumeDraft,
     handleTogglePause,
     handleDelete,
     handleBulkPause,

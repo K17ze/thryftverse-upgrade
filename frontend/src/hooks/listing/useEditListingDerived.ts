@@ -4,6 +4,7 @@ import { useStore } from '../../store/useStore';
 import { useBackendData } from '../../context/BackendDataContext';
 import { useSoldComps } from '../useSoldComps';
 import { evaluateListingCompleteness } from '../../contracts/listingCategoryPolicy';
+import type { TaxonomyNode } from '../../contracts/taxonomy';
 import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
 import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
 import {
@@ -31,6 +32,9 @@ interface UseEditListingDerivedParams {
    *  category the same way hydration does, so dirty-tracking compares
    *  canonical values. */
   categoryNames?: string[];
+  /** Taxonomy category nodes — resolve stored display names to policy ids
+   *  for the completeness check so subcategory-scoped policies bind. */
+  categoryNodes?: TaxonomyNode[];
 }
 
 /**
@@ -49,6 +53,7 @@ export function useEditListingDerived({
   remoteMediaOrder,
   initialRemoteOrder,
   categoryNames = [],
+  categoryNodes,
 }: UseEditListingDerivedParams) {
   /* ── ownership ── */
   const currentUser = useStore((s) => s.currentUser);
@@ -67,8 +72,8 @@ export function useEditListingDerived({
 
   /* ── category-aware completeness ── */
   const completeness = useMemo(
-    () => evaluateListingCompleteness(buildEditListingPolicyValues(values, mediaItems)),
-    [values, mediaItems],
+    () => evaluateListingCompleteness(buildEditListingPolicyValues(values, mediaItems, categoryNodes)),
+    [values, mediaItems, categoryNodes],
   );
   const completenessLabel = useMemo(() => buildEditCompletenessLabel(completeness), [completeness]);
   const recommendedLabel = useMemo(() => buildEditRecommendedLabel(completeness), [completeness]);

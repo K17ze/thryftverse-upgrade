@@ -6,7 +6,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { ActionSheet } from '../sheets/ActionSheet';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { Control, Space, Radius, Stroke, IconGrammar } from '../../theme/designTokens';
+import { Control, IconGrammar, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export type AuctionHeaderActionKey = 'search' | 'filter' | 'create' | 'seller' | 'activity';
@@ -191,7 +191,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    minHeight: 48,
+    minHeight: Control.row,
   },
   // Standardized 44x44 hit targets — per AGENTS.md: separate hit area
   // from visible shape. No circular chrome on utility controls.
@@ -218,7 +218,6 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontFamily: TypographyV2.screenTitle.fontFamily,
     fontSize: TypographyV2.screenTitle.size,
     color: colors.textPrimary,
-    letterSpacing: -0.6,
   },
   // Context elevated — 14pt medium with tighter tracking for editorial feel
   context: {
@@ -226,7 +225,6 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontSize: TypographyV2.body.size,
     color: colors.textSecondary,
     marginTop: Space.xxs,
-    letterSpacing: -0.3,
   },
   actions: {
     flexDirection: 'row',

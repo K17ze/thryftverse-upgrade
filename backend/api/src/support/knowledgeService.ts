@@ -26,6 +26,7 @@ interface SupportArticleVersionRow {
 
 interface KnowledgeSearchRow {
   article_id: string;
+  slug: string;
   article_version_id: string;
   title: string;
   snippet: string;
@@ -140,6 +141,7 @@ export async function searchKnowledge(
     `
       SELECT
         a.id AS article_id,
+        a.slug,
         av.id AS article_version_id,
         av.title,
         LEFT(c.text, 280) AS snippet,
@@ -160,6 +162,7 @@ export async function searchKnowledge(
 
   return result.rows.map((row) => ({
     articleId: row.article_id,
+    slug: row.slug,
     articleVersionId: row.article_version_id,
     title: row.title,
     snippet: row.snippet,

@@ -44,7 +44,7 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
     summaryCell: {
       flex: 1,
       alignItems: 'center',
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       borderRightWidth: StyleSheet.hairlineWidth,
       borderRightColor: colors.border,
       paddingHorizontal: Space.xs },
@@ -112,7 +112,7 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
@@ -137,7 +137,7 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.sm,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
     selectCheckbox: {
       // Intentional checkbox size
       width: Control.icon,
@@ -194,8 +194,8 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs },
     statusDot: {
-      width: Space.xs + 2,
-      height: Space.xs + 2,
+      width: Space.xsSm,
+      height: Space.xsSm,
       borderRadius: Radius.sm },
     statusText: {
       fontSize: TypographyV2.meta.size,
@@ -226,11 +226,11 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       backgroundColor: colors.surface },
     bulkBarInfo: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     bulkSelectAllBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     bulkSelectAllText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -247,7 +247,7 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingVertical: Space.sm - 2,
+      paddingVertical: Space.xsSm,
       paddingHorizontal: Space.xs },
     bulkActionText: {
       fontSize: TypographyV2.meta.size,

@@ -7,7 +7,7 @@ import {
   type KeyboardAwareScrollViewRef } from '../../platform/keyboard/KeyboardProvider';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Typography } from '../../theme/designTokens';
+import { Control, Space, Radius, Typography, State, DockConstants } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
@@ -131,7 +131,7 @@ export function ReviewReportSheet({
 
         <KeyboardStickyView>
           <AnimatedPressable
-            style={[styles.submitBtn, { backgroundColor: colors.brand }, !selected && { opacity: 0.5 }]}
+            style={[styles.submitBtn, { backgroundColor: colors.brand }, !selected && { opacity: State.disabledOpacity }]}
             onPress={handleSubmit}
             activeOpacity={0.85}
             disabled={!selected || isSubmitting}
@@ -169,7 +169,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.md,
       paddingBottom: Space.sm },
     reasonRow: {
-      paddingVertical: Space.md + 2,
+      paddingVertical: Space.mdLg,
       borderBottomWidth: StyleSheet.hairlineWidth,
       minHeight: 52,
       justifyContent: 'center' },
@@ -183,13 +183,13 @@ function createStyles(colors: ThemeColors) {
       borderWidth: StyleSheet.hairlineWidth,
       borderRadius: Radius.md,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.md - 2,
+      paddingVertical: Space.smMd,
       fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight,
       fontFamily: TypographyV2.body.fontFamily,
-      minHeight: 48 },
+      minHeight: Control.row },
     submitBtn: {
-      height: 52,
+      height: DockConstants.primaryButtonHeight,
       borderRadius: Radius.full,
       alignItems: 'center',
       justifyContent: 'center',

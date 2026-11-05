@@ -63,6 +63,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     setUserRequestedTimeline,
     setBottomSurface,
     setPickerMode,
+    setEditingLayer,
     setShowTextColorPicker,
     handleAddText,
     handleAddStickers,
@@ -123,6 +124,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     setUserRequestedTimeline,
     setBottomSurface,
     setPickerMode,
+    setEditingLayer,
     setShowTextColorPicker,
     handleAddText,
     handleAddStickers,
@@ -155,7 +157,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     selectedLayer, updateLayer, haptic, show, navigation,
     pageCount, cutoutSupported, showSafeZone, bottomSurface, openSheet, onEntryTypeChange,
     setShowPreview, setShowSafeZone, setShowTemplates, setSelectedClipId,
-    setUserRequestedTimeline, setBottomSurface, setPickerMode, setShowTextColorPicker,
+    setUserRequestedTimeline, setBottomSurface, setPickerMode, setEditingLayer, setShowTextColorPicker,
     resolveSlotItems, toolRegistry,
   ]);
 

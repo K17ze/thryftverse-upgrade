@@ -171,7 +171,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       lineHeight: TypographyV2.bodyCopy.lineHeight,
       fontVariant: ['tabular-nums'],
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     body: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.regular,

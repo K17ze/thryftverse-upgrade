@@ -21,6 +21,7 @@ import type { Conversation } from '../domain';
 import { deleteConversationOnApi } from '../services/chatApi';
 import { useConversationManagementData } from '../hooks/useConversationManagementData';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { IconSize } from '../theme/iconTokens';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -151,7 +152,7 @@ export default function ArchivedConversationsScreen() {
             archivedConversations.length > 0 ? (
               <AnimatedPressable
                 onPress={handleClearAll}
-                hitSlop={HitSlop.around(20)}
+                hitSlop={HitSlop.around(IconSize.md)}
                 hapticFeedback="medium"
                 accessibilityLabel={t('archived.clearAllConversations')}
                 accessibilityRole="button"

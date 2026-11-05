@@ -16,6 +16,7 @@ import type { TextAnimationId, TextTreatmentId } from '../../../../modules/thryf
 import { Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { FontCategory } from './FontRegistry';
+import { CREATOR_TEXT_STYLE_CATALOG } from '../../../../../packages/domain/creatorCatalogs';
 
 // ── Categories ────────────────────────────────────────────────────────
 // The same taxonomy the font registry and the face catalog use. This file used
@@ -46,18 +47,7 @@ export interface TextStylePreset {
 // offer and are never presented as fonts. The `fontWeight` string is kept for
 // documentation and for any platform that resolves weight via the family name
 // fallback.
-export const TEXT_STYLE_PRESETS: TextStylePreset[] = ([
-  { id: 'clean', name: 'Clean', sample: 'Aa', category: 'neutral-sans' },
-  { id: 'headline', name: 'Headline', sample: 'Aa', category: 'condensed-display' },
-  { id: 'editorial', name: 'Editorial', sample: 'Aa', category: 'high-contrast-serif' },
-  { id: 'compact', name: 'Compact', sample: 'Aa', category: 'neutral-sans' },
-  { id: 'handwritten', name: 'Handwritten', sample: 'Aa', category: 'hand-script' },
-  { id: 'signature', name: 'Signature', sample: 'Aa', category: 'hand-script' },
-  { id: 'bubble', name: 'Bubble', sample: 'Aa', category: 'rounded-display' },
-  { id: 'deco', name: 'Deco', sample: 'Aa', category: 'vintage-display' },
-  { id: 'poster', name: 'Poster', sample: 'Aa', category: 'condensed-display' },
-  { id: 'squeeze', name: 'Squeeze', sample: 'Aa', category: 'condensed-display' },
-] satisfies Omit<TextStylePreset, 'fontFamily' | 'fontWeight' | 'lineHeightMultiplier'>[]).map((font) => ({
+export const TEXT_STYLE_PRESETS: TextStylePreset[] = CREATOR_TEXT_STYLE_CATALOG.map((font) => ({
   ...font, fontFamily: textStyleDefinition(font.id).fontId,
   fontWeight: textStyleDefinition(font.id).fontId.match(/_(\d+)/)?.[1] ?? '400',
   lineHeightMultiplier: textStyleDefinition(font.id).lineHeight,

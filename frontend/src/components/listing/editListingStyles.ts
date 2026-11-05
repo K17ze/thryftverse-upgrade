@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Typography, Radius, Stroke, Control } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export const editListingStyles = StyleSheet.create({
@@ -47,7 +47,7 @@ export const editListingStyles = StyleSheet.create({
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm },
   statusDot: {
@@ -61,7 +61,7 @@ export const editListingStyles = StyleSheet.create({
   restrictedRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
     paddingBottom: Space.sm },
   restrictedText: {
@@ -74,7 +74,7 @@ export const editListingStyles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: LetterSpacing.caps,
     marginBottom: Space.sm },
   fieldGroup: {
     paddingVertical: Space.xs },
@@ -100,7 +100,7 @@ export const editListingStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.row + Space.sm },
   pickerRowInner: {
     flex: 1 },
@@ -114,7 +114,7 @@ export const editListingStyles = StyleSheet.create({
   currencySymbol: {
     fontSize: Typography.size.bodyLarge,
     fontFamily: Typography.family.bold,
-    marginRight: Space.xs + 2 },
+    marginRight: Space.xsSm },
   priceInput: {
     flex: 1,
     fontSize: TypographyV2.priceList.size,
@@ -136,7 +136,7 @@ export const editListingStyles = StyleSheet.create({
   inlineErrorRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
     paddingTop: Space.sm },
   inlineErrorText: {
@@ -181,7 +181,7 @@ export const editListingStyles = StyleSheet.create({
     paddingVertical: Space.sm },
   completenessTextWrap: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   completenessLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { LetterSpacing, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { ThemeColors } from '../../theme/ThemeContext';
 
@@ -49,7 +49,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    letterSpacing: 0.8,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
     marginBottom: Space.xs },
   title: {
@@ -57,7 +57,6 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.screenTitle.fontFamily,
     color: colors.textPrimary,
     lineHeight: TypographyV2.screenTitle.lineHeight,
-    letterSpacing: -0.4,
     marginBottom: Space.sm },
   priceRow: {
     flexDirection: 'row',
@@ -67,7 +66,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.priceHero.size,
     fontFamily: TypographyV2.priceHero.fontFamily,
     color: colors.textPrimary,
-    letterSpacing: -0.6 },
+ },
   originalPrice: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface BuyerProtectionStripProps {
@@ -64,9 +64,9 @@ function createStyles(colors: ThemeColors) {
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     marginTop: Space.sm,
     marginHorizontal: Space.md,
     borderRadius: Radius.lg,
@@ -77,12 +77,12 @@ function createStyles(colors: ThemeColors) {
     flexShrink: 0 },
   textWrap: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   title: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textPrimary,
-    letterSpacing: 0.1 },
+ },
   subtitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -94,7 +94,7 @@ function createStyles(colors: ThemeColors) {
   compactContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     backgroundColor: colors.successSubtle,

@@ -43,6 +43,9 @@ export interface ListingSeller {
   reviewCount?: number | null;
   location?: string | null;
   verified?: boolean | null;
+  /** Fixture seller preference used by checkout demos. Live checkout reads
+   *  this from the server trust summary instead of trusting listing payloads. */
+  combinedPostage?: boolean;
   /** Mobile ListingDetailSeller parity — suppresses purchase CTAs while the
    *  seller is away (listingDetailContract.ts CommerceActionDock). */
   holidayMode?: boolean;
@@ -126,6 +129,8 @@ export interface Listing {
   dispatchSlaDays?: number | null;
   featured?: boolean | null;
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
+  /** Seller-declared sustainability labels, not platform-verified facts. */
+  sustainabilityTags?: string[];
   /** Detail-payload engagement rollup (spec 04_DIRECT §5) — the PDP
    *  demand line reads these; absent means the server didn't project
    *  them, never "zero demand". */
@@ -193,6 +198,8 @@ export interface DiscoveryListingSummary {
   subcategory?: string | null;
   createdAt?: string;
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
+  /** Seller-declared sustainability labels, not platform-verified facts. */
+  sustainabilityTags?: string[];
   shippingPayer?: string | null;
   shippingPrice?: number | null;
   /** Live-auction market state (pass-through of Listing's wire fields) —
@@ -281,6 +288,7 @@ export function mapListingToDiscoverySummary(source: Listing): DiscoveryListingS
     subcategory: source.subcategory ?? null,
     createdAt: source.createdAt,
     sustainabilityGrade: source.sustainabilityGrade ?? null,
+    sustainabilityTags: Array.isArray(source.sustainabilityTags) ? source.sustainabilityTags.filter((tag):tag is string=>typeof tag==='string') : [],
     shippingPayer: source.shippingPayer ?? null,
     shippingPrice: source.shippingPrice ?? null,
     auctionEndsAt: source.auctionEndsAt ?? null,
@@ -581,6 +589,8 @@ export interface Conversation {
   /** Live per-viewer archive flag — mirrors the backend conversation
    *  state so archived threads stay out of All across devices. */
   isArchived?: boolean;
+  /** Per-viewer server pin state, projected from pinnedRank. */
+  isPinned?: boolean;
 }
 
 // ============================================================================
@@ -1061,6 +1071,8 @@ export interface Look {
   id: string;
   creatorId: string;
   coverImageUri: string;
+  /** Stable published media asset ID when the API exposes provenance data. */
+  mediaAssetId?: string | null;
   coverAspectRatio?: number | null;
   /** Natural pixel dims of the cover file — the per-image CLS and
    *  art-direction signal. `coverAspectRatio` stays the authored crop when

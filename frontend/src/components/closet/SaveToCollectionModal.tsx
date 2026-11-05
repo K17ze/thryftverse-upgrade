@@ -41,7 +41,7 @@ export function SaveToCollectionModal({ visible, itemId, onClose, itemPreview }:
   const [collectionLoad, setCollectionLoad] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadAttempt, setLoadAttempt] = useState(0);
   const { width } = useWindowDimensions();
-  const tileWidth = (width - Space.md * 3) / 2;
+  const tileWidth = (width - Space.xxl) / 2;
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: Space.md,
-    minHeight: 44 },
+    minHeight: Control.hit },
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     lineHeight: TypographyV2.sectionTitle.lineHeight,
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingVertical: Space.md,
     marginTop: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,

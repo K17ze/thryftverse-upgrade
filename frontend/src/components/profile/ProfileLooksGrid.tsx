@@ -10,13 +10,13 @@ import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { AspectRatio, ButtonGeometry, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { LookApiItem } from '../../services/looksApi';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 
-const GRID_GAP = 8;
+const GRID_GAP = Space.sm;
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -40,7 +40,7 @@ export function ProfileLooksGrid({
   navigation }: ProfileLooksGridProps) {
   const { colors } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
-  const tileWidth = (SCREEN_W - Space.md * 2 - GRID_GAP * 2) / 3;
+  const tileWidth = (SCREEN_W - Space.xl - GRID_GAP * 2) / 3;
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   if (isLoading && looks.length === 0) {
     return (
@@ -147,11 +147,11 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: Space.md,
     gap: GRID_GAP },
   tile: {
-    marginBottom: Space.sm + Space.xs },
+    marginBottom: Space.smMd },
   tileImageWrap: {
     width: '100%',
-    aspectRatio: 3 / 4,
-    borderRadius: Radius.md,
+    aspectRatio: AspectRatio.portrait,
+    borderRadius: Radius.xl,
     overflow: 'hidden',
     backgroundColor: colors.surfaceAlt },
   tileImage: {
@@ -161,7 +161,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textPrimary,
-    marginTop: Space.xs + 2 },
+    marginTop: Space.xsSm },
   tileMeta: {
     flexDirection: 'row',
     gap: Space.sm,
@@ -177,9 +177,9 @@ function createStyles(colors: ThemeColors) {
   stateWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Space.xl * 2,
+    paddingVertical: Space.xxl + Space.md,
     paddingHorizontal: Space.md,
-    gap: Space.sm + 2 },
+    gap: Space.smPlus },
   stateTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -189,24 +189,33 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textMuted,
     textAlign: 'center' },
+  // Empty/error-state labelled CTAs — ButtonGeometry.lg is the shared
+  // 48pt / r16 labelled-action grammar (same box as the hero actions).
   retryBtn: {
     marginTop: Space.xs,
-    paddingHorizontal: Space.lg,
-    paddingVertical: Space.sm,
+    paddingHorizontal: ButtonGeometry.lg.paddingHorizontal,
+    paddingVertical: ButtonGeometry.lg.paddingVertical,
+    minHeight: ButtonGeometry.lg.minHeight,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: colors.brand,
-    borderRadius: Radius.xl },
+    borderRadius: ButtonGeometry.lg.radius },
   retryBtnText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    // comp_button_large_text_size = 16sp — sectionTitle is the 16pt role.
+    fontSize: TypographyV2.sectionTitle.size,
+    fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: colors.textInverse },
   createBtn: {
     marginTop: Space.xs,
-    paddingHorizontal: Space.lg,
-    paddingVertical: Space.sm,
+    paddingHorizontal: ButtonGeometry.lg.paddingHorizontal,
+    paddingVertical: ButtonGeometry.lg.paddingVertical,
+    minHeight: ButtonGeometry.lg.minHeight,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: colors.brand,
-    borderRadius: Radius.xl },
+    borderRadius: ButtonGeometry.lg.radius },
   createBtnText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.sectionTitle.size,
+    fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: colors.textInverse } });
 }

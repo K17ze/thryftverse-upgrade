@@ -15,8 +15,7 @@ interface Props {
    *  the group rate. Absent on orders written before postage model v2. */
   postageModel?: 'per_item' | 'seller_covered' | 'combined_payer' | 'combined_member' | null;
   totalPaid: number;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  formatFromFiat: (amount: number, currency?: any, opts?: any) => string;
+  formatFromFiat: ReturnType<typeof import('../../hooks/useFormattedPrice').useFormattedPrice>['formatFromFiat'];
   fiatOpts: { displayMode: 'fiat' };
 }
 

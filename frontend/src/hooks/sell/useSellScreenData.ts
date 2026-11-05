@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import * as ImagePicker from 'expo-image-picker';
 
 import { CURRENCIES } from '../../constants/currencies';
-import { useStore, useIsGuest } from '../../store/useStore';
+import { useStore } from '../../store/useStore';
+import type { DraftListing } from '../../store/useStore';
 import { useSignupWall } from '../useSignupWall';
 import { useSellerTrust } from '../../platform/product';
 import { useCurrencyPref } from '../useCurrencyPref';
@@ -11,10 +11,9 @@ import { useToast } from '../../context/ToastContext';
 import { useListingAutofill } from '../useListingAutofill';
 import { useSoldComps } from '../useSoldComps';
 import { useConnectivity } from '../useConnectivity';
-import { useOfflineQueue } from '../../lib/offlineQueue';
-import { fetchWithAuth, getApiBaseUrl } from '../../lib/apiClient';
 import { useBackendData } from '../../context/BackendDataContext';
 import { useTaxonomy } from '../../context/TaxonomyContext';
+import type { TaxonomyNode } from '../../contracts/taxonomy';
 import { useFeatureFlag, trackFunnelStep } from '../../analytics';
 import { computeCoOwnPricing } from '../../utils/sellScreenLogic';
 import { MediaUploadQueue } from '../../services/mediaUploadQueue';
@@ -25,6 +24,7 @@ import type { ListingMode } from '../../components/listing/ListingModeSelector';
 import { useSellFormState } from './useSellFormState';
 import { useSellDraftPersistence } from './useSellDraftPersistence';
 import { useTagAutocomplete } from './useTagAutocomplete';
+import { derivePhotosFromMediaItems } from './listingDraftModel';
 
 /**
  * Context passed into the data hook from the screen. The screen owns the
@@ -39,8 +39,10 @@ export interface SellScreenDataResult {
   /** Navigation prop (forwarded so actions can navigate). */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   navigation: any;
-  /** Store draft patcher (used by picker select + publish). */
-  updateSellDraft: (updates: Record<string, unknown>) => void;
+  /** Store draft patcher (used by picker select + publish) — typed to the
+   *  DraftListing grammar so a misspelt or wrong-typed key type-errors at
+   *  the call site instead of silently landing in the persisted draft. */
+  updateSellDraft: (updates: Partial<DraftListing>) => void;
   /** Current user (may be null for guests — gated earlier). */
   currentUser: { id: string } | null;
 
@@ -54,11 +56,13 @@ export interface SellScreenDataResult {
   setTagSuggestionsVisible: ReturnType<typeof useTagAutocomplete>['setTagSuggestionsVisible'];
   setTagSuggestions: ReturnType<typeof useTagAutocomplete>['setTagSuggestions'];
 
-  /** Photos (URI list, kept in sync with mediaDraftItems). */
+  /** Image URIs in user order — DERIVED from `mediaDraftItems`
+   *  (derivePhotosFromMediaItems), never a second source of truth. There is
+   *  no setter: mutate `mediaDraftItems` and `photos` follows. */
   photos: string[];
-  setPhotos: React.Dispatch<React.SetStateAction<string[]>>;
 
-  /** Media draft items (rich media objects for the studio). */
+  /** Media draft items (rich media objects for the studio) — the single
+   *  media source of truth for the sell form. */
   mediaDraftItems: ListingMediaDraftItem[];
   setMediaDraftItems: React.Dispatch<React.SetStateAction<ListingMediaDraftItem[]>>;
 
@@ -101,7 +105,9 @@ export interface SellScreenDataResult {
   /** Sold comparables for pricing guidance. */
   soldComps: ReturnType<typeof useSoldComps>;
 
-  /** Taxonomy picker vocabulary. */
+  /** Taxonomy picker vocabulary — display-name option lists for the
+   *  BottomSheetPicker. Category/subcategory VALUES held in `values` are
+   *  taxonomy ids; these lists are labels only. */
   pickerTaxonomy: {
     category: string[];
     subcategory: string[];
@@ -109,6 +115,11 @@ export interface SellScreenDataResult {
     size: string[];
     condition: string[];
   };
+
+  /** Taxonomy category nodes (roots + children) — the id↔name vocabulary
+   *  for resolving the stored category/subcategory ids to display labels
+   *  and mapping picker selections back to ids. */
+  categoryNodes: TaxonomyNode[];
 
   /** Feature flag — enhanced AI listing assist banner. */
   aiListingAssistEnabled: boolean;
@@ -150,8 +161,6 @@ export function useSellScreenData(
   const currentUser = useStore((s) => s.currentUser);
   const { data: sellerTrust } = useSellerTrust(currentUser?.id);
 
-  const [photos, setPhotos] = useState<string[]>([]);
-
   const { values, setters } = useSellFormState();
   const {
     title, desc, price, originalPrice, tags, tagInput, category, brand, size, condition,
@@ -176,6 +185,20 @@ export function useSellScreenData(
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [mediaDraftItems, setMediaDraftItems] = useState<ListingMediaDraftItem[]>([]);
+
+  // `photos` is derived — the image URIs of mediaDraftItems in user order.
+  // The previous parallel useState array had to be hand-synced at five
+  // sites and could diverge (append used `m.uri`, reorder used
+  // `m.publicUrl || m.uri`); a single source removes both the drift and
+  // the sync code.
+  const photos = useMemo(() => derivePhotosFromMediaItems(mediaDraftItems), [mediaDraftItems]);
+
+  // Taxonomy — single source of truth for category/brand/size/condition
+  // picker vocabulary AND the id↔name resolution the draft contract needs.
+  // Replaces the per-screen hard-coded arrays that had diverged from the
+  // canonical set (audit P2 #25). Hoisted above draft persistence because
+  // the restore path normalizes category fields through it.
+  const { categories, conditions, sizes, brands } = useTaxonomy();
 
   const uploadQueueRef = useRef(new MediaUploadQueue());
   const [queueState, setQueueState] = useState(uploadQueueRef.current.getState());
@@ -202,58 +225,39 @@ export function useSellScreenData(
   // (e.g. a listing creation that was queued instead of submitted) are
   // replayed immediately. If any queued items were successfully processed,
   // surface a toast so the user knows their listing has been published.
-  const prevConnectedRef = useRef<boolean | null>(null);
-  useEffect(() => {
-    const wasConnected = prevConnectedRef.current;
-    prevConnectedRef.current = isConnected ?? null;
-
-    // Only flush on the false → true transition, not on every connectivity
-    // event or the initial null → true seed.
-    if (wasConnected === false && isConnected === true) {
-      const queue = useOfflineQueue.getState();
-      const countBefore = queue.queue.length;
-      if (countBefore === 0) return;
-
-      // Replay queued mutations through the same authenticated fetch
-      // pipeline used by live requests. The offline queue stores full URLs
-      // (baseUrl + path), but `fetchWithAuth` prepends the API base URL
-      // itself, so strip the base URL to recover the path. This ensures
-      // replayed writes carry a valid Authorization header and benefit from
-      // the 401 token-refresh logic — without it, a queued mutation would
-      // be sent with no auth header and silently dropped as a 401.
-      const apiBaseUrl = getApiBaseUrl();
-      queue
-        .flushQueue(async (url, init) => {
-          const path = typeof url === 'string' && url.startsWith(apiBaseUrl)
-            ? url.slice(apiBaseUrl.length)
-            : String(url);
-          return fetchWithAuth(path, init ?? undefined);
-        })
-        .then(() => {
-          const countAfter = useOfflineQueue.getState().queue.length;
-          if (countAfter < countBefore) {
-            showToast('Your listing has been published', 'success');
-          }
-        })
-        .catch(() => {
-          // Flush failures are non-fatal — the queue retains the items and
-          // the exponential-backoff retry logic will try again on the next
-          // flush or app foreground.
-        });
-    }
-  }, [isConnected, showToast]);
-
   // ── Draft persistence (restore on mount, persist on change) ──
   // Owns the transient "Saved" indicator state and the draft save/load
   // effects. Restores any persisted draft from the store on mount, then
   // persists on every change with a subtle 1.5s "Saved" flash.
   const { draftSavedVisible } = useSellDraftPersistence(
-    { photos, mediaDraftItems, ...values },
-    { setMediaDraftItems, setPhotos, ...setters },
+    { mediaDraftItems, ...values },
+    { setMediaDraftItems, ...setters },
+    { categoryNodes: categories },
   );
 
-  // AI autofill suggestions from first photo filename
-  const autofillSuggestion = useListingAutofill(mediaDraftItems);
+  const pickerTaxonomy = useMemo(
+    () => ({
+      category: categories.filter((n) => n.parentId === null).map((n) => n.name),
+      // Children of the currently-selected root category — the sell flow's
+      // "Type" row. `category` holds the taxonomy id now, so the filter is
+      // a direct parentId match (previously resolved name → id). Empty
+      // when no category is picked or it has no children.
+      subcategory: categories
+        .filter((n) => n.parentId === category)
+        .map((n) => n.name),
+      brand: brands.map((n) => n.name),
+      size: sizes.map((n) => n.name),
+      condition: conditions.map((n) => n.name),
+    }),
+    [categories, conditions, sizes, brands, category],
+  );
+
+  // AI autofill suggestions from first photo filename — category hints are
+  // gated through the taxonomy vocabulary so a filename heuristic can never
+  // inject a string the picker/server cannot represent.
+  const autofillSuggestion = useListingAutofill(mediaDraftItems, {
+    categoryNames: pickerTaxonomy.category,
+  });
   const [autofillDismissed, setAutofillDismissed] = useState(false);
 
   // Feature flag — gates the enhanced AI listing assist banner. Defaults to
@@ -279,25 +283,6 @@ export function useSellScreenData(
   // Sold comparables for pricing guidance -- derived from real backend data
   const { listings: backendListings } = useBackendData();
   const soldComps = useSoldComps(backendListings, category || undefined, brand || undefined);
-
-  // Taxonomy — single source of truth for category/brand/size/condition
-  // picker vocabulary. Replaces the per-screen hard-coded arrays that had
-  // diverged from the canonical set (audit P2 #25).
-  const { categories, conditions, sizes, brands } = useTaxonomy();
-  const pickerTaxonomy = useMemo(
-    () => ({
-      category: categories.filter((n) => n.parentId === null).map((n) => n.name),
-      // Children of the currently-selected root category — the sell flow's
-      // "Type" row. Empty when no category is picked or it has no children.
-      subcategory: categories
-        .filter((n) => n.parentId === categories.find((p) => p.name === category)?.id)
-        .map((n) => n.name),
-      brand: brands.map((n) => n.name),
-      size: sizes.map((n) => n.name),
-      condition: conditions.map((n) => n.name),
-    }),
-    [categories, conditions, sizes, brands, category],
-  );
 
   /* -- co-own bidirectional math -- */
   useEffect(() => {
@@ -327,7 +312,6 @@ export function useSellScreenData(
     setTagSuggestionsVisible,
     setTagSuggestions,
     photos,
-    setPhotos,
     mediaDraftItems,
     setMediaDraftItems,
     uploadQueueRef,
@@ -350,6 +334,7 @@ export function useSellScreenData(
     sellerTrust,
     soldComps,
     pickerTaxonomy,
+    categoryNodes: categories,
     aiListingAssistEnabled,
     hasDraftContent,
   };

@@ -38,9 +38,9 @@ export function createVisualSearchStyles(colors: ThemeColors) {
   queryActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.xs + 2,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.md,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
@@ -86,7 +86,7 @@ export function createVisualSearchStyles(colors: ThemeColors) {
   categoryRail: { marginHorizontal: -Space.xs },
   categoryRailContent: { paddingHorizontal: Space.xs, gap: Space.sm },
   categoryPill: {
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm,
     borderRadius: Radius.full,
     backgroundColor: colors.background,
@@ -111,8 +111,8 @@ export function createVisualSearchStyles(colors: ThemeColors) {
     color: colors.textMuted,
     letterSpacing: LetterSpacing.wide + 0.18 },
   filterInput: {
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs + 2,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.md,
     backgroundColor: colors.background,
     borderWidth: StyleSheet.hairlineWidth,
@@ -122,14 +122,14 @@ export function createVisualSearchStyles(colors: ThemeColors) {
     color: colors.textPrimary },
 
   // ── Brand suggestions ─────────────────────────────────────────────────
-  suggestionRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Space.xs + 2 },
+  suggestionRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Space.xsSm },
   suggestionLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted },
   suggestionChip: {
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs / 2 + 1,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs + 1,
     borderRadius: Radius.full,
     backgroundColor: colors.surfaceAlt },
   suggestionText: {
@@ -156,7 +156,7 @@ export function createVisualSearchStyles(colors: ThemeColors) {
     alignItems: 'flex-start',
     gap: Space.sm,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     marginBottom: Space.sm,
     backgroundColor: colors.surface,
     borderRadius: Radius.md },
@@ -180,9 +180,9 @@ export function createVisualSearchStyles(colors: ThemeColors) {
   offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     marginBottom: Space.sm,
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.md,
@@ -196,7 +196,7 @@ export function createVisualSearchStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingHorizontal: Space.xs + 2,
+    paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xs,
     marginBottom: Space.sm },
   partialIndicatorText: {
@@ -300,8 +300,8 @@ export function createVisualSearchStyles(colors: ThemeColors) {
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingHorizontal: Space.sm + 2,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs + 1,
     borderRadius: Radius.xxl,
     backgroundColor: colors.surface,

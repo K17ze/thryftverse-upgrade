@@ -6,7 +6,7 @@ import Reanimated, {
   withTiming,
   Easing } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography, Space, Radius, Stroke } from '../../theme/designTokens';
+import { Typography, Space, Radius, Stroke, ProfileLayout } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
@@ -131,20 +131,22 @@ function createStyles(colors: ThemeColors) {
       position: 'relative' },
     tab: {
       flex: 1,
-      height: 44,
+      height: ProfileLayout.tabRailHeight,
       alignItems: 'center',
       justifyContent: 'center' },
     tabContent: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 1 },
+      gap: Space.xsSm },
     label: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textSecondary,
       letterSpacing: TypographyV2.body.letterSpacing },
+    // Active tab weight is 600 (semibold) — Pinterest comp_tabs grammar,
+    // shared with ProfileTabRail so both profile rails read identically.
     labelActive: {
-      fontFamily: Typography.family.bold,
+      fontFamily: Typography.family.semibold,
       color: colors.textPrimary },
     count: {
       fontSize: TypographyV2.meta.size,

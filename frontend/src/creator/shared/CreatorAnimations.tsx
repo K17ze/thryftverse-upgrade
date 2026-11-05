@@ -12,7 +12,7 @@
  *   - no bounce, no continuous pulsing (except empty-state icon)
  *   - reduced-motion fallback: instant
  */
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { BackHandler, View, StyleSheet, Pressable, PressableProps, ViewStyle, type StyleProp, useWindowDimensions, Text } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -24,6 +24,8 @@ import Reanimated, {
   runOnJS,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useModalFocusManagement } from '../../hooks/useModalFocusManagement';
+import { SheetGestureContext } from './SheetScrollView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -127,6 +129,12 @@ interface SheetContainerProps {
   title?: string;
   /** Accessibility hint for the Done button. Defaults to "Closes this panel". */
   doneHint?: string;
+  /**
+   * The control that opened this sheet. Supplying it restores screen-reader
+   * focus to that control when the sheet closes (WCAG 2.2 §2.4.3); without it,
+   * focus returns nowhere and the user is dropped back at the top of the screen.
+   */
+  triggerRef?: React.RefObject<View>;
 }
 
 export function SheetContainer({
@@ -137,8 +145,14 @@ export function SheetContainer({
   compact = false,
   title,
   doneHint = 'Closes this panel',
+  triggerRef,
 }: SheetContainerProps) {
   const effectiveMaxHeight = maxHeight ?? (compact ? 0.42 : 0.85);
+  // Focus management used to live only in components/BottomSheet.tsx; the Creator's
+  // ~28 sheets had none, so VoiceOver stayed on the control behind the sheet and
+  // never came back to it. Same hook, same contract, now in the engine they use.
+  const contentRef = useRef<View>(null);
+  useModalFocusManagement({ visible, contentRef, triggerRef });
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
@@ -179,9 +193,13 @@ export function SheetContainer({
         translateY.value = windowHeight;
         backdropOpacity.value = 0;
       } else {
-        // Exit: timing-based slide down (ease-in accelerates away).
-        translateY.value = withTiming(windowHeight, { duration: Motion.duration.slow, easing: Easing.in(Easing.ease) });
-        backdropOpacity.value = withTiming(0, { duration: Motion.duration.normal });
+        // Exit: the departure token (ease-in cubic), not a hand-written curve.
+        // This engine drives ~28 sheets; two sibling sheets that hand-rolled the
+        // same geometry already used `Motion.easing.exit`, so the engine and its
+        // copies closed on different curves. The backdrop had the same split in
+        // one file: it opened on `entrance` and closed with no easing at all.
+        translateY.value = withTiming(windowHeight, { duration: Motion.duration.slow, easing: Motion.easing.exit });
+        backdropOpacity.value = withTiming(0, { duration: Motion.duration.normal, easing: Motion.easing.exit });
       }
     }
   }, [visible, reduceMotion, translateY, backdropOpacity, windowHeight, isDismissingSV]);
@@ -237,8 +255,20 @@ export function SheetContainer({
     return () => { subscription.remove(); };
   }, [visible, dismissSheet]);
 
+  // Nested-scroll arbitration. The content's scrollable (SheetScrollView) composes
+  // this native gesture and the dismiss pan must fail against it, so a downward
+  // drag at rest scrolls the content and only a drag past the top edge dismisses.
+  // Same shape as components/BottomSheet.tsx:212-225, which is the only sheet
+  // engine in this app that already had it.
+  const nativeScrollGesture = useMemo(() => Gesture.Native(), []);
+
   const panGesture = Gesture.Pan()
-    .activeOffsetY(10)
+    .requireExternalGestureToFail(nativeScrollGesture)
+    // Vertical dismissal only. Without the offset bounds, a horizontal drag
+    // inside the content — a colour-spectrum slider, a trim handle, a keyframe
+    // scrubber — can be swallowed by the sheet and read as a dismiss gesture.
+    .activeOffsetY([-10, 10])
+    .failOffsetX([-15, 15])
     .onUpdate((e) => {
       // Only follow downward drags; clamp at 0 so the sheet can't be
       // dragged up beyond its resting position.
@@ -270,7 +300,18 @@ export function SheetContainer({
   if (!visible && !mountedRef.current) return null;
 
   return (
-    <View style={[StyleSheet.absoluteFill, sheetStyles.layer]} pointerEvents={compact ? 'box-none' : (visible ? 'auto' : 'none')}>
+    <View
+      // Modal isolation belongs on the layer, not on the sheet surface: the flag
+      // tells VoiceOver to ignore the *siblings of the receiving view*, and the
+      // sheet surface's only sibling is the backdrop — so putting it there hid
+      // nothing but left the canvas, top bar and tool rail traversable behind an
+      // open sheet. The layer's siblings are exactly that screen content.
+      // A compact sheet (sticker tray) deliberately coexists with the canvas, so
+      // it must not claim modal isolation at all.
+      accessibilityViewIsModal={visible && !compact}
+      style={[StyleSheet.absoluteFill, sheetStyles.layer]}
+      pointerEvents={compact ? 'box-none' : (visible ? 'auto' : 'none')}
+    >
       {/* Backdrop — dimming scrim (skipped in compact mode so the canvas
           stays visible and interactive while browsing). */}
       {!compact && (
@@ -284,7 +325,13 @@ export function SheetContainer({
           per AGENTS.md §4, glass effects are an AI tell on content chrome. */}
       <GestureDetector gesture={panGesture}>
         <Reanimated.View
-          accessibilityViewIsModal={visible}
+          ref={contentRef}
+          // A closed sheet is still mounted so its exit animation can play, but
+          // it must not be live in the accessibility tree or in the touch order:
+          // without this, TalkBack/VoiceOver kept walking the off-screen controls
+          // of every sheet that had ever been opened.
+          accessibilityElementsHidden={!visible}
+          importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
           style={[
             sheetStyles.sheet,
             {
@@ -341,7 +388,9 @@ export function SheetContainer({
               </PressScale>
             </View>
           )}
-          {children}
+          <SheetGestureContext.Provider value={nativeScrollGesture}>
+            {children}
+          </SheetGestureContext.Provider>
         </Reanimated.View>
       </GestureDetector>
     </View>

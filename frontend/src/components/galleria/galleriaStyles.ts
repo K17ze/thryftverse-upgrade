@@ -1,7 +1,7 @@
 import { StyleSheet, type ImageStyle } from 'react-native';
 
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { COLLECTION_CARD_HEIGHT, MASONRY_GAP, MASONRY_PADDING } from './galleriaLayout';
 
@@ -65,8 +65,8 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
       alignItems: 'center',
       gap: Space.xs },
     heroEyebrowDot: {
-      width: Space.xs + 2,
-      height: Space.xs + 2,
+      width: Space.xsSm,
+      height: Space.xsSm,
       borderRadius: Radius.full,
       backgroundColor: colors.scrimTextPrimary },
     heroEyebrow: {
@@ -80,7 +80,7 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
       lineHeight: TypographyV2.priceList.lineHeight,
       fontFamily: TypographyV2.priceList.fontFamily,
       color: colors.scrimTextPrimary,
-      letterSpacing: -0.5 },
+ },
     heroMeta: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
@@ -104,7 +104,7 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
       lineHeight: TypographyV2.priceList.lineHeight,
       fontFamily: TypographyV2.priceList.fontFamily,
       color: colors.textPrimary,
-      letterSpacing: -0.4 },
+ },
     // ── Collections rail ──
     railContent: {
       paddingHorizontal: Space.md,
@@ -142,7 +142,7 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
       lineHeight: TypographyV2.priceList.lineHeight,
       fontFamily: TypographyV2.priceList.fontFamily,
       color: colors.scrimTextPrimary,
-      letterSpacing: -0.5 },
+ },
     featuredCollectionCuratorRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -179,7 +179,7 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
       left: 0,
       right: 0,
       padding: Space.sm,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     collectionTheme: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -224,7 +224,7 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
       width: '100%',
       height: '100%' } as ImageStyle,
     assetMeta: {
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     assetCollection: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -273,8 +273,8 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
       color: colors.scrimTextPrimary,
       letterSpacing: TypographyV2.label.letterSpacing - 0.2,
       backgroundColor: colors.overlay,
-      paddingHorizontal: Space.xs + 2,
-      paddingVertical: Space.xs / 2,
+      paddingHorizontal: Space.xsSm,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
       overflow: 'hidden' },
     editorialContent: {
@@ -289,7 +289,7 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
     editorialTitleLarge: {
       fontSize: TypographyV2.priceList.size,
       lineHeight: TypographyV2.priceList.lineHeight,
-      letterSpacing: -0.4 },
+ },
     editorialExcerpt: {
       fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight,
@@ -299,7 +299,7 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     editorialAvatar: {
       width: 18,
       height: 18,

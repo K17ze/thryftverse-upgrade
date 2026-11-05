@@ -273,10 +273,6 @@ export function BagSellerGroup({
               {username ? `@${username}` : 'Seller'}{' '}
               <span className="tnum text-caption font-normal text-text-muted">
                 · {group.items.length} {group.items.length === 1 ? 'item' : 'items'}
-                {/* "post together" is fixture-only — live orders bill
-                    postage per item, so the copy would imply a combined
-                    charge the server never makes (W27-D). */}
-                {!isLive && group.items.length > 1 ? ' · post together' : ''}
               </span>
             </h2>
             <p className="text-meta text-text-muted">

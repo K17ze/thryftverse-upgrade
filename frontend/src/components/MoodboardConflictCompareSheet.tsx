@@ -65,7 +65,7 @@ export function MoodboardConflictCompareSheet({
                 top: item.position.y * 100 - 3,
                 width: 6,
                 height: 6,
-                borderRadius: 1,
+                borderRadius: Radius.xs,
                 backgroundColor: colors.textPrimary }}
             />
           ))}

@@ -43,29 +43,33 @@ export function useModalFocusManagement({
   useEffect(() => {
     const wasVisible = wasVisibleRef.current;
     wasVisibleRef.current = visible;
+    // Focus APIs are platform surface, not a guarantee: web and some test
+    // surfaces expose neither findNodeHandle nor setAccessibilityFocus. Missing
+    // focus support must never break a sheet.
+    const focus = (ref?: React.RefObject<any>) => {
+      if (!ref?.current) return;
+      if (typeof findNodeHandle !== 'function'
+        || typeof AccessibilityInfo?.setAccessibilityFocus !== 'function') return;
+      try {
+        const node = findNodeHandle(ref.current);
+        if (node) AccessibilityInfo.setAccessibilityFocus(node);
+      } catch {
+        // A sheet that cannot move focus is still a working sheet.
+      }
+    };
 
     if (visible && !wasVisible) {
       // Modal just opened — move screen reader focus to the content.
       // Small delay so the view has mounted and the native node handle is
       // available before we request focus.
-      const timeoutId = setTimeout(() => {
-        const node = findNodeHandle(contentRef.current);
-        if (node) {
-          AccessibilityInfo.setAccessibilityFocus(node);
-        }
-      }, 100);
+      const timeoutId = setTimeout(() => focus(contentRef), 100);
 
       return () => clearTimeout(timeoutId);
     }
 
     if (!visible && wasVisible) {
       // Modal just closed — restore focus to the trigger if available.
-      if (triggerRef?.current) {
-        const node = findNodeHandle(triggerRef.current);
-        if (node) {
-          AccessibilityInfo.setAccessibilityFocus(node);
-        }
-      }
+      focus(triggerRef);
     }
   }, [visible, contentRef, triggerRef]);
 }

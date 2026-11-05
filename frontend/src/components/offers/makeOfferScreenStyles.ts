@@ -1,11 +1,24 @@
 import { Platform, StyleSheet } from 'react-native';
-import { Space, Radius, Stroke, Control } from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke, ZIndex } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /** Screen-level styles for MakeOfferScreen — extracted to keep the
  *  orchestrator under the size budget. All colours are applied inline at
  *  the call sites, so this stays a static sheet shared by the make-offer
  *  section components. */
+
+/**
+ * The make-offer screen's pinned summary thumbnail edge (56pt). Distinct
+ * grammars, deliberately kept apart: MakeOfferSheet's item card uses an
+ * 88pt thumbnail at a 120pt minimum (`best_offer_item_card`, eBay's own
+ * DEX values); this screen pins a quieter summary above its form. Named
+ * rather than composed as `Space.xxl + Space.sm` — a media dimension does
+ * not belong on the spacing ladder, and the two surfaces' rungs must not
+ * share arithmetic with padding tokens (closed-parameter enum wave,
+ * wave-34; the values themselves are unchanged).
+ */
+export const OFFER_SUMMARY_THUMB_SIZE = 56;
+
 export const makeOfferScreenStyles = StyleSheet.create({
   content: {
     paddingHorizontal: Space.md,
@@ -17,8 +30,8 @@ export const makeOfferScreenStyles = StyleSheet.create({
     gap: Space.md,
     paddingVertical: Space.md },
   itemThumb: {
-    width: Space.xxl + Space.sm,
-    height: Space.xxl + Space.sm,
+    width: OFFER_SUMMARY_THUMB_SIZE,
+    height: OFFER_SUMMARY_THUMB_SIZE,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -77,21 +90,8 @@ export const makeOfferScreenStyles = StyleSheet.create({
     letterSpacing: TypographyV2.label.letterSpacing,
     textTransform: 'uppercase',
     marginBottom: Space.md },
-  priceInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: Stroke.emphasis,
-    paddingBottom: Space.xs },
-  currencySymbol: {
-    fontSize: TypographyV2.display.size,
-    fontFamily: TypographyV2.display.fontFamily,
-    marginRight: Space.sm },
-  priceInput: {
-    flex: 1,
-    fontSize: TypographyV2.display.size + 8,
-    fontFamily: TypographyV2.display.fontFamily,
-    letterSpacing: TypographyV2.screenTitle.letterSpacing * 2,
-    paddingVertical: Space.sm },
+  // The amount entry itself is the shared `PriceInput` (`components/price`) —
+  // its geometry lives with the component, not here.
   discountRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -107,13 +107,13 @@ export const makeOfferScreenStyles = StyleSheet.create({
     marginTop: Space.md },
   quickOfferChip: {
     flex: 1,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.hit,
     justifyContent: 'center',
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   quickOfferChipLabel: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -126,7 +126,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
   contextRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginTop: Space.sm },
   contextText: {
     fontSize: TypographyV2.meta.size,
@@ -138,13 +138,13 @@ export const makeOfferScreenStyles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     marginTop: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     borderRadius: Radius.md },
   counterCompareCol: {
     flex: 1,
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   counterCompareLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -163,7 +163,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     gap: Space.sm },
   expiryChip: {
     flex: 1,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.hit,
     justifyContent: 'center',
     borderRadius: Radius.md,
@@ -185,13 +185,13 @@ export const makeOfferScreenStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: Control.row },
   summaryLabelCluster: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   summaryLabel: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
@@ -221,7 +221,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
   trustRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingTop: Space.lg },
   trustText: {
     flex: 1,
@@ -238,13 +238,13 @@ export const makeOfferScreenStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    marginTop: Space.sm + 2 },
+    marginTop: Space.smPlus },
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingVertical: Space.xs + 2,
-    paddingHorizontal: Space.sm + 2,
+    paddingVertical: Space.xsSm,
+    paddingHorizontal: Space.smPlus,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     minHeight: Control.row },
@@ -271,7 +271,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
   // ── Review overlay ──
   reviewOverlay: {
     ...StyleSheet.absoluteFill,
-    zIndex: 100 },
+    zIndex: ZIndex.sticky },
   reviewBackdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'transparent' },
@@ -304,7 +304,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     marginBottom: Space.md },
   reviewItemInfo: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   reviewItemTitle: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
@@ -342,7 +342,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
   reviewCompareLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginBottom: Space.xs / 2 },
+    marginBottom: Space.xxs },
   reviewCompareValue: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -356,7 +356,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: Control.row },
   reviewSummaryLabel: {
@@ -403,4 +403,21 @@ export const makeOfferScreenStyles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   reviewConfirmBtn: {
-    flex: 1 } });
+    flex: 1 },
+  // ── Make-offer explainer (DEP-035/038) ──
+  // The stable info row between the item summary and the price entry. Its
+  // top hairline is the 1dp rule the reference sheet draws before its
+  // explainer `CardView` (marginVertical 16 → `marginTop: Space.md`); the
+  // declared floor is that CardView's 54dp minHeight (`Control.explainerRow`).
+  explainerCard: {
+    minHeight: Control.explainerRow,
+    marginTop: Space.md,
+    paddingVertical: Space.smPlus,
+    paddingHorizontal: Space.md,
+    borderRadius: Radius.md,
+    borderTopWidth: Stroke.hairline,
+    gap: Space.sm },
+  explainerLine: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Space.xsSm } });

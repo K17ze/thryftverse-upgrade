@@ -58,6 +58,7 @@ import {
 } from '../platform/product';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { Space } from '../theme/designTokens';
+import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { t } from '../i18n';
 import { useItemDetailData } from '../hooks/itemDetail/useItemDetailData';
 import { useItemDetailActions } from '../hooks/itemDetail/useItemDetailActions';
@@ -111,6 +112,22 @@ export default function ItemDetailScreen() {
   });
 
   const item = data.listing;
+  // Units still purchasable (migration 392). `null` when the payload predates the
+  // field, so the page says nothing about stock rather than inventing a count.
+  const quantityAvailable =
+    typeof item?.quantityAvailable === 'number' && item.quantityAvailable > 0
+      ? Math.floor(item.quantityAvailable)
+      : null;
+  // The chosen quantity lives with the screen, not the buying section, because
+  // checkout is what will eventually consume it. Clamped whenever availability
+  // changes (a refetch can lower the count under a stale selection).
+  const [selectedQuantity, setSelectedQuantity] = React.useState(1);
+  React.useEffect(() => {
+    setSelectedQuantity((current) => {
+      const ceiling = quantityAvailable == null ? 1 : Math.max(1, quantityAvailable);
+      return Math.min(Math.max(current, 1), ceiling);
+    });
+  }, [quantityAvailable]);
   // Refetch the listing on screen focus. React Navigation keeps pushed
   // screens mounted, so refetchOnMount never refires on back-navigation —
   // without this, price edits, sales, or offer-count changes made while
@@ -408,7 +425,12 @@ export default function ItemDetailScreen() {
         {/* ── Zone A — Media stage ──
             CommerceMediaStage handles paging/zoom/fullscreen only.
             CommerceDetailMediaRail overlays the max-3-visible-controls
-            (Back, Share, Save) + overflow (Fav, Watch, Report). */}
+            (Back, Share, Save) + overflow (Fav, Watch, Report).
+            The clip wrapper is the Pinterest pin-closeup shape: the shared
+            stage now carries the published closeup radius (heroMedia) on its
+            own hero container; this screen-level clip stays as the block's
+            outer frame so the rounding holds over the thumbnail rail zone. */}
+        <View style={styles.heroMediaClip}>
         <CommerceMediaHero
           media={mediaItems}
           category={item.category ?? undefined}
@@ -439,6 +461,7 @@ export default function ItemDetailScreen() {
           onRailSave={handleQuickSave}
           onOverflow={() => { setPressedMediaItem(null); overlay.open.overflow(); }}
         />
+        </View>
 
         {/* ── Image pagination ──
             Thumbnail strip is rendered inside CommerceMediaStage
@@ -516,6 +539,9 @@ export default function ItemDetailScreen() {
           purchaseSummary={purchaseSummary}
           commerce={commerce}
           listingId={item.id}
+          quantityAvailable={quantityAvailable}
+          selectedQuantity={selectedQuantity}
+          onSelectQuantity={setSelectedQuantity}
           onShowPurchaseDetails={() => {
             haptic.light();
             overlay.open.purchaseDetails();
@@ -526,8 +552,14 @@ export default function ItemDetailScreen() {
             followed by the seller's other listings. */}
         <ItemDetailSellerSection
           item={item}
+          // The same `more_from_seller` items used to render twice on this screen:
+          // once here as a plain rail and once in BundleUpsellRow below. Both carried
+          // the same section key, so every impression and tap was attributed twice and
+          // the page repeated the same eight listings below the fold. BundleUpsellRow
+          // is the richer surface (bundle framing + the BundleBag entry), so the rail
+          // is suppressed here rather than keeping two owners for one section.
+          railItems={[]}
           seller={seller}
-          railItems={isSellerBlocked ? [] : bundleItems}
           isOwner={capabilities.isOwner}
           isSellerBlocked={isSellerBlocked}
           isFollowing={seller?.isFollowing ?? false}
@@ -694,7 +726,13 @@ export default function ItemDetailScreen() {
           // the primary-action press; the success pattern belongs in the
           // Checkout confirmation flow.
           haptic.medium();
-          navigation.navigate('Checkout', { itemId: item.id });
+          navigation.navigate('Checkout', {
+          itemId: item.id,
+          // Only send a count when the buyer actually chose more than one: a
+          // unique second-hand listing must keep the plain { itemId } route so
+          // nothing downstream changes for it.
+          quantity: selectedQuantity > 1 ? selectedQuantity : undefined,
+        });
         }}
         onMakeOffer={() => {
           if (!listingIsCurrent) return;
@@ -755,6 +793,16 @@ export default function ItemDetailScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  // Pin-closeup media shape (`pin_closeup_rounded_image` = 8dp →
+  // `RadiusRoleValue.heroMedia`). The shared stage owns the media container
+  // itself; this screen-level clip applies the closeup radius without
+  // reaching into another surface's component. Bottom corners land on the
+  // transparent thumbnail-strip zone, so the drawn rounding is the image's
+  // top edge — the visible closeup cue.
+  heroMediaClip: {
+    borderRadius: RadiusRoleValue.heroMedia,
+    overflow: 'hidden',
+  },
   // Wraps everything behind the sheets (header, scroll content, dock) so a
   // single accessibilityElementsHidden flag covers all of it. flex:1 keeps
   // the geometry identical to the screen root it fills.

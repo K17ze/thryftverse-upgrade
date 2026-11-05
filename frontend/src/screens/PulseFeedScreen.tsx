@@ -324,7 +324,7 @@ function createStyles(colors: ThemeColors) {
     cardHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2 },
+      gap: Space.xsSm },
     cardTypeLabel: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -345,7 +345,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     cardMetaAccent: {
       color: colors.dangerText,
       fontFamily: Typography.family.semibold },
@@ -360,7 +360,7 @@ function createStyles(colors: ThemeColors) {
       paddingTop: Space.sm,
       paddingBottom: Space.xs },
     filterChip: {
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.xs,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,

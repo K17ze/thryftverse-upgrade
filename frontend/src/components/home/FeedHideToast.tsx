@@ -22,10 +22,11 @@ import Reanimated, {
   withTiming } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Space, Radius, Elevation, FontFamily } from '../../theme/designTokens';
+import { Elevation, FontFamily, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 /** How long the affirmation stays up before the hide becomes settled. */
 export const FEED_HIDE_TOAST_MS = 6000;
@@ -89,7 +90,7 @@ export function FeedHideToast({
         <Pressable
           style={styles.action}
           onPress={onUndo}
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityRole="button"
           accessibilityLabel={t('hide.undo')}
           accessibilityHint={t('hide.undoHint')}
@@ -101,7 +102,7 @@ export function FeedHideToast({
         <Pressable
           style={styles.action}
           onPress={onTune}
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityRole="button"
           accessibilityLabel={t('hide.tune')}
           accessibilityHint={t('hide.tuneHint')}

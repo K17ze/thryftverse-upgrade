@@ -10,7 +10,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useStore } from '../store/useStore';
 import { useBackendData } from '../context/BackendDataContext';
-import { useForYouFeed } from './useForYouFeed';
 import { useTaxonomy } from '../context/TaxonomyContext';
 import {
   deriveDynamicSignals,
@@ -25,24 +24,41 @@ import {
   type AlgorithmTransparencyProfile,
 } from '../services/algorithmTransparencyApi';
 import { loadRecentSearchStrings } from '../services/searchHistory';
+import type { RecommendationItemVM } from '../domain/recommendation';
 
 export interface UseDynamicAlgorithmSignalsOptions {
   surface?: 'home' | 'discover' | 'search' | 'discovery' | 'browse';
   initialSignalKey?: string;
   onSelectSignal?: (signal: DynamicSignalChip) => void;
+  /**
+   * The consuming screen's already-fetched recommendation slate, supplied as a
+   * getter so this hook reads the latest render without subscribing to the feed.
+   *
+   * This hook used to call `useForYouFeed(surface)` itself "to derive chips".
+   * That is a second independent serve: it wrote its own 24 impression rows under a
+   * fresh random session id (so the client's request dedupe could not collapse it),
+   * which inflated serve/impression counts roughly 2x on Home and Discovery and
+   * wrote a phantom serve on Browse whose items were never rendered. When no source
+   * is provided the hook performs **no** recommendation request at all.
+   *
+   * Pass a memoised callback (`useCallback(() => feed.items, [feed.items])`) so the
+   * derived-signal memo is not invalidated on every render.
+   */
+  recommendationItemsSource?: () => RecommendationItemVM[];
 }
 
 export function useDynamicAlgorithmSignals(options: UseDynamicAlgorithmSignalsOptions = {}) {
-  const { surface = 'home', initialSignalKey = 'all', onSelectSignal } = options;
+  const { surface = 'home', initialSignalKey = 'all', onSelectSignal, recommendationItemsSource } = options;
 
   const currentUser = useStore((state) => state.currentUser);
   const wishlist = useStore((state) => state.wishlist);
   const { listings } = useBackendData();
-  // Forward the consuming surface so the serve is recorded where the items
-  // are actually shown — feedback attribution and impression joins depend
-  // on the surface matching.
-  const forYouFeed = useForYouFeed(surface);
   const { categories: taxonomyCategories } = useTaxonomy();
+
+  const recommendationItems = useMemo<RecommendationItemVM[]>(
+    () => (recommendationItemsSource ? recommendationItemsSource() : []),
+    [recommendationItemsSource],
+  );
 
   const [profile, setProfile] = useState<AlgorithmTransparencyProfile | null>(null);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -86,13 +102,13 @@ export function useDynamicAlgorithmSignals(options: UseDynamicAlgorithmSignalsOp
   const signals = useMemo<DynamicSignalChip[]>(() => {
     return deriveDynamicSignals({
       profile,
-      recommendationItems: forYouFeed.items,
+      recommendationItems,
       taxonomyCategories,
       recentSearches,
       wishlistBrands,
       surface,
     });
-  }, [profile, forYouFeed.items, taxonomyCategories, recentSearches, wishlistBrands, surface]);
+  }, [profile, recommendationItems, taxonomyCategories, recentSearches, wishlistBrands, surface]);
 
   // Identify the currently selected chip
   const activeSignal = useMemo<DynamicSignalChip>(() => {
@@ -144,7 +160,7 @@ export function useDynamicAlgorithmSignals(options: UseDynamicAlgorithmSignalsOp
     selectSignal,
     matchesCurrentSignal,
     isPersonalized,
-    isLoading: isLoadingProfile || forYouFeed.isLoading,
+    isLoading: isLoadingProfile,
     refreshSignals: loadProfile,
   };
 }

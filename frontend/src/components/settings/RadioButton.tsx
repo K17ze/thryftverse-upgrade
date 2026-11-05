@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { Stroke } from '../../theme/designTokens';
 
 interface RadioButtonProps {
   selected: boolean;
@@ -12,7 +13,7 @@ interface RadioButtonProps {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     radio: {
-      borderWidth: 2,
+      borderWidth: Stroke.emphasis,
       borderColor: colors.textMuted,
       alignItems: 'center',
       justifyContent: 'center',

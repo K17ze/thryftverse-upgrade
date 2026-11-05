@@ -26,6 +26,12 @@ import { AgentIcon } from './AgentIcon';
 import { AgentRunRow } from './AgentRunRow';
 import { WireState, FixtureInstallState } from './detail/BotStateRail';
 import { BotPermissionsSection } from './detail/BotPermissionsSection';
+import { BotEditPanel } from './BotEditPanel';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useToast } from '@/components/ui/Toast';
+import * as agentApi from '@/lib/api/services/agents';
+import { parseApiError } from '@/lib/api/http';
 
 function DetailSkeleton() {
   return (
@@ -63,6 +69,14 @@ export function BotDetail({ botId }: { botId: string }) {
   const router = useRouter();
   const { data: bot, isLoading, error } = useAgentBot(botId);
   const { data: runs } = useAgentLedger(botId);
+  const qc = useQueryClient();
+  const { show } = useToast();
+  const [playgroundInput, setPlaygroundInput] = useState('');
+  const [playgroundBusy, setPlaygroundBusy] = useState(false);
+  const [playgroundResult, setPlaygroundResult] = useState<agentApi.AgentPlaygroundResult | null>(null);
+  const [trace, setTrace] = useState<agentApi.AgentRunTrace | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const versionsQuery = useQuery({ queryKey: ['agent-versions', botId], queryFn: ({ signal }) => agentApi.fetchAgentVersions(botId, signal), enabled: Boolean(botId) });
   const access = useAgentsAccess(error);
 
   if (access === 'loading' || isLoading) {
@@ -138,6 +152,20 @@ export function BotDetail({ botId }: { botId: string }) {
         </div>
       </div>
 
+      {/* Owner edit — rename, re-describe, re-categorise. The directory and the
+          stock assistants stay read-only (canToggle is owner-only). */}
+      {bot.canToggle === true ? (
+        <div className="mt-3 px-4 sm:px-6 lg:col-start-1">
+          <BotEditPanel
+            bot={bot}
+            onSaved={async () => {
+              await qc.invalidateQueries({ queryKey: ['agent-bot', botId] });
+              await qc.invalidateQueries({ queryKey: ['agent-bots'] });
+            }}
+          />
+        </div>
+      ) : null}
+
       {/* What it does */}
       <section aria-label="What it does" className="mt-8 lg:col-start-1">
         <h2 className="px-4 text-label text-text-muted sm:px-6">
@@ -169,6 +197,42 @@ export function BotDetail({ botId }: { botId: string }) {
       {/* Permissions — the granted capability set by risk tier, plus any
           wire permissions outside the taxonomy, verbatim. */}
       <BotPermissionsSection bot={bot} />
+
+      {bot.canToggle === true ? (
+        <section aria-label="Agent readiness, versions and playground" className="mt-8 px-4 sm:px-6 lg:col-start-2">
+          <h2 className="text-section-title font-semibold text-text-primary">Readiness & versions</h2>
+          <p className="mt-2 text-caption text-text-secondary">{bot.runtimeReady === false ? bot.runtimeReadinessReason ?? 'The runtime is unavailable.' : 'Runtime is available.'}{bot.isDraft ? ' Publishing creates a deployable version.' : ''}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {bot.isDraft ? <button type="button" disabled={actionBusy} className="rounded-md border border-border px-3 py-2 text-caption disabled:opacity-50" onClick={() => void (async () => {
+              setActionBusy(true);
+              try {
+                const validation = await agentApi.validateAgentBot({ name: bot.name, description: bot.description, category: bot.category, permissions: bot.permissions ?? [], agentConfig: { ...bot.agentConfig, instructions: bot.agentInstructions ?? bot.description } });
+                if (!validation.valid) { show(validation.validationError ?? 'Agent validation failed', 'error'); return; }
+                if (!validation.runtimeReady) { show(validation.runtimeReadinessReason ?? 'Agent runtime is not ready', 'error'); return; }
+                const result = await agentApi.publishAgentBot(bot.id);
+                show(`Published version ${result.versionNumber}`, 'success');
+                await qc.invalidateQueries({ queryKey: ['agent-bot', botId] }); await qc.invalidateQueries({ queryKey: ['agent-bots'] }); await versionsQuery.refetch();
+              } catch (err) { show(parseApiError(err, 'Couldn’t publish agent').message, 'error'); }
+              finally { setActionBusy(false); }
+            })()}>{actionBusy ? 'Checking…' : 'Validate and publish'}</button> : null}
+            {versionsQuery.data?.map((version) => <button key={version.id} type="button" disabled={actionBusy} className="rounded-md border border-border px-3 py-2 text-caption disabled:opacity-50" onClick={() => void (async () => {
+              if (!window.confirm(`Restore version ${version.versionNumber}? This changes the agent configuration.`)) return;
+              setActionBusy(true);
+              try { await agentApi.rollbackAgentBot(bot.id, version.id); show(`Restored version ${version.versionNumber}`, 'success'); await qc.invalidateQueries({ queryKey: ['agent-bot', botId] }); await qc.invalidateQueries({ queryKey: ['agent-bots'] }); await versionsQuery.refetch(); }
+              catch (err) { show(parseApiError(err, 'Couldn’t restore version').message, 'error'); }
+              finally { setActionBusy(false); }
+            })()}>Restore v{version.versionNumber}</button>)}
+          </div>
+          {versionsQuery.isError ? <p role="alert" className="mt-2 text-caption text-danger-text">Version history could not be loaded.</p> : null}
+          <h3 className="mt-6 text-body font-semibold text-text-primary">Playground</h3>
+          <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); const text = playgroundInput.trim(); if (!text || playgroundBusy) return; setPlaygroundBusy(true); void agentApi.runAgentPlayground(bot.id, text).then(setPlaygroundResult).catch((err: unknown) => show(parseApiError(err, 'Playground run failed').message, 'error')).finally(() => setPlaygroundBusy(false)); }}>
+            <input value={playgroundInput} onChange={(e) => setPlaygroundInput(e.target.value)} maxLength={2000} aria-label="Test message" placeholder="Try a message…" className="min-w-0 flex-1 rounded-md border border-border bg-input px-3 py-2 text-body" />
+            <button type="submit" disabled={!playgroundInput.trim() || playgroundBusy} className="rounded-md border border-border px-3 text-caption disabled:opacity-50">{playgroundBusy ? 'Running…' : 'Run'}</button>
+          </form>
+          {playgroundResult ? <div className="mt-3 rounded-md border border-border-subtle p-3"><p className="whitespace-pre-wrap text-body text-text-primary">{playgroundResult.response}</p><button type="button" className="mt-2 text-caption underline" onClick={() => void agentApi.fetchAgentRunTrace(playgroundResult.runId).then(setTrace).catch((err: unknown) => show(parseApiError(err, 'Couldn’t load run trace').message, 'error'))}>Inspect run trace</button></div> : null}
+          {trace ? <ol className="mt-3 space-y-2 border-l border-border pl-3">{trace.steps.map((step) => <li key={step.id} className="text-caption"><strong>{step.stepNumber}. {step.stepType}</strong> · {step.status}{step.outputSummary ? <p className="mt-1 text-text-secondary">{step.outputSummary}</p> : null}{step.errorMessage ? <p className="text-danger-text">{step.errorMessage}</p> : null}</li>)}</ol> : null}
+        </section>
+      ) : null}
 
       {/* Recent activity — runs full canvas width at lg under the rail. */}
       <section aria-label="Recent activity" className="mt-10 lg:col-span-2">

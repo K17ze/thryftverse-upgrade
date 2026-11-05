@@ -14,6 +14,7 @@ import { PressScale } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls';
 import { ASPECT_PRESETS, SAFE_ZONES, type CropDestination } from './cropSheetShared';
 import { cropSheetStyles as styles } from './cropSheetStyles';
+import { IconSize } from '../../../theme/iconTokens';
 
 // ─── Crop controls: ratio chips + tool row + straighten slider ──────────────
 export function CropControls({
@@ -203,7 +204,7 @@ export function CropControls({
             accessibilityLabel="Reset straighten to zero"
             accessibilityHint="Returns the angle to 0 degrees"
             accessibilityRole="button"
-            hitSlop={HitSlop.around(18)}
+            hitSlop={HitSlop.around(IconSize.compact)}
           >
             <CreatorGlyph name="undo" size={18} color={colors.textPrimary} strokeWidth={IONICONS_MATCH_STROKE} />
           </PressScale>

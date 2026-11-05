@@ -383,6 +383,7 @@ export function PosterEditorSurface({
           audioUri={media.audioUri}
           haptic={haptic}
           openSheet={ui.openSheet}
+          selectLayer={selectLayer}
           toggleClipLock={timeline.toggleClipLock}
         />
       )}

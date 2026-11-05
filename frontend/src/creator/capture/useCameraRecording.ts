@@ -755,9 +755,11 @@ export function useCameraRecording({
         requestRecorderStop();
         recorderRef.current = null;
       }
-      // Cancel any in-progress countdowns
+      // Cancel any in-progress countdowns / capture sequences
       handsFreeTokenRef.current += 1;
       photoCountdownTokenRef.current += 1;
+      photoboothTokenRef.current += 1;
+      pendingBoomerangRef.current = false;
     };
   }, [setCameraActive, requestRecorderStop]);
 

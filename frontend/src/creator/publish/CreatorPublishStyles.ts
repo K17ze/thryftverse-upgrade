@@ -176,7 +176,10 @@ function createCoverPublishStyles(colors: ThemeColorsType) {
       color: colors.textSecondary },
     publishBtn: {
       width: '100%',
-      height: 50,
+      // The house primary-CTA rung — DockConstants.primaryButtonHeight (52)
+      // is what Design.md publishes and what doneBtn on this same sheet
+      // already draws; the send CTA joins the same rung.
+      height: 52,
       borderRadius: Radius.full,
       backgroundColor: colors.brand,
       justifyContent: 'center',

@@ -517,7 +517,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Verify with a different method"
-                    hitSlop={HitSlop.around(20)}
+                    hitSlop={HitSlop.around(IconSize.md)}
                   >
                     <Text style={[styles.oauthChangeText, { color: colors.brand }]}>Change</Text>
                   </Pressable>
@@ -738,7 +738,7 @@ function createStyles(colors: ThemeColors) {
     consequenceRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: Space.md,
       gap: Space.sm },
     consequenceIcon: {
@@ -763,7 +763,7 @@ function createStyles(colors: ThemeColors) {
     textInput: {
       borderWidth: Stroke.standard,
       borderRadius: Radius.xl,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: Space.md,
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -783,7 +783,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.sm,
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: Space.md },
     oauthNoticeText: {
       flex: 1,

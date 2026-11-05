@@ -3,12 +3,13 @@ import { Pressable, StyleSheet, Text, View, Linking, type StyleProp, type TextSt
 import type { SellerTrustSummary, VerificationTier } from '../../platform/product';
 import { VERIFICATION_TIERS } from '../../platform/product';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import {  Space, Typography, Stroke } from '../../theme/designTokens';
+import { Control, ProfileLayout, Radius, Space, Stroke, Typography, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { formatCompactCount, formatFullCount } from '../../utils/numberFormat';
+import { IconSize } from '../../theme/iconTokens';
 
 // ── Bio linkification + truncation ──
 // Parses URLs, @mentions and #hashtags in the bio and renders them as
@@ -82,9 +83,10 @@ function BioText({ bio, style, linkStyle, seeMoreStyle }: { bio: string; style: 
 }
 
 // Depop `avatar_large` / `profile_image_large_size` = 100dp (resources.arsc)
-// — the reference shop-header seam avatar; matches ProfileHero.
-const AVATAR_SIZE = 100;
-const AVATAR_OVERLAP = AVATAR_SIZE / 2;
+// — the reference shop-header seam avatar; `ProfileLayout` owns the pair and
+// ProfileHero reads the same values.
+const AVATAR_SIZE = ProfileLayout.avatarSkeleton;
+const AVATAR_OVERLAP = ProfileLayout.avatarOverlap;
 
 interface MyProfileIdentityHeroProps {
   avatarUri: string | null;
@@ -184,7 +186,7 @@ export function MyProfileIdentityHero({
           <CachedImage
             uri={avatarUri}
             style={styles.avatar}
-            containerStyle={{ width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2 }}
+            containerStyle={{ width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: Radius.full }}
             contentFit="cover"
           />
         ) : (
@@ -208,7 +210,7 @@ export function MyProfileIdentityHero({
               {verificationTier ? (
                 <AppIcon
                   name={VERIFICATION_TIERS[verificationTier].icon}
-                  size={17}
+                  size={IconSize.compact}
                   color={
                     VERIFICATION_TIERS[verificationTier].color === 'brand'
                       ? 'brand'
@@ -309,7 +311,6 @@ function StatLink({ value, word, styles, onPress, a11yLabel }: {
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={a11yLabel ?? (word ? `${value} ${word}` : value)}
-        hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
       >
         {inner}
       </Pressable>
@@ -333,11 +334,11 @@ function createStyles(colors: ThemeColors) {
     position: 'absolute',
     top: -AVATAR_OVERLAP,
     left: Space.md,
-    zIndex: 10 },
+    zIndex: ZIndex.elevated },
   avatar: {
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2,
+    borderRadius: Radius.full,
     borderWidth: Stroke.mediaRing,
     borderColor: colors.background },
   avatarMonogram: {
@@ -364,14 +365,14 @@ function createStyles(colors: ThemeColors) {
   displayNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 1 },
+    gap: Space.xsSm },
   displayName: {
     flexShrink: 1,
     color: colors.textPrimary,
     fontFamily: Typography.family.bold,
     fontSize: TypographyV2.screenTitle.size,
     lineHeight: TypographyV2.screenTitle.lineHeight,
-    letterSpacing: -0.4,
+    letterSpacing: TypographyV2.screenTitle.letterSpacing,
     marginBottom: Space.xxs },
   username: {
     color: colors.textSecondary,
@@ -379,7 +380,9 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.body.size,
     marginBottom: Space.xxs },
 
-  // Stats line — inline numbers with muted words, hairline-free.
+  // Stats line — inline numbers with muted words, hairline-free. One
+  // shared profile-stat grammar with ProfileHero: 16/700 tabular numbers,
+  // 13pt muted regular words.
   statsLine: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -387,20 +390,25 @@ function createStyles(colors: ThemeColors) {
     marginTop: Space.xs,
     marginBottom: Space.xs },
   statLink: {
+    // Same closure as ProfileHero's seamStat: the stat cell declares the 44pt
+    // inline-control floor rather than padding a text block with hitSlop
+    // (touch-area derivation gate, 2026-11-03).
+    minHeight: Control.hit,
     paddingVertical: Space.xxs },
   statValue: {
     color: colors.textPrimary,
-    fontFamily: Typography.family.semibold,
-    fontSize: TypographyV2.body.size,
+    fontFamily: Typography.family.bold,
+    fontSize: TypographyV2.sectionTitle.size,
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing,
     fontVariant: ['tabular-nums'] as ['tabular-nums'] },
   statWord: {
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.body.size },
+    fontSize: TypographyV2.captionElevated.size },
   statDot: {
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.body.size,
+    fontSize: TypographyV2.captionElevated.size,
     marginHorizontal: Space.xs },
 
   bio: {

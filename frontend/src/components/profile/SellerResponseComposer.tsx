@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, HitSlop, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
@@ -79,7 +79,7 @@ export function SellerResponseComposer({
             </View>
             <Pressable
               onPress={handleClose}
-              hitSlop={HitSlop.around(22)}
+              hitSlop={HitSlop.around(Control.icon)}
               disabled={isSubmitting}
               accessibilityRole="button"
               accessibilityLabel="Close response composer"
@@ -150,8 +150,8 @@ function createStyles(colors: ThemeColors) {
     flex: 1,
     paddingRight: Space.sm },
   headerIcon: {
-    width: 36,
-    height: 36,
+    width: Control.chrome,
+    height: Control.chrome,
     borderRadius: Radius.full,
     backgroundColor: colors.brandSubtle,
     alignItems: 'center',
@@ -161,7 +161,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing,
     marginBottom: Space.xxs },
   subtitle: {
     fontSize: TypographyV2.meta.size,
@@ -171,7 +171,7 @@ function createStyles(colors: ThemeColors) {
   guidanceBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginHorizontal: Space.md,
     marginBottom: Space.sm,
     backgroundColor: colors.surfaceAlt,

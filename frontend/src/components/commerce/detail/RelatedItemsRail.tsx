@@ -20,7 +20,7 @@ import {
   useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Radius, AspectRatio, Control, HitSlop } from '../../../theme/designTokens';
+import { AspectRatio, Control, HitSlop, LetterSpacing, Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { CachedImage } from '../../CachedImage';
 import { ImageEmptyGraphic } from '../../ImageEmptyGraphic';
@@ -55,7 +55,7 @@ export function RelatedItemsRail({
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   // Portrait card width: ~40% of screen, capped so 2.5 cards are visible.
-  const cardWidth = Math.min(160, (screenWidth - Space.md * 2) * 0.42);
+  const cardWidth = Math.min(160, (screenWidth - Space.xl) * 0.42);
   const cardImageHeight = Math.round(cardWidth / AspectRatio.portrait);
 
   const renderItem = useCallback(
@@ -237,19 +237,19 @@ function createStyles(colors: ThemeColors) {
       left: Space.xs,
       backgroundColor: colors.overlay,
       paddingHorizontal: Space.xs + 1,
-      paddingVertical: Space.xs / 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm },
     soldText: {
       color: colors.textInverse,
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: 0.5 },
+ },
     cardBrand: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      letterSpacing: 0.1,
+      letterSpacing: LetterSpacing.caps,
       textTransform: 'uppercase' },
     cardTitle: {
       fontSize: TypographyV2.body.size,

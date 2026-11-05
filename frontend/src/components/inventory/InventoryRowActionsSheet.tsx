@@ -30,6 +30,12 @@ export interface InventoryRowActionsSheetProps {
   onEdit: (item: ListingApiItem) => void;
   onTogglePause: (item: ListingApiItem) => void;
   onSellSimilar: (item: ListingApiItem) => void;
+  /** Server-draft resume — restores the sell-draft linkage and opens the
+   *  Sell composer against the same listing row. Draft rows only. */
+  onResumeDraft?: (item: ListingApiItem) => void;
+  /** eBay RELIST_ITEM — server clone of a sold/ended row into a new
+   *  listing id (404-safe: hosts fall back to the local seed). */
+  onRelist?: (item: ListingApiItem) => void;
   onPromote?: (item: ListingApiItem) => void;
   onDelete: (item: ListingApiItem) => void;
 }
@@ -48,6 +54,8 @@ export function InventoryRowActionsSheet({
   onEdit,
   onTogglePause,
   onSellSimilar,
+  onResumeDraft,
+  onRelist,
   onPromote,
   onDelete }: InventoryRowActionsSheetProps) {
   const { colors } = useAppTheme();
@@ -85,13 +93,33 @@ export function InventoryRowActionsSheet({
         icon: 'play-outline',
         onPress: run(onTogglePause) });
     }
-    // Sell similar is always honest — it opens the composer for a NEW
-    // listing (the Sell route takes no prefill params).
+    // Draft resume — eBay drafts-bucket grammar: a draft's primary verb
+    // resumes it into the Sell composer with the server-draft linkage
+    // intact (publish PATCHes the same row, never a twin).
+    if (listing.status === 'draft' && onResumeDraft) {
+      list.push({
+        key: 'resumeDraft',
+        label: t('sell:draft.resume'),
+        icon: 'create-outline',
+        onPress: run(onResumeDraft) });
+    }
+    // Sell similar is always honest — it seeds the composer for a NEW
+    // listing from the shared seed helper (utils/sellDraftSeed).
     list.push({
       key: 'sellSimilar',
       label: t('actions.sellSimilar'),
       icon: 'pricetag-outline',
       onPress: run(onSellSimilar) });
+    // Relist — the clone verb for terminal rows. The server owns the
+    // eligibility check (409 when the source isn't sold/ended); the row
+    // is only offered where a clone is the honest next step.
+    if ((listing.status === 'sold' || listing.status === 'ended') && onRelist) {
+      list.push({
+        key: 'relist',
+        label: t('sell:relist.action'),
+        icon: 'refresh-outline',
+        onPress: run(onRelist) });
+    }
     // Promote only on live listings without an active promotion.
     if (listing.status === 'active' && onPromote && !promotion) {
       list.push({
@@ -112,7 +140,7 @@ export function InventoryRowActionsSheet({
         onPress: run(onDelete) });
     }
     return list;
-  }, [listing, promotion, onDismiss, onEdit, onTogglePause, onSellSimilar, onPromote, onDelete, t]);
+  }, [listing, promotion, onDismiss, onEdit, onTogglePause, onSellSimilar, onResumeDraft, onRelist, onPromote, onDelete, t]);
 
   return (
     <ActionSheet visible={listing !== null} onDismiss={onDismiss} snapPoint={0.42}>
@@ -174,13 +202,13 @@ const createStyles = () =>
     subtitle: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     divider: { height: StyleSheet.hairlineWidth },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       // A full-width sheet row declares the row box, not the floor.
       minHeight: Control.row },
     rowLabel: {

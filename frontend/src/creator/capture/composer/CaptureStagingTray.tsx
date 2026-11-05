@@ -6,6 +6,7 @@ import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { HitSlop, Space } from '../../../theme/designTokens';
 import type { CreatorInitialMedia } from '../../../navigation/types';
 import { styles } from '../CreatorCameraStyles';
+import { IconSize } from '../../../theme/iconTokens';
 
 // ── Multi-snap staging tray ──────────────────────────────────────────
 // Whenever captures exist, a persistent horizontal row of captured
@@ -79,7 +80,7 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
             <View key={cap.id} style={styles.stagingThumbWrap}>
               <Pressable
                 onPress={() => setSelectedId(nextTraySelection(armedId, cap.id))}
-                hitSlop={HitSlop.around(12)}
+                hitSlop={HitSlop.around(IconSize.micro)}
                 accessibilityLabel={t('capture.stagingFrame', { index: i + 1, count: captures.length })}
                 accessibilityHint={armed ? t('capture.stagingDeselectHint') : t('capture.stagingSelectHint')}
                 accessibilityRole="button"
@@ -110,7 +111,7 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
                 <Pressable
                   style={[localStyles.stagingRemoveBadge, { backgroundColor: colors.danger }]}
                   onPress={() => onRemoveCapture(cap.id)}
-                  hitSlop={HitSlop.around(14)}
+                  hitSlop={HitSlop.around(IconSize.xs)}
                   accessibilityLabel={t('capture.stagingRemove', { index: i + 1 })}
                   accessibilityHint={t('capture.stagingRemoveHint')}
                   accessibilityRole="button"
@@ -126,7 +127,7 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
         <Pressable
           style={({ pressed }) => [styles.stagingDoneBtn, { backgroundColor: colors.scrimTextTertiary }, pressed && styles.btnPressed]}
           onPress={onDone}
-          hitSlop={HitSlop.around(12)}
+          hitSlop={HitSlop.around(IconSize.micro)}
           accessibilityLabel={t('capture.stagingDoneA11y', { count: captures.length })}
           accessibilityHint={t('capture.stagingDoneHint')}
           accessibilityRole="button"

@@ -102,5 +102,10 @@ test('engagement rollup stays owner-gated', () => {
   );
   // The public-status scope guard must still precede the rollup — a
   // storefront fetch can never receive drafts, and engagement stays null.
-  assert.match(handler, /if \(!viewerIsOwner\)/);
+  assert.match(
+    handler,
+    /const viewerIsOwner = viewerUserId === userId \|\| request\.authUser\?\.role === 'admin';/,
+    'only the matching owner or an admin can enable the private rollup',
+  );
+  assert.match(handler, /buildUserListingQuery\(userId, viewerIsOwner, input\)/);
 });

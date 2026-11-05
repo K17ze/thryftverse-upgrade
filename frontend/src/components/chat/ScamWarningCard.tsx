@@ -1,10 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
+import { Control, Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface ScamWarningCardProps {
   dismissed: boolean;
@@ -28,7 +29,7 @@ export function ScamWarningCard({ dismissed, onDismiss, isMe }: ScamWarningCardP
       <Pressable
         style={styles.closeBtn}
         onPress={onDismiss}
-        hitSlop={HitSlop.around(14)}
+        hitSlop={HitSlop.around(IconSize.xs)}
         accessibilityRole="button"
         accessibilityLabel={t('safety.dismiss')}
       >
@@ -41,11 +42,11 @@ export function ScamWarningCard({ dismissed, onDismiss, isMe }: ScamWarningCardP
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    gap: Space.sm + 2,
-    marginTop: Space.xs + 2,
+    gap: Space.smPlus,
+    marginTop: Space.xsSm,
     marginHorizontal: Space.md,
     paddingHorizontal: Space.md + 2,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.lg,
     borderWidth: Stroke.standard,
   },
@@ -66,6 +67,6 @@ const styles = StyleSheet.create({
   closeBtn: {
     paddingTop: Space.xxs,
     flexShrink: 0,
-    minHeight: 32,
+    minHeight: Control.chromeCompact,
   },
 });

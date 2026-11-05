@@ -22,7 +22,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { Image as ExpoImage } from 'expo-image';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Stroke, HitSlop } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens'
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -275,7 +275,7 @@ const MediaPage = React.memo(function MediaPage({
               accessibilityLabel={t('detail.retryImage')}
               accessibilityRole="button"
             >
-              <AppIcon name="refresh-outline" size={18} color={colors.textSecondary} accessible={false} />
+              <AppIcon name="refresh-outline" size={IconSize.compact} color={colors.textSecondary} accessible={false} />
               <Text style={subComponentStyles.retryText}>{t('common:buttons.retry')}</Text>
             </Pressable>
           </ImageEmptyGraphic>
@@ -529,7 +529,7 @@ const VideoPage = React.memo(function VideoPage({
             accessibilityLabel={t('detail.retryVideo')}
             accessibilityRole="button"
           >
-            <AppIcon name="refresh-outline" size={18} color={colors.textSecondary} accessible={false} />
+            <AppIcon name="refresh-outline" size={IconSize.compact} color={colors.textSecondary} accessible={false} />
             <Text style={subComponentStyles.retryText}>{t('common:buttons.retry')}</Text>
           </Pressable>
         </ImageEmptyGraphic>
@@ -1036,6 +1036,6 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.scrimTextSecondary,
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: 0.3 } });
+ } });
 
 export const LookMediaCarousel = React.memo(LookMediaCarouselImpl);

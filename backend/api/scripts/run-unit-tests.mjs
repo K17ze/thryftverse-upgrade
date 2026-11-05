@@ -51,7 +51,7 @@ const result = spawnSync(
   // clients imported transitively by test files) AFTER the run reports — a
   // manual process.exit() inside an after() hook instead truncates reporting
   // and exits 0 even when assertions fail.
-  ['--import', 'tsx', '--test', '--test-force-exit', `--test-timeout=${testTimeoutMs}`, ...files.map((rel) => join(srcRoot, rel))],
+  ['--import', 'tsx', '--test', '--test-force-exit', '--test-concurrency=1', `--test-timeout=${testTimeoutMs}`, ...files.map((rel) => join(srcRoot, rel))],
   { stdio: 'inherit', cwd: apiRoot },
 );
 process.exit(result.status ?? 1);

@@ -75,16 +75,16 @@ function createStyles(colors: ThemeColors) {
     awayBanner: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.sm + 2,
+      gap: Space.smPlus,
       marginHorizontal: Space.md,
       marginBottom: Space.md,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.md - 2,
+      paddingVertical: Space.smMd,
       borderRadius: RadiusRoleValue.contentBlock,
       backgroundColor: colors.surfaceAlt },
     awayBannerTextWrap: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     awayBannerTitle: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: FontFamily.semibold,

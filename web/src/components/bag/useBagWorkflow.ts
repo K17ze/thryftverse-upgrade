@@ -105,9 +105,8 @@ export function useBagWorkflow() {
   // Live honesty: postage can't be quoted without a delivery address
   // (POST /shipping/quote binds one), so a payable bag's postage is
   // deferred to checkout — the bag total is items + protection only,
-  // mirroring the native "Calculated at checkout" grammar. W27-D: every
-  // item defers — the order write bills postage per item regardless of
-  // shipping_payer, so a seller-covered bag showing £0.00 would be a lie.
+  // mirroring the native "Calculated at checkout" grammar. Seller-paid
+  // lines and combined opt-in are resolved only with checkout quotes.
   const postageDeferred = DATA_MODE === 'live' && items.length > 0;
 
   const payableTotal = Math.max(

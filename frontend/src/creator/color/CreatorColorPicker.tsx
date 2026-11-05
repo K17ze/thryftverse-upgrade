@@ -126,7 +126,7 @@ export function CreatorColorPicker({
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
-  const SV_PLANE_SIZE = Math.min(screenWidth - Space.md * 2, 280);
+  const SV_PLANE_SIZE = Math.min(screenWidth - Space.xl, 280);
   const SLIDER_WIDTH = SV_PLANE_SIZE;
   const styles = usePickerStyles(colors);
 

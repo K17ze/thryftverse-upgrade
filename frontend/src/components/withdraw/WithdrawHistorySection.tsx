@@ -4,7 +4,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { FlagshipFormSection } from '../flagship';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
-import { Space, Radius } from '../../theme/designTokens';
+import { Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { PayoutRequestPayload } from '../../services/walletApi';
 import { formatFullDate, formatShortDateTime } from '../../utils/dateFormat';
@@ -188,7 +188,7 @@ function PayoutTimeline({
                 style={[
                   styles.timelineDot,
                   step.state === 'upcoming'
-                    ? { borderWidth: 1, borderColor: dotColor }
+                    ? { borderWidth: Stroke.standard, borderColor: dotColor }
                     : { backgroundColor: dotColor },
                 ]}
               />
@@ -255,10 +255,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2 },
+    paddingVertical: Space.smPlus },
   loadMoreRow: {
     alignItems: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
     marginTop: Space.xs },

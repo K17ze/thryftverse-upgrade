@@ -3,7 +3,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AppIcon } from './common/AppIcon';
-import { Typography, Radius, Space, Stroke} from '../theme/designTokens';
+import { placeholderGradientPair, placeholderGradientSeed } from './common/mediaPlaceholderGradients';
+import { AspectRatio, LetterSpacing, Radius, Space, Stroke, Typography } from '../theme/designTokens'
 import { TypographyV2 } from '../theme/typography.v2';
 
 interface Props {
@@ -18,20 +19,6 @@ interface Props {
   accessibilityElementsHidden?: boolean;
 }
 
-const GRADIENT_PAIRS_LIGHT: [string, string][] = [
-  ['#F5F0EB', '#EDE8E1'],
-  ['#EAE5DE', '#E2DDD6'],
-  ['#F0EBE6', '#E8E3DC'],
-  ['#EDE8E1', '#E5E0D9'],
-];
-
-const GRADIENT_PAIRS_DARK: [string, string][] = [
-  ['#1A1A1A', '#141414'],
-  ['#1F1F1F', '#181818'],
-  ['#1C1C1C', '#161616'],
-  ['#222222', '#1B1B1B'],
-];
-
 export function ImageEmptyGraphic({
   label,
   icon = 'image-outline',
@@ -43,16 +30,14 @@ export function ImageEmptyGraphic({
   const { colors, isDark } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
-  const gradientPairs = isDark ? GRADIENT_PAIRS_DARK : GRADIENT_PAIRS_LIGHT;
-  const pairIndex = (label?.length ?? 0) % gradientPairs.length;
-  const [gradStart, gradEnd] = gradientPairs[pairIndex];
+  const [gradStart, gradEnd] = placeholderGradientPair(isDark, placeholderGradientSeed(label));
 
   return (
     <View
       style={[
         styles.container,
         w ? { width: w } : { width: '100%' },
-        h ? { height: h } : { aspectRatio: 1 },
+        h ? { height: h } : { aspectRatio: AspectRatio.square },
         style,
       ]}
       accessibilityElementsHidden={accessibilityElementsHidden}
@@ -138,6 +123,6 @@ function createStyles(colors: ThemeColors) {
       fontFamily: Typography.family.medium,
       fontSize: TypographyV2.meta.size,
       color: colors.textMuted,
-      letterSpacing: 0.3,
+      letterSpacing: LetterSpacing.caps,
       textTransform: 'uppercase' } });
 }

@@ -92,6 +92,11 @@ interface GetSupportActionResponse {
   action: SupportActionProposal;
 }
 
+interface ListSupportConversationActionsResponse {
+  ok: true;
+  actions: SupportActionProposal[];
+}
+
 interface ConfirmSupportActionResponse {
   ok: true;
 }
@@ -210,9 +215,10 @@ export async function listSupportMessages(
     `/support/conversations/${encodeURIComponent(conversationId)}/messages${query}`
   );
   const items = res.messages;
+  const last = items[items.length - 1];
   const nextCursor =
-    limit !== undefined && items.length === limit && items.length > 0
-      ? items[items.length - 1].createdAt
+    limit !== undefined && items.length === limit && last
+      ? `sm1|${last.createdAt}|${last.id}`
       : null;
   return { items, nextCursor };
 }
@@ -363,6 +369,13 @@ export async function acceptCaseResolution(
 export async function getSupportAction(id: string): Promise<SupportActionProposal> {
   const res = await fetchJson<GetSupportActionResponse>(`/support/actions/${encodeURIComponent(id)}`);
   return res.action;
+}
+
+export async function fetchSupportConversationActions(id: string): Promise<SupportActionProposal[]> {
+  const res = await fetchJson<ListSupportConversationActionsResponse>(
+    `/support/conversations/${encodeURIComponent(id)}/actions`
+  );
+  return res.actions;
 }
 
 export async function confirmSupportAction(id: string): Promise<void> {

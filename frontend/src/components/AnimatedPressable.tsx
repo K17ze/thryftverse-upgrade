@@ -16,6 +16,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { hapticForScale, triggerHaptic } from '../utils/haptics';
 import { HapticPatterns } from '../utils/hapticPatterns';
+import { State } from '../theme/designTokens';
 
 type HapticFeedbackStyle = 'none' | 'light' | 'medium' | 'heavy' | 'selection';
 
@@ -32,8 +33,8 @@ interface Props extends Omit<PressableProps, 'style' | 'children' | 'hitSlop'> {
   accessibilityHint?: string;
   /**
    * Hit-slop padding expands the tappable area beyond the visible bounds.
-   * Defaults to 8pt on all sides so small icon-only controls meet the
-   * WCAG 2.2 SC 2.5.8 minimum 24×24 CSS-pixel touch target, and help
+   * Defaults to 12pt on all sides so small icon-only controls meet the
+   * WCAG 2.2 SC 2.5.8 minimum 24×24 CSS-pixel touch target, and helps
    * approach the 44×44pt recommended target (AGENTS.md §13).
    */
   hitSlop?: PressableProps['hitSlop'];
@@ -42,10 +43,10 @@ interface Props extends Omit<PressableProps, 'style' | 'children' | 'hitSlop'> {
 const AnimatedNativePressable = Reanimated.createAnimatedComponent(Pressable);
 
 /**
- * Default hit-slop — 8pt on all sides. This expands small icon-only controls
- * (e.g. 20–24pt glyphs) to meet the WCAG 2.2 SC 2.5.8 minimum 24×24 CSS-pixel
- * touch target and helps approach the 44×44pt recommended target.
- * Callers can override with a custom `hitSlop` prop.
+ * Default hit-slop — 12pt on all sides. A 20pt glyph with this slop measures
+ * 44×44pt, which is the recommended target; the constant clears the WCAG 2.2
+ * SC 2.5.8 24×24 CSS-pixel minimum on its own. Callers can override with a
+ * custom `hitSlop` prop.
  */
 const DEFAULT_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
@@ -134,17 +135,22 @@ export function AnimatedPressable({
     'worklet';
     return {
       transform: [{ scale: scale.value }],
-      opacity: disabled ? 0.4 : opacity.value,
+      opacity: disabled ? State.disabledOpacity : opacity.value,
     };
   });
 
-  const mergedAccessibilityState = React.useMemo(
-    () => ({
-      ...(accessibilityState ?? {}),
-      disabled: !!disabled,
-    }),
-    [accessibilityState, disabled]
-  );
+  // `accessibilityState` is a passthrough across 874 sites; keep the control
+  // keys explicit so `selected` / `checked` / `expanded` (tabs, segmented
+  // controls, disclosure rows) cannot be dropped by a future narrowing of the
+  // merge, while staying absent when the caller omits them.
+  const mergedAccessibilityState = React.useMemo(() => {
+    const merged = { ...(accessibilityState ?? {}), disabled: !!disabled };
+    const { selected, checked, expanded } = accessibilityState ?? {};
+    if (selected !== undefined) merged.selected = selected;
+    if (checked !== undefined) merged.checked = checked;
+    if (expanded !== undefined) merged.expanded = expanded;
+    return merged;
+  }, [accessibilityState, disabled]);
 
   // Asymmetric press timing (2026 micro-interaction research):
   // press-down is fast (80ms) so the feedback arrives within the 100ms

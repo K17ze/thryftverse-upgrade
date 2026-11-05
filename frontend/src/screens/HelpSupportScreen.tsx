@@ -25,6 +25,7 @@ import {
   createSupportConversation,
   searchSupportKnowledge,
   requestSupportHandoff } from '../services/supportConversationApi';
+import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HelpSupport'>;
 
@@ -257,7 +258,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
     () => (
       <AnimatedPressable
         onPress={() => void handleTalkToPerson()}
-        hitSlop={HitSlop.around(20)}
+        hitSlop={HitSlop.around(IconSize.md)}
         hapticFeedback="medium"
         accessibilityLabel={t('help.talkToPerson')}
         accessibilityRole="button"
@@ -320,7 +321,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
               query ? (
                 <AnimatedPressable
                   onPress={handleClearSearch}
-                  hitSlop={HitSlop.around(16)}
+                  hitSlop={HitSlop.around(IconSize.sm)}
                   accessibilityLabel={t('help.clearSearch')}
                   accessibilityRole="button"
                 >
@@ -429,7 +430,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
                 <Text style={styles.bootstrapErrorText}>{bootstrapError}</Text>
                 <AnimatedPressable
                   onPress={handleRetryBootstrap}
-                  hitSlop={HitSlop.around(20)}
+                  hitSlop={HitSlop.around(IconSize.md)}
                   hapticFeedback="light"
                   accessibilityRole="button"
                   accessibilityLabel={t('help.retry')}

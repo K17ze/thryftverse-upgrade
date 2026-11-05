@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Control, HitSlop } from '../../theme/designTokens';
+import { AspectRatio, Control, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { MEDIA_STAGE_SURFACE } from '../../constants/colors';
 import { Video, ResizeMode } from '../compat/Video';
@@ -232,11 +232,11 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
   },
   clipPlayer: {
     width: '100%',
-    aspectRatio: 16 / 9,
+    aspectRatio: AspectRatio.wide,
     borderRadius: Radius.md,
     marginTop: Space.sm,
     // A video stage: the letterbox behind a clip stays black in both themes,
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
     marginTop: Space.sm,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    aspectRatio: 16 / 9,
+    aspectRatio: AspectRatio.wide,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.xs,
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.xs / 2,
+    paddingVertical: Space.xxs,
   },
   dot: {
     width: 6,

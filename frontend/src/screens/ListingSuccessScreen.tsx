@@ -25,40 +25,70 @@ import { ElevatedSurface } from '../components/ui/ElevatedSurface';
 import { AppStatusPill } from '../components/ui/AppStatusPill';
 import { fetchListingByIdFromApi, type ListingApiItem } from '../services/listingsApi';
 import { buildListingShareUrl } from '../components/share';
+import { PromoteListingSheet } from '../components/promotions';
+import { seedSellDraftFromListing } from '../utils/sellDraftSeed';
 import { useBackendData } from '../context/BackendDataContext';
 import { useStore } from '../store/useStore';
+import { useToast } from '../context/ToastContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../platform/server/queryKeys';
 import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ListingSuccess'>;
+
+/**
+ * The `categoryId` route param is populated by two different callers:
+ * the sell pipeline passes a DISPLAY NAME ('Bags & Accessories'), the AI
+ * flow passes a taxonomy id ('women-clothing'). Only the display-name
+ * shape is renderable copy — taxonomy ids are kebab-case slugs (all
+ * lowercase, digits and dashes, no spaces). Render the value only when
+ * it does NOT match the slug grammar; anything id-shaped is omitted
+ * rather than shown verbatim as a bogus label. The same check is applied
+ * to the backend listing's `category` (same grammar family).
+ */
+export function looksLikeCategoryLabel(value: string | undefined | null): boolean {
+  if (!value) return false;
+  const v = value.trim();
+  if (!v) return false;
+  return !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v);
+}
 
 export default function ListingSuccessScreen({ navigation, route }: Props) {
   const { colors, isDark } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
   const { refreshListings } = useBackendData();
+  const { show: showToast } = useToast();
+  const { t: ti } = useAppTranslation('inventory');
+  const { t: tl } = useAppTranslation('listing');
   const queryClient = useQueryClient();
   const currentUserId = useStore((s) => s.currentUser?.id);
 
   const listingId = route.params?.listingId;
   const routeTitle = route.params?.title;
   const routePrice = typeof route.params?.price === 'number' ? route.params.price : null;
-  // Callers (useListingPublishPipeline, AIPoweredListingScreen) pass the
-  // category DISPLAY NAME through the `categoryId` route key — the param
-  // key is shared and can't be renamed here, so treat the value as the
-  // display label it actually carries.
+  // `categoryId` is populated differently by the callers: the sell
+  // pipeline passes a display name, the AI flow passes a taxonomy id —
+  // the route key is shared and can't be renamed, so the value is
+  // shape-checked before rendering (looksLikeCategoryLabel).
   const routeCategoryLabel = route.params?.categoryId;
   const routePhoto = route.params?.photoUri;
   // The create response carries the committed status — 'risk_pending' when
   // the publish was held by risk/moderation. Route params are the first
   // source of truth; the listing fetch refines it.
   const routeStatus = route.params?.status;
-  const smartSellEnabled = route.params?.smartSellEnabled === true;
+  // The dead `smartSellEnabled` param+banner was removed (sellflow-v2 FE2):
+  // the route param was declared but no caller ever supplied it, so the
+  // banner could only ever render as unreachable code.
 
   const [backendListing, setBackendListing] = React.useState<ListingApiItem | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  // Promote sheet — the just-published listing is the sheet's target; a
+  // brand-new listing cannot already be promoted, so existingPromotion
+  // is honestly null.
+  const [promoteOpen, setPromoteOpen] = React.useState(false);
 
   // Refresh the feed and invalidate the listing detail query so the new
   // listing appears immediately when the user navigates back to the feed
@@ -101,7 +131,11 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
   const listingTitle = backendListing?.title || routeTitle || t('listingSuccess.yourListing');
   const listingPriceRaw = backendListing?.priceGbp ?? routePrice;
   const listingPrice = listingPriceRaw != null ? formatFromFiat(listingPriceRaw, 'GBP', { displayMode: 'fiat' }) : null;
-  const listingCategory = backendListing?.category || routeCategoryLabel;
+  // Category renders only when it looks like display copy — an id-shaped
+  // slug would show up as a bogus label, so it is omitted (see
+  // looksLikeCategoryLabel for the contract).
+  const listingCategoryRaw = backendListing?.category || routeCategoryLabel;
+  const listingCategory = looksLikeCategoryLabel(listingCategoryRaw) ? listingCategoryRaw!.trim() : null;
   const listingPhoto = backendListing?.imageUrl || routePhoto;
 
   // Status precedence: the fresh GET wins; the create response (route
@@ -151,7 +185,10 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
   }, [listingId, listingTitle]);
 
   const handleCreateAnother = React.useCallback(() => {
-    navigation.navigate('Sell');
+    // replace, not navigate: this screen was itself reached via replace,
+    // so navigate('Sell') would stack a SECOND Sell editor on top of the
+    // one still underneath — replace keeps one Sell instance.
+    navigation.replace('Sell');
   }, [navigation]);
 
   const handleViewListing = React.useCallback(() => {
@@ -165,6 +202,16 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
       navigation.push('ManageListing', { itemId: listingId });
     }
   }, [navigation, listingId]);
+
+  const handleSellSimilar = React.useCallback(() => {
+    if (!backendListing) return;
+    // eBay "Sell similar" — seed the shared draft from the real listing
+    // row (utils/sellDraftSeed), then replace onto the composer. Media is
+    // not copied: remote photos can't re-attach without a verified
+    // finalization, so the seller re-picks them.
+    seedSellDraftFromListing(backendListing);
+    navigation.replace('Sell');
+  }, [navigation, backendListing]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -250,20 +297,9 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
         </ElevatedSurface>
         </View>
 
-        {/* Smart Sell demo banner (truthful UI) */}
-        {smartSellEnabled && (
-          <View>
-            <ElevatedSurface variant="surface" style={styles.smartSellBanner}>
-              <AppIcon name="trending-up-outline" size={18} color="brand" accessible={false} />
-              <View style={styles.smartSellBannerBody}>
-                <Text style={styles.smartSellBannerTitle}>{t('listingSuccess.smartSell.title')}</Text>
-                <Text style={styles.smartSellBannerText}>
-                  {t('listingSuccess.smartSell.body')}
-                </Text>
-              </View>
-            </ElevatedSurface>
-          </View>
-        )}
+        {/* The smartSellEnabled demo banner block was deleted — the route
+            param was declared but no caller ever supplied it (sellflow-v2
+            FE2; see .flagship/sellflow-v2/FE2-report.md). */}
 
         {/* Actions */}
         <View>
@@ -310,6 +346,64 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
                 />
               </View>
               <Text style={styles.actionText}>{t('listingSuccess.actions.manageListing')}</Text>
+            </View>
+            <AppIcon
+              name="chevron-forward"
+              size={IconSize.sm}
+              color="textMuted"
+              accessible={false}
+            />
+          </AnimatedPressable>
+        ) : null}
+
+        {/* Promote — post-publish CTA (eBay promoted-listings grammar).
+            Only rendered for a committed 'active' listing whose row the
+            server returned; a held/draft publish never offers it. */}
+        {isActive && backendListing ? (
+          <AnimatedPressable
+            style={styles.actionRowBtn}
+            activeOpacity={0.8}
+            onPress={() => setPromoteOpen(true)}
+          >
+            <View style={styles.actionLeft}>
+              <View style={styles.actionIconBox}>
+                <AppIcon
+                  name="megaphone-outline"
+                  size={IconSize.md}
+                  color="textPrimary"
+                  accessible={false}
+                />
+              </View>
+              <Text style={styles.actionText}>{ti('actions.promote')}</Text>
+            </View>
+            <AppIcon
+              name="chevron-forward"
+              size={IconSize.sm}
+              color="textMuted"
+              accessible={false}
+            />
+          </AnimatedPressable>
+        ) : null}
+
+        {/* Sell similar — seeds the composer from the real listing row
+            (same helper the manage/inventory verbs share). Only rendered
+            once the server row is in hand so the seed is complete. */}
+        {backendListing ? (
+          <AnimatedPressable
+            style={styles.actionRowBtn}
+            activeOpacity={0.8}
+            onPress={handleSellSimilar}
+          >
+            <View style={styles.actionLeft}>
+              <View style={styles.actionIconBox}>
+                <AppIcon
+                  name="pricetag-outline"
+                  size={IconSize.md}
+                  color="textPrimary"
+                  accessible={false}
+                />
+              </View>
+              <Text style={styles.actionText}>{tl('manage.sellSimilar')}</Text>
             </View>
             <AppIcon
               name="chevron-forward"
@@ -435,6 +529,25 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
           </AnimatedPressable>
         </View>
       </ScrollView>
+
+      {/* Flat-fee promotion sheet — same sheet the inventory/manage
+          surfaces host. A just-published listing cannot already be
+          promoted, so existingPromotion is honestly null. */}
+      <PromoteListingSheet
+        visible={promoteOpen}
+        listing={backendListing}
+        existingPromotion={null}
+        onCreated={() => showToast(t('inventory.promotionStarted'), 'success')}
+        onManagePromotions={() => {
+          setPromoteOpen(false);
+          navigation.navigate('InventoryManagement');
+        }}
+        onOpenWallet={() => {
+          setPromoteOpen(false);
+          navigation.navigate('Wallet');
+        }}
+        onDismiss={() => setPromoteOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -567,7 +680,7 @@ function createStyles(colors: ThemeColors) {
   tipsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginBottom: Space.xs },
   tipsTitle: {
     fontSize: TypographyV2.meta.size,
@@ -582,26 +695,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    lineHeight: TypographyV2.meta.lineHeight + Space.xs / 2 },
-
-  smartSellBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Space.sm,
-    marginBottom: Space.md,
-    padding: Space.md },
-  smartSellBannerBody: {
-    flex: 1 },
-  smartSellBannerTitle: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    color: colors.textPrimary,
-    marginBottom: Space.xs / 2 },
-  smartSellBannerText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textSecondary,
-    lineHeight: TypographyV2.meta.lineHeight },
+    lineHeight: TypographyV2.meta.lineHeight + Space.xxs },
 
   supportLink: {
     marginTop: Space.lg,

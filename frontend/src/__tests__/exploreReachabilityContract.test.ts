@@ -112,26 +112,14 @@ describe('Explore tab: the browse surface, not a search field', () => {
     expect(unreachable, `Explore routes with nothing that navigates to them: ${unreachable.join(', ')}`).toEqual([]);
   }, WALK_TIMEOUT_MS);
 
-  it('exposes the category tree and saved searches from the browse surface', () => {
-    const browse = read(join(SRC, 'screens', 'BrowseScreen.tsx'));
-    expect(browse, 'BrowseScreen does not render the feature entry points').toContain('BrowseExploreEntries');
-
-    const entries = read(join(SRC, 'components', 'browse', 'BrowseExploreEntries.tsx'));
-    expect(entries).toMatch(/navigate\('CategoryTree'\)/);
-    expect(entries).toMatch(/navigate\('SavedSearches'\)/);
-
-    // Labels come from copy that already exists in every locale, so reaching a
-    // feature does not introduce English-only text.
-    const dictionary = JSON.parse(read(join(SRC, 'i18n', 'locales', 'en.json'))) as Record<string, any>;
-    const strings = dictionary.en ?? dictionary;
-    for (const path of [
-      ['search', 'sections', 'browseCategories'],
-      ['search', 'sections', 'savedSearches'],
-      ['filters', 'categoryTreeHint'],
-    ]) {
-      const value = path.reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], strings);
-      expect(typeof value === 'string' && value.length > 0, `unresolvable copy: ${path.join('.')}`).toBe(true);
-    }
+  it('exposes pulse and saved searches as header icons on the browse surface', () => {
+    // Entry-point grammar is header iconography, not stacked menu rows —
+    // PulseFeed and SavedSearches live as compact AppIconButtons in
+    // BrowseHeader; CategoryTree is reached through FilterScreen and the
+    // command palette.
+    const header = read(join(SRC, 'components', 'browse', 'BrowseHeader.tsx'));
+    expect(header, 'BrowseHeader lost the PulseFeed entry').toMatch(/navigate\('PulseFeed'\)/);
+    expect(header, 'BrowseHeader lost the SavedSearches entry').toMatch(/navigate\('SavedSearches'\)/);
   }, WALK_TIMEOUT_MS);
 });
 
@@ -162,7 +150,8 @@ describe('Registered routes stay reachable', () => {
    * entry here that is intentional.
    */
   const KNOWN_ORPHANS = [
-    'AIPoweredListing',
+    // 'AIPoweredListing' left this list on 2026-11-03: the sell-flow assist row
+    // navigates to it, so the route is now reachable and the list stays the truth.
     'AccountSettings',
     'AgeVerification',
     'Appeal',

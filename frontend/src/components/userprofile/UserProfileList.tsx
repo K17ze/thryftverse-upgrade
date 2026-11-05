@@ -1,4 +1,5 @@
 import React from 'react';
+import { ListPrefetch } from '../../constants/listPrefetch';
 import {
   View,
   StyleSheet,
@@ -13,7 +14,7 @@ import { FlashList } from '@shopify/flash-list';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, DockConstants } from '../../theme/designTokens';
+import { Space, DockConstants, Control } from '../../theme/designTokens';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { LookApiItem } from '../../services/looksApi';
 import type { SellerReviewItem } from '../../services/sellerReviewsApi';
@@ -50,6 +51,19 @@ interface UserProfileListProps {
 }
 
 /**
+ * Bottom scroll inset for the shop mosaic.
+ *
+ * eBay's storefront river insets its list by 48dp (`ebayPadding6x`, decoded from
+ * `userpresence_impl_river_content` in com.ebay.mobile 6.277.0.3) so the last row
+ * clears the app's bottom chrome. Ours floats a tab bar over the content
+ * (`ChromeGeometry.tabBar` = 56) and the device's bottom safe-area adds more, so the
+ * same rule needs 120dp of clearance here. Named rather than inline because it is a
+ * layout contract with the tab bar — not a taste value — and it must match the
+ * skeleton's assumption when the list is loading.
+ */
+const SHOP_GRID_BOTTOM_INSET = 120;
+
+/**
  * Content list — cover scrolls naturally as first header item.
  * On native: FlashList for virtualization + recycling.
  * On web: ScrollView + map because FlashList v2 crashes on web
@@ -84,7 +98,7 @@ export function UserProfileList({
     <View style={styles.loadMoreIndicator}><ActivityIndicator size="small" color={MUTED} /></View>
   ) : nextPageError ? (
     <Pressable onPress={onLoadMore} accessibilityRole="button" accessibilityLabel={t('shop.retryMore')} accessibilityHint={t('shop.retryMoreHint')}
-      style={({ pressed }) => [styles.loadMoreIndicator, { minHeight: 44, opacity: pressed ? 0.6 : 1 }]}>
+      style={({ pressed }) => [styles.loadMoreIndicator, { minHeight: Control.hit, opacity: pressed ? 0.6 : 1 }]}>
       <Text style={{ color: colors.textPrimary }}>{t('shop.retryMore')}</Text>
     </Pressable>
   ) : <View style={{ height: DockConstants.singleActionHeight }} />;
@@ -94,7 +108,7 @@ export function UserProfileList({
       <ScrollView
         ref={(r: any) => { if (r && listRef.current !== r) listRef.current = r; }}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: SHOP_GRID_BOTTOM_INSET }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -114,7 +128,7 @@ export function UserProfileList({
         )}
         {data.length > 0 && (
           numColumns > 1 ? (
-            <View style={{ paddingHorizontal: gridPaddingH, flexDirection: 'row', flexWrap: 'wrap', gap: gridGap }}>
+            <View style={{ paddingHorizontal: gridPaddingH, flexDirection: 'row', flexWrap: 'wrap', columnGap: gridGap }}>
               {data.map((item, index) => {
                 const rendered = renderItem({ item });
                 return rendered ? <View key={(item as { id?: string }).id ?? `item-${index}`} style={{ width: cellWidth }}>{rendered}</View> : null;
@@ -151,15 +165,15 @@ export function UserProfileList({
       ) : null}
       ListFooterComponent={listFooter}
       numColumns={numColumns}
-      {...(numColumns > 1 ? { columnWrapperStyle: { paddingHorizontal: gridPaddingH, gap: gridGap } } : {})}
-      contentContainerStyle={{ paddingBottom: 120 }}
+      {...(numColumns > 1 ? { columnWrapperStyle: { paddingHorizontal: gridPaddingH, columnGap: gridGap } } : {})}
+      contentContainerStyle={{ paddingBottom: SHOP_GRID_BOTTOM_INSET }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
       onScroll={scrollHandler}
       scrollEventThrottle={16}
       onEndReached={onLoadMore}
-      onEndReachedThreshold={0.5}
+      onEndReachedThreshold={ListPrefetch.feed}
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={MUTED} colors={[MUTED]} />}
       key={`list-${currentDestination}`}
       onContentSizeChange={onContentSizeChange}

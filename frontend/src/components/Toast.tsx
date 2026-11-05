@@ -5,7 +5,7 @@ import { AppIcon } from './common/AppIcon';
 import { StatusIconChip } from './common/StatusIconChip';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from './AnimatedPressable';
-import { Typography, Radius, Space, Elevation, HitSlop, Stroke } from '../theme/designTokens';
+import { Elevation, HitSlop, Radius, Space, Stroke, Typography, ZIndex } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS, Easing } from 'react-native-reanimated';
@@ -18,6 +18,7 @@ import {
   setSoftAskPresenter,
   SOFT_ASK_COPY,
   type PushPermissionContext } from '../lib/pushPermission';
+import { IconSize } from '../theme/iconTokens';
 
 // Info toast uses the antiqueGold accent — a Thryftverse signature color.
 // Success and error use theme tokens.
@@ -107,7 +108,7 @@ function ToastItem({ id, message, type, action, onDismiss, durationMs }: ToastIt
         <AnimatedPressable
           onPress={handleAction}
           style={styles.actionBtn}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
           disableAnimation
           accessibilityLabel={action.label}
           accessibilityRole="button"
@@ -120,7 +121,7 @@ function ToastItem({ id, message, type, action, onDismiss, durationMs }: ToastIt
       <AnimatedPressable
         onPress={() => handleDismiss(true)}
         style={styles.closeBtn}
-        hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
+        hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
         disableAnimation
         activeOpacity={1}
         accessibilityLabel="Dismiss notification"
@@ -154,7 +155,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     position: 'absolute',
     left: 16,
     right: 16,
-    zIndex: 9999,
+    zIndex: ZIndex.overlay,
     gap: Space.sm },
   toast: {
     flexDirection: 'row',

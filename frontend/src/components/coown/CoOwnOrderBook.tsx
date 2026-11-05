@@ -16,7 +16,7 @@ import { View, Text, StyleSheet, Pressable, useWindowDimensions, type LayoutChan
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Control, ExchangeLayout, FontFamily, Radius, Space } from '../../theme/designTokens';
+import { Control, ExchangeLayout, FontFamily, LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { buildDepthRows } from '../../utils/orderBookDepth';
 import { formatFullCount } from '../../utils/numberFormat';
@@ -113,7 +113,7 @@ export function CoOwnOrderBook({
   );
   // Inner chrome: container padding (standalone only — embedded drops it)
   // plus the level row's paddingHorizontal on both sides.
-  const innerChrome = (embedded ? 0 : Space.md * 2) + Space.xs * 2;
+  const innerChrome = (embedded ? 0 : Space.xl) + Space.sm;
   // Unmeasured fallback chrome: a conservative estimate of the parent's
   // insets (section padding + card padding ≈ Space.xl each side).
   const parentChromeEstimate = Space.xl * 2;
@@ -714,7 +714,6 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: -0.2,
   },
   auctionBadge: {
     flexDirection: 'row',
@@ -807,7 +806,7 @@ const styles = StyleSheet.create({
   levelRowStacked: {
     overflow: 'hidden',
     paddingHorizontal: Space.xs,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     position: 'relative',
     justifyContent: 'center',
   },
@@ -913,7 +912,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.xs,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     paddingHorizontal: Space.xs,
   },
   spreadSideRight: {
@@ -937,7 +936,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.xxs,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     paddingHorizontal: Space.sm,
   },
   spreadCenterValue: {
@@ -957,14 +956,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingTop: Space.xs + 2,
+    paddingTop: Space.xsSm,
     paddingBottom: Space.xxs,
     paddingHorizontal: Space.xs,
   },
   imbalanceTrack: {
     flex: 1,
     height: 3,
-    borderRadius: 2,
+    borderRadius: Radius.xs,
     overflow: 'hidden',
     flexDirection: 'row',
   },
@@ -1020,7 +1019,7 @@ const styles = StyleSheet.create({
   },
   rfqBtn: {
     paddingHorizontal: Space.lg,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     marginTop: Space.xs,
     minHeight: Control.row,

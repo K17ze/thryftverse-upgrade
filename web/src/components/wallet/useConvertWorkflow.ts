@@ -10,7 +10,9 @@ import { formatPrice } from '@/lib/utils/format';
 import type { User } from '@/lib/contracts/domain';
 import type { WalletData } from './useWalletData';
 import { walletKeys } from './walletKeys';
+import { sessionEpoch, sessionIdentityIsCurrent } from '@/lib/session/identityEpoch';
 import type { WalletLedgerEntry } from './ledgerViewModel';
+import { clearUnresolvedConvertAttempt, convertAttemptStorageKey, loadUnresolvedConvertAttempt, saveUnresolvedConvertAttempt } from './convertAttemptStorage';
 import {
   buildQuote,
   executeQuote,
@@ -50,6 +52,22 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
   const [newIzeBalance, setNewIzeBalance] = useState<number | null>(null);
 
   const idempotencyKeyRef = useRef<string | null>(null);
+  const [pendingAttempt, setPendingAttempt] = useState<{ key: string; direction: 'ize_to_gbp'; amount: number; currency: string } | null>(null);
+  const ownerId = user?.id;
+  const attemptStorageKey = ownerId ? convertAttemptStorageKey(ownerId) : null;
+  useEffect(() => {
+    if (!attemptStorageKey || !ownerId || typeof window === 'undefined') return;
+    try {
+      const saved = loadUnresolvedConvertAttempt(window.localStorage, ownerId);
+      if (saved) {
+        idempotencyKeyRef.current = saved.key;
+        setPendingAttempt({ key: saved.key, direction: 'ize_to_gbp', amount: saved.amount, currency: saved.currency });
+        setDirection('ize_to_gbp');
+        setAmount(String(saved.amount));
+        setStep('unknown');
+      }
+    } catch { /* corrupted local data is ignored; the backend remains authoritative */ }
+  }, [attemptStorageKey, ownerId]);
 
   const [secondsRemaining, setSecondsRemaining] = useState(15);
   useEffect(() => {
@@ -106,9 +124,15 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
     direction === 'ize_to_gbp' ||
     (fiatPocket != null && !pocketsQuery.isError);
 
-  useEffect(() => {
+  const clearPendingAttempt = () => {
+    try {
+      if (user?.id && typeof window !== 'undefined') clearUnresolvedConvertAttempt(window.localStorage, user.id);
+    } catch {
+      show('Browser storage could not clear the retry record. Check its status again after reopening.', 'info');
+    }
     idempotencyKeyRef.current = null;
-  }, [direction, numericAmount]);
+    setPendingAttempt(null);
+  };
 
   useEffect(() => {
     if (
@@ -226,23 +250,47 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
     });
   };
 
-  const executeLive = async () => {
-    if (!user?.id || numericAmount <= 0) return;
-    if (direction === 'gbp_to_ize' && !fiatPocket) return;
+  const executeLive = async (original?: typeof pendingAttempt) => {
+    const executionDirection = original?.direction ?? direction;
+    const executionAmount = original?.amount ?? numericAmount;
+    const executionCurrency = original?.currency ?? pocketCurrency;
+    if (!user?.id || executionAmount <= 0) return;
+    const capturedEpoch = sessionEpoch();
+    const isCurrent = () => sessionIdentityIsCurrent(user.id, capturedEpoch);
+    if (executionDirection === 'gbp_to_ize' && !fiatPocket) return;
     setReviewing(false);
     setErrorMessage('');
     setStep('executing');
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current = payoutsService.newConvertAttemptKey();
+    if (pendingAttempt) {
+      if (pendingAttempt.direction !== executionDirection || pendingAttempt.amount !== executionAmount || pendingAttempt.currency !== executionCurrency) {
+        setErrorMessage('Check the previous conversion status before changing its amount or direction.');
+        setStep('unknown');
+        return;
+      }
+      idempotencyKeyRef.current = pendingAttempt.key;
+    } else if (!idempotencyKeyRef.current) {
+      const newKey = payoutsService.newConvertAttemptKey();
+      if (executionDirection === 'ize_to_gbp' && attemptStorageKey && typeof window !== 'undefined') {
+        const attempt = { key: newKey, direction: executionDirection, amount: executionAmount, currency: executionCurrency, status: 'unresolved' as const };
+        try { saveUnresolvedConvertAttempt(window.localStorage, user.id, attempt); }
+        catch {
+          setErrorMessage('Browser storage is unavailable. Enable storage before submitting a recoverable conversion.');
+          setStep('error');
+          return;
+        }
+        setPendingAttempt({ key: attempt.key, direction: executionDirection, amount: attempt.amount, currency: attempt.currency });
+      }
+      idempotencyKeyRef.current = newKey;
     }
     try {
-      if (direction === 'gbp_to_ize') {
+      if (executionDirection === 'gbp_to_ize') {
         const res = await payoutsService.buyIze({
           userId: user.id,
-          fiatAmount: numericAmount,
-          fiatCurrency: pocketCurrency,
+          fiatAmount: executionAmount,
+          fiatCurrency: executionCurrency,
           idempotencyKey: idempotencyKeyRef.current,
         });
+        if (!isCurrent()) return;
         const p = res.purchase;
         const executed: ConversionResult = {
           direction: 'gbp_to_ize',
@@ -265,17 +313,18 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
         setStep('receipt');
         void queryClient.invalidateQueries({ queryKey: walletKeys.root });
         show(
-          `Bought ${formatIze(executed.net)} 1ZE for ${formatPrice(executed.sourceAmount, pocketCurrency)}`,
+          `Bought ${formatIze(executed.net)} 1ZE for ${formatPrice(executed.sourceAmount, executionCurrency)}`,
           'success',
         );
         return;
       }
       const res = await payoutsService.convertIzeToFiat({
         userId: user.id,
-        izeAmount: numericAmount,
-        fiatCurrency: pocketCurrency,
+        izeAmount: executionAmount,
+        fiatCurrency: executionCurrency,
         idempotencyKey: idempotencyKeyRef.current,
       });
+      if (!isCurrent()) return;
       const c = res.conversion;
       const executed: ConversionResult = {
         direction: 'ize_to_gbp',
@@ -295,13 +344,15 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
         typeof res.wallet?.onezeBalance === 'number' ? res.wallet.onezeBalance : null,
       );
       idempotencyKeyRef.current = null;
+      clearPendingAttempt();
       setStep('receipt');
       void queryClient.invalidateQueries({ queryKey: walletKeys.root });
       show(
-        `Converted ${formatIze(executed.sourceAmount)} 1ZE to ${formatPrice(executed.net, pocketCurrency)}`,
+        `Converted ${formatIze(executed.sourceAmount)} 1ZE to ${formatPrice(executed.net, executionCurrency)}`,
         'success',
       );
     } catch (e) {
+      if (!isCurrent()) return;
       if (isOutcomeAmbiguous(e)) {
         // The keyed POST may have committed before its response was lost.
         // Unknown is the honest step — Check status re-reads the pockets
@@ -309,24 +360,37 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
         setStep('unknown');
         return;
       }
+      clearPendingAttempt();
       setErrorMessage(parseApiError(e, 'Unable to convert right now.').message);
       setStep('error');
     }
   };
 
-  /** 'Check status' on the unknown step — re-reads the currency-pocket
-   *  balances (the entity the conversion touches) plus the wallet root,
-   *  then returns to the amount step where the updated 1ZE/fiat figures
-   *  show whatever landed. Idempotency key is preserved for safe replay. */
+  /** Reconcile the exact immutable conversion command by its server key. */
   const checkConvertStatus = async () => {
-    if (checkingStatus) return;
+    if (checkingStatus || !user?.id || !pendingAttempt) return;
+    const capturedEpoch = sessionEpoch();
+    const isCurrent = () => sessionIdentityIsCurrent(user.id, capturedEpoch);
     setCheckingStatus(true);
     try {
-      await pocketsQuery.refetch();
-      void queryClient.invalidateQueries({ queryKey: walletKeys.root });
-      setStep('amount');
+      const lookup = await payoutsService.lookupConvertAttempt(user.id, pendingAttempt.key);
+      if (!isCurrent()) return;
+      if (lookup.status === 'acknowledged') {
+        const c = lookup.conversion;
+        const recovered: ConversionResult = {
+          direction: 'ize_to_gbp', sourceAmount: c.izeAmount, principal: c.principalAmount,
+          fee: c.feeAmount, feeBps: c.feeBps, net: c.netFiatAmount, id: pendingAttempt.key,
+          gbpDelta: c.netFiatAmount, izeDelta: -c.izeAmount, rate: c.rateUsed ?? c.fxRate ?? 0,
+          timestamp: new Date().toISOString(),
+        };
+        setResult(recovered); setNewIzeBalance(null); setStep('receipt'); clearPendingAttempt();
+        await pocketsQuery.refetch();
+        if (isCurrent()) void queryClient.invalidateQueries({ queryKey: walletKeys.root });
+      } else if (lookup.status === 'retry_original') {
+        show('No completed conversion is visible yet. Retry the original conversion with its saved details.', 'info');
+      }
     } finally {
-      setCheckingStatus(false);
+      if (isCurrent()) setCheckingStatus(false);
     }
   };
 
@@ -383,6 +447,8 @@ export function useConvertWorkflow({ data, user, isLive }: UseConvertWorkflowOpt
     errorMessage,
     checkingStatus,
     checkConvertStatus,
+    retryOriginalConversion: () => void executeLive(pendingAttempt),
+    attemptLocked: pendingAttempt != null,
     quoteNonce,
     setQuoteNonce,
     newIzeBalance,

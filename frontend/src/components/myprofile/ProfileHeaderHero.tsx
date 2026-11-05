@@ -13,7 +13,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { FlagshipProfileMedia } from '../flagship';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Control } from '../../theme/designTokens';
+import { Space, FontFamily, Control, Scrim, Elevation } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -127,13 +127,16 @@ export function ProfileHeaderHero({
           avatarUploadProgress={avatarState.progress}
           style={{ width: '100%' }}
         />
-        {/* Top gradient fade — improves floating control contrast over any cover media */}
+        {/* Top gradient fade — `Scrim.top` is the purpose-built edge scrim
+            for floating glyph chrome over media (shared with ProfileHero). */}
         <LinearGradient
-          colors={['rgba(0,0,0,0.28)', 'rgba(0,0,0,0.12)', 'transparent']}
+          colors={Scrim.top.colors}
+          locations={Scrim.top.locations}
           style={styles.coverTopFade}
           pointerEvents="none"
         />
-        {/* Subtle bottom fade around the avatar seam — no hard dark strip */}
+        {/* Subtle bottom fade around the avatar seam — no hard dark strip.
+            Lighter than every named Scrim stop; decorative softening only. */}
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.10)']}
           style={styles.coverBottomFade}
@@ -143,7 +146,7 @@ export function ProfileHeaderHero({
 
       {/* ── 2. FLOATING PERSONALISATION, SHARE AND SETTINGS ── */}
       <Reanimated.View pointerEvents="box-none" style={[styles.coverActionLayer, coverActionStyle]}>
-        <Reanimated.View style={[styles.topUtilityRow, { top: Math.max(insetsTop + 6, 14) }, topUtilityStyle]}>
+        <Reanimated.View style={[styles.topUtilityRow, { top: Math.max(insetsTop + Space.xsSm, Space.smMd) }, topUtilityStyle]}>
           <AnimatedPressable
             style={styles.topUtilityIconBtn}
             onPress={onSettings}
@@ -202,13 +205,13 @@ function createStyles(colors: ThemeColors) {
       top: 0,
       left: 0,
       right: 0,
-      height: 80 },
+      height: Space.xlXxl * 2 },
     coverBottomFade: {
       position: 'absolute',
       bottom: 0,
       left: 0,
       right: 0,
-      height: 40 },
+      height: Space.xlXxl },
     coverActionLayer: {
       position: 'absolute',
       top: 0,
@@ -218,8 +221,8 @@ function createStyles(colors: ThemeColors) {
       zIndex: 8 },
     topUtilityRow: {
       position: 'absolute',
-      left: Space.md - 2,
-      right: Space.md - 2,
+      left: Space.smMd,
+      right: Space.smMd,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between' },
@@ -232,9 +235,11 @@ function createStyles(colors: ThemeColors) {
       height: Control.hit,
       alignItems: 'center',
       justifyContent: 'center' },
+    // The chrome plate a 44pt glyph box draws — `Control.chrome` (36pt) is
+    // the published size for a contained control's visible background.
     topUtilityVisible: {
-      width: Space.xl - 2,
-      height: Space.xl - 2,
+      width: Control.chrome,
+      height: Control.chrome,
       borderRadius: RadiusRoleValue.elevatedPanel,
       borderWidth: StyleSheet.hairlineWidth,
       alignItems: 'center',
@@ -248,16 +253,16 @@ function createStyles(colors: ThemeColors) {
       left: 0,
       right: 0,
       zIndex: 50,
-      elevation: 4,
       flexDirection: 'row',
       alignItems: 'center',
       paddingBottom: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       backgroundColor: colors.background,
-      borderBottomColor: colors.border },
+      borderBottomColor: colors.border,
+      ...Elevation.floating },
     floatingHeaderTitle: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: FontFamily.semibold,
-      letterSpacing: TypographyV2.priceList.letterSpacing,
+      letterSpacing: TypographyV2.sectionTitle.letterSpacing,
       color: colors.textPrimary } });
 }

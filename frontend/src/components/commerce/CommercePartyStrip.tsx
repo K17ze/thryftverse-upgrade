@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography, Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -173,7 +173,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
     marginBottom: Space.sm,
-    letterSpacing: 0.5,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' },
   headerRow: {
     flexDirection: 'column',
@@ -221,7 +221,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: Space.xs },
   badge: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs / 2,
+    paddingVertical: Space.xxs,
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.sm },
   badgeText: {
@@ -264,7 +264,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     marginTop: Space.sm,
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   factItem: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { useOfflineQueue } from '../../lib/offlineQueue';
+import { useOfflineQueue, selectPendingCount, selectDeadLetterCount } from '../../lib/offlineQueue';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 
@@ -14,8 +14,8 @@ import { SettingsRow } from './SettingsRow';
  */
 export function SettingsSyncSection() {
   const { t: ts } = useAppTranslation('settings');
-  const pendingCount = useOfflineQueue((s) => s.queue.length);
-  const failedCount = useOfflineQueue((s) => s.deadLetterQueue.length);
+  const pendingCount = useOfflineQueue(selectPendingCount);
+  const failedCount = useOfflineQueue(selectDeadLetterCount);
   const retryAllDeadLetters = useOfflineQueue((s) => s.retryAllDeadLetters);
   const clearDeadLetters = useOfflineQueue((s) => s.clearDeadLetters);
 

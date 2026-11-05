@@ -185,6 +185,8 @@ export function AssetDetailView({ id }: { id: string }) {
               book={book}
               lastPrice={ledger?.[0]?.unitPriceGbp ?? null}
               trades={ledger}
+              yourBidPrices={orders.filter((order) => order.side === 'buy').map((order) => order.unitPriceGbp)}
+              yourAskPrices={orders.filter((order) => order.side === 'sell').map((order) => order.unitPriceGbp)}
               onPickLevel={pickLevel}
             />
           </div>

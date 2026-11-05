@@ -8,7 +8,7 @@
 
 import { Button } from '@/components/ui/Button';
 import { MoodboardSelectionBar } from '@/components/moodboard/MoodboardSelectionBar';
-import { MOODBOARD_THEMES } from '@/lib/data/fixtures-content';
+import { useMoodboardThemes } from '../useMoodboardThemes';
 import { DATA_MODE } from '@/lib/api/client';
 
 const LIVE = DATA_MODE === 'live';
@@ -40,6 +40,9 @@ export function MoodboardEditToolbar({
   onRemoveSelected,
   onCancelSelection,
 }: MoodboardEditToolbarProps) {
+  // Hooks must run before the early return below.
+  const { themes } = useMoodboardThemes();
+
   if (!isEditing) return null;
 
   return (
@@ -92,7 +95,7 @@ export function MoodboardEditToolbar({
               aria-label="Canvas theme"
               className="flex items-center gap-1.5"
             >
-              {MOODBOARD_THEMES.map((t) => (
+              {themes.map((t) => (
                 <button
                   key={t.id}
                   type="button"

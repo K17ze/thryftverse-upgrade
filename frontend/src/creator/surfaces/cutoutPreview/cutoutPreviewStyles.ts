@@ -6,14 +6,20 @@
 import { StyleSheet } from 'react-native';
 import { Space, Radius, Typography, FontFamily, Stroke, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { SheetChrome } from '../../../theme/sheetChrome';
 
 export const styles = StyleSheet.create({
+  // A sheet header cell, not a generic toolbar: `SheetChrome.header.minHeight`
+  // is Pinterest's `bottom_sheet_header_cell_height` = 60dp, and the two creator
+  // sheets that already follow it (CreatorAnimations, InstantCutSheet) declare the
+  // same token. This one drew 44, which also clipped the title at large text —
+  // `minHeight` lets the cell grow instead.
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
-    height: 44 },
+    minHeight: SheetChrome.header.minHeight },
   title: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.bodyStrong.size,

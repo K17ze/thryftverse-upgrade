@@ -3,6 +3,7 @@ import { View, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
 import { AppIconButton } from '../common/AppIconButton';
+import { FlagshipNavigationRow } from '../flagship/FlagshipNavigationRow';
 import type { BrowseStyles } from './browseStyles';
 
 interface BrowseHeaderProps {
@@ -41,10 +42,16 @@ export function BrowseHeader({
           <Text style={styles.itemCountText} accessibilityLiveRegion="polite">{backendLoading ? 'Loading…' : `${displayCount} items`}</Text>
         </View>
         <View style={styles.headerActions}>
-          {/* Saved searches is a header icon, not a menu row — a small
-              bookmark beside search. The grid-density toggle is gone: the
+          {/* Pulse + saved searches are header icons, not menu rows — compact
+              buttons beside search. The grid-density toggle is gone: the
               browse grid ships one compact density so a page packs more
               product in. */}
+          <AppIconButton
+            name="fire"
+            variant="outline"
+            onPress={() => navigation.navigate('PulseFeed')}
+            accessibilityLabel="Pulse feed"
+          />
           <AppIconButton
             name="bookmark"
             variant="outline"
@@ -58,6 +65,22 @@ export function BrowseHeader({
           />
         </View>
       </View>
+
+      {/* The taxonomy index is the fourth thing this header has to reach, and a
+          fourth 48pt icon would not fit the existing grammar: four 48pt boxes
+          plus 4pt gaps (204pt) against 32pt of horizontal padding and a 44pt
+          back control leave the flexing title under 80pt on a 360dp screen —
+          less on a 320dp one. It is a full-width labelled row instead, at the
+          canonical `Control.row` 48pt height, so the header stays legible and
+          the entry stays a real target. */}
+      <FlagshipNavigationRow
+        title="All categories"
+        icon="grid-outline"
+        onPress={() => navigation.navigate('CategoryTree')}
+        accessibilityLabel="All categories"
+        accessibilityHint="Browse the full category tree"
+        separator={false}
+      />
 
     </>
   );

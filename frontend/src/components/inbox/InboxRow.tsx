@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Control, Stroke, FontFamily } from '../../theme/designTokens';
+import { Space, Control, Stroke, FontFamily, AvatarSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -10,7 +10,7 @@ import { CachedImage } from '../CachedImage';
 import { SwipeableRow } from '../SwipeableRow';
 import { Caption } from '../ui/Text';
 import { AvatarRing } from '../chat/AvatarRing';
-import { InboxConversationRow } from '../chat/InboxConversationRow';
+import { InboxConversationRow, INBOX_AVATAR_SLOT_WIDTH } from '../chat/InboxConversationRow';
 import { useBackendData } from '../../context/BackendDataContext';
 import type { Conversation } from '../../domain';
 import { colorForId, initialsFromName } from '../../utils/avatarColor';
@@ -156,9 +156,11 @@ function InboxRowBase({
   ) : (
     <AvatarRing
       uri={item.avatar ?? (counterpartyId ? profileMediaOverrides[counterpartyId]?.avatar ?? counterpartySummary?.avatar ?? undefined : undefined)}
-      size={44}
+      // eBay's inbox card draws the thread avatar art at 48dp inside its 56dp
+      // container (AvatarSize.thread / INBOX_AVATAR_SLOT_WIDTH).
+      size={AvatarSize.thread}
       isUnread={item.unread}
-          ringWidth={2}
+          ringWidth={Stroke.emphasis}
       fallbackInitials={safeDisplayTitle === tr('common.thryftUser') ? 'T' : safeDisplayTitle.slice(0, 2).toUpperCase()}
       seedId={counterpartyId}
     />
@@ -238,6 +240,19 @@ function InboxRowBase({
       contextThumbUri={contextThumbUri}
       commerceStatusLabel={commerceBadge?.label}
       commerceStatusTone={commerceBadge?.tone}
+      // Server-computed direction of the newest visible message. Undefined (older
+      // payloads) renders nothing, never a guessed badge.
+      replyKind={item.lastMessageReplyType}
+      // Repeat-trade signal — the server only emits these counts when > 0 and only
+      // for commerce the viewer is a party to, so an absent count is "cannot
+      // prove", not "zero".
+      signalLabel={
+        (item.context?.counterparty?.priorPurchasesFromSeller ?? 0) > 0
+          ? tr('inbox.boughtBefore')
+          : (item.context?.counterparty?.priorCompletedOrders ?? 0) > 0
+            ? tr('inbox.soldBefore')
+            : undefined
+      }
       isTyping={isTyping}
       avatarElement={avatarEl}
       onPress={() => onOpenConversation(item.id)}
@@ -284,12 +299,15 @@ export const InboxRow = React.memo(InboxRowBase);
 const styles = StyleSheet.create({
   rowSeparator: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: Space.md + 40 + Space.sm + 2,
+    // Starts where the row's text column starts: container inset + the
+    // declared 56dp avatar column + the row's own gap. Reading the same
+    // constant the row's leading slot uses keeps the two from drifting.
+    marginLeft: Space.md + INBOX_AVATAR_SLOT_WIDTH + Space.sm,
     marginRight: Space.md,
   },
   groupAvatar: {
-    width: 40,
-    height: 40,
+    width: AvatarSize.thread,
+    height: AvatarSize.thread,
     borderRadius: RadiusRoleValue.pillAvatar,
     alignItems: 'center',
     justifyContent: 'center',
@@ -297,8 +315,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   groupAvatarImage: {
-    width: 40,
-    height: 40,
+    width: AvatarSize.thread,
+    height: AvatarSize.thread,
     borderRadius: RadiusRoleValue.pillAvatar,
   },
   groupAvatarText: {
@@ -316,7 +334,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  messageBody: { flex: 1, justifyContent: 'center', gap: Space.xs / 2 },
+  messageBody: { flex: 1, justifyContent: 'center', gap: Space.xxs },
   messageTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -353,7 +371,7 @@ const styles = StyleSheet.create({
   requestListingContext: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginTop: Space.xs,
   },
   requestListingText: {
@@ -369,7 +387,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Space.sm,
     alignItems: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     paddingLeft: Space.md - 2,
     minHeight: 68,
@@ -383,7 +401,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: RadiusRoleValue.compactControl,
     borderWidth: StyleSheet.hairlineWidth,
   },
@@ -395,7 +413,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: RadiusRoleValue.compactControl,
   },
   requestBtnAcceptText: {

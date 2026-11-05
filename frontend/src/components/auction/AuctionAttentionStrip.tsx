@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, Typography, Stroke } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md - 2,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderLeftWidth: Stroke.emphasis,
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2 },
+    gap: Space.smPlus },
   thumbContainer: {
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
@@ -133,12 +133,11 @@ const styles = StyleSheet.create({
   kind: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
-    letterSpacing: 0.5,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' },
   title: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
-    letterSpacing: -0.2,
     lineHeight: TypographyV2.meta.lineHeight },
   message: {
     fontFamily: Typography.family.regular,
@@ -153,4 +152,4 @@ const styles = StyleSheet.create({
   actionText: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
-    letterSpacing: 0.2 } });
+ } });

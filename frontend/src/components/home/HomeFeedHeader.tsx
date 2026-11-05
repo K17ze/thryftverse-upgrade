@@ -8,7 +8,7 @@ import { PremiumSkeletonTile } from '../discover/PremiumSkeletonTile';
 import { OfflineBanner } from '../OfflineBanner';
 import { SyncRetryBanner } from '../SyncRetryBanner';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
+import { Space, Radius, FontFamily, Control, FeedLayout } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -155,7 +155,7 @@ export function HomeFeedHeader({
           const ratio = SKELETON_HEIGHT_RATIOS[index % SKELETON_HEIGHT_RATIOS.length];
           return (
             <View key={`feed_loading_left_${index}`} style={styles.skeletonTileWrap}>
-              <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={RadiusRoleValue.mediaThumbnail} />
+              <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={Radius.xl} />
               {/* Identity line skeleton — matches the 14sp identity text height */}
               <PremiumSkeletonTile width="80%" height={14} borderRadius={RadiusRoleValue.compactControl} />
               {/* Price line skeleton — matches the 15sp semibold price height */}
@@ -169,7 +169,7 @@ export function HomeFeedHeader({
           const ratio = SKELETON_HEIGHT_RATIOS[(index + 2) % SKELETON_HEIGHT_RATIOS.length];
           return (
             <View key={`feed_loading_right_${index}`} style={styles.skeletonTileWrap}>
-              <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={RadiusRoleValue.mediaThumbnail} />
+              <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={Radius.xl} />
               <PremiumSkeletonTile width="70%" height={14} borderRadius={RadiusRoleValue.compactControl} />
               <PremiumSkeletonTile width="50%" height={16} borderRadius={RadiusRoleValue.compactControl} />
             </View>
@@ -396,7 +396,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + Space.xxs,
+    gap: Space.xsSm,
     position: 'relative' },
   feedTabLabel: {
     fontSize: TypographyV2.body.size,
@@ -418,7 +418,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     left: 0,
     right: 0,
     bottom: -1,
-    height: 2,
+    height: FeedLayout.tabIndicatorHeight,
     borderRadius: RadiusRoleValue.pillAvatar,
     backgroundColor: colors.textPrimary },
   // G2: Quick signal chip styles
@@ -441,13 +441,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.borderSubtle,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5 },
+    gap: Space.xs },
   signalChipActive: {
     backgroundColor: colors.textPrimary,
     borderColor: colors.textPrimary },
   signalDot: {
-    width: 5,
-    height: 5,
+    width: Space.xsSm,
+    height: Space.xsSm,
     borderRadius: Radius.full,
     backgroundColor: colors.brand },
   signalDotActive: {
@@ -462,18 +462,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.background },
   newListingsBannerWrap: {
     marginTop: Space.xs,
-    marginBottom: Space.sm + Space.xs,
+    marginBottom: Space.smMd,
     paddingHorizontal: Space.md },
   newListingsBanner: {
     alignSelf: 'center',
     minHeight: Control.row,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.xs + Space.xs,
+    paddingVertical: Space.sm,
     borderRadius: RadiusRoleValue.pillAvatar,
     backgroundColor: colors.brand,
     borderWidth: 0 },
   newListingsBannerContent: {
-    gap: Space.xs - Space.xxs },
+    gap: Space.xxs },
   newListingsBannerIconWrap: {
     width: 16,
     height: 16,
@@ -502,7 +502,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textSecondary },
   exploreLoadingGrid: {
     flexDirection: 'row',
-    paddingHorizontal: Space.xs,
+    paddingHorizontal: FeedLayout.gridEdgeMargin,
     gap: Space.sm },
   exploreLoadingColumn: {
     flex: 1,

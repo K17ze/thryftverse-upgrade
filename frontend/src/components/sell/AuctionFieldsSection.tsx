@@ -1,13 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, FontFamily, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
-import { calculatePlatformChargeGbp, sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
+import { calculatePlatformChargeGbp } from '../../utils/currencyAuthoringFlows';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { haptics } from '../../utils/haptics';
+import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import FeeBreakdownSheet from './FeeBreakdownSheet';
 
 const AUCTION_DURATIONS = [24, 48, 72, 168];
 
@@ -22,12 +26,17 @@ export interface AuctionFieldsSectionProps {
   errors: Record<string, string>;
   hasValidStartingBid: boolean;
   numericStartingBid: number;
+  /** Pre-formatted guidance band under the bid field (e.g. "Similar items
+   *  sold for £8–£15") — rendered only when the caller merged real
+   *  guidance. */
+  guidanceHint?: string | null;
 }
 
 /**
  * Auction-specific fields rendered within the price & condition section:
  * starting bid, reserve price, and duration toggle. Includes a seller
- * proceeds estimate from the starting bid.
+ * proceeds estimate from the starting bid — tappable for the itemised fee
+ * breakdown.
  */
 function AuctionFieldsSection({
   currencySymbol,
@@ -39,13 +48,20 @@ function AuctionFieldsSection({
   onAuctionDurationHoursChange,
   errors,
   hasValidStartingBid,
-  numericStartingBid }: AuctionFieldsSectionProps) {
+  numericStartingBid,
+  guidanceHint }: AuctionFieldsSectionProps) {
   const { colors } = useAppTheme();
+  const { t: tSell } = useAppTranslation('sell');
+  const [feesVisible, setFeesVisible] = useState(false);
+
+  const showProceeds = hasValidStartingBid && numericStartingBid > 0;
+  const durationA11y = (h: number) =>
+    `${t('listing.create.duration')}: ${h < 72 ? `${h}h` : `${h / 24}d`}`;
 
   return (
     <>
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>Starting bid</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{t('listing.create.startingBid')}</Text>
         <View style={styles.priceInputRow}>
           <Text style={[styles.currencySymbol, { color: colors.textMuted }]}>{currencySymbol}</Text>
           <TextInput
@@ -61,16 +77,31 @@ function AuctionFieldsSection({
         </View>
         {errors.startingBid ? <Text style={[styles.fieldError, { color: colors.dangerText }]}>{errors.startingBid}</Text> : null}
 
+        {/* Guidance band under the bid field — same market-data hint the
+            sell_now price input gets, applied to the auction floor. */}
+        {guidanceHint ? (
+          <View style={styles.guidanceRow}>
+            <AppIcon name="bag-handle-outline" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
+            <Text style={[styles.guidanceText, { color: colors.textMuted }]}>{guidanceHint}</Text>
+          </View>
+        ) : null}
+
         {/* ── Seller proceeds estimate (auction) ──
             Per audit 04 P1: "Add seller-proceeds preview beside price."
             For auctions, shows the minimum proceeds from the starting
-            bid so sellers understand their floor payout. */}
-        {hasValidStartingBid && numericStartingBid > 0 && (
-          <View style={styles.proceedsRow}>
+            bid so sellers understand their floor payout. Tap opens the
+            itemised fee breakdown (eBay listing_form_fee_* grammar). */}
+        {showProceeds && (
+          <Pressable
+            style={({ pressed }) => [styles.proceedsRow, pressed && { opacity: 0.6 }]}
+            onPress={() => { haptics.tap(); setFeesVisible(true); }}
+            accessibilityRole="button"
+            accessibilityLabel={tSell('fees.openA11y')}
+          >
             <View style={styles.proceedsLeft}>
               <AppIcon name="wallet-outline" size={IconSize.sm} color="textSecondary" accessible={false} />
               <Text style={[styles.proceedsLabel, { color: colors.textMuted }]}>
-                You receive (from starting bid)
+                {t('listing.create.youReceiveFromBid')}
               </Text>
             </View>
             <View style={styles.proceedsRight}>
@@ -78,17 +109,18 @@ function AuctionFieldsSection({
                 {currencySymbol}{(numericStartingBid - calculatePlatformChargeGbp(numericStartingBid)).toFixed(2)}
               </Text>
               <Text style={[styles.proceedsFeeHint, { color: colors.textMuted }]}>
-                after {currencySymbol}{calculatePlatformChargeGbp(numericStartingBid).toFixed(2)} fee
+                {t('listing.create.afterFee', { amount: `${currencySymbol}${calculatePlatformChargeGbp(numericStartingBid).toFixed(2)}` })}
               </Text>
+              <AppIcon name="forward" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
             </View>
-          </View>
+          </Pressable>
         )}
 
         <View style={[styles.hairline, { backgroundColor: colors.border }]} />
       </View>
 
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>Reserve price (optional)</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{t('listing.create.reservePriceOptional')}</Text>
         <View style={styles.priceInputRow}>
           <Text style={[styles.currencySymbol, { color: colors.textMuted }]}>{currencySymbol}</Text>
           <TextInput
@@ -106,7 +138,7 @@ function AuctionFieldsSection({
       </View>
 
       <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>Duration</Text>
+        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{t('listing.create.duration')}</Text>
         <View style={styles.toggleRow}>
           {AUCTION_DURATIONS.map((h) => {
             const active = auctionDurationHours === h;
@@ -116,7 +148,7 @@ function AuctionFieldsSection({
                 style={({ pressed }) => [styles.togglePill, { backgroundColor: colors.surface, borderColor: colors.border }, active && styles.togglePillActive, active && { backgroundColor: colors.brand, borderColor: colors.brand }, pressed && { opacity: 0.7 }]}
                 onPress={() => onAuctionDurationHoursChange(h)}
                 accessibilityRole="button"
-                accessibilityLabel={`Set duration to ${h} hours`}
+                accessibilityLabel={durationA11y(h)}
               >
                 <Text style={[styles.toggleText, { color: colors.textPrimary }, active && styles.toggleTextActive, active && { color: colors.textInverse }]}>
                   {h < 72 ? `${h}h` : `${h / 24}d`}
@@ -127,6 +159,14 @@ function AuctionFieldsSection({
         </View>
         <View style={[styles.hairline, { backgroundColor: colors.border }]} />
       </View>
+
+      <FeeBreakdownSheet
+        visible={feesVisible}
+        onClose={() => setFeesVisible(false)}
+        subtotal={numericStartingBid}
+        currencySymbol={currencySymbol}
+        basis="startingBid"
+      />
     </>
   );
 }
@@ -151,7 +191,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.priceHero.size,
     fontFamily: FontFamily.bold,
     fontVariant: ['tabular-nums'],
-    marginRight: Space.xs + 2 },
+    marginRight: Space.xsSm },
   priceInput: {
     fontSize: TypographyV2.priceHero.size,
     fontFamily: FontFamily.bold,
@@ -166,6 +206,17 @@ const styles = StyleSheet.create({
   hairline: {
     height: StyleSheet.hairlineWidth,
     marginTop: Space.sm },
+  guidanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    marginTop: Space.xs,
+    paddingVertical: Space.xs },
+  guidanceText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: FontFamily.regular,
+    flex: 1,
+    fontVariant: ['tabular-nums'] },
   proceedsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -205,7 +256,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: RadiusRoleValue.mediaThumbnail,
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: Control.hit },

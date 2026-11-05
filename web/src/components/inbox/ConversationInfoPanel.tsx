@@ -25,6 +25,7 @@ import { DmInfoSection } from './info/DmInfoSection';
 import { GroupInfoSection } from './info/GroupInfoSection';
 import { ConversationInfoSheets } from './info/ConversationInfoSheets';
 import { useConversationInfoWorkflow } from './info/useConversationInfoWorkflow';
+import { ChatThemePicker } from './ChatThemePicker';
 
 export function ConversationInfoPanel({ conversationId }: { conversationId: string }) {
   const w = useConversationInfoWorkflow(conversationId);
@@ -120,6 +121,7 @@ export function ConversationInfoPanel({ conversationId }: { conversationId: stri
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-10">
+        <ChatThemePicker conversationId={conversationId} />
         {w.isGroup ? (
           <GroupInfoSection
             conversation={w.conversation}

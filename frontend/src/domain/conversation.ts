@@ -232,6 +232,9 @@ export interface Conversation {
   isAuthorRestricted?: boolean;
   isArchived?: boolean;
   requestStatus?: 'pending' | 'accepted' | 'declined';
+  /** Direction of the newest visible message (server-computed). Drives the inbox
+   *  reply badge; absent means the badge is not rendered. */
+  lastMessageReplyType?: 'ai_replied' | 'not_replied' | 'user_replied' | 'offer' | 'none';
   markedUnread?: boolean;
   /** ISO timestamp of the last read receipt for this conversation. */
   lastReadAt?: string;

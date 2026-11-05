@@ -259,7 +259,13 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   const resolveAndOpenOfferConversation = useCallback(async (
     sellerId: string,
     focusQuery: string,
-    offerPayload?: any,
+    offerPayload?: {
+      offerId: string;
+      price: number;
+      originalPrice: number;
+      expiresAt: string;
+      counterRound: number;
+    },
   ) => {
     if (routeConversationId) {
       navigation.navigate('Chat', {

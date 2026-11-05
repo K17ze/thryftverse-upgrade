@@ -15,6 +15,10 @@ export interface RemoteSavedSearchFilters {
   minPrice?: number;
   maxPrice?: number;
   category?: string;
+  /** Filter-only subscriptions the server matcher evaluates — a saved search may
+   *  legitimately carry these without a query. */
+  openToOffers?: boolean;
+  minSellerRating?: number;
   [key: string]: unknown;
 }
 

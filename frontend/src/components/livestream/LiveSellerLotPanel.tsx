@@ -158,7 +158,7 @@ export function LiveSellerLotPanel({
 
       {holdLine ? (
         <Text
-          style={[styles.lotPanelSettle, { color: hold?.state === 'lapsed' ? colors.danger : colors.textSecondary }]}
+          style={[styles.lotPanelSettle, { color: hold?.state === 'lapsed' ? colors.dangerText : colors.textSecondary }]}
         >
           {holdLine}
         </Text>
@@ -259,7 +259,7 @@ export function LiveSellerLotPanel({
             accessibilityLabel={t('lot.endStream')}
             accessibilityState={{ busy: endingStream }}
           >
-            <Text style={[styles.lotActionText, { color: colors.textInverse }]}>{t('lot.endStream')}</Text>
+            <Text style={[styles.lotActionText, { color: colors.onDanger }]}>{t('lot.endStream')}</Text>
           </AnimatedPressable>
         )}
       </View>

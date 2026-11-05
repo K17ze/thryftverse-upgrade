@@ -9,7 +9,7 @@ import Reanimated, {
   interpolateColor,
 } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { Motion } from '../../theme/motionTokens';
@@ -186,7 +186,7 @@ const SegmentLabel = React.memo(function SegmentLabel({
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
@@ -196,13 +196,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.smMd,
     position: 'relative',
   },
+  // The segment declared 36pt, six under the floor the rest of this department's
+  // chrome clears (`Control.hit` = 44dp, the class the sibling filter chips in
+  // InboxFilters take). The indicator does not move: it is anchored to the row's
+  // bottom edge, so a taller box only centres the label lower inside it.
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: Space.xs + 1,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.xs,
-    minHeight: 36,
+    minHeight: Control.hit,
   },
   tabPressed: {
     opacity: 0.6,

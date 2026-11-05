@@ -14,14 +14,26 @@ vi.mock('react-native', () => ({
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 vi.mock('../../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 vi.mock('../../theme/designTokens', () => ({
-  Space: { xs: 4, sm: 8, md: 16, lg: 24 },
+  // Every rung the component's styles read — the dot takes the named 6pt
+  // midpoint (`xsSm`) rather than re-deriving it as `xs + 2`.
+  Space: { xs: 4, xsSm: 6, sm: 8, md: 16, lg: 24 },
   Control: { iconCompact: 18, row: 44 },
+  // The component's condition-evidence dot uses the circle shape token
+  // (`Radius.full`) so its size and shape never drift apart. This mock predates
+  // that and must expose the same surface, or the suite fails at import instead
+  // of testing anything.
+  Radius: { none: 0, xs: 2, sm: 4, md: 8, lg: 12, xl: 16, full: 999 },
+  Stroke: { hairline: 1, standard: 2, emphasis: 3 },
   FontFamily: { regular: 'System', medium: 'System', semibold: 'System', bold: 'System' },
 }));
 vi.mock('../../theme/typography.v2', () => ({
   TypographyV2: {
     body: { size: 14, lineHeight: 20, fontFamily: 'System' },
     bodyStrong: { size: 14, lineHeight: 20, fontFamily: 'System' },
+    // `bodyCopy` is the long-form copy role the condition-evidence definition
+    // uses; the mock must publish every role the component reads or the suite
+    // dies at import rather than asserting anything.
+    bodyCopy: { size: 14, lineHeight: 22, fontFamily: 'System' },
     meta: { size: 12, lineHeight: 16, fontFamily: 'System' },
     sectionTitle: { size: 18, lineHeight: 24, fontFamily: 'System' },
   },

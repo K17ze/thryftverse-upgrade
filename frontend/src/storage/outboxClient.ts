@@ -26,6 +26,12 @@ import { AppState } from 'react-native';
 import type { OPSQLiteDatabase } from '@op-engineering/op-sqlite';
 import { getDb, isDbAvailable } from './db';
 import { pushOutbox } from './syncEngine';
+import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
+type AccountScope = ReturnType<typeof getAccountScope>;
+
+function assertCurrentScope(scope: AccountScope): void {
+  if (!isAccountScopeCurrent(scope)) throw new Error('[outbox] Account changed during sync.');
+}
 
 export interface OutboxConflictRow {
   seq: number;
@@ -57,7 +63,13 @@ export async function enqueueOperation(
     payload: string;
     baseRev: number;
   },
+  scope: AccountScope = getAccountScope(),
 ): Promise<void> {
+  // A caller may have held a handle across logout/account switch. Verify that
+  // it is still the active owner's database before writing through it.
+  const currentDb = await getDb(scope);
+  assertCurrentScope(scope);
+  if (currentDb !== db) return;
   db.execute(
     `INSERT OR REPLACE INTO mutation_outbox
        (operation_id, entity_type, entity_id, operation, payload_json, base_rev, state, attempt_count, last_error)
@@ -76,9 +88,10 @@ export async function enqueueOperation(
  * their own server push (e.g. listing publication) after a direct API
  * call succeeds, so the outbox row does not get re-pushed by the drain.
  */
-export async function removeOutboxOperation(operationId: string): Promise<void> {
+export async function removeOutboxOperation(operationId: string, scope: AccountScope = getAccountScope()): Promise<void> {
   if (!isDbAvailable()) return;
-  const db = await getDb();
+  const db = await getDb(scope);
+  assertCurrentScope(scope);
   db.execute(
     `DELETE FROM mutation_outbox WHERE operation_id = ?;`,
     operationId,
@@ -93,9 +106,11 @@ export async function removeOutboxOperation(operationId: string): Promise<void> 
 export async function markOutboxOperationFailed(
   operationId: string,
   error: string,
+  scope: AccountScope = getAccountScope(),
 ): Promise<void> {
   if (!isDbAvailable()) return;
-  const db = await getDb();
+  const db = await getDb(scope);
+  assertCurrentScope(scope);
   db.execute(
     `UPDATE mutation_outbox
      SET attempt_count = attempt_count + 1,
@@ -113,9 +128,11 @@ export async function markOutboxOperationFailed(
  * `pushOutbox()`. Returns a status object so callers can surface errors
  * or trigger a pull reconciliation when conflicts are detected.
  */
-export async function drainOutbox(): Promise<DrainResult> {
+export async function drainOutbox(scope: AccountScope = getAccountScope()): Promise<DrainResult> {
+  if (!scope.ownerId) return { drained: false, error: 'Sign in before syncing account changes.' };
   try {
-    await pushOutbox();
+    await pushOutbox(scope);
+    if (!isAccountScopeCurrent(scope)) return { drained: false, error: 'Account changed during sync.' };
     return { drained: true, error: null };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -130,7 +147,9 @@ export async function drainOutbox(): Promise<DrainResult> {
  */
 export async function getOutboxPendingCount(): Promise<number> {
   if (!isDbAvailable()) return 0;
-  const db = await getDb();
+  const scope = getAccountScope();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return 0;
   const result = db.execute(
     `SELECT COUNT(*) AS count
      FROM mutation_outbox
@@ -146,7 +165,10 @@ export async function getOutboxPendingCount(): Promise<number> {
  * badge so the user knows changes did not sync.
  */
 export async function getOutboxFailedCount(): Promise<number> {
-  const db = await getDb();
+  if (!isDbAvailable()) return 0;
+  const scope = getAccountScope();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return 0;
   const result = db.execute(
     `SELECT COUNT(*) AS count
      FROM mutation_outbox
@@ -162,7 +184,9 @@ export async function getOutboxFailedCount(): Promise<number> {
  */
 export async function getOutboxConflicts(): Promise<OutboxConflictRow[]> {
   if (!isDbAvailable()) return [];
-  const db = await getDb();
+  const scope = getAccountScope();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return [];
   const result = db.execute(
     `SELECT seq, operation_id, entity_type, entity_id, operation, attempt_count, last_error
      FROM mutation_outbox
@@ -188,7 +212,7 @@ export async function getOutboxConflicts(): Promise<OutboxConflictRow[]> {
 
 let unsubscribeNetInfo: (() => void) | null = null;
 let appStateSubscription: { remove: () => void } | null = null;
-let isDraining = false;
+const drainingScopes = new Set<string>();
 
 /**
  * Subscribe to NetInfo reconnect events and AppState foreground transitions
@@ -203,15 +227,17 @@ export function initOutboxDrain(onDrained?: (result: DrainResult) => void): void
   if (unsubscribeNetInfo) return;
 
   const triggerDrain = () => {
-    if (isDraining) return;
-    isDraining = true;
-    drainOutbox()
+    const scope = getAccountScope();
+    const key = `${scope.ownerId ?? '<guest>'}:${scope.generation}`;
+    if (drainingScopes.has(key)) return;
+    drainingScopes.add(key);
+    drainOutbox(scope)
       .then((result) => {
-        onDrained?.(result);
+        if (isAccountScopeCurrent(scope)) onDrained?.(result);
       })
       .catch(() => undefined)
       .finally(() => {
-        isDraining = false;
+        drainingScopes.delete(key);
       });
   };
 

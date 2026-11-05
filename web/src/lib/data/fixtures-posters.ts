@@ -72,6 +72,8 @@ export interface PosterSticker {
 export interface PosterArchiveFrame {
   id: string;
   mediaUrl: string;
+  /** Real server media identity for published credential lookup; absent in fixtures/legacy rows. */
+  mediaAssetId?: string | null;
   caption?: string;
   /** 'image' | 'video' | 'text' — absent means "detect from the URL"
    *  (fixture rows predate the field). */

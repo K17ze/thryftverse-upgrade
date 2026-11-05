@@ -13,6 +13,7 @@ import { useVoicePlayer } from '../../hooks/chat/useVoicePlayer';
 import {
   requestVoicePlaybackUrlOnApi,
   fetchVoiceMessageDetailsOnApi } from '../../services/chatApi';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface VoiceMessageBubbleProps {
   messageId: string;
@@ -192,7 +193,7 @@ export function VoiceMessageBubble({
     <Pressable
       onPress={handlePress}
       style={styles.container}
-      hitSlop={HitSlop.around(16)}
+      hitSlop={HitSlop.around(IconSize.sm)}
       accessibilityLabel={
         accessibilityLabel ??
         `Voice message, ${formatDuration(fetchedDuration)} long${isPlaying ? ', playing' : ''}`
@@ -328,7 +329,7 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
       color: isMe ? `${colors.textInverse}B8` : colors.textMuted,
       fontVariant: ['tabular-nums'] },
     speedPill: {
-      paddingHorizontal: Space.xs + 2,
+      paddingHorizontal: Space.xsSm,
       paddingVertical: Space.xxs,
       borderRadius: Radius.full,
       // TODO: no textSecondarySubtle token available

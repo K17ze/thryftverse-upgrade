@@ -1,0 +1,146 @@
+{
+  "validIssuance": {
+    "ok": true,
+    "asset": {
+      "id": "coown_asset_contract_01",
+      "listingId": "listing_contract_01",
+      "issuerId": "issuer_contract_01",
+      "title": "Contract instrument",
+      "createdAt": "2026-10-30T00:00:00.000Z",
+      "imageUrl": null,
+      "totalUnits": 20,
+      "availableUnits": 20,
+      "unitPriceGbp": 12.3456,
+      "holders": 0,
+      "listingTier": "preview"
+    }
+  },
+  "invalidIssuance": {
+    "ok": true,
+    "asset": { "listingId": "listing_contract_01", "issuerId": "issuer_contract_01", "title": "Missing id", "createdAt": "2026-10-30T00:00:00.000Z", "imageUrl": null, "totalUnits": 20, "availableUnits": 20, "unitPriceGbp": 12.3456, "holders": 0 }
+  },
+  "validPolicy": {
+    "ok": true,
+    "policy": { "version": "coown-v1", "maxIssuanceUnits": 20, "maxOrderUnits": 20, "maxBuyoutUnits": 100 }
+  },
+  "invalidPolicy": {
+    "ok": true,
+    "policy": { "version": "coown-v1", "maxIssuanceUnits": 20, "maxOrderUnits": 0, "maxBuyoutUnits": 100 }
+  },
+  "validAssetPage": {
+    "ok": true,
+    "nextCursor": null,
+    "items": [{
+      "id": "asset_read_01",
+      "listingId": "listing_read_01",
+      "issuerId": "issuer_read_01",
+      "issuer": { "username": "issuer", "displayName": null, "avatar": null, "location": "GB" },
+      "title": "Read contract instrument",
+      "imageUrl": null,
+      "totalUnits": 100,
+      "availableUnits": 60,
+      "unitPriceGbp": 12.3456,
+      "unitPriceStable": 12.3456,
+      "settlementMode": "ONEZE",
+      "issuerJurisdiction": "England and Wales",
+      "marketMovePct24h": null,
+      "holders": 4,
+      "volume24hGbp": 987.65,
+      "bestBidGbp": 12.12,
+      "bestAskGbp": null,
+      "bidDepthUnits": 8,
+      "askDepthUnits": 0,
+      "isOpen": true,
+      "offeringStatus": "offering",
+      "marketStatus": "trading",
+      "createdAt": "2026-10-30T00:00:00.000Z",
+      "updatedAt": "2026-10-30T01:00:00.000Z"
+    }]
+  },
+  "validAssetDetail": {
+    "ok": true,
+    "item": {
+      "id": "asset_read_01",
+      "listingId": "listing_read_01",
+      "issuerId": "issuer_read_01",
+      "title": "Read contract instrument",
+      "imageUrl": null,
+      "totalUnits": 100,
+      "availableUnits": 60,
+      "unitPriceGbp": 12.3456,
+      "unitPriceStable": 12.3456,
+      "settlementMode": "ONEZE",
+      "issuerJurisdiction": "England and Wales",
+      "marketMovePct24h": null,
+      "holders": 4,
+      "volume24hGbp": 987.65,
+      "isOpen": true,
+      "createdAt": "2026-10-30T00:00:00.000Z",
+      "updatedAt": "2026-10-30T01:00:00.000Z",
+      "marketSnapshot": { "version": 1, "asOf": "2026-10-30T01:00:00.000Z", "sourceAsOf": "2026-10-30T00:59:00.000Z", "connectionStatus": "live", "lastExecutionPriceGbp": 12.25, "lastExecutionAt": null, "volume24hGbp": 987.65, "marketMovePct24h": null, "bestBidGbp": 12.12, "bestAskGbp": null },
+      "feeSchedule": { "managementFeePct": null, "performanceFeePct": 2.5, "platformFeePct": 1, "sourcingFeeGbp": 5 },
+      "listingTier": "listed",
+      "offeringStatus": "offering",
+      "marketStatus": "trading",
+      "capabilities": { "buy": true, "sell": true, "cancel": true, "buyoutAccept": false, "vote": true },
+      "custodyCoverageGbp": 10000.25,
+      "appraisalValueGbp": 1250.5,
+      "totalTradedValueGbp": 987.65,
+      "activeVerificationDemands": 0,
+      "tradingFeeRate": 0.01,
+      "legacyProviderNote": "forward-compatible extension"
+    }
+  },
+  "validLegacyAssetPage": {
+    "ok": true,
+    "assets": [{
+      "id": "asset_legacy_01",
+      "listingId": "listing_legacy_01",
+      "issuerId": "issuer_legacy_01",
+      "title": "Legacy projection",
+      "imageUrl": null,
+      "totalUnits": 1,
+      "availableUnits": 0,
+      "unitPriceGbp": 1.25,
+      "unitPriceStable": 1.25,
+      "settlementMode": "ONEZE",
+      "issuerJurisdiction": null,
+      "marketMovePct24h": null,
+      "holders": 1,
+      "volume24hGbp": null,
+      "isOpen": false,
+      "createdAt": "2026-10-30T00:00:00.000Z",
+      "updatedAt": "2026-10-30T00:00:00.000Z",
+      "legacyMoneyLabel": "GBP 1.2500"
+    }]
+  },
+  "validEmptyAssetPage": { "ok": true, "items": [] },
+  "invalidAssetPageMoney": {
+    "ok": true,
+    "items": [{ "id": "asset_read_01", "listingId": "listing_read_01", "issuerId": "issuer_read_01", "title": "Bad amount", "imageUrl": null, "totalUnits": 100, "availableUnits": 60, "unitPriceGbp": "12.3456", "unitPriceStable": 12.3456, "settlementMode": "ONEZE", "issuerJurisdiction": null, "marketMovePct24h": null, "holders": 4, "volume24hGbp": null, "isOpen": true, "createdAt": "2026-10-30T00:00:00.000Z", "updatedAt": "2026-10-30T01:00:00.000Z" }]
+  },
+  "validSyndicatePage": {
+    "ok": true,
+    "nextCursor": null,
+    "items": [{
+      "id": "syndicate_read_01",
+      "name": "Shared instrument pool",
+      "assetId": "asset_read_01",
+      "organizerId": "issuer_read_01",
+      "organizerUsername": "issuer",
+      "memberCap": 8,
+      "unitsTarget": 4,
+      "minContributionGbp": 10.25,
+      "maxContributionGbp": 150.75,
+      "termsNote": null,
+      "status": "open",
+      "members": [{ "id": "member_read_01", "userId": "issuer_read_01", "username": "issuer", "displayName": null, "avatar": null, "role": "organizer", "contributionGbp": 25.5, "joinedAt": "2026-10-30T00:00:00.000Z" }],
+      "executions": [{ "id": "execution_read_01", "kind": "contribution", "actorUsername": "issuer", "amountGbp": 25.5, "units": null, "note": null, "at": "2026-10-30T00:10:00.000Z" }],
+      "createdAt": "2026-10-30T00:00:00.000Z"
+    }]
+  },
+  "invalidSyndicateStatus": {
+    "ok": true,
+    "syndicate": { "id": "s", "name": "Pool", "assetId": "a", "organizerId": "u", "organizerUsername": "owner", "memberCap": 4, "unitsTarget": 2, "minContributionGbp": 10, "maxContributionGbp": 20, "status": "active", "createdAt": "2026-10-30T00:00:00.000Z" }
+  }
+}

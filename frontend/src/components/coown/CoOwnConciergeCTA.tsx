@@ -22,6 +22,7 @@ import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
+import { IconSize } from '../../theme/iconTokens';
 
 export type ConciergeReason = 'no_opposite_side' | 'wide_spread' | 'no_recent_trades' | 'halted' | 'restricted';
 
@@ -197,7 +198,7 @@ export function CoOwnConciergeCTA({
             <Text style={[styles.conciergeText, { color: colors.textSecondary }]}>
               Contact concierge
             </Text>
-            <AppIcon concept="forward" size={13} color="textMuted" decorative />
+            <AppIcon concept="forward" size={IconSize.xs} color="textMuted" decorative />
           </AnimatedPressable>
         )}
       </View>
@@ -300,7 +301,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.xs,
-    minHeight: 48,
+    minHeight: Control.row,
     paddingVertical: Space.smMd,
     borderRadius: Radius.md,
   },
@@ -315,7 +316,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Space.xs,
     minHeight: Control.row,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
   },

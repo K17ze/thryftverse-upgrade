@@ -57,7 +57,7 @@ export interface AppGlyphProps {
 // ── Constants ────────────────────────────────────────────────────────
 
 const VIEWBOX = 24;
-const STROKE_WIDTH = 1.9;
+const STROKE_WIDTH = 2;
 const STROKE_LINECAP = 'round';
 const STROKE_LINEJOIN = 'round';
 

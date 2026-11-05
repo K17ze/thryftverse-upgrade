@@ -1,7 +1,10 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { InboxTabParamList } from '../types';
-import { withScreenErrorBoundary } from '../../components/ScreenErrorBoundary';
+import {
+  ScreenBoundaryLayout,
+  withScreenErrorBoundary,
+} from '../../components/ScreenErrorBoundary';
 
 const Stack = createNativeStackNavigator<InboxTabParamList>();
 
@@ -24,7 +27,7 @@ const pushScreenOptions = {
  */
 export function InboxStack() {
   return (
-    <Stack.Navigator screenOptions={pushScreenOptions}>
+    <Stack.Navigator screenOptions={pushScreenOptions} layout={ScreenBoundaryLayout}>
       <Stack.Screen
         name="Inbox"
         getComponent={withScreenErrorBoundary(

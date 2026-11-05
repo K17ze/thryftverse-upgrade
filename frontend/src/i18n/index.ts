@@ -287,6 +287,13 @@ export const EN_TRANSLATIONS = {
   'listing.edit.titlePlaceholder': "e.g. Vintage Levi's 501 Denim Jacket",
   'listing.edit.descriptionPlaceholder': "Describe the item's condition, size, and details",
   'listing.edit.selectCategory': 'Select category',
+  'listing.edit.selectSubcategory': 'Select type',
+  'listing.edit.sustainability': 'Sustainability',
+  'listing.edit.materialComposition': 'Material composition',
+  'listing.edit.materialPlaceholder': 'e.g. 80% cotton, 20% polyester',
+  'listing.edit.weight': 'Weight (kg)',
+  'listing.edit.weightPlaceholder': 'e.g. 0.45',
+  'listing.edit.impactHelper': "Used to estimate the item's environmental impact.",
   'listing.edit.selectCondition': 'Select condition',
   'listing.edit.selectSize': 'Select size',
   'listing.edit.selectBrand': 'Select brand',
@@ -1209,6 +1216,7 @@ export const EN_TRANSLATIONS = {
   'bulkListing.emptyCta': 'Add item',
   'bulkListing.publishing': 'Publishing {done} of {total}…',
   'bulkListing.pickerCategory': 'Select category',
+  'bulkListing.pickerSubcategory': 'Select type',
   'bulkListing.pickerCondition': 'Select condition',
   'bulkListing.status.pending': 'Pending',
   'bulkListing.status.validating': 'Validating',
@@ -1235,6 +1243,7 @@ export const EN_TRANSLATIONS = {
   'bulkListing.field.price': 'Price ({code})',
   'bulkListing.field.brand': 'Brand',
   'bulkListing.field.category': 'Category',
+  'bulkListing.field.subcategory': 'Type',
   'bulkListing.field.condition': 'Condition',
   'bulkListing.field.size': 'Size',
   'bulkListing.field.optional': 'Optional',
@@ -1248,6 +1257,7 @@ export const EN_TRANSLATIONS = {
   'bulkListing.a11y.removePhoto': 'Remove photo',
   'bulkListing.a11y.addPhotos': 'Add photos',
   'bulkListing.a11y.selectCategory': 'Select category',
+  'bulkListing.a11y.selectSubcategory': 'Select type',
   'bulkListing.a11y.selectCondition': 'Select condition',
   'preview.badge': 'PREVIEW',
   'preview.noPhotos': 'No photos added',
@@ -1277,6 +1287,17 @@ export const EN_TRANSLATIONS = {
   'preview.mode.auction': 'Auction',
   'preview.mode.coOwn': 'Co-Own',
   'preview.mode.fixed': 'Fixed price',
+  'preview.spec.subcategory': 'Subcategory',
+  'preview.spec.sustainability': 'Sustainability',
+  'preview.spec.offers': 'Offers',
+  'preview.offers.accepted': 'Accepts offers',
+  'preview.offers.notAccepted': 'Does not accept offers',
+  'preview.offers.abovePct': 'Accepts offers from {pct}% of price',
+  'preview.section.auction': 'Auction',
+  'preview.auction.startingBid': 'Starting bid',
+  'preview.auction.reserve': 'Reserve price',
+  'preview.auction.duration': 'Duration',
+  'preview.auction.hours': '{hours}h',
   'bulkList.title': 'Bulk List',
   'bulkList.drafts': '{count} draft{plural}',
   'bulkList.addItem': 'Add item',
@@ -2028,6 +2049,7 @@ export const EN_TRANSLATIONS = {
   'listing.create.errorAddPhoto': 'Add at least one photo.',
   'listing.create.errorAddDescription': 'Add a description with at least 10 characters.',
   'listing.create.errorValidPrice': 'Enter a valid price greater than 0.',
+  'listing.create.errorValidWeight': 'Enter a valid weight up to 1000 kg.',
   'listing.create.acceptsOffersLabel': 'Accept offers',
   'listing.create.acceptsOffersHelperOn': 'Buyers can negotiate below your price. Turn off for a fixed-price listing.',
   'listing.create.acceptsOffersHelperOff': 'Fixed price — the Make offer button is hidden and offers are declined.',
@@ -2617,6 +2639,32 @@ export const ES_TRANSLATION_PATCH: Partial<Record<TranslationKey, string>> = {
   'commerce.order.statusDelivered': 'Entregado',
   'commerce.order.statusCancelled': 'Cancelado',
   'commerce.order.statusRefunded': 'Reembolsado',
+  // Sell-flow fleet keys. The same copy lives in the es.json namespaces
+  // (listing.edit.*, listing.create.*, preview.*, bulkListing.*), which the
+  // maintained-copy bridge resolves ahead of this table; these entries keep
+  // the flat table consistent for readers reaching it directly.
+  'listing.edit.selectSubcategory': 'Seleccionar tipo',
+  'listing.edit.sustainability': 'Sostenibilidad',
+  'listing.edit.materialComposition': 'Composición del material',
+  'listing.edit.materialPlaceholder': 'p. ej. 80 % algodón, 20 % poliéster',
+  'listing.edit.weight': 'Peso (kg)',
+  'listing.edit.weightPlaceholder': 'p. ej. 0,45',
+  'listing.edit.impactHelper': 'Se usa para estimar el impacto ambiental del artículo.',
+  'listing.create.errorValidWeight': 'Introduce un peso válido de hasta 1000 kg.',
+  'bulkListing.pickerSubcategory': 'Seleccionar tipo',
+  'bulkListing.field.subcategory': 'Tipo',
+  'bulkListing.a11y.selectSubcategory': 'Seleccionar tipo',
+  'preview.spec.subcategory': 'Subcategoría',
+  'preview.spec.sustainability': 'Sostenibilidad',
+  'preview.spec.offers': 'Ofertas',
+  'preview.offers.accepted': 'Acepta ofertas',
+  'preview.offers.notAccepted': 'No acepta ofertas',
+  'preview.offers.abovePct': 'Acepta ofertas desde el {pct} % del precio',
+  'preview.section.auction': 'Subasta',
+  'preview.auction.startingBid': 'Puja inicial',
+  'preview.auction.reserve': 'Precio de reserva',
+  'preview.auction.duration': 'Duración',
+  'preview.auction.hours': '{hours} h',
 };
 
 export const FR_TRANSLATION_PATCH: Partial<Record<TranslationKey, string>> = {
@@ -2955,6 +3003,32 @@ export const FR_TRANSLATION_PATCH: Partial<Record<TranslationKey, string>> = {
   'commerce.order.statusDelivered': 'Livre',
   'commerce.order.statusCancelled': 'Annule',
   'commerce.order.statusRefunded': 'Rembourse',
+  // Sell-flow fleet keys. The same copy lives in the fr.json namespaces
+  // (listing.edit.*, listing.create.*, preview.*, bulkListing.*), which the
+  // maintained-copy bridge resolves ahead of this table; these entries keep
+  // the flat table consistent for readers reaching it directly.
+  'listing.edit.selectSubcategory': 'Sélectionner un type',
+  'listing.edit.sustainability': 'Durabilité',
+  'listing.edit.materialComposition': 'Composition des matériaux',
+  'listing.edit.materialPlaceholder': 'p. ex. 80 % coton, 20 % polyester',
+  'listing.edit.weight': 'Poids (kg)',
+  'listing.edit.weightPlaceholder': 'p. ex. 0,45',
+  'listing.edit.impactHelper': "Sert à estimer l'impact environnemental de l'article.",
+  'listing.create.errorValidWeight': "Saisissez un poids valide jusqu'à 1000 kg.",
+  'bulkListing.pickerSubcategory': 'Sélectionner le type',
+  'bulkListing.field.subcategory': 'Type',
+  'bulkListing.a11y.selectSubcategory': 'Sélectionner le type',
+  'preview.spec.subcategory': 'Sous-catégorie',
+  'preview.spec.sustainability': 'Durabilité',
+  'preview.spec.offers': 'Offres',
+  'preview.offers.accepted': 'Accepte les offres',
+  'preview.offers.notAccepted': "N'accepte pas les offres",
+  'preview.offers.abovePct': 'Accepte les offres à partir de {pct} % du prix',
+  'preview.section.auction': 'Enchères',
+  'preview.auction.startingBid': 'Mise de départ',
+  'preview.auction.reserve': 'Prix de réserve',
+  'preview.auction.duration': 'Durée',
+  'preview.auction.hours': '{hours} h',
 };
 
 export const DE_TRANSLATION_PATCH: Partial<Record<TranslationKey, string>> = {
@@ -3293,6 +3367,32 @@ export const DE_TRANSLATION_PATCH: Partial<Record<TranslationKey, string>> = {
   'commerce.order.statusDelivered': 'Geliefert',
   'commerce.order.statusCancelled': 'Storniert',
   'commerce.order.statusRefunded': 'Erstattet',
+  // Sell-flow fleet keys. The same copy lives in the de.json namespaces
+  // (listing.edit.*, listing.create.*, preview.*, bulkListing.*), which the
+  // maintained-copy bridge resolves ahead of this table; these entries keep
+  // the flat table consistent for readers reaching it directly.
+  'listing.edit.selectSubcategory': 'Typ wählen',
+  'listing.edit.sustainability': 'Nachhaltigkeit',
+  'listing.edit.materialComposition': 'Materialzusammensetzung',
+  'listing.edit.materialPlaceholder': 'z. B. 80 % Baumwolle, 20 % Polyester',
+  'listing.edit.weight': 'Gewicht (kg)',
+  'listing.edit.weightPlaceholder': 'z. B. 0,45',
+  'listing.edit.impactHelper': 'Dient zur Schätzung der Umweltauswirkungen des Artikels.',
+  'listing.create.errorValidWeight': 'Gib ein gültiges Gewicht bis 1000 kg ein.',
+  'bulkListing.pickerSubcategory': 'Typ wählen',
+  'bulkListing.field.subcategory': 'Typ',
+  'bulkListing.a11y.selectSubcategory': 'Typ wählen',
+  'preview.spec.subcategory': 'Unterkategorie',
+  'preview.spec.sustainability': 'Nachhaltigkeit',
+  'preview.spec.offers': 'Angebote',
+  'preview.offers.accepted': 'Akzeptiert Angebote',
+  'preview.offers.notAccepted': 'Akzeptiert keine Angebote',
+  'preview.offers.abovePct': 'Akzeptiert Angebote ab {pct} % des Preises',
+  'preview.section.auction': 'Auktion',
+  'preview.auction.startingBid': 'Startgebot',
+  'preview.auction.reserve': 'Mindestpreis',
+  'preview.auction.duration': 'Dauer',
+  'preview.auction.hours': '{hours} Std.',
 };
 
 /**
@@ -3349,7 +3449,12 @@ function maintainedCopyInLanguage(
   // localeResources fills every gap with the English value, so a value equal to
   // English is not a translation in this language - it is the absence of one.
   if (value === undefined || value === english) return undefined;
-  return value;
+  // The namespaced catalogues mark their slots {{name}} for i18next; this
+  // table's interpolator reads {name}. A value crossing into the single-brace
+  // world here gets its markers rewritten once - the catalogues stay in the
+  // syntax their own renderer fills, which is also what the
+  // i18nWalletAttentionCopy catalogue audit requires.
+  return value.replace(/\{\{([A-Za-z0-9_]+)\}\}/g, '{$1}');
 }
 
 const overrideCache = new Map<SupportedLocale, LegacyOverrides>();

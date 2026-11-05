@@ -1,7 +1,12 @@
 import { sanitizeDecimalInput, sanitizeIntegerInput } from './currencyAuthoringFlows';
-import type { ListingFieldKey } from '../contracts/listingCategoryPolicy';
 import type { ListingMode } from '../components/listing/ListingModeSelector';
 import { getListingModeOptions } from '../components/listing/ListingModeSelector';
+
+// Publish-error validation lives in the unified module (F1) — re-exported
+// here so existing `utils/sellScreenLogic` importers (AIPoweredListingScreen,
+// tests) keep compiling against the same signatures.
+export { buildPublishErrors } from '../hooks/sell/listingValidation';
+export type { PublishErrorInput } from '../hooks/sell/listingValidation';
 
 export type PickerMode = 'Brand' | 'Size' | 'Condition' | 'Category' | 'Subcategory' | 'Format' | null;
 
@@ -84,55 +89,6 @@ export function computeDiscount(originalPrice: string, price: string): { hasDisc
   const hasDiscount = orig > 0 && curr > 0 && curr < orig;
   if (!hasDiscount) return { hasDiscount: false, discountPercent: 0 };
   return { hasDiscount: true, discountPercent: Math.round(((orig - curr) / orig) * 100) };
-}
-
-export interface PublishErrorInput {
-  missingRequired: ListingFieldKey[];
-  listingMode: ListingMode;
-  trimmedDescription: string;
-  numericPrice: number;
-  shareCountInput: string;
-  sharePriceInput: string;
-  authPhotosLength: number;
-  startingBid: string;
-}
-
-export function buildPublishErrors(input: PublishErrorInput): Record<string, string> {
-  const nextErrors: Record<string, string> = {};
-
-  for (const field of input.missingRequired) {
-    switch (field) {
-      case 'title': nextErrors.title = 'Add a title.'; break;
-      case 'category': nextErrors.category = 'Select a category.'; break;
-      case 'size': nextErrors.size = 'Choose a size.'; break;
-      case 'condition': nextErrors.condition = 'Choose a condition.'; break;
-      case 'images': nextErrors.photos = 'Add at least one photo before publishing.'; break;
-      case 'description':
-        if (!input.trimmedDescription || input.trimmedDescription.length < 10)
-          nextErrors.description = 'Add a description with at least 10 characters.';
-        break;
-      case 'price':
-        if (!Number.isFinite(input.numericPrice) || input.numericPrice <= 0)
-          nextErrors.price = 'Enter a valid price greater than 0.';
-        break;
-      default: break;
-    }
-  }
-
-  if (input.listingMode === 'co_own') {
-    const shareCount = Math.floor(Number(input.shareCountInput));
-    const sharePrice = Number(sanitizeDecimalInput(input.sharePriceInput));
-    if (!Number.isFinite(shareCount) || shareCount <= 0) nextErrors.shareCount = 'Enter a valid share count.';
-    if (!Number.isFinite(sharePrice) || sharePrice <= 0) nextErrors.sharePrice = 'Enter a valid share price.';
-    if (input.authPhotosLength === 0) nextErrors.authPhotos = 'Attach authentication photos before issuing co-own units.';
-  }
-
-  if (input.listingMode === 'auction') {
-    const bid = Number(sanitizeDecimalInput(input.startingBid));
-    if (!Number.isFinite(bid) || bid <= 0) nextErrors.startingBid = 'Enter a valid starting bid greater than 0.';
-  }
-
-  return nextErrors;
 }
 
 /**

@@ -33,7 +33,7 @@ import Reanimated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import { useReanimatedKeyboardAnimation, useKeyboardState } from 'react-native-keyboard-controller';
-import { Control, Radius, Space, Typography } from '../../../theme/designTokens';
+import { Control, Radius, Space, Stroke, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -169,7 +169,7 @@ export function InlineTextEditor({
     ? draft.boxColor ?? appearance.background?.color ?? parseHexToColor(appearance.backgroundColor ?? '') ?? WHITE
     : selectedFill ?? appearance.fill ?? parseHexToColor(appearance.textColor ?? '') ?? WHITE;
   const colorPanelMaxHeight = Math.max(Control.row, Math.min(320,
-    screenHeight - Math.max(0, keyboardHeight) - Math.max(insets.top, 12) - Control.row - Space.lg * 2));
+    screenHeight - Math.max(0, keyboardHeight) - Math.max(insets.top, 12) - Control.row - Space.xxl));
   const previewUnitScale = metrics.unitScale * layer.scale;
   const measurementKey = textMeasurementKey(draft, canvasWidth, canvasHeight,
     [metrics.fontId, metrics.fontSize, metrics.lineHeight, metrics.letterSpacing, metrics.uppercase]);
@@ -606,7 +606,7 @@ function createStyles(colors: ThemeColors) {
     width: 22,
     height: 22,
     borderRadius: Radius.full,
-    borderWidth: 1,
+    borderWidth: Stroke.standard,
     borderColor: colors.scrimTextPrimary,
   },
   pillPressed: {
@@ -616,7 +616,7 @@ function createStyles(colors: ThemeColors) {
     width: 22,
     height: 22,
     borderRadius: Radius.sm,
-    borderWidth: 1,
+    borderWidth: Stroke.standard,
     borderColor: colors.scrimTextPrimary,
     justifyContent: 'center',
     alignItems: 'center',

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Control } from '../../../theme/designTokens';
+import { Control, HitSlop, Space } from '../../../theme/designTokens';
 import { IconSize, type IoniconsGlyphName } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
 import { FontFamily } from '../../../theme/fontFamily';
@@ -74,7 +74,7 @@ export function CommerceDetailUnavailableInline({
       {onRetry ? (
         <Pressable
           onPress={onRetry}
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityLabel="Retry"
           accessibilityRole="button"
           style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
@@ -101,10 +101,10 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     flexShrink: 1 },
   icon: {
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   copy: {
     flexShrink: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   title: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight },
   retry: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },

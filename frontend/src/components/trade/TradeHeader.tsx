@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
-import { Space } from '../../theme/designTokens';
+import { Control, Space } from '../../theme/designTokens'
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Headline } from '../ui/Text';
 
@@ -84,7 +84,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
-    minHeight: 56,
+    minHeight: Control.topBar,
   },
   leftSlot: {
     width: 44,

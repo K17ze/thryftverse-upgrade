@@ -29,6 +29,7 @@ interface EnhanceControlsProps {
   setAiPhase: (p: AiPhase) => void;
   onRetryCapability: () => void;
   onRunAiApply: () => void;
+  onCancelAiApply: () => void;
   onRevertAi: () => void;
 }
 
@@ -50,6 +51,7 @@ export function EnhanceControls({
   setAiPhase,
   onRetryCapability,
   onRunAiApply,
+  onCancelAiApply,
   onRevertAi,
 }: EnhanceControlsProps) {
   return (
@@ -97,9 +99,10 @@ export function EnhanceControls({
       ) : null}
 
       {aiPhase === 'submitting' ? (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <Spinner size={16} tone="neutral" />
           <p className="text-caption text-text-secondary">Enhancing…</p>
+          <button type="button" onClick={onCancelAiApply} className="text-caption font-semibold text-danger-text underline">Cancel job</button>
         </div>
       ) : null}
 

@@ -5,7 +5,8 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { DiscoveryPhoto } from '../../presentation/discoveryGallery';
-import { Space } from '../../theme/designTokens';
+import { Radius, Space } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 
 type Media = DiscoveryPhoto;
 interface Props {
@@ -61,7 +62,7 @@ export function DiscoveryMediaPager({ media, width, height, title, onOpen, onLon
           <Pressable style={({ pressed }) => [{ width, height }, pressed && styles.pressed]} accessible={false}
             onPress={(event) => { event.stopPropagation(); onOpen(item.uri); }}
             onLongPress={onLongPress ? (event) => { event.stopPropagation(); onLongPress(); } : undefined}
-            delayLongPress={350}>
+            delayLongPress={Motion.gestures.longPressMs}>
             <MediaPreview uri={item.uri} blurhash={item.blurhash}
               posterUri={item.blurhash ? undefined : item.lqip}
               derivatives={item.derivatives} focalPoint={item.focalPoint}
@@ -80,6 +81,6 @@ export function DiscoveryMediaPager({ media, width, height, title, onOpen, onLon
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.96 },
-  counter: { position: 'absolute', bottom: 8, right: 8, borderRadius: 8, paddingHorizontal: Space.sm, paddingVertical: Space.xs },
+  counter: { position: 'absolute', bottom: Space.sm, right: Space.sm, borderRadius: Radius.md, paddingHorizontal: Space.sm, paddingVertical: Space.xs },
   counterText: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, fontVariant: ['tabular-nums'] },
 });

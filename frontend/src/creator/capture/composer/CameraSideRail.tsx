@@ -13,13 +13,10 @@ import { styles } from '../CreatorCameraStyles';
 // (content-desc on the camera_mode_icon_image_view column), leaving the
 // bottom bar to Memories(gallery) + shutter + the lens strip.
 //
-// "Sounds" is intentionally absent: the only audio surface in the build
-// (tools/audio/AudioBrowserSheet) has no library backend — its own header
-// documents the honest empty state — and CreatorInitialMedia carries no
-// capture-time audio field, so a rail entry would open a sheet in which
-// nothing can be selected or persisted. Per the truthfulness gate a dead
-// rail button is worse than a missing one; wire it when a real audio
-// backend + a capture-time audio contract exist.
+// "Sounds" is absent from the capture rail because this rail controls the
+// camera session itself. The composition editor has a separate music sheet
+// for uploading a finalized audio track; CreatorInitialMedia still has no
+// capture-time audio field for this camera surface to persist.
 //
 // Transparent 44pt targets over the top scrim — glyph legibility comes
 // from the gradient, not plates. Icons ride the creator rail band

@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../navigation/types';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   confirmPlatformPayPayment,
@@ -119,6 +121,13 @@ type SavedPaymentMethodInput = {
 export interface UseCheckoutPaymentFlowOptions {
   itemId: string;
   item: Listing | undefined;
+  /**
+   * Units to buy (migration 392). Comes from the item page's quantity selector
+   * through the Checkout route param; the server re-validates it against live
+   * stock under a row lock, so a stale value is rejected, never silently sold.
+   * Omitted → the server defaults to 1.
+   */
+  quantity?: number;
   /** Order-bound checkout: resume this existing order instead of creating
    *  one. The order is the target — never cancelled as "stale". */
   boundOrderId?: string;
@@ -167,6 +176,7 @@ export interface UseCheckoutPaymentFlowOptions {
 export function useCheckoutPaymentFlow({
   itemId,
   item,
+  quantity,
   boundOrderId,
   boundReservationId,
   boundOrder,
@@ -185,7 +195,7 @@ export function useCheckoutPaymentFlow({
   setHasAttemptedPay,
   applyServerOrder,
 }: UseCheckoutPaymentFlowOptions) {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const { refreshListings } = useBackendData();
   const { isOffline } = useConnectivity();
@@ -720,6 +730,10 @@ export function useCheckoutPaymentFlow({
           listingId,
           idempotencyKey: orderIdempotencyKeyRef.current,
           shippingQuoteId: postageOption.quoteId!,
+          // Units chosen on the item page. The server re-validates against live
+          // stock under a row lock (409 INSUFFICIENT_STOCK) and prices from the
+          // quote, so this is a request, never an assumption.
+          quantity: quantity !== undefined && quantity > 1 ? quantity : undefined,
           addressId: savedAddressId,
           paymentMethodId: boundPaymentMethodId,
           paymentGatewayId: useOnezePayment ? 'oneze_internal' : undefined,

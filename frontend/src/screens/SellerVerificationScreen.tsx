@@ -359,7 +359,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: LetterSpacing.wide + 0.08,
-      marginTop: Space.xs - 2 },
+      marginTop: Space.xxs },
     summaryDivider: {
       width: Stroke.standard,
       height: Space.xl },
@@ -370,7 +370,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: LetterSpacing.wide + 0.18,
       marginBottom: Space.sm,
-      marginLeft: Space.xs - 2 },
+      marginLeft: Space.xxs },
     demandCard: {
       paddingVertical: Space.md,
       paddingHorizontal: Space.md },
@@ -387,7 +387,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.md },
     assetInfo: {
       flex: 1,
-      gap: Space.xs - 2 },
+      gap: Space.xxs },
     assetTitle: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -419,7 +419,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.sm,
       marginLeft: Control.hit + Space.sm,
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       borderRadius: Radius.md },
     actionPromptText: {
       fontSize: TypographyV2.meta.size,

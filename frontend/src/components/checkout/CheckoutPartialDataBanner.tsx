@@ -3,9 +3,10 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
-import { Space, FontFamily, Stroke, Control } from '../../theme/designTokens';
+import { Control, FontFamily, HitSlop, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { IconSize } from '../../theme/iconTokens';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -31,7 +32,7 @@ function CheckoutPartialDataBannerBase({ icon, message, actionLabel, onAction }:
       <Pressable
         style={styles.action}
         onPress={onAction}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
         accessibilityRole="button"
         accessibilityLabel={actionLabel}
         accessibilityHint="Retry loading the missing checkout details"
@@ -54,7 +55,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginHorizontal: Space.md,
     marginTop: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: RadiusRoleValue.mediaThumbnail,
     borderWidth: Stroke.hairline,
     borderColor: colors.warningBorder,
@@ -69,15 +70,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.warningText,
   },
   action: {
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs + 1,
     borderRadius: RadiusRoleValue.compactControl,
     borderWidth: Stroke.standard,
     minHeight: Control.chromeCompact,
     justifyContent: 'center',
-    // TODO: replace `${colors.warningText}80` and `${colors.surfaceAlt}99` with tokens when available
-    borderColor: `${colors.warning}80`,
-    backgroundColor: `${colors.surfaceAlt}99`,
+    borderColor: colors.warningBorder,
+    backgroundColor: colors.surface,
   },
   actionText: {
     fontSize: TypographyV2.meta.size,

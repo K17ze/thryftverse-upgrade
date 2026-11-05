@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { FlagshipState } from '../flagship';
@@ -10,7 +10,7 @@ import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { DiscoveryPeopleResultRow } from './DiscoveryPeopleResultRow';
 import { DiscoveryPeopleSkeleton } from './DiscoveryPeopleSkeleton';
 import { createUnifiedDiscoveryStyles, DISCOVERY_GRID_PADDING } from './unifiedDiscoveryStyles';
-import { FontFamily, Radius, Space, HitSlop } from '../../theme/designTokens';
+import { Control, FeedLayout, FontFamily, Radius, Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -72,8 +72,8 @@ const createFilterChipStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xsSm,
-    paddingHorizontal: Space.sm + 2,
-    minHeight: 32,
+    paddingHorizontal: Space.smPlus,
+    minHeight: Control.chromeCompact,
     borderRadius: Radius.full,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
@@ -83,7 +83,7 @@ const createFilterChipStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textSecondary },
   clearAll: {
     paddingHorizontal: Space.xs,
-    minHeight: 32,
+    minHeight: Control.chromeCompact,
     justifyContent: 'center' },
   clearAllText: {
     fontSize: TypographyV2.meta.size,
@@ -157,8 +157,11 @@ export function DiscoverySearchResultsView({
     priceMin: number | null;
     priceMax: number | null;
     openToOffers?: boolean;
+    /** Seller-rating floor (0-5). Rendered as its own removable chip — an applied
+     *  filter the buyer cannot see or dismiss is a filter that looks like magic. */
+    minSellerRating?: number | null;
   };
-  onRemoveFilter?: (kind: 'brand' | 'size' | 'condition' | 'price' | 'offers', value?: string) => void;
+  onRemoveFilter?: (kind: 'brand' | 'size' | 'condition' | 'price' | 'offers' | 'rating', value?: string) => void;
   /** True when the backend reported a retrieval fallback (typo-tolerant /
    *  substring path) — surfaces the honest "similar items" note. */
   usedFallback?: boolean;
@@ -190,6 +193,11 @@ export function DiscoverySearchResultsView({
   const pageFailureStyles = useMemo(() => createPageFailureStyles(colors), [colors]);
   const chipStyles = useMemo(() => createFilterChipStyles(colors), [colors]);
   const scrollRef = useRef<any>(null);
+  // Columns come from the published ladder (FeedLayout.columnsFor — the
+  // same rung the feed assembly authors spans against), so search results
+  // hold the same column count as the discovery grid they replace.
+  const { width: windowWidth } = useWindowDimensions();
+  const gridColumns = FeedLayout.columnsFor(windowWidth);
 
   // Removable applied-filter chips — one per active dimension (price, each
   // brand, each size, condition). Built only when the caller supplies both
@@ -199,7 +207,7 @@ export function DiscoverySearchResultsView({
     if (!appliedFilters || !onRemoveFilter || activeFilterCount === 0) return [];
     const fiat = { displayMode: 'fiat' as const };
     const chips: { key: string; label: string; a11y: string; onRemove: () => void }[] = [];
-    const { brands, sizes, condition, priceMin, priceMax, openToOffers } = appliedFilters;
+    const { brands, sizes, condition, priceMin, priceMax, openToOffers, minSellerRating } = appliedFilters;
     if (priceMin != null || priceMax != null) {
       // Filter bounds are GBP — format via the fiat formatter so a non-GBP
       // user sees converted amounts on the chip.
@@ -244,6 +252,15 @@ export function DiscoverySearchResultsView({
         label: t('common:filters.openToOffers'),
         a11y: t('common:filters.removeOffers'),
         onRemove: () => onRemoveFilter('offers') });
+    }
+    if (minSellerRating != null) {
+      // Rendered from the value the request actually sent, so the chip can never
+      // claim a floor that is not being applied.
+      chips.push({
+        key: 'sellerRating',
+        label: t('filters:applied.sellerRating', { rating: String(minSellerRating) }),
+        a11y: t('common:filters.removeSellerRating'),
+        onRemove: () => onRemoveFilter('rating') });
     }
     return chips;
   }, [appliedFilters, onRemoveFilter, activeFilterCount, t, formatFromFiat]);
@@ -374,7 +391,7 @@ export function DiscoverySearchResultsView({
                 onPress={onClearFilters}
                 accessibilityRole="button"
                 accessibilityLabel={t('common:filters.clearAllA11y')}
-                hitSlop={8}
+                hitSlop={HitSlop.around(IconSize.micro)}
               >
                 <Text style={chipStyles.clearAllText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   {t('common:buttons.clearAll')}
@@ -391,7 +408,7 @@ export function DiscoverySearchResultsView({
               onPress={onClearFilters}
               accessibilityRole="button"
               accessibilityLabel={t('common:filters.clearAllA11y')}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.micro)}
             >
               <Text style={styles.clearFiltersText}>{t('common:buttons.clearAll')}</Text>
             </Pressable>
@@ -403,7 +420,7 @@ export function DiscoverySearchResultsView({
         isSearching && units.length === 0 ? (
           // Skeleton, not a spinner — the loading frame matches the final
           // masonry geometry so results land without a layout shift.
-          <MasonrySkeleton numColumns={3} itemCount={9} />
+          <MasonrySkeleton numColumns={gridColumns} itemCount={9} />
         ) : searchError && units.length === 0 ? (
           <View style={styles.stateWrap}>
             <FlagshipState
@@ -444,7 +461,7 @@ export function DiscoverySearchResultsView({
             onLookPress={onLookPress}
             onPosterPress={onPosterPress}
             onMoodboardPress={onMoodboardPress}
-            numColumns={3}
+            numColumns={gridColumns}
             scrollRef={scrollRef}
             onItemSaveToggle={onItemSaveToggle}
             onItemSaveLongPress={onItemSaveLongPress}
@@ -472,7 +489,7 @@ export function DiscoverySearchResultsView({
             onPress={onRetryPage}
             accessibilityRole="button"
             accessibilityLabel={t('results.retryMore')}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.compact)}
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
           >
             <Text style={pageFailureStyles.pageErrorRetry} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>

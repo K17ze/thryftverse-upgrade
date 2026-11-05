@@ -93,7 +93,7 @@ export const FilterSheet = memo(function FilterSheet({
         <Text accessibilityRole="header" style={styles.filterSheetTitle}>Filter & Sort</Text>
         <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel="Close filters"
           style={({ pressed }) => [styles.closeButton, pressed && styles.filterOptionPressed]}>
-          <AppIcon name="close" size={22} color="textPrimary" accessible={false} />
+          <AppIcon name="close" size={IconSize.standard} color="textPrimary" accessible={false} />
         </Pressable>
       </View>}
       footer={<View style={styles.filterActionsRow}>
@@ -285,8 +285,8 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 48,
-      paddingVertical: Space.sm + 2,
+      minHeight: Control.row,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: 0,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle },
@@ -314,8 +314,8 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 48,
-      paddingVertical: Space.sm + 2,
+      minHeight: Control.row,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: 0,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle },
@@ -354,7 +354,7 @@ function createStyles(colors: ThemeColors) {
     filterResetBtn: {
       minHeight: Control.row,
       justifyContent: 'center',
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingHorizontal: Space.lg,
       borderRadius: Radius.md },
     filterResetText: {

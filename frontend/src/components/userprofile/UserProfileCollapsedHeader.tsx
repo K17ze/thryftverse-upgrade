@@ -8,7 +8,7 @@ import Reanimated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily, Elevation, Control } from '../../theme/designTokens';
+import { ButtonGeometry, Control, Elevation, FontFamily, Space, State, ZIndex } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { CachedImage } from '../CachedImage';
@@ -100,7 +100,7 @@ export function UserProfileCollapsedHeader({
           <CachedImage
             uri={displayAvatar}
             style={styles.collapsedAvatar}
-            containerStyle={{ width: 28, height: 28, borderRadius: RadiusRoleValue.pillAvatar }}
+            containerStyle={{ width: Space.lg + Space.xs, height: Space.lg + Space.xs, borderRadius: RadiusRoleValue.pillAvatar }}
             contentFit="cover"
           />
         ) : (
@@ -145,7 +145,7 @@ export function UserProfileCollapsedHeader({
 
 const styles = StyleSheet.create({
   collapsedHeader: {
-    position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10,
+    position: 'absolute', top: 0, left: 0, right: 0, zIndex: ZIndex.elevated,
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: Space.sm, height: COLLAPSED_BAR_HEIGHT,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -156,13 +156,14 @@ const styles = StyleSheet.create({
   collapsedAvatar: { width: Space.lg + Space.xs, height: Space.lg + Space.xs, borderRadius: RadiusRoleValue.pillAvatar, alignItems: 'center', justifyContent: 'center' },
   collapsedAvatarMonogram: {},
   collapsedAvatarInitials: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.bold },
-  collapsedTitle: { fontSize: TypographyV2.priceList.size, fontFamily: FontFamily.semibold, letterSpacing: TypographyV2.priceList.letterSpacing - 0.1, flexShrink: 1 },
-  collapsedRight: { flexDirection: 'row', alignItems: 'center', gap: Space.xs + 2 },
-  collapsedFollowBtn: { height: Control.row, paddingHorizontal: Space.md + 2, borderRadius: RadiusRoleValue.contentBlock, alignItems: 'center', justifyContent: 'center' },
+  collapsedTitle: { fontSize: TypographyV2.priceList.size, fontFamily: FontFamily.semibold, letterSpacing: TypographyV2.priceList.letterSpacing, flexShrink: 1 },
+  collapsedRight: { flexDirection: 'row', alignItems: 'center', gap: Space.xsSm },
+  // Labelled CTA — comp_button grammar: 48pt box, Radius.xl (16) corner.
+  collapsedFollowBtn: { height: Control.row, paddingHorizontal: ButtonGeometry.lg.paddingHorizontal, borderRadius: ButtonGeometry.lg.radius, alignItems: 'center', justifyContent: 'center' },
   collapsedFollowingBtn: { borderWidth: StyleSheet.hairlineWidth },
   collapsedFollowActiveBtn: {},
   collapsedFollowText: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.semibold },
   collapsedFollowActiveText: {},
   collapsedIconBtn: { width: Control.hit, height: Control.hit, borderRadius: RadiusRoleValue.pillAvatar, alignItems: 'center', justifyContent: 'center' },
-  btnDisabled: { opacity: 0.5 },
+  btnDisabled: { opacity: State.disabledOpacity },
 });

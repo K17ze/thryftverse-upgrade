@@ -70,6 +70,9 @@
       "closePickerHint": "关闭选择器面板",
       "goBack": "返回",
       "backHint": "返回上一个屏幕"
+    },
+    "filters": {
+      "removeSellerRating": "移除卖家评分筛选条件"
     }
   },
   "home": {
@@ -188,6 +191,27 @@
     "follow": {
       "following": "关注中",
       "follow": "关注"
+    }
+  },
+  "filters": {
+    "sizes": {
+      "searchPlaceholder": "搜索尺码",
+      "clearA11y": "清除尺码搜索"
+    },
+    "sections": {
+      "sellerRating": "卖家评分"
+    },
+    "sellerRating": {
+      "any": "不限",
+      "anyA11y": "不限卖家评分",
+      "fourAndUp": "4★ 及以上",
+      "fourAndUpA11y": "卖家评分 4 分（满分 5 分）及以上",
+      "fourPointEightAndUp": "4.8★ 及以上",
+      "fourPointEightAndUpA11y": "卖家评分 4.8 分（满分 5 分）及以上",
+      "unratedNote": "不显示暂无评分的卖家。"
+    },
+    "applied": {
+      "sellerRating": "{{rating}}★ 及以上"
     }
   },
   "settings": {
@@ -362,13 +386,23 @@
     }
   },
   "profile": {
-    "userProfile": "{{name}} 的个人主页"
+    "userProfile": "{{name}} 的个人主页",
+    "tabs": {
+      "boards": "画板"
+    },
+    "states": {
+      "loadingBoards": "正在加载画板",
+      "loadErrorBoards": "无法加载画板",
+      "emptyBoardsTitle": "{{username}}还没有创建任何画板…",
+      "emptyBoardsBody": ""
+    }
   },
   "listing": {
     "create": {
       "title": "出售",
       "createListing": "创建商品",
       "editTitle": "编辑商品",
+      "errorValidWeight": "请输入不超过 1000 千克的有效重量。",
       "listingTitle": "标题",
       "description": "描述",
       "price": "价格",
@@ -435,6 +469,13 @@
       "titlePlaceholder": "例如：复古 Levi's 501 牛仔外套",
       "descriptionPlaceholder": "描述商品的状况、尺码和细节",
       "selectCategory": "选择分类",
+      "selectSubcategory": "选择类型",
+      "sustainability": "可持续性",
+      "materialComposition": "材质成分",
+      "materialPlaceholder": "例如：80% 棉，20% 聚酯纤维",
+      "weight": "重量（千克）",
+      "weightPlaceholder": "例如：0.45",
+      "impactHelper": "用于估算商品的环境影响。",
       "selectCondition": "选择状况",
       "selectSize": "选择尺码",
       "selectBrand": "选择品牌",
@@ -489,7 +530,8 @@
       "removeAttachment": "移除附件",
       "addAttachment": "添加附件",
       "openCamera": "打开相机",
-      "quickReply": "快捷回复：{{label}}"
+      "quickReply": "快捷回复：{{label}}",
+      "attachmentPreviewA11y": "附件 {{index}} 预览"
     },
     "conversation": {
       "title": "消息",
@@ -539,7 +581,9 @@
       "listingHint": "打开商品详情页",
       "scrollToBottom": "滚动到底部{{unread}}",
       "scrollToBottomHint": "滚动到最新消息",
-      "unread": "，{{count}} 条未读"
+      "unread": "，{{count}} 条未读",
+      "boughtBefore": "之前从这位卖家那里买过",
+      "soldBefore": "之前卖给过这位买家"
     },
     "requests": {
       "title": "消息请求",
@@ -789,6 +833,7 @@
       "subtotal": "小计",
       "shipping": "运费",
       "tax": "税费",
+      "vatIncluded": "含增值税",
       "total": "总计",
       "payNow": "立即支付",
       "paymentMethod": "支付方式",
@@ -1142,6 +1187,7 @@
     "tabs": {
       "shop": "店铺",
       "looks": "穿搭",
+      "boards": "画板",
       "about": "关于",
       "reviews": "评价"
     },
@@ -1161,6 +1207,14 @@
       "emptyTitle": "暂无穿搭",
       "emptySubtitle": "创建您的第一个穿搭，展示您的风格。",
       "createLook": "创建穿搭"
+    },
+    "boards": {
+      "errorTitle": "无法加载您的画板",
+      "errorSubtitle": "请检查网络连接后重试。",
+      "tryAgain": "重试",
+      "emptyTitle": "暂无画板",
+      "emptySubtitle": "创建您的第一个画板，收集您的灵感。",
+      "createBoard": "创建画板"
     },
     "about": {
       "coOwnPortfolio": "共有组合",
@@ -1219,6 +1273,7 @@
       "holidayMode": "假日模式已开启 — 点击管理",
       "importListingsHint": "从 eBay 或文件导入商品目录",
       "loadingLooks": "正在加载您的穿搭",
+      "loadingBoards": "正在加载您的画板",
       "viewCoOwnPortfolio": "查看共有组合",
       "viewCoOwnPortfolioHint": "打开您的共有持仓中心",
       "dismissCompletion": "关闭资料完善提示",
@@ -2113,28 +2168,28 @@
   },
   "creator": {
     "effects": {
-     "title": "效果",
-     "closeHint": "关闭效果面板",
-     "done": "完成",
-     "doneHint": "关闭效果面板",
-     "styleEntry": "风格效果",
-     "styleEntryHint": "浏览照片效果",
-     "rail": "滤镜预设",
-     "railHint": "左右滑动可浏览滤镜。按住可与原图对比。",
-     "intensity": "滤镜强度",
-     "intensityHint": "调整滤镜强度",
-     "none": "无滤镜",
-     "noneHint": "移除已应用的滤镜",
-     "thumbLabel": "{{name}}滤镜预览",
-     "thumbHint": "为你的照片应用{{name}}滤镜",
-     "auto": "自动",
-     "applied": "已应用",
-     "autoLabel": "自动色彩校正",
-     "autoRemoveHint": "移除自动色彩校正",
-     "autoApplyHint": "一键应用色彩校正",
-     "empty": "选择一张照片"
-  },
-   "adjust": {
+      "title": "效果",
+      "closeHint": "关闭效果面板",
+      "done": "完成",
+      "doneHint": "关闭效果面板",
+      "styleEntry": "风格效果",
+      "styleEntryHint": "浏览照片效果",
+      "rail": "滤镜预设",
+      "railHint": "左右滑动可浏览滤镜。按住可与原图对比。",
+      "intensity": "滤镜强度",
+      "intensityHint": "调整滤镜强度",
+      "none": "无滤镜",
+      "noneHint": "移除已应用的滤镜",
+      "thumbLabel": "{{name}}滤镜预览",
+      "thumbHint": "为你的照片应用{{name}}滤镜",
+      "auto": "自动",
+      "applied": "已应用",
+      "autoLabel": "自动色彩校正",
+      "autoRemoveHint": "移除自动色彩校正",
+      "autoApplyHint": "一键应用色彩校正",
+      "empty": "选择一张照片"
+    },
+    "adjust": {
       "exposure": "曝光",
       "contrast": "对比度",
       "highlights": "高光",
@@ -2471,18 +2526,18 @@
     }
   },
   "ageGate": {
-      "statement": "你必须年满 18 岁才能使用 Thryftverse。",
-      "declaration": "这是保存在你设备上的自我声明。某些功能日后可能需要验证年龄。",
-      "confirm": "我已年满 18 岁",
-      "confirmLabel": "确认我已年满 18 岁",
-      "confirmHint": "确认你已年满 18 岁并继续进入市场",
-      "under": "我未满 18 岁",
-      "underLabel": "告知我未满 18 岁",
-      "underHint": "表示你未达到要求的年龄",
-      "deniedTitle": "Thryftverse 仅面向 18 岁及以上用户",
-      "deniedBody": "此应用仅向 18 岁及以上的用户开放。",
-      "close": "关闭应用",
-      "iosCloseHint": "从屏幕底部向上轻扫即可关闭应用。"
+    "statement": "你必须年满 18 岁才能使用 Thryftverse。",
+    "declaration": "这是保存在你设备上的自我声明。某些功能日后可能需要验证年龄。",
+    "confirm": "我已年满 18 岁",
+    "confirmLabel": "确认我已年满 18 岁",
+    "confirmHint": "确认你已年满 18 岁并继续进入市场",
+    "under": "我未满 18 岁",
+    "underLabel": "告知我未满 18 岁",
+    "underHint": "表示你未达到要求的年龄",
+    "deniedTitle": "Thryftverse 仅面向 18 岁及以上用户",
+    "deniedBody": "此应用仅向 18 岁及以上的用户开放。",
+    "close": "关闭应用",
+    "iosCloseHint": "从屏幕底部向上轻扫即可关闭应用。"
   },
   "pulseFeed": {
     "filter": {
@@ -2532,6 +2587,86 @@
         "opsAlert": "服务告警",
         "safetyOutcome": "安全审核已完成"
       }
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "选择类型",
+    "field": {
+      "subcategory": "类型"
+    },
+    "a11y": {
+      "selectSubcategory": "选择类型"
+    }
+  },
+  "preview": {
+    "spec": {
+      "subcategory": "子分类",
+      "sustainability": "可持续性",
+      "offers": "出价"
+    },
+    "section": {
+      "auction": "拍卖"
+    },
+    "auction": {
+      "startingBid": "起拍价",
+      "reserve": "保留价",
+      "duration": "时长",
+      "hours": "{{hours}}小时"
+    },
+    "offers": {
+      "accepted": "接受出价",
+      "notAccepted": "不接受出价",
+      "abovePct": "接受不低于价格 {{pct}}% 的出价"
+    }
+  },
+  "sell": {
+    "form": {
+      "fields": {
+        "title": "标题",
+        "description": "描述",
+        "price": "价格",
+        "category": "分类",
+        "subcategory": "子分类",
+        "brand": "品牌",
+        "size": "尺码",
+        "condition": "成色",
+        "images": "照片",
+        "shippingMethod": "配送方式",
+        "shippingPayer": "运费承担方"
+      },
+      "ready": "准备发布",
+      "missing": "缺少：{{fields}}",
+      "suggested": "建议：{{fields}}",
+      "counter": "{{count}}/{{max}}"
+    },
+    "templates": {
+      "label": "商品模板",
+      "hint": "复用已保存的详情 — 您的照片将保留在此商品中",
+      "subtitle": "复用商品详情。您的标题和媒体将保留在此商品中。",
+      "namePlaceholder": "模板名称",
+      "nameA11y": "模板名称",
+      "save": "将当前详情保存为模板",
+      "applyA11y": "应用{{name}}",
+      "delete": "删除",
+      "deleteA11y": "删除模板{{name}}",
+      "actionFailed": "模板操作失败"
+    },
+    "quickActions": {
+      "bulkA11y": "批量上架 — 一次上架多个商品",
+      "bulkHint": "打开批量上架工具",
+      "inventoryA11y": "库存仪表盘",
+      "inventoryHint": "打开库存管理页面",
+      "hubA11y": "卖家中心",
+      "hubHint": "打开卖家中心仪表盘"
+    },
+    "sustainability": {
+      "label": "可持续性"
+    },
+    "authPhotos": {
+      "add": "添加认证照片",
+      "addHint": "打开照片库",
+      "remove": "移除认证照片",
+      "photoA11y": "认证照片 {{index}}"
     }
   }
 }

@@ -109,7 +109,7 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.label.letterSpacing,
       color: colors.textSecondary,
       fontFamily: TypographyV2.label.fontFamily,
-      marginBottom: Space.xs / 2,
+      marginBottom: Space.xxs,
       fontVariant: ['tabular-nums'] },
     upcomingEyebrow: {
       fontSize: TypographyV2.meta.size,

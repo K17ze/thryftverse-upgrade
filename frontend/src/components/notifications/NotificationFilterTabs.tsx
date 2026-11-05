@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
-import { Typography, Radius, Space } from '../../theme/designTokens';
+import { Typography, Radius, Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
@@ -85,16 +85,24 @@ function createStyles(colors: ThemeColors) {
   filterTabRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
-    paddingTop: Space.sm + 2,
+    paddingTop: Space.smPlus,
     paddingBottom: Space.xs },
+  // The pill's box is declared, not inferred from its text. The sibling inbox
+  // chips measured 28.6 dp tall on device (1080x2400 px @420 dpi) while they
+  // relied on label height plus literal padding; `Control.hit` is this
+  // codebase's 44 dp secondary/inline control token (the value Pinterest
+  // publishes as `closeup_action_button_size`) and 22 components already use it
+  // this way. Content is centred inside the drawn box, and no `hitSlop` is
+  // needed to reach the standard.
   filterTab: {
+    minHeight: Control.hit,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 1,
-    paddingVertical: Space.xs + 2,
-    paddingHorizontal: Space.sm + 4,
+    justifyContent: 'center',
+    gap: Space.xs,
+    paddingHorizontal: Space.smMd,
     borderRadius: Radius.full,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'transparent' },
@@ -112,8 +120,12 @@ function createStyles(colors: ThemeColors) {
   filterTabTextActive: {
     fontFamily: Typography.family.semibold,
     color: colors.textInverse },
+  // The count used to ride `TypographyV2.meta.size - 1`, i.e. an 11 sp size no
+  // token in the type scale declares. It takes the 12 sp label/meta tier and
+  // stays subordinate to the filter label through colour and `tabular-nums`
+  // rather than through a one-point decrement, so the scale has no orphan size.
   filterTabCount: {
-    fontSize: TypographyV2.meta.size - 1,
+    fontSize: TypographyV2.label.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
     fontVariant: ['tabular-nums'] },

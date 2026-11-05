@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Space, FontFamily, Stroke, Numeric } from '../../theme/designTokens';
+import { Control, Space, FontFamily, Stroke, Numeric } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 
@@ -76,7 +76,7 @@ export const portfolioScreenStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth },
   pnlLabel: {
     fontSize: TypographyV2.body.size,
@@ -119,11 +119,11 @@ export const portfolioScreenStyles = StyleSheet.create({
     marginTop: Space.sm,
   },
   portfolioTab: {
-    minHeight: 48,
+    minHeight: Control.row,
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     borderBottomWidth: Stroke.emphasis,
     borderBottomColor: 'transparent',
@@ -185,7 +185,7 @@ export const portfolioScreenStyles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
     marginBottom: Space.xs,
   },
   // Issuer section — 24pt between groups per spec.
@@ -262,7 +262,7 @@ export const portfolioScreenStyles = StyleSheet.create({
   },
   realisedHeaderText: {
     flex: 1,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   realisedLabel: {
     fontSize: TypographyV2.meta.size,
@@ -299,7 +299,7 @@ export const portfolioScreenStyles = StyleSheet.create({
   },
   watchlistBody: {
     flex: 1,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   watchlistTitle: {
     fontSize: TypographyV2.bodyStrong.size,

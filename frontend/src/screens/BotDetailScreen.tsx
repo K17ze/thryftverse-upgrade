@@ -221,7 +221,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
               <SkeletonCircle size={Control.hit} />
               <View style={styles.skeletonIdentityCopy}>
                 <SkeletonBlock width="55%" height={18} />
-                <SkeletonBlock width="75%" height={12} style={{ marginTop: Space.xs / 2 }} />
+                <SkeletonBlock width="75%" height={12} style={{ marginTop: Space.xxs }} />
               </View>
             </View>
             <SkeletonBlock width="100%" height={14} style={{ marginTop: Space.lg }} />
@@ -230,7 +230,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
               <View key={i} style={styles.skeletonSection}>
                 <SkeletonBlock width="40%" height={12} />
                 <SkeletonBlock width="100%" height={Control.row} style={{ marginTop: Space.sm }} />
-                <SkeletonBlock width="100%" height={Control.row} style={{ marginTop: Space.xs / 2 }} />
+                <SkeletonBlock width="100%" height={Control.row} style={{ marginTop: Space.xxs }} />
               </View>
             ))}
           </View>
@@ -668,7 +668,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center' },
   identityCopy: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   agentName: {
     color: colors.textPrimary,
     fontFamily: Typography.family.bold,
@@ -715,7 +715,7 @@ function createStyles(colors: ThemeColors) {
     minHeight: Control.row },
   versionCopy: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   versionNumber: {
     color: colors.textPrimary,
     fontFamily: Typography.family.semibold,
@@ -771,22 +771,22 @@ function createStyles(colors: ThemeColors) {
   bubbleMeWrap: {
     alignSelf: 'flex-end',
     maxWidth: '82%',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   bubbleAgentWrap: {
     alignSelf: 'flex-start',
     maxWidth: '82%',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   bubbleMe: {
     backgroundColor: colors.brand,
     borderRadius: Radius.chat,
     borderTopRightRadius: Radius.sm,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm - 1 },
   bubbleAgent: {
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.chat,
     borderTopLeftRadius: Radius.sm,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm - 1 },
   bubbleMeText: {
     color: colors.textPrimary,
@@ -815,7 +815,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.xs,
     paddingLeft: Space.xs,
-    paddingVertical: Space.xs / 2 },
+    paddingVertical: Space.xxs },
   runningText: {
     color: colors.textSecondary,
     fontFamily: Typography.family.regular,
@@ -846,7 +846,7 @@ function createStyles(colors: ThemeColors) {
     minHeight: Control.row,
     maxHeight: 120,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.sm - 2,
+    paddingVertical: Space.xsSm,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     borderRadius: Radius.lg,

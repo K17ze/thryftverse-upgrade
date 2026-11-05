@@ -21,6 +21,7 @@ export const AUTH_SESSION_STORAGE_KEY = 'thryftverse.auth.session.v1';
 /** Emitted on `window` when refresh fails and the session is dropped — the
  *  SessionProvider subscribes and flips to guest state. */
 export const SESSION_EXPIRED_EVENT = 'thryftverse:session-expired';
+export const SESSION_CHANGED_EVENT = 'thryftverse:session-changed';
 
 export interface AuthSessionState {
   accessToken: string;
@@ -34,7 +35,10 @@ export interface AuthSessionState {
 let authSessionState: AuthSessionState | null = null;
 let authSessionLoaded = false;
 let refreshInFlight: Promise<RefreshOutcome> | null = null;
+let refreshInFlightRevision = -1;
 let authSessionPersistedAtMs: number | null = null;
+// Explicit identity transitions invalidate requests from the previous session.
+let authSessionRevision = 0;
 
 function isBrowser(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
@@ -219,7 +223,8 @@ export function parseApiError(error: unknown, fallback = 'Request failed'): Pars
           : typeof details.message === 'string'
             ? details.message
             : null;
-      const codeFromPayload = typeof details.code === 'string' ? details.code : null;
+        const codeFromPayload = typeof details.code === 'string' ? details.code
+          : typeof details.error === 'string' && /^[A-Z][A-Z0-9_]+$/.test(details.error) ? details.error : null;
       // A wire `error` field that carries a machine enum instead of prose
       // (IDEMPOTENCY_PAYLOAD_MISMATCH, ORDER_STILL_PROCESSING, …) can never
       // be toast copy — map the codes we know, fall back otherwise.
@@ -485,9 +490,11 @@ function hydrateAuthSession() {
  */
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key !== AUTH_SESSION_STORAGE_KEY) return;
+    if (event.key !== AUTH_SESSION_STORAGE_KEY && event.key !== null) return;
+    authSessionRevision += 1;
     authSessionLoaded = false;
     hydrateAuthSession();
+    window.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT, { detail: { userId: authSessionState?.userId ?? null } }));
   });
 }
 
@@ -497,6 +504,11 @@ export async function getAuthSession(): Promise<AuthSessionState | null> {
 }
 
 export async function setAuthSession(nextSession: AuthSessionState) {
+  authSessionRevision += 1;
+  persistAuthSession(nextSession);
+}
+
+function persistAuthSession(nextSession: AuthSessionState) {
   authSessionState = nextSession;
   authSessionLoaded = true;
   authSessionPersistedAtMs = Date.now();
@@ -504,9 +516,31 @@ export async function setAuthSession(nextSession: AuthSessionState) {
 }
 
 export async function clearAuthSession() {
+  authSessionRevision += 1;
   authSessionState = null;
   authSessionLoaded = true;
   clearStoredAuthSessionRaw();
+}
+
+export function getAuthSessionRevision(): number {
+  hydrateAuthSession();
+  return authSessionRevision;
+}
+
+/** Enrich current tokens instead of restoring tokens captured by an old read. */
+export function identifyAuthSession(userId: string, expectedRevision: number): boolean {
+  if (authSessionRevision !== expectedRevision || !authSessionState) return false;
+  if (authSessionState.userId && authSessionState.userId !== userId) return false;
+  if (authSessionState.userId === userId) return true;
+  authSessionState = { ...authSessionState, userId };
+  writeStoredAuthSessionRaw(JSON.stringify(authSessionState));
+  return true;
+}
+
+function assertCurrentAuthSession(revision: number): void {
+  if (authSessionRevision !== revision) {
+    throw new ApiRequestError('Session changed while this request was in flight', undefined, { code: 'SESSION_SUPERSEDED' });
+  }
 }
 
 /**
@@ -525,6 +559,7 @@ type RefreshOutcome =
 async function postRefresh(
   baseUrl: string,
   refreshToken: string,
+  revision: number,
 ): Promise<RefreshOutcome> {
   let response: Response;
   try {
@@ -538,6 +573,7 @@ async function postRefresh(
     return { kind: 'transient' };
   }
 
+  if (authSessionRevision !== revision) return { kind: 'transient' };
   if (!response.ok) {
     return { kind: 'rejected' };
   }
@@ -563,11 +599,13 @@ async function postRefresh(
     return { kind: 'rejected' };
   }
 
-  await setAuthSession({
+  if (authSessionRevision !== revision) return { kind: 'transient' };
+  persistAuthSession({
     accessToken: payload.accessToken,
     refreshToken: payload.refreshToken,
     accessTokenExpiresInSeconds: payload.accessTokenExpiresInSeconds,
     refreshTokenExpiresAt: payload.refreshTokenExpiresAt,
+    userId: authSessionState?.userId,
   });
 
   return { kind: 'refreshed', accessToken: payload.accessToken };
@@ -575,41 +613,50 @@ async function postRefresh(
 
 async function refreshAccessToken(baseUrl: string): Promise<RefreshOutcome> {
   hydrateAuthSession();
+  const revision = authSessionRevision;
 
   if (!authSessionState?.refreshToken) {
     return { kind: 'rejected' };
   }
 
-  if (refreshInFlight) {
+  if (refreshInFlight && refreshInFlightRevision === revision) {
     return refreshInFlight;
   }
 
-  refreshInFlight = (async (): Promise<RefreshOutcome> => {
+  const pending = (async (): Promise<RefreshOutcome> => {
     const tried = authSessionState?.refreshToken;
     if (!tried) return { kind: 'rejected' };
 
-    const first = await postRefresh(baseUrl, tried);
+    const first = await postRefresh(baseUrl, tried, revision);
+    if (authSessionRevision !== revision) return { kind: 'transient' };
     if (first.kind !== 'rejected') return first;
 
     // Cross-tab rotation race: another tab may have just rotated this
     // session's refresh token and written the successor to localStorage.
     // Re-read the store; if the token changed, retry once with it before
     // declaring the session dead.
+    const previousOwner = authSessionState?.userId;
     authSessionLoaded = false;
     hydrateAuthSession();
     const stored = authSessionState?.refreshToken;
     if (stored && stored !== tried) {
-      return postRefresh(baseUrl, stored);
+      if (!previousOwner || authSessionState?.userId !== previousOwner) {
+        authSessionRevision += 1;
+        return { kind: 'transient' };
+      }
+      return postRefresh(baseUrl, stored, revision);
     }
 
     await clearAuthSession();
     return { kind: 'rejected' };
   })();
+  refreshInFlight = pending;
+  refreshInFlightRevision = revision;
 
   try {
-    return await refreshInFlight;
+    return await pending;
   } finally {
-    refreshInFlight = null;
+    if (refreshInFlight === pending) refreshInFlight = null;
   }
 }
 
@@ -645,6 +692,7 @@ export async function fetchJson<T>(
   options?: FetchJsonOptions,
 ): Promise<T> {
   hydrateAuthSession();
+  const revision = authSessionRevision;
 
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
@@ -667,6 +715,7 @@ export async function fetchJson<T>(
     const expiresAtMs = new Date(authSessionState.refreshTokenExpiresAt).getTime();
     if (Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now()) {
       await clearAuthSession();
+      emitSessionExpired();
     }
   }
 
@@ -680,7 +729,8 @@ export async function fetchJson<T>(
     const elapsedSec = (Date.now() - authSessionPersistedAtMs) / 1000;
     const bufferSec = 30;
     if (elapsedSec >= authSessionState.accessTokenExpiresInSeconds - bufferSec) {
-      await refreshAccessToken(baseUrl);
+      const outcome = await refreshAccessToken(baseUrl);
+      if (outcome.kind === 'rejected') emitSessionExpired();
     }
   }
 
@@ -703,6 +753,7 @@ export async function fetchJson<T>(
   }
 
   const execute = async (overrideAccessToken?: string): Promise<Response> => {
+    assertCurrentAuthSession(revision);
     const headers = new Headers(mergedInit.headers ?? {});
     const token = overrideAccessToken ?? authSessionState?.accessToken;
 
@@ -732,6 +783,7 @@ export async function fetchJson<T>(
       throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`);
     }
 
+    assertCurrentAuthSession(revision);
     if (
       response.status === 401 &&
       !shouldSkipTokenRefresh(path) &&
@@ -762,7 +814,7 @@ export async function fetchJson<T>(
   const isGetRequest = method === undefined || method === 'GET';
   const shouldDedup = isGetRequest && options?.skipDedup !== true;
   const response = shouldDedup
-    ? await dedupedGet(`GET:${url}`, acquireResponse)
+    ? await dedupedGet(`GET:${revision}:${url}`, acquireResponse)
     : await acquireResponse();
 
   const backendRequestId = response.headers.get('X-Request-Id');
@@ -771,6 +823,7 @@ export async function fetchJson<T>(
   }
 
   const payload = await parsePayload(response);
+  assertCurrentAuthSession(revision);
 
   if (!response.ok) {
     throw new ApiRequestError(
@@ -794,6 +847,7 @@ export async function fetchWithAuth(
   options?: FetchJsonOptions,
 ): Promise<Response> {
   hydrateAuthSession();
+  const revision = authSessionRevision;
 
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
@@ -818,10 +872,12 @@ export async function fetchWithAuth(
 
   try {
     const response = await fetchWithRetry(url, { ...mergedInit, headers }, maxRetries, timeoutMs);
+    assertCurrentAuthSession(revision);
     const backendRequestId = response.headers.get('X-Request-Id');
     if (backendRequestId) lastRequestId = backendRequestId;
     return response;
   } catch (error) {
+    if (error instanceof ApiRequestError) throw error;
     const errorType = classifyNetworkError(error);
     const label = errorType === 'timeout' ? 'Request timed out' : 'Network request failed';
     throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`);

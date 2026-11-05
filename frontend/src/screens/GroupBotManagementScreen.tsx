@@ -231,8 +231,8 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
                 <SkeletonCircle size={Space.xl + Space.xs} />
                 <View style={styles.skeletonCopy}>
                   <SkeletonBlock width="50%" height={13} />
-                  <SkeletonBlock width="75%" height={11} style={{ marginTop: Space.xs / 2 }} />
-                  <SkeletonBlock width="60%" height={11} style={{ marginTop: Space.xs / 2 }} />
+                  <SkeletonBlock width="75%" height={11} style={{ marginTop: Space.xxs }} />
+                  <SkeletonBlock width="60%" height={11} style={{ marginTop: Space.xxs }} />
                 </View>
                 <SkeletonBlock width={Control.hit} height={Control.hit} radius={Radius.full} />
               </View>
@@ -353,7 +353,7 @@ function AgentRow({
           <AgentIcon
             category={bot.category}
             name={bot.name}
-            size={21}
+            size={IconSize.md}
             color={colors.textPrimary}
           />
         </View>
@@ -435,18 +435,18 @@ function createStyles(colors: ThemeColors) {
   agentText: {
     flex: 1,
     justifyContent: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   detailLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    marginTop: Space.xs / 2 },
+    gap: Space.xsSm,
+    marginTop: Space.xxs },
   detailText: {
     fontSize: TypographyV2.meta.size,
     flexShrink: 1 },
   metaDot: {
-    width: Space.xs / 2 - 1,
-    height: Space.xs / 2 - 1,
+    width: Space.xxs - 1,
+    height: Space.xxs - 1,
     borderRadius: Radius.sm,
     backgroundColor: colors.textMuted },
   statusText: {

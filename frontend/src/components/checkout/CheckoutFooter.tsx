@@ -8,12 +8,18 @@ import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { PulsingDot } from './PulsingDot';
 import { haptics } from '../../utils/haptics';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { UK_VAT_STANDARD_RATE } from './vatDisclosure';
 
 interface Props {
   /** Formatted line-item labels for the compact summary rows. */
   itemLabel: string;
   deliveryLabel: string;
   protectionLabel: string;
+  /** Formatted VAT component already included in the prices. When absent,
+   *  the row still discloses the applicable UK standard rate — a disclosure
+   *  only; the total and every charge stay unchanged. */
+  vatIncludedLabel?: string;
   /** Item verification add-on label (e.g. "Free") — when set, a row
    *  renders between Buyer protection and Wallet applied. */
   verificationLabel?: string;
@@ -62,6 +68,7 @@ function CheckoutFooterBase({
   itemLabel,
   deliveryLabel,
   protectionLabel,
+  vatIncludedLabel,
   verificationLabel,
   walletAppliedLabel,
   totalLabel,
@@ -79,10 +86,15 @@ function CheckoutFooterBase({
   onHeightChange,
 }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const walletPress = onWalletPay;
   const walletDisabled = walletPayDisabled ?? payDisabled;
   const insets = useSafeAreaInsets();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  // Disclosure only: the VAT component (when the caller has formatted it)
+  // or the applicable standard rate. Never part of the total or a charge.
+  const vatIncludedRowLabel = t('checkout.vatIncluded');
+  const vatIncludedValue = vatIncludedLabel ?? `${Math.round(UK_VAT_STANDARD_RATE * 100)}%`;
 
   return (
     <View
@@ -94,7 +106,7 @@ function CheckoutFooterBase({
         style={styles.compactSummary}
         onPress={() => { haptics.tap(); onPressSummary(); }}
         accessibilityRole="button"
-        accessibilityLabel={`Order summary. Item ${itemLabel}, Delivery ${deliveryLabel}, Buyer protection ${protectionLabel}.${verificationLabel ? ` Verification ${verificationLabel}.` : ''} Total ${totalLabel}. View full breakdown.`}
+        accessibilityLabel={`Order summary. Item ${itemLabel}, Delivery ${deliveryLabel}, ${vatIncludedRowLabel} ${vatIncludedValue}, Buyer protection ${protectionLabel}.${verificationLabel ? ` Verification ${verificationLabel}.` : ''} Total ${totalLabel}. View full breakdown.`}
         accessibilityHint="Open the full cost breakdown and returns policy"
       >
         <View style={styles.compactSummaryRow}>
@@ -104,6 +116,13 @@ function CheckoutFooterBase({
         <View style={styles.compactSummaryRow}>
           <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Delivery</Text>
           <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{deliveryLabel}</Text>
+        </View>
+        {/* eBay order-summary taxonomy: VAT/sales tax is a first-class row
+            directly after shipping and before discounts/total. The amount is
+            a disclosure of VAT already inside the prices — never a charge. */}
+        <View style={styles.compactSummaryRow}>
+          <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{vatIncludedRowLabel}</Text>
+          <Text style={styles.compactSummaryVal} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{vatIncludedValue}</Text>
         </View>
         <View style={styles.compactSummaryRow}>
           <Text style={styles.compactSummaryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>Buyer protection</Text>
@@ -234,6 +253,16 @@ const CheckoutFooter = React.memo(CheckoutFooterBase);
 CheckoutFooter.displayName = 'CheckoutFooter';
 export { CheckoutFooter };
 
+/**
+ * The checkout primary action reserves 56pt — four above the dock's published
+ * `DockConstants.primaryButtonHeight` (52): the checkout CTA is the widest
+ * button in the app and its label wraps at dynamic type (see the note at its
+ * style below), so it keeps a minHeight floor. Same floor as the selection
+ * rows. Exported so CheckoutSkeleton reserves the box the footer actually
+ * draws (VNT-039 pairing, wave-34 item 11).
+ */
+export const CHECKOUT_ACTION_MIN_HEIGHT = 56;
+
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   footer: {
     position: 'absolute',
@@ -242,7 +271,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     right: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Space.md,
-    paddingTop: Space.sm + 2,
+    paddingTop: Space.smPlus,
     borderTopColor: colors.border,
     backgroundColor: colors.background,
     ...Elevation.floating,
@@ -335,7 +364,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: Space.md + 2,
     paddingHorizontal: Space.lg,
     borderRadius: RadiusRoleValue.pillAvatar,
-    minHeight: 56,
+    minHeight: CHECKOUT_ACTION_MIN_HEIGHT,
     backgroundColor: colors.brand,
   },
   payBtnSecondary: {
@@ -347,10 +376,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     // minHeight, not height — at 200% dynamic type the label wraps and the
     // button grows rather than clipping its own text (S21-01).
-    minHeight: 56,
+    minHeight: CHECKOUT_ACTION_MIN_HEIGHT,
     paddingVertical: Space.md + 2,
     paddingHorizontal: Space.lg,
     borderRadius: RadiusRoleValue.pillAvatar,

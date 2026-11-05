@@ -469,12 +469,21 @@ export async function fetchMyDataExport(signal?: AbortSignal): Promise<MyDataExp
   return { requestId: payload.requestId ?? null, export: payload.export };
 }
 
+export interface AsyncExportStatus { requestId: string; status: string; downloadUrl: string | null; expiresAt: string | null; completedAt: string | null }
+export async function requestAsyncMyDataExport(): Promise<{ requestId: string; status: string }> {
+  const payload = await fetchJson<{ ok: boolean; requestId: string; status: string }>('/users/me/export/async', { method: 'POST' }, { maxRetries: 0 });
+  return { requestId: payload.requestId, status: payload.status };
+}
+export async function fetchAsyncMyDataExportStatus(requestId: string, signal?: AbortSignal): Promise<AsyncExportStatus> {
+  const payload = await fetchJson<{ ok: boolean; requestId: string; status: string; downloadUrl?: string | null; expiresAt?: string | null; completedAt?: string | null }>(`/users/me/export/${encodeURIComponent(requestId)}`, undefined, { signal });
+  return { requestId: payload.requestId, status: payload.status, downloadUrl: payload.downloadUrl ?? null, expiresAt: payload.expiresAt ?? null, completedAt: payload.completedAt ?? null };
+}
+
 // ── Account deletion (mobile accountApi.ts requestAccountDeletion) ──────────
 
 /** OAuth re-auth proof for passwordless accounts — the backend verifies
- *  `identityToken` against auth_oauth_identities. The web client has no
- *  provider-token flow, so OAuth-only accounts receive the server's
- *  OAUTH_REAUTH_REQUIRED error verbatim. Declared for contract parity. */
+ *  `identityToken` against auth_oauth_identities after the browser completes
+ *  a fresh linked-provider sign-in. */
 export interface DeleteAccountOauthProof {
   provider: 'google' | 'apple';
   identityToken: string;

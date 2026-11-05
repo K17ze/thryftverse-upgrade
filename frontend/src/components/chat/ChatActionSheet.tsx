@@ -208,8 +208,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Space.smMd,
-    paddingVertical: Space.sm + 2,
-    paddingHorizontal: Space.sm + 2,
+    paddingVertical: Space.smPlus,
+    paddingHorizontal: Space.smPlus,
     borderRadius: Radius.lg },
   rowDisabled: {
     opacity: 0.6 },

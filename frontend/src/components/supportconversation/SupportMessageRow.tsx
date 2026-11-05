@@ -15,6 +15,7 @@ import {
   formatMessageTime,
   isPending,
   type DisplayMessage } from './supportConversationViewModels';
+import { SupportActionApproval } from './SupportActionApproval';
 
 export interface SupportMessageRowProps {
   message: DisplayMessage;
@@ -50,6 +51,7 @@ export function SupportMessageRow({ message, onRetry }: SupportMessageRowProps) 
         <Text style={isCustomer ? styles.customerText : styles.otherText}>
           {message.body}
         </Text>
+        {message.authorRole === 'agent_ai' ? <SupportActionApproval message={message} /> : null}
         {hasCitations && (
           <View style={styles.citationsRow}>
             {message.citations.map((citation, index) => (
@@ -134,7 +136,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.semibold,
       color: colors.textSecondary,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      marginBottom: Space.xs / 2 },
+      marginBottom: Space.xxs },
 
     // ── Message text ──
     customerText: {
@@ -171,13 +173,13 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       color: colors.textInverse,
       opacity: 0.7,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       alignSelf: 'flex-end' },
     otherTime: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       alignSelf: 'flex-end' },
 
     // ── Pending status ──

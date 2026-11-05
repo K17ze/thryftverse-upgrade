@@ -3,10 +3,11 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { AspectRatio, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { formatRatePercent, percentNumberToRatio } from '../../utils/currency';
 import type { CoOwnAssetStatus } from './CoOwnFeaturedAsset';
 
 export type CoOwnAssetTileVariant = 'discovery' | 'market';
@@ -71,7 +72,7 @@ export function CoOwnAssetTile({
           onPress={onPress}
           activeOpacity={0.92}
           accessibilityRole="button"
-          accessibilityLabel={`${marketData?.ticker ?? title}, last ${marketData?.lastPriceLabel ?? unitPriceLabel}${marketData?.lastAgeLabel ? `, ${marketData.lastAgeLabel}` : ''}${marketData?.change24hPct != null ? `, ${marketData.change24hPct >= 0 ? 'up' : 'down'} ${Math.abs(marketData.change24hPct).toFixed(1)}%` : ''}${marketData?.spreadLabel ? `, spread ${marketData.spreadLabel}` : ''}`}
+          accessibilityLabel={`${marketData?.ticker ?? title}, last ${marketData?.lastPriceLabel ?? unitPriceLabel}${marketData?.lastAgeLabel ? `, ${marketData.lastAgeLabel}` : ''}${marketData?.change24hPct != null ? `, ${marketData.change24hPct >= 0 ? 'up' : 'down'} ${formatRatePercent(percentNumberToRatio(Math.abs(marketData.change24hPct)), 1)}` : ''}${marketData?.spreadLabel ? `, spread ${marketData.spreadLabel}` : ''}`}
         >
           <View style={[styles.marketRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {/* Thumbnail */}
@@ -122,7 +123,7 @@ export function CoOwnAssetTile({
                   ]}
                   numberOfLines={1}
                 >
-                  {marketData.change24hPct >= 0 ? '▲ +' : '▼ '}{marketData.change24hPct.toFixed(1)}%
+                  {marketData.change24hPct >= 0 ? '▲ ' : '▼ '}{formatRatePercent(percentNumberToRatio(marketData.change24hPct), 1, { signed: true })}
                 </Text>
               )}
             </View>
@@ -199,7 +200,7 @@ const styles = StyleSheet.create({
   },
   image: {
     width: '100%',
-    aspectRatio: 0.8,
+    aspectRatio: AspectRatio.marketplace,
   },
   imageFallback: {
     alignItems: 'center',
@@ -209,7 +210,6 @@ const styles = StyleSheet.create({
   imageFallbackText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   statusPill: {
     position: 'absolute',
@@ -230,7 +230,6 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   content: {
     paddingTop: Space.sm,
@@ -240,7 +239,6 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
-    letterSpacing: -0.2,
   },
   priceRow: {
     flexDirection: 'row',
@@ -251,7 +249,6 @@ const styles = StyleSheet.create({
   unitPrice: {
     fontSize: TypographyV2.priceList.size,
     fontFamily: TypographyV2.priceList.fontFamily,
-    letterSpacing: -0.3,
     flexShrink: 1,
     minWidth: 0,
     fontVariant: ['tabular-nums'],
@@ -283,7 +280,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
   },
   marketImageWrap: {
     borderRadius: Radius.sm,

@@ -44,7 +44,12 @@ export function useBrowseSavedSearch({
     s.filters.sort === browseFilters.sort &&
     (s.filters.minPrice ?? null) === browseFilters.priceMin &&
     (s.filters.maxPrice ?? null) === browseFilters.priceMax &&
-    (s.filters.category ?? undefined) === savedCategory
+    (s.filters.category ?? undefined) === savedCategory &&
+    // The offers/rating facets count too — the replay (SavedSearchesScreen)
+    // and the server alert matcher both honour them, so a stored search
+    // carrying either constraint is not "saved" once it is cleared here.
+    Boolean(s.filters.openToOffers) === Boolean(browseFilters.openToOffers) &&
+    (s.filters.minSellerRating ?? null) === (browseFilters.minSellerRating ?? null)
   );
 
   const handleSaveSearch = useCallback(() => {
@@ -58,6 +63,11 @@ export function useBrowseSavedSearch({
         sort: browseFilters.sort,
         minPrice: browseFilters.priceMin ?? undefined,
         maxPrice: browseFilters.priceMax ?? undefined,
+        // Persist the offer/rating facets too — without them the replay and
+        // the server alert matcher apply a wider search than the one saved
+        // (same contract UnifiedDiscoveryScreen's save-search already keeps).
+        openToOffers: browseFilters.openToOffers || undefined,
+        minSellerRating: browseFilters.minSellerRating ?? undefined,
         category: savedCategory },
       alertsEnabled: true });
     show(t('filterBar.savedToast'), 'success');

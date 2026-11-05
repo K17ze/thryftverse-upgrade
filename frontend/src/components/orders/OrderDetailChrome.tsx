@@ -15,6 +15,7 @@ import { ScreenHeader } from '../ui/ScreenHeader';
 import {
   orderDetailScreenStyles as styles,
   createOrderDetailThemedStyles } from './orderDetailScreenStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 interface OrderDetailChromeProps {
   onBack: () => void;
@@ -76,7 +77,7 @@ export function OrderDetailHeaderActions({
       <Pressable
         style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]}
         onPress={onRefresh}
-        hitSlop={HitSlop.around(22)}
+        hitSlop={HitSlop.around(IconSize.standard)}
         accessibilityRole="button"
         accessibilityLabel="Refresh order"
         accessibilityState={{ busy: isRefreshing }}
@@ -90,7 +91,7 @@ export function OrderDetailHeaderActions({
       <Pressable
         style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]}
         onPress={onMore}
-        hitSlop={HitSlop.around(22)}
+        hitSlop={HitSlop.around(IconSize.standard)}
         accessibilityRole="button"
         accessibilityLabel="More options"
       >

@@ -10,6 +10,7 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Control, Stroke, AvatarSize, ProfileLayout, HitSlop } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
+import { AVATAR_FALLBACK_GRADIENT } from '../common/mediaPlaceholderGradients';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
@@ -18,6 +19,7 @@ import { FACE_FOCAL_POINT } from '../../utils/media';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Video, ResizeMode } from '../compat/Video';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 interface FlagshipProfileMediaProps {
   coverUri?: string | null;
@@ -154,7 +156,7 @@ export function FlagshipProfileMedia({
                 <Pressable
                   style={styles.coverErrorBtn}
                   onPress={onRetryCover}
-                  hitSlop={8}
+                  hitSlop={HitSlop.around(Control.row)}
                   accessibilityLabel={t('accessibility.retryCoverUpload')}
                   accessibilityRole="button"
                 >
@@ -165,7 +167,7 @@ export function FlagshipProfileMedia({
                 <Pressable
                   style={styles.coverErrorBtn}
                   onPress={onRevertCover}
-                  hitSlop={8}
+                  hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityLabel={t('accessibility.revertCover')}
                   accessibilityRole="button"
                 >
@@ -196,8 +198,8 @@ export function FlagshipProfileMedia({
               <View style={[styles.avatarImage, styles.avatarFallback]} accessibilityElementsHidden>
                 <LinearGradient
                   colors={isDark
-                    ? ['#1F1F1F', '#161616']
-                    : ['#F0EBE6', '#E2DDD6']}
+                    ? AVATAR_FALLBACK_GRADIENT.dark
+                    : AVATAR_FALLBACK_GRADIENT.light}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={StyleSheet.absoluteFill}
@@ -219,7 +221,7 @@ export function FlagshipProfileMedia({
                 activeOpacity={0.85}
                 hapticFeedback="light"
                 disabled={isUploadingAvatar}
-                hitSlop={HitSlop.around(20)}
+                hitSlop={HitSlop.around(IconSize.md)}
                 accessibilityLabel={t('accessibility.changeAvatar')}
                 accessibilityRole="button"
                 accessibilityHint={t('accessibility.changeAvatarHint')}
@@ -436,8 +438,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center' },
   editAvatarBtn: {
     position: 'absolute',
-    right: Space.xs / 2,
-    bottom: Space.xs / 2,
+    right: Space.xxs,
+    bottom: Space.xxs,
     width: 28,
     height: 28,
     borderRadius: Radius.full,

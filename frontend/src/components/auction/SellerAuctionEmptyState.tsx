@@ -10,7 +10,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { RetryState } from '../RetryState';
 import { type SellerTab } from './sellerAuctionCentreViewModels';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 // Empty / loading / error state — rendered for the 'empty' item in the
@@ -131,12 +131,12 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: colors.textPrimary,
-    letterSpacing: -0.3 },
+ },
   inlineStateMessage: {
     fontSize: TypographyV2.body.size,
     color: colors.textSecondary,
     fontFamily: TypographyV2.body.fontFamily,
-    marginTop: Space.xs + 2,
+    marginTop: Space.xsSm,
     lineHeight: TypographyV2.body.lineHeight },
   inlineCtaBtn: {
     flexDirection: 'row',

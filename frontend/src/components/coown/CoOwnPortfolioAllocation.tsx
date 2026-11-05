@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm - 2,
+    paddingVertical: Space.xsSm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   swatch: {

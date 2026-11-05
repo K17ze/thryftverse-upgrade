@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Space, Radius, Typography, Stroke, FontFamily } from '../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { IconSize, type IoniconsGlyphName } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -399,7 +399,7 @@ export function MarketplaceChatCard({
             withdraw for sellers). */}
         {isPending && (isMe || viewerAuthoredPending) && (
           <View style={styles.offerWaitingRow}>
-            <AppIcon name="paper-plane-outline" size={13} color={colors.textSecondary} />
+            <AppIcon name="paper-plane-outline" size={IconSize.xs} color={colors.textSecondary} />
             <Text style={styles.offerWaitingText}>
               {waitingLabel ?? 'Offer sent · Waiting for response'}
             </Text>
@@ -533,7 +533,7 @@ export function MarketplaceChatCard({
               accessibilityLabel={`View ${listing.title}`}
             >
               <Text style={styles.sharePrimaryText}>View item</Text>
-              <AppIcon name="arrow-forward" size={13} color={colors.textInverse} />
+              <AppIcon name="arrow-forward" size={IconSize.xs} color={colors.textInverse} />
             </AnimatedPressable>
 
             {onMakeOffer && !listing.isSold && (
@@ -583,7 +583,7 @@ export function MarketplaceChatCard({
             accessibilityHint="Opens the order receipt"
           >
             <Text style={styles.receiptActionText}>View order receipt</Text>
-            <AppIcon concept="chevron-right" size={13} color={colors.brand} />
+            <AppIcon concept="chevron-right" size={IconSize.xs} color={colors.brand} />
           </AnimatedPressable>
         )}
       </View>
@@ -678,7 +678,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingBottom: Space.sm - 2,
+      paddingBottom: Space.xsSm,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle,
     },
@@ -701,7 +701,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.bold,
       color: colors.textMuted,
-      letterSpacing: 1.1,
     },
     offerItemTitle: {
       fontSize: TypographyV2.captionElevated.size,
@@ -734,7 +733,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,
       color: colors.textMuted,
-      letterSpacing: 0.8,
     },
     offerUrgencyChip: {
       flexDirection: 'row',
@@ -752,14 +750,13 @@ const createStyles = (colors: ThemeColors) =>
     offerPriceRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
     },
     offerPrice: {
       fontSize: TypographyV2.screenTitle.size,
       fontFamily: FontFamily.bold,
       color: colors.textPrimary,
       fontVariant: ['tabular-nums'],
-      letterSpacing: -0.4,
     },
     offerStrike: {
       fontSize: TypographyV2.captionElevated.size,
@@ -842,9 +839,9 @@ const createStyles = (colors: ThemeColors) =>
     offerActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       marginTop: Space.xs,
-      paddingTop: Space.sm - 2,
+      paddingTop: Space.xsSm,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,
     },
@@ -954,7 +951,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: FontFamily.bold,
       color: colors.mediaOverlayText,
-      letterSpacing: 2,
     },
     shareContent: {
       padding: Space.md - 2,
@@ -964,7 +960,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.bold,
       color: colors.textMuted,
-      letterSpacing: 1.1,
     },
     shareTitle: {
       fontSize: TypographyV2.body.size,
@@ -1000,14 +995,14 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      marginTop: Space.xs + 2,
-      paddingTop: Space.xs + 2,
+      marginTop: Space.xsSm,
+      paddingTop: Space.xsSm,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,
     },
     sharePrimaryBtn: {
       flex: 1,
-      minHeight: 36,
+      minHeight: Control.chrome,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -1023,7 +1018,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     shareSecondaryBtn: {
       flex: 1,
-      minHeight: 36,
+      minHeight: Control.chrome,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.surfaceAlt,
@@ -1102,7 +1097,7 @@ const createStyles = (colors: ThemeColors) =>
       maxWidth: 340,
       backgroundColor: `${colors.brandSubtle ?? colors.surfaceAlt}`,
       borderRadius: Radius.md,
-      padding: Space.sm + 2,
+      padding: Space.smPlus,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.borderSubtle,
     },
@@ -1133,7 +1128,7 @@ const createStyles = (colors: ThemeColors) =>
     systemPillWrap: {
       alignItems: 'center',
       justifyContent: 'center',
-      marginVertical: Space.xs + 2,
+      marginVertical: Space.xsSm,
       paddingHorizontal: Space.md,
       width: '100%',
     },

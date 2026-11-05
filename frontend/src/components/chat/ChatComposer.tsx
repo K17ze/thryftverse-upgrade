@@ -34,6 +34,7 @@ import {
   DEFAULT_BUYER_QUICK_REPLIES } from "../../hooks/chat";
 import type { QuickReply } from "../../store/useStore";
 import type { ChatAgent, SuggestedReply } from "../../services/chatAgentsApi";
+import { IconSize } from '../../theme/iconTokens';
 
 export interface ChatComposerProps {
   /** Safe-area bottom inset — pads the closed composer and its keyboard offset. */
@@ -193,7 +194,7 @@ export function ChatComposer({
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.xs + 1,
       borderRadius: Radius.full,
       backgroundColor: colors.brandSubtle,
@@ -205,7 +206,7 @@ export function ChatComposer({
       alignItems: 'center',
       gap: Space.xs + 1,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
 
     blockedNoticeText: {
       flex: 1,
@@ -374,7 +375,7 @@ export function ChatComposer({
             accessibilityRole="button"
             accessibilityHint={msg('suggestedReplies.dismissHint')}
           >
-            <AppIcon concept="close" size={15} color="textMuted" decorative />
+            <AppIcon concept="close" size={IconSize.sm} color="textMuted" decorative />
           </Pressable>
         </View>
       )}
@@ -400,7 +401,7 @@ export function ChatComposer({
           >
             <AppIcon
               name={(deployedAgents[0]?.avatar as keyof typeof Ionicons.glyphMap) || 'bag-handle-outline'}
-              size={13}
+              size={IconSize.xs}
               color="brand"
               decorative
             />

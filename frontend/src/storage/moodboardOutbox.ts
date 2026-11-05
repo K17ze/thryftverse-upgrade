@@ -26,6 +26,7 @@
  */
 
 import { getDb, isDbAvailable } from './db';
+import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
 import { fetchJson } from '../lib/apiClient';
 import type {
   MoodboardOperationResponse,
@@ -78,7 +79,9 @@ export async function enqueueMoodboardOperationBatch(
   inputs: EnqueueMoodboardOperationInput[],
 ): Promise<void> {
   if (!isDbAvailable() || inputs.length === 0) return;
-  const db = await getDb();
+  const scope = getAccountScope();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return;
   // op-sqlite's transaction wraps the callback in BEGIN/COMMIT and rolls
   // back on a thrown error — the same pattern the migration runner uses.
   await db.transaction(() => {
@@ -101,7 +104,9 @@ export async function enqueueMoodboardOperationBatch(
  */
 export async function removeMoodboardOutboxOperation(operationId: string): Promise<void> {
   if (!isDbAvailable()) return;
-  const db = await getDb();
+  const scope = getAccountScope();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return;
   db.execute(
     `DELETE FROM mutation_outbox WHERE operation_id = ? AND entity_type = 'moodboard';`,
     operationId,
@@ -115,7 +120,9 @@ export async function removeMoodboardOutboxOperation(operationId: string): Promi
  */
 export async function clearMoodboardOutboxForBoard(boardId: string): Promise<void> {
   if (!isDbAvailable()) return;
-  const db = await getDb();
+  const scope = getAccountScope();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return;
   db.execute(
     `DELETE FROM mutation_outbox
      WHERE entity_type = 'moodboard' AND entity_id = ?
@@ -134,7 +141,10 @@ export async function clearMoodboardOutboxForBoard(boardId: string): Promise<voi
  */
 export async function drainMoodboardOutbox(): Promise<{ pushed: number; conflicts: number; forbidden: number; errors: number }> {
   if (!isDbAvailable()) return { pushed: 0, conflicts: 0, forbidden: 0, errors: 0 };
-  const db = await getDb();
+  const scope = getAccountScope();
+  if (!scope.ownerId) return { pushed: 0, conflicts: 0, forbidden: 0, errors: 0 };
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return { pushed: 0, conflicts: 0, forbidden: 0, errors: 0 };
   const result = db.execute(
     `SELECT seq, operation_id, entity_id, operation, payload_json, base_rev, state, attempt_count
      FROM mutation_outbox
@@ -148,6 +158,7 @@ export async function drainMoodboardOutbox(): Promise<{ pushed: number; conflict
   let errors = 0;
 
   for (let i = 0; i < result.rows.length; i++) {
+    if (!isAccountScopeCurrent(scope)) break;
     const row = result.rows.item(i);
     const op: MoodboardOutboxRow = {
       seq: Number(row.seq),
@@ -182,6 +193,10 @@ export async function drainMoodboardOutbox(): Promise<{ pushed: number; conflict
           }),
         },
       );
+
+      // The account may change while the request is in flight. Its response
+      // must never reconcile or delete rows in the next account's local view.
+      if (!isAccountScopeCurrent(scope)) break;
 
       if (response.outcome === 'applied' || response.outcome === 'duplicate') {
         db.execute(`DELETE FROM mutation_outbox WHERE seq = ?;`, op.seq);
@@ -219,6 +234,7 @@ export async function drainMoodboardOutbox(): Promise<{ pushed: number; conflict
         forbidden++;
       }
     } catch (error) {
+      if (!isAccountScopeCurrent(scope)) break;
       const status = (error as { status?: number }).status;
       if (typeof status === 'number' && status >= 400 && status < 500) {
         // Deterministic rejection (validation, gone, conflict-class 4xx) —
@@ -261,7 +277,9 @@ export async function drainMoodboardOutbox(): Promise<{ pushed: number; conflict
  */
 export async function getMoodboardOutboxPendingCount(): Promise<number> {
   if (!isDbAvailable()) return 0;
-  const db = await getDb();
+  const scope = getAccountScope();
+  const db = await getDb(scope);
+  if (!isAccountScopeCurrent(scope)) return 0;
   const result = db.execute(
     `SELECT COUNT(*) AS count
      FROM mutation_outbox

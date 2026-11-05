@@ -358,9 +358,8 @@ export interface CoOwnPosition {
   assetId: string;
   units: number;
   avgEntryPriceGbp: number;
-  /** Realised cash P&L. The live `/co-own/portfolio` projection does not
-   *  carry a realised figure — null means "not reported", never a
-   *  fabricated zero. Fixture/session rows write real values. */
+  /** Lifetime realized cash P&L when the server's holding ledger reports it;
+   *  null means unknown/not reported, never a fabricated zero. */
   realizedProfitGbp: number | null;
 
   // ── Live projection fields (GET /co-own/portfolio) — absent on

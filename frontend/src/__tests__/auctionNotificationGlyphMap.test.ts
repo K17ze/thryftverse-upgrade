@@ -43,7 +43,7 @@ const EXPECTED: Record<string, { icon: string; accentKey: string }> = {
   auction_sold: { icon: 'bag-check-outline', accentKey: 'successText' },
 };
 
-const VALID_ACCENT_KEYS = new Set(['dangerText', 'successText', 'warningText', 'brand']);
+const VALID_ACCENT_KEYS = new Set(['dangerText', 'successText', 'warningText', 'brand', 'textSecondary']);
 
 const t = namespaceT('notifications') as unknown as Parameters<typeof resolveAuctionVisual>[1];
 
@@ -137,5 +137,18 @@ describe('auction glyph map — second-chance offer variant', () => {
   it('a plain auction_won keeps the trophy', () => {
     expect(visualFor('auction_won').icon).toBe('trophy-outline');
     expect(visualFor('auction_won').urgencyLabel).toBe('Auction won');
+  });
+});
+
+describe('auction glyph map — unregistered fallback', () => {
+  it('an event type outside the vocabulary renders a neutral mark, not an orange flag', () => {
+    // Feed history can contain rows persisted before the current event
+    // vocabulary; they must not paint as false urgency or repeat a shared
+    // decorative glyph down the list.
+    const visual = visualFor('auction_ended' as NotificationEventType);
+    expect(visual.icon).not.toBe('flag-outline');
+    expect(visual.accentKey).toBe('textSecondary');
+    expect(IONICONS_GLYPHS.has(visual.icon)).toBe(true);
+    expect(VALID_ACCENT_KEYS.has(visual.accentKey)).toBe(true);
   });
 });

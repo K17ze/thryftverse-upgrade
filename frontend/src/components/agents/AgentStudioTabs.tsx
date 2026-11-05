@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Control, Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export type AgentStudioTab = 'agents' | 'connections' | 'device';
@@ -26,6 +26,6 @@ export function AgentStudioTabs({ selected, onSelect }: { selected: AgentStudioT
 }
 const styles = StyleSheet.create({
   rail: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: Space.md },
-  tab: { flex: 1, minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: Space.xs, paddingVertical: Space.sm, borderBottomWidth: 2 },
+  tab: { flex: 1, minHeight: Control.row, justifyContent: 'center', alignItems: 'center', paddingHorizontal: Space.xs, paddingVertical: Space.sm, borderBottomWidth: 2 },
   label: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight, fontFamily: FontFamily.medium, textAlign: 'center' },
 });

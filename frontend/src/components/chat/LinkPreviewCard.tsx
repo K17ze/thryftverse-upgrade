@@ -109,7 +109,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     overflow: 'hidden',
-    marginTop: Space.xs + 2,
+    marginTop: Space.xsSm,
   },
   image: {
     width: '100%',
@@ -124,7 +124,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   domainRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginTop: Space.xs,
   },
 });

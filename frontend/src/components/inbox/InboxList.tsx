@@ -144,10 +144,10 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: Space.xxl + 24,
     flexGrow: 1,
-    paddingTop: Space.xs + 2,
+    paddingTop: Space.xsSm,
   },
   skeletonList: {
-    paddingHorizontal: Space.md + 4,
+    paddingHorizontal: Space.mdLg,
     paddingTop: Space.md,
     gap: Space.md,
   },
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   },
   skeletonText: {
     flex: 1,
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
   },
   requestsBanner: {
     marginHorizontal: Space.md,
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
   },
   requestsAvatar: {
@@ -197,6 +197,6 @@ const styles = StyleSheet.create({
   requestsBannerSub: {
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.regular,
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
   },
 });

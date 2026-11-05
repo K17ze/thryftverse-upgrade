@@ -38,6 +38,7 @@ import { PosterStickerPanel } from '@/components/poster/viewer/PosterStickerPane
 import { PosterVideoFrame } from '@/components/poster/viewer/PosterVideoFrame';
 import { PosterHeartBurst } from '@/components/poster/viewer/PosterHeartBurst';
 import { PosterCompositionCanvas } from '@/components/poster/composition/PosterCompositionCanvas';
+import { CreatorCredentialDisclosure } from '@/components/create/CreatorCredentialDisclosure';
 
 export function PosterClient() {
   const params = useParams<{ id: string }>();
@@ -273,6 +274,7 @@ export function PosterClient() {
         confirm={w.confirm}
         onDismissConfirm={() => w.setConfirm(null)}
       />
+      <CreatorCredentialDisclosure document={w.compositionDoc} assetIds={(w.data.story?.frames ?? []).flatMap((frame) => typeof frame.mediaAssetId === 'string' ? [frame.mediaAssetId] : [])} />
 
       {/* Sticker interaction surface — poll fills, quiz reveal, question
           input; the panel pauses the stage while it's open. */}

@@ -16,6 +16,7 @@ import { GroupAvatarMosaic } from '../chat/GroupAvatarMosaic';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import {  FontFamily, Radius, Space, HitSlop, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface GroupInfoHeroMember {
   id: string;
@@ -150,7 +151,7 @@ export function GroupInfoHero({
             style={styles.descriptionWrap}
             accessibilityRole="button"
             accessibilityLabel="Group description"
-            hitSlop={HitSlop.around(14)}
+            hitSlop={HitSlop.around(IconSize.xs)}
           >
             <Text style={styles.descriptionText} numberOfLines={3}>
               {description}
@@ -165,7 +166,7 @@ export function GroupInfoHero({
             style={styles.addDescriptionPill}
             accessibilityRole="button"
             accessibilityLabel="Add group description"
-            hitSlop={HitSlop.around(14)}
+            hitSlop={HitSlop.around(IconSize.xs)}
           >
             <AppIcon name="plus" size="xs" color="brand" accessible={false} />
             <Text style={styles.addDescriptionText}>Add group description</Text>
@@ -226,7 +227,7 @@ function createStyles(colors: ThemeColors) {
     },
     coverEditBadge: {
       position: 'absolute',
-      bottom: Space.sm + 2,
+      bottom: Space.smPlus,
       right: Space.md,
       width: 36,
       height: 36,

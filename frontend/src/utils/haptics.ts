@@ -67,6 +67,12 @@ export async function triggerHaptic(type: HapticType): Promise<void> {
 export const haptics = {
   tap: () => triggerHaptic(HapticType.LIGHT),
   press: () => triggerHaptic(HapticType.MEDIUM),
+  /**
+   * Explicit-intensity alias for call sites that name the strength rather than the
+   * interaction (e.g. a relist confirmation). Same MEDIUM impact as `press` — one
+   * tactile vocabulary, two readable spellings.
+   */
+  medium: () => triggerHaptic(HapticType.MEDIUM),
   success: () => triggerHaptic(HapticType.SUCCESS),
   error: () => triggerHaptic(HapticType.ERROR),
   like: () => triggerHaptic(HapticType.MEDIUM),

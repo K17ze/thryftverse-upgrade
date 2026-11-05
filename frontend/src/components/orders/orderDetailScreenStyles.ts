@@ -58,7 +58,7 @@ export const orderDetailScreenStyles = StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily },
   statusHeader: {
     paddingVertical: Space.md,
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   // Order number — clear reference, captionElevated with tabular-nums
   orderNumber: {
     fontSize: TypographyV2.meta.size,
@@ -69,12 +69,12 @@ export const orderDetailScreenStyles = StyleSheet.create({
   statusBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingHorizontal: Space.sm + 2,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs + 1,
     borderRadius: Radius.full },
   statusDot: {
@@ -96,11 +96,11 @@ export const orderDetailScreenStyles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   refreshErrorRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingVertical: Space.xs },
   refreshErrorText: {
     flex: 1,
@@ -162,19 +162,19 @@ export const orderDetailScreenStyles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight },
   extensionActions: {
     flexDirection: 'row',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   extensionAcceptBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.lg,
     minHeight: Control.row },
   extensionDeclineBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: Control.row },

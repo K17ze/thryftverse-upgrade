@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
-import { prefersReducedMotion } from '@/lib/motion';
+import { scrollPageTo } from '@/lib/lenis';
 
 /**
  * BackToTop — quiet floating control that appears after ~2 viewports of
@@ -30,9 +30,7 @@ export function BackToTop() {
       name="arrowUp"
       size={20}
       aria-label="Back to top"
-      onClick={() =>
-        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-      }
+      onClick={() => scrollPageTo(0)}
       className="fade-in fixed bottom-22 right-4 z-sticky md:bottom-6 md:right-6"
     />
   );

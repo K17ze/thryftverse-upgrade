@@ -7,9 +7,16 @@ import {
   mapEventTypeToInterruptionLevel,
   mapEventTypeToRelevanceScore,
   isCriticalEventType,
+  projectPushPreview,
 } from '../lib/workerHelpers.js';
 
 describe('Notification system push payload shape', () => {
+  it('applies the same privacy projection for inline and worker delivery paths', () => {
+    assert.deepEqual(projectPushPreview('Private order item', 'A private message body', 'hidden'), { title: 'New notification', body: 'Tap to view' });
+    assert.deepEqual(projectPushPreview('New message', 'A private message body', 'sender_only'), { title: 'New message', body: 'New message' });
+    assert.deepEqual(projectPushPreview('Order shipped', 'Tracking update', 'full'), { title: 'Order shipped', body: 'Tracking update' });
+  });
+
   it('PushJobData includes canonical routing fields', () => {
     const jobData = {
       eventId: 'evt_1',

@@ -22,6 +22,11 @@ const RULES: Array<{ title: string; description: string }> = [
       "Enter an amount equal to or above the minimum next bid shown. The system accepts your bid instantly if it's higher than the current top bid.",
   },
   {
+    title: 'Maximum bids',
+    description:
+      'Set a maximum bid and the system bids on your behalf, rising only as high as needed to keep you ahead — you never pay more than necessary. Your maximum stays private; other bidders only see the current bid.',
+  },
+  {
     title: 'Outbid alerts',
     description:
       "If another bidder places a higher bid, you'll be notified immediately. Come back and place a new bid to reclaim the top spot.",

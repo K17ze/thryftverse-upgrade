@@ -4,6 +4,7 @@ import { walkMediaReferences } from './mediaReferenceWalker';
 import { replaceMediaReference } from './mediaReferenceReplacement';
 import { backgroundImageUri } from '../../../../modules/thryft-media-export/src/imageResources';
 import { serialiseToLookPayload, serialiseToPosterPayload, validateForPublish } from './compositionContract';
+import { buildPublishCommand } from '../../publish/publishWorkflowShared';
 
 describe('media receipt paths', () => {
   it('resolves local background and mask assets and replaces them with finalized URLs', () => {
@@ -50,6 +51,32 @@ describe('media receipt paths', () => {
     doc.pages[0].layers[0].maskRef = undefined;
     doc.pages[0].layers[0].rotation = 15;
     expect(serialiseToLookPayload(doc).payload.compositionDocument).toMatchObject({ pages: [{ layers: [{ rotation: 15 }] }] });
+  });
+
+  it('binds a secondary photo overlay receipt into the canonical Look publish manifest', () => {
+    const doc = createEmptyDocument('look');
+    doc.pages[0].layers = [
+      { id: 'hero', type: 'media', x: 0.5, y: 0.5, width: 1, height: 1,
+        rotation: 0, scale: 1, zIndex: 0, hidden: false, locked: false, opacity: 1,
+        payload: { mediaUri: 'https://cdn.example/hero.jpg', mediaType: 'image', contentFit: 'cover', opacity: 1 } },
+      { id: 'photo_overlay', type: 'media', x: 0.6, y: 0.6, width: 0.5, height: 0.4,
+        rotation: 0, scale: 1, zIndex: 1, hidden: false, locked: false, opacity: 1,
+        payload: { mediaUri: 'file:///overlay.png', mediaType: 'image', contentFit: 'cover', opacity: 1 } },
+    ];
+    const finalized = replaceMediaReference(doc, 'photo_overlay', 'mediaUri', 'https://cdn.example/overlay.png',
+      { finalizationId: 'overlay-final', mediaAssetId: 'overlay-asset' });
+    expect(walkMediaReferences(finalized)).toContainEqual(expect.objectContaining({
+      layerId: 'photo_overlay', field: 'mediaUri', uri: 'https://cdn.example/overlay.png',
+      mediaType: 'image', finalizationId: 'overlay-final', mediaAssetId: 'overlay-asset',
+    }));
+    expect(validateForPublish(finalized).valid).toBe(true);
+    const command = buildPublishCommand(finalized, {
+      documentId: finalized.id, lockVersion: 1, documentHash: 'hash', headRevision: 1, updatedAt: new Date(0).toISOString(),
+    }, 'light');
+    expect(command.expectedMedia).toContainEqual(expect.objectContaining({
+      layerId: 'photo_overlay', finalizationId: 'overlay-final', assetId: 'overlay-asset',
+      mediaType: 'image', suppliedUrl: 'https://cdn.example/overlay.png',
+    }));
   });
 
   it('retains GIF still receipts through validation and publication replacement', () => {

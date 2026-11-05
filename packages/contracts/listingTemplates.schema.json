@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thryft:listing-template-fields:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "brand": {"type":"string","maxLength":80},
+    "category": {"type":"string","maxLength":120},
+    "subcategory": {"type":"string","maxLength":120},
+    "condition": {"type":"string","maxLength":60},
+    "size": {"type":"string","maxLength":60},
+    "description": {"type":"string","maxLength":2000},
+    "tags": {"type":"array","maxItems":16,"items":{"type":"string","maxLength":40}},
+    "price": {"type":"string","maxLength":24},
+    "originalPrice": {"type":"string","maxLength":24},
+    "sustainabilityTags": {"type":"array","maxItems":5,"uniqueItems":true,"items":{"type":"string","enum":["pre-loved","vintage","sustainable-brand","upcycled","plastic-free-packaging"]}},
+    "shippingMethod": {"type":"string","maxLength":24},
+    "shippingPayer": {"type":"string","maxLength":24}
+  }
+}

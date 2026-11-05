@@ -15,7 +15,7 @@
 export interface ParsedKeyframe {
   id: string;
   layerId: string;
-  property: 'position' | 'scale' | 'rotation' | 'opacity';
+  property: 'position' | 'positionX' | 'positionY' | 'scale' | 'rotation' | 'opacity';
   /** Time offset from the start of the layer's clip timeline, in ms. */
   timeMs: number;
   value: number;
@@ -204,7 +204,7 @@ export function parseKeyframes(raw: unknown): ParsedKeyframe[] | undefined {
     const timeMs = k['timeMs'];
     const value = k['value'];
     if (
-      property !== 'position' && property !== 'scale'
+      property !== 'position' && property !== 'positionX' && property !== 'positionY' && property !== 'scale'
       && property !== 'rotation' && property !== 'opacity'
     ) continue;
     if (typeof timeMs !== 'number' || !Number.isFinite(timeMs) || timeMs < 0) continue;

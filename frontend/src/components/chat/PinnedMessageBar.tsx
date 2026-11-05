@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Caption } from '../ui/Text';
 import { AppIcon } from '../common/AppIcon';
@@ -91,7 +91,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: 0,
     },
     senderLabel: {
-      letterSpacing: 0.2,
+      letterSpacing: LetterSpacing.caps,
       textTransform: 'uppercase',
     },
     text: {
@@ -103,7 +103,7 @@ const createStyles = (colors: ThemeColors) =>
     countBadge: {
       backgroundColor: colors.brand,
       borderRadius: Radius.full,
-      paddingHorizontal: Space.xs + 2,
+      paddingHorizontal: Space.xsSm,
       paddingVertical: Space.xxs,
       minWidth: 24,
       alignItems: 'center',

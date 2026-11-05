@@ -5,7 +5,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Control, FontFamily, HitSlop, PressScale, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { formatCoOwnGbp } from '../../../utils/currency';
+import { formatCoOwnGbp, formatRatePercent, percentNumberToRatio } from '../../../utils/currency';
 import { fetchCoOwnPriceHistory, type MarketCoOwnAsset, type PriceCandle } from '../../../services/marketApi';
 import { CoOwnCandleChart, type CoOwnCandleRange, type CoOwnChartType } from '../';
 import { CommerceDetailFactRow } from '../../commerce/detail/CommerceDetailFactRow';
@@ -247,7 +247,7 @@ export function AssetOverviewSection({
         {onOpenProspectus ? (
           <Pressable
             onPress={onOpenProspectus}
-            hitSlop={HitSlop.around(14)}
+            hitSlop={HitSlop.around(IconSize.xs)}
             style={({ pressed }) => [styles.ownLink, pressed && { opacity: 0.7 }]}
             accessibilityRole="button"
             accessibilityLabel="Ownership rights and prospectus"
@@ -288,7 +288,7 @@ export function AssetOverviewSection({
             {referenceVsAppraisalPct != null ? (
               <Text style={[styles.chartSubHeading, { color: colors.textSecondary }]} numberOfLines={1}>
                 <Text style={styles.chartSubHeadingStrong}>
-                  {`${Math.abs(referenceVsAppraisalPct).toFixed(1)}% `}
+                  {`${formatRatePercent(percentNumberToRatio(Math.abs(referenceVsAppraisalPct)), 1)} `}
                 </Text>
                 {referenceVsAppraisalPct >= 0 ? 'premium' : 'discount'} to appraisal
                 {historyLoading ? ' · loading…' : ''}
@@ -307,7 +307,7 @@ export function AssetOverviewSection({
           {hasChartCandles && volumeAvailable && onToggleVolume ? (
             <Pressable
               onPress={onToggleVolume}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.compact)}
               style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}
               accessibilityRole="button"
               accessibilityLabel={showVolume ? 'Hide volume bars' : 'Show volume bars'}

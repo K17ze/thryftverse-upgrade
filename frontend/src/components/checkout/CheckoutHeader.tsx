@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2 } from '../../theme/typography.v2';
+import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
   onClose: () => void;
@@ -19,7 +20,7 @@ function CheckoutHeaderBase({ onClose, closeAccessibilityLabel }: Props) {
       <Pressable
         style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
         onPress={onClose}
-        hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}
+        hitSlop={{ top: HitSlop.around(IconSize.standard), bottom: HitSlop.around(IconSize.standard), left: 12, right: 12 }}
         accessibilityRole="button"
         accessibilityLabel={closeAccessibilityLabel}
       >

@@ -2,13 +2,14 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
-import { Control, Space } from '../../theme/designTokens';
+import { Control, HitSlop, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { toEtaLabelFromRange, SELLER_COVERED_POSTAGE_LABEL } from '../../utils/checkoutFlow';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ShippingQuoteItem } from '../../services/commerceApi';
+import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
   visible: boolean;
@@ -44,7 +45,7 @@ export function CheckoutDeliverySelector({
     <BottomSheet visible={visible} onDismiss={onDismiss} snapPoint={0.55}>
       <View style={styles.heading}>
         <Text style={styles.title}>{t('deliverySelector.title')}</Text>
-        <Pressable onPress={onDismiss} style={({ pressed }) => [styles.close, pressed && styles.rowPressed]} hitSlop={4}
+        <Pressable onPress={onDismiss} style={({ pressed }) => [styles.close, pressed && styles.rowPressed]} hitSlop={HitSlop.around(IconSize.standard)}
           accessibilityRole="button" accessibilityLabel={t('deliverySelector.close')}>
           <AppIcon concept="close" size="standard" color="textPrimary" decorative />
         </Pressable>
@@ -121,7 +122,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm, paddingHorizontal: Space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle },
   title: { flex: 1, fontSize: TypographyV2.sectionTitle.size, fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: colors.textPrimary, textAlign: 'left' },
-  close: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  close: { minWidth: 44, minHeight: Control.hit, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: Math.max(Control.row, 44), paddingVertical: Space.sm,
     gap: Space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle },
@@ -131,7 +132,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   empty: { paddingVertical: Space.lg, gap: Space.sm, alignItems: 'flex-start' },
   emptyText: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily, color: colors.textSecondary },
-  retry: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: Space.xs },
+  retry: { minHeight: Control.hit, minWidth: 44, justifyContent: 'center', paddingHorizontal: Space.xs },
   retryText: { fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.brand },
   optionLabel: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight,

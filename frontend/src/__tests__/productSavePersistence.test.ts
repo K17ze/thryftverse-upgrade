@@ -5,6 +5,7 @@ import { buildClosetBoards } from '../domain/closet';
 const api = vi.hoisted(() => ({
   setSavedListItem: vi.fn(), listCollections: vi.fn(), getCollection: vi.fn(),
   addListingToCollection: vi.fn(), removeListingFromCollection: vi.fn(),
+  reorderCollectionItems: vi.fn(),
 }));
 vi.mock('../services/collectionsApi', async (original) => ({
   ...await original<typeof import('../services/collectionsApi')>(),
@@ -12,6 +13,7 @@ vi.mock('../services/collectionsApi', async (original) => ({
   getCollection: api.getCollection,
   addListingToCollection: api.addListingToCollection,
   removeListingFromCollection: api.removeListingFromCollection,
+  reorderCollectionItems: api.reorderCollectionItems,
 }));
 vi.mock('../services/savedListsApi', async (original) => ({
   ...await original<typeof import('../services/savedListsApi')>(),
@@ -30,6 +32,27 @@ beforeEach(() => {
 });
 
 describe('collection refresh ownership', () => {
+  it('reads authoritative collection state after a stale-order 409 and does not publish the rejected order', async () => {
+    const local={id:'collection_remote',name:'Order',itemIds:['a','b'],createdAt:1,updatedAt:1};
+    const server={id:'collection_remote',name:'Order',description:null,isPrivate:true,itemIds:['b','a'],coverImages:[],createdAt:'2026-10-17T00:00:00Z',updatedAt:'2026-10-30T00:00:00Z'};
+    useStore.setState({collections:[local]});
+    api.reorderCollectionItems.mockRejectedValueOnce(Object.assign(new Error('stale order'),{status:409}));
+    api.listCollections.mockResolvedValueOnce([server]);
+    await expect(useStore.getState().reorderCollectionOnApi(local.id,['a','b'])).rejects.toThrow('stale order');
+    expect(api.listCollections).toHaveBeenCalledTimes(1);
+    expect(useStore.getState().collections[0].itemIds).toEqual(['b','a']);
+  });
+  it('does not apply an in-flight reorder response to the next signed-in account', async () => {
+    let finish!:(collection:{id:string;name:string;itemIds:string[];createdAt:string;updatedAt:string})=>void;
+    api.reorderCollectionItems.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+    useStore.setState({collections:[{id:'collection_remote',name:'Mine',itemIds:['a','b'],createdAt:1,updatedAt:1}]});
+    const request=useStore.getState().reorderCollectionOnApi('collection_remote',['b','a']);
+    useStore.setState({currentUser:{...user,id:'other-user'},isAuthenticated:true,collections:[{id:'other-collection',name:'Other',itemIds:['x'],createdAt:2,updatedAt:2}]});
+    const rejected=expect(request).rejects.toThrow('session changed');
+    finish({id:'collection_remote',name:'Mine',itemIds:['b','a'],createdAt:'2026-10-17',updatedAt:'2026-10-30'});
+    await rejected;
+    expect(useStore.getState().collections.map(c=>c.id)).toEqual(['other-collection']);
+  });
   it('hydrates covers without feed listings and replaces them after confirmed removal', async () => {
     const remote = {
       id: 'collection_remote', name: 'Off-feed finds', description: null, isPrivate: true,

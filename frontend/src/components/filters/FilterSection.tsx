@@ -21,9 +21,14 @@ interface Props {
    *  badge that appears only while count > 0 (matches the original brand /
    *  size / condition / price headers). Omit for plain headings. */
   count?: number;
-  /** Current single-select value echoed next to the chevron while the
-   *  section is collapsed, so the closed header still communicates state
-   *  (e.g. 'Newest' on sort, 'New with tags' on condition). */
+  /** The facet's current value, rendered on the header row in BOTH states —
+   *  right-aligned beside the chevron while collapsed, beside the chevron
+   *  while expanded. The facet header owns the current value exactly as the
+   *  fresh references draw it: Depop's facet skeleton puts the label plus
+   *  "current-range value right-aligned" on the header row (DEP-048), and
+   *  Vinted's `filter_cell` carries the chosen value on the row itself
+   *  (VNT-041). 'Newest' on sort, 'New with tags' on condition, '£10 – £50'
+   *  on price. */
   summary?: string;
   children?: React.ReactNode;
 }
@@ -58,7 +63,7 @@ function FilterSectionBase({ sectionKey, title, expanded, onToggle, count, summa
           <Text style={styles.sectionHeading}>{title}</Text>
         )}
         <View style={styles.sectionHeaderMeta}>
-          {!expanded && summary ? (
+          {summary ? (
             <Text style={styles.sectionHeaderValue} numberOfLines={1}>
               {summary}
             </Text>

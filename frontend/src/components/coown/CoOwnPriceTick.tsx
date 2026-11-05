@@ -28,6 +28,7 @@ import { Space, Radius } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { groupedNumber } from '../../utils/currency';
 
 export type PriceTickDirection = 'up' | 'down' | 'flat';
 
@@ -179,9 +180,9 @@ export function CoOwnPriceTick({
             numberOfLines={2}
             maxFontSizeMultiplier={maxFontSizeMultiplier}
             accessibilityLiveRegion="polite"
-            accessibilityLabel={`${label ?? 'Price'} ${value.toFixed(2)}${unit ? ` ${unit}` : ''}${hasChanged ? `, ${direction}` : ''}${ageLabel ? `, ${ageLabel}` : ''}`}
+            accessibilityLabel={`${label ?? 'Price'} ${groupedNumber(value, 2)}${unit ? ` ${unit}` : ''}${hasChanged ? `, ${direction}` : ''}${ageLabel ? `, ${ageLabel}` : ''}`}
           >
-            {showSign && hasChanged ? sign : ''}{value.toFixed(2)}
+            {showSign && hasChanged ? sign : ''}{groupedNumber(value, 2)}
           </Text>
         </Reanimated.View>
         {unit && (

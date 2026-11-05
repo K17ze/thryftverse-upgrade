@@ -8,6 +8,7 @@ import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
 import type { UploadQueueItem } from '../../services/mediaUploadQueue';
+import type { TaxonomyNode } from '../../contracts/taxonomy';
 import type {
   ListingCompletenessResult,
   ListingFieldKey,
@@ -18,7 +19,7 @@ import { t } from '../../i18n';
 
 /* ── shared types ── */
 
-export type EditListingPickerMode = 'Category' | 'Brand' | 'Size' | 'Condition' | null;
+export type EditListingPickerMode = 'Category' | 'Subcategory' | 'Brand' | 'Size' | 'Condition' | null;
 export type EditListingSaveStage =
   | 'idle'
   | 'uploading_media'
@@ -41,9 +42,20 @@ export interface EditListingFieldValues {
    *  `acceptsOffers: false` and closes the Make-offer path. */
   acceptsOffers: boolean;
   category: string;
+  /** Second-level taxonomy value (display name, same convention as
+   *  `category`) — create publishes it; the edit form must show and change
+   *  it too instead of freezing the create-authored value. */
+  subcategory: string;
   brand: string;
   size: string;
   condition: string;
+  /** Seller-declared eco attributes — real `sustainability_tags` column;
+   *  PATCH accepts an array (empty clears). */
+  sustainabilityTags: string[];
+  /** Seller-declared sustainability inputs — real `material_composition` /
+   *  `weight_kg` columns. String-backed like the other inputs. */
+  materialComposition: string;
+  weightKg: string;
   shippingMethod: 'standard' | 'express' | null;
   shippingPayer: 'buyer' | 'seller' | null;
 }
@@ -105,9 +117,15 @@ export function hydrateEditListingFields(
     // default (accepting), never a synthesized "off".
     acceptsOffers: l.acceptsOffers !== false,
     category: resolveEditCategoryName(l.category, categoryNames),
+    // Stored display name — same convention create writes; hydrate verbatim
+    // so the picker row shows the real authored value.
+    subcategory: l.subcategory ?? '',
     brand: l.brand ?? '',
     size: l.size ?? '',
     condition: l.condition ?? '',
+    sustainabilityTags: [...(l.sustainabilityTags ?? [])],
+    materialComposition: l.materialComposition ?? '',
+    weightKg: l.weightKg != null ? String(l.weightKg) : '',
     shippingMethod: (l.shippingMethod as 'standard' | 'express' | null) ?? null,
     shippingPayer: (l.shippingPayer as 'buyer' | 'seller' | null) ?? null };
 }
@@ -164,6 +182,14 @@ export function computeEditListingHasChanges(
   const originalShippingMethod = listing.shippingMethod ?? null;
   const originalShippingPayer = listing.shippingPayer ?? null;
 
+  const originalWeightKg = listing.weightKg != null ? String(listing.weightKg) : '';
+  // Order-insensitive tag compare — a re-tap in a different order is not a
+  // change; the PATCH contract is a set, not a sequence.
+  const originalTags = listing.sustainabilityTags ?? [];
+  const tagsChanged =
+    fields.sustainabilityTags.length !== originalTags.length ||
+    fields.sustainabilityTags.some((tag) => !originalTags.includes(tag));
+
   return (
     fields.title !== listing.title ||
     fields.description !== (listing.description ?? '') ||
@@ -172,9 +198,13 @@ export function computeEditListingHasChanges(
     fields.minOfferPct !== originalMinOfferPct ||
     fields.acceptsOffers !== (listing.acceptsOffers !== false) ||
     resolveEditCategoryName(fields.category, categoryNames) !== originalCategory ||
+    fields.subcategory !== (listing.subcategory ?? '') ||
     fields.brand !== (listing.brand ?? '') ||
     fields.size !== (listing.size ?? '') ||
     fields.condition !== (listing.condition ?? '') ||
+    tagsChanged ||
+    fields.materialComposition !== (listing.materialComposition ?? '') ||
+    fields.weightKg !== originalWeightKg ||
     fields.shippingMethod !== originalShippingMethod ||
     fields.shippingPayer !== originalShippingPayer ||
     media.hasLocalItems ||
@@ -186,17 +216,70 @@ export function computeEditListingHasChanges(
 
 /* ── completeness + validation ── */
 
-/** Shape a `ListingFieldValues` for the category-policy completeness check. */
+/**
+ * Resolve a stored category/subcategory display name to its taxonomy id
+ * for the policy lookup. `evaluateListingCompleteness` keys its policies
+ * on ids ('women', 'women-shoes') while the form stores display names
+ * ('Women', 'Shoes') — without the mapping, every listing degrades to the
+ * default policy and a size-bound policy like shoes can never bind. Child
+ * names repeat across parents ('Shoes' exists under women, men, designer,
+ * kids), so the subcategory match is scoped to the picked root's children.
+ */
+function resolvePolicyTaxonomyIds(
+  rawCategory: string,
+  rawSubcategory: string,
+  categories: TaxonomyNode[] | undefined,
+): { categoryId: string | null; subcategoryId: string | null } {
+  const fallback = {
+    categoryId: rawCategory || null,
+    subcategoryId: rawSubcategory || null,
+  };
+  if (!categories || categories.length === 0) return fallback;
+  const matchIn = (nodes: TaxonomyNode[], raw: string): TaxonomyNode | undefined => {
+    const v = raw.trim();
+    if (!v) return undefined;
+    return (
+      nodes.find((n) => n.id === v || n.displayKey === v) ??
+      nodes.find((n) => n.name.toLowerCase() === v.toLowerCase())
+    );
+  };
+  const root = matchIn(
+    categories.filter((n) => n.parentId === null),
+    rawCategory,
+  );
+  const sub = matchIn(
+    root ? categories.filter((n) => n.parentId === root.id) : [],
+    rawSubcategory,
+  );
+  return {
+    categoryId: root?.id ?? fallback.categoryId,
+    subcategoryId: sub?.id ?? fallback.subcategoryId,
+  };
+}
+
+/**
+ * Shape a `ListingFieldValues` for the category-policy completeness check.
+ * When the taxonomy nodes are supplied, stored display names resolve to
+ * taxonomy ids so subcategory-scoped policies (e.g. shoes → size required)
+ * actually bind — the same resolution the bulk path applies.
+ */
 export function buildEditListingPolicyValues(
   fields: EditListingFieldValues,
   mediaItems: ListingMediaDraftItem[],
+  categories?: TaxonomyNode[],
 ): ListingFieldValues {
   const numericPrice = Number(sanitizeDecimalInput(fields.price));
+  const { categoryId, subcategoryId } = resolvePolicyTaxonomyIds(
+    fields.category,
+    fields.subcategory,
+    categories,
+  );
   return {
     title: fields.title.trim() || null,
     description: fields.description.trim() || null,
     price: numericPrice > 0 ? numericPrice : null,
-    category: fields.category || null,
+    category: categoryId,
+    subcategory: subcategoryId,
     brand: fields.brand || null,
     size: fields.size || null,
     condition: fields.condition || null,
@@ -286,6 +369,16 @@ export function validateEditListingFields(
     const n = Number(trimmedFloor);
     if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0 || n > 100) {
       return t('listing.create.errorMinOfferPct');
+    }
+  }
+
+  // Weight — PATCH contract is a positive number ≤ 1000 kg; an
+  // out-of-contract value would fail server-side as an unexplained 400.
+  const trimmedWeight = fields.weightKg.trim();
+  if (trimmedWeight !== '') {
+    const w = Number(sanitizeDecimalInput(trimmedWeight));
+    if (!Number.isFinite(w) || w <= 0 || w > 1000) {
+      return t('listing.create.errorValidWeight');
     }
   }
   return '';

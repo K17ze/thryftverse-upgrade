@@ -12,6 +12,7 @@ import { useAuthLanding } from '../hooks/authlanding/useAuthLanding';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { createAuthLandingStyles } from '../components/login/authLandingStyles';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { IconSize } from '../theme/iconTokens';
 
 export default function AuthLandingScreen() {
   const { colors, isDark } = useAppTheme();
@@ -416,7 +417,7 @@ export default function AuthLandingScreen() {
                 <ActivityIndicator size="small" color={colors.textMuted} />
               ) : (
                 <>
-                  <AppIcon name="construct-outline" size={13} color="textMuted" decorative />
+                  <AppIcon name="construct-outline" size={IconSize.xs} color="textMuted" decorative />
                   <Text style={styles.devBypassText} maxFontSizeMultiplier={1.3}>{t('landing.devBypass')}</Text>
                 </>
               )}

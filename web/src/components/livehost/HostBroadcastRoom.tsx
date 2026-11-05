@@ -106,12 +106,14 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
     startedAtMs,
     viewerCount,
     messages,
+    pinnedMessageId,
     chatters,
     send,
     mutedViewers,
     muteViewer,
     unmuteViewer,
     kickViewer,
+    pinMessage,
     micMuted,
     camMuted,
     toggleMic,
@@ -335,11 +337,13 @@ export function HostBroadcastRoom({ session, hostToken }: HostBroadcastRoomProps
           />
           <HostLiveChat
             messages={messages}
+            pinnedMessageId={pinnedMessageId}
             send={send}
             mutedIds={mutedIds}
             onMute={muteViewer}
             onUnmute={unmuteViewer}
             onKick={kickViewer}
+            onPin={pinMessage}
           />
         </aside>
       </div>

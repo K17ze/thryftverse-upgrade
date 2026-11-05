@@ -7,12 +7,15 @@ vi.mock('expo-secure-store', () => ({
   isAvailableAsync: vi.fn().mockResolvedValue(true), getItemAsync: vi.fn().mockResolvedValue(null),
   setItemAsync: vi.fn(), deleteItemAsync: vi.fn(),
 }));
+import { setAccountScope } from '../lib/accountScope';
 import { Platform } from 'react-native';
-import { fetchJson, fetchWithAuth, getApiBaseUrl } from '../lib/apiClient';
+import { fetchJson, fetchWithAuth, getApiBaseUrl, setAuthSession } from '../lib/apiClient';
 import { useOfflineQueue } from '../lib/offlineQueue';
 
 const fetchMock = vi.fn<typeof fetch>();
-beforeEach(() => {
+beforeEach(async () => {
+  setAccountScope('test-owner');
+  await setAuthSession({ userId: 'test-owner', accessToken: 'test-access', refreshToken: 'test-refresh' });
   vi.clearAllMocks();
   vi.stubEnv('EXPO_PUBLIC_API_BASE_URL', 'https://api.example.test');
   vi.stubGlobal('fetch', fetchMock);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, RefreshControl } from 'react-native';
+import { Alert, View, Text, StyleSheet, RefreshControl } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '../utils/haptics';
@@ -13,7 +13,8 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { openProfile } from '../navigation/openProfile';
 import { useStore } from '../store/useStore';
-import { Space, DockConstants } from '../theme/designTokens';
+import { DockConstants, Radius, Space } from '../theme/designTokens';
+import { TypographyV2 } from '../theme/typography.v2';
 import {
   fetchCoOwnDistributions,
   fetchCoOwnAssetCorporateActions,
@@ -22,6 +23,7 @@ import {
   listCoOwnAssets,
   fetchDripEnrollments,
   updateDripEnrollment,
+  signRecourseAgreement,
   type CoOwnDistribution,
   type CoOwnCorporateAction,
   type MarketCoOwnAsset,
@@ -85,6 +87,7 @@ import { useAssetDetailSheets } from '../hooks/useAssetDetailSheets';
 import { usePriceAlertForm } from '../hooks/usePriceAlertForm';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useCoOwnOrderBookStream } from '../hooks/useCoOwnOrderBookStream';
+import { AppButton } from '../components/ui/AppButton';
 
 type RouteT = RouteProp<RootStackParamList, 'AssetDetail'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -112,6 +115,7 @@ export default function AssetDetailScreen() {
   const isCoOwnWatched = useStore((state) => state.isCoOwnWatched);
   const toggleCoOwnWatch = useStore((state) => state.toggleCoOwnWatch);
   const { show } = useToast();
+  const [signingRecourse, setSigningRecourse] = React.useState(false);
   const { requireAuth } = useSignupWall();
 
   const assetId = route.params?.assetId;
@@ -129,6 +133,25 @@ export default function AssetDetailScreen() {
     ? (holdingsQuery.data ? (yourHolding?.unitsOwned ?? 0) : null)
     : 0;
   const holdingsError = currentUser?.id ? holdingsQuery.isError : false;
+
+  const signPreviewRecourse = React.useCallback(() => {
+    if (!asset || asset.listingTier !== 'preview' || asset.issuerId !== currentUser?.id || signingRecourse) return;
+    Alert.alert(
+      'Sign seller recourse agreement?',
+      'Signing confirms your personal guarantee under the recourse agreement and makes this market available for trading.',
+      [
+        { text: 'Review later', style: 'cancel' },
+        { text: 'Sign agreement', onPress: () => {
+          setSigningRecourse(true);
+          void signRecourseAgreement(asset.id, { personalGuarantee: true })
+            .then(() => { show('Recourse agreement signed; market is now listed.', 'success'); return assetQuery.refetch(); })
+            .catch((error) => show(parseApiError(error, 'Could not sign recourse agreement').message, 'error'))
+            .finally(() => setSigningRecourse(false));
+        } },
+      ],
+      { cancelable: true },
+    );
+  }, [asset, assetQuery, currentUser?.id, show, signingRecourse]);
 
   const [lastDistribution, setLastDistribution] = React.useState<CoOwnDistribution | null>(null);
   const [distributionList, setDistributionList] = React.useState<CoOwnDistribution[]>([]);
@@ -1107,6 +1130,16 @@ export default function AssetDetailScreen() {
           onPressIssuer={() => openProfile(navigation, asset.issuerId, currentUser?.id)}
         />
 
+        {asset.listingTier === 'preview' && asset.issuerId === currentUser?.id ? (
+          <View style={[styles.previewIssuanceNotice, { borderColor: colors.borderSubtle }]}>
+            <View style={styles.previewIssuanceCopy}>
+              <Text style={[styles.previewIssuanceTitle, { color: colors.textPrimary }]}>Your market is waiting for recourse signing</Text>
+              <Text style={[styles.previewIssuanceBody, { color: colors.textSecondary }]}>This unsigned preview remains unavailable for trading until you sign the seller recourse agreement.</Text>
+            </View>
+            <AppButton title={signingRecourse ? 'Signing…' : 'Review and sign'} loading={signingRecourse} disabled={signingRecourse} onPress={signPreviewRecourse} />
+          </View>
+        ) : null}
+
         {/* ════════════════════════════════════════════════════════════
             Viewer-aware composition (spec P1-B §5)
             Holder: position → rights → market → overview
@@ -1384,6 +1417,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  previewIssuanceNotice: { marginHorizontal: Space.md, marginTop: Space.md, padding: Space.md, borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.lg, gap: Space.md },
+  previewIssuanceCopy: { gap: Space.xs },
+  previewIssuanceTitle: { fontSize: TypographyV2.sectionTitle.size, lineHeight: TypographyV2.sectionTitle.lineHeight, fontWeight: '700' },
+  previewIssuanceBody: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight },
   stickyNavContainer: {
     // Opaque background is applied inline via colors.background so
     // scrolling content does not show through the pinned nav. The

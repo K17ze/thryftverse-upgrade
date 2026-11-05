@@ -9,7 +9,8 @@ import Reanimated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { AppIcon } from './common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
-import { Radius, Space } from '../theme/designTokens';
+import { Space } from '../theme/designTokens';
+import { SheetChrome } from '../theme/sheetChrome';
 import { Motion } from '../theme/motionTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -155,19 +156,19 @@ function createStyles(colors: ThemeColors) {
       right: 0,
       bottom: 0,
       backgroundColor: colors.surface,
-      borderTopLeftRadius: Radius.xl,
-      borderTopRightRadius: Radius.xl,
+      borderTopLeftRadius: SheetChrome.radius,
+      borderTopRightRadius: SheetChrome.radius,
       paddingHorizontal: Space.lg,
       paddingBottom: Space.xl,
       paddingTop: Space.sm,
     },
     handle: {
-      width: 36,
-      height: 4,
-      borderRadius: Radius.full,
+      width: SheetChrome.grabber.width,
+      height: SheetChrome.grabber.height,
+      borderRadius: SheetChrome.grabber.borderRadius,
       backgroundColor: colors.border,
       alignSelf: 'center',
-      marginBottom: Space.md,
+      marginBottom: SheetChrome.handle.bottomPadding,
     },
     title: {
       ...TypographyV2.sectionTitle,
@@ -181,7 +182,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle,
-      minHeight: 48,
+      minHeight: SheetChrome.touchTarget.row,
     },
     endonym: {
       ...TypographyV2.body,

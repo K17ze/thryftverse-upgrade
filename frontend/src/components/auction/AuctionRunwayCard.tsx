@@ -1,15 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Typography, Elevation, HitSlop } from '../../theme/designTokens';
+import { Elevation, HitSlop, LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 
-/** Shared drop-shadow offset for card/image-wrap elevation on iOS.
- *  Extracted so both card variants use the same shadow geometry. */
-const CARD_SHADOW_OFFSET = { width: 0, height: 2 } as const;
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AuctionStateBadge } from './AuctionStateBadge';
@@ -237,9 +234,11 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     borderRadius: Radius.lg,
     overflow: 'hidden',
     backgroundColor: colors.surface,
-    ...Platform.select({
-      ios: { shadowColor: colors.shadow, shadowOffset: CARD_SHADOW_OFFSET, shadowOpacity: 0.06, shadowRadius: 8 },
-      android: { elevation: 1 } }) },
+    // Wave-34 item 10 (VNT-012): the card that floats above a same-colour
+    // canvas is exactly what Elevation.subtle is for — the hand-written
+    // Platform.select (0.06/8 vs 0.05/6, elevations 1) drifted between the
+    // published subtle and card rungs. Re-decided onto the named rung.
+    ...Elevation.subtle },
   cardMetadataBelow: {
     backgroundColor: 'transparent',
     ...Elevation.none },
@@ -250,9 +249,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     position: 'relative',
     borderRadius: Radius.lg,
     overflow: 'hidden',
-    ...Platform.select({
-      ios: { shadowColor: colors.shadow, shadowOffset: CARD_SHADOW_OFFSET, shadowOpacity: 0.05, shadowRadius: 6 },
-      android: { elevation: 1 } }) },
+    ...Elevation.subtle },
   imageContainer: {
     borderRadius: Radius.lg,
     overflow: 'hidden' },
@@ -275,9 +272,9 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     bottom: 0 },
   topRow: {
     position: 'absolute',
-    top: Space.sm + 2,
-    left: Space.sm + 2,
-    right: Space.sm + 2,
+    top: Space.smPlus,
+    left: Space.smPlus,
+    right: Space.smPlus,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center' },
@@ -295,18 +292,17 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     bottom: 0,
     left: 0,
     right: 0,
-    padding: Space.md + 4,
+    padding: Space.mdLg,
     gap: Space.xs },
   brand: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
     color: colors.textInverse,
-    letterSpacing: 0.2 },
+ },
   title: {
     fontFamily: Typography.family.bold,
     fontSize: TypographyV2.priceList.size,
     color: colors.textInverse,
-    letterSpacing: -0.5,
     lineHeight: TypographyV2.priceList.lineHeight,
     marginBottom: Space.xs },
   metaRow: {
@@ -329,12 +325,11 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
     color: colors.textMuted,
-    letterSpacing: 0.2 },
+ },
   belowTitle: {
     fontFamily: Typography.family.bold,
     fontSize: TypographyV2.priceList.size,
     color: colors.textPrimary,
-    letterSpacing: -0.5,
     lineHeight: TypographyV2.priceList.lineHeight,
     marginBottom: Space.xxs },
   belowMetaRow: {
@@ -348,7 +343,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     color: colors.textMuted,
     fontVariant: ['tabular-nums'] },
   personalActionBtn: {
-    marginTop: Space.sm + 2,
+    marginTop: Space.smPlus,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.lg,
     borderRadius: Radius.full,
@@ -358,5 +353,5 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
     color: colors.textInverse,
-    letterSpacing: 0.3 } });
+ } });
 

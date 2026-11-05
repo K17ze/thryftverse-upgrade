@@ -36,7 +36,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
-import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke, ThumbSize } from '../../theme/designTokens'
 import { IconSize, type IoniconsGlyphName } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -265,7 +265,7 @@ export function FeedExplanationSheet({
                         ? CONFIDENCE_META[explanation.confidenceLabel].iconName
                         : 'compass-outline'
                     }
-                    size={18}
+                    size={IconSize.compact}
                     color={colors.textPrimary}
                     accessible={false}
                   />
@@ -317,7 +317,7 @@ export function FeedExplanationSheet({
                 accessibilityLabel={t('explanation.seeMore')}
                 accessibilityHint={t('explanation.seeMoreHint')}
               >
-                <AppIcon name="add-circle-outline" size={18} color={colors.textInverse} accessible={false} />
+                <AppIcon name="add-circle-outline" size={IconSize.compact} color={colors.textInverse} accessible={false} />
                 <Text style={[styles.actionPrimaryText, { color: colors.textInverse }]}>
                   {t('explanation.seeMore')}
                 </Text>
@@ -332,7 +332,7 @@ export function FeedExplanationSheet({
                 accessibilityLabel={t('explanation.showLess')}
                 accessibilityHint={t('explanation.showLessHint')}
               >
-                <AppIcon name="remove-circle-outline" size={18} color={colors.textPrimary} accessible={false} />
+                <AppIcon name="remove-circle-outline" size={IconSize.compact} color={colors.textPrimary} accessible={false} />
                 <Text style={[styles.actionSecondaryText, { color: colors.textPrimary }]}>
                   {t('explanation.showLess')}
                 </Text>
@@ -470,8 +470,10 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       gap: Space.md,
       marginBottom: Space.md },
     itemThumb: {
-      width: 64,
-      height: 64,
+      // The published compact-row rung, named (wave-34 item 10) — the value
+      // is unchanged; the memory is not re-typed here.
+      width: ThumbSize.sm,
+      height: ThumbSize.sm,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt },
     itemText: {
@@ -498,7 +500,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     confidenceHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       marginBottom: Space.sm },
     confidenceLabel: {
       fontSize: TypographyV2.bodyStrong.size,
@@ -517,7 +519,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     reasonsHeader: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: 0.5,
+      letterSpacing: LetterSpacing.caps,
       lineHeight: TypographyV2.meta.lineHeight,
       textTransform: 'uppercase',
       marginBottom: Space.sm },
@@ -557,7 +559,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       height: 52,
       borderRadius: Radius.lg },
     actionPrimary: {

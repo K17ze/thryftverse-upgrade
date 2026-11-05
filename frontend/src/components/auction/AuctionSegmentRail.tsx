@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, LayoutChangeEvent } from 'react-nati
 import { ScrollView } from 'react-native-gesture-handler';
 import Reanimated, { useSharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Typography, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -118,17 +118,21 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     alignItems: 'center',
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs },
+  // Same padding-derived box as the orders rail. This one aligns label and count
+  // on a shared text baseline, so the height grows through symmetric padding
+  // rather than through `alignItems` - switching to 'center' would break the
+  // baseline pair. 16 + a ~17dp line + 16 clears the 44dp floor.
   segment: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: Space.xs,
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.sm },
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.md },
   label: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.bodyStrong.size,
     color: colors.textSecondary,
-    letterSpacing: -0.2 },
+ },
   labelActive: {
     fontFamily: Typography.family.bold,
     color: colors.textPrimary },

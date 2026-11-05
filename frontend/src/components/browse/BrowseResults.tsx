@@ -9,8 +9,7 @@ import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
 import { RefreshIndicator } from '../RefreshIndicator';
 import { friendlyBackendError } from '../../services/listingMapper';
 import { openProductDetail } from '../../platform/product/openProductDetail';
-import { DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
-import { FontFamily, Space } from '../../theme/designTokens';
+import { Control, FontFamily, Space, FeedLayout } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 // Side-effect import: initializes i18next so namespaced copy resolves even
 // when this view mounts outside the app shell (tests, previews).
@@ -19,8 +18,15 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import type { Listing } from '../../domain';
 import type { BrowseStyles } from './browseStyles';
-import type { GridDensity } from '../../hooks/browse/useBrowseGridDensity';
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
+
+// Grid grammar (FeedLayout — the published source, wave-34 item 4): one 8pt
+// gutter and a 16pt page edge at every column count. The grid's container
+// inset derives from the same pair (edge − gap/2), and the skeleton mirrors
+// them so the loading → populated transition has no geometry shift.
+const GRID_CELL_GAP = FeedLayout.gridGap;
+const GRID_PAGE_EDGE = FeedLayout.gridEdgeMargin;
+const GRID_INSET = Math.max(GRID_PAGE_EDGE - GRID_CELL_GAP / 2, 0);
 
 interface BrowseResultsProps {
   styles: BrowseStyles;
@@ -40,7 +46,11 @@ interface BrowseResultsProps {
    *  empty state's "Explore all" CTA must not re-navigate to this same
    *  (already-unscoped) screen; it degrades to a refresh instead. */
   categoryId: string;
-  gridDensity: GridDensity;
+  /** Columns resolved by the caller from the published ladder
+   *  (`FeedLayout.columnsFor`) — the same count the baked card widths were
+   *  computed against. The retired density switch is gone; column count is
+   *  the token ladder's decision (VNT-024/059). */
+  columns: number;
   onClearFilters: () => void;
   onRetryListings: () => void;
   /** Re-issues the failed backend-filtered request unchanged — the primary
@@ -78,7 +88,7 @@ export function BrowseResults({
   displayListings,
   hasAnyFiltering,
   categoryId,
-  gridDensity,
+  columns,
   onClearFilters,
   onRetryListings,
   onRetryBackend,
@@ -100,10 +110,10 @@ export function BrowseResults({
       {/* Skeleton mirrors the live grid's column count AND gutter so the
           loading → populated transition has no geometry shift. */}
       <MasonrySkeleton
-        numColumns={gridDensity === 'compact' ? 3 : 2}
-        itemCount={gridDensity === 'compact' ? 9 : 6}
-        horizontalPadding={DISCOVERY_GRID_PADDING}
-        gap={gridDensity === 'compact' ? Space.xs + 2 : 3}
+        numColumns={columns}
+        itemCount={columns * 3}
+        horizontalPadding={GRID_PAGE_EDGE}
+        gap={GRID_CELL_GAP}
       />
     </View>
   );
@@ -174,18 +184,18 @@ export function BrowseResults({
     <View style={{ flex: 1 }}>
       <RefreshIndicator scrollY={scrollY} isRefreshing={refreshing} topInset={40} />
         <PinterestMasonryGrid
-          listHeaderComponent={listHeaderComponent ? <View style={{ marginHorizontal: -Math.max(DISCOVERY_GRID_PADDING - (gridDensity === 'compact' ? Space.xs + 2 : 3) / 2, 0) }}>{listHeaderComponent}</View> : undefined}
+          listHeaderComponent={listHeaderComponent ? <View style={{ marginHorizontal: -GRID_INSET }}>{listHeaderComponent}</View> : undefined}
           listEmptyComponent={hasGrid ? undefined : content}
           scrollRef={scrollRef}
           onScroll={(event) => { scrollY.value = event.nativeEvent.contentOffset.y; }}
           items={hasGrid ? displayListings : []}
           onPressItem={(item, initialMediaUri) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, initialMediaUri, sourceSurface: 'BrowseScreen' })}
-          numColumns={gridDensity === 'compact' ? 3 : 2}
+          numColumns={columns}
           onItemSaveToggle={onItemSaveToggle}
           onItemSaveLongPress={onItemSaveLongPress}
           isItemSaved={isItemSaved}
-          gap={gridDensity === 'compact' ? Space.xs + 2 : 3}
-          horizontalPadding={DISCOVERY_GRID_PADDING}
+          gap={GRID_CELL_GAP}
+          horizontalPadding={GRID_PAGE_EDGE}
           testIDPrefix="golden-browse-product-card"
           firstItemTestID="golden-browse-first-product"
           enableImagePrefetch
@@ -220,8 +230,8 @@ export function BrowseResults({
             onPress={onRetryPage}
             accessibilityRole="button"
             accessibilityLabel={t('results.retryMore')}
-            hitSlop={8}
-            style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+            hitSlop={Control.glyphHitSlop}
+            style={({ pressed }) => ({ minHeight: Control.hit, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
           >
             <Text
               style={[pageFailureStyles.pageErrorRetry, { color: colors.brand }]}

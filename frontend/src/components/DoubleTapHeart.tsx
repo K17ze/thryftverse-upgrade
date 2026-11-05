@@ -20,6 +20,7 @@ import { AppIcon } from './common/AppIcon';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Motion } from '../theme/motionTokens';
+import { ZIndex } from '../theme/designTokens';
 
 interface Props {
   /** Whether the item is already liked */
@@ -106,7 +107,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 10,
+    zIndex: ZIndex.elevated,
   },
 });
 

@@ -34,6 +34,7 @@ import { CHANNEL_KEYS } from './notifications/notificationsTypes';
 import { NotificationDeliverySection } from './notifications/NotificationDeliverySection';
 import { NotificationMatrixSection } from './notifications/NotificationMatrixSection';
 import { QuietHoursSection } from './notifications/QuietHoursSection';
+import { BrowserPushOptIn } from './notifications/BrowserPushOptIn';
 
 const isLive = DATA_MODE === 'live';
 
@@ -181,6 +182,8 @@ export function NotificationPrefsView() {
         onSyncPushMaster={(v) => syncChannelMaster('push', v)}
         onSyncEmailMaster={(v) => syncChannelMaster('email', v)}
       />
+
+      <BrowserPushOptIn />
 
       <NotificationMatrixSection
         push={push}

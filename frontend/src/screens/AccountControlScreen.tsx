@@ -111,7 +111,7 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: Space.sm },
   optionBtn: {
     borderRadius: Radius.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,

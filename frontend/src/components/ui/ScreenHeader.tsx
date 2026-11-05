@@ -84,14 +84,19 @@ export function ScreenHeader({
   );
 }
 
+// The same app-bar row height `AppHeader` declares: 56pt inside the references'
+// 56–64dp header band, matching the 56dp bottom tab bar. No theme token names
+// a screen header row, so the value is named once per header component.
+const HEADER_MIN_HEIGHT = 56;
+
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Space.md - Space.xs,
+    paddingHorizontal: Space.smMd,
     paddingVertical: Space.xsSm,
-    minHeight: 56 },
+    minHeight: HEADER_MIN_HEIGHT },
   backBtn: {
     width: Control.hit,
     height: Control.hit,

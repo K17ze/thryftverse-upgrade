@@ -63,6 +63,8 @@ export type NotificationEventType =
   | 'support.operator_reply'
   | 'support.information_requested'
   | 'support.case_resolved'
+  | 'support.appeal_requested'
+  | 'support.resolution_accepted'
   | 'coown_buyout_accepted'
   | 'coown_verification_demanded'
   | 'coown_verification_responded'
@@ -837,6 +839,20 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     objectExtractor: supportCaseObjectExtractor,
   },
   'support.case_resolved': {
+    semanticRole: 'system',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: caseAggregation,
+    objectExtractor: supportCaseObjectExtractor,
+  },
+  'support.appeal_requested': {
+    semanticRole: 'system',
+    attention: 'action',
+    requiresAction: true,
+    aggregationTemplate: caseAggregation,
+    objectExtractor: supportCaseObjectExtractor,
+  },
+  'support.resolution_accepted': {
     semanticRole: 'system',
     attention: 'important',
     requiresAction: false,

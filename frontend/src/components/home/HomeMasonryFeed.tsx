@@ -1,11 +1,12 @@
 import React from 'react';
 import { View, Pressable, StyleSheet, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { ListPrefetch } from '../../constants/listPrefetch';
 import Reanimated, {
   useAnimatedStyle,
   type SharedValue } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Control, GlyphShadow } from '../../theme/designTokens';
+import { Space, Control, GlyphShadow, FeedLayout } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { HomeDiscoveryCard } from '../discover/HomeDiscoveryCard';
@@ -25,7 +26,8 @@ export function extractFeedImageUri(item: FeedDataItem): string | null {
 }
 
 // Design.md Component B: 8pt gutters for dense media/discovery surfaces.
-const GRID_GAP = Space.sm;
+// FeedLayout.gridGap is the published authority; each cell pads half of it.
+const GRID_GAP = FeedLayout.gridGap;
 
 // On web: use plain FlashList (Reanimated 4.x crashes with createAnimatedComponent
 // on web — issue #9266). LIST_RENDERING_POLICY.md §2.5 web fallback.
@@ -69,7 +71,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   viewabilityConfig,
   onViewableItemsChanged,
   onEndReached,
-  onEndReachedThreshold = 0.5,
+  onEndReachedThreshold = ListPrefetch.feed,
   ListHeaderComponent,
   ListFooterComponent,
   supportingContent,
@@ -88,6 +90,12 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   const feedOpacityStyle = useAnimatedStyle(() => ({
     opacity: feedOpacity.value }));
 
+  // Columns from the published ladder against the live window (wave-34 item
+  // 4, VNT-024/059): phones hold two columns; qualified wider windows widen
+  // with the same rungs every grid surface uses. Spans below clamp to this
+  // count, so a full-span break always spans the row it belongs to.
+  const feedColumns = FeedLayout.columnsFor(windowWidth);
+
   // FlashList v2 performance: getItemType for heterogeneous row recycling.
   const getItemType = React.useCallback(
     (item: FeedDataItem) => (isLookMarker(item) ? 'looks' : isSupportMarker(item) ? 'support' : 'listing'),
@@ -98,14 +106,14 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   // all visible items on every parent state change.
   const renderFeedItem = React.useCallback(
     ({ item, index }: { item: FeedDataItem; index: number }) => {
-      if (isSupportMarker(item)) return <View style={{ width: windowWidth - Space.sm * 2 }}>{supportingContent}</View>;
+      if (isSupportMarker(item)) return <View style={{ width: windowWidth - FeedLayout.gridContentInset * 2 }}>{supportingContent}</View>;
       if (isLookMarker(item)) {
         return <HomeLookBreak looks={item.looks} windowWidth={windowWidth} />;
       }
       // Featured tiles span both columns — pass the full row width so the
       // media and identity/price scale up for the editorial rhythm break.
       const tileWidth = item.featured
-        ? Math.floor(windowWidth - Space.sm * 2)
+        ? Math.floor(windowWidth - FeedLayout.gridEdgeMargin * 2)
         : gridTileWidth;
       return (
         <View style={styles.flashListItem}>
@@ -146,7 +154,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
         ref={ref}
         data={data}
         masonry
-        numColumns={2}
+        numColumns={feedColumns}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={contentContainerStyle}
         onScroll={onScroll}
@@ -159,11 +167,12 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
         getItemType={getItemType}
         renderItem={renderFeedItem}
         overrideItemLayout={(layout: { span?: number }, item: FeedDataItem) => {
-          // Featured tiles and looks rail span both columns
+          // Featured tiles and looks rails span the whole row they belong to
+          // (VNT-038 full-span insert grammar).
           if (isLookMarker(item) || isSupportMarker(item)) {
-            layout.span = 2;
+            layout.span = feedColumns;
           } else {
-            layout.span = item.featured ? 2 : 1;
+            layout.span = item.featured ? feedColumns : 1;
           }
         }}
         ListHeaderComponent={ListHeaderComponent}

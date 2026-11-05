@@ -252,6 +252,16 @@ export async function getActionProposal(
   return serializeActionProposal(result.rows[0]);
 }
 
+/** Conversation-scoped action proposals for customer clients. Route handlers
+ * must verify the caller's conversation membership before exposing these. */
+export async function listActionProposalsForConversation(db: Pool, conversationId: string): Promise<SupportActionProposal[]> {
+  const result = await db.query<SupportActionProposalRow>(
+    `SELECT ${PROPOSAL_COLUMNS} FROM support_action_proposals WHERE conversation_id = $1 ORDER BY created_at ASC`,
+    [conversationId],
+  );
+  return result.rows.map(serializeActionProposal);
+}
+
 /**
  * Lists recorded executions for a proposal, oldest first. Normally at most
  * one row exists — the executor/result lifecycle writes it once and replays

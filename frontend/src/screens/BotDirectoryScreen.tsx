@@ -228,7 +228,7 @@ export default function BotDirectoryScreen({ navigation }: Props) {
                     <AgentIcon
                       category={agent.category}
                       name={agent.name}
-                      size={24}
+                      size={IconSize.lg}
                       color={colors.textPrimary}
                     />
                   </View>

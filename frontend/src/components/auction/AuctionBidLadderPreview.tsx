@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Space, Radius, Stroke, Typography } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -209,7 +209,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: Typography.family.bold,
       color: colors.textPrimary,
-      letterSpacing: 0.8,
     },
     headerSubtitle: {
       fontSize: TypographyV2.meta.size - 1,
@@ -241,7 +240,7 @@ function createStyles(colors: ThemeColors) {
     },
     rungDotNext: {
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderColor: colors.border,
     },
     // The reserve and buy-now rungs are the two states that change what a bid
@@ -252,17 +251,17 @@ function createStyles(colors: ThemeColors) {
     // which is the cautionary role: warningSubtle fill with a warning border.
     rungDotReserveActive: {
       backgroundColor: colors.brandSubtle,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderColor: colors.brand,
     },
     rungDotReserveMuted: {
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderColor: colors.border,
     },
     rungDotBuyNow: {
       backgroundColor: colors.warningSubtle,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderColor: colors.warningBorder,
     },
     rungLine: {
@@ -289,7 +288,7 @@ function createStyles(colors: ThemeColors) {
     rungBadge: {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.bold,
-      paddingHorizontal: Space.xs + 2,
+      paddingHorizontal: Space.xsSm,
       paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
       backgroundColor: colors.surface,
@@ -307,7 +306,7 @@ function createStyles(colors: ThemeColors) {
     rungBadgeBuyNow: {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.bold,
-      paddingHorizontal: Space.xs + 2,
+      paddingHorizontal: Space.xsSm,
       paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
       // warningText, not warning: this is meta-size bold text on a tinted fill, and
@@ -324,7 +323,7 @@ function createStyles(colors: ThemeColors) {
     rungValuesRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
     },
     rungPrimaryValue: {
       fontSize: TypographyV2.body.size,

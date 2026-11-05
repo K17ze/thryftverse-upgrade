@@ -9,8 +9,9 @@ import { config } from '../../config.js';
 import { db } from '../../db/pool.js';
 import { recordPushDelivery, recordPushTicketError } from '../../lib/metrics.js';
 import { publishRealtimeEvent } from '../../lib/realtime.js';
-import { toJsonString, mapEventTypeToChannelId, mapEventTypeToInterruptionLevel, mapEventTypeToRelevanceScore, mapEventToPushCategory, mapEventTypeToIosCategory } from '../../lib/workerHelpers.js';
+import { toJsonString, mapEventTypeToChannelId, mapEventTypeToInterruptionLevel, mapEventTypeToRelevanceScore, mapEventToPushCategory, mapEventTypeToIosCategory, projectPushPreview } from '../../lib/workerHelpers.js';
 import type { PushJobData } from '../../lib/queues.js';
+import { deliverWebPushForEvent, safeWebPushNavigationUrl } from '../../lib/webPushDelivery.js';
 
 export type PushHandlerDeps = {
   /** Injected for symmetry with the other handlers; push delivery uses the shared db singleton. */
@@ -42,12 +43,13 @@ function deriveThreadIdentifier(eventType: string, payload: Record<string, unkno
 
 export async function processPushQueueJob(job: PushJobData): Promise<void> {
   const devicesResult = await db.query<{
+    id: string;
     token: string;
     provider: string;
     platform: string;
   }>(
     `
-      SELECT token, provider, platform
+      SELECT id::text AS id, token, provider, platform
       FROM notification_devices
       WHERE user_id = $1
         AND is_active = TRUE
@@ -74,6 +76,9 @@ export async function processPushQueueJob(job: PushJobData): Promise<void> {
   }
 
   const expoResponses: Array<Record<string, unknown>> = [];
+  const webPushResponses: Array<Record<string, unknown>> = [];
+  let webPushAcceptedCount = 0;
+  let webPushErrorCount = 0;
   const ticketIdTokenPairs: Array<{ ticketId: string; token: string }> = [];
   const tokensToRevoke: string[] = [];
   let ticketedCount = 0;
@@ -92,12 +97,27 @@ export async function processPushQueueJob(job: PushJobData): Promise<void> {
       [job.userId, previewCategory]
     );
     const policy = previewResult.rows[0]?.preview_policy ?? 'full';
-    if (policy === 'hidden') {
-      pushTitle = 'New notification';
-      pushBody = 'Tap to view';
-    } else if (policy === 'sender_only') {
-      pushBody = 'New message';
+    ({ title: pushTitle, body: pushBody } = projectPushPreview(pushTitle, pushBody, policy));
+  }
+
+  for (const device of devicesResult.rows.filter((item) => item.provider === 'webpush')) {
+    try {
+      const delivery = await deliverWebPushForEvent(db, job.eventId, device.id, device.token, {
+        title: pushTitle,
+        body: pushBody,
+        eventId: job.eventId,
+        eventType: job.eventType ?? 'generic',
+        url: safeWebPushNavigationUrl(job.route),
+      });
+      if (delivery === 'accepted' || delivery === 'already_accepted') webPushAcceptedCount += 1;
+      webPushResponses.push({ provider: 'webpush', status: delivery });
+    } catch (error) {
+      webPushErrorCount += 1;
+      webPushResponses.push({ provider: 'webpush', status: 'failed', errorCode: (error as { statusCode?: number }).statusCode ?? 'send_failed' });
     }
+  }
+  if (devicesResult.rows.some((item) => item.provider === 'webpush')) {
+    recordPushDelivery({ provider: 'webpush', status: webPushAcceptedCount > 0 ? 'accepted' : 'failed' });
   }
 
   // Per-device send idempotency — BullMQ retries (attempts: 4) re-execute
@@ -118,7 +138,7 @@ export async function processPushQueueJob(job: PushJobData): Promise<void> {
     }
   }
 
-  for (const device of devicesResult.rows) {
+  for (const device of devicesResult.rows.filter((item) => item.provider !== 'webpush')) {
     if (alreadyTicketedTokens.has(device.token)) continue;
     try {
       const response = await fetch(config.expoPushApiUrl, {
@@ -240,7 +260,7 @@ export async function processPushQueueJob(job: PushJobData): Promise<void> {
     .map((pair) => pair as { ticketId: string; token: string });
   const mergedTicketPairs = [...priorTicketPairs, ...ticketIdTokenPairs];
   const totalTicketed = ticketedCount + priorTicketPairs.length;
-  const status = totalTicketed > 0 ? 'ticketed' : 'failed';
+  const status = totalTicketed > 0 ? 'ticketed' : webPushAcceptedCount > 0 ? 'accepted' : 'failed';
   const firstTicketId = mergedTicketPairs[0]?.ticketId ?? null;
 
   await db.query(
@@ -263,6 +283,9 @@ export async function processPushQueueJob(job: PushJobData): Promise<void> {
       totalTicketed > 0 ? null : 'delivery_failed',
       toJsonString({
         providerResponses: expoResponses,
+        webPushResponses,
+        webPushAcceptedCount,
+        webPushErrorCount,
         ticketedCount,
         ticketErrorCount,
         tokensRevoked: tokensToRevoke.length,
@@ -270,14 +293,16 @@ export async function processPushQueueJob(job: PushJobData): Promise<void> {
     ]
   );
 
-  recordPushDelivery({
-    provider: 'expo',
-    status: ticketedCount > 0 ? 'ticketed' : 'failed',
-  });
+  if (devicesResult.rows.some((item) => item.provider !== 'webpush')) {
+    recordPushDelivery({
+      provider: 'expo',
+      status: ticketedCount > 0 ? 'ticketed' : 'failed',
+    });
+  }
 
   publishRealtimeEvent({
     topic: `notifications.user:${job.userId}`,
-    type: ticketedCount > 0 ? 'notification.ticketed' : 'notification.failed',
+    type: ticketedCount > 0 ? 'notification.ticketed' : status === 'accepted' ? 'notification.accepted' : 'notification.failed',
     userId: job.userId,
     payload: {
       id: job.eventId,
@@ -285,6 +310,8 @@ export async function processPushQueueJob(job: PushJobData): Promise<void> {
       body: job.body,
       ticketedCount,
       ticketErrorCount,
+      webPushAcceptedCount,
+      webPushErrorCount,
     },
   });
 }

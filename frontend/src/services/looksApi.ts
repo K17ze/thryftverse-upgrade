@@ -56,6 +56,8 @@ export interface LookApiItem {
   focalPoint?: { x: number; y: number } | null;
   /** Media type — defaults to 'image' when absent for backward compatibility */
   mediaType?: 'image' | 'video';
+  /** Server-issued media identity used for real credential lookups. */
+  mediaAssetId?: string | null;
   /** Additional carousel slides beyond the primary mediaUrl. Empty array when
    *  the look has only one media item. Position 0 is the primary mediaUrl. */
   mediaUrls?: LookMediaEntry[];

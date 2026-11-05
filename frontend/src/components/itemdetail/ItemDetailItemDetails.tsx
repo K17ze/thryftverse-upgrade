@@ -10,10 +10,11 @@ import { CategoryEvidence } from '../commerce';
 import { CommerceDetailSection } from '../commerce/detail';
 import { CommerceSpecTable } from '../commerce/detail/CommerceSpecTable';
 import { resolveEvidenceGroups } from '../../platform/commerce/categoryEvidence';
-import { Space, FontFamily, Control } from '../../theme/designTokens';
+import { Space, FontFamily, Control, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import type { ItemDetailConditionMeta } from '../../hooks/itemDetail/itemDetailDerived';
 import { projectItemSpecifics } from './itemSpecifics';
+import { SELLER_SUSTAINABILITY_TAGS } from '../../../../packages/contracts/sustainabilityTags';
 
 export interface ItemDetailItemDetailsProps {
   /** The resolved listing. */
@@ -176,6 +177,24 @@ export function ItemDetailItemDetails({
         </View>
       ) : null}
 
+      {item.sustainabilityTags?.length ? (
+        <View accessibilityLabel="Seller-declared sustainability information" style={styles.sustainabilityBlock}>
+          <Text style={[styles.sustainabilityHeading, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            Seller-declared · not verified
+          </Text>
+          <View style={styles.sustainabilityTags}>
+            {item.sustainabilityTags.map((tag) => {
+              const label = SELLER_SUSTAINABILITY_TAGS.find((entry) => entry.id === tag)?.label;
+              return label ? (
+                <View key={tag} style={[styles.sustainabilityTag, { borderColor: colors.borderSubtle }]}>
+                  <Text style={[styles.sustainabilityTagText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{label}</Text>
+                </View>
+              ) : null;
+            })}
+          </View>
+        </View>
+      ) : null}
+
       {(() => {
         // ── Category evidence ──
         // resolveEvidenceGroups() supports car/yacht fields (make,
@@ -316,9 +335,12 @@ const styles = StyleSheet.create({
     gap: Space.xs,
   },
   conditionDot: {
-    width: Space.xs + 2,
-    height: Space.xs + 2,
-    borderRadius: (Space.xs + 2) / 2,
+    width: Space.xsSm,
+    height: Space.xsSm,
+    // A dot is a circle, and a circle is the pill shape — the shape system
+    // keeps that in one token so size and shape never drift apart
+    // (CIRCLE_SHAPE_TOKEN, surfaceRadiusRules.ts).
+    borderRadius: Radius.full,
     flexShrink: 0,
   },
   conditionEvidenceName: {
@@ -327,8 +349,10 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
   },
   conditionEvidenceDefinition: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight + Space.xs,
+    fontSize: TypographyV2.bodyCopy.size,
+    // Definition prose can run to several lines — `bodyCopy` is the copy
+    // role, pairing the 14pt size with its published 22pt box.
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     fontFamily: FontFamily.regular,
   },
   // ── Condition evidence gallery jump ──
@@ -351,6 +375,14 @@ const styles = StyleSheet.create({
     gap: Space.xs,
     paddingBottom: Space.sm,
   },
+  sustainabilityBlock: { gap: Space.xs, paddingVertical: Space.sm },
+  sustainabilityHeading: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.semibold },
+  sustainabilityTags: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.xs },
+  // Attribute-chip grammar: outlined pill (Depop `item_pill_text_rounded`),
+  // 1pt stroke, uniform Space padding — the same pill radius the tag and
+  // avatar roles publish.
+  sustainabilityTag: { borderWidth: Stroke.standard, borderRadius: Radius.full, paddingHorizontal: Space.sm, paddingVertical: Space.xs },
+  sustainabilityTagText: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.medium },
   // Gradient fade overlay at the bottom of collapsed description text.
   // Visual signal that there's more content below — replaces the bare
   // text link that buyers often miss.
@@ -361,11 +393,11 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: Space.lg + Space.xs,
   },
-  // Description text — 14px body with 26px line height (body + sm)
+  // Description text — 14px body with a 28px line height (body + sm)
   // for generous scannability. Per 2026 PDP research: description copy
-  // should be readable, not cramped. The extra 2px over the former
-  // 24px line height gives each line breathing room without making
-  // the block feel airy.
+  // should be readable, not cramped. The extra 6px over `bodyCopy`'s
+  // 22px box gives each line breathing room without making the block
+  // feel airy — a deliberate, documented deviation from the copy role.
   descriptionText: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight + Space.sm,

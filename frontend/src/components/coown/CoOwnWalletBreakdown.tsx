@@ -15,11 +15,12 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { haptics } from '../../utils/haptics';
 import type { CoOwn1ZeBalance as CanonicalCoOwn1ZeBalance, CoOwnReconciliationState } from '../../data/coOwnModels';
+import { IconSize } from '../../theme/iconTokens';
 
 /**
  * The 1ZE balance — aligned to the canonical model in coOwnModels.ts.
@@ -92,7 +93,7 @@ export function CoOwnWalletBreakdown({
           <Text style={[styles.heroLabel, { color: colors.textMuted }]}>Spendable now</Text>
           {onTogglePrivacy && (
             <Pressable
-              hitSlop={HitSlop.around(18)}
+              hitSlop={HitSlop.around(IconSize.compact)}
               onPress={() => { haptics.tap(); onTogglePrivacy(); }}
               accessibilityRole="button"
               accessibilityLabel={balanceHidden ? 'Show balance' : 'Hide balance'}
@@ -231,7 +232,7 @@ export function CoOwnWalletBreakdown({
       {/* ── Withdrawable ── */}
       <View style={[styles.withdrawableRow, { borderColor: colors.border }]}>
         <View style={styles.withdrawableLeft}>
-          <AppIcon name="withdraw" size={15} color="textSecondary" decorative />
+          <AppIcon name="withdraw" size={IconSize.sm} color="textSecondary" decorative />
           <Text style={[styles.withdrawableLabel, { color: colors.textSecondary }]}>
             Withdrawable
           </Text>
@@ -312,7 +313,6 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.display.size,
     lineHeight: TypographyV2.display.lineHeight,
     fontFamily: TypographyV2.display.fontFamily,
-    letterSpacing: 2,
   },
   heroLabel: {
     fontSize: TypographyV2.meta.size,
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: Space.md,

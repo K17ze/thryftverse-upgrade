@@ -22,7 +22,9 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { formatCoOwnIze } from '../../utils/currency';
 import type { MarketCoOwnAsset } from '../../services/marketApi';
 import { CoOwnFeeSchedule, type CoOwnFeeScheduleEntry } from './CoOwnFeeSchedule';
+import { formatContractRatePercent } from './assetFeeDisclosure';
 import { formatFullCount } from '../../utils/numberFormat';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface CoOwnAssetProspectusProps {
   asset: MarketCoOwnAsset;
@@ -47,10 +49,6 @@ const ISSUER_TIER_LABELS: Record<string, string> = {
 function humanizeStatus(status: string): string {
   const words = status.replace(/_/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-function formatRatePct(rate: number): string {
-  return `${(rate * 100).toFixed(2).replace(/\.00$/, '')}%`;
 }
 
 /** Label/value row — same grammar as the dossier info rows. */
@@ -132,16 +130,18 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
   // ── Fees — map the structured contract onto CoOwnFeeSchedule entries.
   // No sourcing/markup fee is fabricated when the contract lacks one;
   // the conflicts row below covers platform remuneration honestly. ──
+  // feeSchedule.*_fee_pct arrive as percentage numbers (1.5 = 1.5%), the
+  // unit CoOwnFeeScheduleEntry.ratePct documents — no conversion here.
   const feeEntries: CoOwnFeeScheduleEntry[] = [];
   const fs = asset.feeSchedule;
   if (fs?.managementFeePct != null) {
-    feeEntries.push({ label: 'Management fee', ratePct: fs.managementFeePct * 100, isRecurring: true, description: 'Per year' });
+    feeEntries.push({ label: 'Management fee', ratePct: fs.managementFeePct, isRecurring: true, description: 'Per year' });
   }
   if (fs?.performanceFeePct != null) {
-    feeEntries.push({ label: 'Performance fee', ratePct: fs.performanceFeePct * 100, description: 'Charged on profit' });
+    feeEntries.push({ label: 'Performance fee', ratePct: fs.performanceFeePct, description: 'Charged on profit' });
   }
   if (fs?.platformFeePct != null) {
-    feeEntries.push({ label: 'Platform fee', ratePct: fs.platformFeePct * 100 });
+    feeEntries.push({ label: 'Platform fee', ratePct: fs.platformFeePct });
   }
   if (fs?.sourcingFeeGbp != null) {
     feeEntries.push({ label: 'Sourcing fee', fixedGbp: fs.sourcingFeeGbp });
@@ -207,7 +207,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
             <Row label="Unit price" value={formatCoOwnIze(asset.unitPriceGbp)} colors={colors} />
           )}
           {asset.tradingFeeRate != null && (
-            <Row label="Trading fee" value={`${formatRatePct(asset.tradingFeeRate)} per execution`} colors={colors} />
+            <Row label="Trading fee" value={`${formatContractRatePercent(asset.tradingFeeRate)} per execution`} colors={colors} />
           )}
         </View>
       )}
@@ -246,7 +246,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
           {onOpenRiskDisclosure ? (
             <Pressable
               onPress={onOpenRiskDisclosure}
-              hitSlop={HitSlop.around(14)}
+              hitSlop={HitSlop.around(IconSize.xs)}
               style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7, transform: [{ scale: PressScale.gentle }] }]}
               accessibilityRole="button"
               accessibilityLabel="Open full risk disclosure"
@@ -273,7 +273,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
               <Pressable
                 key={doc.url}
                 onPress={() => void Linking.openURL(doc.url)}
-                hitSlop={HitSlop.around(12)}
+                hitSlop={HitSlop.around(IconSize.micro)}
                 style={({ pressed }) => [styles.docChip, pressed && { opacity: 0.7 }]}
                 accessibilityRole="link"
                 accessibilityLabel={doc.accessibilityLabel}

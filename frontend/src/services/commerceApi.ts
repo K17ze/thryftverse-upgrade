@@ -1,5 +1,5 @@
 import type { SellerPolicySnapshot } from './storefrontApi';
-import { fetchJson } from '../lib/apiClient';
+import { fetchJson, parseApiError } from '../lib/apiClient';
 import type { DispatchExtension, FulfilmentSnapshot } from '../components/orders/orderCapabilities';
 
 export interface CommerceAddress {
@@ -402,6 +402,10 @@ export interface CommerceUserOrder {
   postageModel?: PostageModel;
   postage?: PostageBreakdown | null;
   totalGbp: number;
+  /** Units bought, from the order's frozen quote snapshot. Absent on payloads
+   *  that predate the list projection; a single unit is the default and is never
+   *  rendered as a badge. */
+  quantity?: number;
   trackingNumber: string | null;
   shippingProvider: string | null;
   shippedAt: string | null;
@@ -540,6 +544,13 @@ export interface CreateOrderInput {
   listingId: string;
   idempotencyKey: string;
   shippingQuoteId: string;
+  /**
+   * Units to buy (migration 392). The server validates this against
+   * `listings.quantity_available` under a row lock and rejects with 409
+   * `INSUFFICIENT_STOCK`; it also prices the order (unit price × quantity) from
+   * the quote. Omitted → 1, which is what a unique listing always is.
+   */
+  quantity?: number;
   addressId?: number;
   paymentMethodId?: number;
   /** When 'oneze_internal', the order will be paid via the buyer's 1ZE wallet */
@@ -820,6 +831,117 @@ export async function getOrderAuthentication(
     `/orders/${encodeURIComponent(orderId)}/authentication`
   );
   return payload.authentication;
+}
+
+// ── Post-purchase verification record + buyer decision ──────────────────────
+//
+// `GET /orders/:id/verification` is the record behind the authentication
+// pipeline: path, method, verdict and the buyer-decision window. The two
+// decision writes open only while a `differs_*` verdict is recorded and its
+// window is open; both are idempotent and answer 409 VERIFICATION_NO_WINDOW
+// when there is nothing to decide. Without these, a mobile buyer could read
+// that an item differs from its listing but could not accept it or ask for the
+// refund inside the window — the decision existed only in the browser.
+
+export type OrderVerificationVerdict = 'matches' | 'differs_acceptable' | 'differs_drastically';
+
+export type OrderVerificationBuyerDecision = 'accepted' | 'refund_requested' | 'auto_refund';
+
+export interface OrderVerificationRecord {
+  recordId: string;
+  path: 'remote_check' | 'pre_verified';
+  status: string;
+  method: string | null;
+  verdict: OrderVerificationVerdict | null;
+  verdictNotes: string | null;
+  authenticityResult: 'authentic' | 'counterfeit' | 'inconclusive' | null;
+  /** Open buyer-decision window — set only on a differs_* verdict. */
+  buyerDecisionDueAt: string | null;
+  buyerDecision: OrderVerificationBuyerDecision | null;
+  buyerDecidedAt: string | null;
+  certificateId: string | null;
+  dispatchReleasedAt: string | null;
+}
+
+interface OrderVerificationWire {
+  recordId?: string;
+  id?: string;
+  path?: string;
+  status?: string;
+  method?: string | null;
+  verdict?: string | null;
+  verdictNotes?: string | null;
+  authenticityResult?: string | null;
+  buyerDecisionDueAt?: string | null;
+  buyerDecision?: string | null;
+  buyerDecidedAt?: string | null;
+  certificateId?: string | null;
+  dispatchReleasedAt?: string | null;
+}
+
+function mapOrderVerification(v: OrderVerificationWire): OrderVerificationRecord | null {
+  const recordId = v.recordId ?? v.id;
+  if (!recordId) return null;
+  const path = v.path === 'pre_verified' ? 'pre_verified' : 'remote_check';
+  return {
+    recordId,
+    path,
+    status: v.status ?? 'unknown',
+    method: v.method ?? null,
+    verdict: (v.verdict as OrderVerificationVerdict | null | undefined) ?? null,
+    verdictNotes: v.verdictNotes ?? null,
+    authenticityResult:
+      (v.authenticityResult as OrderVerificationRecord['authenticityResult']) ?? null,
+    buyerDecisionDueAt: v.buyerDecisionDueAt ?? null,
+    buyerDecision: (v.buyerDecision as OrderVerificationBuyerDecision | null | undefined) ?? null,
+    buyerDecidedAt: v.buyerDecidedAt ?? null,
+    certificateId: v.certificateId ?? null,
+    dispatchReleasedAt: v.dispatchReleasedAt ?? null,
+  };
+}
+
+/**
+ * GET /orders/:id/verification — the verification record, or null when the
+ * order has none. A 403 (not a party) or 404 is an absence verdict, so the
+ * section stays hidden instead of inventing a check.
+ */
+export async function getOrderVerification(
+  orderId: string
+): Promise<OrderVerificationRecord | null> {
+  try {
+    const payload = await fetchJson<{ ok?: boolean; verification?: OrderVerificationWire | null }>(
+      `/orders/${encodeURIComponent(orderId)}/verification`
+    );
+    return payload.verification ? mapOrderVerification(payload.verification) : null;
+  } catch (err) {
+    const parsed = parseApiError(err, 'Could not load the verification record');
+    if (parsed.status === 403 || parsed.status === 404) return null;
+    throw err;
+  }
+}
+
+/** POST /orders/:id/verification/accept — buyer accepts a differs_* verdict;
+ *  the record verifies and dispatch releases. */
+export async function acceptOrderVerification(
+  orderId: string
+): Promise<OrderVerificationRecord | null> {
+  const payload = await fetchJson<{ ok?: boolean; verification?: OrderVerificationWire | null }>(
+    `/orders/${encodeURIComponent(orderId)}/verification/accept`,
+    { method: 'POST' }
+  );
+  return payload.verification ? mapOrderVerification(payload.verification) : null;
+}
+
+/** POST /orders/:id/verification/request-refund — buyer declines a differs_*
+ *  verdict; the record rejects and the refund path opens. */
+export async function requestOrderVerificationRefund(
+  orderId: string
+): Promise<OrderVerificationRecord | null> {
+  const payload = await fetchJson<{ ok?: boolean; verification?: OrderVerificationWire | null }>(
+    `/orders/${encodeURIComponent(orderId)}/verification/request-refund`,
+    { method: 'POST' }
+  );
+  return payload.verification ? mapOrderVerification(payload.verification) : null;
 }
 
 // ── Live sale receipt (W28-A) ────────────────────────────────────────────────

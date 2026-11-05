@@ -11,6 +11,10 @@ on:
       - ".github/workflows/backend-ci.yml"
       - "docker-compose*.yml"
       - "package.json"
+      - "scripts/verify-product-capabilities.mjs"
+      - "docs/product/**"
+      - "packages/contracts/**"
+      - "packages/domain/**"
   push:
     branches:
       - main
@@ -25,6 +29,10 @@ on:
       - ".github/workflows/backend-ci.yml"
       - "docker-compose*.yml"
       - "package.json"
+      - "scripts/verify-product-capabilities.mjs"
+      - "docs/product/**"
+      - "packages/contracts/**"
+      - "packages/domain/**"
 
 permissions:
   contents: read
@@ -79,6 +87,11 @@ jobs:
           cache-dependency-path: backend/api/package-lock.json
       - name: Install API dependencies
         run: npm ci
+        working-directory: backend/api
+      - name: Verify product capability evidence
+        run: node scripts/verify-product-capabilities.mjs
+      - name: Shared client/API contract corpus
+        run: npm run test:contracts
         working-directory: backend/api
       - name: Migration prefix check
         run: node scripts/check-migration-prefixes.mjs

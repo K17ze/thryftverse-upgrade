@@ -13,7 +13,7 @@ import { AppButton } from './AppButton';
 import { AppInput } from './AppInput';
 import { CachedImage } from '../CachedImage';
 import { Meta, Headline } from './Text';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -25,6 +25,7 @@ import { createStableId } from '../../utils/createStableId';
 import { haptics } from '../../utils/haptics';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type { FxRates } from '../../utils/currency';
+import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { AuctionDetailResponse, PlaceAuctionPreBidResult } from '../../services/marketApi';
 import { getAuctionPreBids } from '../../services/marketApi';
 import type { AuctionEffectiveState } from '../../hooks/useServerClock';
@@ -85,7 +86,7 @@ interface PreBidSheetProps {
   auction: PreBidSheetAuctionContext;
   currencyCode: SupportedCurrencyCode;
   fxRates: Partial<FxRates>;
-  formatFromFiat: (amount: number, currency?: SupportedCurrencyCode, opts?: any) => string;
+  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'];
   onSubmitPreBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<PlaceAuctionPreBidResult>;
   onWithdrawPreBid: () => Promise<{ ok: true; preBidCount: number }>;
   onRefreshDetail: () => Promise<AuctionDetailResponse | null>;
@@ -606,7 +607,7 @@ export function PreBidSheet({
                 <Pressable
                   onPress={() => { haptics.tap(); void handleWithdraw(); }}
                   disabled={isPreflighting || isSubmitting}
-                  hitSlop={12}
+                  hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityRole="button"
                   accessibilityLabel="Withdraw your pre-bid"
                 >
@@ -736,7 +737,7 @@ export function PreBidSheet({
             <Pressable
               style={styles.dismissLink}
               onPress={handleDismiss}
-              hitSlop={12}
+              hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
               accessibilityLabel="Cancel pre-bid"
             >
@@ -831,7 +832,7 @@ export function PreBidSheet({
             <Pressable
               style={styles.dismissLink}
               onPress={handleEditFromReview}
-              hitSlop={12}
+              hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
               accessibilityLabel="Edit your pre-bid"
             >
@@ -981,7 +982,6 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size,
     color: themed.textMuted,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.8,
     textAlign: 'center',
     marginTop: Space.xs },
   amountContainer: {
@@ -1004,7 +1004,7 @@ const createStyles = (themed: {
     marginBottom: Space.sm,
     fontVariant: ['tabular-nums'] },
   bidContextStack: {
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: themed.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -1018,7 +1018,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size - 2,
     color: themed.textMuted,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.5,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' },
   bidContextValue: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -1066,7 +1066,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: themed.textMuted,
-    letterSpacing: 0.8,
+    letterSpacing: LetterSpacing.caps,
     textAlign: 'center',
     marginBottom: Space.sm,
     textTransform: 'uppercase' },
@@ -1093,7 +1093,7 @@ const createStyles = (themed: {
     fontFamily: TypographyV2.meta.fontFamily,
     fontVariant: ['tabular-nums'] },
   reviewReceipt: {
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingVertical: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: themed.border,
@@ -1107,7 +1107,7 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size - 2,
     color: themed.textMuted,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.5 },
+ },
   reviewReceiptValue: {
     fontSize: TypographyV2.body.size,
     color: themed.textPrimary,
@@ -1127,7 +1127,7 @@ const createStyles = (themed: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: themed.border,
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: Control.hit,
     justifyContent: 'center' },
   incrementChipPressed: {
     backgroundColor: themed.border,
@@ -1148,7 +1148,7 @@ const createStyles = (themed: {
   confidenceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
@@ -1161,7 +1161,7 @@ const createStyles = (themed: {
   errorRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
@@ -1181,13 +1181,13 @@ const createStyles = (themed: {
     flex: 1 },
   primaryBtn: {},
   commitmentBlock: {
-    gap: Space.xs / 2,
+    gap: Space.xxs,
     paddingVertical: Space.xs },
   commitmentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingVertical: Space.xs / 2 },
+    gap: Space.xsSm,
+    paddingVertical: Space.xxs },
   commitmentText: {
     fontSize: TypographyV2.meta.size,
     color: themed.textSecondary,

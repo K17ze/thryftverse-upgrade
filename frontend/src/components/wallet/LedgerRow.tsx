@@ -132,8 +132,8 @@ function createStyles(colors: ThemeColors) {
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Space.sm + 2,
-      gap: Space.sm + 2,
+      paddingVertical: Space.smPlus,
+      gap: Space.smPlus,
       minHeight: 56 },
     content: {
       flex: 1,
@@ -175,7 +175,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       gap: Space.md,
       paddingTop: Space.lg,
-      paddingBottom: Space.xs + 2,
+      paddingBottom: Space.xsSm,
       backgroundColor: colors.background },
     monthTitle: {
       fontSize: TypographyV2.label.size,

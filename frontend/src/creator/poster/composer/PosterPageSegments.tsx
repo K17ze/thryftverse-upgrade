@@ -18,6 +18,7 @@ import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorPage } from '../../core/projectStore/composition';
 import type { useHaptic } from '../../../hooks/useHaptic';
+import { IconSize } from '../../../theme/iconTokens';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -87,7 +88,7 @@ export function PosterPageSegments({
             accessibilityHint={t('composer.frameHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: i === activePageIndex }}
-            hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: Space.xs, right: Space.xs }}
+            hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: Space.xs, right: Space.xs }}
           >
             <View style={styles.pageSegmentTrack}>
               <View

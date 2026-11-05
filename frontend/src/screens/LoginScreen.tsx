@@ -28,6 +28,7 @@ import {
   useSocialSignIn,
   useLoginSubmission } from '../hooks/login';
 import type { LoginAuthMethod, LoginAuthResult } from '../components/login/loginViewModels';
+import { IconSize } from '../theme/iconTokens';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -138,7 +139,7 @@ export default function LoginScreen() {
                 rightAction={
                   <Pressable
                     onPress={() => setShowPassword((v) => !v)}
-                    hitSlop={HitSlop.around(20)}
+                    hitSlop={HitSlop.around(IconSize.md)}
                     accessibilityRole="button"
                     accessibilityLabel={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                   >

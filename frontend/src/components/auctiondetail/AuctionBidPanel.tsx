@@ -32,6 +32,10 @@ interface Props {
   /** Primary-unit text for the "Minimum to lead" row; null when the
    *  backend reports no minimum. */
   minimumNextBidText: string | null;
+  /** Primary-unit text for the bidder's armed maximum ("Your max bid"); null
+   *  unless the backend knows the viewer is the current leader. Optional so a
+   *  panel rendered without auction state (tests, skeletons) still compiles. */
+  viewerMaxBidText?: string | null;
 }
 
 /**
@@ -56,9 +60,9 @@ export function AuctionBidPanel({
   isUpcoming = false,
   preBidCount = 0,
   viewerState,
-  bidCount,
-  watcherCount = 0,
+  bidCount,  watcherCount = 0,
   minimumNextBidText,
+  viewerMaxBidText = null,
 }: Props) {
   const { colors } = useAppTheme();
 
@@ -129,6 +133,25 @@ export function AuctionBidPanel({
             minimumFontScale={0.7}
           >
             {minimumNextBidText}
+          </Text>
+        </View>
+      )}
+      {/* Armed maximum — the bidder's own ceiling, which is what actually decides
+          every automatic bid placed for them. eBay ships this row ("Your max bid").
+          The server only emits viewerMaxBidGbp while the viewer is the leader. */}
+      {isLive && viewerMaxBidText != null && (
+        <View style={[styles.transactionMinRow, { borderTopColor: colors.border }]}>
+          <Text style={[styles.transactionMinLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+            Your max bid
+          </Text>
+          <Text
+            style={[styles.transactionMinValue, { color: colors.textPrimary }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            accessibilityLabel={`Your max bid ${viewerMaxBidText}`}
+          >
+            {viewerMaxBidText}
           </Text>
         </View>
       )}

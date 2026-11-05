@@ -153,13 +153,13 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight },
   inspectionActions: {
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   inspectionPrimaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.lg,
     minHeight: Control.row },
   inspectionPrimaryBtnText: {
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: Control.row },

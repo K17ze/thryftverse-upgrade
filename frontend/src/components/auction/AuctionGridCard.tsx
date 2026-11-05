@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions, Platform, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Typography, Stroke, AspectRatio } from '../../theme/designTokens';
+import { AspectRatio, Control, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { AuctionCountdown } from './AuctionCountdown';
 import { AuctionValueLockup } from './AuctionValueLockup';
 
@@ -24,6 +26,18 @@ interface Props {
   state: 'live' | 'upcoming' | 'ended';
   viewerState?: 'leading' | 'outbid' | 'watching' | 'not_participating' | 'won' | 'lost' | 'seller';
   onPress: () => void;
+  /**
+   * Watch state and its toggle. Omitted on surfaces whose payload does not carry
+   * a per-card watched flag — the button never guesses. eBay pins the same
+   * control on its saved-feed cell: a 32dp heart with 8dp insets and elevation,
+   * because watch is a browsing action and burying it on the detail page loses the
+   * intent. Here the heart keeps its drawn 24dp glyph but declares the 44dp
+   * inline-control floor as its target.
+   */
+  isWatched?: boolean;
+  onToggleWatch?: () => void;
+  /** While the toggle request is in flight the control is inert. */
+  watchBusy?: boolean;
   /** Card width override (for grid layouts) */
   cardWidth?: number;
   /** Price label for accessibility only */
@@ -49,13 +63,16 @@ function AuctionGridCardBase({
   state,
   viewerState,
   onPress,
+  isWatched,
+  onToggleWatch,
+  watchBusy,
   cardWidth,
   priceLabel,
   testID }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
-  const w = cardWidth ?? (width - Space.md * 2 - Space.sm) / 2;
+  const w = cardWidth ?? (width - Space.xl - Space.sm) / 2;
 
   // Single personal marker — not both chip and state badge
   const personalLabel = viewerState === 'outbid' ? 'Outbid'
@@ -92,6 +109,33 @@ function AuctionGridCardBase({
         {/* Single live dot — not a full badge */}
         {state === 'live' && (
           <View style={styles.liveDot} />
+        )}
+        {/* Watch toggle — the browsing action eBay puts on its saved-feed cell.
+            The outer card is a Pressable, so this is a nested one: tapping the
+            heart toggles watch and never opens the lot. */}
+        {onToggleWatch && (
+          <Pressable
+            style={({ pressed }) => [
+              styles.watchButton,
+              isWatched && styles.watchButtonActive,
+              (pressed || watchBusy) && styles.watchButtonPressed,
+            ]}
+            onPress={onToggleWatch}
+            disabled={watchBusy}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: !!isWatched, disabled: !!watchBusy }}
+            accessibilityLabel={isWatched ? 'Remove from watchlist' : 'Add to watchlist'}
+            accessibilityHint={isWatched ? 'Stops watching this auction' : 'Get alerts for this auction'}
+            testID={testID ? `${testID}-watch` : undefined}
+          >
+            <AppIcon
+              name="heart"
+              variant={isWatched ? 'filled' : 'outline'}
+              size={IconSize.compact}
+              color={isWatched ? 'brand' : 'scrimTextPrimary'}
+              accessible={false}
+            />
+          </Pressable>
         )}
         {/* Personal state — one compact marker, not a full chip */}
         {personalLabel && (
@@ -132,6 +176,23 @@ export { AuctionGridCard };
 const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
   card: {
     marginBottom: Space.sm },
+  // Watch toggle over the media (eBay's saved-feed heart: 8dp insets, elevation,
+  // a scrim so the glyph survives any image). The drawn glyph is compact; the
+  // target is the 44dp inline-control floor.
+  watchButton: {
+    position: 'absolute',
+    top: Space.xs,
+    right: Space.xs,
+    width: Control.hit,
+    height: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.full,
+    backgroundColor: colors.overlay },
+  watchButtonActive: {
+    backgroundColor: colors.surface },
+  watchButtonPressed: {
+    opacity: 0.6 },
   imageWrap: {
     position: 'relative',
     aspectRatio: AspectRatio.portrait,
@@ -146,8 +207,8 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     height: '100%' },
   liveDot: {
     position: 'absolute',
-    top: Space.xs + 2,
-    left: Space.xs + 2,
+    top: Space.xsSm,
+    left: Space.xsSm,
     width: 8,
     height: 8,
     borderRadius: Radius.full,
@@ -156,8 +217,8 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     borderColor: colors.overlay },
   personalMarker: {
     position: 'absolute',
-    top: Space.xs + 2,
-    right: Space.xs + 2,
+    top: Space.xsSm,
+    right: Space.xsSm,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
     borderRadius: Radius.full,
@@ -171,7 +232,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
     color: colors.textInverse,
-    letterSpacing: 0.4 },
+ },
   body: {
     paddingTop: Space.sm,
     gap: Space.xs },
@@ -179,12 +240,11 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
     color: colors.textMuted,
-    letterSpacing: 0.2 },
+ },
   title: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.body.size,
     color: colors.textPrimary,
-    letterSpacing: -0.3,
     lineHeight: TypographyV2.body.lineHeight },
   metaRow: {
     flexDirection: 'row',

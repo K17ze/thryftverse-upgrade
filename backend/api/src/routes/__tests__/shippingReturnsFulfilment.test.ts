@@ -60,8 +60,8 @@ describe('Returns state machine', () => {
   it('rejects requested → received (skipping approval)', () => {
     assert.equal(validateTransition('requested', 'received'), false);
   });
-  it('rejects requested → closed (skipping entire flow)', () => {
-    assert.equal(validateTransition('requested', 'closed'), false);
+  it('allows requested → closed for buyer withdrawal before return shipment', () => {
+    assert.equal(validateTransition('requested', 'closed'), true);
   });
   it('rejects closed → requested (terminal state)', () => {
     assert.equal(validateTransition('closed', 'requested'), false);

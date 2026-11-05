@@ -317,6 +317,7 @@ export default function WalletScreen({ navigation }: Props) {
         {/* ── Multi-currency pockets + Exchange affordance (hidden when only
                the default fiat pocket exists) ── */}
         <WalletCurrencyBalances userId={currentUser?.id} reloadToken={currencyBalancesToken} />
+        <FlagshipNavigationRow icon="send-outline" iconColor={colors.brand} title="Send money" subtitle="Recipients, quoted transfers and transfer history" onPress={()=>navigation.navigate('WalletSend')} accessibilityLabel="Send money and manage recipients"/>
 
         {/* ── Transaction history (spec 17 viewport 2: latest activity) ── */}
         <WalletActivitySection onViewActivity={handleViewActivity} />

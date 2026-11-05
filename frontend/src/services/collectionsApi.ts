@@ -62,6 +62,13 @@ export async function removeListingFromCollection(collectionId: string, listingI
   });
 }
 
+export async function reorderCollectionItems(collectionId: string, orderedListingIds: string[]): Promise<Collection> {
+  await fetchJson<{ok:true}>(`/collections/${encodeURIComponent(collectionId)}/items/reorder`, {
+    method:'POST', body:JSON.stringify({orderedListingIds}),
+  });
+  return getCollection(collectionId);
+}
+
 export async function updateCollection(
   collectionId: string,
   fields: { name?: string; description?: string | null; isPrivate?: boolean }

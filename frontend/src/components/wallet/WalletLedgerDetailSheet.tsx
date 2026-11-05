@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Typography } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -152,7 +152,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.label.size,
       fontFamily: Typography.family.semibold,
       color: colors.brand,
-      letterSpacing: 0.6,
+      letterSpacing: LetterSpacing.caps,
       textTransform: 'uppercase' },
     rows: { paddingHorizontal: Space.md, gap: 0 },
     row: {

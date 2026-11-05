@@ -17,6 +17,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import type { SuggestedReply, SuggestedReplyType } from '../../services/chatAgentsApi';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 interface SuggestedRepliesBarProps {
   suggestions: SuggestedReply[];
@@ -69,7 +70,7 @@ export function SuggestedRepliesBar({
               accessibilityLabel={t('suggestedReplies.use', { reply: reply.text })}
               accessibilityHint={t('suggestedReplies.fill')}
             >
-              <AppIcon name={iconName} size={13} color="textMuted" decorative />
+              <AppIcon name={iconName} size={IconSize.xs} color="textMuted" decorative />
               <Text style={[styles.pillText, { color: colors.textPrimary }]} numberOfLines={1}>
                 {reply.text}
               </Text>

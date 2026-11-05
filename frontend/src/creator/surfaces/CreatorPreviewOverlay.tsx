@@ -17,7 +17,7 @@ import Reanimated, {
   runOnJS } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Typography } from '../../theme/designTokens';
+import { Space, Radius, Typography, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { EditorCanvas } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -251,6 +251,20 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
       })
   ).current;
 
+  // Screen-reader paging: the swipe gesture is touch-only, so the page
+  // indicator doubles as the accessible pager — adjustable role with
+  // increment/decrement actions mirroring next/previous (same grammar as
+  // CreatorSlider), a polite live region so Android announces each page
+  // change, and the value text carrying the "Page X of Y" position iOS
+  // speaks after an adjustment.
+  const handlePageAccessibilityAction = useCallback(
+    (event: { nativeEvent: { actionName: string } }) => {
+      if (event.nativeEvent.actionName === 'increment') goNextPage();
+      else if (event.nativeEvent.actionName === 'decrement') goPrevPage();
+    },
+    [goNextPage, goPrevPage],
+  );
+
   const handlePublish = useCallback(() => {
     if (isOffline || isPreparing) return;
     haptic.medium();
@@ -285,7 +299,10 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
   return (
     // Always-dark stage — the preview is a dark room in both app themes
     // (EditorCanvas), so letterboxing and scrim chrome read consistently.
-    <View style={[styles.container, { backgroundColor: EditorCanvas }]}>
+    // accessibilityViewIsModal is required because this preview is an in-tree
+    // overlay, not a Modal: without it a screen reader walks straight out of the
+    // preview and into the composer top bar, tool rail and canvas behind it.
+    <View accessibilityViewIsModal style={[styles.container, { backgroundColor: EditorCanvas }]}>
       <StatusBar barStyle="light-content" />
 
       {isPreparing ? (
@@ -343,7 +360,23 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
 
         <View style={styles.topCenter}>
           {!isPreparing && pageCount > 1 && (
-            <Text style={[styles.pageIndicator, { color: colors.scrimTextSecondary }]}>
+            <Text
+              style={[styles.pageIndicator, { color: colors.scrimTextSecondary }]}
+              accessibilityLabel={t('publish.review.previewPage', { index: pageIndex + 1, count: pageCount })}
+              accessibilityRole="adjustable"
+              accessibilityValue={{
+                min: 1,
+                max: pageCount,
+                now: pageIndex + 1,
+                text: t('publish.review.previewPage', { index: pageIndex + 1, count: pageCount }),
+              }}
+              accessibilityActions={[
+                { name: 'increment', label: t('poster:viewer.nextFrame') },
+                { name: 'decrement', label: t('poster:viewer.previousFrame') },
+              ]}
+              onAccessibilityAction={handlePageAccessibilityAction}
+              accessibilityLiveRegion="polite"
+            >
               {pageIndex + 1} / {pageCount}
             </Text>
           )}
@@ -426,9 +459,12 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size },
   // ── Publish floating action button ──
+  // The primary commit control of the whole creator flow at 36pt: below the floor
+  // every other creator control now clears. `minHeight` rather than `height` so the
+  // label can grow with dynamic type inside the pill.
   publishBtnWrap: {
-    paddingHorizontal: Space.md + 4,
-    height: 36,
+    paddingHorizontal: Space.mdLg,
+    minHeight: Control.hit,
     borderRadius: Radius.full,
     justifyContent: 'center',
     alignItems: 'center' },

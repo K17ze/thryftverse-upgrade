@@ -255,22 +255,22 @@ export function useLookVideoSave({
     haptic.light();
     setState({ status: 'saving', progress: 0 });
 
-    const permission = await MediaLibrary.requestPermissionsAsync(true);
-    if (!permission.granted) {
-      runningRef.current = false;
-      cancelRef.current = null;
-      setState({ status: 'idle', progress: 0 });
-      show('Allow photo access to save', 'info');
-      onSettled?.();
-      return;
-    }
-
     const jobId = `look-save-${document.id}-${page.id}`;
     const onProgress = (progress: number) => {
       setState((prev) => (prev.status === 'saving' ? { ...prev, progress } : prev));
     };
 
     try {
+      // The permission request sits INSIDE the try: a rejected await
+      // (permission module error, not a denial) must still reach the
+      // finally below — outside it, runningRef stayed true and the sheet
+      // was stuck on 'saving' with a dead Stop.
+      const permission = await MediaLibrary.requestPermissionsAsync(true);
+      if (!permission.granted) {
+        show('Allow photo access to save', 'info');
+        return;
+      }
+
       // Consume the warm-up when it is still fresh for this document —
       // the tap is then only the encode stage. Anything stale or absent
       // falls back to the composed prepare+start, so the save is honest

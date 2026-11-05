@@ -109,6 +109,12 @@ export function CommerceMediaHero({
         bigHeartOpacity={bigHeartOpacity}
         bigHeartScale={bigHeartScale}
         showDefaultControls={false}
+        // The stage already draws the position cue that matters here: an
+        // unconditional "1/8" count badge under the rail cluster
+        // (CommerceMediaStage.tsx:1094-1108, with an "Image n of m" label). The
+        // dot indicator is a *second* cue for the same fact, which is why it is
+        // suppressed on both detail surfaces. Leaving it off is not the gap it
+        // looked like from the call site alone.
         showPageIndicator={false}
         showThumbnailStrip={showThumbnailStrip}
         thumbnailPlacement="below"

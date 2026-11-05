@@ -26,7 +26,7 @@ export function EditListingInlineError({
   if (!errorMsg || saveStage === 'idle') return null;
   return (
     <View style={styles.inlineErrorRow}>
-      <AppIcon name="alert-circle" size={16} color="dangerText" opticalCenter accessible={false} />
+      <AppIcon name="alert-circle" size={IconSize.sm} color="dangerText" opticalCenter accessible={false} />
       <Text style={[styles.inlineErrorText, themed.inlineErrorText]}>{errorMsg}</Text>
     </View>
   );

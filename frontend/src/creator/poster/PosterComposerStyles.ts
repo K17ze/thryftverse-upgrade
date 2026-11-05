@@ -7,7 +7,8 @@
  */
 import { StyleSheet } from 'react-native';
 import { Space, FontFamily, FontSize, Radius, Stroke, Control, EditorCanvas } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, UPPERCASE_TRACKING_EM } from '../../theme/typography.v2';
+import { SheetChrome } from '../../theme/sheetChrome';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { ScrimChrome } from '../shared/scrimChrome';
@@ -223,7 +224,7 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       marginTop: Space.sm,
       paddingVertical: Space.xs,
       paddingHorizontal: Space.md,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     canvasErrorRetryText: {
@@ -345,8 +346,10 @@ function createOverflowStyles(colors: ThemeColors) {
     // ── Overflow sheet content — the shell (scrim, grabber, radius,
     //    slide-up, swipe-dismiss) is owned by SheetContainer in
     //    CreatorAnimations; these styles dress only what sits inside it ──
+    // Overflow-sheet header cell — 56 was a local guess against a 60dp authority
+    // (Pinterest `bottom_sheet_header_cell_height`), shared with every sheet.
     overflowHeader: {
-      minHeight: 56,
+      minHeight: SheetChrome.header.minHeight,
       paddingLeft: Space.md,
       paddingRight: Space.xs,
       flexDirection: 'row',
@@ -381,9 +384,14 @@ function createOverflowStyles(colors: ThemeColors) {
       marginLeft: Space.sm,
       marginBottom: Space.xs,
       fontSize: TypographyV2.label.size,
-      letterSpacing: 0.08,
+      // Uppercase tracking comes from the type contract, not from a hand-picked
+      // number: 0.08 was trackingPxForSize(13), the sentence-case meta band, so
+      // the four EDIT / TRANSFORM / ADVANCED / PROJECT headers were set at 0.67%
+      // em where the uppercase band is +5% em. The label role also carries the
+      // face, which this rule previously left to the platform font.
+      fontFamily: TypographyV2.label.fontFamily,
+      letterSpacing: TypographyV2.label.size * UPPERCASE_TRACKING_EM,
       textTransform: 'uppercase',
-      fontWeight: '600',
     },
     // ── ContextToolRail inline ──
     contextRail: {
@@ -418,8 +426,8 @@ function createTimelineStyles(colors: ThemeColors) {
       paddingVertical: Space.xxs,
     },
     timelinePlayBtn: {
-      width: 36,
-      height: 36,
+      width: Control.hit,
+      height: Control.hit,
       borderRadius: RadiusRoleValue.pillAvatar,
       // Solid scrim-white transport plate with a dark glyph — the single
       // filled affordance in the dock (CapCut/Snap grammar). The glyph is
@@ -438,8 +446,8 @@ function createTimelineStyles(colors: ThemeColors) {
       flex: 1,
     },
     timelineUndoRedoBtn: {
-      width: 32,
-      height: 32,
+      width: Control.hit,
+      height: Control.hit,
       justifyContent: 'center',
       alignItems: 'center',
     },

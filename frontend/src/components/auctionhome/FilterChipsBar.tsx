@@ -2,8 +2,8 @@ import React, { useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
-import { Control, Space, Radius } from '../../theme/designTokens';
-import { IconHitTarget } from '../../theme/iconTokens';
+import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens'
+import { IconHitTarget, IconSize } from '../../theme/iconTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import type { AuctionFilterChip } from '../../hooks/auctionhome';
@@ -65,7 +65,7 @@ export function FilterChipsBar({
             hapticFeedback="light"
           >
             <Text style={styles.filterChipText} numberOfLines={1}>{chip.label}</Text>
-            <AppIcon concept="close" size={13} color="textSecondary" decorative />
+            <AppIcon concept="close" size={IconSize.xs} color="textSecondary" decorative />
           </AnimatedPressable>
         ))}
         <AnimatedPressable
@@ -93,7 +93,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       color: colors.textSecondary,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: 0,
       fontVariant: ['tabular-nums'],
       paddingHorizontal: Space.md,
       paddingBottom: Space.xs },
@@ -106,7 +105,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.xs + 1,
       borderRadius: Radius.full,
       backgroundColor: colors.surfaceAlt,
@@ -115,7 +114,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       color: colors.textPrimary,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: 0,
       maxWidth: 160 },
     filterChipClear: {
       paddingHorizontal: Space.sm,

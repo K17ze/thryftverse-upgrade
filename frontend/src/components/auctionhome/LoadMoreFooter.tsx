@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text, View, StyleSheet } from 'react-nati
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { IconSize } from '../../theme/iconTokens';
 
 /**
  * End-of-list pagination footer. Shows a spinner while the next page is
@@ -34,7 +35,7 @@ export function LoadMoreFooter({
         <Text style={[TypographyV2.caption, { color: colors.textSecondary }]}>{error}</Text>
         <Pressable
           onPress={onRetry}
-          hitSlop={HitSlop.around(24)}
+          hitSlop={HitSlop.around(IconSize.lg)}
           accessibilityRole="button"
           accessibilityLabel="Retry loading more auctions"
           style={styles.retry}

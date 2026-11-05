@@ -435,7 +435,7 @@ function checkStaleDocument(
  * Each reference maps a (layerId, field) pair to a URI and its associated
  * finalization/asset evidence from the document payload.
  */
-interface MediaReference {
+export interface MediaReference {
   layerId: string;
   /** The document field that carries the URI (e.g. 'mediaUri', 'thumbnailUri'). */
   field: string;
@@ -469,7 +469,7 @@ interface MediaReference {
  *
  * Non-media layers (text, mention, vote, quiz, etc.) produce no references.
  */
-function extractMediaReferences(doc: unknown): MediaReference[] {
+export function extractMediaReferences(doc: unknown): MediaReference[] {
   if (!doc || typeof doc !== 'object') return [];
   const root = doc as {
     pages?: Array<{ layers?: Array<Record<string, unknown>> }>;

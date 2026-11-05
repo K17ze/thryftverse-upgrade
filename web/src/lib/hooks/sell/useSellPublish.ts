@@ -14,6 +14,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
 import * as listingsService from '@/lib/api/services/listings';
 import { invalidateListingSurfaces } from '@/lib/queryFamilies';
+import { scrollElementTo } from '@/lib/lenis';
 import { recordListing, updateListing } from '@/lib/data/fixtures-commerce';
 import {
   composeDescriptionWithTags,
@@ -161,10 +162,12 @@ export function useSellPublish({
       if (previewOpen) {
         setPreviewOpen(false);
         window.setTimeout(() => {
-          document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const el = document.getElementById(id);
+          if (el) scrollElementTo(el, 'center');
         }, 60);
       } else {
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const el = document.getElementById(id);
+        if (el) scrollElementTo(el, 'center');
       }
       return;
     }
@@ -192,15 +195,11 @@ export function useSellPublish({
           const floorPct = parseMinOfferPct(draft.minOfferPct);
           const fields = {
             title: draft.title.trim(),
-            // The listings wire has no tags column — discovery tags and
-            // seller-asserted sustainability claims persist as hashtags in
-            // the description body (native composeDescriptionWithTags;
-            // the AI-listing screen folds sustainabilityTags the same
-            // way). Without this both fields were silently dropped.
-            description: composeDescriptionWithTags(draft.description.trim(), [
-              ...draft.tags,
-              ...draft.sustainabilityTags,
-            ]),
+            // Discovery tags remain description hashtags for compatibility.
+            // Seller-declared sustainability choices use their own field and
+            // do not claim a platform-verified grade.
+            description: composeDescriptionWithTags(draft.description.trim(), draft.tags),
+            sustainabilityTags:[...draft.sustainabilityTags],
             priceGbp: parsePriceInput(draft.price) ?? 0,
             originalPriceGbp: originalPrice != null && originalPrice > 0 ? originalPrice : undefined,
             category: draft.category,
@@ -361,13 +360,8 @@ export function useSellPublish({
                 shippingPayer: fields.shippingPayer ?? null,
                 openToOffers: fields.acceptsOffers,
                 minOfferPct: fields.minOfferPct,
+                sustainabilityTags:[...draft.sustainabilityTags],
               };
-
-          if (draft.sustainabilityTags.length) {
-            (published as Listing & { sustainabilityTags?: string[] }).sustainabilityTags = [
-              ...draft.sustainabilityTags,
-            ];
-          }
 
           publishIdRef.current = null;
           if (serverListingIdRef) serverListingIdRef.current = null;
@@ -427,6 +421,7 @@ export function useSellPublish({
         subcategory: draft.subcategory || null,
         description: draft.description.trim(),
         tags: draft.tags,
+        sustainabilityTags:[...draft.sustainabilityTags],
       };
       const listing = editing
         ? updateListing(editing.id, input)
@@ -440,8 +435,7 @@ export function useSellPublish({
       listing.originalPrice = parsePriceInput(draft.originalPrice) ?? undefined;
       listing.openToOffers = draft.acceptsOffers;
       listing.minOfferPct = draft.minOfferPct.trim() === '' ? null : Number(draft.minOfferPct);
-      (listing as Listing & { sustainabilityTags?: string[] }).sustainabilityTags =
-        draft.sustainabilityTags.length ? [...draft.sustainabilityTags] : undefined;
+      listing.sustainabilityTags=draft.sustainabilityTags.length?[...draft.sustainabilityTags]:[];
       clearPersistedDraft();
       invalidatePublishedReads();
       // Same publish-then-hand-off as live mode — the dedicated create

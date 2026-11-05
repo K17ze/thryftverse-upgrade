@@ -5,7 +5,8 @@ import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-nati
 import { Control, FontFamily, HitSlop, Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { formatCoOwnGbp } from '../../../utils/currency';
+import { formatCoOwnGbp, formatRatePercent, percentNumberToRatio } from '../../../utils/currency';
+import { formatContractRatePercent } from '../assetFeeDisclosure';
 import {
   listCoOwnExecutions,
   type MarketCoOwnAsset,
@@ -461,7 +462,7 @@ export function AssetMarketSection({
                   },
                 ]}
               >
-                {movePct24h > 0 ? '+' : movePct24h < 0 ? '−' : ''}{Math.abs(movePct24h).toFixed(1)}%
+                {formatRatePercent(percentNumberToRatio(movePct24h), 1, { signed: true })}
               </Text>
             ) : null}
             {volume24hGbp != null ? (
@@ -504,7 +505,7 @@ export function AssetMarketSection({
         </View>
         <Pressable
           onPress={onOpenPriceAlert}
-          hitSlop={HitSlop.around(14)}
+          hitSlop={HitSlop.around(IconSize.xs)}
           style={({ pressed }) => [styles.alertActionBtn, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
           accessibilityLabel="Set price alert"
@@ -540,7 +541,7 @@ export function AssetMarketSection({
                 <Pressable
                   key={view}
                   onPress={() => setOrderBookView(view)}
-                  hitSlop={4}
+                  hitSlop={HitSlop.around(IconSize.compact)}
                   style={({ pressed }) => [styles.orderBookTab, pressed && { opacity: 0.7 }]}
                   accessibilityRole="tab"
                   accessibilityLabel={`Order book view: ${view === 'ladder' ? 'Book' : view === 'depth' ? 'Depth' : 'Trades'}`}
@@ -633,7 +634,7 @@ export function AssetMarketSection({
               </Text>
               <Pressable
                 onPress={onRetryOrderBook}
-                hitSlop={8}
+                hitSlop={HitSlop.around(IconSize.compact)}
                 style={({ pressed }) => [styles.retryLink, pressed && { opacity: 0.7 }]}
                 accessibilityRole="button"
                 accessibilityLabel="Retry order book"
@@ -651,7 +652,7 @@ export function AssetMarketSection({
               </Text>
               <Pressable
                 onPress={onRetryOrderBook}
-                hitSlop={8}
+                hitSlop={HitSlop.around(IconSize.compact)}
                 style={({ pressed }) => [styles.retryLink, pressed && { opacity: 0.7 }]}
                 accessibilityRole="button"
                 accessibilityLabel="Refresh market data"
@@ -778,7 +779,7 @@ export function AssetMarketSection({
                     {canCancel ? (
                       <Pressable
                         onPress={() => onCancelOrder!(order.orderId!)}
-                        hitSlop={HitSlop.around(20)}
+                        hitSlop={HitSlop.around(IconSize.md)}
                         style={({ pressed }) => [styles.cancelLink, pressed && { opacity: 0.6 }]}
                         accessibilityRole="button"
                         accessibilityLabel={`Cancel ${isBuy ? 'buy' : 'sell'} order ${order.orderId}`}
@@ -823,7 +824,7 @@ export function AssetMarketSection({
           <View style={[styles.ruleCompactRow, { borderTopColor: colors.borderSubtle }]}>
             <Text style={[styles.ruleCompactLabel, { color: colors.textSecondary }]}>Settlement</Text>
             <Text style={[styles.ruleCompactValue, { color: colors.textPrimary }]}>
-              1ZE{asset.tradingFeeRate != null ? ` · ${(asset.tradingFeeRate * 100).toFixed(2).replace(/\.00$/, '')}% fee` : ''}
+              1ZE{asset.tradingFeeRate != null ? ` · ${formatContractRatePercent(asset.tradingFeeRate)} fee` : ''}
             </Text>
           </View>
         </View>
@@ -983,7 +984,7 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'transparent',
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     gap: Space.sm,
   },
   tapeTime: {
@@ -1070,7 +1071,7 @@ const styles = StyleSheet.create({
   topOfBookStrip: {
     flexDirection: 'column',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   // Meta row: connection dot + state label + freshness stamp, one line.
@@ -1153,7 +1154,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: Space.sm,
   },

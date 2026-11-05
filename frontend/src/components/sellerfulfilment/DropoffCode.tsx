@@ -111,7 +111,7 @@ export function DropoffCode({ state, onRetry, onOpenLabel }: {
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: Space.xs },
   plate: { padding: Space.sm, borderRadius: Radius.md, backgroundColor: '#FFFFFF' },
-  plateSlot: { height: QR_SIZE + Space.sm * 2 },
+  plateSlot: { height: QR_SIZE + Space.md },
   centered: { alignItems: 'center', justifyContent: 'center' },
   errorBlock: { gap: Space.xs },
   linkRow: { flexDirection: 'row', gap: Space.lg },

@@ -15,7 +15,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { parseApiError } from '../lib/apiClient';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { AppButton } from '../components/ui/AppButton';
-import { Space, Radius, Typography, Stroke } from '../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
@@ -509,7 +509,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.smMd,
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
-      letterSpacing: 2 },
+ },
     verifyingText: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,

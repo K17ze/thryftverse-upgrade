@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.smMd,
-    paddingVertical: Space.sm + 4,
+    paddingVertical: Space.smMd,
     paddingHorizontal: Space.md,
     minHeight: Control.row,
   },

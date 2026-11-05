@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, AspectRatio, Control } from '../../theme/designTokens';
+import { Space, Radius, AspectRatio, Control, AvatarSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export function ProductDetailSkeleton() {
@@ -100,14 +100,19 @@ const styles = StyleSheet.create({
     height: TypographyV2.meta.lineHeight,
     borderRadius: Radius.sm },
   seller: {
-    minHeight: 76,
+    // Reserved from the live CommerceDetailSellerRow: its row contract
+    // (Control.row) and its avatar rung (AvatarSize.md) — the skeleton drew
+    // a 44px avatar and a 76pt block, neither published nor what the row
+    // actually reserves, so the identity section shrank when data landed
+    // (VNT-039 pairing pass, wave-34 item 11).
+    minHeight: Control.row,
     paddingHorizontal: Space.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm },
   avatar: {
-    width: 44,
-    height: 44,
+    width: AvatarSize.md,
+    height: AvatarSize.md,
     borderRadius: Radius.full },
   sellerCopy: {
     flex: 1,

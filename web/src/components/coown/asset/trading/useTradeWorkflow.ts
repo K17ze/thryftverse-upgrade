@@ -48,11 +48,16 @@ import {
 } from '@/components/trading/useCoOwnTrading';
 import type { QuoteDisplay } from './TradeQuoteCard';
 import { evaluateTradeGate } from './tradeGates';
+import { COOWN_DEFAULT_TIME_IN_FORCE, formatCoOwnOrderPrice } from '../../../../../../packages/contracts/coown.js';
 import {
   buildEffectiveAsks,
   calculateQuote,
   calculateQuoteDrift,
 } from './tradeCalculations';
+
+function formatOrderPrice(value: number): string {
+  return formatCoOwnOrderPrice(value);
+}
 
 export interface TradePrefill {
   price: number;
@@ -100,7 +105,7 @@ export function useTradeWorkflow({
   const [unitsText, setUnitsText] = useState('1');
   const [limitText, setLimitText] = useState('');
   const [limitTouched, setLimitTouched] = useState(false);
-  const [duration, setDuration] = useState<OrderDuration>('gtc');
+  const [duration, setDuration] = useState<OrderDuration>(COOWN_DEFAULT_TIME_IN_FORCE === 'GTC90' ? 'gtc' : 'day');
   const [reviewing, setReviewing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -151,14 +156,14 @@ export function useTradeWorkflow({
     appliedSeq.current = prefill.seq;
     setSide(prefill.side);
     setOrderType('limit');
-    setLimitText(prefill.price.toFixed(2));
+    setLimitText(formatOrderPrice(prefill.price));
     setLimitTouched(true);
   }, [prefill]);
 
   useEffect(() => {
     if (orderType !== 'limit' || limitTouched) return;
     const ref = side === 'buy' ? bestAsk : bestBid;
-    if (ref != null) setLimitText(ref.toFixed(2));
+    if (ref != null) setLimitText(formatOrderPrice(ref));
   }, [orderType, side, bestAsk, bestBid, limitTouched]);
 
   const units = Math.min(maxOrderUnits, Math.max(0, Number(unitsText) || 0));

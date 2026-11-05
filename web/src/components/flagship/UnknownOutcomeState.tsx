@@ -19,26 +19,7 @@
  */
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { parseApiError } from '@/lib/api/http';
-
-/**
- * The distinguishing signal for 'unknown' vs 'failed': the failure gave
- * no server verdict, so the request may have committed before the
- * response was lost. Mirrors the service-layer `isAmbiguousFailure`
- * (payouts.ts, auctions.ts): a transport failure or a 5xx is ambiguous;
- * a 4xx verdict is definitive, and `OFFLINE_WRITE_NOT_SUBMITTED` is the
- * client-side guard that blocked the write before it left — provably
- * not committed, so a plain failure. Where the request's fate is truly
- * indistinguishable, unknown-outcome IS the honest state.
- */
-export function isOutcomeAmbiguous(error: unknown): boolean {
-  const parsed = parseApiError(error);
-  if (parsed.code === 'OFFLINE_WRITE_NOT_SUBMITTED') return false;
-  return (
-    parsed.isNetworkError ||
-    (parsed.status !== undefined && parsed.status >= 500)
-  );
-}
+export { isOutcomeAmbiguous } from '@/lib/api/outcome';
 
 export interface UnknownOutcomeStateProps {
   /** Honest copy naming what may have happened and where it can be

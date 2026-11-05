@@ -214,7 +214,7 @@ function createStyles(colors: ThemeColors) {
   heroSubtitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   loadingBody: {
     flex: 1,
     justifyContent: 'center',
@@ -230,7 +230,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2 },
+    paddingVertical: Space.smPlus },
   itemRowSelected: {
     backgroundColor: colors.brandSubtle },
   itemSeparator: {
@@ -257,7 +257,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center' },
   itemInfo: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   itemTitle: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -285,7 +285,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: Space.xs / 2 },
+    paddingVertical: Space.xxs },
   summaryLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

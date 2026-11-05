@@ -140,7 +140,7 @@ export function createOverlayStyles(colors: ThemeColors) {
       gap: Space.xsSm,
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.md,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.sm,
     },
     overlaySendHint: {

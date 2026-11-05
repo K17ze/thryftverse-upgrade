@@ -88,24 +88,24 @@ function VisualSearchQueryHeaderBase({
           style={styles.queryActionBtn}
           onPress={onRetake}
           activeOpacity={0.85}
-          hitSlop={HitSlop.around(18)}
+          hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityRole="button"
           accessibilityLabel={t('query.retakeLabel')}
           accessibilityHint={t('query.retakeHint')}
         >
-          <AppIcon name="camera-outline" size={18} color={colors.textPrimary} accessible={false} />
+          <AppIcon name="camera-outline" size={IconSize.compact} color={colors.textPrimary} accessible={false} />
           <Text style={styles.queryActionText}>{t('query.retake')}</Text>
         </AnimatedPressable>
         <AnimatedPressable
           style={styles.queryActionBtn}
           onPress={onReplace}
           activeOpacity={0.85}
-          hitSlop={HitSlop.around(18)}
+          hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityRole="button"
           accessibilityLabel={t('query.swapLabel')}
           accessibilityHint={t('query.swapHint')}
         >
-          <AppIcon name="swap-horizontal-outline" size={18} color={colors.textPrimary} accessible={false} />
+          <AppIcon name="swap-horizontal-outline" size={IconSize.compact} color={colors.textPrimary} accessible={false} />
           <Text style={styles.queryActionText}>{t('query.swap')}</Text>
         </AnimatedPressable>
         <AnimatedPressable
@@ -113,7 +113,7 @@ function VisualSearchQueryHeaderBase({
           onPress={() => setCropVisible(true)}
           disabled={previewFailed}
           activeOpacity={0.85}
-          hitSlop={HitSlop.around(18)}
+          hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityRole="button"
           accessibilityLabel={t('frame.actionLabel')}
           accessibilityHint={t('frame.actionHint')}
@@ -121,7 +121,7 @@ function VisualSearchQueryHeaderBase({
         >
           <AppIcon
             name="crop-outline"
-            size={18}
+            size={IconSize.compact}
             color={region ? colors.brand : colors.textPrimary}
             accessible={false}
           />

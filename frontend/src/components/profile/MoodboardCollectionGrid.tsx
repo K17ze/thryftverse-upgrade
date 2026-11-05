@@ -2,15 +2,9 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { ClosetBoardCard } from './ClosetBoardCard';
 import { Space } from '../../theme/designTokens';
+import type { BoardItem } from './boardItems';
 
-interface BoardItem {
-  id: string;
-  title: string;
-  itemCount: number;
-  covers: string[];
-  updatedAt?: number;
-  isPrivate?: boolean;
-}
+export type { BoardItem } from './boardItems';
 
 interface MoodboardCollectionGridProps {
   boards: BoardItem[];

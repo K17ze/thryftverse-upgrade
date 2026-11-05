@@ -41,12 +41,25 @@ export const DEFAULT_ACCESSIBILITY_PREFERENCES: AccessibilityPreferences = {
 /**
  * Text size scale factors — multiplies the base font size from design tokens.
  * The OS Dynamic Type setting is independent and applies on top of this.
+ *
+ * The top of this scale is set so the app can carry a user past WCAG 2.2
+ * SC 1.4.4 (Resize Text, 200%) from its own settings, without depending on an
+ * OS control the person may not know exists. The previous top stop was 1.27,
+ * which is 127% — a user who needs 200% could not reach it from inside the app
+ * at all, and the global `maxFontSizeMultiplier` that was supposed to bound the
+ * OS multiplier does not reach text nodes (see `applyGlobalTypographyDefaults`
+ * in App.tsx), so the OS multiplier is the only other source of scale.
+ *
+ * 1.5 is chosen as the last step before layout reflow becomes the dominant cost
+ * on the densest fixed-height chrome; it is deliberately spent here rather than
+ * by widening the OS cap, because this ramp is applied by the app, which knows
+ * which surfaces can reflow.
  */
 export const TEXT_SIZE_SCALE: Record<TextSize, number> = {
   small: 0.87,
   medium: 1.0,
   large: 1.13,
-  xlarge: 1.27,
+  xlarge: 1.5,
 };
 
 /** Persist accessibility preferences to AsyncStorage. */

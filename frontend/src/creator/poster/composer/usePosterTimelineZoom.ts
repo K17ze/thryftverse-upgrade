@@ -130,7 +130,7 @@ export function usePosterTimelineZoom({
   });
 
 
-  const timelineBaseTrackWidth = screenWidth - Space.md * 2;
+  const timelineBaseTrackWidth = screenWidth - Space.xl;
   const scaledTrackWidth = timelineBaseTrackWidth * timelineZoomScale;
 
   usePosterPlayheadFollow({

@@ -135,7 +135,7 @@ export function CreatorModeSwitch({ mode, onModeChange }: CreatorModeSwitchProps
 
   return (
     <View style={styles.container} pointerEvents="box-none">
-      <View style={styles.row} onLayout={handleRowLayout}>
+      <View style={styles.row} onLayout={handleRowLayout} accessibilityRole="radiogroup" accessibilityLabel="Capture mode" accessibilityHint="Switches between Look, Poster, Board and Search">
         {MODES.map((m) => {
           const active = m.key === mode;
           return (
@@ -146,8 +146,11 @@ export function CreatorModeSwitch({ mode, onModeChange }: CreatorModeSwitchProps
               onLayout={handleLabelLayout(m.key)}
               accessibilityLabel={`${m.label} mode`}
               accessibilityHint={`Switches the camera to ${m.label.toLowerCase()} mode`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
+              // One choice among exclusive options is a radio group, not four
+              // unrelated buttons: a screen reader then announces "selected"
+              // for the active mode and treats the set as one control.
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active, selected: active }}
             >
               <Reanimated.Text
                 style={[

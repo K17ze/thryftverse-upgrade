@@ -15,7 +15,7 @@ export { CreatorAnalytics, setCreatorAnalyticsHandler, trackCreatorEvent } from 
 export { LOOK_TEMPLATES, POSTER_TEMPLATES, ALL_TEMPLATES, getTemplateById, getTemplatesByType } from './studio/templates';
 export type { CreatorTemplate } from './studio/templates';
 export { uploadAllLocalMedia, hasLocalUris } from './core/upload/mediaUploadPipeline';
-export type { CreatorDocument, CreatorLayer, CreatorPage, CreatorBackground, CreatorMetadata, LayerType, DocumentParseStatus, CreatorDocumentParseResult } from './core/projectStore/composition';
+export type { CreatorDocument, CreatorLayer, CreatorPage, CreatorBackground, CreatorMetadata, LayerType, DocumentParseStatus, CreatorDocumentParseResult, CreatorDocumentDrop } from './core/projectStore/composition';
 export {
   createEmptyDocument,
   validateDocument,

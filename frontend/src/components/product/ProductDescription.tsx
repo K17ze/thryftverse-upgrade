@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface ProductDescriptionProps {
   description: string;
@@ -27,7 +28,7 @@ export function ProductDescription({ description, maxLines = 4 }: ProductDescrip
       {description.length > 120 && (
         <Pressable
           onPress={() => setExpanded(!expanded)}
-          hitSlop={HitSlop.around(16)}
+          hitSlop={HitSlop.around(IconSize.sm)}
           accessibilityLabel={expanded ? 'Show less' : 'Read more'}
           accessibilityRole="button"
         >

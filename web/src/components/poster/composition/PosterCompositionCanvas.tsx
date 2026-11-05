@@ -26,7 +26,7 @@
  * the same element instead of faking a duration.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   IoAlertCircleOutline,
   IoArrowBack,
@@ -75,6 +75,19 @@ import {
   toRgbaString,
 } from '@/lib/creator';
 import { AppImage } from '@/components/ui/AppImage';
+import {
+  isCompositionLayerVisibleAt,
+  type CompositionTimelinePosition,
+  type TimelineVideoSourcePosition,
+} from '@/lib/creator/compositionPreviewModel';
+
+export interface CompositionTimelinePreview extends CompositionTimelinePosition {
+  /** Incremented by an explicit timeline seek, not by normal playback ticks. */
+  seekRevision: number;
+  videoSourcePosition?: TimelineVideoSourcePosition;
+  /** Layer audio mix after master/original volume, in the browser's 0..1 range. */
+  videoVolume?: number;
+}
 
 interface PosterCompositionCanvasProps {
   document: CreatorDocument;
@@ -88,6 +101,10 @@ interface PosterCompositionCanvasProps {
   onVideoEnded?: () => void;
   /** Media failure — the viewer's retry overlay owns recovery. */
   onMediaError?: () => void;
+  /** Optional scrubber-owned preview context; omitted for the published viewer. */
+  timelinePreview?: CompositionTimelinePreview;
+  onTimelineVideoElement?: (element: HTMLVideoElement | null) => void;
+  renderTextLayer?: (layer: Extract<CreatorLayer, { type: 'text' }>) => ReactNode;
 }
 
 export function PosterCompositionCanvas({
@@ -98,6 +115,9 @@ export function PosterCompositionCanvas({
   onVideoProgress,
   onVideoEnded,
   onMediaError,
+  timelinePreview,
+  onTimelineVideoElement,
+  renderTextLayer,
 }: PosterCompositionCanvasProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -115,7 +135,12 @@ export function PosterCompositionCanvas({
     return () => observer.disconnect();
   }, []);
 
-  const visibleLayers = useMemo(() => getVisibleLayersSorted(page), [page]);
+  const visibleLayers = useMemo(() => {
+    const layers = getVisibleLayersSorted(page);
+    return timelinePreview
+      ? layers.filter((layer) => isCompositionLayerVisibleAt(layer.timeRange, timelinePreview))
+      : layers;
+  }, [page, timelinePreview]);
   // The primary video layer drives frame progression — the first video
   // media layer in stack order (a poster page has at most one).
   const primaryVideoLayerId = useMemo(
@@ -142,6 +167,9 @@ export function PosterCompositionCanvas({
               onVideoProgress={layer.id === primaryVideoLayerId ? onVideoProgress : undefined}
               onVideoEnded={layer.id === primaryVideoLayerId ? onVideoEnded : undefined}
               onMediaError={layer.id === primaryVideoLayerId ? onMediaError : undefined}
+              timelinePreview={layer.id === primaryVideoLayerId ? timelinePreview : undefined}
+              onTimelineVideoElement={layer.id === primaryVideoLayerId ? onTimelineVideoElement : undefined}
+              renderTextLayer={renderTextLayer}
             />
           ))
         : null}
@@ -209,6 +237,9 @@ interface LayerViewProps {
   onVideoProgress?: (fraction: number) => void;
   onVideoEnded?: () => void;
   onMediaError?: () => void;
+  timelinePreview?: CompositionTimelinePreview;
+  onTimelineVideoElement?: (element: HTMLVideoElement | null) => void;
+  renderTextLayer?: (layer: Extract<CreatorLayer, { type: 'text' }>) => ReactNode;
 }
 
 function LayerView({
@@ -221,6 +252,9 @@ function LayerView({
   onVideoProgress,
   onVideoEnded,
   onMediaError,
+  timelinePreview,
+  onTimelineVideoElement,
+  renderTextLayer,
 }: LayerViewProps) {
   const scalesContent = layerScalesContent(layer);
   const w = layer.width * canvasWidth * (scalesContent ? 1 : layer.scale);
@@ -233,6 +267,9 @@ function LayerView({
     onVideoProgress,
     onVideoEnded,
     onMediaError,
+    timelinePreview,
+    onTimelineVideoElement,
+    renderTextLayer,
   });
   if (content === null) return null;
 
@@ -283,6 +320,9 @@ interface VideoCtx {
   onVideoProgress?: (fraction: number) => void;
   onVideoEnded?: () => void;
   onMediaError?: () => void;
+  timelinePreview?: CompositionTimelinePreview;
+  onTimelineVideoElement?: (element: HTMLVideoElement | null) => void;
+  renderTextLayer?: (layer: Extract<CreatorLayer, { type: 'text' }>) => ReactNode;
 }
 
 function renderLayerContent(layer: CreatorLayer, canvasWidth: number, video: VideoCtx): ReactNode {
@@ -290,7 +330,7 @@ function renderLayerContent(layer: CreatorLayer, canvasWidth: number, video: Vid
     case 'media':
       return <MediaContent layer={layer} video={video} />;
     case 'text':
-      return <TextContent layer={layer} canvasWidth={canvasWidth} />;
+      return video.renderTextLayer?.(layer) ?? <TextContent layer={layer} canvasWidth={canvasWidth} />;
     case 'product':
       return <ProductContent layer={layer} />;
     case 'mention':
@@ -416,6 +456,8 @@ function MediaContent({ layer, video }: { layer: Extract<CreatorLayer, { type: '
           setVideoFailed(true);
           video.onMediaError?.();
         }}
+        timelinePreview={video.timelinePreview}
+        onTimelineVideoElement={video.onTimelineVideoElement}
       />
     );
   }
@@ -447,6 +489,8 @@ function CompositionVideo({
   onProgress,
   onEnded,
   onError,
+  timelinePreview,
+  onTimelineVideoElement,
 }: {
   src: string;
   poster?: string;
@@ -456,8 +500,17 @@ function CompositionVideo({
   onProgress?: (fraction: number) => void;
   onEnded?: () => void;
   onError?: () => void;
+  timelinePreview?: CompositionTimelinePreview;
+  onTimelineVideoElement?: (element: HTMLVideoElement | null) => void;
 }) {
   const ref = useRef<HTMLVideoElement | null>(null);
+  const timelinePreviewRef = useRef(timelinePreview);
+  timelinePreviewRef.current = timelinePreview;
+
+  const setVideoRef = useCallback((element: HTMLVideoElement | null) => {
+    ref.current = element;
+    onTimelineVideoElement?.(element);
+  }, [onTimelineVideoElement]);
 
   useEffect(() => {
     const el = ref.current;
@@ -469,9 +522,20 @@ function CompositionVideo({
     }
   }, [paused, src]);
 
+  useEffect(() => {
+    const el = ref.current;
+    const preview = timelinePreviewRef.current;
+    if (!el || !preview) return;
+    el.playbackRate = preview.videoSourcePosition?.playbackRate ?? 1;
+    if (preview.videoVolume !== undefined) el.volume = preview.videoVolume;
+    if (el.readyState >= 1 && preview.videoSourcePosition) {
+      try { el.currentTime = preview.videoSourcePosition.sourceTimeMs / 1000; } catch { /* metadata may still be settling */ }
+    }
+  }, [src, timelinePreview?.seekRevision]);
+
   return (
     <video
-      ref={ref}
+      ref={setVideoRef}
       src={src}
       poster={poster}
       muted={muted}
@@ -480,9 +544,23 @@ function CompositionVideo({
       loop={loop}
       preload="auto"
       className="absolute inset-0 h-full w-full object-cover"
+      onLoadedMetadata={(event) => {
+        const preview = timelinePreviewRef.current;
+        const el = event.currentTarget;
+        if (!preview) return;
+        el.playbackRate = preview.videoSourcePosition?.playbackRate ?? 1;
+        if (preview.videoVolume !== undefined) el.volume = preview.videoVolume;
+        if (preview.videoSourcePosition) {
+          el.currentTime = preview.videoSourcePosition.sourceTimeMs / 1000;
+        }
+      }}
       onTimeUpdate={(e) => {
-        if (!onProgress) return;
         const el = e.currentTarget;
+        const preview = timelinePreviewRef.current;
+        if (preview?.videoSourcePosition && el.currentTime * 1000 >= preview.videoSourcePosition.trimEndMs) {
+          el.pause();
+        }
+        if (!onProgress) return;
         if (Number.isFinite(el.duration) && el.duration > 0) {
           onProgress(Math.min(1, Math.max(0, el.currentTime / el.duration)));
         }

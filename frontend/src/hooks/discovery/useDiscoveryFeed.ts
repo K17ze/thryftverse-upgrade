@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
+import { useWindowDimensions } from 'react-native';
 
 import { useBackendData } from '../../context/BackendDataContext';
 import { useForYouFeed } from '../useForYouFeed';
 import { useDiscoveryCategoryListings } from './useDiscoveryCategoryListings';
 import { type DynamicSignalChip } from '../../services/algorithmicSignalsService';
-import { assembleDiscoveryFeed, DISCOVERY_FEED_COLUMNS, mergeRankedWithBackfill } from '../../utils/discoveryFeedAssembly';
+import { assembleDiscoveryFeed, mergeRankedWithBackfill } from '../../utils/discoveryFeedAssembly';
+import { FeedLayout } from '../../theme/designTokens';
 import type { LookApiItem } from '../../services/looksApi';
 import type { PosterStory } from '../../services/postersApi';
 import type { Moodboard } from '../../services/moodboardApi';
@@ -54,13 +56,19 @@ export function useDiscoveryFeed({
   const sourceError = filtered ? categoryFeed.error : (lastError || (discoveryFailed ? 'Discovery unavailable' : undefined));
 
   // ── Assemble the heterogeneous discovery feed ──
+  // Columns come from the published ladder against the live window width
+  // (FeedLayout.columnsFor, VNT-024 grammar); the view resolves the same
+  // pure function and renders with the same count, so authored spans can
+  // never orphan.
+  const { width: viewportWidth } = useWindowDimensions();
+  const feedColumns = FeedLayout.columnsFor(viewportWidth);
   const feedUnits = useMemo(
     () => assembleDiscoveryFeed(
       personalisedListings,
-      DISCOVERY_FEED_COLUMNS,
+      feedColumns,
       activeCategory === 'All' ? { looks, posters, moodboards } : {},
     ),
-    [personalisedListings, looks, posters, moodboards, activeCategory],
+    [personalisedListings, looks, posters, moodboards, activeCategory, feedColumns],
   );
 
   const hasAnyContent = feedUnits.length > 0;
@@ -81,6 +89,7 @@ export function useDiscoveryFeed({
     forYouFeed,
     refreshListings: filtered ? categoryFeed.refresh : refreshListings,
     feedUnits,
+    feedColumns,
     hasAnyContent,
     showLoadingSkeleton,
     showError,

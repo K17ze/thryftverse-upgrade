@@ -38,6 +38,7 @@ import { WithdrawFormFooter } from '../components/withdraw/WithdrawFormFooter';
 import {
   getWithdrawBankCopy,
   getWithdrawDestinationLabel } from '../components/withdraw/withdrawViewModels';
+import { IconSize } from '../theme/iconTokens';
 
 // WithdrawScreen — thin orchestrator for the withdraw surface.
 // Data hydration lives in hooks/withdraw/useWithdrawData, the Stripe
@@ -198,7 +199,7 @@ export default function WithdrawScreen() {
           </Text>
           <Pressable
             onPress={reloadBalance}
-            hitSlop={HitSlop.around(20)}
+            hitSlop={HitSlop.around(IconSize.md)}
             accessibilityRole="button"
             accessibilityLabel="Retry loading balance"
           >

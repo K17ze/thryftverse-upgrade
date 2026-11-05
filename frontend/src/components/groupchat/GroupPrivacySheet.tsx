@@ -14,6 +14,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { IconSize } from '../../theme/iconTokens';
 
 export function GroupPrivacySheet({
   visible,
@@ -27,7 +28,7 @@ export function GroupPrivacySheet({
     <BottomSheet visible={visible} onDismiss={onDismiss} variant="transaction">
       <View style={styles.content}>
         <View style={styles.iconHeader}>
-          <AppIcon name="shield-checkmark" size={40} color="brand" accessible={false} />
+          <AppIcon name="shield-checkmark" size={IconSize.xxl} color="brand" accessible={false} />
         </View>
         <Text style={[styles.title, { color: colors.textPrimary }]}>How your messages are stored</Text>
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>

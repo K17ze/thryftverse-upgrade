@@ -37,7 +37,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     textAlign: 'center' },
   stepHeaderText: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   stepTitle: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.bodyStrong.size },
@@ -86,7 +86,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size },
   validationResult: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   validationStatus: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size },
@@ -118,7 +118,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
   optionTextActive: { color: colors.textInverse, fontFamily: Typography.family.semibold },
   choiceList: {},
   choiceRow: { minHeight: Control.row + Space.lg, flexDirection: 'row', alignItems: 'center', gap: Space.md },
-  choiceCopy: { flex: 1, gap: Space.xs - 2 },
+  choiceCopy: { flex: 1, gap: Space.xxs },
   choiceTitle: {
     color: colors.textPrimary,
     fontFamily: Typography.family.semibold,
@@ -149,7 +149,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Space.sm,
-    paddingTop: Space.xs - 2 },
+    paddingTop: Space.xxs },
   cautionText: {
     flex: 1,
     color: colors.textSecondary,
@@ -157,7 +157,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight - 1 },
   riskGroup: { gap: Space.sm },
-  riskGroupHeader: { gap: Space.xs - 2 },
+  riskGroupHeader: { gap: Space.xxs },
   riskGroupTitleRow: { flexDirection: 'row', alignItems: 'center', gap: Space.xs },
   riskGroupTitle: {
     color: colors.textPrimary,
@@ -168,7 +168,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.bodyStrong.size },
-  plannedHeader: { gap: Space.xs - 2 },
+  plannedHeader: { gap: Space.xxs },
   plannedHint: {
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
@@ -185,7 +185,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     fontSize: TypographyV2.bodyStrong.size },
   comingSoonBadge: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs - 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,

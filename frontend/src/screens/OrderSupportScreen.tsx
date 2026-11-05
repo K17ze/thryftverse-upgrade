@@ -8,7 +8,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../theme/designTokens';
+import { Control, Space, Radius, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
@@ -639,12 +639,12 @@ function createStyles(colors: ThemeColors) {
   guidanceCard: {
     marginTop: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
-    gap: Space.xs + 2 },
+    paddingVertical: Space.smPlus,
+    gap: Space.xsSm },
   guidanceHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   guidanceTitle: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -657,8 +657,8 @@ function createStyles(colors: ThemeColors) {
   escrowNoticeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
-    marginTop: Space.xs / 2 },
+    gap: Space.xxs + 1,
+    marginTop: Space.xxs },
   escrowNoticeText: {
     flex: 1,
     fontSize: TypographyV2.meta.size,
@@ -670,7 +670,7 @@ function createStyles(colors: ThemeColors) {
     gap: Space.smMd,
     paddingVertical: Space.md,
     paddingHorizontal: Space.md,
-    minHeight: 44 },
+    minHeight: Control.hit },
   topicRowSeparator: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border },
@@ -683,7 +683,7 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
     letterSpacing: TypographyV2.body.letterSpacing,
-    marginBottom: Space.xs / 2 },
+    marginBottom: Space.xxs },
   topicLabelActive: {
     color: colors.brand },
   detailsCard: {
@@ -738,17 +738,17 @@ function createStyles(colors: ThemeColors) {
     marginTop: Space.sm },
   timelineStepContent: {
     flex: 1,
-    paddingTop: Space.xs / 2 },
+    paddingTop: Space.xxs },
   timelineStepTitle: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    marginBottom: Space.xs / 2 },
+    marginBottom: Space.xxs },
   timelineStepLabel: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textSecondary,
-    marginBottom: Space.xs / 2 },
+    marginBottom: Space.xxs },
   timelineStepSub: {
     lineHeight: TypographyV2.meta.lineHeight + 2 },
   timelineConnector: {
@@ -774,7 +774,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: Radius.md },
   orderInfo: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   orderTitle: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

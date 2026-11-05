@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AppIcon } from './common/AppIcon';
-import { Radius, Space, Stroke} from '../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 export type SyncStatusTone = 'live' | 'syncing' | 'offline';
@@ -82,6 +82,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textSecondary,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1 },
+ },
   textCompact: {
     fontSize: TypographyV2.meta.size } });

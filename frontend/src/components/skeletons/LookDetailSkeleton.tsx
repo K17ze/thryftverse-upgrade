@@ -20,7 +20,7 @@ export function LookDetailSkeleton() {
 
   const heroHeight = Math.round(SCREEN_W / AspectRatio.marketplace);
   const exploreGap = Space.xs;
-  const colWidth = Math.floor((SCREEN_W - Space.md * 2 - exploreGap * 2) / 3);
+  const colWidth = Math.floor((SCREEN_W - Space.xl - exploreGap * 2) / 3);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
   },
   creatorInfo: {
     gap: Space.xxs,

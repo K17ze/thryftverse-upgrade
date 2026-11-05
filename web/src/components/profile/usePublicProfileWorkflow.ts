@@ -20,6 +20,7 @@ import { useOwnerBoards } from '@/components/profile/useOwnerBoards';
 import type { UserListingSort } from '@/lib/api/services/listings';
 import type { ProfileStatKey } from '@/components/profile/ProfileHero';
 import { closetMosaicCells, CLOSET_MOSAIC_MIN } from '@/components/closet';
+import { scrollElementTo } from '@/lib/lenis';
 import { getListingCoverUri } from '@/lib/utils/media';
 
 export type ProfileTabKey = 'items' | 'sold' | 'looks' | 'boards' | 'about' | 'reviews';
@@ -196,9 +197,10 @@ export function usePublicProfileWorkflow() {
 
   const onStatPress = (stat: ProfileStatKey) => {
     setTab(stat === 'sold' ? 'sold' : stat === 'reviews' ? 'reviews' : 'items');
-    requestAnimationFrame(() =>
-      tabContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-    );
+    requestAnimationFrame(() => {
+      const el = tabContentRef.current;
+      if (el) scrollElementTo(el);
+    });
   };
 
   const handleUnblock = () => {

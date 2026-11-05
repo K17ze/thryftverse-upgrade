@@ -118,6 +118,8 @@ web/qa-shots/
 web/.next/
 web/.next*/
 web/.tmp-*/
+undefined/
+nul
 web/*.tsbuildinfo
 web/*.png
 web/scripts/test-*.mjs
@@ -127,6 +129,10 @@ web/scripts/dx2-*.mjs
 # Local tool config and one-shot audit scratch dumps
 .claude/
 .ui-audit*
+
+# Root-level session scratch (screenshots, tsx/esbuild temp caches)
+.tmp-*/
+emu_screen.png
 .slop-audit*
 .dev-*.log
 
@@ -157,3 +163,10 @@ web/scripts/department-crawl.mjs
 # string from that report into a catalogue is a deliberate edit, not a build
 # step.
 frontend/src/i18n/.extract/
+
+# This local emulator run reached an existing profile; keep its captures local.
+docs/audits/2026-10-29-feature-parity/implementation/android-smoke/android-20261030-162239*
+
+# Local verification logs and scratch only.
+.tmp/
+docs/audits/2026-10-29-feature-parity/implementation/native-20261101-results.json

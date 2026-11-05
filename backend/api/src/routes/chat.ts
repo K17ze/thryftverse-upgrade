@@ -230,6 +230,13 @@ interface ConversationContextShape {
      *  ever reflects commerce history the requesting seller is party to, and
      *  it is emitted solely when > 0 so buyers and groups see nothing. */
     priorCompletedOrders: number;
+    /**
+     * The buyer-side mirror: prior delivered/completed orders where the VIEWER
+     * was the buyer and the counterparty the seller — "bought from this seller
+     * before". Also viewer-scoped and only emitted when > 0, so a thread that
+     * cannot prove repeat trade carries no label at all.
+     */
+    priorPurchasesFromSeller: number;
   };
 }
 
@@ -273,7 +280,7 @@ async function resolveConversationsContextBatch(
   const itemIds = [...new Set(entries.map((e) => e.itemId).filter((id): id is string => id !== null))];
   const conversationIds = entries.map((e) => e.conversationId);
 
-  const [listingRows, offerRows, orderRows, counterpartyRows, sellerStandingsById] = await Promise.all([
+  const [listingRows, offerRows, orderRows, counterpartyRows, buyerHistoryRows, sellerStandingsById] = await Promise.all([
     itemIds.length
       ? queryable.query<{
           id: string;
@@ -343,6 +350,25 @@ async function resolveConversationsContextBatch(
        GROUP BY cm.conversation_id`,
       [actorUserId, conversationIds]
     ),
+    // The buyer-side mirror of the repeat-trade signal: delivered/completed
+    // orders where the VIEWER bought from this DM counterparty. Same privacy rule
+    // — scoped to rows the viewer is a party to, emitted only when > 0 — so the
+    // inbox can say "bought from them before" without ever learning anything the
+    // viewer was not already part of.
+    queryable.query<{ conversation_id: string; prior_purchases: string }>(
+      `SELECT cm.conversation_id, COUNT(o.id)::text AS prior_purchases
+       FROM chat_members cm
+       INNER JOIN chat_conversations c
+         ON c.id = cm.conversation_id AND c.type = 'dm'
+       INNER JOIN orders o
+         ON o.buyer_id = $1
+        AND o.seller_id = cm.user_id
+        AND o.status IN ('delivered', 'completed')
+       WHERE cm.conversation_id = ANY($2::text[])
+         AND cm.user_id <> $1
+       GROUP BY cm.conversation_id`,
+      [actorUserId, conversationIds]
+    ),
     // The standing of each thread's seller, read with the same published-review rule the
     // shared-listing card uses. Isolated on purpose: a schema without the review lifecycle
     // tables must cost the card its standing line, not the whole conversation list.
@@ -391,6 +417,11 @@ async function resolveConversationsContextBatch(
   const priorOrdersByConversation = new Map<string, number>();
   for (const row of counterpartyRows.rows) {
     priorOrdersByConversation.set(row.conversation_id, Number(row.prior_completed_orders));
+  }
+
+  const priorPurchasesByConversation = new Map<string, number>();
+  for (const row of buyerHistoryRows.rows) {
+    priorPurchasesByConversation.set(row.conversation_id, Number(row.prior_purchases));
   }
 
   for (const entry of entries) {
@@ -466,8 +497,12 @@ async function resolveConversationsContextBatch(
     }
 
     const priorCompletedOrders = priorOrdersByConversation.get(entry.conversationId) ?? 0;
-    if (priorCompletedOrders > 0) {
-      context.counterparty = { priorCompletedOrders };
+    const priorPurchasesFromSeller = priorPurchasesByConversation.get(entry.conversationId) ?? 0;
+    if (priorCompletedOrders > 0 || priorPurchasesFromSeller > 0) {
+      context.counterparty = {
+        priorCompletedOrders,
+        priorPurchasesFromSeller,
+      };
     }
 
     if (context.listing || context.offer || context.order || context.protection || context.counterparty) {
@@ -1840,6 +1875,9 @@ app.get('/chat/conversations', async (request) => {
     last_message_id: string | null;
     last_message_ciphertext: string | null;
     last_message_key_version: number | null;
+    /** Who wrote the newest visible message — drives the inbox's reply badge. */
+    last_message_sender_user_id: string | null;
+    last_message_sender_bot_id: string | null;
   }>(
     `
       SELECT
@@ -1854,12 +1892,15 @@ app.get('/chat/conversations', async (request) => {
         lm.created_at::text AS last_message_created_at,
         lm.id AS last_message_id,
         lm.body_ciphertext AS last_message_ciphertext,
-        lm.key_version AS last_message_key_version
+        lm.key_version AS last_message_key_version,
+        lm.sender_user_id AS last_message_sender_user_id,
+        lm.sender_bot_id AS last_message_sender_bot_id
       FROM chat_conversations c
       INNER JOIN chat_members cm
         ON cm.conversation_id = c.id
       LEFT JOIN LATERAL (
-        SELECT id, body, body_ciphertext, key_version, created_at
+        SELECT id, body, body_ciphertext, key_version, created_at,
+               sender_user_id, sender_bot_id
         FROM chat_messages
         WHERE conversation_id = c.id
           AND deleted_for_everyone_at IS NULL
@@ -2102,6 +2143,24 @@ app.get('/chat/conversations', async (request) => {
         isMuted: state?.isMuted ?? false,
         isArchived: state?.isArchived ?? false,
         requestStatus: state?.requestStatus ?? 'accepted',
+        /**
+         * Which side wrote the newest visible message — the inbox row's reply badge.
+         *
+         * Deliberately a pure direction fact, not an interpretation: 'user_replied'
+         * when the viewer wrote it, 'ai_replied' when a bot did, 'not_replied' when
+         * the counterparty wrote it, 'none' when the thread has no visible message.
+         * There is no 'offer' member emitted here: whether the last message IS an
+         * offer is not recoverable from chat rows (an active offer in the thread's
+         * context does not mean the last message was that offer), and guessing it
+         * would put a money badge on the wrong row.
+         */
+        lastMessageReplyType: row.last_message_id
+          ? row.last_message_sender_bot_id
+            ? 'ai_replied'
+            : row.last_message_sender_user_id === actorUserId
+              ? 'user_replied'
+              : 'not_replied'
+          : 'none',
         pinnedRank: state?.pinnedRank ?? 0,
         markedUnread: Boolean(state?.markedUnreadMessageId),
         isBlocked: blockedConversationIds.has(row.id),

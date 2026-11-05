@@ -1,8 +1,6 @@
 import { resolveAuctionTiming } from '../../hooks/useServerClock';
-import { resolveUrgency } from '../../utils/auctionHomeLogic';
+import { resolveUrgency, type AuctionHomeItem } from '../../utils/auctionHomeLogic';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import {
-  type AuctionHomeItem } from '../../utils/auctionHomeLogic';
 import {
   type MarketAuction } from '../../services/marketApi';
 import { sellerAuctionBucket, type SellerAuctionBucket } from '../../utils/sellerAuctionState';

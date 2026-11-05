@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { formatRatePercent, ratePercentSpoken } from '../../utils/currency';
@@ -315,7 +315,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: TypographyV2.screenTitle.size,
     fontFamily: TypographyV2.screenTitle.fontFamily,
-    letterSpacing: -0.4,
     lineHeight: TypographyV2.screenTitle.lineHeight,
   },
   statusPill: {
@@ -334,7 +333,6 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   priceBlock: {
     gap: Space.xs,
@@ -342,7 +340,6 @@ const styles = StyleSheet.create({
   priceLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   priceRow: {
     flexDirection: 'row',
@@ -352,7 +349,6 @@ const styles = StyleSheet.create({
   priceValue: {
     fontSize: TypographyV2.priceHero.size,
     fontFamily: TypographyV2.priceHero.fontFamily,
-    letterSpacing: -0.5,
     fontVariant: ['tabular-nums'] as ['tabular-nums'],
   },
   pricePer: {
@@ -374,7 +370,6 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   statValue: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -409,7 +404,7 @@ const styles = StyleSheet.create({
   },
   viewerBlock: {
     borderRadius: Radius.md,
-    padding: Space.sm + 2,
+    padding: Space.smPlus,
     gap: Space.sm,
   },
   viewerHeader: {

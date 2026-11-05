@@ -9,6 +9,7 @@
  */
 
 import React from 'react';
+import { ListPrefetch } from '../../../constants/listPrefetch';
 import {
   View,
   Text,
@@ -29,6 +30,7 @@ import {
 import { GRID_COLUMNS, createStyles } from './pickerShared';
 import { MediaPickerSkeleton } from './MediaPickerStates';
 import type { MediaAsset } from './mediaPickerTypes';
+import { IconSize } from '../../../theme/iconTokens';
 
 export function MediaPickerGrid({
   isLoading,
@@ -147,7 +149,7 @@ export function MediaPickerGrid({
                   <Pressable
                     style={[styles.selectionPreviewRemove, { backgroundColor: colors.dangerSubtle }]}
                     onPress={() => onToggleSelect(asset)}
-                    hitSlop={HitSlop.around(12)}
+                    hitSlop={HitSlop.around(IconSize.micro)}
                     accessibilityLabel={`Remove ${asset.mediaType} ${index + 1} from selection`}
                     accessibilityHint="Deselects this item"
                     accessibilityRole="button"
@@ -170,7 +172,7 @@ export function MediaPickerGrid({
         contentContainerStyle={styles.mediaGridContent}
         ListHeaderComponent={header}
         onEndReached={onEndReached}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={ListPrefetch.feed}
         onRefresh={onRefresh}
         refreshing={isRefreshing}
         ListFooterComponent={loadingMore ? (

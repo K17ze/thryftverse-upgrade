@@ -140,16 +140,47 @@ function buildSuggestedTitle(brand: string | null, category: string | null): str
   return `${category} item`;
 }
 
+/** Vocabulary the category hint is gated through. Category suggestions may
+ *  only ever be canonical taxonomy display names — a filename heuristic can
+ *  guess strings ('Sportswear', 'Luxury', 'Vintage') that no taxonomy node
+ *  carries, and injecting them would produce a value the picker cannot
+ *  represent and the policy maps cannot resolve. */
+export interface ListingAutofillTaxonomy {
+  /** Canonical display names of the root categories (e.g. 'Women', 'Men'). */
+  categoryNames: readonly string[];
+}
+
+/**
+ * Match a heuristic category guess against the taxonomy vocabulary by
+ * name (case-insensitive). Returns the canonical spelling on a hit, null
+ * when the guess names nothing the taxonomy knows — the suggestion is then
+ * skipped rather than carried into a field it cannot satisfy.
+ */
+function matchCategoryVocabulary(
+  guess: string | null,
+  categoryNames: readonly string[],
+): string | null {
+  if (!guess) return null;
+  const lower = guess.toLowerCase();
+  const match = categoryNames.find((name) => name.toLowerCase() === lower);
+  return match ?? null;
+}
+
 /**
  * Hook that generates listing autofill suggestions from the first photo's filename.
  *
  * This is a client-side heuristic — it extracts hints from the photo filename
  * (e.g. "IMG_Nike_sneaker.jpg" → brand: Nike, category: Sportswear) and uses
  * a curated brand→category mapping. It does NOT perform image recognition.
+ *
+ * `taxonomy` is required: the raw guesses are only suggested when they
+ * resolve to a real root-category name (match by name, else skip).
  */
 export function useListingAutofill(
-  mediaDraftItems: ListingMediaDraftItem[]
+  mediaDraftItems: ListingMediaDraftItem[],
+  taxonomy: ListingAutofillTaxonomy,
 ): ListingAutofillSuggestion {
+  const { categoryNames } = taxonomy;
   return useMemo(() => {
     const firstItem = mediaDraftItems[0];
     if (!firstItem) {
@@ -165,7 +196,12 @@ export function useListingAutofill(
     const categoryFromBrand = brand
       ? BRAND_CATEGORY_MAP[brand.toLowerCase().replace(/[^a-z]/g, '')]
       : null;
-    const category = categoryFromFilename ?? categoryFromBrand ?? null;
+    const rawCategory = categoryFromFilename ?? categoryFromBrand ?? null;
+    // Gate: only a canonical taxonomy name may be suggested — unmatched
+    // guesses are skipped, never injected into the draft.
+    const category = matchCategoryVocabulary(rawCategory, categoryNames);
+    // Title uses the same gated value so the suggested title can never
+    // smuggle a non-taxonomy category name in via prose.
     const title = buildSuggestedTitle(brand, category);
 
     const hasSuggestions = !!(brand || category || title);
@@ -177,5 +213,5 @@ export function useListingAutofill(
       condition: null, // Condition can't be inferred from filename
       hasSuggestions,
     };
-  }, [mediaDraftItems]);
+  }, [mediaDraftItems, categoryNames]);
 }

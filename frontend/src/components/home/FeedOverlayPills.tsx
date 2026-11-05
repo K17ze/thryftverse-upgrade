@@ -23,7 +23,7 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AppIcon } from '../common/AppIcon';
-import { Space, Radius, Elevation, FontFamily } from '../../theme/designTokens';
+import { Space, Radius, Elevation, FontFamily, Control } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -32,7 +32,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 const REFRESH_SCROLL_THRESHOLD = 480;
 /** Vertical chrome of one pill; hitSlop below completes the 44pt target. */
 const PILL_HEIGHT = 36;
-const PILL_HIT_PADDING = Math.max(0, Math.ceil((44 - PILL_HEIGHT) / 2));
+const PILL_HIT_PADDING = Math.max(0, Math.ceil((Control.hit - PILL_HEIGHT) / 2));
 
 export interface FeedOverlayPillsProps {
   /** Feed scroll offset — shows the refresh pill once scrolled deep. */

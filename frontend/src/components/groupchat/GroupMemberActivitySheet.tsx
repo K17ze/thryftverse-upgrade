@@ -16,6 +16,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { fetchConversationMembersFromApi } from '../../services/chatApi';
+import { IconSize } from '../../theme/iconTokens';
 
 function formatActivityDate(iso?: string | null): string {
   if (!iso) return '';
@@ -89,7 +90,7 @@ export function GroupMemberActivitySheet({
 
         <View style={styles.timeline}>
           <View style={styles.item}>
-            <AppIcon name="plus" variant="filled" size={18} color="brand" accessible={false} />
+            <AppIcon name="plus" variant="filled" size={IconSize.compact} color="brand" accessible={false} />
             <View style={styles.textCol}>
               <Text style={[styles.itemTitle, { color: colors.textPrimary }]}>Group created</Text>
               {createdLabel ? <Caption color={colors.textMuted}>{createdLabel}</Caption> : null}
@@ -123,7 +124,7 @@ export function GroupMemberActivitySheet({
               const joinedLabel = formatActivityDate(m.joinedAt);
               return (
                 <View key={m.userId} style={styles.item}>
-                  <AppIcon name="profile" variant="filled" size={18} color="textSecondary" accessible={false} />
+                  <AppIcon name="profile" variant="filled" size={IconSize.compact} color="textSecondary" accessible={false} />
                   <View style={styles.textCol}>
                     <Text style={[styles.itemTitle, { color: colors.textPrimary }]}>
                       {memberLabel(m.userId)} joined{role ? ` (${role})` : ''}

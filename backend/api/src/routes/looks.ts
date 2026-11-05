@@ -277,6 +277,7 @@ type LookRow = {
   creator_avatar: string | null;
   creator_verified: boolean | null;
   source_look_id: string | null;
+  media_asset_id: string | null;
   /** JSONB placeholder projection of the cover media asset, or NULL. */
   cover_media: MediaPlaceholderSource | null;
 };
@@ -284,7 +285,7 @@ type LookRow = {
 const LOOK_SELECT_COLUMNS = `
   l.id, l.creator_id, l.title, l.caption, l.media_url, l.media_type,
   l.poster_url, l.download_media_url,
-  l.composition_document, l.status, l.visibility,
+  l.composition_document, l.status, l.visibility, l.media_asset_id,
   l.created_at, l.updated_at, l.source_look_id,
   ${mediaAssetPlaceholderByIdSql('l.media_asset_id')} AS cover_media,
   u.username AS creator_username,
@@ -454,6 +455,7 @@ async function enrichLooks(
     caption: row.caption,
     mediaUrl: row.media_url,
     mediaType: row.media_type,
+    mediaAssetId: row.media_asset_id,
     posterUrl: row.poster_url,
     downloadUrl: row.download_media_url,
     // LQIP contract for cover tiles — decodable blurhash / LQIP data URI /

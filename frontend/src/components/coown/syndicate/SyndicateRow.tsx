@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../../common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { Control, Space } from '../../../theme/designTokens';
+import { Control, Radius, Space } from '../../../theme/designTokens';
 import { CachedImage } from '../../CachedImage';
 import { getCategoryFocalPoint } from '../../../utils/media';
 import type { MarketCoOwnAsset, Syndicate } from '../../../services/marketApi';
@@ -81,19 +81,19 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
-    paddingVertical: Space.sm + 2,
+    gap: Space.smPlus,
+    paddingVertical: Space.smPlus,
     minHeight: Control.row,
   },
   thumb: {
     width: 56,
     height: 56,
-    borderRadius: 8,
+    borderRadius: Radius.md,
   },
   body: {
     flex: 1,
     minWidth: 0,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   titleRow: {
     flexDirection: 'row',
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
   },
   meterWrap: {
-    marginTop: Space.xs / 2 + 1,
+    marginTop: Space.xxs + 1,
   },
   facts: {
     fontSize: TypographyV2.meta.size,

@@ -15,6 +15,8 @@ import {
   Elevation,
   Control, Stroke, HitSlop} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { SheetChrome } from '../../theme/sheetChrome';
+import { IconSize } from '../../theme/iconTokens';
 
 export type AppDatePickerMode = 'date' | 'time' | 'datetime';
 
@@ -135,7 +137,7 @@ export function AppDatePicker({
             accessibilityRole="adjustable"
           >
             <View style={styles.sheetHeader}>
-              <Pressable onPress={() => setModalVisible(false)} hitSlop={HitSlop.around(20)} accessibilityRole="button">
+              <Pressable onPress={() => setModalVisible(false)} hitSlop={HitSlop.around(IconSize.md)} accessibilityRole="button">
                 <Text style={styles.sheetAction}>Done</Text>
               </Pressable>
             </View>
@@ -373,7 +375,9 @@ function createStyles(colors: ThemeColors) {
     field: {
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
-      borderRadius: Radius.lg,
+      // Field boundary follows the references' input rounding
+      // (`comp_textfield_field_rounding` / `comp_searchfield_rounding` = 16dp).
+      borderRadius: Radius.xl,
       borderWidth: Stroke.standard,
       borderColor: colors.border,
       backgroundColor: colors.input,
@@ -390,8 +394,8 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.overlay } as ViewStyle,
     sheet: {
       backgroundColor: colors.surface,
-      borderTopLeftRadius: Radius.xxl,
-      borderTopRightRadius: Radius.xxl,
+      borderTopLeftRadius: SheetChrome.radius,
+      borderTopRightRadius: SheetChrome.radius,
       paddingBottom: Space.lg,
       ...Elevation.modal } as ViewStyle,
     sheetHeader: {

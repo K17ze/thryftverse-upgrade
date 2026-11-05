@@ -5,6 +5,7 @@ import { Radius, Space, HitSlop } from '../../theme/designTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 // 2026 Apple HIG: gallery thumbnail is a compact 44pt — large enough to
 // read the last capture, small enough to keep the viewfinder dominant.
@@ -79,7 +80,7 @@ export function GalleryCarousel({
                     onGallery();
                   }
                 }}
-                hitSlop={HitSlop.around(16)}
+                hitSlop={HitSlop.around(IconSize.sm)}
                 accessibilityLabel={t(
                   item.isVideo ? 'camera.recentVideoA11y' : 'camera.recentPhotoA11y',
                   { index: i + 1 },
@@ -114,7 +115,7 @@ export function GalleryCarousel({
         style={styles.galleryBtn}
         onPress={onGallery}
         onLongPress={onLongPress}
-        hitSlop={HitSlop.around(18)}
+        hitSlop={HitSlop.around(IconSize.compact)}
         accessibilityLabel={t('camera.galleryA11y')}
         accessibilityHint={t('camera.galleryHint')}
         accessibilityRole="button"

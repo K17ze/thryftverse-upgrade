@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native'
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -73,7 +73,6 @@ export function RefreshIndicator({ scrollY, isRefreshing, topInset = 60 }: Props
   );
 }
 
-import { Text } from 'react-native';
 import { Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 

@@ -70,6 +70,9 @@
       "closePickerHint": "ピッカーシートを閉じる",
       "goBack": "戻る",
       "backHint": "前の画面に戻ります"
+    },
+    "filters": {
+      "removeSellerRating": "出品者評価のフィルターを解除"
     }
   },
   "home": {
@@ -188,6 +191,27 @@
     "follow": {
       "following": "フォロー中",
       "follow": "フォロー"
+    }
+  },
+  "filters": {
+    "sizes": {
+      "searchPlaceholder": "サイズを検索",
+      "clearA11y": "サイズ検索を消去"
+    },
+    "sections": {
+      "sellerRating": "出品者の評価"
+    },
+    "sellerRating": {
+      "any": "すべて",
+      "anyA11y": "すべての出品者評価",
+      "fourAndUp": "4★ 以上",
+      "fourAndUpA11y": "出品者評価 5 段階中 4 以上",
+      "fourPointEightAndUp": "4.8★ 以上",
+      "fourPointEightAndUpA11y": "出品者評価 5 段階中 4.8 以上",
+      "unratedNote": "評価のない出品者は表示されません。"
+    },
+    "applied": {
+      "sellerRating": "{{rating}}★ 以上"
     }
   },
   "settings": {
@@ -362,13 +386,23 @@
     }
   },
   "profile": {
-    "userProfile": "{{name}}さんのプロフィール"
+    "userProfile": "{{name}}さんのプロフィール",
+    "tabs": {
+      "boards": "ボード"
+    },
+    "states": {
+      "loadingBoards": "ボードを読み込み中",
+      "loadErrorBoards": "ボードを読み込めませんでした",
+      "emptyBoardsTitle": "{{username}}はまだボードを作成していません…",
+      "emptyBoardsBody": ""
+    }
   },
   "listing": {
     "create": {
       "title": "出品",
       "createListing": "出品を作成",
       "editTitle": "出品を編集",
+      "errorValidWeight": "1,000 kgまでの有効な重量を入力してください。",
       "listingTitle": "タイトル",
       "description": "説明",
       "price": "価格",
@@ -435,6 +469,13 @@
       "titlePlaceholder": "例: ヴィンテージ リーバイス 501 デニムジャケット",
       "descriptionPlaceholder": "商品の状態、サイズ、詳細を入力してください",
       "selectCategory": "カテゴリーを選択",
+      "selectSubcategory": "タイプを選択",
+      "sustainability": "サステナビリティ",
+      "materialComposition": "素材構成",
+      "materialPlaceholder": "例: 綿80%、ポリエステル20%",
+      "weight": "重量 (kg)",
+      "weightPlaceholder": "例: 0.45",
+      "impactHelper": "商品の環境負荷の推定に使用されます。",
       "selectCondition": "状態を選択",
       "selectSize": "サイズを選択",
       "selectBrand": "ブランドを選択",
@@ -489,7 +530,8 @@
       "removeAttachment": "添付を削除",
       "addAttachment": "添付を追加",
       "openCamera": "カメラを開く",
-      "quickReply": "クイック返信: {{label}}"
+      "quickReply": "クイック返信: {{label}}",
+      "attachmentPreviewA11y": "添付ファイル {{index}} のプレビュー"
     },
     "conversation": {
       "title": "メッセージ",
@@ -539,7 +581,9 @@
       "listingHint": "出品詳細ページを開きます",
       "scrollToBottom": "一番下までスクロール{{unread}}",
       "scrollToBottomHint": "最新のメッセージまでスクロールします",
-      "unread": "、未読 {{count}}"
+      "unread": "、未読 {{count}}",
+      "boughtBefore": "以前に購入した出品者",
+      "soldBefore": "以前に販売した購入者"
     },
     "requests": {
       "title": "メッセージリクエスト",
@@ -789,6 +833,7 @@
       "subtotal": "小計",
       "shipping": "配送",
       "tax": "税金",
+      "vatIncluded": "消費税込み",
       "total": "合計",
       "payNow": "今すぐ支払う",
       "paymentMethod": "支払い方法",
@@ -1142,6 +1187,7 @@
     "tabs": {
       "shop": "ショップ",
       "looks": "ルックス",
+      "boards": "ボード",
       "about": "概要",
       "reviews": "レビュー"
     },
@@ -1161,6 +1207,14 @@
       "emptyTitle": "まだルックがありません",
       "emptySubtitle": "最初のルックを作成してあなたのスタイルを披露しましょう。",
       "createLook": "ルックを作成"
+    },
+    "boards": {
+      "errorTitle": "ボードを読み込めませんでした",
+      "errorSubtitle": "接続を確認してもう一度お試しください。",
+      "tryAgain": "もう一度試す",
+      "emptyTitle": "まだボードがありません",
+      "emptySubtitle": "最初のボードを作成してインスピレーションを集めましょう。",
+      "createBoard": "ボードを作成"
     },
     "about": {
       "coOwnPortfolio": "CO-OWNポートフォリオ",
@@ -1219,6 +1273,7 @@
       "holidayMode": "ホリデーモードがオンです — タップして管理",
       "importListingsHint": "eBayやファイルからカタログインポートを開始",
       "loadingLooks": "ルックを読み込み中",
+      "loadingBoards": "ボードを読み込み中",
       "viewCoOwnPortfolio": "Co-Ownポートフォリオを表示",
       "viewCoOwnPortfolioHint": "Co-Own保有ハブを開きます",
       "dismissCompletion": "プロフィール完了プロンプトを閉じる",
@@ -2113,28 +2168,28 @@
   },
   "creator": {
     "effects": {
-     "title": "効果",
-     "closeHint": "効果パネルを閉じます",
-     "done": "完了",
-     "doneHint": "効果パネルを閉じる",
-     "styleEntry": "スタイル効果",
-     "styleEntryHint": "写真効果を閲覧する",
-     "rail": "フィルタープリセット",
-     "railHint": "横にスワイプしてフィルターを閲覧します。長押しで元の写真と比較します。",
-     "intensity": "フィルターの強度",
-     "intensityHint": "フィルターの強度を調整します",
-     "none": "フィルターなし",
-     "noneHint": "適用中のフィルターを取り除きます",
-     "thumbLabel": "フィルター {{name}} のプレビュー",
-     "thumbHint": "写真にフィルター {{name}} を適用します",
-     "auto": "オート",
-     "applied": "適用済み",
-     "autoLabel": "自動色補正",
-     "autoRemoveHint": "自動色補正を取り除きます",
-     "autoApplyHint": "ワンタップで色を自動補正します",
-     "empty": "写真を選択してください"
-  },
-   "adjust": {
+      "title": "効果",
+      "closeHint": "効果パネルを閉じます",
+      "done": "完了",
+      "doneHint": "効果パネルを閉じる",
+      "styleEntry": "スタイル効果",
+      "styleEntryHint": "写真効果を閲覧する",
+      "rail": "フィルタープリセット",
+      "railHint": "横にスワイプしてフィルターを閲覧します。長押しで元の写真と比較します。",
+      "intensity": "フィルターの強度",
+      "intensityHint": "フィルターの強度を調整します",
+      "none": "フィルターなし",
+      "noneHint": "適用中のフィルターを取り除きます",
+      "thumbLabel": "フィルター {{name}} のプレビュー",
+      "thumbHint": "写真にフィルター {{name}} を適用します",
+      "auto": "オート",
+      "applied": "適用済み",
+      "autoLabel": "自動色補正",
+      "autoRemoveHint": "自動色補正を取り除きます",
+      "autoApplyHint": "ワンタップで色を自動補正します",
+      "empty": "写真を選択してください"
+    },
+    "adjust": {
       "exposure": "露出",
       "contrast": "コントラスト",
       "highlights": "ハイライト",
@@ -2471,18 +2526,18 @@
     }
   },
   "ageGate": {
-      "statement": "Thryftverseを利用するには18歳以上である必要があります。",
-      "declaration": "自己申告であり、デバイス上に保存されます。一部の機能では後で年齢確認が必要になることがあります。",
-      "confirm": "18歳以上です",
-      "confirmLabel": "18歳以上であることを確認",
-      "confirmHint": "18歳以上であることを確認してマーケットプレイスへ進む",
-      "under": "18歳未満です",
-      "underLabel": "18歳未満であることを伝える",
-      "underHint": "必要な年齢に達していないことを示す",
-      "deniedTitle": "Thryftverseは18歳以上向けです",
-      "deniedBody": "このアプリは18歳以上のみ利用できます。",
-      "close": "アプリを閉じる",
-      "iosCloseHint": "画面の下から上にスワイプしてアプリを閉じる。"
+    "statement": "Thryftverseを利用するには18歳以上である必要があります。",
+    "declaration": "自己申告であり、デバイス上に保存されます。一部の機能では後で年齢確認が必要になることがあります。",
+    "confirm": "18歳以上です",
+    "confirmLabel": "18歳以上であることを確認",
+    "confirmHint": "18歳以上であることを確認してマーケットプレイスへ進む",
+    "under": "18歳未満です",
+    "underLabel": "18歳未満であることを伝える",
+    "underHint": "必要な年齢に達していないことを示す",
+    "deniedTitle": "Thryftverseは18歳以上向けです",
+    "deniedBody": "このアプリは18歳以上のみ利用できます。",
+    "close": "アプリを閉じる",
+    "iosCloseHint": "画面の下から上にスワイプしてアプリを閉じる。"
   },
   "pulseFeed": {
     "filter": {
@@ -2532,6 +2587,86 @@
         "opsAlert": "サービスアラート",
         "safetyOutcome": "安全審査が完了しました"
       }
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "タイプを選択",
+    "field": {
+      "subcategory": "タイプ"
+    },
+    "a11y": {
+      "selectSubcategory": "タイプを選択"
+    }
+  },
+  "preview": {
+    "spec": {
+      "subcategory": "サブカテゴリー",
+      "sustainability": "サステナビリティ",
+      "offers": "オファー"
+    },
+    "section": {
+      "auction": "オークション"
+    },
+    "auction": {
+      "startingBid": "開始価格",
+      "reserve": "最低落札価格",
+      "duration": "期間",
+      "hours": "{{hours}}時間"
+    },
+    "offers": {
+      "accepted": "オファーを受け付けます",
+      "notAccepted": "オファーを受け付けません",
+      "abovePct": "価格の{{pct}}%からのオファーを受け付けます"
+    }
+  },
+  "sell": {
+    "form": {
+      "fields": {
+        "title": "タイトル",
+        "description": "説明",
+        "price": "価格",
+        "category": "カテゴリー",
+        "subcategory": "サブカテゴリー",
+        "brand": "ブランド",
+        "size": "サイズ",
+        "condition": "状態",
+        "images": "写真",
+        "shippingMethod": "配送方法",
+        "shippingPayer": "送料負担"
+      },
+      "ready": "公開準備完了",
+      "missing": "未入力: {{fields}}",
+      "suggested": "推奨: {{fields}}",
+      "counter": "{{count}}/{{max}}"
+    },
+    "templates": {
+      "label": "出品テンプレート",
+      "hint": "保存した詳細を再利用 — 写真はこの商品に紐づいたままです",
+      "subtitle": "出品の詳細を再利用します。タイトルとメディアはこの商品に保持されます。",
+      "namePlaceholder": "テンプレート名",
+      "nameA11y": "テンプレート名",
+      "save": "現在の詳細をテンプレートとして保存",
+      "applyA11y": "{{name}}を適用",
+      "delete": "削除",
+      "deleteA11y": "テンプレート{{name}}を削除",
+      "actionFailed": "テンプレートの操作に失敗しました"
+    },
+    "quickActions": {
+      "bulkA11y": "一括出品 — 複数の商品をまとめて出品",
+      "bulkHint": "一括出品ツールを開きます",
+      "inventoryA11y": "在庫ダッシュボード",
+      "inventoryHint": "在庫管理画面を開きます",
+      "hubA11y": "セラーハブ",
+      "hubHint": "セラーハブのダッシュボードを開きます"
+    },
+    "sustainability": {
+      "label": "サステナビリティ"
+    },
+    "authPhotos": {
+      "add": "認証写真を追加",
+      "addHint": "フォトライブラリを開きます",
+      "remove": "認証写真を削除",
+      "photoA11y": "認証写真{{index}}"
     }
   }
 }

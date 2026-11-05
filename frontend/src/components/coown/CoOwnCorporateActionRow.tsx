@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     gap: Space.xs,
   },
   statusChip: {
-    paddingHorizontal: Space.sm - 2,
+    paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xxs,
     borderRadius: Radius.full,
   },

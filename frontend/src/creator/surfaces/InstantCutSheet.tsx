@@ -77,7 +77,7 @@ export function InstantCutSheet({
   );
 
   // Preview canvas dimensions
-  const previewWidth = sheetContentWidth - Space.lg * 2;
+  const previewWidth = sheetContentWidth - Space.xxl;
   const previewHeight = previewWidth * 0.8;
 
   const handlePublish = useCallback(() => {

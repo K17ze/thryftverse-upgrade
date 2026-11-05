@@ -32,9 +32,9 @@
  * performance fee as **2000% of profit** - a fee disclosure on an investment product off by two orders of
  * magnitude, in the one block a holder reads before agreeing to one. The `CoOwnFeeScheduleEntry` this
  * file's `formatFeeTableAmount` formats is the same unit as the contract, and its documentation now names
- * it, because the only producer of those entries multiplies by a hundred on the way in
- * (frontend/src/components/coown/CoOwnAssetProspectus.tsx:138-144) - a second half of the same error that
- * lives in a file this lane does not own.
+ * it. The prospectus sheet that produces those entries used to multiply them by a hundred on the way in
+ * (frontend/src/components/coown/CoOwnAssetProspectus.tsx) - the second half of the same error; it now
+ * passes the contract values through unchanged.
  *
  * So both units are named here rather than inferred at the call site, and both conversions belong to the
  * money module (`percentNumberToRatio`, `basisPointsToRatio`), not to a `/ 100` or a `* 100` written in a

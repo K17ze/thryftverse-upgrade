@@ -47,6 +47,7 @@ import type {
   TradeLedgerEntry,
 } from '@/lib/contracts/coown';
 import { timeAgo } from '@/lib/utils/format';
+import { filterSellerSustainabilityTags } from '../../../../packages/contracts/sustainabilityTags';
 
 // ============================================================================
 // Listings
@@ -139,6 +140,7 @@ export interface BackendListingRow {
   disclosure?: string | null;
   promotionId?: string | null;
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
+  sustainabilityTags?: string[] | null;
 }
 
 function nonBlank(v: unknown): string | null {
@@ -394,6 +396,7 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing | nu
     disclosure: row.promoted === true ? nonBlank(row.disclosure) : undefined,
     promotionId: row.promoted === true ? nonBlank(row.promotionId) : undefined,
     sustainabilityGrade: row.sustainabilityGrade ?? null,
+    sustainabilityTags: filterSellerSustainabilityTags(row.sustainabilityTags),
     attributes: normalizeAttributes(row.attributes),
     minOfferPct: toFinitePrice(row.minOfferPct),
     offerFloorGbp: toFinitePrice(row.offerFloorGbp),
@@ -800,6 +803,9 @@ export interface ApiConversationPayload {
   isBlocked?: boolean;
   isRestricted?: boolean;
   isArchived?: boolean;
+  /** Server-side pin projection (rank is authoritative across devices). */
+  isPinned?: boolean;
+  pinnedRank?: number | null;
   requestStatus?: 'pending' | 'accepted' | 'declined';
   markedUnread?: boolean;
   unreadCount?: number;
@@ -1046,6 +1052,7 @@ export function mapApiConversationToWeb(
     isRequest: payload.requestStatus === 'pending',
     isMuted: typeof payload.isMuted === 'boolean' ? payload.isMuted : undefined,
     isArchived: typeof payload.isArchived === 'boolean' ? payload.isArchived : undefined,
+    isPinned: typeof payload.isPinned === 'boolean' ? payload.isPinned : (payload.pinnedRank ?? 0) > 0,
     messages,
   };
 }
@@ -1614,7 +1621,7 @@ export function mapAuctionBidActivity(b: AuctionBidActivityApi, auctionId: strin
 
 export interface MarketCoOwnAssetApi {
   id: string;
-  listingId?: string | null;
+  listingId: string;
   issuerId: string;
   issuer?: {
     username: string;
@@ -1631,7 +1638,7 @@ export interface MarketCoOwnAssetApi {
   availableUnits: number;
   unitPriceGbp: number;
   /** Issuance price in the settlement stable — list + detail wire. */
-  unitPriceStable?: number | null;
+  unitPriceStable: number;
   /** Latest settled secondary print — the real market mark. */
   lastTradePriceGbp?: number | null;
   /** Server-computed command capabilities — list + detail wire. */
@@ -1655,16 +1662,16 @@ export interface MarketCoOwnAssetApi {
     bestBidGbp: number | null;
     bestAskGbp: number | null;
   } | null;
-  settlementMode?: string;
-  issuerJurisdiction?: string | null;
-  marketMovePct24h?: number | null;
+  settlementMode: 'GBP' | 'TVUSD' | 'HYBRID' | 'ONEZE';
+  issuerJurisdiction: string | null;
+  marketMovePct24h: number | null;
   holders: number;
-  volume24hGbp?: number | null;
+  volume24hGbp: number | null;
   bestBidGbp?: number | null;
   bestAskGbp?: number | null;
   bidDepthUnits?: number;
   askDepthUnits?: number;
-  isOpen?: boolean;
+  isOpen: boolean;
   offeringStatus?: 'offering' | 'allocated' | 'failed' | 'closed';
   marketStatus?: 'pre_market' | 'trading' | 'paused' | 'closed';
   custodyNote?: string | null;
@@ -1747,6 +1754,7 @@ export interface MarketCoOwnAssetApi {
     createdAt: string;
   }>;
   createdAt: string;
+  updatedAt: string;
 }
 
 export function mapCoOwnAsset(a: MarketCoOwnAssetApi): CoOwnAsset {
@@ -2261,6 +2269,9 @@ export interface CoOwnPortfolioHoldingApi {
   markAgeSeconds?: number | null;
   marketValueGbp?: number | null;
   costBasisGbp: number;
+  /** Lifetime realised P&L projected from coOwn_holdings.realized_pnl_gbp.
+   *  Missing/null remains unknown; the client must not infer zero. */
+  realizedPnlGbp?: number | null;
   unrealisedPnlGbp?: number | null;
   marketStatus?: string;
   offeringStatus?: string;
@@ -2270,16 +2281,15 @@ export interface CoOwnPortfolioHoldingApi {
   lockupEndDate?: string | null;
 }
 
-/** `/co-own/portfolio` holding → web `CoOwnPosition`. The projection has
- *  no realised-P&L column — `realizedProfitGbp` stays null, surfaces
- *  render '—' rather than a fabricated 0. */
+/** `/co-own/portfolio` holding → web `CoOwnPosition`. Lifetime realized
+ *  P&L is carried when reported by the canonical holding ledger. */
 export function mapCoOwnPortfolioHolding(h: CoOwnPortfolioHoldingApi): CoOwnPosition {
   const avgEntry = h.totalUnits > 0 ? h.costBasisGbp / h.totalUnits : 0;
   return {
     assetId: h.assetId,
     units: h.totalUnits,
     avgEntryPriceGbp: avgEntry,
-    realizedProfitGbp: null,
+    realizedProfitGbp: typeof h.realizedPnlGbp==='number'&&Number.isFinite(h.realizedPnlGbp)?h.realizedPnlGbp:null,
     title: h.title,
     imageUrl: h.imageUrl ?? null,
     sellableUnits: h.sellableUnits,

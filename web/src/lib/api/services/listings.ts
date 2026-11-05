@@ -5,6 +5,7 @@
  */
 
 import { fetchJson, getAuthSession } from '../http';
+import {parseSellerSustainabilityTags} from '../../../../../packages/contracts/sustainabilityTags';
 import { encodeFacetCsv } from '../encodedFacetCsv';
 import {
   mapBackendListingToListing,
@@ -592,6 +593,8 @@ export interface CreateListingInput {
   minOfferPct?: number | null;
   /** Seller offer opt-out (migration 378) — false declares "no offers". */
   acceptsOffers?: boolean;
+  /** Seller-declared tags, independent of platform-verified grade. */
+  sustainabilityTags?: string[];
 }
 
 export interface CreateListingResult {
@@ -611,7 +614,7 @@ export async function createListing(input: CreateListingInput): Promise<CreateLi
   }>('/listings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+    body: JSON.stringify({...input,...(input.sustainabilityTags!==undefined?{sustainabilityTags:parseSellerSustainabilityTags(input.sustainabilityTags)}:{})}),
   });
   if (!payload.ok || !payload.listingId) {
     throw new Error(payload.error ?? 'Listing created but no id returned');
@@ -647,6 +650,7 @@ export interface ListingPatchInput {
   minOfferPct?: number | null;
   /** Seller offer opt-out (migration 378) — false declares "no offers". */
   acceptsOffers?: boolean;
+  sustainabilityTags?: string[];
   expectedUpdatedAt?: string;
 }
 
@@ -670,7 +674,7 @@ export async function patchListing(
   }>(`/listings/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
+    body: JSON.stringify({...patch,...(patch.sustainabilityTags!==undefined?{sustainabilityTags:parseSellerSustainabilityTags(patch.sustainabilityTags)}:{})}),
   });
   return {
     listingId: payload.listingId ?? id,

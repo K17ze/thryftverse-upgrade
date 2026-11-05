@@ -151,11 +151,14 @@ describe('assembleDiscoveryFeed — spans agree with the renderer columns', () =
   });
 });
 
-describe('grid gutter constants — packaged pin_grid_cell margins', () => {
-  it('uses the shipped 9dp cell margin as the inter-brick gutter', () => {
-    expect(DISCOVERY_GRID_GAP).toBe(9);
-    // 7dp packaged outer margin quantizes to the 8pt rail token.
-    expect(DISCOVERY_GRID_PADDING).toBe(8);
+describe('grid gutter constants — adopted discovery grid grammar', () => {
+  it('pins the canonical 8pt inter-brick gutter and 16pt edge rail', () => {
+    // Adopted grammar: Pinterest's packaged 9dp `pin_grid_cell_margin`
+    // quantizes to the 4pt scale's 8pt rung; the 16dp keyline is the one
+    // true gutter (cross-reference-aesthetics.md: "16dp keyline is the one
+    // true gutter").
+    expect(DISCOVERY_GRID_GAP).toBe(8);
+    expect(DISCOVERY_GRID_PADDING).toBe(16);
     // The container inset derives from the same constants — one source of
     // truth for the bleed math headers opt out with.
     expect(DISCOVERY_GRID_INSET).toBeCloseTo(DISCOVERY_GRID_PADDING - DISCOVERY_GRID_GAP / 2, 5);
@@ -172,7 +175,7 @@ describe('DiscoverySectionHeader — single rail-aligned title', () => {
     expect(texts).toHaveLength(1);
     expect(texts[0].props.children).toBe('Fresh finds');
     expect(texts[0].props.numberOfLines).toBe(1);
-    // Container sits on the shared 8pt discovery rail — the packaged
+    // Container sits on the shared 16pt discovery rail — the packaged
     // section title is a lone edge-aligned text, not an inset block.
     const container = tree.root.findAllByType(View)[0];
     const flat = StyleSheet.flatten(container.props.style);

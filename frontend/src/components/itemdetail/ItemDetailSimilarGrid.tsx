@@ -12,10 +12,11 @@ import {
 } from '../../platform/product';
 import { CommerceDetailSection } from '../commerce/detail';
 import { Space, FontFamily, AspectRatio, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, numericPriceListStyle } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { IconSize } from '../../theme/iconTokens';
 
 type FormatFromFiat = ReturnType<typeof useFormattedPrice>['formatFromFiat'];
 
@@ -71,7 +72,7 @@ export function ItemDetailSimilarGrid({
               scaleValue={0.98}
               hapticFeedback="light"
               onPress={() => onPressItem(simItem, similarSection.key, simIndex)}
-              hitSlop={HitSlop.around(32)}
+              hitSlop={HitSlop.around(IconSize.hero)}
               accessibilityRole="button"
               accessibilityLabel={`View ${simItem.title}${simPriceFormatted ? `, ${simPriceFormatted}` : ''}${simItem.brand ? `, ${simItem.brand}` : ''}`}
             >
@@ -132,11 +133,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   moreLikeThisPrice: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: FontFamily.semibold,
-    fontVariant: ['tabular-nums'],
-    marginTop: Space.xs / 2,
+    // Canonical card/list price grammar — `priceList` 20/28/700 tabular,
+    // the same role CommerceDetailMetricRow and the feed tiles draw from,
+    // instead of a one-off 14pt semibold.
+    ...numericPriceListStyle,
+    marginTop: Space.xxs,
   },
   moreLikeThisTitle: {
     fontSize: TypographyV2.body.size,

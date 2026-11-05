@@ -18,7 +18,7 @@ import Reanimated, {
   runOnJS } from 'react-native-reanimated';
 
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, Elevation, PressScale, Radius, Stroke, Space } from '../../theme/designTokens';
+import { Control, Elevation, PressScale, Radius, Stroke, Space, HitSlop } from '../../theme/designTokens';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -49,6 +49,19 @@ const PLAY_HIT_TARGET = Control.hit;
 // in front of it and contradict the layer-order controls until deselect.
 const TILE_SHADOW = Elevation.card;
 const TILE_SHADOW_SELECTED = { ...Elevation.floating, elevation: Elevation.card.elevation };
+
+// Selected-cell grammar (Pinterest `comp_choice` grid): the selection state
+// is TWO 2dp outlines — `comp_choice_border_width_selected_outline_inner` at
+// 14dp rounding inside `..._outer` at 16dp rounding — a ring, a hair of
+// canvas, then a second ring. The inner ring is the clip's own emphasis
+// border; the halo below is the outer ring, offset by the same 2dp gap the
+// rounding delta implies.
+const SELECTION_HALO_GAP = Space.xxs;
+// Board select-mode check badge: Pinterest ships `ic_vr_board_check_gestalt`/
+// `ic_vr_board_fill_gestalt` drawables for the selected board cell and names
+// `board_sorting_icon_size` = 20dp for the on-tile affordance. 20pt circle,
+// top-left, filled with a check on selected items, hollow on the rest.
+const SELECT_CHECK_SIZE = 20;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -357,6 +370,35 @@ export const CanvasItem = React.memo(function CanvasItem({
         accessibilityHint={multiSelectMode ? 'Tap to toggle selection.' : 'Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.'}
         accessible
       >
+        {/* Outer selection ring — the `comp_choice` outer 2dp outline. Single
+            select only: in board select mode Pinterest swaps the second ring
+            for the check badge below. pointerEvents stays off so gestures
+            pass through to the item. */}
+        {isSelected && !multiSelectMode && (
+          <View
+            pointerEvents="none"
+            style={[styles.selectionHalo, { borderColor: colors.textPrimary }]}
+            accessible={false}
+          />
+        )}
+        {/* Board select-mode check badge — selected cells get the filled
+            check, unselected get the hollow circle affordance. */}
+        {multiSelectMode && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.selectCheck,
+              isSelected
+                ? { backgroundColor: colors.brand, borderColor: colors.brand }
+                : { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+            accessible={false}
+          >
+            {isSelected && (
+              <AppIcon name="checkmark" size={IconSize.micro} color={colors.textInverse} accessible={false} />
+            )}
+          </View>
+        )}
         <View
           style={[
             styles.canvasItemInner,
@@ -402,7 +444,7 @@ export const CanvasItem = React.memo(function CanvasItem({
                   accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
                   accessibilityHint={isPlaying ? 'Pauses playback and returns to the poster frame' : 'Plays the video muted on a loop'}
                 
-                  hitSlop={Control.glyphHitSlop}>
+                  hitSlop={HitSlop.around(Control.iconCompact)}>
                   <AppIcon
                     name={isPlaying ? 'pause' : 'play'}
                     size={IconSize.md}
@@ -467,6 +509,29 @@ const styles = StyleSheet.create({
     overflow: 'hidden' },
   canvasItemInnerSelected: {
     borderWidth: Stroke.emphasis },
+  // Outer ring of the comp_choice double-outline — offset out by the 2dp gap
+  // between the reference's inner (14dp) and outer (16dp) rounding, so the
+  // canvas shows a hair of itself between the two rings.
+  selectionHalo: {
+    ...StyleSheet.absoluteFill,
+    top: -SELECTION_HALO_GAP,
+    left: -SELECTION_HALO_GAP,
+    right: -SELECTION_HALO_GAP,
+    bottom: -SELECTION_HALO_GAP,
+    borderWidth: Stroke.emphasis,
+    borderRadius: Radius.xl + SELECTION_HALO_GAP },
+  // 20dp board_sorting_icon badge at the tile's leading corner.
+  selectCheck: {
+    position: 'absolute',
+    top: Space.xs,
+    left: Space.xs,
+    width: SELECT_CHECK_SIZE,
+    height: SELECT_CHECK_SIZE,
+    borderRadius: Radius.full,
+    borderWidth: Stroke.standard,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1 },
   // Media fills the padding box so the hairline/emphasis border stays visible
   // as a real ring instead of being painted over by a full-bleed edge.
   mediaFill: {

@@ -21,7 +21,7 @@ import Reanimated, {
   type SharedValue } from 'react-native-reanimated';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, Radius, Typography, Control, Elevation } from '../../theme/designTokens';
+import { Control, Elevation, Radius, Space, Stroke, Typography } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -587,7 +587,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       height: 32,
       borderRadius: Radius.full,
       backgroundColor: colors.glassBg,
@@ -634,7 +634,7 @@ function createStyles(colors: ThemeColors) {
     // the active input boundary unmistakable without shouting.
     replyInputWrapFocused: {
       borderColor: colors.glassBorder,
-      borderWidth: 2 },
+      borderWidth: Stroke.emphasis },
     // Glass background layer for the reply input pill. The blur is
     // supplied by LiquidGlassBackdrop; the underlying fill is a subtle
     // rgba(255,255,255,0.08) so the pill reads cleanly even when the
@@ -683,7 +683,7 @@ function createStyles(colors: ThemeColors) {
     activityBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       borderRadius: Radius.full,
       paddingHorizontal: Space.sm,
       paddingVertical: Space.sm,

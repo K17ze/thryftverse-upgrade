@@ -13,9 +13,11 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState,useRef } from 'react';
+import {completeOnboardingNavigationOnce} from '@/lib/onboardingNavigation';
 import { AppImage } from '@/components/ui/AppImage';
 import { Button } from '@/components/ui/Button';
+import { RevealTitle } from '@/components/ui/RevealTitle';
 import { useHydrated, useStore } from '@/lib/store/useStore';
 import { useSettingsPrefs } from '@/lib/store/settingsPrefs';
 import { useConfirmAge } from '@/lib/hooks/useConfirmAge';
@@ -67,6 +69,7 @@ export function OnboardingView() {
   const [requesting, setRequesting] = useState(false);
   const [denial, setDenial] = useState<Denial>(null);
   const [underAge, setUnderAge] = useState(false);
+  const navigationCompleted=useRef(false);
 
   // Mirror of the AppShell gate: a session that already completed
   // onboarding has no business here — land on home. Hydration-gated
@@ -80,7 +83,7 @@ export function OnboardingView() {
     // the age declaration continues to their stashed destination once it
     // lands; anyone fully seen goes home (or to the stash, same rule).
     if (hydrated && hasSeenOnboarding && ageConfirmedAt) {
-      router.replace(returnTo());
+      completeOnboardingNavigationOnce(navigationCompleted,returnTo,path=>router.replace(path));
     }
   }, [hydrated, hasSeenOnboarding, ageConfirmedAt, router]);
 
@@ -105,17 +108,14 @@ export function OnboardingView() {
 
   const finish = () => {
     markOnboardingSeen();
-    router.replace(returnTo());
+    completeOnboardingNavigationOnce(navigationCompleted,returnTo,path=>router.replace(path));
   };
 
   /**
-   * The notify step only exists where the permission can do something.
-   * Web has no push rail — no service worker, no PushSubscription, and the
-   * backend device registry (POST /notifications/devices/register) only
-   * accepts Expo push tokens a browser cannot mint. Asking for
-   * Notification permission in live mode would promise order updates and
-   * auction alerts nothing delivers, so live skips the ask; the fixture
-   * preview keeps the designed flow.
+   * Live web onboarding leaves browser push opt-in to its explicit control
+   * in notification settings, where support/configuration can be checked
+   * before a permission prompt. This avoids asking on page load or implying
+   * delivery before a browser subscription is registered.
    */
   const handleGetStarted = () => {
     if (LIVE) {
@@ -305,9 +305,10 @@ export function OnboardingView() {
                 ))}
               </div>
             ) : null}
-            <h1 className="text-screen-title text-text-primary">
-              Find pieces no one else has.
-            </h1>
+            <RevealTitle
+              text="Find pieces no one else has."
+              className="text-screen-title text-text-primary"
+            />
             <p className="mt-3 text-body text-text-secondary">
               Curated fashion from independent sellers. Co-own high-value pieces. Bid at live auctions.
             </p>

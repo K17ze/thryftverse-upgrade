@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   View,
   StyleSheet,
@@ -41,6 +42,7 @@ import { LookInspectSheet } from '../components/lookdetail/LookInspectSheet';
 import { LookOverflowMenu } from '../components/lookdetail/LookOverflowMenu';
 import { LookDetailLoadingState, LookDetailErrorState } from '../components/lookdetail/LookDetailStates';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { CreatorCredentialDisclosure } from '../creator/publish/CreatorCredentialDisclosure';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type RouteT = RouteProp<RootStackParamList, 'LookDetail'>;
@@ -102,6 +104,18 @@ export default function LookDetailScreen() {
     closeFullscreen,
     setActiveMediaIndex,
     activeMediaSource } = useLookMedia(look, SCREEN_W);
+
+  const creatorCredentialAssetIds = useMemo(() => {
+    const ids = new Set<string>(typeof look?.mediaAssetId === 'string' ? [look.mediaAssetId] : []);
+    for (const page of compositionDocument?.pages ?? []) for (const layer of page.layers) {
+      if (layer.type !== 'media') continue;
+      const id = (layer.payload as Record<string, unknown>).mediaAssetId;
+      if (typeof id === 'string') ids.add(id);
+      const maskId = (layer as unknown as Record<string, unknown>).maskMediaAssetId;
+      if (typeof maskId === 'string') ids.add(maskId);
+    }
+    return [...ids];
+  }, [compositionDocument, look?.mediaAssetId]);
 
   const {
     inspectTag,
@@ -268,6 +282,7 @@ export default function LookDetailScreen() {
           visualSearchA11yLabel={tDetail('lens.a11y')}
           visualSearchA11yHint={tDetail('lens.hint')}
         />
+        <CreatorCredentialDisclosure assetIds={creatorCredentialAssetIds} />
 
         <LookDetailInfoSection
           look={look}
@@ -309,7 +324,7 @@ export default function LookDetailScreen() {
       </>
     );
   }, [
-    look, heroHeight, SCREEN_W, compositionDocument, compositionPage, captionText,
+    look, heroHeight, SCREEN_W, compositionDocument, compositionPage, creatorCredentialAssetIds, captionText,
     mediaPages, resolvedHeroAspectRatio,
     tags, handleTagTap, formatHotspotPrice, currencyCode,
     visualSearchUri, handleVisualSearch, tDetail,
@@ -443,7 +458,7 @@ export default function LookDetailScreen() {
         renderItem={renderExploreTile}
         overrideItemLayout={overrideItemLayout}
         onEndReached={loadMoreRelated}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={ListPrefetch.feed}
         optimizeItemArrangement={false}
       />
 

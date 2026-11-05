@@ -197,7 +197,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sheetBidCount: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   sheetBidCountText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -205,7 +205,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sheetTimeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   sheetTimeText: {
     fontSize: TypographyV2.numericMeta.size,
     fontFamily: TypographyV2.numericMeta.fontFamily,

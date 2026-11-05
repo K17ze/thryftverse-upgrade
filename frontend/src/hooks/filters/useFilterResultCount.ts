@@ -18,6 +18,9 @@ interface Params {
   /** "Open to offers" draft — participates like the other facets so the
    *  count preview matches the applied set. */
   openToOffers?: boolean;
+  /** Seller-rating floor draft (0–5); null/absent = no floor. Counted with
+   *  the same strict predicate as the server: unrated sellers excluded. */
+  minSellerRating?: number | null;
 }
 
 const toKey = (value: string) => value.trim().toLowerCase();
@@ -37,6 +40,7 @@ export function useFilterResultCount({
   priceMin,
   priceMax,
   openToOffers,
+  minSellerRating,
 }: Params): number {
   return useMemo(() => {
     const normalizedCategory = toKey(categoryId);
@@ -46,11 +50,16 @@ export function useFilterResultCount({
     const selectedSizeKeys = new Set(selectedSizes.map((size) => size.toLowerCase()));
 
     return listings.filter((listing) => {
-      if (normalizedCategory !== 'search' && listing.category?.toLowerCase() !== normalizedCategory) {
+      // 'search' and 'all' are both unscoped contexts — 'all' is the
+      // marketplace-wide browse bucket, so scoping the count to a literal
+      // "all" category would report zero for every draft (same fix as
+      // useBrowseListings' backend-filter gate).
+      const scoped = normalizedCategory !== 'search' && normalizedCategory !== 'all';
+      if (scoped && listing.category?.toLowerCase() !== normalizedCategory) {
         return false;
       }
 
-      if (normalizedCategory !== 'search' && normalizedSubcategory) {
+      if (scoped && normalizedSubcategory) {
         if (!listing.subcategory?.toLowerCase()?.includes(normalizedSubcategory)) {
           return false;
         }
@@ -95,6 +104,14 @@ export function useFilterResultCount({
       // (accepting), mirroring the server predicate.
       if (openToOffers && listing.acceptsOffers === false) return false;
 
+      // Seller-rating floor — same strict predicate as the server: a seller
+      // with no rating never passes a floor (even 0), because "no rating" is
+      // not a good rating. A rated seller compares against the floor.
+      if (minSellerRating != null) {
+        const sellerRating = listing.seller?.rating;
+        if (sellerRating == null || !Number.isFinite(sellerRating) || sellerRating < minSellerRating) return false;
+      }
+
       return true;
     }).length;
   }, [
@@ -109,5 +126,6 @@ export function useFilterResultCount({
     priceMin,
     priceMax,
     openToOffers,
+    minSellerRating,
   ]);
 }

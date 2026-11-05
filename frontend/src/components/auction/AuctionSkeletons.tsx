@@ -1,28 +1,46 @@
 import React from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, AspectRatio, Control } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 
 export function AuctionSkeletons() {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
-  const contentWidth = width - Space.md * 2;
+  const contentWidth = width - Space.xl;
   const featuredWidth = contentWidth * 0.62;
   const supportingWidth = contentWidth - featuredWidth - Space.sm;
 
+  // Reserved geometry derived the way the live cards compute it
+  // (VNT-039 pairing, wave-34 item 11): AuctionGridCard takes card width
+  // `w = (viewport − xl − sm)/2` and draws its media at `w / portrait`;
+  // the continuation hint must reserve the same derived boxes, not a fixed
+  // 200pt guess (83pt short on a 390pt phone — every row grew on load).
+  // The text block mirrors the card's title/meta line roles. A few points
+  // of the card's chrome (its progress bar) are not modelled here; the
+  // reservation is honest about that rather than pretending to the digit.
+  const gridCardWidth = (contentWidth - Space.sm) / 2;
+  const cardTextBlock =
+    TypographyV2.body.lineHeight + TypographyV2.meta.lineHeight + Space.xs;
+  const gridCardHeight = gridCardWidth / AspectRatio.portrait + cardTextBlock;
+  const featuredHeight = featuredWidth / AspectRatio.portrait + cardTextBlock;
+
   return (
     <View style={styles.container}>
-      {/* Header skeleton */}
+      {/* Header skeleton — paired with AuctionMarketHeader: its Control.row
+          band and its screenTitle/glyph rungs. */}
       <View style={styles.headerRow}>
         <View style={styles.skeletonTitle} />
         <View style={styles.skeletonHeaderActions} />
       </View>
 
-      {/* Attention strip skeleton */}
+      {/* Attention strip — paired with AuctionAttentionStrip: a Control.row
+          band padded by its published smPlus padding on both sides. */}
       <View style={styles.attentionStrip} />
 
-      {/* Segment rail skeleton */}
+      {/* Segment rail skeleton — the live rail grows through symmetric
+          padding around a text baseline; this mirrors that construction. */}
       <View style={styles.segmentRail}>
         <View style={styles.segmentSkeleton} />
         <View style={styles.segmentSkeleton} />
@@ -31,7 +49,7 @@ export function AuctionSkeletons() {
 
       {/* Asymmetric composition — featured + 2 stacked supporting */}
       <View style={styles.compositionRow}>
-        <View style={[styles.featuredSkeleton, { width: featuredWidth }]} />
+        <View style={[styles.featuredSkeleton, { width: featuredWidth, height: featuredHeight }]} />
         <View style={[styles.supportingColumn, { width: supportingWidth }]}>
           <View style={styles.supportingSkeleton} />
           <View style={styles.supportingSkeleton} />
@@ -40,8 +58,8 @@ export function AuctionSkeletons() {
 
       {/* Continuation hint */}
       <View style={styles.continuationRow}>
-        <View style={[styles.gridSkeleton, { width: (contentWidth - Space.sm) / 2 }]} />
-        <View style={[styles.gridSkeleton, { width: (contentWidth - Space.sm) / 2 }]} />
+        <View style={[styles.gridSkeleton, { width: gridCardWidth, height: gridCardHeight }]} />
+        <View style={[styles.gridSkeleton, { width: gridCardWidth, height: gridCardHeight }]} />
       </View>
     </View>
   );
@@ -63,18 +81,20 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => {
   },
   skeletonTitle: {
     width: 120,
-    height: 24,
+    height: TypographyV2.screenTitle.lineHeight,
     borderRadius: Radius.sm,
     backgroundColor: SKELETON_BG,
   },
   skeletonHeaderActions: {
     width: 140,
-    height: 24,
+    height: Control.hit,
     borderRadius: Radius.sm,
     backgroundColor: SKELETON_BG,
   },
   attentionStrip: {
-    height: 56,
+    // The live strip: a Control.row band with its published smPlus padding
+    // above and below (AuctionAttentionStrip pairs with it at load).
+    minHeight: Control.row + Space.smPlus + Space.smPlus,
     borderRadius: Radius.md,
     backgroundColor: SKELETON_BG,
   },
@@ -85,7 +105,9 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => {
   },
   segmentSkeleton: {
     width: 80,
-    height: 20,
+    // Mirrors the live rail's construction (label baseline + symmetric
+    // padding), which its own file describes the same way.
+    height: TypographyV2.body.lineHeight + Space.md + Space.md,
     borderRadius: Radius.sm,
     backgroundColor: SKELETON_BG,
   },
@@ -94,7 +116,6 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => {
     gap: Space.sm,
   },
   featuredSkeleton: {
-    height: 280,
     borderRadius: Radius.lg,
     backgroundColor: SKELETON_BG,
   },
@@ -111,7 +132,6 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => {
     gap: Space.sm,
   },
   gridSkeleton: {
-    height: 200,
     borderRadius: Radius.md,
     backgroundColor: SKELETON_BG,
   },

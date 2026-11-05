@@ -1,16 +1,16 @@
 import React from 'react';
 import { View, StyleSheet, StatusBar } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import {  Space, Radius, ProfileLayout, Stroke } from '../../theme/designTokens';
+import { ButtonGeometry, Control, ProfileLayout, Radius, Space, Stroke, ZIndex } from '../../theme/designTokens'
 import { SkeletonLoader } from '../SkeletonLoader';
 
 // Mirrors the real shop mosaic: 3 columns, square tiles, 2pt gutters,
 // edge-to-edge (Depop grid_spacing / item_grid_square_product grammar).
 const SHOP_COLS = 3;
-const GRID_GAP = 2;
+const GRID_GAP = Space.sm;
 const CARD_ASPECT = 1;
 const LOOK_COLS = 2;
-const LOOK_GAP = Space.xxs;
+const LOOK_GAP = Space.sm;
 
 type SkeletonDestination = 'Listings' | 'Looks' | 'About' | 'Reviews';
 
@@ -43,7 +43,7 @@ export function ProfileSkeleton({
   const avatarOverlap = avatarSize / 2;
   const cardW = screenWidth ? (screenWidth - GRID_GAP * (SHOP_COLS - 1)) / SHOP_COLS : 130;
   const cardH = cardW * CARD_ASPECT;
-  const lookW = screenWidth ? (screenWidth - Space.md * 2 - LOOK_GAP * (LOOK_COLS - 1)) / LOOK_COLS : 110;
+  const lookW = screenWidth ? (screenWidth - Space.xl - LOOK_GAP * (LOOK_COLS - 1)) / LOOK_COLS : 110;
   const lookH = lookW * (4 / 3);
 
   return (
@@ -56,11 +56,11 @@ export function ProfileSkeleton({
       <View style={[styles.heroRoot, { backgroundColor: colors.background }]}>
         {/* Avatar skeleton — absolutely positioned at the seam */}
         <View style={[styles.skeletonAvatar, {
-          width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2,
+          width: avatarSize, height: avatarSize, borderRadius: Radius.full,
           top: -avatarOverlap, left: Space.md,
           borderColor: colors.background,
         }]}>
-          <SkeletonLoader width={avatarSize} height={avatarSize} borderRadius={avatarSize / 2} />
+          <SkeletonLoader width={avatarSize} height={avatarSize} borderRadius={Radius.full} />
         </View>
 
         {/* Identity canvas — no top padding; seamRow reserves avatar overlap height */}
@@ -84,35 +84,36 @@ export function ProfileSkeleton({
           {/* Trust line */}
           <SkeletonLoader width={160} height={13} borderRadius={Radius.sm} style={{ marginBottom: Space.sm }} />
 
-          {/* Action row skeleton */}
+          {/* Action row skeleton — labelled CTAs draw the comp_button box
+              (48pt, Radius.xl); the overflow placeholder is the 44pt glyph box. */}
           <View style={styles.skeletonActionRow}>
             <View style={styles.skeletonActionPrimary}>
-              <SkeletonLoader width="100%" height={44} borderRadius={Radius.lg} />
+              <SkeletonLoader width="100%" height={ButtonGeometry.lg.minHeight} borderRadius={ButtonGeometry.lg.radius} />
             </View>
             <View style={styles.skeletonActionPrimary}>
-              <SkeletonLoader width="100%" height={44} borderRadius={Radius.lg} />
+              <SkeletonLoader width="100%" height={ButtonGeometry.lg.minHeight} borderRadius={ButtonGeometry.lg.radius} />
             </View>
             <View style={styles.skeletonActionSecondary}>
-              <SkeletonLoader width={44} height={44} borderRadius={Radius.lg} />
+              <SkeletonLoader width={Control.hit} height={Control.hit} borderRadius={ButtonGeometry.lg.radius} />
             </View>
           </View>
 
           {/* Tab rail skeleton */}
           <View style={styles.skeletonTabRail}>
-            <SkeletonLoader width="100%" height={44} borderRadius={Radius.none} />
+            <SkeletonLoader width="100%" height={ProfileLayout.tabRailHeight} borderRadius={Radius.none} />
           </View>
 
           {/* Destination-specific content skeletons */}
           {destination === 'Listings' ? (
             <View style={styles.skeletonGrid}>
               {Array.from({ length: 6 }).map((_, i) => (
-                <SkeletonLoader key={i} width={cardW} height={cardH} borderRadius={Radius.none} />
+                <SkeletonLoader key={i} width={cardW} height={cardH} borderRadius={Radius.xl} />
               ))}
             </View>
           ) : destination === 'Looks' ? (
             <View style={styles.skeletonLookGrid}>
               {Array.from({ length: 6 }).map((_, i) => (
-                <SkeletonLoader key={i} width={lookW} height={lookH} borderRadius={Radius.sm} />
+                <SkeletonLoader key={i} width={lookW} height={lookH} borderRadius={Radius.xl} />
               ))}
             </View>
           ) : (
@@ -150,7 +151,7 @@ const styles = StyleSheet.create({
   skeletonAvatar: {
     position: 'absolute',
     borderWidth: Stroke.mediaRing,
-    zIndex: 10,
+    zIndex: ZIndex.elevated,
     overflow: 'hidden',
     borderRadius: Radius.full,
   },
@@ -158,12 +159,12 @@ const styles = StyleSheet.create({
   // Seam row — begins at canvas boundary, minHeight reserves avatar overlap
   skeletonSeamRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Space.xs },
   skeletonSeamStats: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
-  // Actions — flat 11pt radius
+  // Actions — comp_button grammar: 48pt labelled controls at Radius.xl.
   skeletonActionRow: { flexDirection: 'row', gap: Space.sm, marginBottom: Space.sm },
-  skeletonActionPrimary: { flex: 1, height: 44, borderRadius: Radius.lg, overflow: 'hidden' },
-  skeletonActionSecondary: { width: 44, height: 44, borderRadius: Radius.lg, overflow: 'hidden' },
-  // Tab rail
-  skeletonTabRail: { height: 44, marginBottom: Space.md, overflow: 'hidden' },
+  skeletonActionPrimary: { flex: 1, height: ButtonGeometry.lg.minHeight, borderRadius: ButtonGeometry.lg.radius, overflow: 'hidden' },
+  skeletonActionSecondary: { width: Control.hit, height: Control.hit, borderRadius: ButtonGeometry.lg.radius, overflow: 'hidden' },
+  // Tab rail — ProfileLayout.tabRailHeight (44pt, Pinterest comp_tabs).
+  skeletonTabRail: { height: ProfileLayout.tabRailHeight, marginBottom: Space.md, overflow: 'hidden' },
   // Shop grid — square tiles, edge-to-edge (negative margin escapes the
   // skeleton body's page inset so the mosaic reaches the screen edge).
   skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, marginHorizontal: -Space.md },

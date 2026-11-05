@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Scrim } from '../../theme/designTokens';
+import { FontFamily, LetterSpacing, Scrim, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
@@ -88,7 +88,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: TypographyV2.display.lineHeight,
     fontFamily: FontFamily.bold,
     color: colors.scrimTextPrimary,
-    letterSpacing: -0.5 },
+ },
   subtitle: {
     marginTop: Space.xs,
     fontSize: TypographyV2.body.size,

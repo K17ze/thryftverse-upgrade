@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Space, FontFamily, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -10,6 +10,8 @@ import type { PublicProfileUser, PublicProfileStorefrontSummary } from '../../se
 import type { SellerTrustSummary } from '../../platform/product';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { UserProfileAboutTab } from './UserProfileAboutTab';
+import { UserProfileBoardsTab } from './UserProfileBoardsTab';
+import type { BoardItem } from '../profile/boardItems';
 import type { UserProfileTab, UserProfileShopSegment } from '../../hooks/userprofile';
 
 interface UserProfileListStatesProps {
@@ -24,6 +26,9 @@ interface UserProfileListStatesProps {
   targetProfile: PublicProfileUser | null;
   storefrontSummary: PublicProfileStorefrontSummary | null;
   sellerTrust?: SellerTrustSummary | null;
+  /** Boards-tab content — the member's public moodboards. */
+  boards?: BoardItem[];
+  onPressBoard?: (id: string) => void;
 }
 
 /**
@@ -44,10 +49,13 @@ export function UserProfileListStates({
   targetProfile,
   storefrontSummary,
   sellerTrust,
+  boards,
+  onPressBoard,
 }: UserProfileListStatesProps) {
   const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
-  const tileWidth = (width - 4) / 3;
+  // Matches the settled shop grid: edge-to-edge 3 columns at an 8pt gap.
+  const tileWidth = (width - Space.md) / 3;
   const { t } = useAppTranslation('profile');
   const MUTED = colors.textMuted;
   const TEXT = colors.textPrimary;
@@ -61,9 +69,21 @@ export function UserProfileListStates({
       />
     );
   }
+  if (activeTab === 'Boards') {
+    return (
+      <UserProfileBoardsTab
+        boards={boards ?? []}
+        isLoading={isLoading}
+        hasError={hasError}
+        onRetry={onRetry}
+        onPressBoard={onPressBoard}
+        username={targetProfile?.username}
+      />
+    );
+  }
   if (isLoading) return activeTab === 'Listings' ? (
     <View accessibilityLabel={t('shop.loading')} accessibilityState={{ busy: true }} style={styles.loadingGrid}>
-      {Array.from({ length: 6 }, (_, index) => <View key={index} style={{ width: tileWidth }}><SkeletonLoader width="100%" height={tileWidth} borderRadius={0} /></View>)}
+      {Array.from({ length: 6 }, (_, index) => <View key={index} style={{ width: tileWidth }}><SkeletonLoader width="100%" height={tileWidth} borderRadius={Radius.xl} /></View>)}
     </View>
   ) : null;
   if (hasError) {
@@ -142,8 +162,8 @@ export function UserProfileListStates({
 }
 
 const styles = StyleSheet.create({
-  loadingGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.xxs },
-  clearSearch: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Space.md },
+  loadingGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
+  clearSearch: { minHeight: Control.hit, justifyContent: 'center', paddingHorizontal: Space.md },
   listState: { alignItems: 'center', justifyContent: 'center', paddingVertical: Space.xl, paddingHorizontal: Space.md, gap: Space.sm },
   listStateTitle: { fontSize: TypographyV2.bodyStrong.size, fontFamily: FontFamily.semibold },
   listStateSub: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.regular, textAlign: 'center' },

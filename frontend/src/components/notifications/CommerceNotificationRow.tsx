@@ -7,10 +7,7 @@ import {
   NotificationRowBase,
   NotificationThumbnail,
   NotificationStatusIcon } from './NotificationRowBase';
-import {
-  Space,
-  Radius,
-  FontFamily } from '../../theme/designTokens';
+import { FontFamily, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { readPayloadNumber, type NotificationEventV2 } from '../../services/notificationsApi';
@@ -249,10 +246,12 @@ export function CommerceNotificationRow({
     />
   );
 
+  // Trailing shows the real item image only — glyph placeholder tiles are
+  // gone (the thumbnail now returns null without an image; 2026-11-04
+  // notification-surface pass, DEP-025: reference feeds never tile icons).
   const trailing = event.objectRef ? (
     <NotificationThumbnail
       uri={objectImage}
-      fallbackIcon="bag-handle-outline"
       size={40}
       colors={colors}
     />
@@ -317,7 +316,7 @@ function createStripStyles(colors: ThemeColors) {
       gap: Space.xs },
     segment: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     bar: {
       height: 2,
       borderRadius: Radius.full,
@@ -328,6 +327,5 @@ function createStripStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
-      letterSpacing: 0.1,
-      marginTop: Space.xs / 2 } });
+      marginTop: Space.xxs } });
 }

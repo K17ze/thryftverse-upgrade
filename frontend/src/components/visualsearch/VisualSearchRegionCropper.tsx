@@ -13,11 +13,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { AppButton } from '../ui/AppButton';
-import { Control, Stroke } from '../../theme/designTokens';
+import { Control, HitSlop, Stroke } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createVisualSearchStyles } from './visualSearchStyles';
 import type { VisualSearchRegion } from './visualSearchTypes';
+import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
   visible: boolean;
@@ -356,7 +357,7 @@ export function VisualSearchRegionCropper({ visible, imageUri, region, onConfirm
             style={styles.cropBarAction}
             onPress={onCancel}
             hapticFeedback="light"
-            hitSlop={12}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
             accessibilityLabel={t('common:buttons.cancel')}
             accessibilityHint={t('frame.cancelHint')}
@@ -368,7 +369,7 @@ export function VisualSearchRegionCropper({ visible, imageUri, region, onConfirm
             style={styles.cropBarAction}
             onPress={handleReset}
             hapticFeedback="light"
-            hitSlop={12}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
             accessibilityLabel={t('frame.reset')}
             accessibilityHint={t('frame.resetHint')}

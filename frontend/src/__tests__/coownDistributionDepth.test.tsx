@@ -554,8 +554,9 @@ describe('DistributionHistoryScreen — proceeds waterfall', () => {
     expect(text).toContain('Per unit');
     expect(text).toContain('Your units at record');
     expect(text).toContain('You received');
-    // Values: gross = amountGbpMinor (12.50 1ZE), per-unit via price hook.
-    expect(text).toContain('12.50 1ZE');
+    // Values are GBP minor units; they must never be relabelled as tokens.
+    expect(text).toContain('£12.50');
+    expect(text).not.toContain('12.50 1ZE');
     expect(text).toContain('£0.50/unit');
     expect(text).toContain('25');
   });

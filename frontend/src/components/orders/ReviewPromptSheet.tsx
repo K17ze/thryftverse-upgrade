@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
@@ -168,7 +168,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.screenTitle.size,
     fontFamily: TypographyV2.screenTitle.fontFamily,
     color: colors.textPrimary,
-    letterSpacing: -0.3,
     textAlign: 'center' },
   subtitle: {
     fontSize: TypographyV2.body.size,
@@ -185,7 +184,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: Space.md,
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.lg,
-    padding: Space.sm + 2 },
+    padding: Space.smPlus },
   itemImage: {
     width: 48,
     height: 48,
@@ -204,7 +203,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   starsContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     marginTop: Space.lg },
   ratingLabel: {
     fontSize: TypographyV2.body.size,

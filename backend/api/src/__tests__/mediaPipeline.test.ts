@@ -50,7 +50,7 @@ vi.mock('../lib/queues.js', () => ({
   }),
 }));
 
-const { claimProcessingJob, uploadHlsOutput, listClaimableIngestJobs } = await import('../lib/media/pipeline.js');
+const { buildProcessingResultsUrl, claimProcessingJob, uploadHlsOutput, listClaimableIngestJobs } = await import('../lib/media/pipeline.js');
 const { reconcileMediaIngestJobs } = await import('../workers/handlers/mediaIngestReconcileHandler.js');
 const { expireStaleMultipartSessions } = await import('../workers/handlers/multipartSessionSweepHandler.js');
 const { db: mockedDb } = await import('../db/pool.js');
@@ -73,6 +73,20 @@ function fakePool(script: Array<{ match: string; result: Partial<QueryResult> }>
 
 const CLAIM_SQL = 'UPDATE media_processing_jobs';
 const ASSET_SQL = 'UPDATE media_assets';
+
+describe('processing-results callback URL', () => {
+  it('keeps a configured internal API origin separate from APP_URL and encodes the asset id', () => {
+    expect(buildProcessingResultsUrl('http://api:4000/', 'asset/a')).toBe(
+      'http://api:4000/internal/media/assets/asset%2Fa/processing-results',
+    );
+  });
+
+  it('remains compatible with versioned API origins because Fastify normalizes the prefix', async () => {
+    const { normalizeVersionedUrl } = await import('../lib/apiVersioning.js');
+    const url = new URL(buildProcessingResultsUrl('https://api.example.test/api/v1/', 'asset-1'));
+    expect(normalizeVersionedUrl(url.pathname).url).toBe('/internal/media/assets/asset-1/processing-results');
+  });
+});
 
 describe('claimProcessingJob', () => {
   it('advances media_assets.status to processing atomically with the claim', async () => {

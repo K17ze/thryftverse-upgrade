@@ -114,10 +114,15 @@ export const CARD = {
  * actually use. Text whose component declares no role at all - `QuestionLayerContent.tsx:26` and
  * `EmojiSliderLayerContent.tsx:25` set family and size inline - is left untracked here, because that is
  * what the preview renders.
+ *
+ * These mirrors are checked against the live theme by `stickerCardParity.test.ts`, which
+ * compares every value below to `TypographyV2.<role>.letterSpacing` — if the tracking curve
+ * moves without moving both sides, the export suite fails. The comments are keyed to the
+ * curve's published size anchors rather than line numbers, which drift.
  */
-export const BODY_TEXT_TRACKING = -0.2; // typography.v2.ts:163 -> body.letterSpacing, the role `overlayBody` and `overlayBodySemibold` carry
-export const META_TEXT_TRACKING = 0.15; // typography.v2.ts:189 -> meta.letterSpacing, the role `overlayLabel` carries
-export const CAPTION_TEXT_TRACKING = 0.1; // typography.v2.ts:206 -> caption.letterSpacing, the role `overlayOptionText` carries
+export const BODY_TEXT_TRACKING = 0.04; // typography.v2 tracking curve: +0.0030em at 14pt (body), the role `overlayBody` and `overlayBodySemibold` carry
+export const META_TEXT_TRACKING = 0.54; // typography.v2 tracking curve: +0.0450em at 12pt (meta) — lifted 2026-11-04 (wave-34 item 12, EBAY-006 small-text legibility), the role `overlayLabel` carries
+export const CAPTION_TEXT_TRACKING = 0.54; // typography.v2 tracking curve: +0.0450em at 12pt (caption) — same lift, the role `overlayOptionText` carries
 
 /**
  * `QuestionLayerContent.tsx:15-24` composes the question box:

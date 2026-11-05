@@ -1,9 +1,10 @@
-import React from 'react';
-import { View, Text } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TextInput } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppButton } from '../ui/AppButton';
 import { useSettingsPreferences } from '../../context/SettingsPreferencesContext';
 import { useToast } from '../../context/ToastContext';
 import { FilterSection } from './FilterSection';
@@ -36,6 +37,7 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
   const { mySizes, setMySizes, toggleMySize } = useSettingsPreferences();
   const { show } = useToast();
+  const [query, setQuery] = useState('');
 
   // One grid, one vocabulary — saved sizes absent from the snapshot append
   // after the snapshot values so nothing selectable disappears.
@@ -44,13 +46,27 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
     return [...sizeOptions, ...extras];
   }, [sizeOptions, mySizes]);
 
+  const isFiltering = query.trim().length > 0;
+
+  // The query narrows the grid the way the brand section's search narrows its
+  // list, with one difference that matters here: a selected size always stays
+  // visible, even when it does not match, because hiding it would strand the
+  // selection behind a search the reader would have to clear to undo it.
+  const visibleSizeChoices = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return sizeChoices;
+    return sizeChoices.filter(
+      (size) => size.toLowerCase().includes(q) || selectedSizes.includes(size)
+    );
+  }, [sizeChoices, query, selectedSizes]);
+
   const gridRows = React.useMemo(() => {
     const rows: string[][] = [];
-    for (let i = 0; i < sizeChoices.length; i += 2) {
-      rows.push(sizeChoices.slice(i, i + 2));
+    for (let i = 0; i < visibleSizeChoices.length; i += 2) {
+      rows.push(visibleSizeChoices.slice(i, i + 2));
     }
     return rows;
-  }, [sizeChoices]);
+  }, [visibleSizeChoices]);
 
   const allSelectedSaved =
     selectedSizes.length > 0 && selectedSizes.every((size) => mySizes.includes(size));
@@ -63,6 +79,50 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
       onToggle={onToggle}
       count={selectedSizes.length}
     >
+      {/* Inline facet search — mirrors the brand section's field. The two
+          noun-specific strings live in the filters catalogue
+          (`sizes.searchPlaceholder`, `sizes.clearA11y`); each call keeps the
+          generic wording as its default so a catalogue that has not caught up
+          still renders "Search..." / "Clear" instead of a raw key. */}
+      {sizeChoices.length > 8 ? (
+        <View style={styles.brandSearchWrap}>
+          <AppIcon
+            name="search-outline"
+            size={IconSize.sm}
+            color="textMuted"
+            style={styles.brandSearchIcon}
+            accessible={false}
+          />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t('sizes.searchPlaceholder', {
+              defaultValue: t('common:searchPlaceholder'),
+            })}
+            placeholderTextColor={colors.textMuted}
+            style={styles.brandSearchInput}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel={t('sizes.searchPlaceholder', {
+              defaultValue: t('common:searchPlaceholder'),
+            })}
+          />
+          {isFiltering ? (
+            <AppButton
+              title={t('brands.clear')}
+              variant="secondary"
+              size="sm"
+              style={styles.brandSearchClear}
+              titleStyle={styles.seeAllText}
+              onPress={() => setQuery('')}
+              accessibilityLabel={t('sizes.clearA11y', {
+                defaultValue: t('brands.clearA11y', { defaultValue: t('brands.clear') }),
+              })}
+            />
+          ) : null}
+        </View>
+      ) : null}
       {gridRows.length > 0 ? (
         <View style={styles.optionList}>
           {gridRows.map((row, rowIndex) => (

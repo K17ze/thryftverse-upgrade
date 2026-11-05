@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -98,7 +98,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
     marginBottom: Space.sm,
-    letterSpacing: 0.2 },
+ },
   labelError: {
     color: colors.dangerText },
   row: {
@@ -111,7 +111,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     minHeight: 52,
     gap: Space.sm },
   rowDisabled: {
-    opacity: 0.5 },
+    // A locked select field's chosen value is still content to read — the
+    // input alpha (`State.disabledInputOpacity`), not the action one.
+    opacity: State.disabledInputOpacity },
   icon: {
     marginRight: Space.xxs },
   valueText: {

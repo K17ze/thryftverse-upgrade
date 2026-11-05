@@ -103,12 +103,12 @@ export function CoOwnAssetDetailSkeleton() {
 export function CoOwnPortfolioSkeleton() {
   const { width } = useWindowDimensions();
   const isCompact = width < 360;
-  const cardWidth = isCompact ? width - Space.md * 2 : (width - Space.md * 3) / 2;
+  const cardWidth = isCompact ? width - Space.xl : (width - Space.xxl) / 2;
   const cardHeight = isCompact ? cardWidth * 0.7 : cardWidth * 1.3;
 
   return (
     <View style={styles.wrap}>
-      <SkeletonBlock width={width - Space.md * 2} height={100} radius={Radius.lg} />
+      <SkeletonBlock width={width - Space.xl} height={100} radius={Radius.lg} />
       <View style={styles.sectionGap} />
       {isCompact ? (
         <View style={styles.columnGap}>
@@ -159,7 +159,7 @@ export function CoOwnTradeSkeleton() {
 
   return (
     <View style={styles.wrap}>
-      <SkeletonBlock width={width - Space.md * 2} height={100} radius={Radius.lg} />
+      <SkeletonBlock width={width - Space.xl} height={100} radius={Radius.lg} />
       <View style={styles.sectionGap} />
       <SkeletonBlock width="100%" height={50} radius={Radius.md} />
       <View style={styles.itemGap} />
@@ -175,7 +175,7 @@ export function CoOwnTradeSkeleton() {
 export function CoOwnCreateStudioSkeleton() {
   const { width } = useWindowDimensions();
   const isCompact = width < 360;
-  const cardWidth = isCompact ? width - Space.md * 2 : (width - Space.md * 3) / 2;
+  const cardWidth = isCompact ? width - Space.xl : (width - Space.xxl) / 2;
   const cardHeight = isCompact ? cardWidth * 0.7 : cardWidth * 1.2;
 
   return (
@@ -233,7 +233,7 @@ export function CoOwnLeaderboardSkeleton() {
 
 export function CoOwnValueStripSkeleton() {
   const { width } = useWindowDimensions();
-  const colWidth = (width - Space.md * 2 - Space.sm * 2) / 3;
+  const colWidth = (width - Space.xl - Space.md) / 3;
 
   return (
     <View style={[styles.wrap, { paddingVertical: Space.sm }]}>
@@ -292,7 +292,7 @@ export function CoOwnWalletBreakdownSkeleton() {
   return (
     <View style={styles.wrap}>
       {/* Hero: spendable now */}
-      <SkeletonBlock width={width - Space.md * 2} height={80} radius={Radius.lg} />
+      <SkeletonBlock width={width - Space.xl} height={80} radius={Radius.lg} />
       <View style={styles.sectionGap} />
       {/* Settled claim rows */}
       {[0, 1, 2, 3].map((i) => (
@@ -327,7 +327,7 @@ export function CoOwnCandleChartSkeleton() {
     <View style={styles.wrap}>
       {/* Chart area */}
       <SkeletonBlock
-        width={width - Space.md * 2}
+        width={width - Space.xl}
         height={ExchangeLayout.chartHeroMinHeight}
         radius={Radius.lg}
       />

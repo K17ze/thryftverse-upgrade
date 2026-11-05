@@ -10,6 +10,7 @@ import {
 import type {
   NotificationFilter,
   NotificationListItem } from './notificationViewModels';
+import { ListPrefetch } from '../../constants/listPrefetch';
 
 export interface NotificationsListProps {
   data: NotificationListItem[];
@@ -79,7 +80,7 @@ export function NotificationsList({
         />
       }
       onEndReached={onEndReached}
-      onEndReachedThreshold={0.3}
+      onEndReachedThreshold={ListPrefetch.history}
       // Performance: notification lists can grow long; cap the render
       // batch to keep scroll at 58+ fps. FlashList recycles cells by
       // type via getItemType (header vs item) for efficient pooling.

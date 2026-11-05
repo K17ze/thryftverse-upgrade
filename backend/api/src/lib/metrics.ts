@@ -207,7 +207,7 @@ export function recordAuctionSettlement(result: 'settled' | 'no_action' | 'faile
 
 export function recordPushDelivery(input: {
   provider: string;
-  status: 'sent' | 'failed' | 'queued' | 'ticketed' | 'suppressed';
+  status: 'sent' | 'accepted' | 'failed' | 'queued' | 'ticketed' | 'suppressed';
 }): void {
   pushDeliveriesTotal.inc(
     {

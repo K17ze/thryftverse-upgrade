@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import type { EdgeInsets } from 'react-native-safe-area-context';
-import { Space, Scrim } from '../../../theme/designTokens';
+import { Control, Space, Scrim } from '../../../theme/designTokens';
 import { IconSize } from '../../../theme/iconTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -225,13 +225,14 @@ export function LookBottomSurfaces({
                 colors={colors}
               >
                 {mediaLayers.some(layer => layer.manuallyPositioned && !layer.locked && !layer.hidden) && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: Space.md }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: Control.row, paddingHorizontal: Space.md }}>
                     <Text style={{ color: colors.textPrimary, flexShrink: 1 }}>Include placed photos</Text>
                     <Switch value={includePositionedPhotos} onValueChange={setIncludePositionedPhotos}
                       accessibilityLabel="Include placed photos" accessibilityHint="Allow this layout to rearrange photos you positioned. Locked photos stay in place." />
                   </View>
                 )}
                 {mediaAssetUris.length > 0 ? (
+                  <>
                   <LayoutPreviewRail
                     assetUris={mediaAssetUris}
                     assetFocalPoints={mediaFocalPoints}
@@ -241,6 +242,28 @@ export function LookBottomSurfaces({
                     onPreview={handleLayoutPreview}
                     onPreviewEnd={handleLayoutPreviewEnd}
                   />
+                  {/* Cell spacing — the gutter between collage cells, the
+                      IG/Pinterest layout-editor control our fixed GAP stood
+                      in for. The slider re-derives the thumbnails live and
+                      re-applies the document's layout on release. Single-
+                      asset canvases have no cells to space, so the control
+                      only exists when it can move a gutter. */}
+                  {mediaAssetUris.length >= 2 && (
+                    <View style={{ paddingHorizontal: Space.md }}>
+                      <CreatorSlider
+                        value={layoutSpacing}
+                        min={LOOK_CELL_GAP_MIN}
+                        max={LOOK_CELL_GAP_MAX}
+                        step={0.005}
+                        label="Spacing"
+                        onValueChange={setLayoutSpacing}
+                        onCommit={handleLayoutSpacingCommit}
+                        accessibilityLabel="Cell spacing"
+                        accessibilityHint="Adjusts the gutter between collage cells"
+                      />
+                    </View>
+                  )}
+                  </>
                 ) : (
                   <Text style={[styles.layoutEmptyText, { color: colors.textMuted }]}>
                     {mediaLayers.length > 0 ? 'Add new photos to arrange' : 'Add photos first'}

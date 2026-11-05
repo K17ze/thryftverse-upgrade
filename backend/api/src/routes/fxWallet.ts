@@ -34,6 +34,8 @@ import {
   normalizeCurrencyCode,
 } from '../lib/money.js';
 import type { WalletCapabilityContext } from '../lib/compliance.js';
+import { parseBeneficiaryPayload, parseTransferPayload } from '../../../../packages/contracts/transfers.js';
+import type { BeneficiaryPayload, TransferPayload } from '../../../../packages/contracts/transfers.js';
 
 // ─── Dependency injection ────────────────────────────────────────────────────
 
@@ -214,8 +216,8 @@ const BENEFICIARY_COLUMNS = `
   updated_at::text AS updated_at
 `;
 
-function serializeBeneficiary(row: BeneficiaryRow): Record<string, unknown> {
-  return {
+function serializeBeneficiary(row: BeneficiaryRow): BeneficiaryPayload {
+  return parseBeneficiaryPayload({
     id: row.id,
     userId: row.user_id,
     displayName: row.display_name,
@@ -228,7 +230,7 @@ function serializeBeneficiary(row: BeneficiaryRow): Record<string, unknown> {
     status: row.status,
     createdAt: toIsoTimestamp(row.created_at),
     updatedAt: toIsoTimestamp(row.updated_at),
-  };
+  });
 }
 
 interface TransferRow {
@@ -281,8 +283,8 @@ const TRANSFER_COLUMNS = `
   updated_at::text AS updated_at
 `;
 
-function serializeTransfer(row: TransferRow): Record<string, unknown> {
-  return {
+function serializeTransfer(row: TransferRow): TransferPayload {
+  return parseTransferPayload({
     id: row.id,
     userId: row.user_id,
     walletId: row.wallet_id,
@@ -304,7 +306,7 @@ function serializeTransfer(row: TransferRow): Record<string, unknown> {
     completedAt: toIsoTimestamp(row.completed_at),
     createdAt: toIsoTimestamp(row.created_at),
     updatedAt: toIsoTimestamp(row.updated_at),
-  };
+  });
 }
 
 // ─── Local helpers ───────────────────────────────────────────────────────────

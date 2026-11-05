@@ -176,7 +176,11 @@ describe('recipe lut node persistence', () => {
     }]);
   });
 
-  it('still drops a media layer whose lut node is malformed', () => {
+  it('keeps a media layer whose lut node is malformed — per-field salvage drops only the bad field', () => {
+    // Contract change (G-13): salvage is now per-field, not per-layer.
+    // A malformed optional `effects` entry no longer drops the whole
+    // media layer — the corrupt field is excised and the report names
+    // the layer and field that were lost.
     const doc = createEmptyDocument('look');
     const layer = mediaLayer('bad_lut');
     (layer.payload as Record<string, unknown>).effects = [{
@@ -188,7 +192,20 @@ describe('recipe lut node persistence', () => {
     doc.pages[0].layers.push(layer, mediaLayer('good'));
     const result = parseCreatorDocument(JSON.parse(JSON.stringify(doc)));
     expect(result.status).toBe('partial');
-    expect(result.droppedLayerCount).toBe(1);
-    expect(result.document!.pages[0].layers.map((l) => l.id)).toEqual(['good']);
+    expect(result.droppedLayerCount).toBe(0);
+    const ids = result.document!.pages[0].layers.map((l) => l.id);
+    expect(ids).toEqual(['bad_lut', 'good']);
+    const restored = result.document!.pages[0].layers[0]!;
+    // However deep the excision went, no malformed lut node survives —
+    // the effect entry is gone or its recipe was emptied.
+    const effects = ((restored.payload as Record<string, unknown>).effects ?? []) as {
+      recipe?: unknown[];
+    }[];
+    expect(effects.every((e) => !e.recipe || e.recipe.length === 0)).toBe(true);
+    // The report names WHICH layer and field were dropped.
+    const detail = result.droppedDetails.find((d) => d.layerId === 'bad_lut');
+    expect(detail).toBeDefined();
+    expect(detail!.layerType).toBe('media');
+    expect(detail!.loss).toContain('effects');
   });
 });

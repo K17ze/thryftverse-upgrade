@@ -13,8 +13,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
+import { POSTER_DEFAULT_BACKGROUND } from '../creator/core/projectStore/composition/constants';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Typography, Control, Stroke } from '../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke, Typography, ZIndex } from '../theme/designTokens'
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { SkeletonLoader } from '../components/SkeletonLoader';
@@ -338,7 +339,7 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
             onError={() => setMediaError(true)}
           />
         ) : (
-          <View style={[styles.mediaFull, { backgroundColor: activeFrame.backgroundColor || '#1a1a1a' }]}>
+          <View style={[styles.mediaFull, { backgroundColor: activeFrame.backgroundColor || POSTER_DEFAULT_BACKGROUND }]}>
             <Text style={styles.textFrameCaption}>{activeFrame.caption}</Text>
           </View>
         )}
@@ -616,7 +617,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Space.sm,
-      zIndex: 10 },
+      zIndex: ZIndex.elevated },
     iconBtn: {
       width: Control.hit,
       height: Control.hit,
@@ -635,7 +636,7 @@ function createStyles(colors: ThemeColors) {
       position: 'absolute',
       left: 0,
       right: 0,
-      zIndex: 10 },
+      zIndex: ZIndex.elevated },
     tapLayer: {
       position: 'absolute',
       left: 0,
@@ -681,7 +682,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.smMd,
       paddingVertical: Space.xs - 1,
       borderRadius: Radius.full,
-      letterSpacing: 0.3 },
+ },
     mediaErrorOverlay: {
       ...StyleSheet.absoluteFill,
       justifyContent: 'center',
@@ -696,8 +697,8 @@ function createStyles(colors: ThemeColors) {
     retryBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
-      paddingHorizontal: Space.md + 4,
+      gap: Space.xsSm,
+      paddingHorizontal: Space.mdLg,
       paddingVertical: Space.sm,
       borderRadius: Radius.full,
       backgroundColor: colors.glassBorder },

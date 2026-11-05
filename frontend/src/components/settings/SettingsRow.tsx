@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, type TextStyle } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, FontFamily, PressScale } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { PremiumToggle } from '../PremiumToggle';
 
@@ -80,9 +80,14 @@ export function SettingsRow({
     ? `${accessibilityLabel}, ${toggleValue ? 'on' : 'off'}`
     : `${title}, ${toggleValue ? 'on' : 'off'}`;
 
+  // For toggle rows, the whole row is the single accessibility element. A
+  // screen reader must be able to activate it exactly once, so the visual
+  // switch is presentation only and the row press owns the toggle.
+  const handlePress = onPress ?? (isToggle ? () => onToggle?.(!toggleValue) : undefined);
+
   return (
     <AnimatedPressable
-      onPress={onPress}
+      onPress={handlePress}
       activeOpacity={0.7}
       scaleValue={PressScale.tap}
       hapticFeedback="light"
@@ -132,11 +137,15 @@ export function SettingsRow({
               titleStyle,
             ]}
             numberOfLines={1}
+            // The 56pt row is a minHeight floor, not a fixed height, so large
+            // OS text grows the row; the cap keeps the label readable instead
+            // of letting a single line overflow the row's chrome.
+            maxFontSizeMultiplier={MAX_FONT_SCALE.content}
           >
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2}>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {subtitle}
             </Text>
           ) : null}
@@ -144,7 +153,7 @@ export function SettingsRow({
 
         <View style={styles.right}>
           {value ? (
-            <Text style={[styles.value, { color: colors.textSecondary }]} numberOfLines={1}>
+            <Text style={[styles.value, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {value}
             </Text>
           ) : null}
@@ -153,12 +162,21 @@ export function SettingsRow({
               {isSyncing ? (
                 <ActivityIndicator size={16} color={colors.textSecondary} />
               ) : null}
-              <PremiumToggle
-                value={!!toggleValue}
-                onValueChange={onToggle}
-                disabled={toggleDisabled}
-                accessibilityLabel={toggleA11yLabel}
-              />
+              {/* The row itself is the switch announced to assistive tech.
+                  Hide this visual control from the accessibility tree on both
+                  platforms so a row is one stop, not a row plus a switch. */}
+              <View
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <PremiumToggle
+                  value={!!toggleValue}
+                  onValueChange={onToggle}
+                  disabled={toggleDisabled}
+                  accessibilityLabel={toggleA11yLabel}
+                />
+              </View>
             </>
           ) : showChevron ? (
             <AppIcon name="forward" size={IconSize.md} color="textMuted" accessible={false} />

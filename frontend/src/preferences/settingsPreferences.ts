@@ -3,6 +3,15 @@ import type { Ionicons } from '@expo/vector-icons';
 
 export const SETTINGS_PREF_STORAGE_KEY = 'thryftverse:settings-pref:v1';
 export const PUSH_NOTIF_PREF_STORAGE_KEY = 'thryftverse:push-notif-pref:v1';
+export const DEVICE_SETTINGS_PREF_STORAGE_KEY = 'thryftverse:settings-device-pref:v1';
+
+function ownerSettingsKey(ownerId: string | null): string {
+  return `thryftverse:settings-account-pref:v1:${ownerId === null ? 'guest' : encodeURIComponent(ownerId)}`;
+}
+
+function ownerPushSettingsKey(ownerId: string | null): string {
+  return `thryftverse:push-notif-pref:v1:${ownerId === null ? 'guest' : encodeURIComponent(ownerId)}`;
+}
 
 export const LANGUAGE_OPTIONS = [
   'English (EN)',
@@ -112,6 +121,10 @@ export interface FilterPreset {
    *  capture the full selection, not silently drop the price range. */
   priceMin?: number | null;
   priceMax?: number | null;
+  /** Offer/rating facets — optional so presets saved before these facets
+   *  existed still parse; absent means the facet was off. */
+  openToOffers?: boolean;
+  minSellerRating?: number | null;
   createdAt: string;
 }
 
@@ -263,83 +276,98 @@ function normalizeQuietHours(raw: unknown): QuietHoursSettings {
   };
 }
 
-export async function getStoredSettingsPreferences(): Promise<SettingsPreferences> {
+function normalizeSettingsPreferences(
+  parsed: Partial<SettingsPreferences>,
+  base: SettingsPreferences = DEFAULT_SETTINGS_PREFERENCES,
+): SettingsPreferences {
+  return {
+    language: isSupportedLanguage(parsed.language) ? parsed.language : base.language,
+    emailNotificationsEnabled: typeof parsed.emailNotificationsEnabled === 'boolean'
+      ? parsed.emailNotificationsEnabled : base.emailNotificationsEnabled,
+    quietHours: normalizeQuietHours(parsed.quietHours),
+    mySizes: Array.isArray(parsed.mySizes)
+      ? parsed.mySizes.filter((s): s is string => typeof s === 'string') : base.mySizes,
+    filterPresets: Array.isArray(parsed.filterPresets)
+      ? parsed.filterPresets.filter((p): p is FilterPreset => p != null && typeof p === 'object' &&
+        typeof p.id === 'string' && typeof p.name === 'string') : base.filterPresets,
+    analyticsOptOut: typeof parsed.analyticsOptOut === 'boolean' ? parsed.analyticsOptOut : base.analyticsOptOut,
+    developerMode: typeof parsed.developerMode === 'boolean' ? parsed.developerMode : base.developerMode,
+    biometricEnabled: typeof parsed.biometricEnabled === 'boolean' ? parsed.biometricEnabled : base.biometricEnabled,
+    biometricLoginEnabled: typeof parsed.biometricLoginEnabled === 'boolean'
+      ? parsed.biometricLoginEnabled : base.biometricLoginEnabled,
+    personalizedAds: typeof parsed.personalizedAds === 'boolean' ? parsed.personalizedAds : base.personalizedAds,
+    recommendationPersonalization: typeof parsed.recommendationPersonalization === 'boolean'
+      ? parsed.recommendationPersonalization : base.recommendationPersonalization,
+    thirdPartySharing: typeof parsed.thirdPartySharing === 'boolean' ? parsed.thirdPartySharing : base.thirdPartySharing,
+    autoTranslateMessages: typeof parsed.autoTranslateMessages === 'boolean'
+      ? parsed.autoTranslateMessages : base.autoTranslateMessages,
+  };
+}
+
+export async function getStoredSettingsPreferences(ownerId: string | null = null): Promise<SettingsPreferences> {
   try {
-    const raw = await AsyncStorage.getItem(SETTINGS_PREF_STORAGE_KEY);
-    if (!raw) {
-      return DEFAULT_SETTINGS_PREFERENCES;
-    }
-
-    const parsed = JSON.parse(raw) as Partial<SettingsPreferences>;
-
-    return {
-      language: isSupportedLanguage(parsed.language)
-        ? parsed.language
-        : DEFAULT_SETTINGS_PREFERENCES.language,
-      emailNotificationsEnabled:
-        typeof parsed.emailNotificationsEnabled === 'boolean'
-          ? parsed.emailNotificationsEnabled
-          : DEFAULT_SETTINGS_PREFERENCES.emailNotificationsEnabled,
-      quietHours: normalizeQuietHours(parsed.quietHours),
-      mySizes: Array.isArray(parsed.mySizes)
-        ? parsed.mySizes.filter((s): s is string => typeof s === 'string')
-        : [],
-      filterPresets: Array.isArray(parsed.filterPresets)
-        ? parsed.filterPresets.filter(
-            (p): p is FilterPreset =>
-              p != null &&
-              typeof p === 'object' &&
-              typeof p.id === 'string' &&
-              typeof p.name === 'string'
-          )
-        : [],
-      analyticsOptOut:
-        typeof parsed.analyticsOptOut === 'boolean'
-          ? parsed.analyticsOptOut
-          : DEFAULT_SETTINGS_PREFERENCES.analyticsOptOut,
-      developerMode:
-        typeof parsed.developerMode === 'boolean'
-          ? parsed.developerMode
-          : DEFAULT_SETTINGS_PREFERENCES.developerMode,
-      biometricEnabled:
-        typeof parsed.biometricEnabled === 'boolean'
-          ? parsed.biometricEnabled
-          : DEFAULT_SETTINGS_PREFERENCES.biometricEnabled,
-      biometricLoginEnabled:
-        typeof parsed.biometricLoginEnabled === 'boolean'
-          ? parsed.biometricLoginEnabled
-          : DEFAULT_SETTINGS_PREFERENCES.biometricLoginEnabled,
-      personalizedAds:
-        typeof parsed.personalizedAds === 'boolean'
-          ? parsed.personalizedAds
-          : DEFAULT_SETTINGS_PREFERENCES.personalizedAds,
-      recommendationPersonalization:
-        typeof parsed.recommendationPersonalization === 'boolean'
-          ? parsed.recommendationPersonalization
-          : DEFAULT_SETTINGS_PREFERENCES.recommendationPersonalization,
-      thirdPartySharing:
-        typeof parsed.thirdPartySharing === 'boolean'
-          ? parsed.thirdPartySharing
-          : DEFAULT_SETTINGS_PREFERENCES.thirdPartySharing,
-      autoTranslateMessages:
-        typeof parsed.autoTranslateMessages === 'boolean'
-          ? parsed.autoTranslateMessages
-          : DEFAULT_SETTINGS_PREFERENCES.autoTranslateMessages,
-    };
+    const [rawDevice, rawLegacy, rawAccount] = await Promise.all([
+      AsyncStorage.getItem(DEVICE_SETTINGS_PREF_STORAGE_KEY),
+      AsyncStorage.getItem(SETTINGS_PREF_STORAGE_KEY),
+      AsyncStorage.getItem(ownerSettingsKey(ownerId)),
+    ]);
+    const deviceSource = rawDevice ?? rawLegacy;
+    const deviceParsed = deviceSource ? JSON.parse(deviceSource) as Partial<SettingsPreferences> : {};
+    const accountParsed = rawAccount ? JSON.parse(rawAccount) as Partial<SettingsPreferences> : {};
+    // Legacy account-specific fields are intentionally ignored: the old key
+    // has no owner attribution and remains untouched for a verified migration.
+    const safeDevice = normalizeSettingsPreferences({
+      language: deviceParsed.language,
+      developerMode: deviceParsed.developerMode,
+      biometricEnabled: deviceParsed.biometricEnabled,
+      biometricLoginEnabled: deviceParsed.biometricLoginEnabled,
+    }, DEFAULT_SETTINGS_PREFERENCES);
+    const accountDefaults = { ...DEFAULT_SETTINGS_PREFERENCES, ...safeDevice };
+    return normalizeSettingsPreferences({
+      ...accountParsed,
+      language: safeDevice.language,
+      developerMode: safeDevice.developerMode,
+      biometricEnabled: safeDevice.biometricEnabled,
+      biometricLoginEnabled: safeDevice.biometricLoginEnabled,
+    }, accountDefaults);
   } catch {
     return DEFAULT_SETTINGS_PREFERENCES;
   }
 }
 
-export async function setStoredSettingsPreferences(preferences: SettingsPreferences): Promise<void> {
-  await AsyncStorage.setItem(SETTINGS_PREF_STORAGE_KEY, JSON.stringify(preferences));
+export async function setStoredSettingsPreferences(
+  preferences: SettingsPreferences,
+  ownerId: string | null = null,
+): Promise<void> {
+  const devicePreferences = {
+    language: preferences.language,
+    developerMode: preferences.developerMode,
+    biometricEnabled: preferences.biometricEnabled,
+    biometricLoginEnabled: preferences.biometricLoginEnabled,
+  };
+  const accountPreferences = {
+    emailNotificationsEnabled: preferences.emailNotificationsEnabled,
+    quietHours: preferences.quietHours,
+    mySizes: preferences.mySizes,
+    filterPresets: preferences.filterPresets,
+    analyticsOptOut: preferences.analyticsOptOut,
+    personalizedAds: preferences.personalizedAds,
+    recommendationPersonalization: preferences.recommendationPersonalization,
+    thirdPartySharing: preferences.thirdPartySharing,
+    autoTranslateMessages: preferences.autoTranslateMessages,
+  };
+  await Promise.all([
+    AsyncStorage.setItem(DEVICE_SETTINGS_PREF_STORAGE_KEY, JSON.stringify(devicePreferences)),
+    AsyncStorage.setItem(ownerSettingsKey(ownerId), JSON.stringify(accountPreferences)),
+  ]);
 }
 
 export async function getStoredPushNotificationToggles(
-  defaultToggles: PushNotificationToggles
+  defaultToggles: PushNotificationToggles,
+  ownerId: string | null = null,
 ): Promise<PushNotificationToggles> {
   try {
-    const raw = await AsyncStorage.getItem(PUSH_NOTIF_PREF_STORAGE_KEY);
+    const raw = await AsyncStorage.getItem(ownerPushSettingsKey(ownerId));
     if (!raw) {
       return defaultToggles;
     }
@@ -360,7 +388,8 @@ export async function getStoredPushNotificationToggles(
 }
 
 export async function setStoredPushNotificationToggles(
-  toggles: PushNotificationToggles
+  toggles: PushNotificationToggles,
+  ownerId: string | null = null,
 ): Promise<void> {
-  await AsyncStorage.setItem(PUSH_NOTIF_PREF_STORAGE_KEY, JSON.stringify(toggles));
+  await AsyncStorage.setItem(ownerPushSettingsKey(ownerId), JSON.stringify(toggles));
 }

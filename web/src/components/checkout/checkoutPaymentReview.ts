@@ -2,7 +2,7 @@ import type { Listing } from '@/lib/contracts/domain';
 import type { CheckoutDeliveryQuote } from '@/lib/data/fixtures-checkout';
 import { protectionFeeFor } from '@/lib/data/fixtures-commerce';
 import { protectionFeeOnNetGbp } from '@/lib/commerce/bundlePricing';
-import { pickItemShippingQuote, sellerCombinedOptIn } from './checkoutViewModel';
+import { pickItemShippingQuote } from './checkoutViewModel';
 
 /** Per-order consent amounts from the same prices and quotes as the ledger.
  * Combined postage belongs to the largest quote, with the server's ID tie-break.
@@ -13,6 +13,7 @@ export function reviewedOrderTotals(
   carriers: ReadonlyMap<string, string | undefined>,
   netPrices: ReadonlyMap<string, number> | undefined,
   combined: ReadonlyMap<string, boolean> | undefined,
+  allowFixtureSellerPreference = true,
 ): ReadonlyMap<string, number> {
   const postage = new Map<string, number>();
   for (const item of items) {
@@ -25,7 +26,10 @@ export function reviewedOrderTotals(
     if (!postage.has(item.id)) continue;
     const group = items.filter((sibling) => sibling.sellerId === item.sellerId);
     let shipping = postage.get(item.id)!;
-    if (sellerCombinedOptIn(combined, item.sellerId) && group.length > 1) {
+    const configuredCombined = combined?.get(item.sellerId);
+    const combinedEnabled =
+      configuredCombined ?? (allowFixtureSellerPreference && item.seller?.combinedPostage === true);
+    if (combinedEnabled && group.length > 1) {
       if (group.some((sibling) => !postage.has(sibling.id))) continue;
       const payer = [...group].sort((a, b) => postage.get(b.id)! - postage.get(a.id)! || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0]!;
       shipping = payer.id === item.id ? shipping : 0;

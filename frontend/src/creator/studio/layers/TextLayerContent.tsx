@@ -11,7 +11,7 @@ import Reanimated, {
   withRepeat,
   Easing,
   type SharedValue } from 'react-native-reanimated';
-import { Space, Radius } from '../../../theme/designTokens';
+import { Control, Space, Radius } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -260,12 +260,16 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
     loopPhase, loopKind, loopAmp, maskSV, maskOutro, pathPhase, pathSpan,
     reducedMotion, spring]);
 
-  // Typewriter: react to progress shared value and update visible substring on JS thread
+  // Typewriter: react to the revealed CHARACTER COUNT, not to raw progress.
+  // Progress is a linear 0→1 timing, so reacting to it posted a bridge hop and a
+  // substring allocation every frame for the whole reveal even when the visible
+  // text had not changed. The karaoke reaction below already guards this way.
   useAnimatedReaction(
-    () => animProgress.value,
-    (progress) => {
+    () => Math.ceil(animProgress.value * (payload.text?.length ?? 0)),
+    (chars, prev) => {
+      if (chars === prev) return;
       const full = payload.text ?? '';
-      runOnJS(setTypewriterText)(full.substring(0, Math.ceil(progress * full.length)));
+      runOnJS(setTypewriterText)(full.substring(0, chars));
     },
     [payload.text],
   );
@@ -737,7 +741,7 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
       accessibilityState={{ busy: !font.ready && !font.failed }}
     >
       {font.failed ? (
-        <Pressable onPress={font.retry} style={({ pressed }) => ({ minWidth: 44, minHeight: 44,
+        <Pressable onPress={font.retry} style={({ pressed }) => ({ minWidth: 44, minHeight: Control.hit,
           justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
           accessibilityRole="button" accessibilityLabel="Retry loading this text font"
           accessibilityHint="Loads the selected font without changing your text">
@@ -855,8 +859,8 @@ const textStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.xs + 2,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.sm },
   text: {
     fontFamily: TypographyV2.body.fontFamily,

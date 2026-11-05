@@ -12,6 +12,13 @@ import {
   type AttributeValidationError,
   type ListingAttributes,
 } from './categoryAttributes.js';
+import {
+  listingAutoRelistMaxSchema,
+  listingReturnPolicySchema,
+  listingScheduledAtSchema,
+  listingShippingOptionsSchema,
+} from './listingCommerceFields.js';
+import { parseSellerSustainabilityTags } from '../../../../packages/contracts/sustainabilityTags.js';
 
 /**
  * Structured category attributes (listings.attributes JSONB, migration
@@ -37,7 +44,11 @@ export const listingPatchSchema = z.object({
   priceGbp: z.number().nonnegative().optional(),
   imageUrl: z.string().url().optional(),
   coverFinalizationId: z.string().min(2).max(120).optional(),
-  status: z.enum(['draft', 'active', 'paused', 'sold', 'deleted']).optional(),
+  // 'scheduled' joined the status set in migration 395 — a resumed draft's
+  // activation PATCH may legitimately target it when it also carries
+  // scheduledAt (the listing-schedule sweep promotes the row on the slot;
+  // POST /listings/:id/schedule remains the validated path).
+  status: z.enum(['draft', 'active', 'paused', 'sold', 'deleted', 'scheduled']).optional(),
   category: z.string().min(1).optional(),
   subcategory: z.string().min(1).max(120).optional(),
   brand: z.string().min(1).optional(),
@@ -55,6 +66,7 @@ export const listingPatchSchema = z.object({
   // on the frontend contract but silently stripped here.
   materialComposition: z.string().min(1).max(500).optional(),
   weightKg: z.number().positive().max(1000).optional(),
+  sustainabilityTags: z.array(z.string()).max(5).refine(tags=>{try{parseSellerSustainabilityTags(tags);return true;}catch{return false;}},'Unsupported seller sustainability tag').optional(),
   // Seller-declared offer floor (migration 362) — % of current list price
   // below which POST offers reject with OFFER_BELOW_FLOOR. Nullable so the
   // floor can be cleared; 0 and null both mean "no floor".
@@ -63,6 +75,23 @@ export const listingPatchSchema = z.object({
   // OFFERS_DISABLED. Distinct from the floor: this controls WHETHER offers
   // exist; the floor constrains HOW MUCH they may be.
   acceptsOffers: z.boolean().optional(),
+  // Units still purchasable (migration 392). 0 is a legitimate author value —
+  // it means "out of stock" and the column's CHECK only forbids negatives. The
+  // purchase path does not decrement this yet: it is the seller-authored side of
+  // the availability contract, which is what the migration comment states.
+  quantityAvailable: z.number().int().min(0).max(999).optional(),
+  // ── Commerce fields (migration 395) ─────────────────────────────────
+  // Structured shipping contract, per-listing return policy, scheduled
+  // go-live and the auto-relist cap — the Zod fragments wrap the typed
+  // validators in lib/listingCommerceFields.ts so a rejected value carries
+  // its coded field-path error (issue.params.code/.field). The JSONB blobs
+  // are nullable: writing null stores SQL NULL (clears the policy), never
+  // a jsonb 'null' literal. scheduledAt is likewise nullable so a seller
+  // can clear a pending go-live via PATCH.
+  shippingOptions: listingShippingOptionsSchema.nullable().optional(),
+  returnPolicy: listingReturnPolicySchema.nullable().optional(),
+  scheduledAt: listingScheduledAtSchema.nullable().optional(),
+  autoRelistMax: listingAutoRelistMaxSchema.optional(),
   // ── Media manifest (edit-listing save) ──────────────────────────────
   // The edit flow sends the full desired media state: final order of
   // listing_images row ids, remote rows to delete, and the row that should
@@ -122,12 +151,26 @@ export const LISTING_EDIT_PATCH_COLUMNS: Record<keyof ListingEditPatch, string> 
   attributes: 'attributes',
   materialComposition: 'material_composition',
   weightKg: 'weight_kg',
+  sustainabilityTags: 'sustainability_tags',
   originalPriceGbp: 'original_price_gbp',
   shippingMethod: 'shipping_method',
   shippingPayer: 'shipping_payer',
   minOfferPct: 'min_offer_pct',
   acceptsOffers: 'accepts_offers',
+  quantityAvailable: 'quantity_available',
+  shippingOptions: 'shipping_options',
+  returnPolicy: 'return_policy',
+  scheduledAt: 'scheduled_at',
+  autoRelistMax: 'auto_relist_max',
 };
+
+/** Patch keys backed by JSONB columns — serialised explicitly on write;
+ *  a null value stores SQL NULL (clear), never the jsonb 'null' literal. */
+const JSONB_PATCH_KEYS: ReadonlySet<string> = new Set([
+  'attributes',
+  'shippingOptions',
+  'returnPolicy',
+]);
 
 export type ListingFieldPatchResult =
   | {
@@ -208,9 +251,10 @@ export async function applyListingFieldPatch(
     const val = patch[key as keyof ListingEditPatch];
     if (val !== undefined) {
       sets.push(`${column} = $${idx++}`);
-      // JSONB column — serialise explicitly (same convention as the
-      // admin_audit_logs metadata write below).
-      values.push(key === 'attributes' ? JSON.stringify(val) : val);
+      // JSONB columns — serialise explicitly (same convention as the
+      // admin_audit_logs metadata write below); a null patch value stores
+      // SQL NULL so clearing a policy stays possible.
+      values.push(JSONB_PATCH_KEYS.has(key) && val !== null ? JSON.stringify(val) : val);
       appliedFields.push(key);
     }
   }

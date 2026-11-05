@@ -6,8 +6,8 @@
  * POSTs to the same chat endpoint viewers use (the server flags the
  * host's own lines isSeller). Every viewer row exposes mute/unmute and
  * kick — the real moderation routes, one pending target at a time, the
- * server's rejection reason reaching the toast verbatim. There is no
- * message-delete or pin contract — those stay out of the live console.
+ * server's rejection reason reaching the toast verbatim. Host pins use the
+ * server's session metadata contract and converge through realtime events.
  */
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -18,6 +18,7 @@ import type { LiveChatMessage } from '@/components/live/useLiveChat';
 
 interface HostLiveChatProps {
   messages: LiveChatMessage[];
+  pinnedMessageId: string | null;
   /** null while the show isn't live — chat has no pre-air surface. */
   send: ((text: string) => void) | null;
   /** Currently muted viewer ids — rows show their state, actions flip. */
@@ -25,6 +26,7 @@ interface HostLiveChatProps {
   onMute: (userId: string) => Promise<void>;
   onUnmute: (userId: string) => Promise<void>;
   onKick: (userId: string) => Promise<void>;
+  onPin: (messageId: string | null) => Promise<void>;
 }
 
 const actionBtn =
@@ -32,11 +34,13 @@ const actionBtn =
 
 export function HostLiveChat({
   messages,
+  pinnedMessageId,
   send,
   mutedIds,
   onMute,
   onUnmute,
   onKick,
+  onPin,
 }: HostLiveChatProps) {
   const { show } = useToast();
   const listRef = useRef<HTMLDivElement>(null);
@@ -117,6 +121,7 @@ export function HostLiveChat({
                       Host
                     </span>
                   ) : null}
+                  {msg.held ? <span className="mr-1.5 text-meta text-warning-text">Held for review · only you can see this</span> : null}
                   <span
                     className={
                       msg.userId && mutedIds.has(msg.userId)
@@ -174,6 +179,7 @@ export function HostLiveChat({
                     </button>
                   </div>
                 ) : null}
+                {msg.kind === 'chat' && !msg.held ? <button type="button" disabled={pendingUser !== null} aria-label={pinnedMessageId === msg.id ? 'Unpin message' : 'Pin message for viewers'} className={actionBtn} onClick={() => void moderate(msg.id, () => onPin(pinnedMessageId === msg.id ? null : msg.id))}><Icon name={pinnedMessageId === msg.id ? 'pin' : 'pin'} filled={pinnedMessageId === msg.id} size={14} /></button> : null}
               </div>
             ),
           )

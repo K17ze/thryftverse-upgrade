@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { RevealTitle } from '@/components/ui/RevealTitle';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -22,9 +23,10 @@ export default function AboutPage() {
       <p className="text-label text-text-muted">
         About Thryftverse
       </p>
-      <h1 className="mt-3 text-screen-title font-bold tracking-tight text-text-primary">
-        Fashion deserves a second life.
-      </h1>
+      <RevealTitle
+        text="Fashion deserves a second life."
+        className="mt-3 text-screen-title font-bold tracking-tight text-text-primary"
+      />
       <p className="mt-4 text-body leading-relaxed text-text-secondary">
         Thryftverse is the marketplace where pre-loved fashion finds its next
         owner — and where the people who loved it first get paid fairly for

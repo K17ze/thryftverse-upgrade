@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -26,7 +26,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'MakeOffer'>;
 
 export default function MakeOfferScreen({ navigation, route }: Props) {
   const { t } = useAppTranslation('offers');
-  const a11yRef = useRef<any>(null);
+  const a11yRef = useRef<View>(null);
   useA11yAudit(a11yRef, 'MakeOfferScreen');
   const { itemId, price, title } = route.params ?? {};
   const reducedMotionEnabled = useReducedMotion();
@@ -155,6 +155,8 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           discountPct={discountPct}
           offerFloorGbp={offerFloorGbp}
           isOfferBelowFloor={isOfferBelowFloor}
+          shippingPayer={listing?.shippingPayer ?? null}
+          shippingMethod={listing?.shippingMethod ?? null}
           onMessageSeller={handleMessageSeller}
           onChangeOffer={handleOfferChange}
           onQuickOffer={applyQuickOffer}

@@ -69,6 +69,9 @@ const searchQuerySchema = z.object({
   // scope only; inert for people/boards like the other item filters.
   acceptsOffers: z.coerce.boolean().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(24),
+  // The upper bound is enforced in the handler (SEARCH_MAX_OFFSET) instead of
+  // here so the 400 names the ceiling and a code instead of surfacing the
+  // generic zod shape error the client cannot interpret.
   offset: z.coerce.number().int().min(0).default(0),
 });
 
@@ -82,6 +85,133 @@ const semanticSearchSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(24),
   filters: z.record(z.string(), z.unknown()).optional(),
 });
+
+// ── Pagination contract ───────────────────────────────────────────────────────
+// The item leg is adapter-backed: the adapter is queried from offset 0 into a
+// bounded over-fetch window, every hit is re-checked against live listings,
+// and only then is the requested page sliced out. That window is finite, so an
+// offset past SEARCH_MAX_OFFSET cannot be served — before this guard the route
+// accepted such offsets and returned an empty page even when the catalogue
+// had matches, silently pretending the result set had ended. Deeper offsets
+// are now an explicit 400 (OFFSET_TOO_LARGE) that names the ceiling.
+//
+// The ceiling is (max offset + max page + the 50-row safety margin the live
+// re-check can consume), so any offset/limit pair inside the contract always
+// has a full fetched window to slice the page from.
+//
+// The ceiling applies to every scope, including the postgres people/boards
+// legs that could technically page deeper, so one number describes the whole
+// endpoint instead of a per-scope contract a client cannot discover.
+const SEARCH_MAX_OFFSET = 150;
+const SEARCH_MAX_LIMIT = 100; // must mirror searchQuerySchema's limit max
+const SEARCH_FETCH_MARGIN = 50;
+const SEARCH_FETCH_CEILING =
+  SEARCH_MAX_OFFSET + SEARCH_MAX_LIMIT + SEARCH_FETCH_MARGIN;
+
+// The adapter exposes no hit total: `search()` returns SearchResult[] only,
+// Meilisearch's estimatedTotalHits is dropped in lib/searchAdapter.ts, and
+// `retrievalInfo()` carries capability metadata but no count. `total` is
+// therefore a postgres COUNT over the same live-row predicate the page is
+// served under, and every search response names that provenance via
+// `totalSource` instead of implying the search engine computed it.
+const TOTAL_SOURCE = 'postgres_count' as const;
+
+type ItemSearchFilters = NonNullable<SearchQuery['filters']>;
+
+/**
+ * Lexical terms bound into the item COUNT predicate. Mirrors the in-memory
+ * adapter's tokenization (lowercase alphanumeric runs of >= 2 chars — see
+ * lib/searchIndex.ts tokenize()) and is a conservative approximation of
+ * Meilisearch's word matching: the count answers "how many live catalogue
+ * rows does this lexical query match", never "how many documents the ranker
+ * scored". Terms are pure [a-z0-9], so they cannot smuggle LIKE wildcards
+ * into the pattern.
+ */
+function lexicalTerms(q: string): string[] {
+  return [
+    ...new Set(
+      q
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((term) => term.length >= 2),
+    ),
+  ];
+}
+
+/**
+ * Truthful item-scope match count (audit: `total` used to be the page
+ * length). The COUNT runs over the rows the page is allowed to serve:
+ * status='active', the exact structured filters handed to the adapter, the
+ * same bidirectional block exclusion as the page, and a lexical term
+ * predicate over the indexed text fields (title/brand/description/category/
+ * condition — the Meilisearch searchableAttributes contract configured in
+ * lib/searchSync.ts). It returns null only when the driver yields no count
+ * row (a real `SELECT COUNT(*)` always returns one), letting the caller keep
+ * the page it already resolved instead of inventing a zero.
+ */
+async function countVisibleItemMatches(
+  db: Pool,
+  q: string,
+  filters: ItemSearchFilters,
+  excludedSellerIds: string[],
+): Promise<number | null> {
+  const terms = lexicalTerms(q);
+  if (terms.length === 0) {
+    // The in-memory ranker needs at least one token to produce candidates,
+    // so a query with no usable terms has no matches by the same contract.
+    return 0;
+  }
+
+  const params: unknown[] = [terms];
+  const bind = (value: unknown): string => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+  const conditions: string[] = [
+    `l.status = 'active'`,
+    `EXISTS (
+       SELECT 1 FROM unnest($1::text[]) AS terms(term)
+       WHERE l.title ILIKE '%' || term || '%'
+          OR l.description ILIKE '%' || term || '%'
+          OR COALESCE(l.brand, '') ILIKE '%' || term || '%'
+          OR COALESCE(l.category, '') ILIKE '%' || term || '%'
+          OR COALESCE(l.condition, '') ILIKE '%' || term || '%'
+     )`,
+  ];
+  if (filters.category !== undefined) {
+    conditions.push(`l.category = ${bind(filters.category)}`);
+  }
+  if (filters.condition !== undefined) {
+    conditions.push(`l.condition = ${bind(filters.condition)}`);
+  }
+  if (filters.size !== undefined) {
+    conditions.push(`l.size = ${bind(filters.size)}`);
+  }
+  if (filters.minPrice !== undefined) {
+    conditions.push(`l.price_gbp >= ${bind(filters.minPrice)}`);
+  }
+  if (filters.maxPrice !== undefined) {
+    conditions.push(`l.price_gbp <= ${bind(filters.maxPrice)}`);
+  }
+  // Migration 378 made the column NOT NULL DEFAULT true, so this is the
+  // exact DB mirror of the adapter's `acceptsOffers = true` filter. Absent /
+  // false leaves every row in, exactly like the adapter.
+  if (filters.acceptsOffers === true) {
+    conditions.push(`l.accepts_offers = TRUE`);
+  }
+  if (excludedSellerIds.length > 0) {
+    conditions.push(`NOT (l.seller_id = ANY(${bind(excludedSellerIds)}::text[]))`);
+  }
+
+  const result = await db.query<{ total?: number }>(
+    `SELECT COUNT(*)::int AS total
+     FROM listings l
+     WHERE ${conditions.join(' AND ')}`,
+    params,
+  );
+  const total = result.rows[0]?.total;
+  return typeof total === 'number' ? total : null;
+}
 
 // ── Scoped (non-item) search ──────────────────────────────────────────────────
 // Users and moodboards are not indexed in the search backend — only the
@@ -119,6 +249,19 @@ type PersonSearchRow = {
   is_following: boolean;
   score: string | number;
 };
+
+/**
+ * Shared WHERE for the boards page and its COUNT mirror ($1 = query text,
+ * $2 = excluded creator ids) — one predicate so the reported total cannot
+ * drift from the rows the page actually ran over.
+ */
+const BOARD_SEARCH_PREDICATE = `
+        m.visibility = 'public'
+        AND m.deleted_at IS NULL
+        AND (m.title ILIKE '%' || $1 || '%' OR m.description ILIKE '%' || $1 || '%')
+        AND NOT (m.creator_id = ANY($2::text[]))
+        AND u.is_erased = FALSE
+        AND u.deleted_at IS NULL`;
 
 /**
  * Public moodboards matching the query on title/description — same
@@ -160,12 +303,7 @@ async function searchPublicBoards(
         END AS score
       FROM moodboards m
       LEFT JOIN users u ON u.id = m.creator_id
-      WHERE m.visibility = 'public'
-        AND m.deleted_at IS NULL
-        AND (m.title ILIKE '%' || $1 || '%' OR m.description ILIKE '%' || $1 || '%')
-        AND NOT (m.creator_id = ANY($2::text[]))
-        AND u.is_erased = FALSE
-        AND u.deleted_at IS NULL
+      WHERE ${BOARD_SEARCH_PREDICATE}
       ORDER BY score DESC, m.updated_at DESC, m.id ASC
       LIMIT $3 OFFSET $4
     `,
@@ -173,6 +311,42 @@ async function searchPublicBoards(
   );
   return result.rows;
 }
+
+/**
+ * COUNT mirror of searchPublicBoards. `total` used to be the page length, so
+ * any short page — including a legitimate deep page — looked like the whole
+ * result set. Returns null when the driver yields no count row (never for a
+ * real SELECT COUNT) so the caller can retain the page it already resolved
+ * instead of inventing a zero.
+ */
+async function countPublicBoards(
+  db: Pool,
+  q: string,
+  excludedCreatorIds: string[],
+): Promise<number | null> {
+  const result = await db.query<{ total?: number }>(
+    `SELECT COUNT(*)::int AS total
+     FROM moodboards m
+     LEFT JOIN users u ON u.id = m.creator_id
+     WHERE ${BOARD_SEARCH_PREDICATE}`,
+    [q, excludedCreatorIds]
+  );
+  const total = result.rows[0]?.total;
+  return typeof total === 'number' ? total : null;
+}
+
+/**
+ * Shared WHERE for the people page and its COUNT mirror ($1 = query text,
+ * $2 = viewer id, $3 = excluded user ids) — one predicate so the reported
+ * total cannot drift from the rows the page actually ran over.
+ */
+const PEOPLE_SEARCH_PREDICATE = `
+        (u.username ILIKE '%' || $1 || '%' OR u.display_name ILIKE '%' || $1 || '%')
+        AND u.is_erased = FALSE
+        AND u.deleted_at IS NULL
+        AND u.search_visibility = 'visible'
+        AND ($2::text IS NULL OR u.id <> $2)
+        AND NOT (u.id = ANY($3::text[]))`;
 
 /**
  * People scope — mirrors /users/search: only users who opted into search
@@ -206,18 +380,34 @@ async function searchVisiblePeople(
           ELSE 0.35
         END AS score
       FROM users u
-      WHERE (u.username ILIKE '%' || $1 || '%' OR u.display_name ILIKE '%' || $1 || '%')
-        AND u.is_erased = FALSE
-        AND u.deleted_at IS NULL
-        AND u.search_visibility = 'visible'
-        AND ($2::text IS NULL OR u.id <> $2)
-        AND NOT (u.id = ANY($3::text[]))
+      WHERE ${PEOPLE_SEARCH_PREDICATE}
       ORDER BY score DESC, u.username ASC
       LIMIT $4 OFFSET $5
     `,
     [q, opts.viewerUserId, opts.excludedUserIds, opts.limit, opts.offset]
   );
   return result.rows;
+}
+
+/**
+ * COUNT mirror of searchVisiblePeople — same visibility opt-in, erased/
+ * deleted exclusion, self-exclusion and block list as the page. Null means
+ * the driver returned no count row; the caller then keeps the resolved page
+ * length rather than reporting zero matches.
+ */
+async function countVisiblePeople(
+  db: Pool,
+  q: string,
+  opts: { viewerUserId: string | null; excludedUserIds: string[] },
+): Promise<number | null> {
+  const result = await db.query<{ total?: number }>(
+    `SELECT COUNT(*)::int AS total
+     FROM users u
+     WHERE ${PEOPLE_SEARCH_PREDICATE}`,
+    [q, opts.viewerUserId, opts.excludedUserIds]
+  );
+  const total = result.rows[0]?.total;
+  return typeof total === 'number' ? total : null;
 }
 
 function mapBoardHit(row: BoardSearchRow) {
@@ -322,6 +512,21 @@ export function registerSearchRoutes({
     const { q, scope, category, condition, size, minPrice, maxPrice, acceptsOffers, limit, offset } = parsed.data;
     const viewerUserId = request.authUser?.userId ?? null;
 
+    // Reject an offset the adapter window cannot reach before doing any
+    // lookup: the pre-fix handler accepted it, sliced an empty range out of a
+    // capped fetch, and returned an empty page with a "total" equal to that
+    // page — a silent lie. Naming the ceiling (and a code clients can branch
+    // on) is the honest replacement for truncation.
+    if (offset > SEARCH_MAX_OFFSET) {
+      reply.code(400);
+      return {
+        ok: false,
+        error: `offset must be at most ${SEARCH_MAX_OFFSET}`,
+        code: 'OFFSET_TOO_LARGE',
+        maxOffset: SEARCH_MAX_OFFSET,
+      };
+    }
+
     // Sellers/creators blocked in either direction must not surface in any
     // scope. Blocks change too fast to index, so we over-fetch and filter at
     // read time — requesting extra rows keeps filtered pages full.
@@ -344,24 +549,45 @@ export function registerSearchRoutes({
     // they are silently inert for the people/boards scopes.
     if (scope === 'boards' || scope === 'people') {
       try {
-        const hits =
-          scope === 'boards'
-            ? (await searchPublicBoards(db, q, {
-                limit,
-                offset,
-                excludedCreatorIds: excludedIdList,
-              })).map(mapBoardHit)
-            : (await searchVisiblePeople(db, q, {
-                limit,
-                offset,
-                viewerUserId,
-                excludedUserIds: excludedIdList,
-              })).map(mapPersonHit);
+        // The page and its true match count run concurrently over the same
+        // predicate: the SQL scopes have a real OFFSET, but their `total`
+        // used to be the page length, so a short (or empty) page looked like
+        // the entire result set.
+        let hits: Array<ReturnType<typeof mapBoardHit> | ReturnType<typeof mapPersonHit>>;
+        let totalMatches: number | null;
+        if (scope === 'boards') {
+          const [boardRows, boardCount] = await Promise.all([
+            searchPublicBoards(db, q, {
+              limit,
+              offset,
+              excludedCreatorIds: excludedIdList,
+            }),
+            countPublicBoards(db, q, excludedIdList),
+          ]);
+          hits = boardRows.map(mapBoardHit);
+          totalMatches = boardCount;
+        } else {
+          const [personRows, personCount] = await Promise.all([
+            searchVisiblePeople(db, q, {
+              limit,
+              offset,
+              viewerUserId,
+              excludedUserIds: excludedIdList,
+            }),
+            countVisiblePeople(db, q, {
+              viewerUserId,
+              excludedUserIds: excludedIdList,
+            }),
+          ]);
+          hits = personRows.map(mapPersonHit);
+          totalMatches = personCount;
+        }
         return {
           ok: true,
           query: q,
           scope,
-          total: hits.length,
+          total: totalMatches ?? hits.length,
+          totalSource: TOTAL_SOURCE,
           retrievalMeta: {
             method: 'lexical',
             embedderConfigured: false,
@@ -381,43 +607,65 @@ export function registerSearchRoutes({
     // sold/paused/deleted rows, and the index document carries no seller
     // id), so extra rows keep the page full when the filter drops stale
     // hits. The adapter is queried from offset 0 and the page is sliced
-    // after filtering.
-    const fetchLimit = Math.min(limit + offset + 50, 200);
+    // after filtering; the offset guard above keeps the requested page
+    // inside SEARCH_FETCH_CEILING, so a served page is never cut short by a
+    // fetch cap.
+    const fetchLimit = Math.min(
+      limit + offset + SEARCH_FETCH_MARGIN,
+      SEARCH_FETCH_CEILING,
+    );
 
+    const filters: ItemSearchFilters = {
+      category,
+      condition,
+      size,
+      minPrice,
+      maxPrice,
+      acceptsOffers,
+    };
     const query: SearchQuery = {
       query: q,
-      filters: {
-        category,
-        condition,
-        size,
-        minPrice,
-        maxPrice,
-        acceptsOffers,
-      },
+      filters,
       limit: fetchLimit,
       offset: 0,
     };
 
     // ── Fused 'all' scope ──
     // Runs the three scopes concurrently, then merges into one ranked list.
-    // `offset` is intentionally not applied here: fusion is a top-N
-    // relevance window — deep pagination goes through the scoped modes.
+    // Reciprocal rank fusion is rank-based, so fetching the top
+    // (offset + limit) entries per scope is enough to slice any page inside
+    // the contract. The pre-fix handler ignored `offset` here entirely and
+    // silently answered page 1 for every deeper request.
     if (scope === 'all') {
+      const fusedDepth = offset + limit;
       try {
         const adapter = createSearchAdapter();
-        const [itemResults, peopleRows, boardRows] = await Promise.all([
+        const [
+          itemResults,
+          peopleRows,
+          boardRows,
+          itemMatches,
+          peopleMatches,
+          boardMatches,
+        ] = await Promise.all([
           adapter.search({ ...query, offset: 0 }),
           searchVisiblePeople(db, q, {
-            limit,
+            limit: fusedDepth,
             offset: 0,
             viewerUserId,
             excludedUserIds: excludedIdList,
           }),
           searchPublicBoards(db, q, {
-            limit,
+            limit: fusedDepth,
             offset: 0,
             excludedCreatorIds: excludedIdList,
           }),
+          countVisibleItemMatches(db, q, filters, excludedIdList),
+          countVisiblePeople(db, q, {
+            viewerUserId,
+            excludedUserIds: excludedIdList,
+          }),
+          countPublicBoards(db, q, excludedIdList),
         ]);
 
         // Batch-resolve seller + card fields for the item leg in one query:
@@ -459,9 +707,9 @@ export function registerSearchRoutes({
             if (!card) return false;
             return !excludedSellerIds || !excludedSellerIds.has(card.sellerId);
           })
-          .slice(0, limit);
+          .slice(0, fusedDepth);
 
-        const fused = fuseScopedHits([
+        const fusedAll = fuseScopedHits([
           {
             type: 'item',
             entries: visibleItems.map((result) => ({
@@ -488,7 +736,8 @@ export function registerSearchRoutes({
               return { id: row.id, score, data };
             }),
           },
-        ]).slice(0, limit);
+        ]);
+        const fused = fusedAll.slice(offset, offset + limit);
 
         const info = adapter.retrievalInfo();
         const readiness = await checkEmbedderReadiness();
@@ -506,7 +755,15 @@ export function registerSearchRoutes({
           ok: true,
           query: q,
           scope,
-          total: fused.length,
+          // True match count across the three scopes — never the page
+          // length. `counts` describes each scope's contribution to the
+          // fused window (before the page slice), so a top-N fusion cannot
+          // be mistaken for a full catalogue page.
+          total:
+            (itemMatches ?? visibleItems.length) +
+            (peopleMatches ?? peopleRows.length) +
+            (boardMatches ?? boardRows.length),
+          totalSource: TOTAL_SOURCE,
           counts: {
             items: visibleItems.length,
             people: peopleRows.length,
@@ -525,7 +782,14 @@ export function registerSearchRoutes({
 
     try {
       const adapter = createSearchAdapter();
-      let results = await adapter.search(query);
+      // The page and its true match count run concurrently. The adapter
+      // returns no hit total (see countVisibleItemMatches), so the COUNT is
+      // the only truthful source for `total`; it is never the page length.
+      const [adapterResults, totalMatches] = await Promise.all([
+        adapter.search(query),
+        countVisibleItemMatches(db, q, filters, excludedIdList),
+      ]);
+      let results = adapterResults;
       if (results.length > 0) {
         // Serving-time safety net (same policy as scope=all): the index can
         // lag listing state — sold/paused/deleted rows linger until the
@@ -559,7 +823,8 @@ export function registerSearchRoutes({
         ok: true,
         query: q,
         scope,
-        total: results.length,
+        total: totalMatches ?? results.length,
+        totalSource: TOTAL_SOURCE,
         retrievalMeta,
         serveMode,
         items: results.map((result) => ({
@@ -719,11 +984,13 @@ export function registerSearchRoutes({
     try {
       const adapter = createSearchAdapter();
       const info = adapter.retrievalInfo();
+      // Candidate window: always over-fetch because every returned id is
+      // re-checked against live listings below, so extra rows keep the page full
+      // when the filter drops stale or non-public hits. The same number is used
+      // as the `hasMore` denominator, so the two can never drift apart.
+      const semanticFetchLimit = Math.min(limit + 50, 200);
       const { results, retrievalMeta } = await semanticSearch(query, {
-        // Always over-fetch: every returned id is re-checked against live
-        // listings below, so extra rows keep the page full when the
-        // filter drops stale or non-public hits.
-        limit: Math.min(limit + 50, 200),
+        limit: semanticFetchLimit,
         filters,
       });
       let visibleResults = results;
@@ -748,10 +1015,20 @@ export function registerSearchRoutes({
       }
       const readiness = await checkEmbedderReadiness();
       const serveMode = deriveServeMode(info.backend, readiness.ready, retrievalMeta.method, info.degraded);
+      // Semantic search is top-K only: the vector adapter exposes no match count
+      // and this route takes no `offset`, so there is no corpus total to report.
+      // `total` is therefore the number of items in THIS response (page length) and
+      // is labelled as such — the lexical /search reports a real count with
+      // `totalSource: 'postgres_count'`, and a client must not treat these two the
+      // same. `hasMore` is the only honest "there may be more" signal available: it
+      // means the adapter's candidate window came back saturated, so items beyond
+      // the page may exist.
       return {
         ok: true,
         query,
         total: visibleResults.length,
+        totalSource: 'page_length' as const,
+        hasMore: results.length >= semanticFetchLimit,
         retrievalMeta: {
           ...retrievalMeta,
           backend: info.backend,

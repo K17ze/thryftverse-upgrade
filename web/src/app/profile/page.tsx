@@ -28,6 +28,7 @@ import { sortBoards, useBoardPrefs } from '@/components/profile/boardPrefs';
 import { CreateBoardSheet } from '@/components/profile/CreateBoardSheet';
 import { OwnerBoardsPanel } from '@/components/profile/OwnerBoardsPanel';
 import { ProfileHero, type ProfileStatKey } from '@/components/profile/ProfileHero';
+import { scrollElementTo } from '@/lib/lenis';
 import { ProfileTabs } from '@/components/profile/ProfileTabs';
 import { useHeroScrolledOut } from '@/components/profile/useHeroScrolledOut';
 import { tabId, tabPanelId } from '@/components/ui/Tabs';
@@ -110,9 +111,10 @@ export default function ProfilePage() {
   const tabContentRef = useRef<HTMLDivElement>(null);
   const onStatPress = (stat: ProfileStatKey) => {
     setTab(stat === 'reviews' ? 'reviews' : 'listings');
-    requestAnimationFrame(() =>
-      tabContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-    );
+    requestAnimationFrame(() => {
+      const el = tabContentRef.current;
+      if (el) scrollElementTo(el);
+    });
   };
 
   if (isGuest || !user) return null;

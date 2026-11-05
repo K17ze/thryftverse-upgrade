@@ -1,5 +1,5 @@
 import { IconSize } from '../theme/iconTokens';
-import { Radius, Space, Stroke } from '../theme/designTokens';
+import { AvatarSize, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import type { ThemeColors } from '../theme/ThemeContext';
 
@@ -11,16 +11,21 @@ const INDICATOR_HEIGHT = 32;
 const INDICATOR_MARGIN_HORIZONTAL = Space.xs;
 // Reference: .flagship/oct26-chrome-audit/reference-standards.txt:181-182,192-193
 const LABEL_GAP = Space.xs;
-// Existing TabNavigator profile geometry: the avatar is 27pt before its focus ring.
-const PROFILE_AVATAR_SIZE = 27;
+// Profile tab avatar: `AvatarSize.inline` (24pt) is the scale's own rung for an
+// inline metadata avatar — the 27pt box it replaced sat on no rung, and the
+// 24pt avatar plus its 2pt focus ring (28pt footprint) still fits the 32pt
+// indicator band.
+const PROFILE_AVATAR_SIZE = AvatarSize.inline;
 
 /**
- * The selected tab's visual chrome. The icon role map is intentionally for
- * glyph ink; `brandSubtle` is the existing ThemeColors role documented for
- * selected states and active tabs, so it is the closest app-owned fill role to
- * the references' `secondaryContainer` indicator color.
- * Reference color role: `m3_comp_nav_bar_item_active_indicator_color =
- * secondaryContainer`; the extracted active-indicator table is at
+ * The selected tab's visual chrome — a pill behind the icon, the strongest
+ * silent affordance either reference ships: Depop's `DepopActiveIndicator` is
+ * a `#F3F3F3` capsule at 90% alpha and eBay measures a 56x32dp pill; the
+ * references' `m3_comp_nav_bar_item_active_indicator_color = secondaryContainer`
+ * is the same idea named as a role. `surfaceAlt` is the app's own recessed
+ * surface grey (#EFEFEF light / #1C1C1C dark) — the theme's analogue of Depop's
+ * `depop_light_grey` pill, rather than a brand tint or a hardcoded hex.
+ * The extracted active-indicator table is at
  * `.flagship/oct26-chrome-audit/reference-standards.txt:156-206`.
  */
 export const TAB_SELECTION_CHROME = {
@@ -28,7 +33,7 @@ export const TAB_SELECTION_CHROME = {
   indicatorHeight: INDICATOR_HEIGHT,
   indicatorMarginHorizontal: INDICATOR_MARGIN_HORIZONTAL,
   indicatorRadius: Radius.full,
-  indicatorColorToken: 'brandSubtle' as const satisfies keyof ThemeColors,
+  indicatorColorToken: 'surfaceAlt' as const satisfies keyof ThemeColors,
   iconWrapWidth: INDICATOR_WIDTH + INDICATOR_MARGIN_HORIZONTAL * 2,
   iconWrapHeight: INDICATOR_HEIGHT,
   glyphWrapSize: IconSize.lg + LABEL_GAP,

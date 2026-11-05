@@ -1,30 +1,42 @@
+import { resolveCreatorAudioContentType } from '../../../../../packages/domain/creatorAudioContract';
+
+export {
+  CREATOR_AUDIO_CONTENT_TYPES,
+  CREATOR_AUDIO_FILE_ACCEPT,
+  MAX_CREATOR_AUDIO_UPLOAD_BYTES,
+  validateCreatorAudioFile,
+} from '../../../../../packages/domain/creatorAudioContract';
+
 /**
  * AudioTypes — contracts for the creator audio browser.
  *
- * Per AGENTS.md §11 (truthful UI): the audio library backend does not yet
- * exist, so the browser presents an honest empty state rather than a
- * fabricated song list. These types describe the shape a future library
- * track will take so the composition layer can consume audio config without
- * coupling to the browser's internal state.
+ * The native sheet supports user-owned audio files. It does not claim a
+ * licensed library or invent tracks; imported audio is uploaded and bound to
+ * the media finalization receipt before it enters a composition.
  */
 
 /**
  * A resolved audio track ready for composition layer creation.
  *
  * `sourceType` distinguishes where the audio originates:
- *  - `library`   — a curated sound from the (future) audio library
+ *  - `upload`    — a user-selected and finalized audio file
  *  - `original`  — the video's own recorded audio track
  *  - `voiceover` — a creator-recorded voiceover clip
  *
- * No fabricated instances of this type are rendered in the UI today.
+ * Every selected track is backed by a user-picked source URI.
  */
 export interface AudioTrack {
   id: string;
   title: string;
   artist?: string;
-  durationMs: number;
+  durationMs?: number;
   uri: string;
-  sourceType: 'library' | 'original' | 'voiceover';
+  sourceType: 'upload' | 'original' | 'voiceover';
+  finalizationId?: string;
+  mediaAssetId?: string;
+  artworkUrl?: string;
+  artworkFinalizationId?: string;
+  artworkMediaAssetId?: string;
   /** Cached waveform samples (0..1 normalized amplitudes). Populated
    *  by the WaveformExtractor when the track is loaded. */
   waveform?: number[];
@@ -62,21 +74,51 @@ export interface AudioConfig {
   trimStartMs?: number;
   trimEndMs?: number;
   // ── Selected-track metadata ──
-  // Populated by the sheet when a library/voiceover track is selected so
+  // Populated by the sheet when an uploaded/voiceover track is selected so
   // the music layer payload records the real track (trackName/artistName/
   // previewUrl feed the sticker label and the waveform in posterDerived).
-  // Absent today — the library backend does not exist and no track can be
-  // selected — but the fields are wired end-to-end for when it lands.
+  // The native sheet sets these values from finalized user uploads.
   trackName?: string;
   artistName?: string;
   /** Source audio URI — feeds the music payload's `previewUrl`. */
   previewUrl?: string;
   /** Source duration — feeds the music payload's `durationMs`. */
   durationMs?: number;
+  previewFinalizationId?: string;
+  previewMediaAssetId?: string;
+  artworkUrl?: string;
+  artworkFinalizationId?: string;
+  artworkMediaAssetId?: string;
+}
+
+/** Backwards-compatible native alias for the shared browser/server policy. */
+export const resolveAudioContentType = resolveCreatorAudioContentType;
+
+/** Keep a human-readable user-provided file title within the canonical 120-char field. */
+export function titleFromAudioFileName(fileName: string): string {
+  const basename = fileName.split(/[\\/]/).pop() ?? '';
+  const withoutExtension = basename.replace(/\.[^.]+$/, '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return (withoutExtension || 'Uploaded audio').slice(0, 120);
+}
+
+export function trackFromAudioUpload(
+  upload: { publicUrl: string; finalizationId: string; mediaAssetId?: string; durationMs?: number | null },
+  fileName: string,
+): AudioTrack {
+  const title = titleFromAudioFileName(fileName);
+  return {
+    id: upload.mediaAssetId ?? upload.finalizationId,
+    title,
+    durationMs: upload.durationMs ?? undefined,
+    uri: upload.publicUrl,
+    sourceType: 'upload',
+    finalizationId: upload.finalizationId,
+    mediaAssetId: upload.mediaAssetId,
+  };
 }
 
 /**
- * Default audio config: no library track, full original audio volume.
+ * Default audio config: no uploaded track, full original audio volume.
  */
 export const DEFAULT_AUDIO_CONFIG: AudioConfig = {
   trackId: null,

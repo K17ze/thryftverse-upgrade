@@ -151,7 +151,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       paddingVertical: Space.md - 2,
       borderRadius: Radius.lg,
       backgroundColor: colors.brand },

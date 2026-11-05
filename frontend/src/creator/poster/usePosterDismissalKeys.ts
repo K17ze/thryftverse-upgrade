@@ -152,8 +152,14 @@ export function usePosterDismissalKeys({
     if (showTemplates) { setShowTemplates(false); return true; }
     if (pickerMode) { setPickerMode(null); setEditingLayer(null); return true; }
     if (selectedLayerId) { selectLayer(null); return true; }
-    return false;
-  }, [multiSelectMode, exitMultiSelect, editingTextLayerId, showTextColorPicker, activeSheet, closeSheet, bottomSurface, cropMode, cutoutPreviewTarget, pageMenuIndex, showPreview, showTemplates, pickerMode, selectedLayerId, selectLayer, setBottomSurface, setCropMode, setCutoutPreviewTarget, setEditingLayer, setEditingTextLayerId, setPageMenuIndex, setPickerMode, setShowPreview, setShowTemplates, setShowTextColorPicker, setUserRequestedTimeline]);
+    // Nothing left to dismiss: this is an exit, and an exit must run the same
+    // unsaved-work guard the top bar and Escape use. Returning false here let the
+    // navigator pop the screen, leaving only the unmount-time best-effort autosave
+    // — which runs after the provider is already marked unmounted and swallows its
+    // own failure, so a failed write lost the draft silently.
+    handleBack();
+    return true;
+  }, [multiSelectMode, exitMultiSelect, editingTextLayerId, showTextColorPicker, activeSheet, closeSheet, bottomSurface, cropMode, cutoutPreviewTarget, pageMenuIndex, showPreview, showTemplates, pickerMode, selectedLayerId, selectLayer, setBottomSurface, setCropMode, setCutoutPreviewTarget, setEditingLayer, setEditingTextLayerId, setPageMenuIndex, setPickerMode, setShowPreview, setShowTemplates, setShowTextColorPicker, setUserRequestedTimeline, handleBack]);
 
   useFocusEffect(
     useCallback(() => {

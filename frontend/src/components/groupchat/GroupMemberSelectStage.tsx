@@ -17,11 +17,12 @@ import { AppButton } from '../ui/AppButton';
 import { Caption } from '../ui/Text';
 import { FlagshipScreen, FlagshipHeader } from '../flagship';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { HitSlop, Space } from '../../theme/designTokens';
 import { MIN_MEMBERS } from '../../utils/chatGroupHelpers';
 import type { SelectableUser } from '../../utils/chatGroupHelpers';
 import { createGroupChatStyles } from './createGroupChatStyles';
 import { GroupMemberSelectRow } from './GroupMemberSelectRow';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface GroupMemberSelectStageProps {
   searchQuery: string;
@@ -149,7 +150,7 @@ export function GroupMemberSelectStage({
           </Text>
           <Pressable
             onPress={onRetrySearch}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
             accessibilityLabel="Retry search"
           >

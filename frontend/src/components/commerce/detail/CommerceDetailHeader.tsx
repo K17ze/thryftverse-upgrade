@@ -10,7 +10,7 @@ import Reanimated, {
   type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, PressScale, HitSlop } from '../../../theme/designTokens';
+import { HitSlop, LetterSpacing, PressScale, Space } from '../../../theme/designTokens';
 import { IconSize } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
 import { TypographyV2 } from '../../../theme/typography.v2';
@@ -179,7 +179,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: -0.2,
     marginHorizontal: Space.xs },
   titleSpacer: {
     flex: 1 } });

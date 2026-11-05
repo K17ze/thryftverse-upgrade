@@ -19,7 +19,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Motion } from '../theme/motionTokens';
 import { useMotionConfig } from '../hooks/useMotionConfig';
-import { Space, FontFamily } from '../theme/designTokens';
+import { FontFamily, LetterSpacing, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AppIcon } from './common/AppIcon';
 
@@ -440,4 +440,4 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,
       color: colors.textInverse,
-      letterSpacing: 0.1 } });
+ } });

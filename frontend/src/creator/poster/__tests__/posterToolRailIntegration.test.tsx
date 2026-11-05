@@ -25,7 +25,7 @@ function fixture(
     pageCount: 1, cutoutSupported: false, showSafeZone: false, bottomSurface: 'tools',
     onEntryTypeChange: vi.fn(), setShowPreview: vi.fn(), setShowSafeZone: vi.fn(),
     setShowTemplates: vi.fn(), setSelectedClipId: vi.fn(), setUserRequestedTimeline: vi.fn(),
-    setBottomSurface: vi.fn(), setPickerMode: vi.fn(), setShowTextColorPicker: vi.fn(),
+    setBottomSurface: vi.fn(), setPickerMode: vi.fn(), setEditingLayer: vi.fn(), setShowTextColorPicker: vi.fn(),
     handleAddText: vi.fn(), handleAddStickers: vi.fn(), handleAddProduct: vi.fn(),
     handleAddEffects: vi.fn(), handleDraw: vi.fn(), handleAddFrame: vi.fn(),
     handleTimelineToggle: vi.fn(), handleEditLayer: vi.fn(), handleReorderLayer: vi.fn(),

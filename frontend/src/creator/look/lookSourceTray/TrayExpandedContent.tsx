@@ -11,11 +11,11 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  ActivityIndicator,
   type StyleProp,
   type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { FlagshipState } from '../../../components/flagship/FlagshipState';
 import Reanimated, { type SharedValue, type AnimatedStyle } from 'react-native-reanimated';
 import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
@@ -146,36 +146,42 @@ export function TrayExpandedContent({
         </View>
       )}
 
-      {/* Loading state — search or initial backend sync */}
+      {/* Loading state — compact FlagshipState grammar (wave-38): an inline
+          shimmer beside the line it belongs to, same as every other loading
+          surface in the app. */}
       {(isSearching || (isSyncing && activeTab !== 'search' && currentItems.length === 0)) && (
-        <View style={styles.stateContainer}>
-          <ActivityIndicator size="small" color={colors.brand} />
-          <Text style={[styles.stateText, { color: colors.textSecondary }]}>
-            {isSearching ? 'Searching…' : 'Loading items…'}
-          </Text>
-        </View>
+        <FlagshipState compact variant="loading" title={isSearching ? 'Searching…' : 'Loading items…'} />
       )}
 
-      {/* Error state — backend sync failure for non-search tabs */}
+      {/* Error state — the shared error glyph + copy; no button because the
+          tray's own pull gesture carries the retry ("Pull to retry."). */}
       {!isSearching && !isSyncing && lastError && activeTab !== 'search' && isEmpty && (
-        <View style={styles.stateContainer}>
-          <Text style={[styles.stateText, { color: colors.textSecondary }]}>
-            Couldn't load items. Pull to retry.
-          </Text>
-        </View>
+        <FlagshipState compact variant="error" title="Couldn't load items" subtitle="Pull to retry." />
       )}
 
-      {/* Empty state — text-only, no decorative icon */}
+      {/* Empty state (wave-38): the tab empties render through the shared
+          compact surface — copy preserved verbatim. The search-prompt line
+          stays plain inline copy: it is guidance beside the search field
+          while the user types, not a state surface. */}
       {!isSearching && !isSyncing && !(lastError && activeTab !== 'search') && isEmpty && (
-        <View style={styles.stateContainer}>
-          <Text style={[styles.stateText, { color: colors.textSecondary }]}>
-            {activeTab === 'foryou' && 'No recommendations available'}
-            {activeTab === 'closet' && 'No saved items yet'}
-            {activeTab === 'listings' && 'No active listings'}
-            {activeTab === 'search' && searchQuery.trim().length < 2 && 'Type to search products'}
-            {activeTab === 'search' && searchQuery.trim().length >= 2 && 'No products found'}
-          </Text>
-        </View>
+        activeTab === 'search' && searchQuery.trim().length < 2 ? (
+          <View style={styles.stateContainer}>
+            <Text style={[styles.stateText, { color: colors.textSecondary }]}>
+              Type to search products
+            </Text>
+          </View>
+        ) : (
+          <FlagshipState
+            compact
+            variant="empty"
+            title={
+              activeTab === 'foryou' ? 'No recommendations available'
+              : activeTab === 'closet' ? 'No saved items yet'
+              : activeTab === 'listings' ? 'No active listings'
+              : 'No products found'
+            }
+          />
+        )
       )}
 
       {/* Item thumbnails — horizontal scroll with draggable cards */}

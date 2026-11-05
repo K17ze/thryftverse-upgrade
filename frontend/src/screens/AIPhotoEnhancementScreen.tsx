@@ -109,7 +109,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
   /** 4:5 aspect ratio preview — marketplace standard (Depop, Vinted, Instagram). */
   const PREVIEW_HEIGHT = Math.round(SCREEN_W * (5 / 4));
   /** Media stage width — screen minus the scroll content horizontal padding. */
-  const MEDIA_WIDTH = SCREEN_W - Space.md * 2;
+  const MEDIA_WIDTH = SCREEN_W - Space.xl;
 
   const imageUri = route.params?.imageUri;
 
@@ -526,7 +526,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
               </View>
               <Pressable
                 onPress={handleCancelSubmit}
-                hitSlop={HitSlop.around(20)}
+                hitSlop={HitSlop.around(IconSize.md)}
                 accessibilityRole="button"
                 accessibilityLabel={t('actions.cancelEnhancement')}
               >
@@ -713,7 +713,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
               </Text>
               <Pressable
                 onPress={handleToggleCompare}
-                hitSlop={HitSlop.around(20)}
+                hitSlop={HitSlop.around(IconSize.md)}
                 accessibilityRole="button"
                 accessibilityLabel={isShowingAfter ? t('compareView.showOriginalA11y') : t('compareView.showEnhancedA11y')}
               >
@@ -940,7 +940,7 @@ function createStyles(colors: ThemeColors, previewHeight: number) {
       borderTopWidth: Stroke.hairline, borderTopColor: colors.borderSubtle },
     toolStripContent: { gap: Space.sm, paddingRight: Space.md },
     toolChip: {
-      paddingHorizontal: Space.md, paddingVertical: Space.sm + 2,
+      paddingHorizontal: Space.md, paddingVertical: Space.smPlus,
       borderRadius: Radius.md, borderWidth: Stroke.standard },
     toolChipText: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily },
     // Presets — contextual, not a competing rail

@@ -75,7 +75,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       backgroundColor: colors.brand,
       justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: Space.xs + 2 },
+      paddingHorizontal: Space.xsSm },
     quickActionBadgeText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -118,7 +118,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       color: colors.textPrimary },
     rowBody: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     separator: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,

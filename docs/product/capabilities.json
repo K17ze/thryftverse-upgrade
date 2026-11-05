@@ -1,0 +1,3752 @@
+{
+  "schemaVersion": 1,
+  "sourceAudit": {
+    "file": "docs/audits/2026-10-29-feature-parity/findings.json",
+    "commit": "3f585da1f84b569a101a5dbd3664cd024724f1a6",
+    "date": "2026-10-29"
+  },
+  "assessmentSemantics": {
+    "reported_implemented": "A dated implementation report and linked semantic test command exist; this does not imply production runtime/provider availability.",
+    "reported_partial": "A report records an intentionally incomplete or limited implementation.",
+    "platform_scoped": "A client/runtime limitation is explicitly documented.",
+    "audit_corrected": "A follow-up report corrects the audit claim and records actual behavior.",
+    "documented": "Mode/deployment semantics are described, but this is not runtime proof.",
+    "audit_snapshot_unverified": "No current implementation report plus semantic verification is indexed for this finding."
+  },
+  "checks": {
+    "capability-governance": {
+      "command": "npm run product:capabilities:check",
+      "testFiles": [
+        "scripts/verify-product-capabilities.mjs"
+      ]
+    },
+    "shared-contract-corpus": {
+      "command": "npm run parity:contracts",
+      "testFiles": [
+        "backend/api/src/__tests__/coOwnSharedContracts.test.ts",
+        "backend/api/src/__tests__/listingTemplateParity.test.ts",
+        "backend/api/src/__tests__/transferContracts.test.ts",
+        "frontend/src/__tests__/featureParityServices.test.ts",
+        "frontend/src/services/transferAttempt.test.ts",
+        "web/src/parity-tests/webCoreParity.test.ts"
+      ]
+    },
+    "api-contract-corpus": {
+      "command": "npm --prefix backend/api run test:contracts",
+      "testFiles": [
+        "backend/api/src/__tests__/coOwnSharedContracts.test.ts",
+        "backend/api/src/__tests__/listingTemplateParity.test.ts",
+        "backend/api/src/__tests__/transferContracts.test.ts",
+        "backend/api/src/__tests__/notificationSystem.test.ts",
+        "backend/api/src/support/__tests__/conversationPagination.test.ts"
+      ]
+    },
+    "api-push-routes": {
+      "command": "npm --prefix backend/api run test:vitest -- src/routes/notificationsWebPush.test.ts src/lib/webPushDelivery.test.ts",
+      "testFiles": [
+        "backend/api/src/routes/notificationsWebPush.test.ts",
+        "backend/api/src/lib/webPushDelivery.test.ts"
+      ]
+    },
+    "web-core-parity": {
+      "command": "npm --prefix web run test:parity -- --run src/parity-tests/webCoreParity.test.ts",
+      "testFiles": [
+        "web/src/parity-tests/webCoreParity.test.ts"
+      ]
+    },
+    "web-checkout-postage": {
+      "command": "npm --prefix web run test:parity -- --run src/parity-tests/checkoutCombinedPostage.test.ts",
+      "testFiles": [
+        "web/src/parity-tests/checkoutCombinedPostage.test.ts"
+      ]
+    },
+    "creator-agent-routes": {
+      "command": "npm --prefix backend/api run test:creator-lifecycle",
+      "testFiles": [
+        "backend/api/src/__tests__/bots.test.ts",
+        "backend/api/src/__tests__/creatorSchedules.test.ts"
+      ]
+    },
+    "coown-integration": {
+      "command": "npm --prefix backend/api run test:integration",
+      "testFiles": [
+        "backend/api/src/integration/coOwnIssuanceResponse.test.ts",
+        "backend/api/src/integration/coOwnRecurringExecution.test.ts",
+        "backend/api/src/integration/coOwnStatements.test.ts"
+      ]
+    },
+    "moodboard-integration": {
+      "command": "npm --prefix backend/api run test:integration",
+      "testFiles": [
+        "backend/api/src/integration/moodboardParity.integration.test.ts"
+      ]
+    },
+    "native-transfer": {
+      "command": "npm --prefix frontend test -- --run src/__tests__/featureParityServices.test.ts src/services/transferAttempt.test.ts",
+      "testFiles": [
+        "frontend/src/__tests__/featureParityServices.test.ts",
+        "frontend/src/services/transferAttempt.test.ts"
+      ]
+    },
+    "native-coown": {
+      "command": "npm --prefix frontend test -- --run src/utils/tradeFlow.coown.test.ts src/services/marketApi.coown.test.ts",
+      "testFiles": [
+        "frontend/src/utils/tradeFlow.coown.test.ts",
+        "frontend/src/services/marketApi.coown.test.ts"
+      ]
+    },
+    "creator-parity": {
+      "command": "npm --prefix web run test:parity",
+      "testFiles": [
+        "web/src/parity-tests/creatorDocumentMigration.test.ts",
+        "web/src/parity-tests/webCoreParity.test.ts"
+      ]
+    },
+    "shared-domain": {
+      "command": "npm run parity:domain",
+      "testFiles": [
+        "packages/domain/parity.test.cjs",
+        "packages/domain/attempts.test.cjs",
+        "packages/domain/coownScreener.test.cjs"
+      ]
+    },
+    "web-moodboard": {
+      "command": "npm --prefix web run test:parity -- --run src/parity-tests/moodboardParity.test.ts",
+      "testFiles": [
+        "web/src/parity-tests/moodboardParity.test.ts"
+      ]
+    },
+    "search-suggestions": {
+      "command": "npm run parity:search",
+      "testFiles": [
+        "frontend/src/__tests__/searchSuggestionsParity.test.ts",
+        "web/src/parity-tests/searchSuggestionsParity.test.ts"
+      ]
+    },
+    "auction-bid-terms": {
+      "command": "npm --prefix web run test:parity -- --run src/parity-tests/auctionBidTermsParity.test.ts",
+      "testFiles": [
+        "web/src/parity-tests/auctionBidTermsParity.test.ts"
+      ]
+    },
+    "web-session-boundary": {
+      "command": "npm --prefix web run test:parity -- --run src/parity-tests/authSessionBoundary.test.ts",
+      "testFiles": [
+        "web/src/parity-tests/authSessionBoundary.test.ts"
+      ]
+    },
+    "creator-timeline": {
+      "command": "npm --prefix web run test:parity -- --run src/parity-tests/canonicalTimelineModel.test.ts",
+      "testFiles": [
+        "web/src/parity-tests/canonicalTimelineModel.test.ts"
+      ]
+    },
+    "native-session-boundary": {
+      "command": "npm --prefix frontend test -- --run src/__tests__/apiSessionGeneration.test.ts src/__tests__/authHydrationOwnership.test.ts src/store/storePersistence.test.ts src/store/accountIsolation.store.test.ts src/__tests__/profileMediaAccountScope.test.tsx src/__tests__/profileMediaPersistenceConcurrency.test.ts",
+      "testFiles": [
+        "frontend/src/__tests__/apiSessionGeneration.test.ts",
+        "frontend/src/__tests__/authHydrationOwnership.test.ts",
+        "frontend/src/store/storePersistence.test.ts",
+        "frontend/src/store/accountIsolation.store.test.ts",
+        "frontend/src/__tests__/profileMediaAccountScope.test.tsx",
+        "frontend/src/__tests__/profileMediaPersistenceConcurrency.test.ts"
+      ]
+    },
+    "native-offline-ownership": {
+      "command": "npm --prefix frontend test -- --run src/__tests__/offlineQueueOwnership.test.ts src/__tests__/accountScopedOutboxes.test.ts src/__tests__/storageDbAccountScope.test.ts",
+      "testFiles": [
+        "frontend/src/__tests__/offlineQueueOwnership.test.ts",
+        "frontend/src/__tests__/accountScopedOutboxes.test.ts",
+        "frontend/src/__tests__/storageDbAccountScope.test.ts"
+      ]
+    },
+    "native-settings-ownership": {
+      "command": "npm --prefix frontend test -- --run src/__tests__/settingsPreferences.test.ts src/__tests__/settingsPreferencesAccountIsolation.test.tsx",
+      "testFiles": [
+        "frontend/src/__tests__/settingsPreferences.test.ts",
+        "frontend/src/__tests__/settingsPreferencesAccountIsolation.test.tsx"
+      ]
+    },
+    "web-creator-recovery": {
+      "command": "npm --prefix web run test:parity -- --run src/parity-tests/localDraftRecovery.test.ts src/parity-tests/compositionPreviewModel.test.ts",
+      "testFiles": [
+        "web/src/parity-tests/localDraftRecovery.test.ts",
+        "web/src/parity-tests/compositionPreviewModel.test.ts"
+      ]
+    }
+  },
+  "capabilities": [
+    {
+      "id": "MODE-01",
+      "domain": "Modes and documentation",
+      "priority": "P2",
+      "title": "Production selects data mode differently",
+      "assessment": "documented",
+      "assessmentReports": [
+        "docs/product/README.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/native-mode-boundary.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/constants/runtimeFlags.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/dataMode.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "native-session-boundary"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Next.js production requires an API URL unless fixture mode is explicitly selected; Expo non-development builds force production mode.",
+      "auditSnapshot": {
+        "kind": "Configuration difference",
+        "baselineDifference": "Expo forces production mode outside development. Next.js resolveDataMode honours an explicit fixture value and defaults to fixture without an API URL, irrespective of NODE_ENV.",
+        "repairTarget": "Declare supported deployment modes and make the production demo/live distinction explicit in build validation."
+      }
+    },
+    {
+      "id": "MODE-02",
+      "domain": "Modes and documentation",
+      "priority": "P3",
+      "title": "Standalone pool changes disappear on a hard reload",
+      "assessment": "documented",
+      "assessmentReports": [
+        "docs/product/README.md"
+      ],
+      "nativeEntrypoints": [],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/hooks/syndicate-queries.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/store/settingsPrefs.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Fixture persistence is local/browser-specific; standalone fixture pools are not a PostgreSQL persistence test.",
+      "auditSnapshot": {
+        "kind": "Mode gap",
+        "baselineDifference": "Web fixture pools use the React Query cache as their session database; live pools persist in PostgreSQL. Other fixture settings use localStorage, so fixture durability is inconsistent between departments.",
+        "repairTarget": "Document and label fixture durability; use live mode with the same seeded account for functional parity acceptance."
+      }
+    },
+    {
+      "id": "DOC-01",
+      "domain": "Modes and documentation",
+      "priority": "P3",
+      "title": "Repository documentation overstates shipped parity",
+      "assessment": "documented",
+      "assessmentReports": [
+        "docs/product/README.md"
+      ],
+      "nativeEntrypoints": [],
+      "browserEntrypoints": [
+        {
+          "file": "web/README.md",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/index.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "capability-governance"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Documented deployment/mode semantics; runtime environment must still be checked for the selected deployment.",
+      "auditSnapshot": {
+        "kind": "Documentation discrepancy",
+        "baselineDifference": "Root README lists co-own tax and recurring-order screens that do not exist in the current screen inventory. Web README claims 1:1 replication and says syndicates stay fixture-only in live mode, while live syndicate services and registered backend routes exist.",
+        "repairTarget": "Generate the capability map from a maintained feature contract and correct the README claims."
+      }
+    },
+    {
+      "id": "CO-01",
+      "domain": "Co-own",
+      "priority": "P1",
+      "title": "Mobile issuance loses the newly created asset ID",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/marketApi.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/screens/CreateSyndicateScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/coownIssuance.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/coown.js",
+          "relation": "runtime_response_parser"
+        },
+        {
+          "file": "packages/contracts/coown.responses.json",
+          "relation": "shared_response_corpus"
+        },
+        {
+          "file": "packages/contracts/listingTemplates.js",
+          "relation": "shared_contract"
+        },
+        {
+          "file": "packages/contracts/transfers.js",
+          "relation": "runtime_response_parser"
+        },
+        {
+          "file": "packages/contracts/transfers.responses.json",
+          "relation": "shared_response_corpus"
+        }
+      ],
+      "backendHandlers": [
+        "backend/api/src/routes/coOwn.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Contract defect",
+        "baselineDifference": "POST /co-own/assets returns {ok, asset:{id,...}}. Mobile types the response as {ok,assetId} and reads result.assetId. Web reads payload.asset and maps its id.",
+        "repairTarget": "Map and validate asset.id in the mobile adapter, and cover create â†’ sign â†’ live market with the real response shape."
+      }
+    },
+    {
+      "id": "CO-02",
+      "domain": "Co-own",
+      "priority": "P1",
+      "title": "Issuance has no authoritative retry/replay flow",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/CreateSyndicateScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/coown/create/useCreateCoOwnWorkflow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/coown.js",
+          "relation": "shared_contract"
+        }
+      ],
+      "backendHandlers": [
+        "backend/api/src/routes/coOwn.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Recovery defect",
+        "baselineDifference": "Web holds a client issuance id; mobile supplies none. The backend nevertheless checks listing.status === active and inserts a fresh asset without a replay branch. A committed first request pauses the listing, so retrying the same web id is not an idempotent replay either.",
+        "repairTarget": "Persist the attempt and resolve it by stable id or listing before retrying; implement server replay before the active-listing gate."
+      }
+    },
+    {
+      "id": "CO-03",
+      "domain": "Co-own",
+      "priority": "P1",
+      "title": "Mobile cannot resume recourse signing after leaving issuance",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/CreateSyndicateScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/hooks/coown-queries.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/coown/asset/trading/TradeMarketNotices.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/coown.js",
+          "relation": "shared_contract"
+        }
+      ],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing mobile flow",
+        "baselineDifference": "Mobile stores createdAssetId only in component state and only signs inside CreateSyndicateScreen. Web lists the issuer's preview markets and offers a PreviewPanel signature action on asset detail.",
+        "repairTarget": "Add issuer preview discovery and a detail-page signing action; restore interrupted creation by asset id."
+      }
+    },
+    {
+      "id": "CO-04",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Mobile issuance omits much of the trust dossier",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/CreateSyndicateScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/coown/create/issueDraft.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/coown.js",
+          "relation": "shared_contract"
+        }
+      ],
+      "backendHandlers": [
+        "backend/api/src/routes/coOwn.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Feature depth difference",
+        "baselineDifference": "Web authors provenance, condition grade, appraisal value/date/valuer, custody policy reference/coverage, issuer jurisdiction and buyer-protection terms. Mobile's create payload submits a smaller legal-vehicle/custodian/authenticity subset despite its service type supporting the additional fields.",
+        "repairTarget": "Use one issuance field contract and mirror validated fields, provenance labels and review steps."
+      }
+    },
+    {
+      "id": "CO-05",
+      "domain": "Co-own",
+      "priority": "P3",
+      "title": "Mobile duplicates limits instead of reading co-own policy",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/CreateSyndicateScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/utils/tradeFlow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/coown/asset/trading/useTradeWorkflow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/coown.js",
+          "relation": "shared_contract"
+        }
+      ],
+      "backendHandlers": [
+        "backend/api/src/lib/commercePolicies.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Policy integration debt",
+        "baselineDifference": "Mobile issuance hardcodes MAX_UNITS=20 and tradeFlow hardcodes CO_OWN_MAX_UNITS=20. Web reads /co-own/policy for issuance/order limits. The current backend values are also 20.",
+        "repairTarget": "Read the versioned policy on both clients and keep fallback/default presentation separate from enforced values."
+      }
+    },
+    {
+      "id": "CO-06",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Default limit-order duration differs",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/TradeScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/coown/asset/trading/useTradeWorkflow.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/coown.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/coown.js",
+          "relation": "shared_contract"
+        }
+      ],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Behavior difference",
+        "baselineDifference": "Mobile initializes ticketDuration to GFD; web initializes duration to gtc, mapped to GTC90.",
+        "repairTarget": "Choose one product default and test that both tickets submit the same timeInForce."
+      }
+    },
+    {
+      "id": "CO-07",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Web market screener is deeper than mobile leaderboard",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/AssetLeaderboardScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/coown/LeaderboardView.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/coownWindow.js",
+          "relation": "shared_contract"
+        },
+        {
+          "file": "packages/domain/coownScreener.js",
+          "relation": "shared_contract"
+        }
+      ],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Feature depth difference",
+        "baselineDifference": "Web supports sortable price/move/volume/holders/allocation columns and 24h/7d/30d candle windows with sparklines. Mobile maps a reduced asset subset into most-available, top-allocated and newest top-five lists.",
+        "repairTarget": "Define the shared screener capabilities and port the missing comparisons to mobile."
+      }
+    },
+    {
+      "id": "CO-08",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Leaderboard rankings use different incomplete universes",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/AssetLeaderboardScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/hooks/coown-queries.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/coown/LeaderboardView.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/coownWindow.js",
+          "relation": "shared_contract"
+        },
+        {
+          "file": "packages/domain/coownScreener.js",
+          "relation": "shared_contract"
+        }
+      ],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Pagination defect",
+        "baselineDifference": "Mobile requests one page of 120 assets. Web leaderboard uses useCoOwnAssets(), which reads one default page and drops nextCursor. Backend assets default to 80; neither leaderboard traverses the catalogue.",
+        "repairTarget": "Add a server-ranked screener or paged complete read with a visible scope/continuation."
+      }
+    },
+    {
+      "id": "CO-09",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Portfolio analysis differs in both directions",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/components/portfolio/PortfolioInsightsTab.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/coown/PortfolioView.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Feature depth difference",
+        "baselineDifference": "Mobile has a dedicated Insights tab for allocation by class/issuer, performers and P&L decomposition. Web portfolio adds issued-market discovery, embedded settlements, open orders and account activity; it does not port the native Insights components.",
+        "repairTarget": "Retain platform-appropriate layouts while specifying the same information and actions as required portfolio capabilities."
+      }
+    },
+    {
+      "id": "CO-10",
+      "domain": "Co-own",
+      "priority": "P3",
+      "title": "Only mobile marks the viewer's own order-book levels",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/components/coown/CoOwnOrderBook.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/coown/asset/OrderBookPanel.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Feature depth difference",
+        "baselineDifference": "Mobile CoOwnOrderBook accepts yourBidPrices/yourAskPrices and annotates levels. Web OrderBookPanel only takes the public book, last price, trades and a level-selection callback.",
+        "repairTarget": "Derive own-price markers from authenticated open orders and render them in the web ladder."
+      }
+    },
+    {
+      "id": "CO-11",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Mobile pool directory pagination — surface retired",
+      "assessment": "audit_corrected",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/marketApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/hooks/syndicate-queries.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Retired by removal, not by a code fix: the co-own group-buy pools were pruned on both clients (web /co-own/pools* redirect to /co-own; the native pool screens, route types and deep links were deleted). The 50-pool pagination defect no longer has a surface to describe.",
+      "auditSnapshot": {
+        "kind": "Retired surface",
+        "baselineDifference": "SyndicatePoolsScreen calls listSyndicates with POOL_LIMIT=50. The adapter returns items only. Web follows the syndicate cursor, bounded to five pages of 200.",
+        "repairTarget": "Expose nextCursor on mobile and use owner-scoped reads or explicit pagination on both clients.",
+        "correction": "The audited screen (SyndicatePoolsScreen) was removed with the pools feature, so no pagination repair is applicable. Recorded as corrected-by-removal so the index stops pointing at a deleted file."
+      }
+    },
+    {
+      "id": "CO-12",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Web drops distribution-history continuation",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/DistributionHistoryScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/coown.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/coOwn.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Pagination defect",
+        "baselineDifference": "Mobile distribution APIs/screens carry nextCursor and load more. Web fetchCoOwnDistributions has no cursor/limit options and returns items/aggregates only, despite backend cursor support.",
+        "repairTarget": "Carry nextCursor through the web service and query layer; compute YTD from a complete scoped read or backend aggregate."
+      }
+    },
+    {
+      "id": "CO-13",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Mobile drops anonymous distribution aggregates",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/marketApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/hooks/coown-queries.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/coown.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Response projection gap",
+        "baselineDifference": "Backend distributions returns per-user items for authenticated callers and asset aggregates for anonymous callers. Web preserves both shapes; mobile ListDistributionsResponse/fetchCoOwnDistributions exposes items and cursor only.",
+        "repairTarget": "Model scope and aggregates on mobile and render aggregate history without implying a personal entitlement."
+      }
+    },
+    {
+      "id": "CO-14",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Recurring orders have backend CRUD but no consumer UI",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/coOwn.ts"
+      ],
+      "backendRoutes": [
+        {
+          "file": "backend/api/src/routes/coOwn.ts",
+          "method": "POST",
+          "path": "/co-own/recurring-orders"
+        }
+      ],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing client flow",
+        "baselineDifference": "Backend registers list/create/cancel recurring orders. Neither mobile nor web has a matching route, service call or management screen in the source census.",
+        "repairTarget": "Resolve CO-15 before exposing scheduling, then implement shared create/list/pause-or-cancel acceptance flows."
+      }
+    },
+    {
+      "id": "CO-15",
+      "domain": "Co-own",
+      "priority": "P1",
+      "title": "Recurring orders are stored but never executed by repository code",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/coOwn.ts",
+        "backend/api/src/db/migrations/106_user_settings_privacy.sql",
+        "backend/api/src/lib/commercePolicies.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Incomplete backend feature",
+        "baselineDifference": "The recurring-order table is inserted/listed/deactivated in coOwn.ts. No worker, scheduler or library consumes it, advances next_execution_at or increments executions_count. Creation accepts up to 10,000 units while normal order policy caps at 20.",
+        "repairTarget": "Implement a tested, idempotent scheduler using normal eligibility/reservation/settlement rules and the versioned order cap."
+      }
+    },
+    {
+      "id": "CO-16",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Annual co-own statement has no mobile or web entry point",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/users.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing client flow",
+        "baselineDifference": "GET /users/me/co-own/tax-documents exists, but neither consumer client calls it or exposes a statement screen. README advertises the feature.",
+        "repairTarget": "Repair CO-17 through CO-19, then provide the same downloadable statement and year selection on both clients."
+      }
+    },
+    {
+      "id": "CO-17",
+      "domain": "Co-own",
+      "priority": "P1",
+      "title": "Statement queries a table absent from the migration schema",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/users.ts",
+        "backend/api/src/routes/coOwn.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Schema/route defect",
+        "baselineDifference": "The statement buys/sells queries read coown_executions with buyer_user_id/seller_user_id, price_gbp_minor and executed_at. The repository defines and settles trading in coOwn_trades; coown_executions occurs only in these two statement queries, with no table/view declaration.",
+        "repairTarget": "Build the statement from the canonical settled-trade/holding ledgers and test it against the migration-created schema."
+      }
+    },
+    {
+      "id": "CO-18",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Statement excludes the final day of its declared year",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/users.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Date-boundary defect",
+        "baselineDifference": "The route sets endDate to April 5 and filters executed_at/created_at < endDate. A date-only bound resolves to the beginning of that day, rather than including it.",
+        "repairTarget": "Use a documented half-open interval ending April 6 and test records on both boundaries."
+      }
+    },
+    {
+      "id": "CO-19",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Statement labels net purchases/sales as realised P&L",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/coOwnPortfolio.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/users.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Accounting projection defect",
+        "baselineDifference": "The route computes realizedPnl = totalSells - totalBuys for the selected period instead of using disposed-unit cost basis or the canonical realised-P&L projection.",
+        "repairTarget": "Reuse the settled cost-basis calculation and validate hold-only, partial-sale and cross-period scenarios."
+      }
+    },
+    {
+      "id": "CO-20",
+      "domain": "Co-own",
+      "priority": "P3",
+      "title": "Fixture pools debit GBP while live pools escrow 1ZE",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/hooks/syndicate-queries.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/syndicates.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Mode gap",
+        "baselineDifference": "Fixture contribution validation/debits use the GBP wallet. Live syndicate contributions use the 1ZE position and can fail INSUFFICIENT_1ZE_BALANCE.",
+        "repairTarget": "Make parity fixtures model the same settlement asset and reserved-balance rules, and keep illustrative demos labelled."
+      }
+    },
+    {
+      "id": "PAY-01",
+      "domain": "Wallet and checkout",
+      "priority": "P1",
+      "title": "Web cannot add a new tokenised payment card",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/paymentSheetFlow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/checkout/useCheckoutInstruments.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/settings/PaymentMethodsView.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [
+        {
+          "file": "backend/api/src/routes/v2.ts",
+          "method": "POST",
+          "path": "/v2/payments/setup-intents"
+        }
+      ],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "Stripe configuration is required for browser card authentication where that provider rail is used."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web flow",
+        "baselineDifference": "Mobile has the provider setup/payment-sheet path. Web checkout addPaymentMethod throws a tokenisation-unavailable error and settings directs users to add cards in the app; fixture mode has an add-card UI.",
+        "repairTarget": "Implement a supported browser tokenisation flow with the same server setup contract."
+      }
+    },
+    {
+      "id": "PAY-02",
+      "domain": "Wallet and checkout",
+      "priority": "P1",
+      "title": "Web cannot complete native card-authentication handoffs",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/paymentSheetFlow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/commerce/payments.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/package.json",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [
+        {
+          "file": "backend/api/src/routes/v2.ts",
+          "method": "POST",
+          "path": "/v2/payments/orders/:orderId/sheet"
+        }
+      ],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "Stripe configuration is required for browser card authentication where that provider rail is used."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web flow",
+        "baselineDifference": "Web payment handling can confirm saved methods server-side and poll settlement, but it has no Stripe browser confirmation/SCA surface. Native presents PaymentSheet and handles its result.",
+        "repairTarget": "Support browser next_action/SCA or a real hosted-checkout return flow; verify both ordinary and authentication-required cards."
+      }
+    },
+    {
+      "id": "PAY-03",
+      "domain": "Wallet and checkout",
+      "priority": "P1",
+      "title": "Web conversion loses unresolved attempt identity on remount",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/convertSubmissionSession.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/wallet/useConvertWorkflow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "Stripe configuration is required for browser card authentication where that provider rail is used."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Recovery defect",
+        "baselineDifference": "Mobile persists an owner-scoped unresolved conversion command and idempotency key. Web keeps only useRef<string|null>, which is lost when the page remounts or reloads.",
+        "repairTarget": "Persist the unresolved command/key before sending and block a new command until exact reconciliation."
+      }
+    },
+    {
+      "id": "PAY-04",
+      "domain": "Wallet and checkout",
+      "priority": "P1",
+      "title": "Web conversion status check does not identify the operation",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/hooks/wallet/useConvertSubmission.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/wallet/useConvertWorkflow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [
+        {
+          "file": "backend/api/src/index.ts",
+          "method": "GET",
+          "path": "/wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey"
+        }
+      ],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "Stripe configuration is required for browser card authentication where that provider rail is used."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Recovery defect",
+        "baselineDifference": "Mobile looks up a conversion by idempotency key. Web Check status refreshes pockets and returns to amount entry; an amount/direction change clears the old key in an effect.",
+        "repairTarget": "Use the backend by-key result, retain the command fingerprint, and reconcile before allowing edits or a new key."
+      }
+    },
+    {
+      "id": "PAY-05",
+      "domain": "Wallet and checkout",
+      "priority": "P2",
+      "title": "Recipient transfers are web-only",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/WalletSendScreen.tsx",
+          "relation": "implementation_entrypoint"
+        },
+        {
+          "file": "frontend/src/services/transfersApi.ts",
+          "relation": "shared-contract_adapter"
+        },
+        {
+          "file": "frontend/src/services/transferAttempt.ts",
+          "relation": "durable_recovery"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/fx.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/wallet/send/BeneficiaryForm.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/transfers.js",
+          "relation": "runtime_response_parser"
+        },
+        {
+          "file": "packages/contracts/transfers.responses.json",
+          "relation": "shared_response_corpus"
+        }
+      ],
+      "backendHandlers": [
+        "backend/api/src/routes/fxWallet.ts"
+      ],
+      "backendRoutes": [
+        {
+          "file": "backend/api/src/routes/fxWallet.ts",
+          "method": "GET",
+          "path": "/users/:userId/beneficiaries"
+        },
+        {
+          "file": "backend/api/src/routes/fxWallet.ts",
+          "method": "POST",
+          "path": "/users/:userId/beneficiaries"
+        },
+        {
+          "file": "backend/api/src/routes/fxWallet.ts",
+          "method": "DELETE",
+          "path": "/users/:userId/beneficiaries/:beneficiaryId"
+        },
+        {
+          "file": "backend/api/src/routes/fxWallet.ts",
+          "method": "GET",
+          "path": "/transfers"
+        },
+        {
+          "file": "backend/api/src/routes/fxWallet.ts",
+          "method": "POST",
+          "path": "/transfers"
+        },
+        {
+          "file": "backend/api/src/routes/fxWallet.ts",
+          "method": "GET",
+          "path": "/transfers/:transferId"
+        },
+        {
+          "file": "backend/api/src/routes/fxWallet.ts",
+          "method": "POST",
+          "path": "/transfers/:transferId/cancel"
+        }
+      ],
+      "semanticChecks": [
+        "native-transfer",
+        "api-contract-corpus"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "Stripe configuration is required for browser card authentication where that provider rail is used."
+        ]
+      },
+      "runtimeLimit": "Native and browser use the same beneficiary/transfer parser and the native persists an exact owner-scoped attempt before sending. Provider rails and wallet capability gates remain server-controlled; no provider-backed production transfer smoke test is recorded.",
+      "auditSnapshot": {
+        "kind": "Missing mobile flow",
+        "baselineDifference": "Web provides saved beneficiary create/list/delete and transfer create/list/cancel on /wallet/send. Native fxApi/navigation has no beneficiaries or /transfers integration.",
+        "repairTarget": "Port the beneficiary and quoted-transfer flows, capability gates, status history and cancellation to mobile."
+      }
+    },
+    {
+      "id": "PAY-06",
+      "domain": "Wallet and checkout",
+      "priority": "P2",
+      "title": "Web top-up can reach a native-checkout dead end",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/paymentSheetFlow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/wallet/AddMoneyLiveFlow.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/walletTopup.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "Stripe configuration is required for browser card authentication where that provider rail is used."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Platform handoff gap",
+        "baselineDifference": "The live top-up flow handles hosted-provider redirects, but a Stripe PaymentSheet response produces a native_checkout state because the browser cannot consume the native SDK payload. Mobile consumes that payload.",
+        "repairTarget": "Provide an executable web checkout handoff for each advertised funding rail and capability-gate unavailable combinations before collecting input."
+      }
+    },
+    {
+      "id": "CRE-01",
+      "domain": "Creator",
+      "priority": "P2",
+      "title": "Web poster authoring supports a single frame",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/creator/studio/context/usePosterFrames.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/creator/poster/usePosterTimeline.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/create/PosterComposer.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Canonical browser authoring creates and edits up to ten photo/video frames with reorder, duration and transition controls. Legacy LookComposer/PosterComposer remain single-frame compatibility paths; use the canonical editor for multi-frame authoring.",
+      "auditSnapshot": {
+        "kind": "Feature depth difference",
+        "baselineDifference": "Web PosterComposer publishes frames:[one media frame]. Native has the multi-page/frame composition store and poster timeline.",
+        "repairTarget": "Specify and implement multi-frame add/reorder/duration controls with the same publication contract."
+      }
+    },
+    {
+      "id": "CRE-02",
+      "domain": "Creator",
+      "priority": "P2",
+      "title": "Web composer lacks native layered creative tools",
+      "assessment": "reported_partial",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/web-final.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/creator/tools/text/TextEditorSheet.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/creator/tools/drawing/DrawingCompositionStage.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/create/LookComposer.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/creator/document.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Both clients share the text, brush and filter catalogs. Browser authors common canonical text, drawing, sticker, media-overlay, audio and effect fields; browser brush previews now consume native pure geometry/stamp helpers. SVG texture/eraser feedback remains approximate. The native AI registry is deterministic recipes with ML unavailable by default; genuine enhancement is provider/capability gated on both clients. Arbitrary effect-graph authoring and complete live composition preview remain limited. See web-final.md for the exact working controls and remaining gaps.",
+      "auditSnapshot": {
+        "kind": "Feature depth difference",
+        "baselineDifference": "Web authoring is media/title/caption/audience/product tags. Native offers composited text, drawing, stickers and effect tools through Creator Studio. The web composition schema/viewer is substantially richer than the web authoring controls.",
+        "repairTarget": "Publish an author/editor/viewer capability matrix and implement the required web layer tools against canonical documents."
+      }
+    },
+    {
+      "id": "CRE-03",
+      "domain": "Creator",
+      "priority": "P2",
+      "title": "Native video editing has no web composer equivalent",
+      "assessment": "reported_partial",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/web-timeline.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/creator/poster/keyframes/KeyframeEditor.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/creator/poster/speedcurves/SpeedCurveEditor.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/creator/core/audio/AudioMixer.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/create/PosterComposer.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/domain/creatorAudioContract.js",
+          "relation": "shared_contract"
+        }
+      ],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity",
+        "creator-timeline"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Browser authors trim, speed curves, keyframes, transitions and audio mix fields, and now has a visual frame/layer timeline with scrubbing, reorder and accessible timing controls. Local HTML media preview supports one primary media and one music layer per frame plus text overlays. Other overlay composition, transition interpolation, native-only processors and complete preview/export equivalence remain limited; MP4 text is rendered at rest on both clients. See the timeline report for exact timing and playback verification.",
+      "auditSnapshot": {
+        "kind": "Feature depth difference",
+        "baselineDifference": "Native includes keyframes, speed curves, transitions, timeline controls and an audio mixer. Web composers upload a clip and submit media/caption fields without this editing model.",
+        "repairTarget": "Choose the required editing subset and carry its serialization, preview and export support through both clients."
+      }
+    },
+    {
+      "id": "CRE-04",
+      "domain": "Creator",
+      "priority": "P2",
+      "title": "Drafts use separate native and web entity models",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/creatorDocumentsApi.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/creator/publish/publishExecution.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/creator.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/create/CreateFlow.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/creator/localDraftRecovery.ts",
+          "relation": "implementation"
+        },
+        {
+          "file": "web/src/lib/creator/ownerGeneration.ts",
+          "relation": "implementation"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity",
+        "web-creator-recovery"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Canonical drafts and invitations are discoverable/resumable on both clients and edit through the canonical document route. Legacy drafts remain readable/resumable on the legacy entity path. This closes the original draft-model parity target; field-level merge and historical snapshot restore are not provided by either client.",
+      "auditSnapshot": {
+        "kind": "Persistence model difference",
+        "baselineDifference": "Native persists canonical /creator/documents with lockVersion/documentHash and publishes from them. Web draft tray loads legacy look/poster rows with status=draft and writes those entity endpoints.",
+        "repairTarget": "Unify draft listing/resume around canonical documents and versioned editing capabilities; retain explicit migration for old drafts."
+      }
+    },
+    {
+      "id": "CRE-05",
+      "domain": "Creator",
+      "priority": "P2",
+      "title": "Scheduled creator publication is native-only",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/creator/publish/useCreatorPublishWorkflow.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/services/creatorPublicationsApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/create/PosterComposer.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web flow",
+        "baselineDifference": "Native creator publishing persists a schedule attempt and calls schedulePublication with dueAt and an idempotency key. Web create exposes immediate publish/save draft and does not call creator document scheduling endpoints.",
+        "repairTarget": "Expose schedule/resume/cancel with shared attempt lookup and server status."
+      }
+    },
+    {
+      "id": "CRE-06",
+      "domain": "Creator",
+      "priority": "P3",
+      "title": "Creator collaboration/presence is not a completed consumer feature",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/creatorPublicationsApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/creatorPublications.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Both editors expose collaborator discovery, invite/role/remove, presence, revisions and operation history. Conflict recovery reloads the latest server revision; field-level merge and historical restore are additional features absent from both clients, not original cross-surface parity gaps.",
+      "auditSnapshot": {
+        "kind": "API-only capability",
+        "baselineDifference": "Backend and mobile service adapters implement creator collaborators, role changes, operation log and presence. Production-source reference checks find those mobile adapter functions only at their definitions; web has no corresponding document API integration. Moodboard collaboration is a separate, implemented feature.",
+        "repairTarget": "Decide whether document collaboration is in scope; if so, build discoverable permission/invite/presence flows on both clients."
+      }
+    },
+    {
+      "id": "CRE-07",
+      "domain": "Creator",
+      "priority": "P3",
+      "title": "Content credentials exist below the user interface",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/creatorPublicationsApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/creatorPublications.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Native and browser publisher tools attach/update and inspect credentials for real media assets; public look/poster viewers resolve asset identities and expose available verification/disclosure/manifest/assertion data. Assets without a credential stay undisclosed. Production signer/verifier integration and legacy web look projection remain environment/path limits.",
+      "auditSnapshot": {
+        "kind": "API-only capability",
+        "baselineDifference": "Backend and mobile adapters can attach/read media content credentials. No production caller of attachContentCredentials/fetchContentCredentials was found, and web has no matching integration.",
+        "repairTarget": "Connect credentials to publication/viewers or explicitly mark the capability as backend-only."
+      }
+    },
+    {
+      "id": "SUP-01",
+      "domain": "Support and returns",
+      "priority": "P2",
+      "title": "Web help does not use the live knowledge search",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/HelpSupportScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/services/supportConversationApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/support/SupportHub.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web flow",
+        "baselineDifference": "Mobile HelpSupport calls support knowledge search/article endpoints and bootstraps recent work. Web support service and hub expose case/ticket flows without the knowledge endpoints.",
+        "repairTarget": "Use the shared knowledge search/article service with equivalent result and unavailable states."
+      }
+    },
+    {
+      "id": "SUP-02",
+      "domain": "Support and returns",
+      "priority": "P2",
+      "title": "Web cannot resume the same support-conversation surface",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/HelpSupportScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/screens/SupportConversationScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/support.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/app/support/[id]/page.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web flow",
+        "baselineDifference": "Mobile bootstraps recent conversations and opens SupportConversationScreen with history pagination and ownership state. Web can create/send a support conversation but its support routing and reads are case/ticket based; it does not implement GET /support/conversations/:id and conversation history as the mobile flow does.",
+        "repairTarget": "Add canonical conversation detail/history routing and link it from support bootstrap on web."
+      }
+    },
+    {
+      "id": "SUP-03",
+      "domain": "Support and returns",
+      "priority": "P1",
+      "title": "Web request-a-person sends text instead of a handoff command",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/supportConversationApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/support/useSupportActions.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [
+        {
+          "file": "backend/api/src/routes/support.ts",
+          "method": "POST",
+          "path": "/support/conversations/:id/handoff"
+        }
+      ],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Behavior mismatch",
+        "baselineDifference": "Mobile calls the explicit support conversation handoff endpoint. Web requestHandoff appends and delivers \"I'd like to talk to a person about this case\" as an ordinary case message; only fixture mode adds a handoff event/acknowledgement.",
+        "repairTarget": "Resolve the case's conversation and call the real handoff action, then render authoritative queued/active state."
+      }
+    },
+    {
+      "id": "SUP-04",
+      "domain": "Support and returns",
+      "priority": "P3",
+      "title": "Support action approval has adapters but no completed client flow",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/supportConversationApi.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/screens/SupportConversationScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/support.ts"
+      ],
+      "backendRoutes": [
+        {
+          "file": "backend/api/src/routes/support.ts",
+          "method": "GET",
+          "path": "/support/conversations/:id/actions"
+        }
+      ],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "API-only capability",
+        "baselineDifference": "Backend and mobile adapters expose support action fetch/confirm/reject. Production references to getSupportAction/confirmSupportAction/rejectSupportAction stop at their definitions; web has no matching adapter either.",
+        "repairTarget": "Render action proposals from the conversation contract on both clients and wire exact confirm/reject results."
+      }
+    },
+    {
+      "id": "SUP-05",
+      "domain": "Support and returns",
+      "priority": "P2",
+      "title": "Dedicated returns inventory is mobile-only",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/MyReturnsScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/services/returnsApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/commerce.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web flow",
+        "baselineDifference": "Mobile has MyReturnsScreen and list/get return-case APIs. Web shows a return case through its order detail but has no account-wide returns route or /users/me/return-cases read.",
+        "repairTarget": "Add the owner-scoped returns list with status filters and direct case navigation."
+      }
+    },
+    {
+      "id": "SUP-06",
+      "domain": "Support and returns",
+      "priority": "P2",
+      "title": "Web cannot remove an uploaded return-case attachment",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/hooks/useReturnCaseActions.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/commerce.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/returns.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web action",
+        "baselineDifference": "Native useReturnCaseActions calls removeReturnCaseEvidence. Web has uploadReturnEvidence but no DELETE evidence integration or removal action for an existing attachment.",
+        "repairTarget": "Expose server-permitted evidence removal with confirmation and updated case readback."
+      }
+    },
+    {
+      "id": "SUP-07",
+      "domain": "Support and returns",
+      "priority": "P2",
+      "title": "Seller evidence-request action is absent on web",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/hooks/useReturnCaseActions.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/orders/return/ReturnCaseSellerActions.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/returns.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web action",
+        "baselineDifference": "Native requestReturnCaseEvidence is wired through useReturnCaseActions. Web seller return actions cover decision, tracking, receipt, inspection and remedy but omit the evidence-request endpoint.",
+        "repairTarget": "Port the evidence-request action and its note/eligibility states."
+      }
+    },
+    {
+      "id": "SUP-08",
+      "domain": "Support and returns",
+      "priority": "P2",
+      "title": "Buyer withdrawal of a return is absent on web",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/hooks/useReturnCaseActions.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/orders/return/ReturnCaseBuyerActions.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/returns.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web action",
+        "baselineDifference": "Native useReturnCaseActions calls withdrawReturnCase with reason/note. Web buyer actions and commerce adapter have no corresponding withdrawal write.",
+        "repairTarget": "Port withdrawal reason/note, eligibility and terminal receipt states."
+      }
+    },
+    {
+      "id": "SEC-01",
+      "domain": "Account and privacy",
+      "priority": "P1",
+      "title": "Account-compromise response and restoration are native-only",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/AccountSecurityScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/screens/AccountSecurityRecoveryScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/security.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web recovery flow",
+        "baselineDifference": "Native declares a compromise incident, reads its case, creates/verifies recovery challenges and restores access. Web security handles password/2FA/passkeys/sessions but has no incident/recovery endpoint integration.",
+        "repairTarget": "Expose the server incident state and factor-based recovery/restore flow on web."
+      }
+    },
+    {
+      "id": "SEC-02",
+      "domain": "Account and privacy",
+      "priority": "P1",
+      "title": "OAuth-only users cannot complete web account deletion re-authentication",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/DeleteAccountScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/users.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web flow",
+        "baselineDifference": "Native DeleteAccountScreen obtains Google/Apple identity-token proof. Web declares the oauth proof type but explicitly has no provider-token re-auth flow and surfaces OAUTH_REAUTH_REQUIRED.",
+        "repairTarget": "Support provider re-authentication and pass the verified token proof to deletion."
+      }
+    },
+    {
+      "id": "SEC-03",
+      "domain": "Account and privacy",
+      "priority": "P2",
+      "title": "Web export omits queued export/status/download recovery",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/DataExportScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/users.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Feature depth difference",
+        "baselineDifference": "Mobile DataExportScreen uses POST /users/me/export/async, polls status and handles signed-download expiry/manual checks. Web export only makes a synchronous GET /users/me/export and downloads its inline snapshot.",
+        "repairTarget": "Offer the queued export lifecycle and status resume on web while retaining a small synchronous export if useful."
+      }
+    },
+    {
+      "id": "CHAT-01",
+      "domain": "Messaging",
+      "priority": "P2",
+      "title": "Web drops server conversation pin state",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/chatApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/mappers.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/inbox/useConversationPrefs.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Mapper defect",
+        "baselineDifference": "Mobile maps pinnedRank to isPinned. Web mapApiConversationToWeb omits the pin field; useConversationPrefs explicitly relies on its local override when the mapper has not supplied it.",
+        "repairTarget": "Map pinnedRank/isPinned, reconcile overrides after confirmed writes and test a second client/fresh browser."
+      }
+    },
+    {
+      "id": "CHAT-02",
+      "domain": "Messaging",
+      "priority": "P2",
+      "title": "Per-conversation chat themes do not follow the user to web",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/chatPreferencesApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/inbox/useConversationPrefs.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/chatPreferences.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web feature",
+        "baselineDifference": "Native fetches/saves a validated theme through /chat/conversations/:id/preferences. Web chat preferences manage mute/archive/pin and global chat privacy, without this theme endpoint.",
+        "repairTarget": "Consume the same preference contract and implement an accessible web theme picker."
+      }
+    },
+    {
+      "id": "CHAT-03",
+      "domain": "Messaging",
+      "priority": "P1",
+      "title": "Web pending/failed sends are not a durable outbox",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/chatOutbox.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/inbox/panel/useChatOptimisticQueue.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Durability gap",
+        "baselineDifference": "Native chatOutbox persists clientMessageId and payload in SQLite and drains after reconnect. Web useChatOptimisticQueue keeps pending messages in useState and retry inputs in a ref Map; switching threads clears them.",
+        "repairTarget": "Persist owner-scoped pending sends and their immutable client ids, and reconcile after reconnect/remount."
+      }
+    },
+    {
+      "id": "SELL-01",
+      "domain": "Selling",
+      "priority": "P2",
+      "title": "Saved listing templates are web-only",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/components/sell/ListingTemplates.tsx",
+          "relation": "implementation_entrypoint"
+        },
+        {
+          "file": "frontend/src/services/listingTemplatesApi.ts",
+          "relation": "implementation_entrypoint"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/sell/SellTemplates.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/listingTemplates.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        "packages/contracts/listingTemplates.js"
+      ],
+      "backendHandlers": [
+        "backend/api/src/routes/listingTemplates.ts"
+      ],
+      "backendRoutes": [
+        {
+          "file": "backend/api/src/routes/listingTemplates.ts",
+          "method": "GET",
+          "path": "/listing-templates"
+        }
+      ],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-transfer",
+        "shared-domain"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Both clients save/list/apply owner templates through the same runtime schema. Native projection preserves item identity/media and saved drafts; API/template and adapter tests cover payload validation. Complete cross-device UI rehearsal remains runtime validation.",
+      "auditSnapshot": {
+        "kind": "Missing mobile feature",
+        "baselineDifference": "Web SellTemplates integrates reusable template create/list/delete/apply with /listing-templates. Native has no listing-template service or SellScreen integration.",
+        "repairTarget": "Port the shared template DTO and composer actions; verify cross-device application does not copy item-specific media/title."
+      }
+    },
+    {
+      "id": "SELL-02",
+      "domain": "Selling",
+      "priority": "P2",
+      "title": "Web enhancement cannot cancel a backend enhancement job",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/AIPhotoEnhancementScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/media/photoEdit/usePhotoEditWorkflow.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/mediaEnhancement.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        {
+          "file": "packages/contracts/sustainabilityTags.js",
+          "relation": "shared_contract"
+        }
+      ],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web action",
+        "baselineDifference": "Mobile records the job id, handles cancellation during submission and calls cancelEnhancementJob. Web applies an enhancement and polls internally, with no cancel-job adapter or server cancellation action.",
+        "repairTarget": "Expose the job identity/cancellation contract and prevent an abandoned completion from changing a new editor session."
+      }
+    },
+    {
+      "id": "COLL-01",
+      "domain": "Collections and moodboards",
+      "priority": "P2",
+      "title": "Persisted collection reordering is web-only",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/collectionsApi.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/screens/ManageCollectionItemsScreen.tsx",
+          "relation": "implementation_entrypoint"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/collections.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        "packages/domain/collectionOrder.js"
+      ],
+      "backendHandlers": [
+        "backend/api/src/routes/collections.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "shared-contract-corpus",
+        "native-transfer",
+        "shared-domain"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Native writes full stored order, reads authoritative membership on conflicts, and validates owner identity before applying readback. Both surfaces retain server membership order.",
+      "auditSnapshot": {
+        "kind": "Missing mobile feature",
+        "baselineDifference": "Web calls POST /collections/:id/items/reorder and renders effective itemIds order. Native collectionsApi only adds/removes members; ManageCollectionItems has no reorder write.",
+        "repairTarget": "Add native reordering through the full-order endpoint with conflict/readback handling."
+      }
+    },
+    {
+      "id": "COLL-02",
+      "domain": "Collections and moodboards",
+      "priority": "P2",
+      "title": "Mobile collection detail uses resident feed rows instead of collection order",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/CollectionDetailScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/screens/ManageCollectionItemsScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/hooks/useCollectionMembers.ts",
+          "relation": "implementation_entrypoint"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/collections/detail/useCollectionWorkflow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [
+        "packages/domain/collectionOrder.js"
+      ],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "shared-contract-corpus",
+        "shared-domain"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Native hydration uses every stored member ID with bounded concurrency, preserves order, and explicitly represents unavailable IDs. Abort rejects instead of caching missing members.",
+      "auditSnapshot": {
+        "kind": "Data completeness/order defect",
+        "baselineDifference": "Mobile CollectionDetail filters BackendData listings by itemIds, preserving feed order and losing unloaded members. ManageCollectionItems resolves only resident listings too. Web fetches each collection listing id and uses itemIds order.",
+        "repairTarget": "Hydrate by collection membership independently of feed pages and order the result by itemIds; distinguish unavailable members from absent ones."
+      }
+    },
+    {
+      "id": "MOOD-01",
+      "domain": "Collections and moodboards",
+      "priority": "P2",
+      "title": "Web board creation lacks mobile creation-key recovery",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/components/moodboard/useMoodboardBoard.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/services/moodboardApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/moodboard/CreateMoodboardSheet.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/moodboardCreation.ts",
+          "relation": "implementation_entrypoint"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "moodboard-integration",
+        "web-moodboard"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Owner-scoped durable creation keys recover the exact existing board after reload/lost response. Browser recovery tests and earlier isolated PostgreSQL concurrency tests passed; final full live browser rehearsal is blocked by Docker startup.",
+      "auditSnapshot": {
+        "kind": "Recovery gap",
+        "baselineDifference": "Native persists a creation session and resolves a lost response through /me/moodboards/by-creation-key/:key. Web CreateMoodboardSheet sends title/visibility/theme without creationKey and offers a generic retry on error.",
+        "repairTarget": "Use the same persistent creation key and exact lookup before creating again."
+      }
+    },
+    {
+      "id": "MOOD-02",
+      "domain": "Collections and moodboards",
+      "priority": "P2",
+      "title": "Web board edits bypass native revisioned operation protocol",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/native-web-state-parity.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/components/moodboard/useMoodboardBoard.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/social.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/moodboard/MoodboardCompareSheet.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/moodboardOperations.ts",
+          "relation": "implementation_entrypoint"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "moodboard-integration",
+        "web-moodboard"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Browser edits use revisioned immutable operations; board.update metadata is atomic. Duplicate/conflict/permission/account-switch/read-only recovery cases have executable coverage. Migration389 is required.",
+      "auditSnapshot": {
+        "kind": "Concurrency model difference",
+        "baselineDifference": "Native submits clientOperationId/baseRevision and handles applied/duplicate/conflict/forbidden outcomes, including an offline operation queue. Web edits through direct meta/item writes and readback; its compare view notes it has no live op-log.",
+        "repairTarget": "Adopt the canonical operation protocol for common mutations or document and test equivalent server conflict protection."
+      }
+    },
+    {
+      "id": "LIVE-01",
+      "domain": "Live shopping",
+      "priority": "P2",
+      "title": "Live chat pinning exists in backend/mobile but web keeps only demo pins",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/liveShoppingApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/livehost/HostLiveChat.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/live.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/live/LiveViewerOverlay.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "LiveKit server credentials and a reachable live session are required for provider-backed video."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web feature",
+        "baselineDifference": "Native writes PUT/DELETE /streaming/sessions/:id/chat/pinned and consumes pinned snapshots/events. Web live host chat explicitly omits pinning, web chat fetch returns messages only, and viewer pin notes come from a local fixture store.",
+        "repairTarget": "Add live pin/unpin, preserve pinnedMessage from snapshots and handle pinned/unpinned events."
+      }
+    },
+    {
+      "id": "LIVE-02",
+      "domain": "Live shopping",
+      "priority": "P2",
+      "title": "Web drops held-message moderation state when rendering live chat",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/liveShoppingApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/live/useLiveRealtimeChannel.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/livehost/broadcast/useHostChatModeration.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/streaming.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "LiveKit server credentials and a reachable live session are required for provider-backed video."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Projection gap",
+        "baselineDifference": "Backend chat rows include moderationState and may return a quarantined row to its author only. Native preserves moderation state. Web viewer/host mapMessage projects text and kind but drops moderationState; LiveChatMessage has no held-status field.",
+        "repairTarget": "Carry moderation state into the view model and show a private held/pending-review treatment."
+      }
+    },
+    {
+      "id": "PLAT-01",
+      "domain": "Expo browser and platform capabilities",
+      "priority": "P1",
+      "title": "Expo browser checkout resolves Stripe to stubs",
+      "assessment": "platform_scoped",
+      "assessmentReports": [
+        "docs/product/README.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/metro.config.js",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/platform/stripe-web-shim.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Expo Web is preview-only for native Stripe PaymentSheet; use the Next.js web app for browser Stripe.",
+      "auditSnapshot": {
+        "kind": "Platform limitation",
+        "baselineDifference": "frontend:web is the Expo app, not the Next.js application. Metro replaces @stripe/stripe-react-native with stripe-web-shim, where card fields render null and confirmation/payment-sheet calls return \"Stripe not available on web\".",
+        "repairTarget": "Either explicitly scope Expo web to preview or provide a browser payment adapter and capability-aware controls."
+      }
+    },
+    {
+      "id": "PLAT-02",
+      "domain": "Expo browser and platform capabilities",
+      "priority": "P1",
+      "title": "Expo browser cannot connect its LiveKit hook",
+      "assessment": "platform_scoped",
+      "assessmentReports": [
+        "docs/product/README.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/platform/streaming/useLiveKitRoom.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/live/useLiveKitPlayback.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "LiveKit server credentials and a reachable live session are required for provider-backed video."
+        ]
+      },
+      "runtimeLimit": "Expo Web does not provide the React Native LiveKit room adapter; use the supported browser app for live playback.",
+      "auditSnapshot": {
+        "kind": "Platform limitation",
+        "baselineDifference": "useLiveKitRoom marks the native module unavailable whenever Platform.OS is web and exits with an error before creating a Room. Next.js has a separate browser LiveKit playback/publish implementation.",
+        "repairTarget": "Provide a browser LiveKit implementation for Expo web or expose a clear capability boundary."
+      }
+    },
+    {
+      "id": "PLAT-03",
+      "domain": "Expo browser and platform capabilities",
+      "priority": "P2",
+      "title": "Expo browser loses SQLite-backed offline guarantees",
+      "assessment": "platform_scoped",
+      "assessmentReports": [
+        "docs/product/README.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/storage/db.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/services/chatOutbox.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/metro.config.js",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Expo Web does not inherit native SQLite/offline persistence guarantees.",
+      "auditSnapshot": {
+        "kind": "Platform limitation",
+        "baselineDifference": "isDbAvailable returns false on web and Metro supplies an op-sqlite shim. Chat outbox enqueue/read methods therefore no-op/return empty; other SQLite-backed sync paths must make the same capability distinction.",
+        "repairTarget": "Provide browser persistence or gate the durable-offline promise and validate reload/reconnect behavior separately."
+      }
+    },
+    {
+      "id": "PLAT-04",
+      "domain": "Expo browser and platform capabilities",
+      "priority": "P3",
+      "title": "Secure storage and biometric persistence differ by client",
+      "assessment": "platform_scoped",
+      "assessmentReports": [
+        "docs/product/README.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/utils/security.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/storage/mmkv.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/http.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Browser localStorage and web auth differ from native secure storage/biometric protection.",
+      "auditSnapshot": {
+        "kind": "Platform limitation",
+        "baselineDifference": "Native has hardware-backed secureStorage and biometric gates. Expo web secureStorage writes no-op and reads null; encrypted MMKV strips its key on web. Next.js sessions instead use browser localStorage.",
+        "repairTarget": "Specify browser session storage/restoration explicitly and never interpret a no-op native security adapter as a completed security action."
+      }
+    },
+    {
+      "id": "QA-01",
+      "domain": "Parity governance",
+      "priority": "P2",
+      "title": "Existing parity probes measure layout rather than feature equivalence",
+      "assessment": "reported_partial",
+      "assessmentReports": [
+        "docs/product/README.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/web-session-boundary.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/native-mode-boundary.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/native-account-ownership.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/native-offline-ownership.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/native-settings-ownership.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/FOLLOWUP-2026-11-01.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/scripts/check-golden-parity.mjs",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/scripts/_ux-parity-probe.mjs",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/coown.test.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "capability-governance",
+        "web-core-parity",
+        "web-session-boundary",
+        "native-session-boundary",
+        "native-offline-ownership",
+        "native-settings-ownership",
+        "web-creator-recovery"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The index links semantic tests for covered workflows; it does not create an end-to-end scenario for every one of the 75 findings or prove provider-backed runtime availability.",
+      "auditSnapshot": {
+        "kind": "Verification gap",
+        "baselineDifference": "The web parity probe samples hierarchy/chrome/media/motion/focus/performance in a first viewport. Native golden parity is a visual gate. These checks do not execute a cross-client create/sign/settle/recover contract matrix.",
+        "repairTarget": "Add shared semantic acceptance scenarios for each mode/platform using the same account and data, including restart and lost-response paths."
+      }
+    },
+    {
+      "id": "QA-02",
+      "domain": "Parity governance",
+      "priority": "P2",
+      "title": "Client DTOs and capabilities are independently maintained",
+      "assessment": "reported_partial",
+      "assessmentReports": [
+        "docs/product/README.md",
+        "docs/audits/2026-10-29-feature-parity/implementation/coown-read-contracts.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/marketApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/coownIssuance.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "shared-contract-corpus"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Co-Own issuance, asset list/detail/page reads, listing templates and transfers use shared runtime parsers and representative response corpora. Provider Co-Own Date values are normalized before validation. Other domains still contain independent DTOs; representative samples do not establish exhaustive endpoint schema parity. Existing Co-Own major-unit numeric fields can lose decimal precision before JSON.",
+      "auditSnapshot": {
+        "kind": "Contract drift risk",
+        "baselineDifference": "Mobile marketApi and web contracts/services separately declare mirrored backend shapes. Sharing design tokens does not enforce runtime response equivalence; CO-01 shows a typed response can still have the wrong shape.",
+        "repairTarget": "Publish shared versioned API schemas/runtime parsers and a capability manifest; test both client adapters against the same representative response corpus."
+      }
+    },
+    {
+      "id": "CO-21",
+      "domain": "Co-own",
+      "priority": "P2",
+      "title": "Web order-book prefill rounds away supported price precision",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/TradeScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/coown/asset/trading/useTradeWorkflow.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/coOwn.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Precision mismatch",
+        "baselineDifference": "Web trade prefill and initial limit price use toFixed(2). Backend issuance/order prices support four decimals; native reads exact decimal fields and preserves the effective limit price as a string.",
+        "repairTarget": "Use the canonical price scale for prefill/input and keep presentation rounding separate from submitted values."
+      }
+    },
+    {
+      "id": "CO-22",
+      "domain": "Co-own",
+      "priority": "P1",
+      "title": "Mobile distribution totals relabel GBP as 1ZE without conversion",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/DistributionHistoryScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/utils/currency.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/coown/DistributionsTable.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "native-coown",
+        "coown-integration"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Currency-label defect",
+        "baselineDifference": "DistributionHistoryScreen sums amountGbpMinor and passes minor/100 directly to formatCoOwnIze. That formatter appends 1ZE and performs no FX conversion. Web distributions format the corresponding totals as GBP.",
+        "repairTarget": "Render GBP read-model values as GBP or explicitly convert from GBP with a sourced rate; use actual token settlement fields for 1ZE receipts."
+      }
+    },
+    {
+      "id": "AGENT-01",
+      "domain": "Agents",
+      "priority": "P1",
+      "title": "Web creates draft bots but cannot publish them for deployment",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/hooks/botbuilder/useBotBuilderForm.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/agents.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/agents/detail/BotStateRail.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/chat.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "A published agent and the configured server-side agent runtime are required for live execution."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web lifecycle step",
+        "baselineDifference": "Web createAgentBot always sends isDraft:true. The detail state rail offers enable/disable/delete, with no publish endpoint integration. Native builder validates and publishes through /bots/:id/publish. Backend rejects deployment when bot.is_draft is true.",
+        "repairTarget": "Add edit/validate/publish/version feedback to the web builder before advertising a ready agent."
+      }
+    },
+    {
+      "id": "AGENT-02",
+      "domain": "Agents",
+      "priority": "P2",
+      "title": "Agent version history and rollback are native-only",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/hooks/agents/useBotVersionPrefetch.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/screens/BotDetailScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/agents/BotDetail.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/bots.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "A published agent and the configured server-side agent runtime are required for live execution."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web feature",
+        "baselineDifference": "Native prefetches bot versions and BotDetailScreen calls rollbackBot. Web agent services/detail do not call version-list or rollback endpoints.",
+        "repairTarget": "Port version metadata, inspection and confirmed rollback; refresh readiness/deployed contexts after a change."
+      }
+    },
+    {
+      "id": "AGENT-03",
+      "domain": "Agents",
+      "priority": "P2",
+      "title": "Agent playground testing is native-only",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/BotDetailScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/services/botsApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/agents/BotDetail.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "A published agent and the configured server-side agent runtime are required for live execution."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing web feature",
+        "baselineDifference": "Native BotDetailScreen has playground turns/input/error states and the service calls /bots/:id/playground. Web BotDetail and service have no equivalent ad-hoc test run.",
+        "repairTarget": "Port the owner-scoped playground with actual runtime availability and failure states."
+      }
+    },
+    {
+      "id": "AGENT-04",
+      "domain": "Agents",
+      "priority": "P2",
+      "title": "Web run ledger lacks native trace inspection and cancellation",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/AgentLedgerScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/agents/AgentRunRow.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/agents/AgentLedgerView.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "A published agent and the configured server-side agent runtime are required for live execution."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Feature depth difference",
+        "baselineDifference": "Native AgentLedgerScreen cancels a live run and fetches its trace. Web ledger renders summary AgentRunRow items and does not integrate run detail/trace/cancel endpoints.",
+        "repairTarget": "Add exact run detail/trace, approvals context and allowed cancellation with authoritative terminal state."
+      }
+    },
+    {
+      "id": "SEARCH-01",
+      "domain": "Discovery and search",
+      "priority": "P3",
+      "title": "Conversational-search starters use different sources",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/INTEGRATION-STATUS.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/ConversationalSearchScreen.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/services/conversationalSearchApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/convsearch/ChatTurns.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/searchSuggestions.ts",
+          "relation": "implementation_entrypoint"
+        }
+      ],
+      "canonicalContracts": [
+        "packages/contracts/searchSuggestions.js"
+      ],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity",
+        "search-suggestions"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Native and browser consume the same authoritative suggestion endpoint/runtime parser with server labels, query values and ordering. Local fallback is curated static copy; malformed responses are rejected.",
+      "auditSnapshot": {
+        "kind": "Content-source difference",
+        "baselineDifference": "Mobile fetches GET /search/conversational/suggestions for the empty state. Web ChatTurns imports STARTER_PROMPTS from its local engine even in live mode; it does call the backend for submitted queries.",
+        "repairTarget": "Read the shared suggestions endpoint and use local starters only as a clearly defined fallback."
+      }
+    },
+    {
+      "id": "NOTIFY-01",
+      "domain": "Notifications",
+      "priority": "P2",
+      "title": "Web has no background push-notification delivery rail",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/web-core.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/services/notificationsApi.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/app/onboarding/OnboardingView.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/notifications.ts"
+      ],
+      "backendRoutes": [
+        {
+          "file": "backend/api/src/routes/notifications.ts",
+          "method": "GET",
+          "path": "/notifications/web-push/config"
+        },
+        {
+          "file": "backend/api/src/routes/notifications.ts",
+          "method": "POST",
+          "path": "/notifications/web-push/subscriptions"
+        }
+      ],
+      "semanticChecks": [
+        "api-contract-corpus",
+        "api-push-routes"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "WEB_PUSH_VAPID_PUBLIC_KEY, WEB_PUSH_VAPID_PRIVATE_KEY and WEB_PUSH_VAPID_SUBJECT must be configured; HTTPS is required."
+        ]
+      },
+      "runtimeLimit": "The named implementation report records changes and checks; provider configuration, production rollout, and untested runtime paths remain environment-dependent.",
+      "auditSnapshot": {
+        "kind": "Missing delivery capability",
+        "baselineDifference": "Mobile/backend register Expo push tokens. Web onboarding explicitly skips the live permission request because there is no service worker/PushSubscription delivery path; the fixture preview still demonstrates the ask.",
+        "repairTarget": "Implement browser push registration/delivery or explicitly scope web notification preferences and promises to available channels."
+      }
+    },
+    {
+      "id": "UPLOAD-01",
+      "domain": "Media and uploads",
+      "priority": "P2",
+      "title": "Web uploads lack native resumable multipart recovery",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/creator-agent.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/creator/core/upload/MultipartUploader.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "frontend/src/creator/core/upload/UploadJobStore.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/lib/api/services/uploads.ts",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/create/LookComposer.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "creator-agent-routes",
+        "creator-parity"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": [
+          "S3-compatible upload storage and an authenticated live API are required."
+        ]
+      },
+      "runtimeLimit": "Browser multipart state can resume after the same file is reselected; browser file handles do not survive reload and expired sessions need a new upload.",
+      "auditSnapshot": {
+        "kind": "Durability gap",
+        "baselineDifference": "Native MultipartUploader and UploadJobStore persist per-part ETags/session state and resume after restart. Web uploads use presign â†’ whole-file PUT â†’ finalize and staged media lives in composer state.",
+        "repairTarget": "Use multipart upload/session recovery for browser files where supported and make file re-selection requirements explicit."
+      }
+    },
+    {
+      "id": "CHECKOUT-01",
+      "domain": "Wallet and checkout",
+      "priority": "P2",
+      "title": "Standalone combined-shipping presentation is not the live checkout contract",
+      "assessment": "audit_corrected",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/checkout.md"
+      ],
+      "nativeEntrypoints": [],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/checkout/OrderSummary.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/bag/BagSellerGroup.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/components/checkout/useCheckoutPaymentExecution.ts",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-checkout-postage"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Implementation report records that this audit claim was inaccurate; see the report for the actual covered behavior and test limits.",
+      "auditSnapshot": {
+        "kind": "Mode gap",
+        "baselineDifference": "Fixture checkout/bag can present a combined parcel/bundle rule. The live web path explicitly suppresses that language and creates/orders shipping per item. This is an intentional limitation in the current contract.",
+        "repairTarget": "Either implement and test a shared server bundle/parcel contract, or keep per-item shipping visible consistently in acceptance demos."
+      }
+    },
+    {
+      "id": "AUCTION-01",
+      "domain": "Auctions",
+      "priority": "P3",
+      "title": "Only mobile consumes server-projected bid terms",
+      "assessment": "reported_implemented",
+      "assessmentReports": [
+        "docs/audits/2026-10-29-feature-parity/implementation/coown.md"
+      ],
+      "nativeEntrypoints": [
+        {
+          "file": "frontend/src/screens/AuctionDetailScreen.tsx",
+          "relation": "audit_source_anchor"
+        }
+      ],
+      "browserEntrypoints": [
+        {
+          "file": "web/src/components/auctions/BidPanel.tsx",
+          "relation": "audit_source_anchor"
+        },
+        {
+          "file": "web/src/lib/api/services/auctions.ts",
+          "relation": "implementation_entrypoint"
+        },
+        {
+          "file": "web/src/app/auctions/[id]/AuctionClient.tsx",
+          "relation": "implementation_entrypoint"
+        }
+      ],
+      "canonicalContracts": [],
+      "backendHandlers": [
+        "backend/api/src/routes/auctionBidTerms.ts"
+      ],
+      "backendRoutes": [],
+      "semanticChecks": [
+        "web-core-parity",
+        "auction-bid-terms"
+      ],
+      "prerequisites": {
+        "modes": [
+          "live backend for persisted, cross-client semantics",
+          "fixture mode is demo-only and is not parity acceptance"
+        ],
+        "providers": []
+      },
+      "runtimeLimit": "Browser loads viewer-scoped server bid terms and projects minimum next bid, reserve, anti-sniping and retraction availability. Server remains authoritative for bid mutations; no production auction was placed.",
+      "auditSnapshot": {
+        "kind": "Policy integration difference",
+        "baselineDifference": "Native AuctionDetailScreen loads /auctions/:id/bid-terms and wraps its UI in AuctionBidTermsProvider. Web bidding uses auction/detail-derived state and does not call the bid-terms endpoint.",
+        "repairTarget": "Compare the advisory capability fields and consume the same projection, or explicitly test equivalent derivation for all auction states."
+      }
+    }
+  ]
+}

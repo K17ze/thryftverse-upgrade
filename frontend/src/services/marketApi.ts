@@ -2,6 +2,18 @@ import { ApiRequestError, fetchJson, fetchWithAuth, parseApiError } from '../lib
 import { ENABLE_RUNTIME_MOCKS } from '../constants/runtimeFlags';
 import { warnIfMockSuppressed } from '../utils/mockGate';
 import type { ListingMediaDerivative } from '../contracts/listingMedia';
+import {
+  parseCoOwnAssetDetailResponse,
+  parseCoOwnAssetPageResponse,
+  parseCoOwnIssuanceResponse,
+  parseCoOwnPolicyResponse,
+  parseCoOwnSyndicateExecutionsResponse,
+  parseCoOwnSyndicatePageResponse,
+  parseCoOwnSyndicateResponse,
+} from '../../../packages/contracts/coown.js';
+import type { CoOwnPolicyContract } from '../../../packages/contracts/coown.js';
+import {assertCoOwnWindowCoverage,parseCoOwnWindowMetricsPage} from '../../../packages/contracts/coownWindow.js';
+import type {CoOwnWindowInterval,CoOwnWindowMetricsPage} from '../../../packages/contracts/coownWindow.js';
 
 export type AuctionLifecycle =
   | 'upcoming'
@@ -665,14 +677,6 @@ interface ListAuctionBidsResponse {
   items: MarketAuctionBid[];
 }
 
-interface ListCoOwnAssetsResponse {
-  ok: true;
-  items: MarketCoOwnAsset[];
-  /** Opaque cursor for the next page. Null when the catalogue is
-   * exhausted. Optional for backward compatibility with older backends. */
-  nextCursor?: string | null;
-}
-
 interface PlaceCoOwnOrderResponse {
   ok: true;
   order: MarketCoOwnOrder;
@@ -804,6 +808,7 @@ interface ListCoOwnAssetsOptions {
   /** U03: Cursor for pagination. When the backend supports it, this
    * fetches the next page of results. Absent means first page. */
   cursor?: string;
+  priceInterval?: CoOwnWindowInterval;
 }
 
 interface ListCoOwnAssetOrdersOptions {
@@ -1516,6 +1521,58 @@ export async function payAuction(
   );
 }
 
+/** Normalised winner-pay outcome from the authoritative status read.
+ *  'unpaid' is only ever reported by this poll — it proves no intent has been
+ *  minted for the current winner. 'pending' is a real in-flight attempt and is
+ *  never treated as success. */
+export interface AuctionPaymentStatus {
+  paymentStatus: 'pending' | 'paid' | 'failed' | 'unpaid';
+  /** The commerce order the capture settles — resolved on 'paid' replays and
+   *  by this poll once the attempt has provisioned it. */
+  orderId?: string;
+  /** Server auction lifecycle verbatim ('awaiting_payment', 'settled'…). */
+  auctionStatus?: string;
+  /** 'requires_reconciliation' when a capture exists but cannot settle — the
+   *  auction is NOT paid even though money moved. */
+  settlementState?: string;
+  settlementReason?: string;
+}
+
+/**
+ * GET /auctions/:auctionId/payment-status — the authoritative winner-pay read
+ * (winner/seller/admin only).
+ *
+ * Beyond a status read the route self-heals: a captured intent whose auction
+ * settle never landed is settled inside it. That makes this the only correct
+ * recovery poll for a won lot whose payment response was lost, or for a winner
+ * returning to a lot that is still 'awaiting_payment'. Polling the payment
+ * intent alone cannot repair an unsettled auction.
+ */
+export async function fetchAuctionPaymentStatus(
+  auctionId: string
+): Promise<AuctionPaymentStatus> {
+  const payload = await fetchJson<{
+    ok?: boolean;
+    paymentStatus?: 'pending' | 'paid' | 'failed' | 'unpaid';
+    orderId?: string;
+    auction?: { id?: string; status?: string; settledAt?: string | null; paidAt?: string | null };
+    settlementState?: string;
+    settlementReason?: string;
+  }>(
+    `/auctions/${encodeURIComponent(auctionId)}/payment-status`,
+    undefined,
+    // A payment poll must never be folded into a stale in-flight response.
+    { skipDedup: true }
+  );
+  return {
+    paymentStatus: payload.paymentStatus ?? 'pending',
+    orderId: payload.orderId,
+    auctionStatus: payload.auction?.status,
+    settlementState: payload.settlementState,
+    settlementReason: payload.settlementReason,
+  };
+}
+
 interface AcceptSecondChanceResponse {
   ok: true;
   auction: MarketAuction;
@@ -1919,6 +1976,7 @@ function getMockCoOwnHoldings(userId: string): MarketCoOwnHolding[] {
 
 export interface ListCoOwnAssetsPage {
   items: MarketCoOwnAsset[];
+  windowMetrics?: CoOwnWindowMetricsPage;
   /** Opaque cursor for the next page; null when the catalogue is
    * exhausted. Older backends that omit nextCursor resolve to null, so
    * paged callers simply stop after the first page. */
@@ -1936,19 +1994,29 @@ export async function listCoOwnAssetsPage(
     limit: options.limit,
     search: options.search,
     cursor: options.cursor,
+    priceInterval: options.priceInterval,
   });
+  let rawPayload: unknown;
   try {
-    const payload = await fetchJson<ListCoOwnAssetsResponse>(`/co-own/assets${query}`);
-    return { items: payload.items, nextCursor: payload.nextCursor ?? null };
+    rawPayload = await fetchJson<unknown>(`/co-own/assets${query}`);
   } catch (err) {
     if (ENABLE_RUNTIME_MOCKS) {
       console.warn('[marketApi] /co-own/assets failed — returning dev mock fallback:', err instanceof Error ? err.message : err);
       // Dev mocks fit on a single page — report no continuation.
-      return { items: getMockCoOwnAssets(), nextCursor: null };
+      const items=getMockCoOwnAssets();
+      return {
+        items,nextCursor:null,
+        ...(options.priceInterval?{windowMetrics:{interval:options.priceInterval,items:items.map((asset)=>({assetId:asset.id,candles:[]}))}}:{}),
+      };
     }
     warnIfMockSuppressed('listCoOwnAssets', err);
     throw err;
   }
+  const payload = parseCoOwnAssetPageResponse<MarketCoOwnAsset>(rawPayload);
+  const windowMetrics=options.priceInterval
+    ? assertCoOwnWindowCoverage(payload.windowMetrics,(payload.items??[]).map((item)=>item.id),options.priceInterval)
+    : payload.windowMetrics===undefined?undefined:parseCoOwnWindowMetricsPage(payload.windowMetrics);
+  return { items: payload.items, nextCursor: payload.nextCursor ?? null, ...(windowMetrics?{windowMetrics}:{}) };
 }
 
 export async function listCoOwnAssets(
@@ -1958,9 +2026,39 @@ export async function listCoOwnAssets(
   return page.items;
 }
 
-interface GetCoOwnAssetResponse {
-  ok: true;
-  item: MarketCoOwnAsset;
+export type CoOwnPolicy = CoOwnPolicyContract;
+
+export async function fetchCoOwnPolicy(): Promise<CoOwnPolicy> {
+  return parseCoOwnPolicyResponse(await fetchJson<unknown>('/co-own/policy'));
+}
+
+export interface CoOwnRecurringOrder {
+  id: string; assetId: string; side: 'buy'; unitsPerExecution: number;
+  frequency: 'weekly' | 'biweekly' | 'monthly'; nextExecutionAt: string;
+  maxPriceGbpMinor: number | null; active: boolean; executionsCount: number; createdAt: string;
+  lastExecutionStatus?: 'executed' | 'failed' | null; lastExecutionAt?: string | null;
+  lastExecutionError?: string | null; lastOrderId?: string | null;
+}
+
+export async function listCoOwnRecurringOrders(): Promise<CoOwnRecurringOrder[]> {
+  const response = await fetchJson<{ ok?: boolean; orders?: CoOwnRecurringOrder[] }>('/co-own/recurring-orders');
+  if (!response.ok || !Array.isArray(response.orders)) throw new Error('Recurring order response is invalid');
+  return response.orders;
+}
+
+export async function createCoOwnRecurringOrder(input: {
+  assetId: string; unitsPerExecution: number; frequency: CoOwnRecurringOrder['frequency']; maxPriceGbpMinor?: number;
+}): Promise<CoOwnRecurringOrder> {
+  const response = await fetchJson<{ ok?: boolean; order?: CoOwnRecurringOrder }>('/co-own/recurring-orders', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  });
+  if (!response.ok || !response.order?.id) throw new Error('Recurring order was not created');
+  return response.order;
+}
+
+export async function cancelCoOwnRecurringOrder(id: string): Promise<void> {
+  const response = await fetchJson<{ ok?: boolean }>(`/co-own/recurring-orders/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error('Recurring order was not cancelled');
 }
 
 // ── Co-own asset summary for listing detail ──
@@ -2001,11 +2099,11 @@ export async function fetchCoOwnAssetByListingId(
 }
 
 export async function fetchCoOwnAssetById(assetId: string): Promise<MarketCoOwnAsset> {
+  let rawPayload: unknown;
   try {
-    const payload = await fetchJson<GetCoOwnAssetResponse>(
+    rawPayload = await fetchJson<unknown>(
       `/co-own/assets/${encodeURIComponent(assetId)}`
     );
-    return payload.item;
   } catch (err) {
     if (ENABLE_RUNTIME_MOCKS) {
       console.warn('[marketApi] /co-own/assets/:id failed — returning dev mock fallback:', err instanceof Error ? err.message : err);
@@ -2016,6 +2114,7 @@ export async function fetchCoOwnAssetById(assetId: string): Promise<MarketCoOwnA
     warnIfMockSuppressed('getCoOwnAsset', err);
     throw err;
   }
+  return parseCoOwnAssetDetailResponse<MarketCoOwnAsset>(rawPayload).item;
 }
 
 // ── Co-Own asset issue reporting ──────────────────────────────────────
@@ -2172,11 +2271,10 @@ export interface CoOwnDepthSnapshot {
   timestamp: string;
 }
 
-export async function fetchCoOwnDepth(assetId: string): Promise<CoOwnDepthSnapshot> {
-  return fetchJson<CoOwnDepthSnapshot>(
-    `/co-own/assets/${encodeURIComponent(assetId)}/depth`
-  );
-}
+// `fetchCoOwnDepth` was removed: the depth snapshot is a re-projection of the
+// order book the trade screen already loads (`/co-own/assets/:id/orderbook`),
+// so a second read could disagree with the ladder the buyer is looking at. The
+// backend route stays for external callers; no client function references it.
 
 // ── Time & Sales tape (recent settled trades) ──
 // Mirrors the backend GET /co-own/assets/:assetId/trades contract.
@@ -2494,22 +2592,23 @@ export interface CreateCoOwnAssetInput {
   buyerProtectionTermsUrl?: string;
 }
 
-interface CreateCoOwnAssetResponse {
+export interface CreateCoOwnAssetResponse {
   ok: true;
-  assetId: string;
+  asset: { id: string; listingId: string; issuerId: string; title: string; listingTier?: string };
 }
 
 export async function createCoOwnAsset(
   input: CreateCoOwnAssetInput
 ): Promise<CreateCoOwnAssetResponse> {
-  return fetchJson<CreateCoOwnAssetResponse>(
+  const payload = parseCoOwnIssuanceResponse(await fetchJson<unknown>(
     '/co-own/assets',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     }
-  );
+  ));
+  return payload as CreateCoOwnAssetResponse;
 }
 
 /** WS1: Refresh the appraisal for a Co-Own asset (issuer-only). */
@@ -2527,18 +2626,11 @@ export async function refreshCoOwnAppraisal(
   );
 }
 
-/** WS5: Promote a Co-Own asset from 'preview' to 'listed' (issuer-only). */
-export async function promoteCoOwnAsset(
-  assetId: string
-): Promise<{ ok: true; listingTier: 'preview' | 'listed' | 'badged' | 'delisted' }> {
-  return fetchJson<{ ok: true; listingTier: 'preview' | 'listed' | 'badged' | 'delisted' }>(
-    `/co-own/assets/${encodeURIComponent(assetId)}/promote`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    }
-  );
-}
+// `promoteCoOwnAsset` (POST /co-own/assets/:id/promote) was removed: no screen
+// ever called it, so the "explicit preview -> listed" write existed only as an
+// unused service. Issuers list by signing recourse inside the wizard, which the
+// web does through the same route family; the backend endpoint stays for
+// external callers and for a future un-pause-without-re-signing flow.
 
 export async function createCoOwnBuyoutOffer(
   assetId: string,
@@ -2970,20 +3062,36 @@ export interface CoOwnDistribution {
 
 interface ListDistributionsResponse {
   ok: true;
+  scope?: 'user' | 'asset_aggregates';
   items: CoOwnDistribution[];
   nextCursor: string | null;
+  aggregates?: Array<{
+    assetId: string;
+    totalDistributedGbpMinor: number;
+    distributionCount: number;
+    latestPerUnitGbpMinor: number | null;
+    latestDistributionAt: string | null;
+  }>;
+}
+
+export interface CoOwnDistributionAggregate {
+  assetId: string;
+  totalDistributedGbpMinor: number;
+  distributionCount: number;
+  latestPerUnitGbpMinor: number | null;
+  latestDistributionAt: string | null;
 }
 
 export async function fetchCoOwnDistributions(
   options: { assetId?: string; limit?: number; cursor?: string } = {}
-): Promise<{ items: CoOwnDistribution[]; nextCursor: string | null }> {
+): Promise<{ scope: 'user' | 'asset_aggregates'; items: CoOwnDistribution[]; nextCursor: string | null; aggregates: CoOwnDistributionAggregate[] }> {
   const query = toQuery({
     assetId: options.assetId,
     limit: options.limit,
     cursor: options.cursor,
   });
   const payload = await fetchJson<ListDistributionsResponse>(`/co-own/distributions${query}`);
-  return { items: payload.items, nextCursor: payload.nextCursor };
+  return { scope: payload.scope ?? 'user', items: payload.items ?? [], nextCursor: payload.nextCursor ?? null, aggregates: payload.aggregates ?? [] };
 }
 
 /* ─── Corporate Actions ─── */
@@ -3404,26 +3512,11 @@ function rethrowSyndicateUnavailable(error: unknown): never {
   throw error;
 }
 
-interface SyndicateListResponse {
-  ok: true;
-  items: Syndicate[];
-}
-
-interface SyndicateResponse {
-  ok: true;
-  syndicate: Syndicate;
-}
-
-interface SyndicateExecutionsResponse {
-  ok: true;
-  items: SyndicateExecution[];
-}
-
-export async function listSyndicates(options: { limit?: number } = {}): Promise<Syndicate[]> {
-  const query = toQuery({ limit: options.limit });
+export async function listSyndicates(options: { limit?: number; cursor?: string } = {}): Promise<{ items: Syndicate[]; nextCursor: string | null }> {
+  const query = toQuery({ limit: options.limit, cursor: options.cursor });
   try {
-    const payload = await fetchJson<SyndicateListResponse>(`/co-own/syndicates${query}`);
-    return payload.items;
+    const payload = parseCoOwnSyndicatePageResponse<Syndicate>(await fetchJson<unknown>(`/co-own/syndicates${query}`));
+    return { items: payload.items, nextCursor: payload.nextCursor ?? null };
   } catch (error) {
     return rethrowSyndicateUnavailable(error);
   }
@@ -3431,9 +3524,9 @@ export async function listSyndicates(options: { limit?: number } = {}): Promise<
 
 export async function fetchSyndicateById(syndicateId: string): Promise<Syndicate> {
   try {
-    const payload = await fetchJson<SyndicateResponse>(
+    const payload = parseCoOwnSyndicateResponse<Syndicate>(await fetchJson<unknown>(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}`
-    );
+    ));
     return payload.syndicate;
   } catch (error) {
     return rethrowSyndicateUnavailable(error);
@@ -3442,11 +3535,11 @@ export async function fetchSyndicateById(syndicateId: string): Promise<Syndicate
 
 export async function createSyndicate(input: NewSyndicateInput): Promise<Syndicate> {
   try {
-    const payload = await fetchJson<SyndicateResponse>('/co-own/syndicates', {
+    const payload = parseCoOwnSyndicateResponse<Syndicate>(await fetchJson<unknown>('/co-own/syndicates', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-    });
+    }));
     return payload.syndicate;
   } catch (error) {
     return rethrowSyndicateUnavailable(error);
@@ -3465,7 +3558,7 @@ export async function contributeToSyndicate(
   idempotencyKey: string
 ): Promise<{ syndicate: Syndicate; funded: boolean }> {
   try {
-    const payload = await fetchJson<{ ok: true; syndicate: Syndicate; funded: boolean }>(
+    const rawPayload = await fetchJson<unknown>(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}/contributions`,
       {
         method: 'POST',
@@ -3473,7 +3566,10 @@ export async function contributeToSyndicate(
         body: JSON.stringify({ amountGbp, idempotencyKey }),
       }
     );
-    return { syndicate: payload.syndicate, funded: payload.funded };
+    const payload = parseCoOwnSyndicateResponse<Syndicate>(rawPayload);
+    const funded = (rawPayload as { funded?: unknown }).funded;
+    if (typeof funded !== 'boolean') throw new TypeError('Invalid Co-Own syndicate contribution response funded');
+    return { syndicate: payload.syndicate, funded };
   } catch (error) {
     return rethrowSyndicateUnavailable(error);
   }
@@ -3488,14 +3584,14 @@ export async function withdrawFromSyndicate(
   idempotencyKey: string
 ): Promise<Syndicate> {
   try {
-    const payload = await fetchJson<SyndicateResponse>(
+    const payload = parseCoOwnSyndicateResponse<Syndicate>(await fetchJson<unknown>(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}/withdrawals`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amountGbp, idempotencyKey }),
       }
-    );
+    ));
     return payload.syndicate;
   } catch (error) {
     return rethrowSyndicateUnavailable(error);
@@ -3508,9 +3604,9 @@ export async function listSyndicateExecutions(
 ): Promise<SyndicateExecution[]> {
   const query = toQuery({ limit: options.limit });
   try {
-    const payload = await fetchJson<SyndicateExecutionsResponse>(
+    const payload = parseCoOwnSyndicateExecutionsResponse(await fetchJson<unknown>(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}/executions${query}`
-    );
+    ));
     return payload.items;
   } catch (error) {
     return rethrowSyndicateUnavailable(error);
@@ -3522,10 +3618,10 @@ export async function listSyndicateExecutions(
  *  fill and allocates units pro-rata. */
 export async function executeSyndicate(syndicateId: string): Promise<Syndicate> {
   try {
-    const payload = await fetchJson<SyndicateResponse>(
+    const payload = parseCoOwnSyndicateResponse<Syndicate>(await fetchJson<unknown>(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}/execute`,
       { method: 'POST', headers: { 'Content-Type': 'application/json' } }
-    );
+    ));
     return payload.syndicate;
   } catch (error) {
     return rethrowSyndicateUnavailable(error);

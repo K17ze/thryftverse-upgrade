@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
+import { Control, Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { HorizontalRail } from '../HorizontalRail';
@@ -41,7 +41,6 @@ function LookExploreFilterRailImpl({ options, active, onSelect }: LookExploreFil
         style={[styles.chip, !active && styles.chipActive]}
         onPress={() => onSelect(null)}
         activeOpacity={0.85}
-        hitSlop={HitSlop.around(12)}
         accessibilityRole="button"
         accessibilityLabel={t('explore.filterAllA11y')}
         accessibilityState={{ selected: !active }}
@@ -58,7 +57,6 @@ function LookExploreFilterRailImpl({ options, active, onSelect }: LookExploreFil
             style={[styles.chip, selected && styles.chipActive]}
             onPress={() => onSelect(selected ? null : label)}
             activeOpacity={0.85}
-            hitSlop={HitSlop.around(12)}
             accessibilityRole="button"
             accessibilityLabel={t('explore.filterTagA11y', { tag: label })}
             accessibilityState={{ selected }}
@@ -99,7 +97,6 @@ function LookExploreFilteredEmptyImpl({ tag, onReset }: LookExploreFilteredEmpty
         onPress={onReset}
         activeOpacity={0.85}
         hapticFeedback="light"
-        hitSlop={HitSlop.around(12)}
         accessibilityRole="button"
         accessibilityLabel={t('explore.resetFilterA11y', { tag })}
       >
@@ -118,10 +115,17 @@ function createStyles(colors: ThemeColors) {
       paddingBottom: Space.sm,
       gap: Space.xs },
     // Filter reps — hairline ghost → filled on selection, matching the
-    // selected/unselected rep grammar Pinterest draws for this rail.
+    // selected/unselected rep grammar Pinterest draws for this rail. The box is
+    // declared at `Control.hit` (44dp, the named inline-control class these reps
+    // belong to) instead of being inferred from the label, which is what put the
+    // sibling inbox chips at 28.6dp on device. Because the drawn box now clears
+    // the floor, the `HitSlop.around(12)` that used to prop these reps up is
+    // gone: padding outside a box overlaps its neighbours and steals their taps.
     chip: {
+      minHeight: Control.hit,
+      alignItems: 'center',
+      justifyContent: 'center',
       paddingHorizontal: Space.md,
-      paddingVertical: Space.xs + 2,
       borderRadius: Radius.full,
       borderWidth: Stroke.hairline,
       borderColor: colors.borderSubtle,
@@ -147,9 +151,11 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
       textAlign: 'center' },
     resetChip: {
+      minHeight: Control.hit,
+      alignItems: 'center',
+      justifyContent: 'center',
       marginTop: Space.xs,
       paddingHorizontal: Space.lg,
-      paddingVertical: Space.sm,
       borderRadius: Radius.full,
       backgroundColor: colors.surfaceAlt },
     resetChipText: {

@@ -83,7 +83,7 @@ export function AuctionPostEndBanners({
             styles.countdownBarText,
             {
               color: isUrgent ? colors.textInverse : colors.textPrimary,
-              fontVariant: ['tabular-nums'] as any,
+              fontVariant: ['tabular-nums'],
             },
           ]}
           numberOfLines={1}
@@ -160,9 +160,9 @@ const styles = StyleSheet.create({
   countdownBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   countdownBarText: {

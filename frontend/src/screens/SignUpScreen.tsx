@@ -21,7 +21,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { Motion } from '../theme/motionTokens';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 
-import { Space, Radius, Typography, Control, Stroke, LetterSpacing } from '../theme/designTokens';
+import { Control, DockConstants, LetterSpacing, Radius, Space, Stroke, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -600,9 +600,14 @@ export default function SignUpScreen() {
                   containerStyle={styles.inputGroup}
                 />
 
-                {/* Terms acceptance checkbox — explicit opt-in before
-                    account creation. Per 2026 research, a checkbox is
-                    clearer than passive "by continuing you agree" text. */}
+                {/* Terms acceptance — the CHECKBOX row accepts the agreement; the
+                    two legal links are separate targets below it.
+                    Device finding: the links used to be nested Text `onPress`
+                    handlers inside the checkbox Pressable, so tapping "Terms of
+                    Service" opened the browser and never toggled the checkbox that
+                    the whole row claims to be. A control cannot both be a checkbox
+                    and contain its own links: the row is now one toggle target with
+                    plain copy, and the links are their own focusable row. */}
                 <Pressable
                   style={styles.termsRow}
                   onPress={() => {
@@ -619,22 +624,39 @@ export default function SignUpScreen() {
                     )}
                   </View>
                   <Text style={styles.termsText} maxFontSizeMultiplier={1.3}>
-                    I agree to the{' '}
+                    I agree to the Terms of Service and Privacy Policy
+                  </Text>
+                </Pressable>
+                <View style={styles.termsLinksRow}>
+                  <Pressable
+                    style={styles.termsLinkTarget}
+                    onPress={() => void Linking.openURL('https://thryftverse.com/terms')}
+                    accessibilityRole="link"
+                    accessibilityLabel="Open the Terms of Service"
+                  >
                     <Text
                       style={styles.termsLink}
-                      onPress={() => void Linking.openURL('https://thryftverse.com/terms')}
+                      maxFontSizeMultiplier={1.3}
+                      suppressHighlighting
                     >
                       Terms of Service
                     </Text>
-                    {' '}and{' '}
+                  </Pressable>
+                  <Pressable
+                    style={styles.termsLinkTarget}
+                    onPress={() => void Linking.openURL('https://thryftverse.com/privacy')}
+                    accessibilityRole="link"
+                    accessibilityLabel="Open the Privacy Policy"
+                  >
                     <Text
                       style={styles.termsLink}
-                      onPress={() => void Linking.openURL('https://thryftverse.com/privacy')}
+                      maxFontSizeMultiplier={1.3}
+                      suppressHighlighting
                     >
                       Privacy Policy
                     </Text>
-                  </Text>
-                </Pressable>
+                  </Pressable>
+                </View>
               </View>
             )}
           </Reanimated.View>
@@ -719,7 +741,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginTop: Space.xs + 2,
+    marginTop: Space.xsSm,
     letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' },
 
@@ -735,16 +757,16 @@ function createStyles(colors: ThemeColors) {
 
   socialGroup: {
     marginBottom: Space.lg,
-    gap: Space.sm + 2 },
+    gap: Space.smPlus },
   socialFullBtn: {
     flexDirection: 'row',
-    minHeight: 52,
+    minHeight: DockConstants.primaryButtonHeight,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     backgroundColor: colors.surface,
     borderWidth: Stroke.standard,
     borderColor: colors.border },
@@ -752,13 +774,13 @@ function createStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: 0.1 },
+ },
   socialBtnDisabled: { opacity: 0.7 },
   socialDivider: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    marginTop: Space.xs + 2 },
+    marginTop: Space.xsSm },
   socialDividerLine: {
     flex: 1,
     height: Stroke.hairline,
@@ -767,7 +789,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.4,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' },
 
   errorBanner: {
@@ -775,7 +797,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     marginBottom: Space.md,
     borderRadius: Radius.lg,
     backgroundColor: colors.dangerSubtle,
@@ -797,7 +819,7 @@ function createStyles(colors: ThemeColors) {
   passwordReqRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   passwordReqText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -820,12 +842,12 @@ function createStyles(colors: ThemeColors) {
   strengthLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1 },
+ },
 
   termsRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     marginTop: Space.sm },
   checkbox: {
     width: Control.chrome,
@@ -845,10 +867,22 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.metaCopy.fontFamily,
     color: colors.textSecondary,
     lineHeight: TypographyV2.metaCopy.lineHeight },
+  // The legal links are their own targets, indented under the checkbox copy so
+  // the section still reads as one block. Each target clears the 44pt inline floor
+  // via its declared box rather than hitSlop.
+  termsLinksRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Space.sm,
+    marginTop: Space.xs,
+    marginLeft: Control.chrome + Space.smPlus },
+  termsLinkTarget: {
+    minHeight: Control.hit,
+    justifyContent: 'center' },
   termsLink: { fontFamily: Typography.family.semibold, color: colors.textPrimary, textDecorationLine: 'underline' },
 
   footer: { paddingBottom: Space.sm, position: 'relative' },
-  errorText: { color: colors.dangerText, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, textAlign: 'center', marginBottom: Space.md - 4 },
+  errorText: { color: colors.dangerText, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, textAlign: 'center', marginBottom: Space.smMd },
   // Recovery link inside the error line — weight + underline affordance in
   // the same danger hue, matching Depop's bold-not-coloured link grammar.
   errorLoginLink: { fontFamily: Typography.family.semibold, textDecorationLine: 'underline' },

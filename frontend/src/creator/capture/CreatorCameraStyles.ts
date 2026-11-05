@@ -315,7 +315,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.smMd,
-    height: 36,
+    // 36pt was below the floor. This is the commit action of the staging tray —
+    // the one control that finishes a multi-capture batch — so it takes the
+    // inline-control box (`Control.hit` = 44dp) rather than a local height.
+    minHeight: Control.hit,
     borderRadius: Radius.full,
     // backgroundColor applied inline via colors.scrimTextTertiary
   },
@@ -478,7 +481,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm,
     borderRadius: Radius.full,
   },
@@ -530,7 +533,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 120 },
   reviewCaptionChip: {
     paddingHorizontal: Space.lg,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.full },
   reviewCaptionChipText: {
     fontFamily: Typography.family.semibold,

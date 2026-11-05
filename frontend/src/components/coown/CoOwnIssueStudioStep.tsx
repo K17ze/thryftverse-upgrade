@@ -1,9 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native'
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
-import { StyleProp } from 'react-native';
 
 export interface CoOwnIssueStudioStepProps {
   stepNumber: number;
@@ -83,12 +82,11 @@ const styles = StyleSheet.create({
   stageLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.3,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' },
   title: {
     fontSize: TypographyV2.screenTitle.size,
     fontFamily: TypographyV2.screenTitle.fontFamily,
-    letterSpacing: -0.5,
     lineHeight: TypographyV2.screenTitle.lineHeight,
     marginBottom: Space.xs },
   description: {

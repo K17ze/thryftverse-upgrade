@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect, useRef, type MutableRefObject } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../navigation/types';
 import { useNotifications } from '../useNotifications';
 import {
   listUserPaymentMethods,
@@ -85,7 +87,7 @@ export function useCheckoutSelectionActions({
   shippingQuotes,
   interactionLocked = false,
 }: UseCheckoutSelectionActionsOptions) {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { showError, showInfo } = useNotifications();
   const [isSelectingPayment, setIsSelectingPayment] = useState(false);
   const [isSelectingDelivery, setIsSelectingDelivery] = useState(false);

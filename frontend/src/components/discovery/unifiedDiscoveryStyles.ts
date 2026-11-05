@@ -1,39 +1,37 @@
 import { StyleSheet } from 'react-native';
 
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control, Stroke } from '../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /**
- * Pinterest/Depop grid edge: ~8pt from screen edge to tile edge — the media
- * nearly touches the screen edge. This is the single source of truth for
- * the masonry grid's `horizontalPadding` AND for every content rail on the
- * discovery surface: first chips, rail cards, section titles and meta lines
- * all align to this one 8pt rail instead of stacking a wider text margin.
- *
- * Evidence (Pinterest base.apk, `dimen/pin_grid_cell_outer_margin`): the
- * packaged outer margin is 7dp — the nearest point on our 4pt scale is 8,
- * and 8 keeps every discovery rail on one token line.
+ * Canonical content rail for the discovery surface: 16pt from screen edge
+ * to tile edge — the adopted "16dp keyline" grammar (cross-reference §109:
+ * "16dp keyline is the one true gutter"). This is the single source of truth
+ * for the masonry grid's `horizontalPadding` AND for every content rail on
+ * the discovery surface: first chips, rail cards, section titles and meta
+ * lines all align to this one 16pt rail instead of stacking a wider text
+ * margin.
  */
-export const DISCOVERY_GRID_PADDING = Space.sm;
+export const DISCOVERY_GRID_PADDING = Space.md;
 
 /**
- * Inter-brick spacing of the masonry canvas.
+ * Inter-brick spacing of the masonry canvas: 8pt.
  *
- * Evidence (Pinterest base.apk, `dimen/pin_grid_cell_margin`): 9dp on the
- * default configuration (12dp @ sw600dp). This is the gutter between two
- * neighbouring tiles AND the vertical rhythm between rows — the value the
- * grid's `gap` prop defaults to, kept here so every consumer derives from
- * one measured source instead of its own approximation.
+ * The adopted grid grammar quantizes Pinterest's packaged 9dp
+ * `pin_grid_cell_margin` to the 4pt scale's 8pt rung (`Space.sm`) — the
+ * gutter between two neighbouring tiles AND the vertical rhythm between
+ * rows — the value the grid's `gap` prop defaults to, kept here so every
+ * consumer derives from one source instead of its own approximation.
  */
-export const DISCOVERY_GRID_GAP = 9;
+export const DISCOVERY_GRID_GAP = Space.sm;
 
 /**
  * Horizontal inset the masonry grid applies around its content container —
- * `horizontalPadding − gap/2` for the grid's default geometry (= 3.5pt).
+ * `horizontalPadding − gap/2` for the grid's default geometry (= 12pt).
  * Header modules opt out with the negative of this value so media can bleed
  * to the screen edge while their inner DISCOVERY_GRID_PADDING padding keeps
- * first children on the same 8pt rail as the tiles below.
+ * first children on the same 16pt rail as the tiles below.
  */
 export const DISCOVERY_GRID_INSET = DISCOVERY_GRID_PADDING - DISCOVERY_GRID_GAP / 2;
 
@@ -79,7 +77,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     // type on the canvas instead of a grey rounded rectangle.
     searchField: {
       backgroundColor: 'transparent',
-      borderRadius: 0,
+      borderRadius: Radius.none,
       borderWidth: 0,
       paddingHorizontal: 0,
       paddingVertical: 0 },
@@ -98,7 +96,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       gap: Space.xs,
       alignItems: 'center' },
     categoryPill: {
-      minHeight: 44,
+      minHeight: Control.hit,
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
@@ -121,7 +119,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       color: colors.textInverse },
     // Header modules — bleed out of the grid's content inset so editorial
     // media reaches the screen edge; inner DISCOVERY_GRID_PADDING padding
-    // keeps text and first rail items aligned to the 8pt tile rail.
+    // keeps text and first rail items aligned to the 16pt tile rail.
     headerBleed: {
       marginHorizontal: -DISCOVERY_GRID_INSET },
     // Hero editorial — media, not a banner card: edge-to-edge bleed, a 3:2
@@ -155,7 +153,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       fontSize: TypographyV2.meta.size },
     // Breathing room between the last header module and the first tiles —
-    // one 8pt beat, matching the tile edge margin and the chips→hero gap.
+    // one 8pt beat, matching the chips→hero gap inside the 16pt edge rail.
     feedStartSpace: {
       height: Space.sm },
     // Skeleton — the real chip bar mounts above MasonrySkeleton so resolving
@@ -173,7 +171,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       borderBottomColor: colors.border },
     scopeTab: {
       flex: 1,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       alignItems: 'center',
       position: 'relative' },
     scopeTabActive: {},
@@ -215,12 +213,12 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
-      letterSpacing: 0.2 },
+ },
     filterTrigger: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingLeft: DISCOVERY_GRID_PADDING,
       minHeight: Control.row },
     filterTriggerText: {

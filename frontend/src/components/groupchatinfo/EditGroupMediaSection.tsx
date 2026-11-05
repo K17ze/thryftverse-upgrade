@@ -187,7 +187,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.brand,
-      borderWidth: 2,
+      borderWidth: Stroke.emphasis,
       borderColor: colors.background,
     },
   });

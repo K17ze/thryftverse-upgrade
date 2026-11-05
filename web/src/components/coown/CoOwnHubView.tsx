@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { DATA_MODE } from '@/lib/api/client';
 import { useCoOwnAssets, useCoOwnPositions, useCoOwnPortfolioMeta } from '@/lib/hooks/coown-queries';
@@ -191,6 +192,13 @@ export function CoOwnHubView() {
         exitingCount={exitingCount}
         totalCount={knownAssets.length}
       />
+
+      <nav aria-label="Co-Own tools" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-b border-border-subtle pb-3 text-sm">
+        <Link className="underline underline-offset-4" href="/co-own/portfolio">Portfolio</Link>
+        <Link className="underline underline-offset-4" href="/co-own/recurring">Recurring orders</Link>
+        <Link className="underline underline-offset-4" href="/co-own/statements">Annual statements</Link>
+        <Link className="underline underline-offset-4" href="/co-own/distributions">Distributions</Link>
+      </nav>
 
       <Tabs<HubView>
         className="-mx-4 mt-6 sm:-mx-6"

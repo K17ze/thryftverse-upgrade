@@ -74,7 +74,7 @@ export function CutoutPreviewStage({
       {comparing ? (
         // Hold-to-compare: show the original image full-width.
         // Reduce Motion-safe: no animation, just an instant swap.
-        <View style={[styles.previewRow, { height: previewSize.height + Space.sm * 2 }]}>
+        <View style={[styles.previewRow, { height: previewSize.height + Space.md }]}>
           <View style={styles.previewCell}>
             <View style={[styles.previewFrame, { width: previewSize.width, height: previewSize.height, borderColor: colors.border }]}>
               <Image
@@ -88,7 +88,7 @@ export function CutoutPreviewStage({
       ) : (
         // Real-time Skia MaskedPreview with brush drawing.
         // The checkerboard shows through erased regions.
-        <View style={[styles.previewRow, { height: previewSize.height + Space.sm * 2 }]}>
+        <View style={[styles.previewRow, { height: previewSize.height + Space.md }]}>
           <View style={styles.previewCell}>
             <GestureHandlerRootView style={styles.gestureRoot}>
               <GestureDetector gesture={panGesture}>

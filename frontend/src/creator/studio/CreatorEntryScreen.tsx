@@ -6,12 +6,22 @@ import {
   Pressable,
   ScrollView,
   useWindowDimensions,
-  Image as RNImage } from 'react-native';
+  Image as RNImage,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { AppIcon } from '../../components/common/AppIcon';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Typography, Radius, Space, EditorMaterial, Stroke, Control, HitSlop } from '../../theme/designTokens';
+import {
+  Typography,
+  Radius,
+  Space,
+  EditorMaterial,
+  Stroke,
+  Control,
+  HitSlop,
+  IconHitTarget,
+} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
@@ -24,6 +34,16 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { CreatorModeSwitch, type CreatorCaptureMode } from '../capture/CreatorModeSwitch';
 import { localizeEntryMedia } from './context/entryMediaLocalize';
 import { bandFor } from '../shared/creatorBands';
+import { useCreator } from './CreatorContext';
+import { CreatorDocumentSchema } from '../core/projectStore/composition';
+import {
+  fetchCreatorDocument,
+  listCreatorDocuments,
+  listCreatorInvitations,
+  type CreatorDocumentListItem,
+} from '../../services/creatorDocumentsApi';
+import { acceptInvitation } from '../../services/creatorPublicationsApi';
+import { useStore } from '../../store/useStore';
 
 // ── Relative time formatter for draft "Last edited" timestamps ────────
 // Compact, human wording. Falls back to a localized date for old entries.
@@ -117,12 +137,15 @@ export function CreatorEntryScreen({
   onBlankStart,
   onOpenDraft,
   onVisualSearchCapture,
-  onViewportChange }: CreatorEntryScreenProps) {
+  onViewportChange,
+}: CreatorEntryScreenProps) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
   const isPoster = documentType === 'poster';
   const haptic = useHaptic();
   const { colors } = useAppTheme();
+  const { setDocument } = useCreator();
+  const currentUser = useStore((state) => state.currentUser);
 
   // ── In-camera mode switcher (Look / Poster / Search) ──
   // The camera is the root creator state; the mode switcher lets the user
@@ -130,21 +153,24 @@ export function CreatorEntryScreen({
   // from the documentType prop so the default mode matches the entry intent.
   const [mode, setMode] = useState<CreatorCameraMode>(documentType);
 
-  const handleModeChange = useCallback((nextMode: CreatorCaptureMode) => {
-    if (nextMode === mode) return;
-    if (nextMode === 'visual-search') {
+  const handleModeChange = useCallback(
+    (nextMode: CreatorCaptureMode) => {
+      if (nextMode === mode) return;
+      if (nextMode === 'visual-search') {
+        setMode(nextMode);
+        return;
+      }
+      if (nextMode !== documentType) {
+        // Look and Poster are separate canonical composers. Switch the owner
+        // before capture so the selected mode can never publish into the wrong
+        // document contract.
+        onDocumentTypeChange(nextMode);
+        return;
+      }
       setMode(nextMode);
-      return;
-    }
-    if (nextMode !== documentType) {
-      // Look and Poster are separate canonical composers. Switch the owner
-      // before capture so the selected mode can never publish into the wrong
-      // document contract.
-      onDocumentTypeChange(nextMode);
-      return;
-    }
-    setMode(nextMode);
-  }, [documentType, mode, onDocumentTypeChange]);
+    },
+    [documentType, mode, onDocumentTypeChange],
+  );
 
   // ── Sheet visibility ──
   const [showPhotos, setShowPhotos] = useState(false);
@@ -152,11 +178,16 @@ export function CreatorEntryScreen({
 
   // ── Drafts for the Drafts affordance ──
   const [drafts, setDrafts] = useState<DraftMeta[]>([]);
+  const [canonicalDrafts, setCanonicalDrafts] = useState<CreatorDocumentListItem[]>([]);
+  const [invitations, setInvitations] = useState<CreatorDocumentListItem[]>([]);
+  const [openingCanonicalId, setOpeningCanonicalId] = useState<string | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   // Load drafts (only if resumable). Filtered to the current document type
@@ -164,13 +195,63 @@ export function CreatorEntryScreen({
   useEffect(() => {
     if (!onOpenDraft) return;
     let cancelled = false;
-    CreatorDraftService.listDrafts().then((all) => {
-      if (cancelled || !mountedRef.current) return;
-      const filtered = all.filter((d) => d.type === documentType);
-      setDrafts(filtered);
-    }).catch(() => {});
-    return () => { cancelled = true; };
+    CreatorDraftService.listDrafts()
+      .then((all) => {
+        if (cancelled || !mountedRef.current) return;
+        const filtered = all.filter((d) => d.type === documentType);
+        setDrafts(filtered);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [documentType, onOpenDraft]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([listCreatorDocuments(), listCreatorInvitations()])
+      .then(([documents, pending]) => {
+        if (cancelled) return;
+        setCanonicalDrafts(
+          documents.filter((item) => item.status === 'draft' && item.type === documentType),
+        );
+        setInvitations(pending.filter((item) => item.type === documentType));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [documentType]);
+
+  const openCanonicalDraft = useCallback(
+    async (draft: CreatorDocumentListItem, invited: boolean) => {
+      if (openingCanonicalId) return;
+      setOpeningCanonicalId(draft.id);
+      try {
+        if (invited) {
+          if (!currentUser?.id) throw new Error('Sign in to accept this invitation.');
+          await acceptInvitation(draft.id, currentUser.id);
+        }
+        const result = await fetchCreatorDocument(draft.id);
+        const parsed = CreatorDocumentSchema.parse(result.documentJson);
+        setDocument({
+          ...parsed,
+          serverVersion: result.lockVersion,
+          documentHash: result.documentHash,
+          headRevision: result.headRevision,
+          collaboratorRole: result.collaboratorRole,
+        } as typeof parsed);
+        setShowDrafts(false);
+        onBlankStart();
+      } catch {
+        // Keep the draft discoverable and let the user retry without overwriting
+        // their current in-memory project.
+      } finally {
+        setOpeningCanonicalId(null);
+      }
+    },
+    [openingCanonicalId, currentUser?.id, setDocument, onBlankStart],
+  );
 
   // ── Camera capture → typed media payload → enter editor ──
   // Legacy single-URI path (visual search, backward-compatible callers).
@@ -179,69 +260,85 @@ export function CreatorEntryScreen({
   // When the in-camera mode switcher is set to "Search" (visual-search),
   // the capture is routed to onVisualSearchCapture so the caller can
   // navigate to the VisualSearch screen instead of entering the editor.
-  const handleCapture = useCallback((uri: string) => {
-    if (mode === 'visual-search') {
-      haptic.light();
-      onVisualSearchCapture?.(uri);
-      return;
-    }
-    RNImage.getSize(uri, (imgW: number, imgH: number) => {
-      const media: CreatorInitialMedia = {
-        id: `capture_${Date.now()}`,
+  const handleCapture = useCallback(
+    (uri: string) => {
+      if (mode === 'visual-search') {
+        haptic.light();
+        onVisualSearchCapture?.(uri);
+        return;
+      }
+      RNImage.getSize(
         uri,
-        kind: 'image',
-        width: imgW,
-        height: imgH };
-      onMediaSelected([media]);
-    }, () => {
-      const media: CreatorInitialMedia = {
-        id: `capture_${Date.now()}`,
-        uri,
-        kind: 'image' };
-      onMediaSelected([media]);
-    });
-  }, [mode, onMediaSelected, onVisualSearchCapture, haptic]);
+        (imgW: number, imgH: number) => {
+          const media: CreatorInitialMedia = {
+            id: `capture_${Date.now()}`,
+            uri,
+            kind: 'image',
+            width: imgW,
+            height: imgH,
+          };
+          onMediaSelected([media]);
+        },
+        () => {
+          const media: CreatorInitialMedia = {
+            id: `capture_${Date.now()}`,
+            uri,
+            kind: 'image',
+          };
+          onMediaSelected([media]);
+        },
+      );
+    },
+    [mode, onMediaSelected, onVisualSearchCapture, haptic],
+  );
 
   // ── Camera batch capture → typed media payload → enter editor ──
   // Direct capture → editor: a single capture is sent as a single-element
   // array. No review page, no intermediate action page.
-  const handleCaptureBatch = useCallback((captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => {
-    if (captures.length === 0) return;
-    onMediaSelected(captures, intent);
-  }, [onMediaSelected]);
+  const handleCaptureBatch = useCallback(
+    (captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => {
+      if (captures.length === 0) return;
+      onMediaSelected(captures, intent);
+    },
+    [onMediaSelected],
+  );
 
   // ── Photos: MediaBrowserSheet confirm → typed media payload ──
   // Direct gallery → editor: the selected assets are converted to
   // CreatorInitialMedia[] and handed to onMediaSelected. No intermediate
   // action page.
-  const handlePhotosConfirm = useCallback((assets: SelectedAsset[]) => {
-    setShowPhotos(false);
-    if (assets.length === 0) return;
-    if (mode === 'visual-search') {
+  const handlePhotosConfirm = useCallback(
+    (assets: SelectedAsset[]) => {
+      setShowPhotos(false);
+      if (assets.length === 0) return;
+      if (mode === 'visual-search') {
+        haptic.light();
+        onVisualSearchCapture?.(assets[0].uri);
+        return;
+      }
+      // Gallery-picked assets are flagged `fitNatural` so the composer seeds
+      // them at their natural aspect (letterboxed inside their cell/frame)
+      // instead of cover-cropping them into a fixed box. Camera captures
+      // intentionally do NOT carry this flag — they keep authored full-bleed
+      // framing from the viewfinder guide.
+      const media: CreatorInitialMedia[] = assets.map((a, i) => ({
+        id: `entry_${i}_${a.uri}`,
+        uri: a.uri,
+        kind: a.mediaType,
+        width: a.width,
+        height: a.height,
+        durationMs: a.durationMs,
+        fitNatural: true,
+      }));
       haptic.light();
-      onVisualSearchCapture?.(assets[0].uri);
-      return;
-    }
-    // Gallery-picked assets are flagged `fitNatural` so the composer seeds
-    // them at their natural aspect (letterboxed inside their cell/frame)
-    // instead of cover-cropping them into a fixed box. Camera captures
-    // intentionally do NOT carry this flag — they keep authored full-bleed
-    // framing from the viewfinder guide.
-    const media: CreatorInitialMedia[] = assets.map((a, i) => ({
-      id: `entry_${i}_${a.uri}`,
-      uri: a.uri,
-      kind: a.mediaType,
-      width: a.width,
-      height: a.height,
-      durationMs: a.durationMs,
-      fitNatural: true }));
-    haptic.light();
-    // Imported media is copied into app-owned storage before seeding —
-    // IG/Snap grammar: the composer, Skia effects, export, and drafts all
-    // see a durable file:// URI rather than a transient content:// grant.
-    // localizeEntryMedia passes file:// captures/picks straight through.
-    void localizeEntryMedia(media).then(onMediaSelected);
-  }, [mode, onMediaSelected, onVisualSearchCapture, haptic]);
+      // Imported media is copied into app-owned storage before seeding —
+      // IG/Snap grammar: the composer, Skia effects, export, and drafts all
+      // see a durable file:// URI rather than a transient content:// grant.
+      // localizeEntryMedia passes file:// captures/picks straight through.
+      void localizeEntryMedia(media).then(onMediaSelected);
+    },
+    [mode, onMediaSelected, onVisualSearchCapture, haptic],
+  );
 
   // ── System picker (zero-permission path) ──
   // The system image picker (iOS PHPicker / Android Photo Picker) runs
@@ -278,13 +375,18 @@ export function CreatorEntryScreen({
   }, [mode, isPoster, handlePhotosConfirm]);
 
   // ── Drafts: open a draft in the composer ──
-  const handleOpenDraft = useCallback((draftId: string) => {
-    setShowDrafts(false);
-    haptic.selection();
-    onOpenDraft?.(draftId);
-  }, [onOpenDraft, haptic]);
+  const handleOpenDraft = useCallback(
+    (draftId: string) => {
+      setShowDrafts(false);
+      haptic.selection();
+      onOpenDraft?.(draftId);
+    },
+    [onOpenDraft, haptic],
+  );
 
-  const hasDrafts = onOpenDraft && drafts.length > 0;
+  const hasDrafts = Boolean(
+    (onOpenDraft && drafts.length > 0) || canonicalDrafts.length > 0 || invitations.length > 0,
+  );
   const modeBand = bandFor('modeSwitch', {
     insetsBottom: insets.bottom,
     screenSafeArea: { height: screenHeight, top: insets.top },
@@ -303,8 +405,14 @@ export function CreatorEntryScreen({
         // This host routes captures into the composers, so the review
         // surface carries Snap's preview verbs (caption prompt, Send).
         reviewComposerActions
-        onGallery={() => { haptic.selection(); void handleSystemPicker(); }}
-        onGalleryLongPress={() => { haptic.selection(); setShowPhotos(true); }}
+        onGallery={() => {
+          haptic.selection();
+          void handleSystemPicker();
+        }}
+        onGalleryLongPress={() => {
+          haptic.selection();
+          setShowPhotos(true);
+        }}
         onClose={onClose}
         renderBottomOverlay={() => (
           <View
@@ -314,17 +422,32 @@ export function CreatorEntryScreen({
             <CreatorModeSwitch mode={mode} onModeChange={handleModeChange} />
           </View>
         )}
-        renderTopRightAccessory={mode === 'poster' ? () => (
-          <Pressable
-            style={[styles.textModeAccessory, { backgroundColor: colors.surface }]}
-            onPress={() => { haptic.light(); onBlankStart(); }}
-            accessibilityLabel="Create text poster"
-            accessibilityHint="Starts a blank text poster"
-            accessibilityRole="button"
-          >
-            <Text style={[styles.textModeBtnLabel, { color: colors.scrimTextPrimary }]}>Aa</Text>
-          </Pressable>
-        ) : undefined}
+        renderTopRightAccessory={
+          mode === 'poster'
+            ? () => (
+                <Pressable
+                  // On-media grammar, like the rest of the camera chrome: the
+                  // viewfinder is always dark, so the plate is a scrim over the
+                  // image rather than a themed surface. `colors.surface` is
+                  // #F5F5F5 in the light theme, which left this 16pt label —
+                  // drawn in `scrimTextPrimary` #FFFFFF — at about 1.07:1, i.e.
+                  // an effectively blank light chip over the camera.
+                  style={[styles.textModeAccessory, { backgroundColor: colors.mediaOverlayScrim }]}
+                  onPress={() => {
+                    haptic.light();
+                    onBlankStart();
+                  }}
+                  accessibilityLabel="Create text poster"
+                  accessibilityHint="Starts a blank text poster"
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.textModeBtnLabel, { color: colors.scrimTextPrimary }]}>
+                    Aa
+                  </Text>
+                </Pressable>
+              )
+            : undefined
+        }
       />
 
       {/* Drafts button — small affordance in the camera top bar, next to
@@ -336,7 +459,10 @@ export function CreatorEntryScreen({
         <Pressable
           style={[styles.draftsBtn, { top: insets.top + 8, left: 60 }]}
           hitSlop={HitSlop.around(Control.hit)}
-          onPress={() => { haptic.light(); setShowDrafts(true); }}
+          onPress={() => {
+            haptic.light();
+            setShowDrafts(true);
+          }}
           accessibilityLabel="Open drafts"
           accessibilityHint="Shows your saved creator drafts"
           accessibilityRole="button"
@@ -344,10 +470,17 @@ export function CreatorEntryScreen({
           <AppIcon name="documents-outline" size="standard" color="scrimTextPrimary" decorative />
           {drafts.length > 1 ? (
             <View style={[styles.draftsCountBadge, { backgroundColor: colors.brand }]}>
-              <Text style={[styles.draftsCountText, { color: colors.textInverse }]}>{drafts.length}</Text>
+              <Text style={[styles.draftsCountText, { color: colors.textInverse }]}>
+                {drafts.length}
+              </Text>
             </View>
           ) : (
-            <View style={[styles.draftsBadge, { backgroundColor: colors.brand, borderColor: colors.mediaOverlayScrim }]} />
+            <View
+              style={[
+                styles.draftsBadge,
+                { backgroundColor: colors.brand, borderColor: colors.mediaOverlayScrim },
+              ]}
+            />
           )}
         </Pressable>
       )}
@@ -368,11 +501,7 @@ export function CreatorEntryScreen({
       />
 
       {/* ── Drafts sheet — simple list of resumable drafts ── */}
-      <SheetContainer
-        visible={showDrafts}
-        onClose={() => setShowDrafts(false)}
-        maxHeight={0.7}
-      >
+      <SheetContainer visible={showDrafts} onClose={() => setShowDrafts(false)} maxHeight={0.7}>
         <View style={styles.draftsSheetHeader}>
           <Text style={styles.draftsSheetTitle}>Drafts</Text>
           <Pressable
@@ -392,7 +521,9 @@ export function CreatorEntryScreen({
           showsVerticalScrollIndicator={false}
         >
           {drafts.length === 0 ? (
-            <Text style={[styles.draftsEmpty, { color: colors.scrimTextSecondary }]}>No drafts yet</Text>
+            <Text style={[styles.draftsEmpty, { color: colors.scrimTextSecondary }]}>
+              No drafts yet
+            </Text>
           ) : (
             <View style={styles.draftsGrid}>
               {drafts.map((draft) => (
@@ -410,7 +541,13 @@ export function CreatorEntryScreen({
                       resizeMode="cover"
                     />
                   ) : (
-                    <View style={[styles.draftThumb, styles.draftThumbPlaceholder, { backgroundColor: colors.mediaOverlayScrim }]}>
+                    <View
+                      style={[
+                        styles.draftThumb,
+                        styles.draftThumbPlaceholder,
+                        { backgroundColor: colors.mediaOverlayScrim },
+                      ]}
+                    >
                       <AppIcon
                         name={draft.type === 'poster' ? 'film-outline' : 'square-outline'}
                         size="xl"
@@ -419,11 +556,17 @@ export function CreatorEntryScreen({
                       />
                     </View>
                   )}
-                  <Text style={[styles.draftTitle, { color: colors.scrimTextPrimary }]} numberOfLines={1}>
+                  <Text
+                    style={[styles.draftTitle, { color: colors.scrimTextPrimary }]}
+                    numberOfLines={1}
+                  >
                     {draft.title}
                   </Text>
                   {draft.updatedAt ? (
-                    <Text style={[styles.draftTimestamp, { color: colors.scrimTextSecondary }]} numberOfLines={1}>
+                    <Text
+                      style={[styles.draftTimestamp, { color: colors.scrimTextSecondary }]}
+                      numberOfLines={1}
+                    >
                       {formatRelativeTime(draft.updatedAt)}
                     </Text>
                   ) : null}
@@ -431,6 +574,84 @@ export function CreatorEntryScreen({
               ))}
             </View>
           )}
+          {invitations.length > 0 ? (
+            <View style={{ marginTop: Space.lg }}>
+              <Text
+                style={[
+                  styles.draftsSheetTitle,
+                  { color: colors.scrimTextPrimary, marginBottom: Space.sm },
+                ]}
+              >
+                Invitations to shared drafts
+              </Text>
+              {invitations.map((draft) => (
+                <Pressable
+                  key={`invite:${draft.id}`}
+                  disabled={openingCanonicalId === draft.id}
+                  onPress={() => void openCanonicalDraft(draft, true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Accept invitation to ${String((draft.metadata && (draft.metadata as Record<string, unknown>).title) || draft.type)}`}
+                  accessibilityHint="Accepts the invitation and opens the shared project"
+                  style={{
+                    minHeight: 52,
+                    justifyContent: 'center',
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderBottomColor: colors.borderSubtle,
+                  }}
+                >
+                  <Text style={{ color: colors.scrimTextPrimary, fontWeight: '600' }}>
+                    {openingCanonicalId === draft.id
+                      ? 'Opening…'
+                      : `${String((draft.metadata as Record<string, unknown> | undefined)?.title || `Untitled ${draft.type}`)} · Accept invitation`}
+                  </Text>
+                  <Text style={{ color: colors.scrimTextSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+                    Can {draft.collaboratorRole === 'editor' ? 'edit' : 'view'} ·{' '}
+                    {String(draft.type)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {canonicalDrafts.length > 0 ? (
+            <View style={{ marginTop: Space.lg }}>
+              <Text
+                style={[
+                  styles.draftsSheetTitle,
+                  { color: colors.scrimTextPrimary, marginBottom: Space.sm },
+                ]}
+              >
+                Shared drafts
+              </Text>
+              {canonicalDrafts.map((draft) => (
+                <Pressable
+                  key={`canonical:${draft.id}`}
+                  disabled={openingCanonicalId === draft.id}
+                  onPress={() => void openCanonicalDraft(draft, false)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Resume ${String((draft.metadata as Record<string, unknown> | undefined)?.title || draft.type)} draft`}
+                  accessibilityHint="Loads the latest latest saved version in the creator editor"
+                  style={{
+                    minHeight: 52,
+                    justifyContent: 'center',
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderBottomColor: colors.borderSubtle,
+                  }}
+                >
+                  <Text style={{ color: colors.scrimTextPrimary, fontWeight: '600' }}>
+                    {openingCanonicalId === draft.id
+                      ? 'Opening…'
+                      : String(
+                          (draft.metadata as Record<string, unknown> | undefined)?.title ||
+                            `Untitled ${draft.type}`,
+                        )}
+                  </Text>
+                  <Text style={{ color: colors.scrimTextSecondary, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
+                    {draft.collaboratorRole} · {formatRelativeTime(draft.serverUpdatedAt)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </ScrollView>
       </SheetContainer>
     </View>
@@ -442,34 +663,39 @@ export function CreatorEntryScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000' },
+    backgroundColor: '#000',
+  },
 
   // Camera view — "Aa" text-mode button (Instagram "Create" pattern).
   // Refined chrome: subtle dark fill + hairline white/10 border for
-  // definition over bright previews. 44pt hit target, visible glyph only.
+  // definition over bright previews. The visible glyph stays centered in a
+  // preferred-size transparent target.
   textModeAccessory: {
-    width: 44,
-    height: 44,
+    width: IconHitTarget.preferred,
+    height: IconHitTarget.preferred,
     borderRadius: Radius.full,
     borderWidth: Stroke.standard,
     borderColor: EditorMaterial.plate.hairline,
     justifyContent: 'center',
     alignItems: 'center',
-    overflow: 'hidden' },
+    overflow: 'hidden',
+  },
   textModeBtnLabel: {
     fontSize: TypographyV2.sectionTitle.size,
-    fontFamily: Typography.family.semibold },
+    fontFamily: Typography.family.semibold,
+  },
 
-  // Drafts button — transparent 44pt target (AGENTS.md §4: ordinary controls
+  // Drafts button — transparent preferred target (AGENTS.md §4: ordinary controls
   // default to transparent). No fill, no border — the top scrim provides
   // legibility and the brand-color dot is the status signal.
   draftsBtn: {
     position: 'absolute',
-    width: 44,
-    height: 44,
+    width: IconHitTarget.preferred,
+    height: IconHitTarget.preferred,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 20 },
+    zIndex: 20,
+  },
   // Subtle brand-color dot — signals "there is something to resume".
   draftsBadge: {
     position: 'absolute',
@@ -478,7 +704,8 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: Radius.full,
-    borderWidth: Stroke.standard },
+    borderWidth: Stroke.standard,
+  },
   // Count badge — when there are 2+ drafts, show the number instead of a dot.
   // Uses brand color fill with count text for clearer affordance.
   draftsCountBadge: {
@@ -490,10 +717,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.xs,
     borderRadius: Radius.full,
     alignItems: 'center',
-    justifyContent: 'center' },
+    justifyContent: 'center',
+  },
   draftsCountText: {
     fontSize: TypographyV2.meta.size,
-    fontFamily: Typography.family.semibold },
+    fontFamily: Typography.family.semibold,
+  },
 
   // Drafts sheet
   draftsSheetHeader: {
@@ -502,48 +731,59 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Space.lg,
     paddingTop: Space.sm,
-    paddingBottom: Space.sm },
+    paddingBottom: Space.sm,
+  },
   draftsSheetTitle: {
     fontSize: TypographyV2.screenTitle.size,
     lineHeight: TypographyV2.screenTitle.lineHeight,
-    fontFamily: TypographyV2.screenTitle.fontFamily },
+    fontFamily: TypographyV2.screenTitle.fontFamily,
+  },
   draftsCloseBtn: {
-    width: 44,
-    height: 44,
+    width: IconHitTarget.preferred,
+    height: IconHitTarget.preferred,
     borderRadius: Radius.full,
     alignItems: 'center',
-    justifyContent: 'center' },
+    justifyContent: 'center',
+  },
   draftsList: {
-    flex: 1 },
+    flex: 1,
+  },
   draftsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Space.md,
-    paddingHorizontal: Space.lg },
+    paddingHorizontal: Space.lg,
+  },
   draftCard: {
     width: 140,
-    gap: Space.xs },
+    gap: Space.xs,
+  },
   draftThumb: {
     width: 140,
     height: 175,
-    borderRadius: Radius.md },
+    borderRadius: Radius.md,
+  },
   draftThumbPlaceholder: {
     alignItems: 'center',
-    justifyContent: 'center' },
+    justifyContent: 'center',
+  },
   draftTitle: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily },
+    fontFamily: TypographyV2.meta.fontFamily,
+  },
   draftTimestamp: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily },
+    fontFamily: TypographyV2.meta.fontFamily,
+  },
   draftsEmpty: {
     textAlign: 'center',
     paddingTop: Space.xl,
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: TypographyV2.body.fontFamily },
+    fontFamily: TypographyV2.body.fontFamily,
+  },
 
   // ── In-camera mode switcher (Look / Poster / Search) ──
   // Subtle text-based segmented control rendered into the camera's bottom
@@ -555,4 +795,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    alignItems: 'center' } });
+    alignItems: 'center',
+  },
+});

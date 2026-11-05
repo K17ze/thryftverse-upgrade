@@ -43,5 +43,9 @@ export interface ConversationContext {
      *  Server-scoped to seller_id = viewer and emitted only when > 0 — a
      *  buyer or a group thread never carries it. */
     priorCompletedOrders: number;
+    /** Buyer-view mirror: delivered/completed orders where the viewer bought
+     *  from this counterparty. Also viewer-scoped and emitted only when > 0, so a
+     *  thread that cannot prove repeat trade carries no label. */
+    priorPurchasesFromSeller?: number;
   };
 }

@@ -258,7 +258,7 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm,
     alignItems: 'center' },
   filterChip: {
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs + 3,
     borderRadius: Radius.full,
     borderWidth: Stroke.standard,
@@ -286,12 +286,12 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border },
   ticketInfo: {
     flex: 1,
-    gap: Space.xs / 2 + 1 },
+    gap: Space.xxs + 1 },
   ticketTopic: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -308,7 +308,7 @@ function createStyles(colors: ThemeColors) {
     marginTop: Space.xs },
   statusPill: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs / 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full },
   ticketStatus: {
     fontSize: TypographyV2.meta.size,

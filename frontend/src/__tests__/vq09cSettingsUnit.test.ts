@@ -13,6 +13,7 @@ import {
   buildDefaultPushNotificationToggles,
   countEnabledPushNotificationToggles,
   DEFAULT_SETTINGS_PREFERENCES,
+  DEVICE_SETTINGS_PREF_STORAGE_KEY,
   getStoredPushNotificationToggles,
   getStoredSettingsPreferences,
   PUSH_NOTIF_PREF_STORAGE_KEY,
@@ -74,10 +75,26 @@ describe('PASS 21 — Settings rendered tests', () => {
     it('persists preferences via setItem', async () => {
       asyncStorageMock.setItem.mockResolvedValue(undefined);
       await setStoredSettingsPreferences(DEFAULT_SETTINGS_PREFERENCES);
-      expect(asyncStorageMock.setItem).toHaveBeenCalledWith(
-        SETTINGS_PREF_STORAGE_KEY,
-        JSON.stringify(DEFAULT_SETTINGS_PREFERENCES),
-      );
+      expect(asyncStorageMock.setItem.mock.calls).toEqual([
+        [DEVICE_SETTINGS_PREF_STORAGE_KEY, JSON.stringify({
+          language: DEFAULT_SETTINGS_PREFERENCES.language,
+          developerMode: DEFAULT_SETTINGS_PREFERENCES.developerMode,
+          biometricEnabled: DEFAULT_SETTINGS_PREFERENCES.biometricEnabled,
+          biometricLoginEnabled: DEFAULT_SETTINGS_PREFERENCES.biometricLoginEnabled,
+        })],
+        ['thryftverse:settings-account-pref:v1:guest', JSON.stringify({
+          emailNotificationsEnabled: DEFAULT_SETTINGS_PREFERENCES.emailNotificationsEnabled,
+          quietHours: DEFAULT_SETTINGS_PREFERENCES.quietHours,
+          mySizes: DEFAULT_SETTINGS_PREFERENCES.mySizes,
+          filterPresets: DEFAULT_SETTINGS_PREFERENCES.filterPresets,
+          analyticsOptOut: DEFAULT_SETTINGS_PREFERENCES.analyticsOptOut,
+          personalizedAds: DEFAULT_SETTINGS_PREFERENCES.personalizedAds,
+          recommendationPersonalization: DEFAULT_SETTINGS_PREFERENCES.recommendationPersonalization,
+          thirdPartySharing: DEFAULT_SETTINGS_PREFERENCES.thirdPartySharing,
+          autoTranslateMessages: DEFAULT_SETTINGS_PREFERENCES.autoTranslateMessages,
+        })],
+      ]);
+      expect(asyncStorageMock.setItem).not.toHaveBeenCalledWith(SETTINGS_PREF_STORAGE_KEY, expect.anything());
     });
 
     it('returns default toggles when no stored push toggles exist', async () => {
@@ -92,9 +109,10 @@ describe('PASS 21 — Settings rendered tests', () => {
       asyncStorageMock.setItem.mockResolvedValue(undefined);
       await setStoredPushNotificationToggles(toggles);
       expect(asyncStorageMock.setItem).toHaveBeenCalledWith(
-        PUSH_NOTIF_PREF_STORAGE_KEY,
+        `${PUSH_NOTIF_PREF_STORAGE_KEY}:guest`,
         JSON.stringify(toggles),
       );
+      expect(asyncStorageMock.setItem).not.toHaveBeenCalledWith(PUSH_NOTIF_PREF_STORAGE_KEY, expect.anything());
     });
   });
 });

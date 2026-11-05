@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { Space, Radius, Stroke, Control, IconGrammar } from '../theme/designTokens';
+import { Control, IconGrammar, Radius, Space, Stroke, ZIndex } from '../theme/designTokens'
 import { TypographyV2 } from '../theme/typography.v2';
 import { RootStackParamList } from '../navigation/types';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -516,7 +516,7 @@ function useStyles() {
           top: 0,
           left: 0,
           right: 0,
-          zIndex: 10,
+          zIndex: ZIndex.elevated,
           backgroundColor: colors.background,
           borderBottomWidth: Stroke.hairline,
           borderBottomColor: colors.border },
@@ -648,7 +648,7 @@ function useStyles() {
           width: '100%',
           height: '100%' } as ImageStyle,
         assetMeta: {
-          gap: Space.xs / 2 },
+          gap: Space.xxs },
         assetTitle: {
           fontSize: TypographyV2.bodyStrong.size,
           lineHeight: TypographyV2.bodyStrong.lineHeight,

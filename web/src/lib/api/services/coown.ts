@@ -5,6 +5,10 @@
  */
 
 import { ApiRequestError, fetchJson } from '../http';
+import { parseCoOwnAssetDetailResponse, parseCoOwnAssetPageResponse, parseCoOwnPolicyResponse } from '../../../../../packages/contracts/coown.js';
+import type { CoOwnPolicyContract } from '../../../../../packages/contracts/coown.js';
+import {assertCoOwnWindowCoverage,parseCoOwnWindowMetricsPage} from '../../../../../packages/contracts/coownWindow.js';
+import type {CoOwnWindowInterval,CoOwnWindowMetricsPage} from '../../../../../packages/contracts/coownWindow.js';
 import {
   mapCoOwnAsset,
   mapCoOwnBuyoutOffer,
@@ -72,18 +76,19 @@ export async function fetchCoOwnAssets(
     cursor?: string;
     limit?: number;
     sort?: 'volume' | 'price_asc' | 'price_desc' | 'newest' | 'movers';
+    priceInterval?: CoOwnWindowInterval;
   } = {},
   signal?: AbortSignal,
-): Promise<{ items: CoOwnAsset[]; nextCursor: string | null }> {
-  const payload = await fetchJson<{
-    ok?: boolean;
-    items?: MarketCoOwnAssetApi[];
-    assets?: MarketCoOwnAssetApi[];
-    nextCursor?: string | null;
-  }>(`/co-own/assets${toQuery(params)}`, undefined, { signal });
+): Promise<{ items: CoOwnAsset[]; nextCursor: string | null; windowMetrics?:CoOwnWindowMetricsPage }> {
+  const payload = parseCoOwnAssetPageResponse<MarketCoOwnAssetApi>(await fetchJson<unknown>(`/co-own/assets${toQuery(params)}`, undefined, { signal }));
+  const wireItems=payload.items;
+  const windowMetrics=params.priceInterval
+    ? assertCoOwnWindowCoverage(payload.windowMetrics,wireItems.map((item)=>item.id),params.priceInterval)
+    : payload.windowMetrics===undefined?undefined:parseCoOwnWindowMetricsPage(payload.windowMetrics);
   return {
     items: (payload.items ?? payload.assets ?? []).map(mapCoOwnAsset),
-    nextCursor: payload.nextCursor ?? null,
+    nextCursor: payload.nextCursor,
+    ...(windowMetrics?{windowMetrics}:{}),
   };
 }
 
@@ -93,17 +98,12 @@ export async function fetchCoOwnAsset(
 ): Promise<CoOwnAsset | null> {
   // The detail route returns { ok, item }; `asset` is a legacy alias kept
   // for older deployments.
-  const payload = await fetchJson<{
-    ok: boolean;
-    item?: MarketCoOwnAssetApi;
-    asset?: MarketCoOwnAssetApi;
-  }>(
+  const payload = parseCoOwnAssetDetailResponse<MarketCoOwnAssetApi>(await fetchJson<unknown>(
     `/co-own/assets/${encodeURIComponent(assetId)}`,
     undefined,
     { signal },
-  );
-  const item = payload.item ?? payload.asset;
-  if (!payload.ok || !item) return null;
+  ));
+  const item = payload.item;
   return mapCoOwnAsset(item);
 }
 
@@ -263,20 +263,76 @@ export async function fetchCoOwnActivity(
 }
 
 export interface CoOwnDistributionsPage {
+  scope: 'user' | 'asset_aggregates';
   items: Distribution[];
+  nextCursor: string | null;
   /** Public per-asset aggregates — populated for anonymous callers in
    *  place of per-recipient rows; empty for authenticated reads. */
   aggregates: CoOwnDistributionAggregate[];
 }
 
+export interface CoOwnTaxDocument {
+  taxYear: string;
+  startDate: string;
+  endDate: string;
+  timezone:'Europe/London';
+  currency: 'GBP';
+  summary: { totalPurchasesGbpMinor: number; totalSalesGbpMinor: number; totalDistributionsGbpMinor: number; realizedPnlGbpMinor: number };
+  purchases: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number }>;
+  sales: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number }>;
+  distributions: Array<{ assetId: string; totalGbpMinor: number; count: number }>;
+  generatedAt: string;
+}
+
+export async function fetchCoOwnTaxDocument(taxYear?: string, signal?: AbortSignal): Promise<CoOwnTaxDocument> {
+  const payload = await fetchJson<{ ok?: boolean; taxDocument?: CoOwnTaxDocument }>(
+    `/users/me/co-own/tax-documents${toQuery({ taxYear })}`,
+    undefined,
+    { signal },
+  );
+  if (!payload.ok || !payload.taxDocument || payload.taxDocument.currency !== 'GBP' || payload.taxDocument.timezone!=='Europe/London') {
+    throw new Error('Co-Own statement response is invalid');
+  }
+  return payload.taxDocument;
+}
+
+export interface CoOwnRecurringOrder {
+  id: string; assetId: string; side: 'buy'; unitsPerExecution: number;
+  frequency: 'weekly' | 'biweekly' | 'monthly'; nextExecutionAt: string;
+  maxPriceGbpMinor: number | null; active: boolean; executionsCount: number; createdAt: string;
+  lastExecutionStatus?: 'executed' | 'failed' | null; lastExecutionAt?: string | null;
+  lastExecutionError?: string | null; lastOrderId?: string | null;
+}
+
+export async function fetchCoOwnRecurringOrders(signal?: AbortSignal): Promise<CoOwnRecurringOrder[]> {
+  const payload = await fetchJson<{ ok?: boolean; orders?: CoOwnRecurringOrder[] }>('/co-own/recurring-orders', undefined, { signal });
+  if (!payload.ok || !Array.isArray(payload.orders)) throw new Error('Recurring order response is invalid');
+  return payload.orders;
+}
+
+export async function createCoOwnRecurringOrder(input: { assetId: string; unitsPerExecution: number; frequency: CoOwnRecurringOrder['frequency']; maxPriceGbpMinor?: number }): Promise<CoOwnRecurringOrder> {
+  const payload = await fetchJson<{ ok?: boolean; order?: CoOwnRecurringOrder }>('/co-own/recurring-orders', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  });
+  if (!payload.ok || !payload.order?.id) throw new Error('Recurring order was not created');
+  return payload.order;
+}
+
+export async function cancelCoOwnRecurringOrder(id: string): Promise<void> {
+  const payload = await fetchJson<{ ok?: boolean }>(`/co-own/recurring-orders/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!payload.ok) throw new Error('Recurring order was not cancelled');
+}
+
 export async function fetchCoOwnDistributions(
   assetId?: string,
   signal?: AbortSignal,
+  options: { cursor?: string; limit?: number } = {},
 ): Promise<CoOwnDistributionsPage> {
   const payload = await fetchJson<{
     ok?: boolean;
     scope?: 'user' | 'asset_aggregates';
     items?: CoOwnDistributionApi[];
+    nextCursor?: string | null;
     aggregates?: Array<{
       assetId: string;
       totalDistributedGbpMinor: number;
@@ -285,12 +341,14 @@ export async function fetchCoOwnDistributions(
       latestDistributionAt: string | null;
     }>;
   }>(
-    `/co-own/distributions${toQuery({ assetId })}`,
+    `/co-own/distributions${toQuery({ assetId, cursor: options.cursor, limit: options.limit })}`,
     undefined,
     { signal },
   );
   return {
+    scope: payload.scope ?? 'user',
     items: (payload.items ?? []).map(mapCoOwnDistribution),
+    nextCursor: payload.nextCursor ?? null,
     aggregates: (payload.aggregates ?? []).map((a) => ({
       assetId: a.assetId,
       totalDistributedGbp: a.totalDistributedGbpMinor / 100,
@@ -874,23 +932,17 @@ export async function signCoOwnRecourseAgreement(
 
 // ── Policy — the versioned commerce limits the server enforces ────────
 
-export interface CoOwnPolicy {
-  version: string;
-  maxIssuanceUnits: number;
-  maxOrderUnits: number;
-  maxBuyoutUnits: number;
-}
+export type CoOwnPolicy = CoOwnPolicyContract;
 
 /** GET /co-own/policy — server-published caps; the composer gates on
  *  these rather than a local constant so the enforced limit and the
  *  displayed limit can't drift apart. */
 export async function fetchCoOwnPolicy(signal?: AbortSignal): Promise<CoOwnPolicy> {
-  const payload = await fetchJson<{ ok: true; policy: CoOwnPolicy }>(
+  return parseCoOwnPolicyResponse(await fetchJson<unknown>(
     '/co-own/policy',
     undefined,
     { signal },
-  );
-  return payload.policy;
+  ));
 }
 
 // ── Eligibility — the server's advisory pre-trade verdict ─────────────

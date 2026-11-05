@@ -65,7 +65,7 @@ function createStyles(colors: ThemeColors) {
   loadMoreBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.lg,
     borderRadius: Radius.full,

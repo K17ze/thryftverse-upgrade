@@ -2,7 +2,7 @@
 
 import type { CoOwnSettlementMode } from '../../services/marketApi';
 
-export type MyProfileTab = 'listings' | 'looks' | 'about' | 'reviews';
+export type MyProfileTab = 'listings' | 'looks' | 'boards' | 'about' | 'reviews';
 
 /** Follow-count fetch lifecycle — distinguishes loading/error from a real
  *  zero so the UI never displays an unknown count as a factual "0 followers"

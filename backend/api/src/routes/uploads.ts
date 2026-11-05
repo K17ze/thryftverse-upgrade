@@ -1125,6 +1125,18 @@ export const registerUploadRoutes = ({
     // moderation/derivative pipeline.
     const finalizationId = `fin_${crypto.randomUUID()}`;
     const safeName = session.object_key.split('/').pop() ?? 'multipart_upload';
+    // Multipart sessions use a constrained folder rather than a caller
+    // supplied finalize scope. Preserve creator/listing intent in the same
+    // finalization contract as presign → PUT → finalize.
+    const multipartScope = session.folder === 'looks' ? 'look'
+      : session.folder === 'posters' ? 'poster'
+        : session.folder === 'listings' ? 'listing_media'
+          : session.folder === 'avatars' ? 'avatar'
+            : session.folder === 'covers' ? 'cover'
+              : session.folder === 'evidence' ? 'evidence'
+                : session.folder === 'review' ? 'review'
+                  : session.folder === 'voice' ? 'voice'
+                    : 'general';
     const client = await db.connect();
     let mediaAsset: {
       id: string;
@@ -1153,7 +1165,7 @@ export const registerUploadRoutes = ({
             content_type, size_bytes, public_url, status, scope,
             head_checked_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'finalized',
-                 'general', NOW())
+                 $10, NOW())
          ON CONFLICT (object_key, bucket) DO UPDATE
          SET status = 'finalized', head_checked_at = NOW(),
              updated_at = NOW()
@@ -1169,6 +1181,7 @@ export const registerUploadRoutes = ({
           session.content_type,
           sizeBytes,
           location,
+          multipartScope,
         ],
       );
       const finRow = finalizationResult.rows[0];

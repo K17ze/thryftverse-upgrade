@@ -589,6 +589,9 @@ function setupBidRoute(listingStatus: string) {
     queries: [] as { sql: string; params: unknown[] }[],
     async query(sql: string, params: unknown[] = []) {
       client.queries.push({ sql, params });
+      if (/SELECT NOW\(\)::timestamptz AS now/.test(sql)) {
+        return rows([{ now: '2026-10-30T12:00:00.000Z' }]);
+      }
       if (/FROM live_lots/.test(sql) && /FOR UPDATE/.test(sql)) {
         return rows([
           {
@@ -635,6 +638,9 @@ function setupBidRoute(listingStatus: string) {
   };
   const db = {
     async query(sql: string) {
+      if (/SELECT NOW\(\)::timestamptz AS now/.test(sql)) {
+        return rows([{ now: '2026-10-30T12:00:00.000Z' }]);
+      }
       if (/live_shopping_sessions/.test(sql)) {
         return rows([
           { id: 'sess-1', title: 'Live', host_user_id: 'host-1', status: 'live' },
@@ -743,6 +749,9 @@ test('re-opening a passed lot on a held listing is refused', async () => {
   };
   const db = {
     async query(sql: string) {
+      if (/SELECT NOW\(\)::timestamptz AS now/.test(sql)) {
+        return rows([{ now: '2026-10-30T12:00:00.000Z' }]);
+      }
       if (/live_shopping_sessions/.test(sql)) {
         return rows([
           { id: 'sess-1', title: 'Live', host_user_id: 'host-1', status: 'live' },

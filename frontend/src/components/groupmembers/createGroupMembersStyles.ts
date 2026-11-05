@@ -32,8 +32,8 @@ export function createGroupMembersStyles(colors: ThemeColors) {
     borderColor: colors.border,
     marginBottom: Space.sm },
   roleBadge: {
-    paddingHorizontal: Space.xs + 2,
-    paddingVertical: Space.xs - 2,
+    paddingHorizontal: Space.xsSm,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.sm },
   roleBadgeText: {
     fontSize: TypographyV2.meta.size - 1,
@@ -44,7 +44,7 @@ export function createGroupMembersStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     gap: Space.smMd },
   memberRowContent: {
     flex: 1,
@@ -129,7 +129,7 @@ export function createGroupMembersStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     gap: Space.smMd,
     minHeight: Control.row },
   rowPressed: {
@@ -145,7 +145,7 @@ export function createGroupMembersStyles(colors: ThemeColors) {
   addConfirmBtn: {
     backgroundColor: colors.brand,
     borderRadius: Radius.lg,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: Control.row,

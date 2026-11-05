@@ -274,7 +274,7 @@ function LooksPane({
           accessibilityHint={t('source.retryLooksHint')}
           // A caption-height text box (~18pt) plus the default slop lands
           // under the floor vertically — derive the remainder up to 48.
-          hitSlop={HitSlop.around(18)}
+          hitSlop={HitSlop.around(IconSize.compact)}
         >
           <Text style={[styles.retryText, { color: colors.textPrimary }]}>
             {t('source.retry')}

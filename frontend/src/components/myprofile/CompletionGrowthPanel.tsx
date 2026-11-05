@@ -6,7 +6,7 @@ import {
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Control } from '../../theme/designTokens';
+import { Space, FontFamily, Control, HitSlop, ButtonGeometry } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -68,6 +68,7 @@ export function CompletionGrowthPanel({
             <AnimatedPressable
               style={styles.completionDismiss}
               onPress={onDismissCompletion}
+              hitSlop={HitSlop.around(Control.chromeCompact)}
               accessibilityRole="button"
               accessibilityLabel={tt('accessibility.dismissCompletion')}
             >
@@ -100,6 +101,7 @@ export function CompletionGrowthPanel({
             <AnimatedPressable
               style={styles.completionDismiss}
               onPress={onDismissGrowth}
+              hitSlop={HitSlop.around(Control.chromeCompact)}
               accessibilityRole="button"
               accessibilityLabel={tt('accessibility.dismissGrowth')}
             >
@@ -170,7 +172,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.sm },
     completionHeadText: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     completionTitle: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: FontFamily.semibold,
@@ -180,16 +182,16 @@ function createStyles(colors: ThemeColors) {
     completionPercent: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.medium,
-      letterSpacing: 0.1,
+      letterSpacing: TypographyV2.meta.letterSpacing,
       fontVariant: ['tabular-nums'] as ['tabular-nums'],
       color: colors.textMuted },
     completionDismiss: {
-      width: 28,
-      height: 28,
+      width: Control.chromeCompact,
+      height: Control.chromeCompact,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: -Space.xs / 2,
-      marginRight: -Space.xs / 2,
+      marginTop: -Space.xxs,
+      marginRight: -Space.xxs,
       borderRadius: RadiusRoleValue.pillAvatar,
       backgroundColor: `${colors.textMuted}14` },
     completionTrack: {
@@ -201,19 +203,20 @@ function createStyles(colors: ThemeColors) {
       height: '100%',
       borderRadius: RadiusRoleValue.pillAvatar,
       backgroundColor: colors.brand },
+    // ButtonGeometry.lg — the shared 48pt / r16 labelled-action grammar.
     completionCta: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: Space.xs,
-      minHeight: Control.row,
-      borderRadius: RadiusRoleValue.mediaThumbnail,
-      paddingHorizontal: Space.md,
+      minHeight: ButtonGeometry.lg.minHeight,
+      borderRadius: ButtonGeometry.lg.radius,
+      paddingHorizontal: ButtonGeometry.lg.paddingHorizontal,
       backgroundColor: colors.brand },
     completionCtaText: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.semibold,
-      letterSpacing: 0.1,
+      letterSpacing: TypographyV2.body.letterSpacing,
       color: colors.textInverse },
 
     growthSection: {
@@ -243,7 +246,7 @@ function createStyles(colors: ThemeColors) {
       borderBottomWidth: StyleSheet.hairlineWidth },
     growthRowText: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     growthRowTitle: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.medium,

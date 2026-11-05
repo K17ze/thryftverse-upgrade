@@ -21,6 +21,9 @@ import { ChangePasswordForm } from './security/ChangePasswordForm';
 import { SessionsSection } from './security/SessionsSection';
 import { TwoFactorSection } from './security/TwoFactorSection';
 import { PasskeysSection } from './security/PasskeysSection';
+import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/Toast';
+import * as securityService from '@/lib/api/services/security';
 
 const isLive = DATA_MODE === 'live';
 
@@ -28,6 +31,7 @@ export function SecurityView() {
   const hydrated = useHydrated();
   const router = useRouter();
   const { isGuest, sessionLoading } = useSession();
+  const { show } = useToast();
   const twoFactorEnabled = useSettingsPrefs((s) => s.twoFactorEnabled);
   const backupCodes = useSettingsPrefs((s) => s.backupCodes);
 
@@ -71,6 +75,11 @@ export function SecurityView() {
       <SettingsSection title="Sessions">
         <SessionsSection />
       </SettingsSection>
+
+      {isLive ? <SettingsSection title="Account recovery">
+        <p className="px-4 pb-3 text-caption text-text-secondary">If you suspect someone accessed your account, revoke active sessions and temporarily hold sensitive actions while you verify access.</p>
+        <div className="px-4 pb-4"><Button variant="outline" size="md" onClick={() => { void securityService.declareAccountCompromise().then((incident) => router.push(`/settings/security/recovery-incident/${encodeURIComponent(incident.caseId)}`)).catch(() => show('Could not start account recovery.', 'error')); }}>Secure a compromised account</Button></div>
+      </SettingsSection> : null}
 
       <SettingsSection title="Account">
         <SettingsRow

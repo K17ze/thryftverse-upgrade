@@ -13,7 +13,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
+import { FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export type GroupMemberRole = 'owner' | 'admin' | 'member';
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: 56,
     gap: Space.smMd,
   },
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.label.size,
     fontFamily: FontFamily.semibold,
     textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    letterSpacing: LetterSpacing.caps,
   },
   handle: {
     fontSize: TypographyV2.meta.size,

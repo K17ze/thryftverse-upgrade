@@ -35,11 +35,14 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AccessibilitySettings'>
 /** Label is an i18n key under settings.accessibilitySettings — resolved at
  *  render time so the selector follows the active locale. */
 type SizeLabelKey = 'sizeSmall' | 'sizeMedium' | 'sizeLarge' | 'sizeXlarge';
+// `sample` is the on-screen preview size for each stop and mirrors
+// TEXT_SIZE_SCALE against the 15pt medium base, so the preview the person taps
+// is the size they will actually get.
 const TEXT_SIZES: { value: TextSize; labelKey: SizeLabelKey; sample: number }[] = [
   { value: 'small', labelKey: 'sizeSmall', sample: 13 },
   { value: 'medium', labelKey: 'sizeMedium', sample: 15 },
   { value: 'large', labelKey: 'sizeLarge', sample: 17 },
-  { value: 'xlarge', labelKey: 'sizeXlarge', sample: 19 },
+  { value: 'xlarge', labelKey: 'sizeXlarge', sample: 22 },
 ];
 
 interface ToggleConfig {

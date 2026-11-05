@@ -7,7 +7,7 @@
  * theme lands in the moodboards overlay so the canvas opens styled.
  */
 
-import { useState } from 'react';
+import { useState,useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
@@ -16,8 +16,9 @@ import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
-import { createMoodboard } from '@/lib/api/services/social';
-import { MOODBOARD_THEMES, DEFAULT_MOODBOARD_THEME } from '@/lib/data/fixtures-content';
+import {createRecoveredMoodboard,pendingBoardCreation} from '@/lib/api/services/moodboardCreation';
+import { DEFAULT_MOODBOARD_THEME } from '@/lib/data/fixtures-content';
+import { useMoodboardThemes } from './useMoodboardThemes';
 import { useBoardPrefs } from '@/components/profile/boardPrefs';
 import { useMoodboardEdits } from '@/lib/store/moodboards';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -38,8 +39,18 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
   const addMoodboard = useBoardPrefs((s) => s.addMoodboard);
   const setBoardTheme = useMoodboardEdits((s) => s.setBoardTheme);
   const [name, setName] = useState('');
+  const { themes } = useMoodboardThemes();
   const [themeId, setThemeId] = useState(DEFAULT_MOODBOARD_THEME.id);
   const [creating, setCreating] = useState(false);
+  const [recovering,setRecovering]=useState(false);
+  useEffect(()=>{
+    if(!LIVE||!open||!user?.id)return;
+    try {
+      const pending=pendingBoardCreation(user.id);
+      setRecovering(!!pending);
+      if(pending){setName(pending.command.title);setThemeId(pending.command.theme);}
+    }catch{show('Board recovery storage could not be read.','error');}
+  },[open,user?.id,show]);
 
   const create = async () => {
     const title = name.trim();
@@ -52,12 +63,15 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
       if (!requireAuth('create_board')) return;
       setCreating(true);
       try {
-        const { id } = await createMoodboard({
+        if(!user?.id)throw new Error('Sign in to create a board.');
+        const pending=pendingBoardCreation(user.id);
+        const { id } = await createRecoveredMoodboard(user.id,pending?.command??{
           title,
           visibility: 'private',
           theme: themeId,
         });
         if (!id) throw new Error('Missing board id');
+        setRecovering(false);
         setName('');
         setThemeId(DEFAULT_MOODBOARD_THEME.id);
         onClose();
@@ -66,6 +80,7 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
         show('Moodboard created', 'success');
         router.push(`/moodboard/${id}`);
       } catch (err) {
+        if(user?.id){try {setRecovering(!!pendingBoardCreation(user.id));}catch{setRecovering(true);}}
         show(parseApiError(err).message ?? 'Couldn’t create the board — try again.', 'error');
       } finally {
         setCreating(false);
@@ -98,6 +113,7 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
       <div className="px-5 pb-5">
         <input
           value={name}
+          disabled={creating||recovering}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void create();
@@ -109,7 +125,7 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
           className="h-11 w-full rounded-lg bg-input px-3.5 text-body text-input-text outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-brand"
         />
 
-        <fieldset className="mt-4">
+        <fieldset className="mt-4" disabled={creating||recovering}>
           <legend className="text-label text-text-muted">
             Canvas theme
           </legend>
@@ -118,7 +134,7 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
             aria-label="Canvas theme"
             className="mt-2 flex flex-wrap gap-2"
           >
-            {MOODBOARD_THEMES.map((t) => (
+            {themes.map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -143,7 +159,7 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
             ))}
           </div>
           <p className="mt-2 text-meta text-text-muted">
-            {MOODBOARD_THEMES.find((t) => t.id === themeId)?.label} — boards
+            {themes.find((t) => t.id === themeId)?.label} — boards
             start private; share when ready.
           </p>
         </fieldset>
@@ -156,7 +172,7 @@ export function CreateMoodboardSheet({ open, onClose }: CreateMoodboardSheetProp
           onClick={() => void create()}
           className="mt-5"
         >
-          {creating ? 'Creating…' : 'Create moodboard'}
+          {creating ? 'Resolving creation…' : recovering ? 'Resume board creation' : 'Create moodboard'}
         </Button>
       </div>
     </Sheet>

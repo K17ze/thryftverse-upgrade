@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export type PasswordStrength = 'weak' | 'fair' | 'good' | 'strong';
@@ -85,16 +85,15 @@ const createStyles = (colors: ThemeColors) =>
     label: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: 0.2,
       minWidth: 50,
       textAlign: 'right' },
     checklist: {
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       marginTop: Space.xs },
     checklistItem: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2 },
+      gap: Space.xsSm },
     checklistIcon: {
       width: 18,
       height: 18,
@@ -104,7 +103,7 @@ const createStyles = (colors: ThemeColors) =>
     checklistText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: 0.1 } });
+ } });
 
 export function PasswordStrengthBar({ password, showChecklist = true }: PasswordStrengthBarProps) {
   const { colors } = useAppTheme();

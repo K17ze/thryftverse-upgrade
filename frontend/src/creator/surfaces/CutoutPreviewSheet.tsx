@@ -332,7 +332,7 @@ export function CutoutPreviewSheet({
     RNImage.getSize(
       imageUri,
       (w, h) => {
-        const maxW = sheetContentWidth - Space.lg * 2;
+        const maxW = sheetContentWidth - Space.xxl;
         const maxH = sheetContentWidth * 0.5;
         const ratio = Math.min(maxW / w, maxH / h);
         setDisplaySize({ width: Math.floor(w * ratio), height: Math.floor(h * ratio) });
@@ -534,7 +534,7 @@ export function CutoutPreviewSheet({
 
   const previewSize = displaySize.width > 0
     ? displaySize
-    : { width: sheetContentWidth - Space.lg * 2, height: sheetContentWidth * 0.4 };
+    : { width: sheetContentWidth - Space.xxl, height: sheetContentWidth * 0.4 };
 
   // ── Brush colour for the current mode ─────────────────────────────
   const currentBrushColor =

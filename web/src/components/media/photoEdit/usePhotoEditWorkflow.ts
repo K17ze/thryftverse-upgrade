@@ -64,9 +64,12 @@ export function usePhotoEditWorkflow(
   const [aiProvenance, setAiProvenance] = useState<EnhancementProvenance | null>(null);
   const aiRequestedRef = useRef(false);
   const workingObjectUrlRef = useRef<string | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
 
   // Lifecycle
   useEffect(() => {
+    aiAbortRef.current?.abort();
+    aiAbortRef.current = null;
     if (!open) return;
     setWorkingSrc(src);
     setEdits(DEFAULT_IMAGE_EDITS);
@@ -199,21 +202,26 @@ export function usePhotoEditWorkflow(
       'background_replace';
     setAiPhase('submitting');
     setAiError(null);
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
     try {
       const result = selectedPresetId
-        ? await applyPreset(workingSrc, selectedPresetId)
+        ? await applyPreset(workingSrc, selectedPresetId, controller.signal)
         : isBgReplace && selectedSceneId
-          ? await replaceBackground(workingSrc, selectedSceneId)
+          ? await replaceBackground(workingSrc, selectedSceneId, controller.signal)
           : selectedOpId
-            ? await applyEnhancement(workingSrc, selectedOpId)
+            ? await applyEnhancement(workingSrc, selectedOpId, controller.signal)
             : null;
+      if (controller.signal.aborted || aiAbortRef.current !== controller) return;
       if (!result) {
         setAiPhase('available');
         return;
       }
       const res = await fetch(result.enhancedUri);
+      if (controller.signal.aborted || aiAbortRef.current !== controller) return;
       if (!res.ok) throw new Error('The enhanced photo could not be loaded');
       const blob = await res.blob();
+      if (controller.signal.aborted || aiAbortRef.current !== controller) return;
       if (workingObjectUrlRef.current) URL.revokeObjectURL(workingObjectUrlRef.current);
       const url = URL.createObjectURL(blob);
       workingObjectUrlRef.current = url;
@@ -224,14 +232,19 @@ export function usePhotoEditWorkflow(
       setAiPhase('available');
       announce(`${result.appliedOperationLabel} applied — preview updated.`);
     } catch (err) {
+      if (controller.signal.aborted || aiAbortRef.current !== controller) return;
       setAiError(
         err instanceof Error && err.message
           ? err.message
           : 'The enhancement could not be completed.',
       );
       setAiPhase('error');
+    } finally {
+      if (aiAbortRef.current === controller) aiAbortRef.current = null;
     }
   };
+
+  const cancelAiApply = () => { aiAbortRef.current?.abort(); };
 
   const revertAi = () => {
     if (workingObjectUrlRef.current) {
@@ -304,6 +317,7 @@ export function usePhotoEditWorkflow(
     rotateBy,
     retryCapability,
     runAiApply,
+    cancelAiApply,
     revertAi,
     apply,
   };

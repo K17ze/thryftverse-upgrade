@@ -5,6 +5,7 @@ import { Providers } from './providers';
 import { AppShell } from '@/components/layout/AppShell';
 import { AccessibilityPrefs } from '@/components/settings/AccessibilityPrefs';
 import { PlatformRuntime } from '@/components/flagship/PlatformRuntime';
+import { SmoothScroll } from '@/components/SmoothScroll';
 
 // Vendored variable fonts (latin subsets of Google's Inter + Playfair
 // Display, same faces next/font/google serves) — local files keep builds
@@ -101,7 +102,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           {/* Density/accent/locale mirroring + global offline banner. */}
           <PlatformRuntime />
-          <AppShell>{children}</AppShell>
+          {/* Lenis smooth scroll — self-gates on prefers-reduced-motion and
+              the app's reduce-motion class; instant scroll for reduced users. */}
+          <SmoothScroll>
+            <AppShell>{children}</AppShell>
+          </SmoothScroll>
         </Providers>
       </body>
     </html>

@@ -7,6 +7,7 @@ import {
   StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
+import { DENSITY_CONFIGS } from '../../theme/density';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
@@ -285,7 +286,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     header: {
       paddingBottom: Space.md,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     title: {
       fontSize: TypographyV2.sectionTitle.size,
       lineHeight: TypographyV2.sectionTitle.lineHeight,
@@ -301,8 +302,8 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.smMd,
-      minHeight: 56,
-      paddingVertical: Space.sm + Space.xs,
+      minHeight: DENSITY_CONFIGS.compact.rowHeight,
+      paddingVertical: Space.smMd,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle },
     rowStack: {
@@ -316,7 +317,7 @@ function createStyles(colors: ThemeColors) {
     rowText: {
       flex: 1,
       minWidth: 0,
-      gap: Space.xs / 4 },
+      gap: Space.xxs },
     rowTitle: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: FontFamily.semibold,
@@ -346,7 +347,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       textAlignVertical: 'top' },
     previewBlock: {
-      paddingVertical: Space.sm + Space.xs,
+      paddingVertical: Space.smMd,
       gap: Space.sm,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle },
@@ -364,7 +365,7 @@ function createStyles(colors: ThemeColors) {
     previewTextWrap: {
       flex: 1,
       minWidth: 0,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     previewTitle: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: FontFamily.semibold,
@@ -380,7 +381,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       minHeight: Control.row,
-      paddingVertical: Space.sm + Space.xs,
+      paddingVertical: Space.smMd,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle },
     linkText: {

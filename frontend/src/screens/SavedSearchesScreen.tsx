@@ -19,7 +19,7 @@ import { useSavedSearchAlerts } from '../hooks/useSavedSearchAlerts';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { EmptyState } from '../components/EmptyState';
-import { Typography, Space, Radius, Stroke, HitSlop } from '../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space, Stroke, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SavedSearches'>;
@@ -100,6 +100,14 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       sort: search.filters.sort ?? 'Recommended',
       priceMin: search.filters.minPrice ?? null,
       priceMax: search.filters.maxPrice ?? null,
+      // Facets the stored search carried. Replaying a search without them would
+      // show a wider result set than the one the buyer saved (and than the server
+      // alerts on), so they are restored here and reset when absent.
+      openToOffers: search.filters.openToOffers === true,
+      minSellerRating:
+        typeof search.filters.minSellerRating === 'number'
+          ? search.filters.minSellerRating
+          : null,
     });
     navigation.navigate('Browse', {
       categoryId,
@@ -174,7 +182,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       fontFamily: Typography.family.semibold },
     noNewWrap: {
       alignItems: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       paddingVertical: Space.xl + Space.xl - 8 },
     noNewText: {
       fontSize: TypographyV2.body.size,
@@ -189,13 +197,13 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       marginBottom: Space.md,
-      letterSpacing: 0.2 },
+ },
     searchCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
       paddingVertical: Space.smMd,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
     searchMain: {
@@ -207,7 +215,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       opacity: 0.6 },
     searchTextWrap: {
       flex: 1,
-      gap: Space.xs / 2 + 1 },
+      gap: Space.xxs + 1 },
     searchQuery: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -216,27 +224,27 @@ export default function SavedSearchesScreen({ navigation }: Props) {
     searchQueryRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2 },
+      gap: Space.xsSm },
     newBadge: {
       backgroundColor: colors.brandSubtle,
       borderRadius: Radius.lg,
       paddingHorizontal: Space.xs + 3,
-      paddingVertical: Space.xs / 2,
+      paddingVertical: Space.xxs,
       flexShrink: 0 },
     newBadgeText: {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.brand,
-      letterSpacing: 0.2 },
+ },
     newMatchesBanner: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
       backgroundColor: colors.brandSubtle,
       borderRadius: Radius.lg,
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.xs + 2,
-      marginBottom: Space.sm + 2 },
+      paddingHorizontal: Space.smPlus,
+      paddingVertical: Space.xsSm,
+      marginBottom: Space.smPlus },
     newMatchesText: {
       flex: 1,
       fontSize: TypographyV2.meta.size,
@@ -348,7 +356,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                   <Pressable
                     style={styles.searchMain}
                     onPress={() => handleSearchPress(search)}
-                    hitSlop={HitSlop.around(36)}
+                    hitSlop={HitSlop.around(Control.chrome)}
                     accessibilityLabel={`Search for ${search.query}${newCount > 0 ? `, ${newCount} new matches` : ''}`}
                     accessibilityRole="button"
                   >

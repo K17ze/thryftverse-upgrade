@@ -8,16 +8,24 @@ import {
 } from '../tabLabelTypography';
 
 describe('tab label typography', () => {
-  it('uses the 14pt body role when selected and the 12pt meta role otherwise', () => {
+  it('uses one label role for both states — emphasis is the pill and tint, not size', () => {
     const selected = getTabLabelTypography(true);
     const unselected = getTabLabelTypography(false);
 
-    expect(TAB_LABEL_TYPOGRAPHY.selected).toBe(TypographyV2.body);
+    // The references put nav labels at the type floor (Depop's active nav label
+    // ≈12sp, eBay's `ui_bottom_navigation_view` = 9sp), and Material 3 carries
+    // selection on the indicator + tint with no label size delta. So BOTH states
+    // read the smallest published role and the selected state differs only in
+    // colour — the pill behind the icon is what says which tab is live.
+    expect(TAB_LABEL_TYPOGRAPHY.selected).toBe(TypographyV2.meta);
     expect(TAB_LABEL_TYPOGRAPHY.unselected).toBe(TypographyV2.meta);
-    expect(selected.fontSize).toBe(TypographyV2.body.size);
+    expect(TAB_LABEL_TYPOGRAPHY.selected).toBe(TAB_LABEL_TYPOGRAPHY.unselected);
+    expect(selected.fontSize).toBe(TypographyV2.meta.size);
     expect(unselected.fontSize).toBe(TypographyV2.meta.size);
-    expect(selected.fontSize).toBe(14);
-    expect(unselected.fontSize).toBe(12);
+    // The floor is real: 12pt is the smallest the system publishes, and the label
+    // must never grow past the body role inside the bar's fixed line box.
+    expect(selected.fontSize).toBeLessThan(TypographyV2.body.size);
+    expect(selected.fontSize).toBeLessThanOrEqual(14);
     expect(selected.lineHeight).toBe(unselected.lineHeight);
   });
 

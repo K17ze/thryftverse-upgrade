@@ -22,6 +22,7 @@ import { MyProfileIdentityHero } from '../components/profile/MyProfileIdentityHe
 import { SharePassportModal } from '../components/profile/SharePassportModal';
 import { ProfileUtilityRail } from '../components/profile/ProfileUtilityRail';
 import { ShopRail } from '../components/profile/ShopRail';
+import { moodboardsToBoardItems } from '../components/profile/boardItems';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { openProfile } from '../navigation/openProfile';
 import { openProductDetail } from '../platform/product/openProductDetail';
@@ -43,7 +44,6 @@ import {
   useMyProfileCompletion,
   useMyProfileScroll,
   COVER_HEIGHT,
-  GRID_GAP,
   GRID_COLS,
   CARD_ASPECT,
   type MyProfileTab } from '../hooks/myprofile';
@@ -111,7 +111,15 @@ export default function MyProfileScreen() {
     looksLoading,
     looksError,
     loadMyLooks,
+    myBoards,
+    boardsLoading,
+    boardsError,
+    loadMyBoards,
     myStorefront } = useMyProfileData(currentUser?.id);
+
+  // Boards tab — the owner's moodboards (owned + member, private included)
+  // projected to the shared collection-grid card shape.
+  const boardItems = React.useMemo(() => moodboardsToBoardItems(myBoards), [myBoards]);
 
   // Profile media — display priority chain and upload state passthrough.
   // Avatar/cover picking lives in Edit Profile; this surface is display-only.
@@ -214,7 +222,9 @@ export default function MyProfileScreen() {
 
   // Depop shop mosaic — edge-to-edge square cells with 2pt gutters
   // (grid_spacing / item_grid_square_product evidence).
-  const CARD_WIDTH = (SCREEN_WIDTH - GRID_GAP * (GRID_COLS - 1)) / GRID_COLS;
+  // Grid gap is the shared feed grammar — `Space.sm` (8pt), the same value
+  // ClosetGridItem splits across its cell gutters.
+  const CARD_WIDTH = (SCREEN_WIDTH - Space.sm * (GRID_COLS - 1)) / GRID_COLS;
   const CARD_HEIGHT = CARD_WIDTH * CARD_ASPECT; // 1:1 square grid
 
   const renderListingItem = useCallback(
@@ -253,10 +263,14 @@ export default function MyProfileScreen() {
     () => [
       { key: 'listings', label: tt('tabs.shop'), count: allOwnedListings.length },
       { key: 'looks', label: tt('tabs.looks'), count: myLooks.length },
+      // Boards is always rendered for the owner — the empty state carries
+      // the create affordance (closet grammar), unlike the public profile
+      // where the tab hides once a settled-empty page lands.
+      { key: 'boards', label: tt('tabs.boards'), count: boardItems.length },
       { key: 'about', label: tt('tabs.about') },
       ...(myReviewCount > 0 ? [{ key: 'reviews' as const, label: tt('tabs.reviews'), count: myReviewCount }] : []),
     ],
-    [tt, allOwnedListings.length, myLooks.length, myReviewCount]
+    [tt, allOwnedListings.length, myLooks.length, boardItems.length, myReviewCount]
   );
 
   if (!user) {
@@ -376,6 +390,12 @@ export default function MyProfileScreen() {
           onRetryLooks={() => { void loadMyLooks(); }}
           onCreateLook={() => navigation.navigate('CreatorStudio', { type: 'look' })}
           looksNavigation={navigation}
+          boards={boardItems}
+          boardsLoading={boardsLoading}
+          boardsError={boardsError}
+          onRetryBoards={() => { void loadMyBoards(); }}
+          onPressBoard={(moodboardId) => { haptic.light(); navigation.navigate('MoodboardEditor', { moodboardId }); }}
+          onCreateBoard={() => { haptic.light(); navigation.navigate('MoodboardEditor', {}); }}
           coOwnHoldings={coOwnHoldings}
           website={user.website ?? null}
           sellerTrust={sellerTrust}

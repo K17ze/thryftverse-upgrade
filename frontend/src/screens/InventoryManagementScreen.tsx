@@ -122,6 +122,8 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     closeRowActions,
     handleEdit,
     handleSellSimilar,
+    handleRelist,
+    handleResumeDraft,
     handleTogglePause,
     handleDelete,
     handleBulkPause,
@@ -297,6 +299,11 @@ export default function InventoryManagementScreen({ navigation }: Props) {
             onPressRow={(item) => {
               if (selectionMode) {
                 toggleSelection(item.id);
+              } else if (item.status === 'draft') {
+                // Drafts-bucket grammar: tapping a draft resumes it into
+                // the Sell composer (serverListingId linkage intact) —
+                // EditListing remains reachable via the row's overflow.
+                handleResumeDraft(item);
               } else {
                 navigation.navigate('ManageListing', { itemId: item.id });
               }
@@ -347,6 +354,8 @@ export default function InventoryManagementScreen({ navigation }: Props) {
         onEdit={handleEdit}
         onTogglePause={(item) => void handleTogglePause(item)}
         onSellSimilar={handleSellSimilar}
+        onResumeDraft={handleResumeDraft}
+        onRelist={(item) => void handleRelist(item)}
         onPromote={setPromoteTarget}
         onDelete={handleDelete}
       />

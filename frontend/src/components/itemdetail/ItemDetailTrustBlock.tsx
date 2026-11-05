@@ -15,8 +15,10 @@
  *     is handled by Stripe — the same claim the checkout surfaces make.
  *   - Member since — only when the seller payload carries a parseable
  *     `memberSince` (GET /sellers/:id → users.created_at).
- *   - See all reviews — only when `reviewCount > 0` and the seller
- *     profile (which hosts the Reviews tab) is navigable.
+ *   - See all reviews — only when `reviewCount > 0`. The row opens the
+ *     standalone SellerReviews surface rather than the profile's Reviews tab
+ *     (eBay's item page opens a reviews surface too); the seller profile keeps
+ *     its own entry points elsewhere on the PDP.
  *
  * Nothing here is inferred or fabricated — a missing field omits the row.
  *
@@ -38,6 +40,9 @@
  */
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../navigation/types';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -60,9 +65,16 @@ export interface ItemDetailTrustBlockProps {
   canTransact?: boolean;
   /** Opens the "Costs, delivery & protection" terms sheet. */
   onShowPurchaseDetails?: () => void;
-  /** Opens the seller profile — the surface that hosts reviews. */
+  /**
+   * @deprecated The reviews row now opens the standalone SellerReviews route
+   * directly. Retained so existing callers (ItemDetailFooterNotices) compile;
+   * a caller that wants the seller profile should keep its own identity/shop
+   * entry point rather than routing it through this band.
+   */
   onViewSeller?: () => void;
 }
+
+type TrustNavigation = NativeStackNavigationProp<RootStackParamList>;
 
 /** The band's glyph vocabulary, closed on purpose. A trust row may carry one of
  *  these four outline marks and nothing else: each names the kind of fact the row
@@ -88,11 +100,16 @@ export function ItemDetailTrustBlock({
   commerce,
   canTransact = false,
   onShowPurchaseDetails,
-  onViewSeller,
 }: ItemDetailTrustBlockProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { t } = useAppTranslation('listing');
+  // The reviews row owns its destination: the trust band is rendered on the
+  // PDP, inside the root stack, so the same navigator that mounted the screen
+  // can push the reviews surface. Passing a callback through two wrappers only
+  // to reach this one row is what previously left the row pointing at the
+  // seller profile after the standalone screen was added.
+  const navigation = useNavigation<TrustNavigation>();
 
   // "Member since October 2021" — the eBay tenure grammar. Rendered only
   // from a parseable backend timestamp; never derived from listing age.
@@ -140,7 +157,7 @@ export function ItemDetailTrustBlock({
     });
   }
 
-  if (seller?.reviewCount != null && seller.reviewCount > 0 && onViewSeller) {
+  if (seller?.reviewCount != null && seller.reviewCount > 0) {
     rows.push({
       key: 'reviews',
       // The mark here is the subject of the destination — the seller's reviews —
@@ -149,7 +166,10 @@ export function ItemDetailTrustBlock({
       icon: 'star-outline',
       label: t('detail.trust.seeAllReviews'),
       trailing: String(seller.reviewCount),
-      onPress: onViewSeller,
+      onPress: () => navigation.navigate('SellerReviews', {
+        sellerId: seller.id,
+        sellerName: seller.username || undefined,
+      }),
       accessibilityHint: t('detail.trust.seeAllReviewsHint'),
     });
   }
@@ -246,14 +266,16 @@ const styles = StyleSheet.create({
   // same weight (AGENTS.md §4, icon grammar).
   container: {
     marginHorizontal: Space.md,
-    marginTop: Space.md,
+    // Section-gap rung (eBay `baseline_unit_3x` = 24dp rhythm) between the
+    // last discovery section and this hairline-separated band.
+    marginTop: Space.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.row,
   },
   // The mark holds its width against a wrapping summary line; it is positioned by

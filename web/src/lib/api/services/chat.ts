@@ -499,6 +499,10 @@ export async function sendChatMessage(
   if (!payload.ok || !payload.message) {
     throw new Error('Failed to send message');
   }
+  const echoedClientMessageId = (payload.message as ApiMessagePayload & { clientMessageId?: unknown }).clientMessageId;
+  if (input.clientMessageId && echoedClientMessageId !== input.clientMessageId) {
+    throw new Error('The server response did not confirm this message idempotency key');
+  }
   return attachSaveState(
     mapApiMessageToWebMessage(payload.message, currentUserId),
     payload.message,

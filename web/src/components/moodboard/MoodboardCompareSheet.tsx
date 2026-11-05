@@ -3,8 +3,8 @@
 /**
  * MoodboardCompareSheet — the honest web adaptation of the mobile
  * MoodboardConflictCompareSheet. Mobile compares a local draft against a
- * conflicting server revision; web has no live op-log, so the same
- * surface compares the live board against a saved version snapshot —
+ * conflicting server revision; web now submits revisioned operations and
+ * this additional surface compares the board against a saved snapshot —
  * real current state vs real snapshot, side by side, with a diff summary
  * and a restore action.
  */

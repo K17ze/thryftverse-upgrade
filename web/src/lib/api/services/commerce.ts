@@ -1344,6 +1344,22 @@ export async function fetchOrderReturnCase(
   }
 }
 
+export async function fetchReturnCaseById(returnCaseId: string, signal?: AbortSignal): Promise<ReturnCase | null> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; returnCase?: ReturnCaseApi }>(`/return-cases/${encodeURIComponent(returnCaseId)}`, undefined, { signal });
+    return payload.returnCase ? mapReturnCase(payload.returnCase) : null;
+  } catch (error) { if (error instanceof ApiRequestError && error.status === 404) return null; throw error; }
+}
+
+export interface ReturnCaseInventoryItem extends ReturnCase {
+  listContext: { itemTitle: string | null; itemImageUrl: string | null; orderTotalGbp: number | null; awaiting: 'seller' | 'buyer' | null; evidenceRequested: boolean; buyerUsername: string | null; sellerUsername: string | null };
+}
+export async function fetchMyReturnCases(input: { role?: 'buyer' | 'seller'; status?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) {
+  const params = new URLSearchParams(); Object.entries(input).forEach(([key, value]) => { if (value !== undefined) params.set(key, String(value)); });
+  const payload = await fetchJson<{ ok: boolean; items: Array<ReturnCaseApi & { listContext: ReturnCaseInventoryItem['listContext'] }>; total: number; openTotal: number; awaitingViewerCount: number | null; hasMore?: boolean; nextOffset?: number | null }>(`/users/me/return-cases${params.size ? `?${params}` : ''}`, undefined, { signal });
+  return { items: payload.items.map((item) => ({ ...mapReturnCase(item), listContext: item.listContext })), total: payload.total, openTotal: payload.openTotal, awaitingViewerCount: payload.awaitingViewerCount, hasMore: payload.hasMore ?? false, nextOffset: payload.nextOffset ?? null };
+}
+
 /** Buyer asks the platform to step in — POST /return-cases/:id/step-in. */
 export async function requestReturnStepIn(returnCaseId: string, reason?: string): Promise<void> {
   await fetchJson(`/return-cases/${encodeURIComponent(returnCaseId)}/step-in`, {
@@ -1470,6 +1486,20 @@ export async function uploadReturnEvidence(
     returnCaseId: payload.returnCaseId ?? returnCaseId,
     status: payload.status ?? 'evidence_review',
   };
+}
+
+/** Remove one buyer-owned evidence attachment when the case is still open. */
+export async function removeReturnEvidence(returnCaseId: string, evidenceId: string) {
+  return fetchJson<{ ok: true; returnCaseId: string; status: string; evidence: Array<{ id: string; mediaUrl: string; addedAt: string }> }>(`/return-cases/${encodeURIComponent(returnCaseId)}/evidence/${encodeURIComponent(evidenceId)}`, { method: 'DELETE' }, { maxRetries: 0 });
+}
+
+export async function requestMoreReturnEvidence(returnCaseId: string, note: string) {
+  return fetchJson<{ ok: true; returnCaseId: string; status: string; evidenceRequested: true }>(`/return-cases/${encodeURIComponent(returnCaseId)}/evidence-request`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) }, { maxRetries: 0 });
+}
+
+export type ReturnWithdrawalReason = 'keeping_item' | 'arranged_with_seller' | 'mistake' | 'other';
+export async function withdrawReturnCase(returnCaseId: string, reason: ReturnWithdrawalReason, note?: string) {
+  return fetchJson<{ ok: true; returnCaseId: string; status: string; withdrawalReason: string }>(`/return-cases/${encodeURIComponent(returnCaseId)}/withdraw`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason, note }) }, { maxRetries: 0 });
 }
 
 // ── Shipping labels (commerceApi.ts) ─────────────────────────────────────────

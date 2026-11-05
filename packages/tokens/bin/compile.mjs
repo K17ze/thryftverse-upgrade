@@ -349,6 +349,31 @@ function lookupNum(block, key) {
   return m ? Number(m[1]) : null;
 }
 
+// Resolves a `field: CONST_NAME` member indirection — e.g. mobile Motion
+// declares `duration: DURATION` / `spring: SPRINGS` via named consts above
+// the exported object rather than inline blocks. Falls back to the literal
+// `field: {` block first, then extracts the referenced const's inner block
+// from the file scope.
+function resolveConstBlock(scopeSrc, containerBlock, field) {
+  const direct = extractBlock(containerBlock, `${field}: {`);
+  if (direct) return direct;
+  const ref = containerBlock.match(new RegExp(`\\b${field}:\\s*([A-Za-z_$][\\w$]*)`));
+  if (!ref) return null;
+  return extractBlock(scopeSrc, `${ref[1]} = {`);
+}
+
+// lookupNum that also resolves `key: CONST.inner` aliases — e.g.
+// Motion.tier entries are `instant: DURATION.instant`, so the number lives
+// in the named const's block, not the literal position.
+function lookupNumRef(block, key, scopeSrc) {
+  const lit = lookupNum(block, key);
+  if (lit !== null) return lit;
+  const ref = block.match(new RegExp(`\\b${key}:\\s*([A-Za-z_$][\\w$]*)\\.([A-Za-z_$][\\w$]*)`));
+  if (!ref) return null;
+  const inner = extractBlock(scopeSrc, `${ref[1]} = {`);
+  return inner ? lookupNum(inner, ref[2]) : null;
+}
+
 function checkEq(label, expected, actual) {
   if (expected !== actual) {
     errors.push(`${label}: expected ${JSON.stringify(expected)}, found ${JSON.stringify(actual)}`);
@@ -385,10 +410,10 @@ function checkMobileParity() {
   const mt = stripComments(readFileSync(MOBILE_FILES.motionTokens, 'utf8'));
   const motion = extractBlock(mt, 'export const Motion = {');
   if (!motion) { errors.push('motionTokens.ts: Motion block not found'); return; }
-  const dur = extractBlock(motion, 'duration: {');
+  const dur = resolveConstBlock(mt, motion, 'duration');
   for (const t of SRC.motion.duration.tokens) checkEq(`motionTokens.ts Motion.duration.${t.mobile}`, t.ms, lookupNum(dur ?? '', t.mobile));
   const tier = extractBlock(motion, 'tier: {');
-  for (const t of SRC.motion.tier) checkEq(`motionTokens.ts Motion.tier.${t.mobile}`, t.ms, lookupNum(tier ?? '', t.mobile));
+  for (const t of SRC.motion.tier) checkEq(`motionTokens.ts Motion.tier.${t.mobile}`, t.ms, lookupNumRef(tier ?? '', t.mobile, mt));
   const stag = extractBlock(motion, 'stagger: {');
   for (const t of SRC.motion.stagger) checkEq(`motionTokens.ts Motion.stagger.${t.mobile}`, t.ms ?? t.count, lookupNum(stag ?? '', t.mobile));
   checkTransitions(motion, 'motionTokens.ts Motion.transitions');
@@ -439,12 +464,12 @@ function checkWebMotionParity() {
   const src = stripComments(readFileSync(WEB_MOTION, 'utf8'));
   const motion = extractBlock(src, 'export const MOTION = {');
   if (!motion) { errors.push('web/src/lib/motion/tokens.ts: MOTION block not found'); return; }
-  const dur = extractBlock(motion, 'duration: {');
+  const dur = resolveConstBlock(src, motion, 'duration');
   for (const t of SRC.motion.duration.tokens.filter((x) => x.web !== false)) {
     checkEq(`web MOTION.duration.${t.mobile}`, t.ms, lookupNum(dur ?? '', t.mobile));
   }
   const tier = extractBlock(motion, 'tier: {');
-  for (const t of SRC.motion.tier) checkEq(`web MOTION.tier.${t.mobile}`, t.ms, lookupNum(tier ?? '', t.mobile));
+  for (const t of SRC.motion.tier) checkEq(`web MOTION.tier.${t.mobile}`, t.ms, lookupNumRef(tier ?? '', t.mobile, src));
   const stag = extractBlock(motion, 'stagger: {');
   for (const t of SRC.motion.stagger) checkEq(`web MOTION.stagger.${t.mobile}`, t.ms ?? t.count, lookupNum(stag ?? '', t.mobile));
   checkTransitions(motion, 'web MOTION.transitions');

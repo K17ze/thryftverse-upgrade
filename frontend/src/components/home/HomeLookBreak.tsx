@@ -3,7 +3,7 @@ import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Space, Radius, FeedLayout } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -37,7 +37,7 @@ export function HomeLookBreak({ looks, windowWidth }: HomeLookBreakProps) {
   const navigation = useNavigation<NavT>();
 
   return (
-    <View style={[styles.flashListItem, { width: windowWidth }]}>
+    <View style={[styles.flashListItem, { width: windowWidth - FeedLayout.gridContentInset * 2 }]}>
       <View style={styles.inner}>
         <View style={styles.headerRow}>
           <Text style={styles.headerLabel} maxFontSizeMultiplier={1.4}>
@@ -95,9 +95,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm },
   lookCard: {
     width: LOOK_CARD_WIDTH,
-    // Media grammar — same thumbnail radius as the feed grid tiles; a
+    // Media grammar — same 16pt tile radius as the feed grid tiles; a
     // rail card isn't a sheet/dialog surface.
-    borderRadius: RadiusRoleValue.mediaThumbnail,
+    borderRadius: Radius.xl,
     overflow: 'hidden',
     backgroundColor: colors.surfaceAlt },
   lookImage: {

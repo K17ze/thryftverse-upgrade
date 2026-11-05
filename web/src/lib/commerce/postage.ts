@@ -1,14 +1,13 @@
 /**
- * Parcel postage — the Vinted model the bag/checkout surfaces already
- * imply ("items from one seller post together"): one parcel per seller,
- * one flat postage charge per parcel. A parcel is free only when every
+ * Parcel postage — one seller parcel can contain multiple listing orders.
+ * Each buyer-paid item pays its own quote unless its seller explicitly
+ * opted into the combined max-quote rate. A parcel is free only when every
  * item in it carries shippingPayer === 'seller' — the same flag the PDP
  * renders as SELLER_COVERED_POSTAGE_LABEL below.
  *
- * This supersedes orderTotals().shippingFee (one flat charge per
- * checkout) on the bag/checkout surfaces: a two-seller order is two
- * parcels, and the ledger must charge for both or the recorded order
- * total is a lie.
+ * This supersedes orderTotals().shippingFee (one flat charge per checkout)
+ * on the bag/checkout surfaces. The seller group's displayed total must
+ * match its individual listing orders.
  */
 
 import { sellerGroups, type SellerGroup } from '@/lib/data/fixtures';
@@ -21,25 +20,24 @@ import type { Listing } from '@/lib/contracts/domain';
  *  buyer-paid line. */
 export const SELLER_COVERED_POSTAGE_LABEL = 'Free delivery — covered by seller';
 
-/** The postage a single seller parcel costs the buyer. */
+/** Estimate the seller group's postage using its explicit fixture opt-in. */
 export function parcelPostageFor(group: SellerGroup): number {
-  const sellerCovered =
-    group.items.length > 0 &&
-    group.items.every((item) => item.shippingPayer === 'seller');
-  return sellerCovered ? 0 : SHIPPING_FEE;
+  const buyerPaidCount = group.items.filter((item) => item.shippingPayer !== 'seller').length;
+  if (buyerPaidCount === 0) return 0;
+  return SHIPPING_FEE * (group.seller?.combinedPostage === true ? 1 : buyerPaidCount);
 }
 
 export interface CheckoutTotals {
   items: number;
   protectionFee: number;
-  /** Sum of per-parcel postage — one charge per seller, not per checkout. */
+  /** Sum of per-item postage, or the seller's opted-in combined rate. */
   shippingFee: number;
-  /** Number of seller parcels the order splits into. */
+  /** Number of seller groups shown in checkout. */
   parcels: number;
   total: number;
 }
 
-/** Bag/checkout totals under the per-seller parcel model. */
+/** Bag/checkout totals with per-item charges and seller opt-in support. */
 export function checkoutTotals(items: Listing[]): CheckoutTotals {
   const groups = sellerGroups(items);
   const itemsSum = items.reduce((sum, l) => sum + l.price, 0);

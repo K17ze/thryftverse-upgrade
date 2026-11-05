@@ -3,10 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Radius, Space } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
+import { formatRatePercent, percentNumberToRatio } from '../../utils/currency';
+import { IconSize } from '../../theme/iconTokens';
 
 // Fixed width so the card snaps cleanly inside a horizontal FlashList rail.
 // Kept for backward compatibility with tests and imports.
@@ -105,7 +107,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
         </View>
         {ownershipPct != null ? <View style={styles.metric}>
           <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Ownership</Text>
-          <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{ownershipPct.toFixed(2)}%</Text>
+          <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{formatRatePercent(percentNumberToRatio(ownershipPct), 2)}</Text>
         </View> : null}
         <View style={[styles.metric, styles.valueMetric]}>
           <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Value</Text>
@@ -115,7 +117,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
 
       {attentionLabel ? (
         <View style={styles.attentionRow}>
-          <AppIcon concept="error" size={13} color="warningText" decorative />
+          <AppIcon concept="error" size={IconSize.xs} color="warningText" decorative />
           <Text style={[styles.attentionText, { color: colors.warningText }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{attentionLabel}</Text>
         </View>
       ) : null}
@@ -132,7 +134,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
                 decorative
               />
               <Text style={[styles.performanceText, { color: gainColor }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>
-                {gainLossLabel} · {gainLossPct! > 0 ? '+' : ''}{gainLossPct!.toFixed(2)}%
+                {gainLossLabel} · {formatRatePercent(percentNumberToRatio(gainLossPct!), 2, { signed: true })}
               </Text>
             </View>
           ) : (
@@ -185,14 +187,13 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.8,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: -0.2,
   },
   unitPriceRow: {
     flexDirection: 'row',

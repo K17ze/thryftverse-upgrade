@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     minHeight: Control.row },
   statusText: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   stepInRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingVertical: Space.xs,
     minHeight: Control.row },
   stepInText: {

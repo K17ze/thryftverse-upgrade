@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: Space.sm + 2,
+    padding: Space.smPlus,
     marginBottom: Space.lg,
   },
   assetContextLabel: {
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     letterSpacing: TypographyV2.bodyStrong.letterSpacing,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
-    marginBottom: Space.xs / 2,
+    marginBottom: Space.xxs,
   },
   noteText: {
     fontSize: TypographyV2.meta.size,

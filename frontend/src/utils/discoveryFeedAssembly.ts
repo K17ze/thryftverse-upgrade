@@ -38,6 +38,7 @@ import type { GalleriaCollection } from '../services/galleriaApi';
 import { resolveListingMediaAspectRatio } from './listingMediaGeometry';
 import { getListingCoverUri, isVideoUri } from '../utils/media';
 import { namespaceT } from '../i18n/i18n';
+import { FeedLayout } from '../theme/designTokens';
 
 /**
  * Aspect ratio at or above which a listing's real media is considered
@@ -56,27 +57,19 @@ const HERO_MIN_GAP = 8;
 /**
  * Canonical column count for the discovery feed on phones. The assembler's
  * span decisions (full-width heroes, editorial breaks) are authored against
- * this value — the renderer MUST use the same count or heroes demote to
- * fractional-width orphans.
+ * the SAME resolved value the renderer uses — the two must agree or heroes
+ * demote to fractional-width orphans.
  *
- * Evidence (Pinterest base.apk, `integer/pin_grid_cols`): the packaged
- * default is 2 columns, widening to 3 @ w590dp, 4 @ w900dp and 5 @ w1200dp.
- * Depop/Pinterest phone density is therefore 2, not 3.
+ * The ladder itself is published once in `theme/designTokens.ts` →
+ * `FeedLayout.feedColumns` / `columnRungs` (VNT-024/VNT-038/VNT-059: the
+ * column count is a qualified resource, not code per surface). This module
+ * delegates; it no longer owns numbers.
  */
-export const DISCOVERY_FEED_COLUMNS = 2;
+export const DISCOVERY_FEED_COLUMNS = FeedLayout.feedColumns;
 
-/**
- * Pinterest's packaged column ladder, resolved against container width.
- * Resource evidence: `integer/pin_grid_cols` = 2 default, 3 @ w590dp,
- * 4 @ w900dp, 5 @ w1200dp. Phones stay on the truthful 2-column stagger;
- * wider windows (landscape, tablets, foldables) widen exactly at the
- * shipped breakpoints instead of inventing our own density.
- */
+/** Resolve the published ladder against a container width. */
 export function resolveDiscoveryFeedColumns(containerWidth: number): number {
-  if (containerWidth >= 1200) return 5;
-  if (containerWidth >= 900) return 4;
-  if (containerWidth >= 590) return 3;
-  return DISCOVERY_FEED_COLUMNS;
+  return FeedLayout.columnsFor(containerWidth);
 }
 
 /**

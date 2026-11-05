@@ -8,9 +8,10 @@ import {
   Text,
   ScrollView,
   Pressable } from 'react-native';
-import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, HitSlop, Control } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
+import { CachedImage } from '../CachedImage';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -60,6 +61,16 @@ interface ChatComposerBarProps {
 
 const MAX_INPUT_HEIGHT = 120;
 const MAX_CHARS = 2000;
+
+/**
+ * eBay's M2M composer attachment preview, decoded from the shipped DEX
+ * (`M2mDimens.attachmentOuterSize = 116`, `attachmentImageCardSize = 100`): a
+ * 100dp image card inside a 116dp frame, so the 8dp surround reads as an
+ * attachment rather than a bare crop. The frame is the declared size; the image
+ * fills it minus the surround.
+ */
+const ATTACHMENT_FRAME_SIZE = 116;
+const ATTACHMENT_IMAGE_SIZE = 100;
 
 export function ChatComposerBar({
   value,
@@ -143,16 +154,35 @@ export function ChatComposerBar({
       {attachments.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attachmentStrip} contentContainerStyle={styles.attachmentStripContent}>
           {attachments.map((att, i) => (
-            <View key={i} style={styles.attachmentChip}>
-              <AppIcon name={att.type === 'video' ? 'videocam-outline' : 'image-outline'} size={18} color={colors.textSecondary} />
+            // A real thumbnail, not a filename chip: eBay's composer previews the
+            // attached image in a 100dp card inside a 116dp frame. `uri` is
+            // already on the preview model, so the buyer can see what they are
+            // about to send instead of trusting an icon.
+            <View key={`${att.uri}-${i}`} style={styles.attachmentFrame}>
+              <CachedImage
+                uri={att.uri}
+                style={styles.attachmentImage}
+                contentFit="cover"
+                accessibilityLabel={t('compose.attachmentPreviewA11y', { index: i + 1 })}
+              />
+              {att.type === 'video' ? (
+                <View style={styles.attachmentVideoGlyph} pointerEvents="none" accessible={false}>
+                  <AppIcon
+                    name="play-circle"
+                    variant="filled"
+                    size={IconSize.lg}
+                    color={colors.textInverse}
+                  />
+                </View>
+              ) : null}
               {onRemoveAttachment ? (
                 <Pressable
                   onPress={() => onRemoveAttachment(i)}
-                  hitSlop={HitSlop.around(IconSize.sm)}
+                  style={styles.attachmentRemove}
                   accessibilityLabel={t('compose.removeAttachment')}
                   accessibilityRole="button"
                 >
-                  <AppIcon name="closeCircle" variant="filled" size={IconSize.sm} color={colors.textMuted} />
+                  <AppIcon name="closeCircle" variant="filled" size={IconSize.md} color={colors.textInverse} />
                 </Pressable>
               ) : null}
             </View>
@@ -241,7 +271,7 @@ export function ChatComposerBar({
             {isSending ? (
               <ActivityIndicator size="small" color={colors.textInverse} />
             ) : (
-              <AppIcon name="send" variant="filled" size={18} color={canSend ? colors.textInverse : colors.textMuted} />
+              <AppIcon name="send" variant="filled" size={IconSize.compact} color={canSend ? colors.textInverse : colors.textMuted} />
             )}
           </AnimatedPressable>
         ) : (
@@ -310,7 +340,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   dangerBannerContent: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     flex: 1,
     paddingRight: Space.sm },
   dangerBannerText: {
@@ -331,7 +361,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cautionBannerContent: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     flex: 1,
     paddingRight: Space.sm },
   cautionBannerText: {
@@ -341,22 +371,43 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.warningText,
     lineHeight: TypographyV2.meta.lineHeight },
   attachmentStrip: {
-    maxHeight: 48 },
+    // eBay M2M's composer attachment frame is 116dp tall
+    // (`M2mDimens.attachmentOuterSize`), so the strip must be tall enough to show
+    // the thumbnail rather than clipping it at chip height.
+    maxHeight: ATTACHMENT_FRAME_SIZE + Space.xs },
   attachmentStripContent: {
     flexDirection: 'row',
-    gap: Space.xs,
+    gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.xs + 1 },
-  attachmentChip: {
-    flexDirection: 'row',
+    paddingVertical: Space.xs },
+  // The 8dp frame around a 100dp card is what makes the preview read as an
+  // attachment card rather than a bare crop — eBay's
+  // `M2mDimens.attachmentOuterSize = 116` / `attachmentImageCardSize = 100`.
+  attachmentFrame: {
+    width: ATTACHMENT_FRAME_SIZE,
+    height: ATTACHMENT_FRAME_SIZE,
     alignItems: 'center',
-    gap: Space.xs,
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 1,
-    borderRadius: Radius.full,
+    justifyContent: 'center',
+    borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
+  attachmentImage: {
+    width: ATTACHMENT_IMAGE_SIZE,
+    height: ATTACHMENT_IMAGE_SIZE,
+    borderRadius: Radius.md },
+  attachmentVideoGlyph: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center' },
+  attachmentRemove: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: Control.hit,
+    height: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center' },
   quickReplyStrip: {
     maxHeight: 48 },
   quickReplyContent: {
@@ -366,9 +417,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: Space.xs + 1 },
   quickReplyChip: {
     maxWidth: 200,
-    minHeight: 36,
+    minHeight: Control.chrome,
     justifyContent: 'center',
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm - 1,
     borderRadius: Radius.full,
     backgroundColor: 'transparent',
@@ -383,7 +434,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Platform.OS === 'ios' ? Space.sm : 6,
     gap: Space.xs },
   actionBtn: {
@@ -397,7 +448,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'column',
     paddingHorizontal: Space.md - 2,
     paddingVertical: Platform.OS === 'ios' ? 6 : 4,
-    minHeight: 44,
+    minHeight: Control.hit,
     maxHeight: MAX_INPUT_HEIGHT + 24,
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.xl,

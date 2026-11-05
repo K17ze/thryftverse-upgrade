@@ -12,11 +12,12 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { IconGrammar, HitSlop } from '../../../theme/designTokens';
+import { Control, IconGrammar, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import type { OrganizeFolder, OrganizeItem } from '../FolderOrganizeSheet';
 import type { createStyles } from './folderOrganizeStyles';
+import { IconSize } from '../../../theme/iconTokens';
 
 interface TapOrganizeContentProps {
   folders: OrganizeFolder[];
@@ -122,7 +123,7 @@ export function TapOrganizeContent({
                       accessibilityLabel={`Rename folder ${folder.name}`}
                       accessibilityHint="Shows the rename form"
                       accessibilityRole="button"
-                      hitSlop={HitSlop.around(18)}
+                      hitSlop={HitSlop.around(IconSize.compact)}
                     >
                       <AppIcon concept="edit" size="compact" color="textSecondary" decorative />
                     </Pressable>
@@ -132,7 +133,7 @@ export function TapOrganizeContent({
                       accessibilityLabel={`Delete folder ${folder.name}`}
                       accessibilityHint="Shows the delete confirmation"
                       accessibilityRole="button"
-                      hitSlop={HitSlop.around(18)}
+                      hitSlop={HitSlop.around(IconSize.compact)}
                     >
                       <AppIcon concept="delete" size="compact" color="dangerText" decorative />
                     </Pressable>
@@ -180,7 +181,7 @@ export function TapOrganizeContent({
                 <Pressable
                   key={item.id}
                   onPress={() => onToggleItem(item.id)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(Control.row), bottom: HitSlop.around(Control.row), left: HitSlop.around(Control.row), right: HitSlop.around(Control.row) }}
                   style={({ pressed }) => [
                     styles.itemPickRow,
                     isSelected && styles.itemPickRowSelected,

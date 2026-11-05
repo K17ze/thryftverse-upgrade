@@ -54,6 +54,13 @@ const convertSection = index.slice(
 );
 assert.ok(convertSection.length > 0, "convert-1ze-to-fiat section must be locatable");
 
+/** GET /wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey. */
+const convertLookupSection = index.slice(
+  index.indexOf("app.get('/wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey'"),
+  index.indexOf("app.post('/wallet/buy-1ze'"),
+);
+assert.ok(convertLookupSection.length > 0, "conversion lookup section must be locatable");
+
 // ── 1. Media keyset pagination ───────────────────────────────────────────────
 
 test("media endpoint accepts a `before` cursor param", () => {
@@ -170,6 +177,18 @@ test("convert emits observedAt/expiresAt on both preview and execution", () => {
     emitted(convertSection.slice(responseIdx, responseIdx + 1_500)),
     "the execution payload must carry the identical quote-lock fields — " +
       "preview and execution can never drift",
+  );
+});
+
+test("conversion lookup never treats a not-yet-visible transaction as safe to retry", () => {
+  assert.ok(
+    convertLookupSection.includes("if (!row) return { ok: true as const, status: 'processing' as const }"),
+    "the conversion idempotency row is committed atomically with the wallet mutation; " +
+      "a lookup racing an uncommitted POST must report processing, not safe_to_retry",
+  );
+  assert.ok(
+    !convertLookupSection.includes("status: 'safe_to_retry'"),
+    "a missing row cannot authorize a new key while the original POST may still commit",
   );
 });
 

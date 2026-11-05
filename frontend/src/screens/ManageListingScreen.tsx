@@ -31,9 +31,13 @@ import {
   Numeric,
   FontFamily } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { fetchListingByIdFromApi, patchListingOnApi, deleteListingOnApi, type ListingApiItem } from '../services/listingsApi';
+import { fetchListingByIdFromApi, patchListingOnApi, deleteListingOnApi, relistListingOnApi, type ListingApiItem } from '../services/listingsApi';
 import { sendOfferToLikersOnApi } from '../services/listingOffersApi';
 import { OfferToLikersSheet } from '../components/product/OfferToLikersSheet';
+import { PromoteListingSheet } from '../components/promotions';
+import { useSellerPromotions } from '../hooks/inventory/useSellerPromotions';
+import { seedSellDraftFromListing } from '../utils/sellDraftSeed';
+import { ApiRequestError } from '../lib/apiClient';
 import { createStableId } from '../utils/createStableId';
 import { haptics } from '../utils/haptics';
 import { useStore } from '../store/useStore';
@@ -83,8 +87,11 @@ export default function ManageListingScreen() {
     variant: 'default' | 'danger';
   }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
   const currentUser = useStore((s) => s.currentUser);
-  const updateSellDraft = useStore((s) => s.updateSellDraft);
-  const clearSellDraft = useStore((s) => s.clearSellDraft);
+
+  // Promote verb — same controller the inventory surface uses so a live
+  // promotion suppresses the verb instead of dead-ending into a 409.
+  const promotions = useSellerPromotions();
+  const [promoteOpen, setPromoteOpen] = React.useState(false);
 
   // Offer-to-likers sheet. The batch idempotency key persists across
   // retries inside one sheet session so a failed submit can be safely
@@ -96,30 +103,50 @@ export default function ManageListingScreen() {
   // Sell similar / Share / Mark sold / End listing), status-gated.
   const [overflowOpen, setOverflowOpen] = React.useState(false);
 
+  // Mirror of `item` readable inside the focus callback without making the
+  // effect depend on it (a fetch→setItem→refetch loop). The callback needs
+  // to know whether a listing is already rendered — that decides between
+  // the initial-load skeleton and an in-place background refresh.
+  const itemRef = React.useRef<ListingApiItem | null>(null);
+  itemRef.current = item;
+
   useFocusEffect(React.useCallback(() => {
     let mounted = true;
-    setIsLoading(true);
-    setHasError(false);
-    setIsNotFound(false);
+    // Warm-refresh: when an item is already rendered the focus refetch
+    // updates it in place — only the initial load (no cached item) owns
+    // the skeleton. Without the gate every refocus flashed the skeleton
+    // over populated content.
+    const warm = itemRef.current != null;
+    if (!warm) {
+      setIsLoading(true);
+      setHasError(false);
+      setIsNotFound(false);
+    }
     fetchListingByIdFromApi(itemId)
       .then((res) => {
         if (!mounted) return;
         if (res.ok && res.listing) {
           setItem(res.listing);
           setIsNotFound(false);
+          setHasError(false);
         } else {
           setIsNotFound(true);
         }
       })
       .catch(() => {
-        if (mounted) {
-          setHasError(true);
-          show(t('manage.couldNotLoad'), 'error');
-        }
+        if (!mounted) return;
+        // A failed background refresh keeps the warm content — the
+        // transient failure surfaces as a toast only, not an error wall
+        // that unmounts the populated view.
+        if (!warm) setHasError(true);
+        show(t('manage.couldNotLoad'), 'error');
       })
       .finally(() => { if (mounted) setIsLoading(false); });
+    // Refresh the seller's live promotions so the Promote verb renders the
+    // real state (hidden when this listing is already promoted).
+    void promotions.refresh();
     return () => { mounted = false; };
-  }, [itemId, show]));
+  }, [itemId, show, promotions.refresh]));
 
   const images = React.useMemo(() => {
     if (!item) return [];
@@ -369,29 +396,51 @@ export default function ManageListingScreen() {
   };
 
   const handleSellSimilar = () => {
-    // eBay `action_sell_similar` — copies this listing's details into a new
-    // draft. The Sell route takes no params, but the composer hydrates
-    // from the shared `sellDraft` store on mount (useSellDraftPersistence),
-    // so seed it here. A cleared draft is required: merging onto an
-    // in-progress draft would leave stale fields (photos, subcategory,
-    // tags) attached to a listing they don't describe.
-    clearSellDraft();
-    updateSellDraft({
-      title: item.title,
-      description: item.description,
-      price: String(item.priceGbp),
-      categoryId: item.category ?? undefined,
-      subcategoryId: item.subcategory ?? undefined,
-      brand: item.brand ?? undefined,
-      size: item.size ?? undefined,
-      condition: item.condition ?? undefined,
-      listingMode: 'sell_now',
-    });
-    // Media is intentionally NOT copied — remote CDN photos can't attach
-    // to a new listing without a verified upload finalization
-    // (listingPublication requires a finalizationId per attachment), so
-    // the seller re-picks photos rather than hitting a dead-end publish.
+    // eBay `action_sell_similar` — copies this listing's details into a
+    // new draft through the shared seed helper (utils/sellDraftSeed) so
+    // the manage surface, inventory rows and the success screen seed
+    // identically. Media is intentionally not copied: remote photos
+    // cannot re-attach without a verified upload finalization.
+    seedSellDraftFromListing(item);
     navigation.navigate('Sell');
+  };
+
+  /**
+   * eBay `RELIST_ITEM` — the server clones content + attributes + media
+   * bindings into a NEW listing id (watchers/history do not copy). On
+   * success we land on the clone: a draft goes to EditListing (whose
+   * draft→publish footer activates it), anything else to ManageListing.
+   * A 404 means BE2's endpoint is not deployed on this backend — the
+   * honest fallback is the local Sell-similar seed. A 409 means the
+   * source is not in a relistable (sold/ended) state.
+   */
+  const handleRelist = async () => {
+    haptics.medium();
+    try {
+      const res = await relistListingOnApi(itemId);
+      show(tl('manage.relist.success'), 'success');
+      void refreshListings();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
+      if (currentUser?.id) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.user.listingsAll(currentUser.id) });
+      }
+      if ((res.status ?? 'draft') === 'draft') {
+        navigation.navigate('EditListing', { itemId: res.listingId });
+      } else {
+        navigation.push('ManageListing', { itemId: res.listingId });
+      }
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.status === 404) {
+        seedSellDraftFromListing(item);
+        navigation.navigate('Sell');
+        return;
+      }
+      if (e instanceof ApiRequestError && e.status === 409) {
+        show(tl('manage.relist.notEligible'), 'error');
+        return;
+      }
+      show(tl('manage.relist.failed'), 'error');
+    }
   };
 
   // Overflow verb list — mirrors LISTING_STATUS_TRANSITIONS so no offered
@@ -429,6 +478,24 @@ export default function ManageListingScreen() {
       label: tl('manage.sellSimilar'),
       icon: 'pricetag-outline',
       onPress: close(handleSellSimilar) });
+    // Promote — only on live listings the seller hasn't already promoted
+    // (a live promotion would dead-end into PROMOTION_ALREADY_ACTIVE).
+    if (status === 'active' && !promotions.liveByListingId.has(itemId)) {
+      acts.push({
+        key: 'promote',
+        label: tl('inventory:actions.promote'),
+        icon: 'megaphone-outline',
+        onPress: close(() => setPromoteOpen(true)) });
+    }
+    // Relist — the clone verb for terminal (sold/ended) rows; the server
+    // mints a new listing id so history never masquerades as demand.
+    if (status === 'sold' || status === 'ended') {
+      acts.push({
+        key: 'relist',
+        label: tl('manage.relist.action'),
+        icon: 'refresh-outline',
+        onPress: close(() => { void handleRelist(); }) });
+    }
     if (status === 'active' || status === 'paused') {
       acts.push({
         key: 'markSold',
@@ -757,9 +824,18 @@ export default function ManageListingScreen() {
               />
             </>
           )}
-          {/* Sold is terminal (listingCommandService: sold → []). Show a
-              retained-record note rather than a reactivate control that can
-              only fail with LISTING_INVALID_TRANSITION. */}
+          {/* Sold is terminal for THIS row (listingCommandService:
+              sold → []) — but the relist verb mints a clone, which is how
+              eBay puts a terminal item back on the market honestly. */}
+          {(status === 'sold' || status === 'ended') && (
+            <FlagshipNavigationRow
+              title={tl('manage.relist.action')}
+              subtitle={tl('manage.relist.subtitle')}
+              icon="refresh-outline"
+              onPress={() => { void handleRelist(); }}
+              accessibilityLabel={tl('manage.relist.action')}
+            />
+          )}
           {status === 'sold' && (
             <FlagshipNavigationRow
               title={t('manage.soldRecord')}
@@ -813,7 +889,7 @@ export default function ManageListingScreen() {
               {i > 0 ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} /> : null}
               <AnimatedPressable
                 onPress={action.onPress}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingVertical: Space.sm + 2, minHeight: Control.row }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingVertical: Space.smPlus, minHeight: Control.row }}
                 activeOpacity={0.7}
                 scaleValue={0.98}
                 hapticFeedback={action.danger ? 'medium' : 'light'}
@@ -858,6 +934,29 @@ export default function ManageListingScreen() {
         onClose={() => setOfferSheetVisible(false)}
         onSend={handleSendOfferToLikers}
       />
+
+      {/* Flat-fee promotion sheet — the same sheet the inventory surface
+          hosts (imported, not duplicated). existingPromotion comes from
+          the live map so an already-promoted listing sees the manage
+          state instead of a dead 409. */}
+      <PromoteListingSheet
+        visible={promoteOpen}
+        listing={item}
+        existingPromotion={promotions.liveByListingId.get(itemId) ?? null}
+        onCreated={() => {
+          show(t('inventory.promotionStarted'), 'success');
+          void promotions.refresh();
+        }}
+        onManagePromotions={() => {
+          setPromoteOpen(false);
+          navigation.navigate('InventoryManagement');
+        }}
+        onOpenWallet={() => {
+          setPromoteOpen(false);
+          navigation.navigate('Wallet');
+        }}
+        onDismiss={() => setPromoteOpen(false)}
+      />
     </View>
   );
 }
@@ -897,8 +996,8 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       justifyContent: 'center',
       gap: Space.xs },
     dot: {
-      width: Space.xs + 2,
-      height: Space.xs + 2,
+      width: Space.xsSm,
+      height: Space.xsSm,
       borderRadius: Radius.full,
       backgroundColor: colors.scrimTextTertiary },
     dotActive: {
@@ -940,8 +1039,8 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       paddingHorizontal: Space.sm + Space.xxs,
       paddingVertical: Space.xxs + 1 },
     statusDotFlat: {
-      width: Space.xs + 2,
-      height: Space.xs + 2,
+      width: Space.xsSm,
+      height: Space.xsSm,
       borderRadius: Radius.full },
     statusPillFlatText: {
       fontSize: TypographyV2.meta.size,

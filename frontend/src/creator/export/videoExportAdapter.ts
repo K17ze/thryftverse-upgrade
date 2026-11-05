@@ -62,6 +62,7 @@ import {
   type ExportIntentRequest,
 } from '../../../modules/thryft-media-export/src';
 import { projectTimeline } from '../core/playback/TimelineProjector';
+import { POSTER_DEFAULT_BACKGROUND } from '../core/projectStore/composition/constants';
 import type { CreatorDocument, CreatorLayer } from '../core/projectStore/composition';
 
 /** A media layer narrowed to the media case — the single clip's carrier. */
@@ -247,7 +248,7 @@ export function planSingleClipVideo(
   if (!page) return { ok: false, cause: 'no_page' };
 
   const background = document.canvas.background;
-  if (background.type !== 'color' || !['transparent', '#1a1a1a'].includes(background.value)) {
+  if (background.type !== 'color' || !['transparent', POSTER_DEFAULT_BACKGROUND].includes(background.value)) {
     return { ok: false, cause: 'background_not_supported' };
   }
 

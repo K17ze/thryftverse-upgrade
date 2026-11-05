@@ -112,9 +112,9 @@ export function LiveLotDock({
               accessibilityState={{ busy: settlePending }}
             >
               {settlePending ? (
-                <ActivityIndicator size="small" color={colors.textInverse} />
+                <ActivityIndicator size="small" color={colors.onSuccess} />
               ) : (
-                <Text style={[styles.checkoutBtnText, { color: colors.textInverse }]}>
+                <Text style={[styles.checkoutBtnText, { color: colors.onSuccess }]}>
                   {t('bid.completeCheckout')}
                 </Text>
               )}
@@ -285,7 +285,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: Radius.md },
   lotInfo: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   lotTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },

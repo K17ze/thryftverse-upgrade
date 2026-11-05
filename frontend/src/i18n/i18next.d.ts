@@ -85,6 +85,14 @@ declare module 'i18next' {
       // screen's content strings still read the legacy `preview.*` flat
       // table; new preview copy lands here.
       preview: (typeof flattenedResources)['preview'];
+      // Sell-form label grammar (field names + completeness summary copy)
+      // — the form hooks' i18n seam; separate from the `listing` namespace
+      // so authoring-side labels can evolve independently of browse copy.
+      sell: (typeof flattenedResources)['sell'];
+      // Bulk-list composer copy the screen still reads from the legacy
+      // `bulkListing.*` flat table; the namespace mirror is what the
+      // maintained-copy bridge translates for all thirteen locales.
+      bulkListing: (typeof flattenedResources)['bulkListing'];
     };
   }
 }

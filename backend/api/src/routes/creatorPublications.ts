@@ -707,13 +707,18 @@ export const registerCreatorPublicationRoutes = ({
       role: string;
       state: string;
       joined_at: string;
+      username: string | null;
+      display_name: string | null;
+      avatar: string | null;
     }>(
-      `SELECT user_id, role, state, joined_at
-       FROM creator_collaborators
-       WHERE document_id = $1 AND state IN ('active', 'invited')
+      `SELECT cc.user_id, cc.role, cc.state, cc.joined_at,
+              u.username, u.display_name, u.avatar
+       FROM creator_collaborators cc
+       LEFT JOIN users u ON u.id = cc.user_id
+       WHERE cc.document_id = $1 AND cc.state IN ('active', 'invited')
        ORDER BY
-         CASE role WHEN 'owner' THEN 0 WHEN 'editor' THEN 1 ELSE 2 END,
-         joined_at ASC`,
+         CASE cc.role WHEN 'owner' THEN 0 WHEN 'editor' THEN 1 ELSE 2 END,
+         cc.joined_at ASC`,
       [documentId],
     );
 
@@ -721,6 +726,9 @@ export const registerCreatorPublicationRoutes = ({
       ok: true,
       collaborators: result.rows.map((row) => ({
         userId: row.user_id,
+        username: row.username,
+        displayName: row.display_name,
+        avatar: row.avatar,
         role: row.role,
         state: row.state,
         joinedAt: row.joined_at,

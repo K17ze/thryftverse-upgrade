@@ -24,43 +24,30 @@
  *
  * The wording of the generic variants lives in the maintained catalogues under
  * `stateCopy.variants.*` / `stateCopy.actions.*`, so every language the app
- * ships renders its own state copy. Only the icon concepts live here.
+ * ships renders its own state copy. The variant→key table and the icon
+ * concepts live in `theme/stateCopy.ts`; this module keeps the contextual
+ * English blocks below until the next wave moves them into the catalogue.
  */
 import { namespaceT } from '../../i18n/i18n';
-export type StateVariant =
-  | 'loading'
-  | 'empty'
-  | 'error'
-  | 'offline'
-  | 'unavailable'
-  | 'partial'
-  | 'conflict';
+import {
+  resolveVariantCopy,
+  type FlagshipStateVariant,
+  type IconConcept,
+} from '../../theme/stateCopy';
 
 /**
- * Icon concepts used by state copy. These are semantic concepts, not raw
- * glyph names — `FlagshipState` maps each concept to a concrete Ionicons
- * outline glyph so the icon family stays consistent (AGENTS §4 icon grammar).
+ * The variants this surface renders. Derived from the canonical union in
+ * `theme/stateCopy.ts`: the state vocabulary has one home now, and this alias
+ * is the seven-variant subset `FlagshipState`'s icon records are exhaustive
+ * over. Widening the surface to the full ten is a later wave.
  */
-export type IconConcept =
-  | 'search'
-  | 'camera'
-  | 'chat'
-  | 'bookmark'
-  | 'archive'
-  | 'store'
-  | 'chart'
-  | 'bag'
-  | 'tag'
-  | 'star'
-  | 'bell'
-  | 'wifi'
-  | 'lock'
-  | 'clock'
-  | 'image'
-  | 'sync'
-  | 'alert'
-  | 'refresh'
-  | 'back';
+export type StateVariant = FlagshipStateVariant;
+
+/**
+ * Icon concepts used by state copy. Canonically defined in `theme/stateCopy`;
+ * re-exported here so existing importers of this module keep working.
+ */
+export type { IconConcept };
 
 export interface StateCopy {
   /** Short, factual headline. Never ends in an exclamation mark. */
@@ -140,52 +127,10 @@ export interface StateCopyContext {
 // Generic copy — the last-resort fallback. The strings live in the catalogues
 // (`stateCopy.variants.*`), so a German user reads German and a Japanese user
 // reads Japanese on every surface that does not name a more specific context.
-// Only the keys and the icon concepts are held here.
+// The variant vocabulary and the keys are owned by `theme/stateCopy.ts`; this
+// module keeps only the translation call and the contextual English blocks
+// below, which the next wave migrates into the same catalogue.
 // ---------------------------------------------------------------------------
-const GENERIC_KEYS: Record<StateVariant, {
-  headlineKey: string;
-  bodyKey: string;
-  actionKey?: string;
-  actionIcon?: IconConcept;
-}> = {
-  loading: { headlineKey: 'variants.loading.headline', bodyKey: 'variants.loading.body' },
-  empty: {
-    headlineKey: 'variants.empty.headline',
-    bodyKey: 'variants.empty.body',
-    actionKey: 'actions.refresh',
-    actionIcon: 'refresh',
-  },
-  error: {
-    headlineKey: 'variants.error.headline',
-    bodyKey: 'variants.error.body',
-    actionKey: 'actions.tryAgain',
-    actionIcon: 'wifi',
-  },
-  offline: {
-    headlineKey: 'variants.offline.headline',
-    bodyKey: 'variants.offline.body',
-    actionKey: 'actions.tryAgain',
-    actionIcon: 'wifi',
-  },
-  unavailable: {
-    headlineKey: 'variants.unavailable.headline',
-    bodyKey: 'variants.unavailable.body',
-    actionKey: 'actions.goBack',
-    actionIcon: 'back',
-  },
-  partial: {
-    headlineKey: 'variants.partial.headline',
-    bodyKey: 'variants.partial.body',
-    actionKey: 'actions.tryAgain',
-    actionIcon: 'refresh',
-  },
-  conflict: {
-    headlineKey: 'variants.conflict.headline',
-    bodyKey: 'variants.conflict.body',
-    actionKey: 'actions.refresh',
-    actionIcon: 'refresh',
-  },
-};
 
 /**
  * Resolve the generic copy for a variant from the catalogues, at call time.
@@ -194,15 +139,19 @@ const GENERIC_KEYS: Record<StateVariant, {
  * than a translation hook: the active language is read when the copy is asked
  * for, not when this module is imported. i18next falls back to English only
  * for a language that is genuinely missing the string.
+ *
+ * Delegates to `resolveVariantCopy` so there is one variant→key table in the
+ * app (`theme/stateCopy.ts`), not two.
  */
 export function genericStateCopy(variant: StateVariant): StateCopy {
-  const t = namespaceT('stateCopy');
-  const keys = GENERIC_KEYS[variant];
+  const resolved = resolveVariantCopy(variant, namespaceT('stateCopy'));
   return {
-    headline: t(keys.headlineKey),
-    body: t(keys.bodyKey),
-    actionLabel: keys.actionKey ? t(keys.actionKey) : undefined,
-    actionIcon: keys.actionIcon,
+    headline: resolved.headline,
+    body: resolved.body,
+    actionLabel: resolved.actionLabel,
+    actionIcon: resolved.actionIcon,
+    secondaryAction: resolved.secondaryAction,
+    secondaryActionIcon: resolved.secondaryActionIcon,
   };
 }
 

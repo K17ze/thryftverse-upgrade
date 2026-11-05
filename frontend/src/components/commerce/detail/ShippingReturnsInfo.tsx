@@ -223,14 +223,14 @@ const styles = StyleSheet.create({
     opacity: 0.85 },
   headerLeft: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   label: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   factRows: {
-    gap: Space.xs / 2,
-    paddingTop: Space.xs / 2 },
+    gap: Space.xxs,
+    paddingTop: Space.xxs },
   factRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
     marginTop: Space.sm,

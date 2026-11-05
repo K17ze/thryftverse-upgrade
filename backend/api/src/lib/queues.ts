@@ -73,6 +73,10 @@ export interface ScheduledPublicationSweepJobData {
   reason: 'scheduled' | 'manual';
 }
 
+export interface ListingScheduleSweepJobData {
+  reason: 'scheduled' | 'manual';
+}
+
 export interface MediaIngestReconcileJobData {
   reason: 'scheduled' | 'manual';
 }
@@ -270,6 +274,7 @@ type InfraJobData =
   | AnalyticsAggregationJobData
   | PushReceiptReconciliationJobData
   | ScheduledPublicationSweepJobData
+  | ListingScheduleSweepJobData
   | BackupExpiryJobData
   | DsarExportJobData
   | SellerTrustRecomputeJobData
@@ -295,6 +300,11 @@ interface QueueHandlers {
   handleAnalyticsAggregationJob: (job: AnalyticsAggregationJobData) => Promise<void>;
   handlePushReceiptReconciliationJob: (job: PushReceiptReconciliationJobData) => Promise<void>;
   handleScheduledPublicationSweepJob: (job: ScheduledPublicationSweepJobData) => Promise<void>;
+  // Optional so the API's inline worker set compiles without redeclaring
+  // it — the dispatch below falls back to the real handler via dynamic
+  // import (same pattern as the search-indexing handler) so the
+  // listing_schedule_sweep job drains in both run modes.
+  handleListingScheduleSweepJob?: (job: ListingScheduleSweepJobData) => Promise<void>;
   handleBackupExpiryJob: (job: BackupExpiryJobData) => Promise<void>;
   handleDsarExportJob: (job: DsarExportJobData) => Promise<void>;
   handleSellerTrustRecomputeJob: (job: SellerTrustRecomputeJobData) => Promise<void>;
@@ -667,6 +677,15 @@ export function startBackgroundWorkers(
             await handlers.handlePushReceiptReconciliationJob(job.data as PushReceiptReconciliationJobData);
           } else if (job.name === 'scheduled_publication_sweep') {
             await handlers.handleScheduledPublicationSweepJob(job.data as ScheduledPublicationSweepJobData);
+          } else if (job.name === 'listing_schedule_sweep') {
+            const handleListingScheduleSweep = handlers.handleListingScheduleSweepJob
+              ?? (async (j: ListingScheduleSweepJobData) => {
+                const { sweepScheduledListings } = await import(
+                  '../workers/handlers/listingScheduleHandler.js'
+                );
+                await sweepScheduledListings(j.reason);
+              });
+            await handleListingScheduleSweep(job.data as ListingScheduleSweepJobData);
           } else if (job.name === 'backup_expiry_check') {
             await handlers.handleBackupExpiryJob(job.data as BackupExpiryJobData);
           } else if (job.name === 'dsar_export') {
@@ -1469,6 +1488,31 @@ export async function enqueueScheduledPublicationSweepJob(
     { reason },
     {
       jobId: `scheduled_publication_sweep_${reason}_${timeBucket}`,
+      attempts: 2,
+      backoff: {
+        type: 'exponential',
+        delay: 10_000,
+      },
+      removeOnComplete: true,
+      removeOnFail: 100,
+    },
+  );
+}
+
+export async function enqueueListingScheduleSweepJob(
+  reason: ListingScheduleSweepJobData['reason'] = 'scheduled',
+): Promise<void> {
+  // 30-second bucket — same cadence class as the scheduled-publication
+  // sweep (SLO: a due listing goes live within ~60s). Overlapping
+  // schedulers (API + standalone worker during deploy overlap) collapse
+  // into one run per bucket; the sweep itself claims rows FOR UPDATE
+  // SKIP LOCKED so a double-fire is a harmless no-op.
+  const timeBucket = Math.floor(Date.now() / 30_000);
+  await infraQueue.add(
+    'listing_schedule_sweep',
+    { reason },
+    {
+      jobId: `listing_schedule_sweep_${reason}_${timeBucket}`,
       attempts: 2,
       backoff: {
         type: 'exponential',

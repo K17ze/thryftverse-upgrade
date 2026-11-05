@@ -4,12 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { NativeSheet } from '../../platform/native';
-import { Space, Typography, Radius, HitSlop } from '../../theme/designTokens';
+import { ButtonGeometry, DockConstants, HitSlop, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { KeyboardAwareScrollView, KeyboardStickyView, type KeyboardAwareScrollViewRef } from '../../platform/keyboard/KeyboardProvider';
 import type { ReportReason } from '../../services/profileApi';
+import { IconSize } from '../../theme/iconTokens';
 
 // ── Sheet item ────────────────────────────────────────────────────────────
 function SheetItem({
@@ -30,7 +31,7 @@ function SheetItem({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={HitSlop.around(20)}
+      hitSlop={HitSlop.around(IconSize.md)}
     >
       <AppIcon name={icon} size="md" color={destructive ? 'dangerText' : 'textPrimary'} decorative />
       <Text style={[
@@ -376,7 +377,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md,
-    paddingVertical: Space.md + 2,
+    paddingVertical: Space.mdLg,
     borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: 52 },
   sheetItemText: {
@@ -397,14 +398,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md,
-    paddingVertical: Space.md + 2,
+    paddingVertical: Space.mdLg,
     borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: 52 },
   radioOuter: {
     width: 22,
     height: 22,
     borderRadius: Radius.full,
-    borderWidth: 2,
+    borderWidth: Stroke.emphasis,
     alignItems: 'center',
     justifyContent: 'center' },
   radioInner: {
@@ -435,7 +436,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top' },
   // ── Submit button ──
   submitBtn: {
-    height: 52,
+    height: DockConstants.primaryButtonHeight,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
@@ -453,7 +454,7 @@ const styles = StyleSheet.create({
     marginTop: Space.md },
   cancelBtn: {
     flex: 1,
-    height: 48,
+    height: ButtonGeometry.lg.minHeight,
     borderRadius: Radius.full,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
@@ -464,7 +465,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   confirmBlockBtn: {
     flex: 1,
-    height: 48,
+    height: ButtonGeometry.lg.minHeight,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },

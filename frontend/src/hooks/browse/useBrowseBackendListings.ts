@@ -107,6 +107,7 @@ export function useBrowseBackendListings({
       browseFilters.priceMin != null ||
       browseFilters.priceMax != null ||
       browseFilters.openToOffers ||
+      browseFilters.minSellerRating != null ||
       browseFilters.sort !== 'Recommended' ||
       (categoryId && categoryId !== 'search' && categoryId !== 'all');
 
@@ -137,6 +138,9 @@ export function useBrowseBackendListings({
       minPrice: browseFilters.priceMin ?? undefined,
       maxPrice: browseFilters.priceMax ?? undefined,
       acceptsOffers: browseFilters.openToOffers || undefined,
+      // Same wire key as /search/listings. The floor is strict server-side:
+      // unrated sellers never pass it, even at 0.
+      minSellerRating: browseFilters.minSellerRating ?? undefined,
       sort: SORT_MAP[browseFilters.sort] || 'newest' };
     requestParamsRef.current = requestParams;
 

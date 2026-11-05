@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Radius, Control, Elevation, FontFamily, Stroke } from '../../../theme/designTokens';
+import { Control, Elevation, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 
 export function createAnalyticsStyles(colors: ThemeColors) {
@@ -42,7 +42,6 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     periodTabText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,
-      letterSpacing: 0.3,
     },
     periodTabIndicator: {
       position: 'absolute',
@@ -121,7 +120,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     },
     dimensionTab: {
       alignItems: 'center',
-      paddingVertical: Space.xs - 2,
+      paddingVertical: Space.xxs,
       minHeight: Control.row,
       justifyContent: 'center',
     },
@@ -151,7 +150,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
     },
     metricLineSeparator: {
       height: StyleSheet.hairlineWidth,
@@ -243,7 +242,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     legendItem: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs - 2,
+      gap: Space.xxs,
     },
     legendDot: {
       width: 8,
@@ -291,10 +290,10 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     },
     bottleneckCard: {
       marginTop: Space.md,
-      padding: Space.sm + 2,
+      padding: Space.smPlus,
       borderRadius: Radius.md,
       borderWidth: StyleSheet.hairlineWidth,
-      gap: Space.xs - 2,
+      gap: Space.xxs,
     },
     bottleneckHeaderRow: {
       flexDirection: 'row',
@@ -380,7 +379,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
@@ -425,7 +424,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     },
     topListingInfo: {
       flex: 1,
-      gap: Space.xs - 2,
+      gap: Space.xxs,
     },
     topListingRowTitle: {
       fontSize: TypographyV2.body.size,
@@ -453,7 +452,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: Space.sm,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
     attentionContentPressable: {
@@ -477,7 +476,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     },
     attentionInfo: {
       flex: 1,
-      gap: Space.xs - 2,
+      gap: Space.xxs,
     },
     attentionTitle: {
       fontSize: TypographyV2.body.size,
@@ -488,10 +487,10 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
     },
     adjustPriceButton: {
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.xs,
       borderRadius: Radius.md,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       minHeight: Control.row,
       justifyContent: 'center',
     },
@@ -521,15 +520,15 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.xs + 2,
+      paddingHorizontal: Space.smPlus,
+      paddingVertical: Space.xsSm,
       minHeight: Control.hit,
       justifyContent: 'center',
       borderRadius: Radius.md,
       borderWidth: StyleSheet.hairlineWidth,
     },
     productChipActive: {
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
     },
     productChipThumb: {
       width: 18,
@@ -634,7 +633,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     listingErrorRetry: {
       paddingVertical: Space.xs,
       paddingHorizontal: Space.md,
-      borderWidth: 1,
+      borderWidth: Stroke.standard,
       borderRadius: Radius.md,
     },
     listingErrorRetryText: {
@@ -806,7 +805,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: Space.xs,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
     },
     quickRepriceButtonText: {
       fontSize: TypographyV2.meta.size,
@@ -823,8 +822,8 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       marginBottom: Space.xxs,
     },
     velocityTag: {
-      paddingHorizontal: Space.xs + 2,
-      paddingVertical: Space.xs - 2,
+      paddingHorizontal: Space.xsSm,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm,
     },
     velocityTagText: {
@@ -832,7 +831,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       fontFamily: FontFamily.semibold,
     },
     intentCallout: {
-      padding: Space.sm + 2,
+      padding: Space.smPlus,
       borderRadius: Radius.md,
       borderWidth: StyleSheet.hairlineWidth,
       flexDirection: 'row',
@@ -855,7 +854,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     skeletonKpiRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },

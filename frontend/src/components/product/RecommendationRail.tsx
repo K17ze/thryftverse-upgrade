@@ -11,13 +11,13 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Typography, Space, Radius, AspectRatio, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { RecommendationSection, RecommendationLook } from '../../platform/product';
-import { isRecommendationLook } from '../../platform/product';
-import { ProductAnalytics } from '../../platform/product';
+import { isRecommendationLook, ProductAnalytics } from '../../platform/product';
 import type { Listing } from '../../domain';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { PressPresets } from '../../hooks/usePremiumPressFeedback';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { IconSize } from '../../theme/iconTokens';
 
 interface RailCardProps {
   item: Listing;
@@ -131,8 +131,8 @@ export function RecommendationRail({
   // objects in the first viewport. Height is derived from width via the 3:4
   // ratio so the frame always matches the image crop.
   const cardWidth = isComplementary
-    ? (screenWidth - Space.md * 2 - Space.sm * 2) / 2.0
-    : (screenWidth - Space.md * 2 - Space.sm * 2) / 2.15;
+    ? (screenWidth - Space.xl - Space.md) / 2.0
+    : (screenWidth - Space.xl - Space.md) / 2.15;
   const cardHeight = Math.round(cardWidth / AspectRatio.portrait);
   const showAccent = isPersonalised;
 
@@ -178,7 +178,7 @@ export function RecommendationRail({
               ProductAnalytics.recommendationSectionSeeAll(listingId, section.key);
               onSeeAll();
             }}
-            hitSlop={HitSlop.around(14)}
+            hitSlop={HitSlop.around(IconSize.xs)}
             accessibilityLabel={`See all in ${section.title}`}
             accessibilityRole="button"
           >

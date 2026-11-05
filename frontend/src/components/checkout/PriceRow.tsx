@@ -10,7 +10,7 @@ export function PriceRow({ label, value, bold }: { label: string; value: string;
     row: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
     },
     label: {
       fontSize: TypographyV2.body.size,

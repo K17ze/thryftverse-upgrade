@@ -4,6 +4,7 @@
  */
 
 import { fetchJson, ApiRequestError } from '../http';
+import {executeMoodboardOperation,rememberMoodboardRevision,resumeMoodboardOperation} from './moodboardOperations';
 import type { Look, Moodboard, Poster } from '@/lib/contracts/domain';
 import type { PosterArchiveStory } from '@/lib/data/fixtures-posters';
 
@@ -30,6 +31,9 @@ export type LookWithCounts = Look & {
   commentCount?: number;
   creator?: { id: string; username: string | null; avatar: string | null; verified: boolean } | null;
   mediaUrls?: string[];
+  /** Canonical public composition from the look row; may be absent for
+   *  legacy looks and is never reconstructed from a URL alone. */
+  compositionDocument?: unknown;
 };
 
 function mapLookRow(row: Record<string, unknown>): LookWithCounts {
@@ -54,6 +58,7 @@ function mapLookRow(row: Record<string, unknown>): LookWithCounts {
     coverImageUri: String(
       row.coverImageUri ?? row.coverImageUrl ?? row.coverUri ?? row.mediaUrl ?? row.posterUrl ?? '',
     ),
+    mediaAssetId: typeof row.mediaAssetId === 'string' ? row.mediaAssetId : typeof row.media_asset_id === 'string' ? row.media_asset_id : null,
     coverAspectRatio:
       typeof row.coverAspectRatio === 'number' ? row.coverAspectRatio : null,
     // Natural cover dims — the CLS/art-direction contract; null until the
@@ -72,6 +77,7 @@ function mapLookRow(row: Record<string, unknown>): LookWithCounts {
           ? row.comment_count
           : undefined,
     mediaUrls: Array.isArray(row.mediaUrls) ? row.mediaUrls.map(String) : undefined,
+    compositionDocument: row.compositionDocument ?? row.composition_document,
     createdAt: typeof row.createdAt === 'string' ? row.createdAt : undefined,
   };
 }
@@ -490,6 +496,7 @@ export interface MoodboardItemApi {
 }
 
 export interface MoodboardDetailApi {
+  revision: number;
   id: string;
   title: string;
   description: string | null;
@@ -510,11 +517,21 @@ export async function fetchMoodboard(
   signal?: AbortSignal,
 ): Promise<MoodboardDetailApi | null> {
   try {
-    return await fetchJson<MoodboardDetailApi>(
+    try {
+      await resumeMoodboardOperation(id);
+    } catch (resumeError) {
+      // A now read-only collaborator must still be able to open the board.
+      // Keep the immutable local attempt so the owner/editor can reconcile it
+      // if access is restored, but do not let a 403 block the subsequent GET.
+      if (!(resumeError instanceof ApiRequestError && resumeError.status === 403)) throw resumeError;
+    }
+    const board = await fetchJson<MoodboardDetailApi>(
       `/moodboards/${encodeURIComponent(id)}`,
       undefined,
       { signal },
     );
+    rememberMoodboardRevision(id,board.revision);
+    return board;
   } catch (e) {
     if (e instanceof ApiRequestError && e.status === 404) return null;
     throw e;
@@ -537,11 +554,8 @@ export async function updateMoodboardMeta(
     visibility?: 'public' | 'private';
   },
 ): Promise<void> {
-  await fetchJson(`/moodboards/${encodeURIComponent(moodboardId)}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
-  });
+  if (!Object.keys(patch).length) return;
+  await executeMoodboardOperation(moodboardId,'board.update',patch as Record<string,unknown>);
 }
 
 /** POST /moodboards/:moodboardId/items — file a listing onto the board. */
@@ -549,11 +563,7 @@ export async function addMoodboardItem(
   moodboardId: string,
   listingId: string,
 ): Promise<void> {
-  await fetchJson(`/moodboards/${encodeURIComponent(moodboardId)}/items`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ listingId }),
-  });
+  await executeMoodboardOperation(moodboardId,'item.add',{listingId});
 }
 
 /** DELETE /moodboards/:moodboardId/items/:itemId — itemId is the board-item
@@ -562,11 +572,7 @@ export async function removeMoodboardItem(
   moodboardId: string,
   itemId: string,
 ): Promise<void> {
-  await fetchJson(
-    `/moodboards/${encodeURIComponent(moodboardId)}/items/${encodeURIComponent(itemId)}`,
-    { method: 'DELETE' },
-    { maxRetries: 0 },
-  );
+  await executeMoodboardOperation(moodboardId,'item.remove',{},itemId);
 }
 
 /** Restore the existing soft-deleted row, retaining its source and placement. */
@@ -588,15 +594,7 @@ export async function setMoodboardItemPosition(
   itemId: string,
   position: { positionX: number; positionY: number; rotation?: number; scale?: number },
 ): Promise<void> {
-  await fetchJson(
-    `/moodboards/${encodeURIComponent(moodboardId)}/items/${encodeURIComponent(itemId)}`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(position),
-    },
-    { maxRetries: 0 },
-  );
+  await executeMoodboardOperation(moodboardId,'item.transform',position,itemId);
 }
 
 /** PATCH /moodboards/:moodboardId/items/:itemId/reorder — canvas layer
@@ -606,15 +604,7 @@ export async function reorderMoodboardItem(
   itemId: string,
   direction: 'front' | 'back',
 ): Promise<void> {
-  await fetchJson(
-    `/moodboards/${encodeURIComponent(moodboardId)}/items/${encodeURIComponent(itemId)}/reorder`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ direction }),
-    },
-    { maxRetries: 0 },
-  );
+  await executeMoodboardOperation(moodboardId,'item.reorder',{direction},itemId);
 }
 
 // ── Poster stories (poster detail) ───────────────────────────────────────────
@@ -701,6 +691,8 @@ export interface PosterStoryApi {
   frames: Array<{
     id: string;
     mediaUrl: string;
+    /** Server-issued identity of the published frame media, used for provenance lookup. */
+    mediaAssetId?: string | null;
     posterUrl?: string | null;
     /** Progressive MP4 for save/share — mediaUrl may be an m3u8 playlist
      *  for processed video, which downloads as playlist text. */
@@ -1123,6 +1115,7 @@ export function mapPosterStoryToArchive(
     status: live ? 'active' : 'archived',
     frames: story.frames.map((f) => ({
       id: f.id,
+      mediaAssetId: f.mediaAssetId,
       mediaUrl: f.posterUrl || f.mediaUrl,
       caption: f.caption ?? undefined,
       mediaType: f.mediaType,
@@ -1166,6 +1159,7 @@ export async function createMoodboard(input: {
   /** Canvas theme id — backend schema accepts it at create; defaults
    *  server-side to 'theme-linen' when omitted. */
   theme?: string;
+  creationKey?: string;
 }): Promise<{ id: string }> {
   const res = await fetchJson<{ ok?: boolean; moodboard?: { id?: string }; id?: string }>(
     '/moodboards',
@@ -1176,6 +1170,7 @@ export async function createMoodboard(input: {
         title: input.title,
         visibility: input.visibility,
         ...(input.theme ? { theme: input.theme } : {}),
+        ...(input.creationKey ? { creationKey: input.creationKey } : {}),
       }),
     },
   );
@@ -1187,11 +1182,7 @@ export async function updateMoodboard(
   moodboardId: string,
   patch: { title?: string; visibility?: 'public' | 'private'; theme?: string },
 ): Promise<void> {
-  await fetchJson(`/moodboards/${encodeURIComponent(moodboardId)}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
-  });
+  await updateMoodboardMeta(moodboardId,patch);
 }
 
 // ── Moodboard comments (backend /moodboards/:id/comments CRUD) ───────────

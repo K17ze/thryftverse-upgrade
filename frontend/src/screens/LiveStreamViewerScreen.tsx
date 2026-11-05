@@ -32,7 +32,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { RootStackParamList, NativeStackNavigationProp } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useConnectivity } from '../hooks/useConnectivity';
-import { EditorCanvas } from '../theme/designTokens';
+import { EditorCanvas, ZIndex } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useLiveKitRoom } from '../platform/streaming';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -319,4 +319,4 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    zIndex: 10 } });
+    zIndex: ZIndex.elevated } });

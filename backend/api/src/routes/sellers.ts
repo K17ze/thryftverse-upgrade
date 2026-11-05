@@ -99,15 +99,26 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
     const reviewStats = await readDb.query<{
       avg_rating: string | null;
       review_count: string;
+      /** Reviews that carry a score (auto-reviews excluded — same rule as the
+       *  average) and how many of those are positive (4-5 stars). */
+      scored_count: string;
+      positive_count: string;
     }>(
       // Public rating: published/restored reviews only (moderation leak
       // fixed — a removed review previously kept counting). The average
       // excludes is_auto rows: an automated 5★ must never move a seller's
       // score. The count includes them — they render in the list labeled
       // 'Auto', so the count matches what the reader sees.
+      //
+      // Positive-feedback percentage is derived from the SAME scored set: a
+      // buyer's "98% positive" is the share of 4-5★ reviews among reviews that
+      // carry a score, never a separate bolted-on metric that could disagree with
+      // the average shown beside it.
       `SELECT
          AVG(r.rating) FILTER (WHERE NOT r.is_auto)::numeric(3,2) AS avg_rating,
-         COUNT(*)::text AS review_count
+         COUNT(*)::text AS review_count,
+         COUNT(*) FILTER (WHERE NOT r.is_auto)::text AS scored_count,
+         COUNT(*) FILTER (WHERE NOT r.is_auto AND r.rating >= 4)::text AS positive_count
        FROM order_reviews r
        LEFT JOIN review_publication_state ps ON ps.review_id = r.id
        WHERE r.seller_id = $1
@@ -238,6 +249,15 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
 
     const avgRating = reviewStats.rows[0]?.avg_rating ? Number(reviewStats.rows[0].avg_rating) : null;
     const reviewCount = reviewStats.rows[0]?.review_count ? Number(reviewStats.rows[0].review_count) : 0;
+    const scoredReviewCount = reviewStats.rows[0]?.scored_count ? Number(reviewStats.rows[0].scored_count) : 0;
+    const positiveReviewCount = reviewStats.rows[0]?.positive_count ? Number(reviewStats.rows[0].positive_count) : 0;
+    // "98% positive feedback" — eBay's own seller-page phrasing. Rounded to a whole
+    // percent and derived from the scored set, so it cannot contradict the average
+    // beside it. null when there is no scored review: an unrated seller makes no
+    // claim rather than claiming 100% from zero reviews.
+    const positiveFeedbackPct = scoredReviewCount > 0
+      ? Math.round((positiveReviewCount / scoredReviewCount) * 100)
+      : null;
     const completedSales = salesResult.rows[0]?.completed_sales ? Number(salesResult.rows[0].completed_sales) : 0;
     // A suspended seller's status='active' rows are not distributed or
     // sellable — reporting the raw count would claim items buyers cannot
@@ -259,6 +279,8 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         location: user.location,
         rating: avgRating,
         reviewCount,
+        /** Share of scored 4-5★ reviews, whole percent — null when unrated. */
+        positiveFeedbackPct,
         completedSales,
         activeListingCount,
         memberSince: user.created_at,

@@ -119,7 +119,7 @@ function createStyles(colors: ThemeColors) {
     labelRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       paddingVertical: Space.xs,
       minHeight: Control.row,
     },

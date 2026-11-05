@@ -274,7 +274,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: 0,
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.lg,
@@ -286,7 +286,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    paddingVertical: Space.sm - 2 },
+    paddingVertical: Space.xsSm },
   searchNav: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -308,7 +308,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: Space.sm,
     paddingVertical: Space.sm - 1,
     gap: Space.xs,
-    minHeight: 56 },
+    minHeight: Control.topBar },
   backBtn: {
     width: Control.hit,
     height: Control.hit,

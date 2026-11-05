@@ -215,7 +215,7 @@ export function ChatAgentPicker({
                   <SkeletonCircle size={Control.hit} />
                   <View style={styles.skeletonCopy}>
                     <SkeletonBlock width="45%" height={13} />
-                    <SkeletonBlock width="70%" height={11} style={{ marginTop: Space.xs / 2 }} />
+                    <SkeletonBlock width="70%" height={11} style={{ marginTop: Space.xxs }} />
                   </View>
                   <SkeletonBlock width={72} height={Control.row} radius={Radius.full} />
                 </View>
@@ -276,7 +276,7 @@ function AgentRow({
   return (
     <View style={[styles.row, { borderBottomColor: colors.borderSubtle }]}>
       <View style={styles.iconTarget}>
-        <AgentIcon category={bot.category} name={bot.name} size={22} color={colors.brand} />
+        <AgentIcon category={bot.category} name={bot.name} size={IconSize.standard} color={colors.brand} />
       </View>
 
       <View style={styles.rowText}>

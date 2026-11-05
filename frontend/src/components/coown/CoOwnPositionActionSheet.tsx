@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '../common/AppIcon';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, Space, Radius, Stroke} from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -50,7 +50,7 @@ export function CoOwnPositionActionSheet({
 
         <View style={{ alignItems: 'flex-end' }}>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close position actions"
-            style={({ pressed }) => ({ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.65 : 1 })}
+            style={({ pressed }) => ({ minWidth: 44, minHeight: Control.hit, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.65 : 1 })}
             hitSlop={Control.glyphHitSlop}>
             <AppIcon concept="close" size="lg" color="textPrimary" decorative />
           </Pressable>
@@ -94,7 +94,7 @@ export function CoOwnPositionActionSheet({
                   hapticFeedback="light"
                   style={[
                     styles.actionBtn,
-                    { backgroundColor: bgColor, borderColor, opacity: action.disabled ? 0.4 : 1 },
+                    { backgroundColor: bgColor, borderColor, opacity: action.disabled ? State.disabledOpacity : 1 },
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={action.label}
@@ -148,7 +148,6 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
-    letterSpacing: -0.2,
   },
   subtitle: {
     fontSize: TypographyV2.meta.size,
@@ -157,7 +156,6 @@ const styles = StyleSheet.create({
   value: {
     fontSize: TypographyV2.priceList.size,
     fontFamily: TypographyV2.priceList.fontFamily,
-    letterSpacing: -0.3,
     marginTop: Space.xxs,
   },
   actionsScroll: {
@@ -168,11 +166,11 @@ const styles = StyleSheet.create({
     paddingBottom: Space.sm,
   },
   actionBtn: {
-    minHeight: 48,
+    minHeight: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     borderRadius: Radius.lg,
     borderWidth: Stroke.standard,

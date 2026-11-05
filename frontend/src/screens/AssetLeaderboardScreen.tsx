@@ -8,8 +8,9 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { CachedImage } from '../components/CachedImage';
+import { Sparkline } from '../components/charts/Sparkline';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { listCoOwnAssets } from '../services/marketApi';
+import { listCoOwnAssetsPage } from '../services/marketApi';
 import { parseApiError } from '../lib/apiClient';
 import { useToast } from '../context/ToastContext';
 import {
@@ -21,6 +22,7 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { formatCoOwnIze } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
+import {collectCoOwnScreenerPages} from '../../../packages/domain/coownScreener';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -35,6 +37,8 @@ interface LeaderboardAsset {
   isOpen: boolean;
   createdAt: string;
   updatedAt: string;
+  marketMovePct24h: number | null;
+  volume24hGbp: number | null;
 }
 
 export default function AssetLeaderboardScreen() {
@@ -48,6 +52,10 @@ export default function AssetLeaderboardScreen() {
   const [isLoading, setIsLoading] = React.useState(true);
   const [isError, setIsError] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [period, setPeriod] = React.useState<'24h' | '7d' | '30d'>('24h');
+  const [sortKey, setSortKey] = React.useState<'name' | 'price' | 'move' | 'volume' | 'holders' | 'allocated'>('volume');
+  const [periodMoves, setPeriodMoves] = React.useState<Record<string, number | null>>({});
+  const [periodSeries, setPeriodSeries] = React.useState<Record<string, number[]>>({});
 
   const loadLeaderboard = React.useCallback((mode: 'initial' | 'refresh' = 'initial') => {
     let cancelled = false;
@@ -55,9 +63,27 @@ export default function AssetLeaderboardScreen() {
     else setIsLoading(true);
     setIsError(false);
 
-    listCoOwnAssets({ limit: 120 })
-      .then((items) => {
+    (async () => {
+      const interval = period === '24h' ? '1h' : period === '7d' ? '4h' : '1d';
+      return collectCoOwnScreenerPages(
+        ({limit,cursor,priceInterval})=>listCoOwnAssetsPage({limit,cursor,priceInterval}),
+        {interval,limit:200},
+      );
+    })()
+      .then(({assets:items,windowMetrics}) => {
         if (cancelled) return;
+        const metricById = new Map(windowMetrics.items.map((row) => [row.assetId, row.candles]));
+        const moves: Record<string, number | null> = {};
+        const series: Record<string, number[]> = {};
+        for (const asset of items) {
+          const candles = metricById.get(asset.id) ?? [];
+          moves[asset.id] = candles.length >= 2 && candles[0]!.openGbpMinor > 0
+            ? (candles[candles.length - 1]!.closeGbpMinor / candles[0]!.openGbpMinor - 1) * 100
+            : period === '24h' ? asset.marketMovePct24h : null;
+          series[asset.id] = candles.map((candle) => candle.closeGbpMinor);
+        }
+        setPeriodMoves(moves);
+        setPeriodSeries(series);
         setAssets(items.map((item) => ({
           id: item.id,
           title: item.title,
@@ -69,6 +95,8 @@ export default function AssetLeaderboardScreen() {
           isOpen: item.isOpen,
           createdAt: item.createdAt,
           updatedAt: item.updatedAt,
+          marketMovePct24h: item.marketMovePct24h,
+          volume24hGbp: item.volume24hGbp,
         })));
       })
       .catch((err) => {
@@ -85,7 +113,7 @@ export default function AssetLeaderboardScreen() {
       });
 
     return () => { cancelled = true; };
-  }, [show]);
+  }, [show, period]);
 
   React.useEffect(() => {
     const cleanup = loadLeaderboard();
@@ -131,6 +159,24 @@ export default function AssetLeaderboardScreen() {
     [assets]
   );
 
+  const rankedAssets = React.useMemo(() => {
+    const value = (asset: LeaderboardAsset): number | string | null => {
+      if (sortKey === 'name') return asset.title.toLocaleLowerCase();
+      if (sortKey === 'price') return asset.unitPriceGBP;
+      if (sortKey === 'move') return periodMoves[asset.id] ?? null;
+      if (sortKey === 'volume') return asset.volume24hGbp;
+      if (sortKey === 'holders') return asset.holders;
+      return asset.totalUnits > 0 ? (asset.totalUnits - asset.availableUnits) / asset.totalUnits : 0;
+    };
+    return [...assets].sort((a, b) => {
+      const av = value(a); const bv = value(b);
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      return typeof av === 'string' && typeof bv === 'string' ? av.localeCompare(bv) : Number(bv) - Number(av);
+    });
+  }, [assets, periodMoves, sortKey]);
+
   const format1ze = React.useCallback(
     (value1ze: number) => formatCoOwnIze(value1ze),
     []
@@ -175,6 +221,7 @@ export default function AssetLeaderboardScreen() {
             </View>
             <View style={styles.metricGroup}>
               <Text style={[styles.metric, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.2}>{metricValue.primary}</Text>
+              {(periodSeries[asset.id]?.length ?? 0) > 1 ? <Sparkline values={periodSeries[asset.id]!} width={68} height={24} color={(periodSeries[asset.id]!.at(-1) ?? 0) >= periodSeries[asset.id]![0]! ? colors.successText : colors.dangerText} /> : null}
             </View>
           </AnimatedPressable>
         );
@@ -199,7 +246,7 @@ export default function AssetLeaderboardScreen() {
     );
   }
 
-  if (isError && assets.length === 0) {
+  if (isError) {
     return (
       <FlagshipScreen
         header={
@@ -257,6 +304,17 @@ export default function AssetLeaderboardScreen() {
     >
       <CoOwnOfflineBanner isOffline={isOffline} />
 
+      <View style={{ paddingHorizontal: Space.md, paddingTop: Space.md, gap: Space.sm }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Space.xs }}>
+          {(['24h', '7d', '30d'] as const).map((value) => <AnimatedPressable key={value} onPress={() => setPeriod(value)} style={[styles.periodChip, { borderColor: period === value ? colors.textPrimary : colors.border, backgroundColor: period === value ? colors.surfaceAlt : 'transparent' }]} accessibilityRole="button" accessibilityState={{ selected: period === value }}><Text style={{ color: colors.textPrimary }}>{value}</Text></AnimatedPressable>)}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Space.xs }}>
+          {([
+            ['name', 'Name'], ['price', 'Price'], ['move', 'Move'], ['volume', '24h volume'], ['holders', 'Holders'], ['allocated', 'Allocation'],
+          ] as const).map(([key, label]) => <AnimatedPressable key={key} onPress={() => setSortKey(key)} style={[styles.periodChip, { borderColor: sortKey === key ? colors.brand : colors.border }]} accessibilityRole="button" accessibilityState={{ selected: sortKey === key }}><Text style={{ color: colors.textSecondary }}>{label}</Text></AnimatedPressable>)}
+        </ScrollView>
+      </View>
+
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.content}
@@ -292,6 +350,23 @@ export default function AssetLeaderboardScreen() {
           }),
           2
         )}
+        {renderList(
+          'All markets',
+          rankedAssets,
+          (asset) => {
+            if (sortKey === 'name') return { primary: asset.title, secondary: 'market' };
+            if (sortKey === 'price') return { primary: formatFromFiat(asset.unitPriceGBP, 'GBP', { displayMode: 'fiat' }), secondary: 'unit price' };
+            if (sortKey === 'move') {
+              const move = periodMoves[asset.id];
+              return { primary: move == null ? '—' : `${move >= 0 ? '+' : ''}${move.toFixed(2)}%`, secondary: period };
+            }
+            if (sortKey === 'volume') return { primary: asset.volume24hGbp == null ? '—' : formatFromFiat(asset.volume24hGbp, 'GBP', { displayMode: 'fiat' }), secondary: '24h volume' };
+            if (sortKey === 'holders') return { primary: String(asset.holders), secondary: 'holders' };
+            const allocation = asset.totalUnits > 0 ? Math.round(((asset.totalUnits - asset.availableUnits) / asset.totalUnits) * 100) : 0;
+            return { primary: `${allocation}%`, secondary: `${asset.totalUnits - asset.availableUnits}/${asset.totalUnits} allocated` };
+          },
+          3,
+        )}
         <View style={{ height: Space.xxl }} />
       </ScrollView>
     </FlagshipScreen>
@@ -303,6 +378,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingTop: Space.xs,
   },
+  periodChip: { paddingHorizontal: Space.sm, paddingVertical: Space.xs, borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.full },
   section: {
     paddingVertical: Space.lg,
   },
@@ -320,7 +396,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   lastRow: {
@@ -345,7 +421,7 @@ const styles = StyleSheet.create({
   rowBody: {
     flex: 1,
     minWidth: 0,
-    gap: Space.xs / 2,
+    gap: Space.xxs,
   },
   rowTitle: {
     fontSize: TypographyV2.bodyStrong.size,

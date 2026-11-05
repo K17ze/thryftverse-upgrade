@@ -3,7 +3,7 @@ import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Elevation, DockConstants } from '../../theme/designTokens';
+import { DockConstants, Elevation, Space, ZIndex } from '../../theme/designTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { SlideInDown } from 'react-native-reanimated';
 import { Motion } from '../../theme/motionTokens';
@@ -62,7 +62,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    zIndex: 100,
+    zIndex: ZIndex.sticky,
   },
   container: {
     width: '100%',

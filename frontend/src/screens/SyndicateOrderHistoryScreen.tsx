@@ -7,6 +7,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   MarketHistoryCursor,
   MarketHistoryItem,
@@ -32,6 +33,7 @@ import { useInvalidateCoOwnAsset } from '../platform/server';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { OrderStatus } from '../data/coOwnModels';
 import { t } from '../i18n';
+import { IconSize } from '../theme/iconTokens';
 
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -646,7 +648,7 @@ export default function CoOwnOrderHistoryScreen() {
             accessibilityRole="button"
             accessibilityLabel="Retry loading more orders"
           >
-            <AppIcon concept="refresh" size={15} color="textSecondary" decorative />
+            <AppIcon concept="refresh" size={IconSize.sm} color="textSecondary" decorative />
             <Text style={[styles.footerRetryText, { color: colors.textSecondary }]} numberOfLines={1}>
               Couldn’t load more — retry
             </Text>
@@ -782,7 +784,7 @@ export default function CoOwnOrderHistoryScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         onEndReached={() => void loadMoreRemoteHistory()}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={ListPrefetch.feed}
         renderItem={renderOrderItem}
         ListFooterComponent={renderListFooter}
         ListEmptyComponent={
@@ -905,7 +907,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
   },
   periodButtonText: {
     flexShrink: 1,
@@ -918,7 +920,7 @@ const styles = StyleSheet.create({
   },
   recoveryBanner: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: Space.xxs,
   },
@@ -935,7 +937,7 @@ const styles = StyleSheet.create({
   recoveryCheckButton: {
     alignSelf: 'flex-start',
     marginTop: Space.xs,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     paddingHorizontal: Space.sm,
   },
   recoveryCheckText: {
@@ -950,7 +952,7 @@ const styles = StyleSheet.create({
   loadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
   },
   // U35: footer retry / loading affordances
   footerRetryWrap: {

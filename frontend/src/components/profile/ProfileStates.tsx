@@ -29,7 +29,7 @@ function StateIconButton({ onPress, icon, label, hint }: { onPress: () => void; 
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityRole="button"
-      hitSlop={HitSlop.around(22)}
+      hitSlop={HitSlop.around(Control.hit)}
     >
       <AppIcon name={icon} size="standard" color="textPrimary" decorative />
     </AnimatedPressable>
@@ -49,7 +49,7 @@ export function ProfileErrorState({ onRetry, onBack }: BaseProps & { onRetry: ()
   return (
     <View style={styles.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
-      <View style={[styles.topUtilityRow, { top: Math.max(insets.top + 6, 14) }]}>
+      <View style={[styles.topUtilityRow, { top: Math.max(insets.top + Space.xsSm, Space.smMd) }]}>
         <StateIconButton
           onPress={onBack}
           icon="arrow-back"
@@ -83,7 +83,7 @@ export function ProfileUnavailableState({ onBack }: BaseProps & { onBack: () => 
   return (
     <View style={styles.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
-      <View style={[styles.topUtilityRow, { top: Math.max(insets.top + 6, 14) }]}>
+      <View style={[styles.topUtilityRow, { top: Math.max(insets.top + Space.xsSm, Space.smMd) }]}>
         <StateIconButton
           onPress={onBack}
           icon="arrow-back"
@@ -112,7 +112,7 @@ export function ProfileBlockedState({ onBack, onShare }: BaseProps & { onBack: (
   return (
     <View style={styles.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
-      <View style={[styles.topUtilityRow, { top: Math.max(insets.top + 6, 14) }]}>
+      <View style={[styles.topUtilityRow, { top: Math.max(insets.top + Space.xsSm, Space.smMd) }]}>
         <StateIconButton
           onPress={onBack}
           icon="arrow-back"
@@ -148,8 +148,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   topUtilityRow: {
     position: 'absolute',
-    left: 12,
-    right: 12,
+    left: Space.smMd,
+    right: Space.smMd,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -158,7 +158,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     paddingHorizontal: Space.md },
   stateText: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary },
   stateSubtext: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textMuted, textAlign: 'center' } });

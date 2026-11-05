@@ -41,8 +41,8 @@ export function parcelSellerCovered(group: SellerGroup): boolean {
  *  server-side; only those lines may wear this label. Re-exported from
  *  lib/commerce/postage so PDP/tile surfaces share the same string. */
 export { SELLER_COVERED_POSTAGE_LABEL };
-/** The opt-in group rate — rendered only when the server-published
- *  seller flag (GET /sellers/:id → combinedPostage) is on. */
+/** The opt-in group rate — live uses the server-published seller flag;
+ *  fixtures require an explicit seller preference. */
 export const COMBINED_POSTAGE_LABEL = 'Combined postage';
 
 /** Read a seller's combined-postage opt-in from either container shape
@@ -56,6 +56,20 @@ export function sellerCombinedOptIn(
     return (map as ReadonlyMap<string, boolean>).get(sellerId) === true;
   }
   return (map as Record<string, boolean>)[sellerId] === true;
+}
+
+function groupCombinedOptIn(
+  configured: ReadonlyMap<string, boolean> | Record<string, boolean> | undefined,
+  group: SellerGroup,
+  allowFixturePreference: boolean,
+): boolean {
+  if (configured) {
+    const value = typeof (configured as ReadonlyMap<string, boolean>).get === 'function'
+      ? (configured as ReadonlyMap<string, boolean>).get(group.sellerId)
+      : (configured as Record<string, boolean>)[group.sellerId];
+    if (value !== undefined) return value === true;
+  }
+  return allowFixturePreference && group.seller?.combinedPostage === true;
 }
 
 /**
@@ -209,8 +223,8 @@ export interface ParcelPostageCharge {
  *    single-item quote between them, not the sum.
  *
  * The same rule runs in lib/orderPricing.ts — this projection exists so
- * the ledger can't diverge from the charge. Only the fixture catalogue
- * charges once per parcel — fixture recordOrder mirrors that.
+ * the ledger can't diverge from the charge. Fixtures use the same rule,
+ * with an authored seller preference and one order per listing.
  *
  * Returns null while a BUYER-PAID item's quote is unresolved — callers
  * render "Calculating…" rather than a partial figure that under-reads
@@ -236,9 +250,19 @@ export function parcelPostageCharged(
       return { totalGbp: 0, eachGbp: null, itemCount: 0, coveredCount: group.items.length };
     }
     const quote = parcelQuote(group, selection, opts);
-    return quote
-      ? { totalGbp: quote.priceFromGbp, eachGbp: null, itemCount: 1 }
-      : null;
+    if (!quote) return null;
+    const buyerItems = group.items.filter((item) => item.shippingPayer !== 'seller');
+    const combinedOptIn = groupCombinedOptIn(opts?.combinedPostage, group, !liveQuotes);
+    const combinedApplied = combinedOptIn && buyerItems.length > 1;
+    const unitPence = Math.round(quote.priceFromGbp * 100);
+    const totalPence = combinedApplied ? unitPence : unitPence * buyerItems.length;
+    return {
+      totalGbp: totalPence / 100,
+      eachGbp: buyerItems.length > 1 && !combinedApplied ? unitPence / 100 : null,
+      itemCount: buyerItems.length,
+      combinedApplied,
+      coveredCount: group.items.length - buyerItems.length,
+    };
   }
 
   // Live: one order per item. Seller-covered items bill £0 (the server

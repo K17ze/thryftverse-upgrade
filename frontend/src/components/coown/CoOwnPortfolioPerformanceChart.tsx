@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.body.letterSpacing,
   },
   barsWrap: {
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     marginBottom: Space.md,
   },
   barRow: {
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   pnlLabel: {

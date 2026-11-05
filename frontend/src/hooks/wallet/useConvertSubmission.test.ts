@@ -56,6 +56,7 @@ vi.mock('../useUnknownOutcomeReconciliation', () => ({
     isReconciling: false }),
 }));
 
+import { setAccountScope } from '../../lib/accountScope';
 import { ApiRequestError } from '../../lib/apiClient';
 import { useOfflineQueue } from '../../lib/offlineQueue';
 import {
@@ -198,6 +199,7 @@ function singleShotReconcile() {
 }
 
 beforeEach(() => {
+  setAccountScope(USER);
   vi.clearAllMocks();
   installInMemoryStorage();
   useOfflineQueue.setState({ queue: [], deadLetterQueue: [], isProcessing: false });
@@ -240,17 +242,20 @@ describe('useConvertSubmission — lost response recovery', () => {
     expect(record?.status).toBe('resolved');
   });
 
-  it('a lost response proven uncommitted returns to review honestly', async () => {
+  it('a lookup 404 after a lost response stays unresolved because the original transaction may still commit', async () => {
     mocks.convertIzeToFiat.mockRejectedValue(new Error('Network request failed'));
-    mocks.lookupConversionByIdempotencyKey.mockResolvedValue({ status: 'safe_to_retry' });
+    // The API client maps a lookup 404 to processing: its transaction-local
+    // idempotency row is invisible until the original POST commits.
+    mocks.lookupConversionByIdempotencyKey.mockResolvedValue({ status: 'processing' });
     const { result, rerender } = renderHook((p: UseConvertSubmissionOptions) => useConvertSubmission(p));
     rerender(makeProps());
     await confirmAndExecute(result);
 
-    await waitFor(() => expect(result.current.step).toBe('review'));
-    expect(mocks.show).toHaveBeenCalledWith('No conversion was created. Please try again.', 'info');
+    await waitFor(() => expect(result.current.step).toBe('error'));
+    expect(result.current.errorMessage).toContain('could not confirm');
     const record = await loadConvertSubmission(USER);
-    expect(record?.status).toBe('resolved');
+    expect(record?.status).toBe('unresolved');
+    expect(result.current.unknownOutcome).toBe(true);
   });
 
   it('a still-unresolved lookup keeps the record and reports an honest unknown state', async () => {
@@ -298,8 +303,7 @@ describe('useConvertSubmission — remount / process-death recovery', () => {
       JSON.stringify({ key: 'convert_deadproc_retry', commandFingerprint: FINGERPRINT, status: 'unresolved' }));
     // Mount-recovery cannot prove either way → record stays unresolved.
     mocks.lookupConversionByIdempotencyKey
-      .mockResolvedValueOnce({ status: 'processing' })       // mount recovery poll
-      .mockResolvedValue({ status: 'safe_to_retry' });        // execute-time lookup
+      .mockResolvedValue({ status: 'processing' });
     mocks.convertIzeToFiat.mockResolvedValue({
       ok: true,
       userId: USER,
@@ -375,13 +379,11 @@ describe('useConvertSubmission — changed command under an unresolved key', () 
     expect(record?.key).toBe('convert_changed_unknown');
   });
 
-  it('a prior attempt proven absent rotates to a fresh key — never reuses the spent one', async () => {
+  it('a lookup 404 cannot prove absence or rotate the key for a changed command', async () => {
     seedUnresolvedDifferentCommand('convert_changed_absent');
-    mocks.lookupConversionByIdempotencyKey
-      // Mount recovery leaves it unresolved → the execute path itself proves
-      // absence and rotates.
-      .mockResolvedValueOnce({ status: 'processing' })
-      .mockResolvedValue({ status: 'safe_to_retry' });
+    // Both mount and execute-time lookup map a missing, not-yet-committed
+    // idempotency row to processing. A changed amount must remain blocked.
+    mocks.lookupConversionByIdempotencyKey.mockResolvedValue({ status: 'processing' });
     mocks.convertIzeToFiat.mockResolvedValue({
       ok: true, userId: USER, wallet: {}, conversion: COMMITTED_CONVERSION });
     const { result, rerender } = renderHook((p: UseConvertSubmissionOptions) => useConvertSubmission(p));
@@ -391,12 +393,32 @@ describe('useConvertSubmission — changed command under an unresolved key', () 
     });
 
     await confirmAndExecute(result);
-    await waitFor(() => expect(result.current.step).toBe('receipt'));
-    expect(mocks.convertIzeToFiat).toHaveBeenCalledWith(
-      expect.objectContaining({ izeAmount: COMMAND.izeAmount }));
-    const submittedKey = mocks.convertIzeToFiat.mock.calls[0][0].idempotencyKey;
-    expect(submittedKey).toMatch(/^convert_/);
-    expect(submittedKey).not.toBe('convert_changed_absent');
+    await waitFor(() => expect(result.current.step).toBe('error'));
+    expect(result.current.errorMessage).toContain('still confirming your previous conversion');
+    expect(mocks.convertIzeToFiat).not.toHaveBeenCalled();
+    const record = await loadConvertSubmission(USER);
+    expect(record?.status).toBe('unresolved');
+    expect(record?.key).toBe('convert_changed_absent');
+  });
+});
+
+describe('useConvertSubmission — same-key in-progress response', () => {
+  it('IDEMPOTENCY_IN_PROGRESS remains ambiguous and keeps the original attempt unresolved', async () => {
+    mocks.convertIzeToFiat.mockRejectedValue(
+      new ApiRequestError('IDEMPOTENCY_IN_PROGRESS: still processing', 409, {
+        error: 'IDEMPOTENCY_IN_PROGRESS',
+        message: 'A conversion with this idempotency key is still in progress. Retry to fetch the result.',
+      }));
+    mocks.lookupConversionByIdempotencyKey.mockResolvedValue({ status: 'processing' });
+    const { result, rerender } = renderHook((p: UseConvertSubmissionOptions) => useConvertSubmission(p));
+    rerender(makeProps());
+    await confirmAndExecute(result);
+
+    await waitFor(() => expect(result.current.step).toBe('error'));
+    expect(result.current.errorMessage).toContain('could not confirm');
+    const record = await loadConvertSubmission(USER);
+    expect(record?.status).toBe('unresolved');
+    expect(mocks.lookupConversionByIdempotencyKey).toHaveBeenCalledWith(USER, record?.key);
   });
 });
 
@@ -429,7 +451,7 @@ describe('useConvertSubmission — deterministic and queued failures', () => {
       useOfflineQueue.getState().pushToQueue('http://localhost/api/v1/wallet/convert-1ze-to-fiat', {
         method: 'POST',
         body: JSON.stringify({ userId: USER, izeAmount: COMMAND.izeAmount, idempotencyKey: submittedKey }) });
-      return { status: 'safe_to_retry' };
+      return { status: 'processing' };
     });
     const { result, rerender } = renderHook((p: UseConvertSubmissionOptions) => useConvertSubmission(p));
     rerender(makeProps());

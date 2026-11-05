@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type {
   CoOwnRecourseAgreement,
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.3,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
     marginBottom: Space.sm,
   },
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   itemLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
   },
   itemValue: {
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     paddingHorizontal: Space.md,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
   demandsTitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
   },
   demandRow: {

@@ -6,7 +6,6 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   NotificationRowBase,
   NotificationStatusIcon,
-  NotificationActionButton,
   NotificationThumbnail } from './NotificationRowBase';
 import {
   FontFamily } from '../../theme/designTokens';
@@ -83,6 +82,10 @@ export function resolveSystemVisual(eventType: NotificationEventV2['eventType'],
       return { icon: 'help-circle-outline', accentKey: 'warningText', statusLabel: label('infoRequested'), actionLabel: t('actions.reply') };
     case 'support.case_resolved':
       return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: label('caseResolved') };
+    case 'support.appeal_requested':
+      return { icon: 'document-attach-outline', accentKey: 'warningText', statusLabel: label('infoRequested'), actionLabel: t('actions.reply') };
+    case 'support.resolution_accepted':
+      return { icon: 'checkmark-done-outline', accentKey: 'successText', statusLabel: label('caseResolved') };
     case 'ops_alert':
       // Platform-level service broadcast — the megaphone.
       return { icon: 'megaphone-outline', accentKey: 'warningText', statusLabel: label('opsAlert') };
@@ -137,19 +140,16 @@ export function SystemNotificationRow({
     />
   );
 
-  const trailing = visual.actionLabel && event.requiresAction ? (
-    <NotificationActionButton
-      label={visual.actionLabel}
-      onPress={onAction ?? onPress}
-      colors={colors}
-      variant="primary"
-    />
-  ) : objectImage ? (
+  // One action affordance for all action-required rows — the base's quiet
+  // text treatment (see the same change in AuctionNotificationRow; AGENTS.md
+  // anti-pattern + the references' text-action feeds). Trailing is a real
+  // item image only; no glyph placeholder tiles.
+  const hasVisualAction = Boolean(visual.actionLabel) && event.requiresAction;
+  const trailing = objectImage ? (
     <NotificationThumbnail
       uri={objectImage}
       colors={colors}
-      fallbackIcon="information-circle-outline"
-      size={44}
+      size={40}
     />
   ) : undefined;
 
@@ -160,8 +160,8 @@ export function SystemNotificationRow({
       aggregatedCount={aggregatedCount}
       inAttentionSection={inAttentionSection}
       onPress={onPress}
-      actionLabel={visual.actionLabel && event.requiresAction ? undefined : actionLabel}
-      onActionPress={visual.actionLabel && event.requiresAction ? undefined : onActionPress}
+      actionLabel={hasVisualAction ? visual.actionLabel : actionLabel}
+      onActionPress={hasVisualAction ? (onAction ?? onPress) : onActionPress}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}

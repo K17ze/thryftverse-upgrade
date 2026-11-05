@@ -137,6 +137,8 @@ function mapBotRow(row: ApiBotRow, origin: 'stock' | 'own'): AgentBot {
     canToggle: origin === 'own',
     runtimeReady: row.runtimeReady,
     runtimeReadinessReason: row.runtimeReadinessReason ?? null,
+    agentInstructions: row.agentConfig?.instructions ?? '',
+    agentConfig: row.agentConfig ?? undefined,
     createdAt: row.createdAt ?? '',
   };
 }
@@ -312,6 +314,96 @@ export async function deleteAgentBot(botId: string): Promise<void> {
   await fetchJson(`/bots/${encodeURIComponent(botId)}`, { method: 'DELETE' });
 }
 
+export interface UpdateAgentBotInput {
+  name?: string;
+  /** Job description — rewritten into the agent's instructions, as at create. */
+  description?: string;
+  category?: AgentBot['category'];
+  permissions?: string[];
+}
+
+/** Command hint derived from the display name — mirrors createAgentBot. */
+function commandHintFor(name: string): string {
+  return `/${
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'agent'
+  }`;
+}
+
+function wireCategoryFor(category: AgentBot['category']): string | undefined {
+  // Prefer the wire key that is spelled like the display category; only then
+  // fall back to the first wire key that maps onto it (e.g. 'moderation' and
+  // 'safety' both display as safety, and 'safety' is the honest choice).
+  if (CATEGORY_MAP[category] === category) return category;
+  const entry = Object.entries(CATEGORY_MAP).find(([, label]) => label === category);
+  return entry?.[0];
+}
+
+/**
+ * Edit an existing agent — `PATCH /bots/:botId` (backend/api/src/routes/bots.ts:1173).
+ *
+ * The browser could create, publish, version, roll back, playground and trace an
+ * agent but had no way to change one; the owner had to delete and recreate it.
+ *
+ * Two details the route makes easy to get wrong:
+ *  1. Instructions live in `agentConfig`, and create derives them from the name
+ *     and description — so an edit has to rebuild them, or the agent keeps
+ *     introducing itself with its old name.
+ *  2. Sending `agentConfig` without `status`/`runtimeMode` makes the route force
+ *     `status='available'` and `runtime_mode='ai'`. That would silently enable a
+ *     draft, so the current values are sent explicitly alongside it.
+ *
+ * @param current the bot as the caller already holds it (from `fetchAgentBots`)
+ */
+export async function updateAgentBot(
+  botId: string,
+  current: AgentBot,
+  input: UpdateAgentBotInput,
+): Promise<void> {
+  const name = input.name?.trim();
+  const description = input.description?.trim();
+  const category = input.category && input.category !== current.category
+    ? wireCategoryFor(input.category)
+    : undefined;
+
+  const body: Record<string, unknown> = {};
+  if (name && name !== current.name) {
+    body.name = name;
+    body.commandHint = commandHintFor(name);
+  }
+  if (description && description !== current.description) {
+    body.description = description;
+  }
+  if (category) body.category = category;
+  if (input.permissions) body.permissions = [...new Set(['reply_in_chat', ...input.permissions])];
+
+  const nameChanged = body.name !== undefined;
+  const descriptionChanged = body.description !== undefined;
+  if ((nameChanged || descriptionChanged) && current.agentConfig) {
+    const nextName = (body.name as string | undefined) ?? current.name;
+    const nextDescription = (body.description as string | undefined) ?? current.description;
+    body.agentConfig = {
+      ...current.agentConfig,
+      instructions: `You are ${nextName}, a Thryftverse agent. ${nextDescription}`.slice(0, 8000),
+    };
+    // Guard the route's silent enable: sending `agentConfig` without `status`
+    // makes PATCH force `status='available'`. Restating the current status keeps
+    // a draft or a disabled agent exactly where the owner left it.
+    if (current.status) body.status = current.status;
+  }
+
+  if (Object.keys(body).length === 0) return;
+
+  await fetchJson(`/bots/${encodeURIComponent(botId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
 /**
  * Enable/disable a bot the caller owns — PATCH /bots/:botId with the real
  * status enum. The server 403s this on system bots and other people's bots;
@@ -324,4 +416,67 @@ export async function setAgentBotEnabled(botId: string, enabled: boolean): Promi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status: enabled ? 'available' : 'disabled' }),
   });
+}
+
+export interface AgentVersion {
+  id: string;
+  versionNumber: number;
+  publisherId: string;
+  configChecksum: string;
+  permissionsChecksum: string;
+  publishNotes: string | null;
+  createdAt: string;
+}
+
+export interface AgentValidation {
+  valid: boolean;
+  validationError: string | null;
+  checks: Array<{ key: string; passed: boolean }>;
+  runtimeReady: boolean;
+  runtimeReadinessReason: string | null;
+}
+
+export async function validateAgentBot(input: {
+  name: string; description: string; category: AgentBot['category']; permissions: string[];
+  agentConfig: ApiAgentConfig;
+}): Promise<AgentValidation> {
+  return fetchJson('/bots/validate', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...input, type: 'custom', isDraft: false }),
+  });
+}
+
+export async function publishAgentBot(botId: string, publishNotes?: string): Promise<{ versionId: string; versionNumber: number }> {
+  return fetchJson(`/bots/${encodeURIComponent(botId)}/publish`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ publishNotes }),
+  });
+}
+
+export async function fetchAgentVersions(botId: string, signal?: AbortSignal): Promise<AgentVersion[]> {
+  const result = await fetchJson<{ items: AgentVersion[] }>(`/bots/${encodeURIComponent(botId)}/versions`, undefined, { signal });
+  return result.items ?? [];
+}
+
+export async function rollbackAgentBot(botId: string, versionId: string): Promise<void> {
+  await fetchJson(`/bots/${encodeURIComponent(botId)}/versions/${encodeURIComponent(versionId)}/rollback`, { method: 'POST' });
+}
+
+export interface AgentPlaygroundResult { runId: string; response: string; usage: { inputTokens: number; outputTokens: number; totalTokens: number } | null; confidence: number | null }
+export async function runAgentPlayground(botId: string, message: string, signal?: AbortSignal): Promise<AgentPlaygroundResult> {
+  return fetchJson(`/bots/${encodeURIComponent(botId)}/playground`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, conversationContext: [] }),
+  }, { signal });
+}
+
+export interface AgentRunTrace {
+  runId: string;
+  steps: Array<{ id: string; stepNumber: number; stepType: string; status: string; inputSummary: string | null; outputSummary: string | null; durationMs: number | null; errorMessage: string | null }>;
+  approvals: Array<{ id: string; toolName: string; status: string; decidedAt: string | null }>;
+}
+export async function fetchAgentRunTrace(runId: string, signal?: AbortSignal): Promise<AgentRunTrace> {
+  return fetchJson(`/agent-runs/${encodeURIComponent(runId)}/trace`, undefined, { signal });
+}
+export async function cancelAgentRun(runId: string): Promise<void> {
+  await fetchJson(`/agent-runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' });
 }

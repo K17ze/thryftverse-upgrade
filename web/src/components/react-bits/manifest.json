@@ -1,0 +1,43 @@
+{
+  "source": "https://reactbits.dev/r/{name}-TS-CSS.json",
+  "flavor": "TS-CSS",
+  "components": {
+    "SplitText": {
+      "files": [
+        "SplitText.tsx"
+      ],
+      "dependencies": [
+        "gsap@^3.13.0",
+        "@gsap/react@^2.1.2"
+      ]
+    },
+    "BlurText": {
+      "files": [
+        "BlurText.tsx"
+      ],
+      "dependencies": [
+        "motion@^12.23.12"
+      ]
+    },
+    "Magnet": {
+      "files": [
+        "Magnet.tsx"
+      ],
+      "dependencies": []
+    },
+    "ShinyText": {
+      "files": [
+        "ShinyText.css",
+        "ShinyText.tsx"
+      ],
+      "dependencies": []
+    },
+    "TiltedCard": {
+      "files": [
+        "TiltedCard.css",
+        "TiltedCard.tsx"
+      ],
+      "dependencies": []
+    }
+  }
+}

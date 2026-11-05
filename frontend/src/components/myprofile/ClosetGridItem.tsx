@@ -11,11 +11,11 @@ import { CachedImage } from '../CachedImage';
 import { SharedTransitionView } from '../SharedTransitionView';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, GlyphShadow, HitSlop } from '../../theme/designTokens';
+import { Space, FontFamily, GlyphShadow, HitSlop, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { GRID_COLS, GRID_GAP } from '../../hooks/myprofile';
+import { GRID_COLS } from '../../hooks/myprofile';
 import { isVideoUri, getCategoryFocalPoint } from '../../utils/media';
 import type { Listing } from '../../domain';
 
@@ -35,9 +35,9 @@ export interface ClosetGridItemProps {
 
 /**
  * Single closet-grid cell — listing media with pinned badge, sold overlay and
- * reorder-mode controls (rank badge, pin toggle, shift arrows). Depop shop
- * grammar (`item_grid_square_product`): square media-only cell, 2pt gutter,
- * no caption row — the price rides in the accessibility label instead.
+ * reorder-mode controls (rank badge, pin toggle, shift arrows). Feed grammar:
+ * Radius.xl media corner with an 8pt (`Space.sm`) cell gap, no caption row —
+ * the price rides in the accessibility label instead.
  * Extracted from MyProfileScreen's renderListingItem; FlashList tuning stays
  * in ClosetGrid.
  */
@@ -75,10 +75,11 @@ export function ClosetGridItem({
     <View
       style={{
         // Edge-to-edge mosaic: outer columns touch the screen edge, inner
-        // gutters split GRID_GAP evenly so the inter-cell gap is exactly 2pt.
-        paddingLeft: colIndex === 0 ? 0 : GRID_GAP / 2,
-        paddingRight: colIndex === GRID_COLS - 1 ? 0 : GRID_GAP / 2,
-        paddingBottom: GRID_GAP,
+        // gutters split `Space.sm` evenly so the inter-cell gap is exactly
+        // 8pt — the same media grammar the feed ships.
+        paddingLeft: colIndex === 0 ? 0 : Space.xs,
+        paddingRight: colIndex === GRID_COLS - 1 ? 0 : Space.xs,
+        paddingBottom: Space.sm,
       }}
     >
       <AnimatedPressable
@@ -147,7 +148,7 @@ export function ClosetGridItem({
                 onPress={onTogglePin}
                 accessibilityRole="button"
                 accessibilityLabel={isFeatured ? tt('listings.unpin') : tt('listings.pin')}
-                hitSlop={HitSlop.around(16)}
+                hitSlop={HitSlop.around(Control.chrome)}
               >
                 <View style={styles.reorderPinVisible}>
                   <AppIcon
@@ -168,7 +169,7 @@ export function ClosetGridItem({
                     onPress={onShiftLeft}
                     accessibilityRole="button"
                     accessibilityLabel={tt('listings.shiftLeft')}
-                    hitSlop={HitSlop.around(16)}
+                    hitSlop={HitSlop.around(Control.chrome)}
                   >
                     <View style={styles.reorderShiftVisible}>
                       <AppIcon concept="chevron-left" size="sm" color="scrimTextPrimary" decorative />
@@ -179,7 +180,7 @@ export function ClosetGridItem({
                     onPress={onShiftRight}
                     accessibilityRole="button"
                     accessibilityLabel={tt('listings.shiftRight')}
-                    hitSlop={HitSlop.around(16)}
+                    hitSlop={HitSlop.around(Control.chrome)}
                   >
                     <View style={styles.reorderShiftVisible}>
                       <AppIcon concept="chevron-right" size="sm" color="scrimTextPrimary" decorative />
@@ -198,17 +199,18 @@ export function ClosetGridItem({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     gridCard: {},
-    // Square corners — the 2pt mosaic butts cells edge-to-edge; a radius
-    // would notch the media wall (Depop shop tiles are square).
+    // Radius.xl media corner — the feed pin grammar (Pinterest `pin_radius`
+    // = 16dp), shared by every profile grid tile.
     gridImageWrap: {
       overflow: 'hidden',
-      position: 'relative' },
+      position: 'relative',
+      borderRadius: Radius.xl },
     pinnedBadge: {
       position: 'absolute',
-      top: 6,
-      left: 6,
-      width: 20,
-      height: 20,
+      top: Space.xsSm,
+      left: Space.xsSm,
+      width: Space.mdLg,
+      height: Space.mdLg,
       borderRadius: RadiusRoleValue.pillAvatar,
       alignItems: 'center',
       justifyContent: 'center',
@@ -219,34 +221,35 @@ function createStyles(colors: ThemeColors) {
       zIndex: 4 },
     rankBadge: {
       position: 'absolute',
-      top: 6,
-      left: 6,
-      minWidth: 20,
-      height: 20,
-      paddingHorizontal: 5,
+      top: Space.xsSm,
+      left: Space.xsSm,
+      minWidth: Space.mdLg,
+      height: Space.mdLg,
+      paddingHorizontal: Space.xsSm,
       borderRadius: RadiusRoleValue.pillAvatar,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.overlay },
     rankBadgeText: {
-      fontSize: TypographyV2.meta.size - 1,
+      // 12pt floor — meta is the smallest published role.
+      fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.bold,
       fontVariant: ['tabular-nums'] as ['tabular-nums'],
       color: colors.scrimTextPrimary },
     reorderPinBtn: {
       position: 'absolute',
-      top: 4,
-      right: 4 },
+      top: Space.xs,
+      right: Space.xs },
     reorderPinVisible: {
-      width: Space.xl - 2,
-      height: Space.xl - 2,
+      width: Control.chrome,
+      height: Control.chrome,
       borderRadius: RadiusRoleValue.elevatedPanel,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.overlay },
     reorderShiftRow: {
       position: 'absolute',
-      bottom: 6,
+      bottom: Space.xsSm,
       left: 0,
       right: 0,
       flexDirection: 'row',
@@ -254,8 +257,8 @@ function createStyles(colors: ThemeColors) {
       gap: Space.xs },
     reorderShiftBtn: {},
     reorderShiftVisible: {
-      width: Space.xl - 2,
-      height: Space.xl - 2,
+      width: Control.chrome,
+      height: Control.chrome,
       borderRadius: RadiusRoleValue.elevatedPanel,
       alignItems: 'center',
       justifyContent: 'center',
@@ -270,15 +273,15 @@ function createStyles(colors: ThemeColors) {
       bottom: 0,
       left: 0,
       right: 0,
-      height: 44 },
+      height: Space.xlXxl + Space.xs },
     soldLabelWrap: {
       position: 'absolute',
-      bottom: 6,
+      bottom: Space.xsSm,
       left: Space.sm },
     soldText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.bold,
-      letterSpacing: 0.2,
+      letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.scrimTextPrimary,
       ...GlyphShadow.label,
       textShadowColor: colors.shadow } });

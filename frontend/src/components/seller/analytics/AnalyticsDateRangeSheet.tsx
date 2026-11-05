@@ -256,7 +256,7 @@ function createStyles() {
     // control in the dock (house Reset/Apply grammar).
     cancelButton: {
       flex: 1,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderRadius: Radius.md,
       backgroundColor: 'transparent',
       alignItems: 'center',
@@ -269,7 +269,7 @@ function createStyles() {
     },
     applyButton: {
       flex: 1,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderRadius: Radius.md,
       alignItems: 'center',
       minHeight: Control.row,

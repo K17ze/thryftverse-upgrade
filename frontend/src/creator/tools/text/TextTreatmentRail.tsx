@@ -10,7 +10,7 @@
  */
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet, type TextStyle } from 'react-native';
-import { Radius, Control, Space } from '../../../theme/designTokens';
+import { Radius, Control, Space, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { treatmentCopies } from '../../../../modules/thryft-media-export/src/textTreatments';
@@ -121,12 +121,12 @@ const railStyles = StyleSheet.create({
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
     borderRadius: Radius.sm,
-    borderWidth: 1,
+    borderWidth: Stroke.standard,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tileSelected: {
-    borderWidth: 2,
+    borderWidth: Stroke.emphasis,
   },
   swatchBox: {
     minHeight: SWATCH_FONT_SIZE * 1.4,
@@ -137,6 +137,6 @@ const railStyles = StyleSheet.create({
   },
   label: {
     ...TypographyV2.caption,
-    marginTop: 2,
+      marginTop: Space.xxs,
   },
 });

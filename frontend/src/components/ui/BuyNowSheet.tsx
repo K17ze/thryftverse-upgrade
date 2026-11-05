@@ -10,7 +10,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { AppButton } from './AppButton';
 import { CachedImage } from '../CachedImage';
 import { Meta, Body, Headline } from './Text';
-import { Space, Radius } from '../../theme/designTokens';
+import { HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -43,7 +43,7 @@ interface BuyNowSheetProps {
   auction: BuyNowSheetAuctionContext;
   currencyCode: SupportedCurrencyCode;
   fxRates: Partial<FxRates>;
-  formatFromFiat: (amount: number, currency?: SupportedCurrencyCode, opts?: any) => string;
+  formatFromFiat: ReturnType<typeof import('../../hooks/useFormattedPrice').useFormattedPrice>['formatFromFiat'];
   onSubmitBuyNow: (gbpAmount: number, idempotencyKey: string) => Promise<BuyNowResult>;
   onRefreshDetail: () => Promise<AuctionDetailResponse | null>;
 }
@@ -362,7 +362,7 @@ export function BuyNowSheet({
             <Pressable
               style={styles.dismissLink}
               onPress={handleDismiss}
-              hitSlop={12}
+              hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
               accessibilityLabel="Cancel Buy Now"
             >
@@ -508,7 +508,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     textAlign: 'center',
     marginTop: Space.xs,
     textTransform: 'uppercase',
-    letterSpacing: 0.8 },
+    letterSpacing: LetterSpacing.caps },
   fixedPriceBlock: {
     alignItems: 'center',
     paddingVertical: Space.md,
@@ -552,7 +552,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
   errorRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
@@ -620,13 +620,13 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     lineHeight: TypographyV2.metaCopy.lineHeight },
   // ── Risk disclosure ──
   commitmentBlock: {
-    gap: Space.xs / 2,
+    gap: Space.xxs,
     paddingVertical: Space.xs },
   commitmentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingVertical: Space.xs / 2 },
+    gap: Space.xsSm,
+    paddingVertical: Space.xxs },
   commitmentText: {
     flex: 1,
     fontSize: TypographyV2.meta.size,

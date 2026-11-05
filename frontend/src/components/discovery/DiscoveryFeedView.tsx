@@ -1,15 +1,16 @@
 import React, { useMemo } from 'react';
-import { View, Text, Pressable, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, Pressable, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
+import { Control, FeedLayout } from '../../theme/designTokens';
 import { CachedImage } from '../CachedImage';
 import { OfflineBanner } from '../OfflineBanner';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { FlagshipState } from '../flagship';
 import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
-import { DISCOVERY_FEED_COLUMNS, insertCollectionRailUnit } from '../../utils/discoveryFeedAssembly';
+import { insertCollectionRailUnit } from '../../utils/discoveryFeedAssembly';
 import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
 import type { DiscoveryFeedUnit } from '../../contracts/discoveryFeedUnit';
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
@@ -112,6 +113,11 @@ export function DiscoveryFeedView({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('discovery');
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
+  // Columns resolve from the published ladder against the live window — the
+  // same pure function the assembling hook ran on the same width, so the
+  // spans carried in `units` and the renderer's column count always agree.
+  const { width: viewportWidth } = useWindowDimensions();
+  const gridColumns = FeedLayout.columnsFor(viewportWidth);
 
   const MODULE_LABELS = useMemo<Record<DiscoveryModuleId, string>>(
     () => Object.fromEntries(
@@ -133,10 +139,10 @@ export function DiscoveryFeedView({
     () => insertCollectionRailUnit(
       units,
       isFiltered ? [] : collections,
-      DISCOVERY_FEED_COLUMNS,
+      gridColumns,
       { refreshFailed: collectionsStale },
     ),
-    [units, collections, collectionsStale, isFiltered],
+    [units, collections, collectionsStale, isFiltered, gridColumns],
   );
 
   // A failed module's inline retry — hairline row, meta copy, brand text
@@ -301,7 +307,7 @@ export function DiscoveryFeedView({
         {hasMore && onEndReached && !isOffline && (
           <Pressable onPress={onEndReached} disabled={isLoadingMore} accessibilityRole="button"
             accessibilityLabel={t('feed.loadMoreItems')} accessibilityState={{ disabled: isLoadingMore, busy: isLoadingMore }}
-            style={({ pressed }) => ({ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed || isLoadingMore ? 0.6 : 1 })}>
+            style={({ pressed }) => ({ minHeight: Control.hit, alignItems: 'center', justifyContent: 'center', opacity: pressed || isLoadingMore ? 0.6 : 1 })}>
             <Text style={styles.clearFiltersText}>{t(isLoadingMore ? 'feed.loadingMoreItems' : 'feed.loadMoreItems')}</Text>
           </Pressable>
         )}
@@ -388,7 +394,7 @@ export function DiscoveryFeedView({
       <View style={styles.skeletonWrap}>
         {isOffline && <OfflineBanner onRetry={onRefresh} />}
         {categoryBar}
-        <MasonrySkeleton numColumns={DISCOVERY_FEED_COLUMNS} itemCount={6} />
+        <MasonrySkeleton numColumns={gridColumns} itemCount={gridColumns * 3} />
       </View>
     );
   }
@@ -402,7 +408,7 @@ export function DiscoveryFeedView({
       onLookPress={onLookPress}
       onPosterPress={onPosterPress}
       onMoodboardPress={onMoodboardPress}
-      numColumns={DISCOVERY_FEED_COLUMNS}
+      numColumns={gridColumns}
       isLoading={isLoading}
       hasMore={hasMore}
       isLoadingMore={isLoadingMore}

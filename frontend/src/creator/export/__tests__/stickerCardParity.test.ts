@@ -115,8 +115,8 @@ describe('the card typography is the published role, not a size chosen here', ()
 
 describe('the response row is the shared affordance', () => {
   it('its inset and gap are the ones overlayInputAffordance writes', () => {
-    expect(shared).toMatch(/overlayInputAffordance: \{[\s\S]*?gap: Space\.xsSm,[\s\S]*?backgroundColor: colors\.surfaceAlt,[\s\S]*?borderRadius: Radius\.md,[\s\S]*?paddingHorizontal: Space\.sm \+ 2,[\s\S]*?paddingVertical: Space\.sm,/);
-    expect(QUESTION_CARD.affordancePaddingX).toBe(Space.sm + 2);
+    expect(shared).toMatch(/overlayInputAffordance: \{[\s\S]*?gap: Space\.xsSm,[\s\S]*?backgroundColor: colors\.surfaceAlt,[\s\S]*?borderRadius: Radius\.md,[\s\S]*?paddingHorizontal: Space\.smPlus,[\s\S]*?paddingVertical: Space\.sm,/);
+    expect(QUESTION_CARD.affordancePaddingX).toBe(Space.smPlus);
     expect(QUESTION_CARD.affordancePaddingY).toBe(Space.sm);
     expect(QUESTION_CARD.affordanceGap).toBe(Space.xsSm);
     expect(QUESTION_CARD.affordanceRadius).toBe(Radius.md);
@@ -462,13 +462,15 @@ describe('the countdown card is the one the component composes', () => {
   it('its chrome is its own style, and every number is read from it', () => {
     expect(clock).toMatch(/borderRadius: Radius\.lg,/);
     expect(clock).toMatch(/paddingHorizontal: Space\.md \+ 2,/);
-    expect(clock).toMatch(/paddingVertical: Space\.sm \+ 2,/);
+    // `Space.sm + 2` was renamed to the rung it already equalled (10) by the
+    // alias codemod (wave-33-A); the value, and therefore this parity, is unchanged.
+    expect(clock).toMatch(/paddingVertical: Space\.smPlus,/);
     expect(clock).toMatch(/minWidth: 150,/);
     expect(clock).toMatch(/gap: Space\.xs,/);
     expect(clock).toMatch(/marginBottom: Space\.xxs\s*[,}]/);
     expect(COUNTDOWN_CARD.radius).toBe(Radius.lg);
     expect(COUNTDOWN_CARD.paddingX).toBe(Space.md + 2);
-    expect(COUNTDOWN_CARD.paddingY).toBe(Space.sm + 2);
+    expect(COUNTDOWN_CARD.paddingY).toBe(Space.smPlus);
     expect(COUNTDOWN_CARD.minWidth).toBe(150);
     expect(COUNTDOWN_CARD.iconGap).toBe(Space.xs);
     expect(COUNTDOWN_CARD.labelGap).toBe(Space.xxs);
@@ -777,7 +779,10 @@ describe('a price on a poster is the same money on every surface', () => {
     expect(roles).toContain('TABULAR_FIGURE_ROLES');
     expect(roles).toContain("style.fontVariant = ['tabular-nums']");
     expect(tokens).toContain("fontVariant: ['tabular-nums']");
-    expect(browse).toContain("priceText: { color: colors.textPrimary");
+    // The block moved to multi-line form when browse styles were extracted into
+    // their factory (2026-11-01) — the requirement is unchanged: the grid price
+    // role paints with `textPrimary` ink and carries tabular figures.
+    expect(browse).toMatch(/priceText: \{[^}]*color: colors\.textPrimary[^}]*fontVariant: \['tabular-nums'\]/);
     expect(discovery).toContain("fontVariant: ['tabular-nums']");
     // The sticker's money role carries it too, under the name of what it paints, and the role it
     // replaced is gone rather than left behind as a second way to write the same thing.

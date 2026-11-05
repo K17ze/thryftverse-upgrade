@@ -12,6 +12,7 @@ import {
   scoreDiscoverListingCandidate,
 } from '../lib/discoveryComposition.js';
 import { feedDiversity } from '../lib/feedDiversity.js';
+import { publishedReviewJoinSql } from '../lib/listingChatCardFacts.js';
 import {
   blendPromotedIntoResults,
   fetchPromotedListingsForQuery,
@@ -287,11 +288,25 @@ async function decorateFeedIdentity(
     id: string;
     username: string | null;
     avatar_url: string | null;
+    /** Published-review standing from the SAME aggregate the cards project. */
+    seller_rating: string | number | null;
+    seller_review_count: string | null;
   }>(
     // Column is `avatar` (migration 033), not avatar_url — alias keeps the
     // response-shape name. The old column name 42703'd and the fail-open
     // caller hid it, so live feeds silently shipped seller-less tiles.
-    `SELECT id, username, avatar AS avatar_url FROM users WHERE id = ANY($1)`,
+    //
+    // The standing rides in the same batched read. The local/offline listing
+    // snapshot is what the filter sheet counts, so a snapshot without ratings made
+    // a "seller rating" floor preview 0 matches while the real backend page had
+    // plenty. One lateral per statement, built from the shared published-review
+    // pieces so the rule cannot drift from the cards.
+    `SELECT u.id, u.username, u.avatar AS avatar_url,
+            seller_reviews.avg_rating AS seller_rating,
+            seller_reviews.review_count AS seller_review_count
+       FROM users u
+       ${publishedReviewJoinSql('u.id')}
+      WHERE u.id = ANY($1)`,
     [Array.from(identityIds)]
   );
   const byId = new Map(usersResult.rows.map((u) => [u.id, u]));
@@ -300,7 +315,16 @@ async function decorateFeedIdentity(
     if (unit.type === 'listing' && typeof data.sellerId === 'string') {
       const u = byId.get(data.sellerId);
       if (u) {
-        data.seller = { id: u.id, username: u.username, avatar: u.avatar_url };
+        data.seller = {
+          id: u.id,
+          username: u.username,
+          avatar: u.avatar_url,
+          // Same mapping the listing routes use: one-decimal published average,
+          // null (never 0.0) when the seller has no scored review.
+          rating:
+            u.seller_rating == null ? null : Math.round(Number(u.seller_rating) * 10) / 10,
+          reviewCount: Number(u.seller_review_count ?? 0),
+        };
       }
     } else if (typeof data.creatorId === 'string') {
       const u = byId.get(data.creatorId);

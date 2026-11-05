@@ -40,7 +40,7 @@ import {
   type SemanticIconName,
   type IconColorRole,
 } from '../../theme/iconTokens';
-import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -269,7 +269,9 @@ export const AppIconButton = memo(function AppIconButton({
           {
             width: containerVisualSize,
             height: containerVisualSize,
-            borderRadius: containerVisualSize / 2,
+            // A circle is a named shape, not an arithmetic result
+            // (`Radius.full`; the radius rules forbid halving the box by hand).
+            borderRadius: Radius.full,
           },
           isContained && {
             backgroundColor: colors.surfaceAlt,
@@ -288,7 +290,7 @@ export const AppIconButton = memo(function AppIconButton({
             tint={isDark ? 'dark' : 'light'}
             style={[
               StyleSheet.absoluteFill,
-              { borderRadius: containerVisualSize / 2, overflow: 'hidden' },
+              { borderRadius: Radius.full, overflow: 'hidden' },
             ]}
           />
         )}
@@ -364,14 +366,14 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   disabled: {
-    opacity: 0.4,
+    opacity: State.disabledOpacity,
   },
   badge: {
     position: 'absolute',
     top: -2,
     right: -4,
-    minWidth: 18,
-    height: 18,
+    minWidth: Control.iconCompact,
+    height: Control.iconCompact,
     borderRadius: Radius.full,
     // 1.5pt is in no stroke grammar - not this app's (hairline 0.5, standard 1,
     // emphasis 2) and not the references'. Depop's circular border drawable points
@@ -387,7 +389,9 @@ const styles = StyleSheet.create({
     // 9pt was below the type floor. A badge count is UI text: it is now the meta
     // size with the box grown to hold it, so the number does not just get smaller.
     fontSize: TypographyV2.meta.size,
-    fontWeight: '700',
+    // Weight rides the face token, not a `fontWeight` literal — the theme's
+    // two weight authorities agree on 700 only through the family name.
+    fontFamily: FontFamily.bold,
     lineHeight: TypographyV2.meta.lineHeight,
     textAlign: 'center',
   },
@@ -395,8 +399,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -1,
     right: -1,
-    width: 9,
-    height: 9,
+    // Pinterest's `comp_indicator_default_container_size` = 6dp — the presence
+    // dot is deliberately smaller than the badge pill it shares its slot with.
+    // `Space.xsSm` is the scale's named 6pt rung.
+    width: Space.xsSm,
+    height: Space.xsSm,
     borderRadius: Radius.full,
     borderWidth: Stroke.standard,
   },

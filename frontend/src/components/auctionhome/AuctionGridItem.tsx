@@ -24,6 +24,8 @@ export function AuctionGridItem({
   secondClock,
   formatValueLockup,
   onPress,
+  onToggleWatch,
+  watchBusy,
   cardWidth,
   testID,
   liveScope }: {
@@ -31,6 +33,13 @@ export function AuctionGridItem({
   secondClock: number;
   formatValueLockup: FormatValueLockup;
   onPress: (auctionId: string) => void;
+  /**
+   * Watch toggle. Only wired when the surface's payload carries a per-card watched
+   * flag (`item.isWatched`), which `/auctions/home` emits; a surface without that
+   * fact passes nothing and the card renders no heart rather than a guess.
+   */
+  onToggleWatch?: (auctionId: string, nextWatched: boolean) => void;
+  watchBusy?: boolean;
   cardWidth?: number;
   testID?: string;
   liveScope?: boolean;
@@ -62,6 +71,9 @@ export function AuctionGridItem({
       state={effectiveState}
       viewerState={item.viewerState}
       onPress={() => onPress(item.id)}
+      isWatched={onToggleWatch ? item.isWatched : undefined}
+      onToggleWatch={onToggleWatch ? () => onToggleWatch(item.id, !item.isWatched) : undefined}
+      watchBusy={watchBusy}
       cardWidth={cardWidth}
       testID={testID}
     />

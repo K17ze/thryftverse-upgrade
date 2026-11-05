@@ -15,7 +15,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore, type QuickReply } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control, Stroke } from '../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppIcon } from '../components/common/AppIcon';
@@ -400,7 +400,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.xs + 2,
+      paddingVertical: Space.xsSm,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
     offlineNoticeText: {
@@ -421,7 +421,7 @@ function createStyles(colors: ThemeColors) {
     replyRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       paddingLeft: Space.md,
       paddingRight: Space.sm,
       minHeight: Control.row + Space.sm,
@@ -481,15 +481,14 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      letterSpacing: 0.5,
-      marginBottom: Space.xs + 2 },
+      marginBottom: Space.xsSm },
     field: {
       minHeight: Space.xxl * 2,
       borderWidth: Stroke.standard,
       borderColor: colors.border,
       borderRadius: Radius.md,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textPrimary,

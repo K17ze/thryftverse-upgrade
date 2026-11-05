@@ -49,6 +49,7 @@ import { CURRENCIES, type SupportedCurrencyCode } from '../constants/currencies'
 import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
 import { COPY } from '../constants/copy';
 import { readerLocale } from '../utils/readerLocale';
+import { IconSize } from '../theme/iconTokens';
 
 // WalletExchangeScreen — the fiat↔fiat converter for the multi-currency
 // wallet. Mirrors the WalletConvertScreen decomposition: pocket hydration
@@ -664,7 +665,7 @@ export default function WalletExchangeScreen() {
               <View style={[fxStyles.swapLine, { backgroundColor: colors.border }]} />
               <Pressable
                 onPress={handleSwap}
-                hitSlop={8}
+                hitSlop={HitSlop.around(IconSize.standard)}
                 style={fxStyles.swapBtn}
                 accessibilityRole="button"
                 accessibilityLabel={t('swap')}
@@ -702,7 +703,7 @@ export default function WalletExchangeScreen() {
                         {t('quoteFailed')}
                       </Text>
                       <Pressable
-                        hitSlop={HitSlop.around(16)}
+                        hitSlop={HitSlop.around(IconSize.sm)}
                         onPress={handleRetryQuote}
                         accessibilityRole="button"
                         accessibilityLabel={t('a11y.retryQuote')}
@@ -753,7 +754,7 @@ export default function WalletExchangeScreen() {
                 {t('quoteFailed')}
               </Text>
               <Pressable
-                hitSlop={HitSlop.around(16)}
+                hitSlop={HitSlop.around(IconSize.sm)}
                 onPress={handleRetryQuote}
                 accessibilityRole="button"
                 accessibilityLabel={t('a11y.retryQuote')}
@@ -1029,7 +1030,7 @@ function FxRateTimestamp({
       )}
       {isExpired && (
         <Pressable
-          hitSlop={HitSlop.around(16)}
+          hitSlop={HitSlop.around(IconSize.sm)}
           onPress={onRefresh}
           accessibilityRole="button"
           accessibilityLabel={t('a11y.refreshRate')}
@@ -1221,11 +1222,11 @@ const fxStyles = StyleSheet.create({
   chipRow: {
     gap: Space.xs,
     paddingHorizontal: Space.xs,
-    paddingVertical: Space.sm - 2 },
+    paddingVertical: Space.xsSm },
   chip: {
     minWidth: 52,
     height: 34,
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',

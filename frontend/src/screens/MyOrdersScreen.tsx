@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { ListPrefetch } from '../constants/listPrefetch';
 import {
   View,
   Text,
@@ -40,6 +41,7 @@ import {
   type OrderRole } from '../components/orders/orderCapabilities';
 import type { RootStackParamList } from '../navigation/types';
 import { t } from '../i18n';
+import { IconSize } from '../theme/iconTokens';
 
 interface DateGroup {
   key: string;
@@ -49,6 +51,19 @@ interface DateGroup {
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 400;
+
+/**
+ * Bottom content inset for the purchase-history list — 80pt.
+ *
+ * Decoded from com.ebay.mobile 6.277.0.3: the
+ * `myebay_purchase_history_recycler_content` RecyclerView declares
+ * `paddingBottom = @dimen/ui_base_padding_10x` (80dp) with
+ * `clipToPadding = false`, so the final order card clears the bottom tab bar
+ * instead of ending beneath it. `Space` has no 80pt rung (it stops at 48), so
+ * the value is named here rather than assembled from two stops; the list's
+ * `contentContainerStyle` reads this constant and never a literal.
+ */
+export const PURCHASE_HISTORY_LIST_BOTTOM_INSET = 80;
 
 function formatGroupLabel(date: Date): string {
   const now = new Date();
@@ -127,6 +142,9 @@ export default function MyOrdersScreen() {
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFetchingRef = useRef(false);
+  // The header's Find control focuses the search field the screen already has;
+  // it does not open a second search surface.
+  const searchInputRef = useRef<TextInput>(null);
 
   useEffect(() => {
     return () => {
@@ -302,6 +320,12 @@ export default function MyOrdersScreen() {
     setDebouncedQuery('');
   }, []);
 
+  // Find is the app-bar entry point into the search field this screen already
+  // renders. It focuses that field rather than navigating to another surface.
+  const handleFindOrders = useCallback(() => {
+    searchInputRef.current?.focus();
+  }, []);
+
   const orderViewModels: OrderViewModel[] = useMemo(() => {
     return orders.map((order) => {
       const role: OrderRole = order.buyerId === viewerId ? 'buyer' : 'seller';
@@ -336,6 +360,7 @@ export default function MyOrdersScreen() {
         title: order.listingTitle || 'Ordered item',
         image: order.listingImageUrl || '',
         totalGbp: order.totalGbp,
+        quantity: order.quantity,
         status: order.status,
         createdAt: order.createdAt,
         trackingNumber: order.trackingNumber,
@@ -563,7 +588,7 @@ export default function MyOrdersScreen() {
               setPaginationError(null);
               if (nextCursor) void fetchOrders(nextCursor);
             }}
-            hitSlop={HitSlop.around(16)}
+            hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="button"
             accessibilityLabel="Retry loading more orders"
           >
@@ -586,9 +611,9 @@ export default function MyOrdersScreen() {
           accessibilityRole="button"
           accessibilityLabel="Get help with an order"
         >
-          <AppIcon name="help-buoy-outline" size={15} color="textMuted" decorative />
+          <AppIcon name="help-buoy-outline" size={IconSize.sm} color="textMuted" decorative />
           <Text style={styles.supportRowText}>Get help with an order</Text>
-          <AppIcon concept="chevron-right" size={13} color="textMuted" decorative />
+          <AppIcon concept="chevron-right" size={IconSize.xs} color="textMuted" decorative />
         </Pressable>
       ) : null}
     </View>
@@ -617,39 +642,54 @@ export default function MyOrdersScreen() {
         onBack={() => navigation.goBack()}
         style={{
           paddingTop: insets.top,
-          paddingBottom: Space.sm,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colors.border }}
-        rightAction={
-          <View style={styles.headerActions}>
-            {/* Returns is where a buyer sees what they asked to send back. It is
-                a control, not a hint: it opens the list the orders screen
-                cannot show, because a return is a case, not another order. */}
-            <Pressable
-              onPress={() => navigation.navigate('MyReturns')}
-              hitSlop={HitSlop.around(22)}
-              accessibilityRole="button"
-              accessibilityLabel="Your returns"
-            >
-              <AppIcon name="return-down-back-outline" size="standard" color="textPrimary" decorative />
-            </Pressable>
-            <Pressable
-              onPress={() => setFilterSheetVisible(true)}
-              hitSlop={HitSlop.around(22)}
-              accessibilityRole="button"
-              accessibilityLabel={`Filter orders${filterSummary ? `, current filter: ${filterSummary}` : ''}`}
-            >
-              <AppIcon
-                concept="filter"
-                focused={hasActiveFilter}
-                size="standard"
-                color={hasActiveFilter ? 'brand' : 'textPrimary'}
-                decorative
-              />
-            </Pressable>
-          </View>
-        }
+          paddingBottom: 0 }}
       />
+
+      {/* App-bar action row, decoded from com.ebay.mobile's purchase-history
+          header: one row on the list container's outside background, a flat
+          text action at the start and the screen's remaining actions at the
+          end. Only controls this screen can actually perform are here — Find
+          focuses the existing search field; Returns opens the buyer's return
+          cases; Filter opens the existing filter sheet. */}
+      <View style={styles.headerActionRow} testID="orders-header-actions">
+        <Pressable
+          style={styles.headerTextAction}
+          onPress={handleFindOrders}
+          accessibilityRole="button"
+          accessibilityLabel="Find orders"
+          accessibilityHint="Focuses the order search field"
+          testID="orders-header-action-find"
+        >
+          <Text style={styles.headerActionText}>Find</Text>
+        </Pressable>
+
+        <View style={styles.headerActionEnd}>
+          {/* Returns is where a buyer sees what they asked to send back. It is
+              a control, not a hint: it opens the list the orders screen
+              cannot show, because a return is a case, not another order. */}
+          <Pressable
+            style={styles.headerTextAction}
+            onPress={() => navigation.navigate('MyReturns')}
+            accessibilityRole="button"
+            accessibilityLabel="Your returns"
+            testID="orders-header-action-returns"
+          >
+            <Text style={styles.headerActionText}>Returns</Text>
+          </Pressable>
+          <Pressable
+            style={styles.headerTextAction}
+            onPress={() => setFilterSheetVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Filter orders${filterSummary ? `, current filter: ${filterSummary}` : ''}`}
+            accessibilityState={{ selected: hasActiveFilter }}
+            testID="orders-header-action-filter"
+          >
+            <Text style={[styles.headerActionText, hasActiveFilter && styles.headerActionTextActive]}>
+              Filter
+            </Text>
+          </Pressable>
+        </View>
+      </View>
 
       <OrdersTabRail
         activeTab={activeTab}
@@ -660,7 +700,7 @@ export default function MyOrdersScreen() {
         <Pressable
           style={[styles.needsActionBanner, { backgroundColor: colors.brandSubtle }]}
           onPress={() => setFilter({ classification: 'needs_action', year: null })}
-          hitSlop={HitSlop.around(24)}
+          hitSlop={HitSlop.around(IconSize.lg)}
           accessibilityRole="button"
           accessibilityLabel={`${needsActionCount} orders need your attention. Tap to view.`}
         >
@@ -676,6 +716,7 @@ export default function MyOrdersScreen() {
         <ElevatedSurface variant="surface" style={styles.searchInputWrap}>
           <AppIcon concept="search" size="sm" color="textMuted" style={styles.searchIcon} decorative />
           <TextInput
+            ref={searchInputRef}
             style={styles.searchInput}
             placeholder="Search orders"
             placeholderTextColor={colors.textMuted}
@@ -689,7 +730,7 @@ export default function MyOrdersScreen() {
           {searchQuery.length > 0 && (
             <Pressable
               onPress={handleClearSearch}
-              hitSlop={HitSlop.around(16)}
+              hitSlop={HitSlop.around(IconSize.sm)}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
             >
@@ -704,7 +745,7 @@ export default function MyOrdersScreen() {
           <Text style={styles.filterSummaryText}>{filterSummary}</Text>
           <Pressable
             onPress={() => setFilter({ classification: 'all', year: null })}
-            hitSlop={HitSlop.around(16)}
+            hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="button"
             accessibilityLabel="Clear filters"
           >
@@ -725,7 +766,7 @@ export default function MyOrdersScreen() {
           <Text style={styles.staleBannerText}>Couldn’t refresh — showing saved orders</Text>
           <Pressable
             onPress={() => { haptics.tap(); void handleRefresh(); }}
-            hitSlop={HitSlop.around(16)}
+            hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="button"
             accessibilityLabel="Retry refreshing orders"
           >
@@ -747,7 +788,7 @@ export default function MyOrdersScreen() {
         }
         ListFooterComponent={renderListFooter}
         onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.3}
+        onEndReachedThreshold={ListPrefetch.history}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -778,15 +819,39 @@ function createStyles(colors: ThemeColors) {
   container: {
     flex: 1,
     backgroundColor: colors.background },
-  headerActions: {
+  // One app-bar row: start action, then the end actions. The row keeps the
+  // list-container-outside background the decoded eBay header uses, with the
+  // section hairline at its foot rather than between the title and the actions.
+  headerActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm,
-  },
+    justifyContent: 'space-between',
+    minHeight: Control.row,
+    paddingHorizontal: Space.smMd,
+    backgroundColor: colors.background,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border },
+  headerActionEnd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.md },
+  headerTextAction: {
+    minHeight: Control.row,
+    minWidth: Control.row,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  headerActionText: {
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    letterSpacing: TypographyV2.bodyStrong.letterSpacing,
+    color: colors.textPrimary },
+  headerActionTextActive: {
+    color: colors.brand },
   needsActionBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
     backgroundColor: colors.surface },
@@ -800,7 +865,7 @@ function createStyles(colors: ThemeColors) {
   staleBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -855,7 +920,7 @@ function createStyles(colors: ThemeColors) {
   groupHeader: {
     paddingHorizontal: Space.md,
     paddingTop: Space.lg,
-    paddingBottom: Space.xs + 2 },
+    paddingBottom: Space.xsSm },
   groupHeaderText: {
     fontSize: TypographyV2.label.size,
     lineHeight: TypographyV2.label.lineHeight,
@@ -863,7 +928,8 @@ function createStyles(colors: ThemeColors) {
     letterSpacing: TypographyV2.label.letterSpacing,
     color: colors.textMuted },
   listContent: {
-    paddingBottom: Space.xl },
+    // 80pt of scroll-content inset, so the last order card clears the tab bar.
+    paddingBottom: PURCHASE_HISTORY_LIST_BOTTOM_INSET },
   separator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.borderSubtle,
@@ -930,10 +996,10 @@ function createStyles(colors: ThemeColors) {
   supportRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginHorizontal: Space.md,
     marginTop: Space.xs,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderSubtle },
   supportRowText: {

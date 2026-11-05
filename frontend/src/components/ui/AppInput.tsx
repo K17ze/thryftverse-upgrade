@@ -9,7 +9,7 @@ import {
   TextStyle,
   View,
   ViewStyle } from 'react-native';
-import { Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -84,6 +84,7 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
     variant = 'default',
     accessibilityLabel: passedAccessibilityLabel,
     accessibilityLabelledBy: passedAccessibilityLabelledBy,
+    accessibilityHint: passedAccessibilityHint,
     ...rest
   },
   ref
@@ -107,8 +108,8 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
         case 'outline':
           return {
             backgroundColor: 'transparent',
-            borderWidth: Stroke.standard,
-            borderRadius: Radius.lg };
+            borderWidth: isFocused ? Stroke.soft : Stroke.standard,
+            borderRadius: Radius.xl };
         case 'underline':
           return {
             backgroundColor: 'transparent',
@@ -120,18 +121,22 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
         default:
           return {
             backgroundColor: colors.surfaceAlt,
-            borderWidth: isFocused ? Stroke.standard : 0,
-            borderRadius: Radius.lg };
+            borderWidth: isFocused ? Stroke.soft : 0,
+            borderRadius: Radius.xl };
       }
     })();
 
-    const resolvedMinHeight = minHeight ?? (multiline ? 120 : 52);
+    const resolvedMinHeight = minHeight ?? (multiline ? 120 : Control.row);
     const leftIconColor = hasError ? colors.dangerText : isFocused ? colors.brand : colors.textMuted;
+    // The visible supporting line is the hint; an error replaces it. Never
+    // announce copy the user cannot see (CO-9).
+    const resolvedHint = passedAccessibilityHint ?? (hasError ? errorText : helperText);
 
     return (
       <View style={[sectionStyles.container, containerStyle]}>
         {label ? (
           <Text
+            nativeID={labelId}
             style={[
               sectionStyles.label,
               { color: hasError ? colors.dangerText : isFocused ? colors.brand : colors.textSecondary },
@@ -168,6 +173,10 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
             placeholder={placeholder}
             placeholderTextColor={placeholderTextColor ?? colors.textMuted}
             multiline={multiline}
+            accessibilityLabel={passedAccessibilityLabel ?? label ?? placeholder}
+            accessibilityLabelledBy={label ? (passedAccessibilityLabelledBy ?? labelId) : passedAccessibilityLabelledBy}
+            accessibilityHint={resolvedHint}
+            accessibilityState={{ disabled: !editable }}
             aria-invalid={hasError || undefined}
             onFocus={(e) => { setIsFocused(true); onFocus?.(e); }}
             onBlur={(e) => { setIsFocused(false); onBlur?.(e); }}
@@ -201,8 +210,8 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
       case 'outline':
         return {
           backgroundColor: 'transparent',
-          borderWidth: Stroke.standard,
-          borderRadius: Radius.lg };
+          borderWidth: isFocused ? Stroke.soft : Stroke.standard,
+          borderRadius: Radius.xl };
       case 'underline':
         return {
           backgroundColor: 'transparent',
@@ -214,8 +223,8 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
       default:
         return {
           backgroundColor: colors.input,
-          borderWidth: Stroke.standard,
-          borderRadius: Radius.lg };
+          borderWidth: isFocused ? Stroke.soft : Stroke.standard,
+          borderRadius: Radius.xl };
     }
   })();
 
@@ -224,6 +233,9 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
     : isFocused
       ? colors.brand
       : colors.border;
+  // Mirrors the section variant: the hint is the visible helper line, or the
+  // error that replaced it (CO-9).
+  const resolvedHint = passedAccessibilityHint ?? (hasError ? errorText : helperText);
 
   return (
     <View style={containerStyle}>
@@ -252,6 +264,8 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
           style={[styles.input, { color: colors.textPrimary }, inputStyle]}
           accessibilityLabel={passedAccessibilityLabel ?? label ?? placeholder}
           accessibilityLabelledBy={label ? (passedAccessibilityLabelledBy ?? labelId) : passedAccessibilityLabelledBy}
+          accessibilityHint={resolvedHint}
+          accessibilityState={{ disabled: !editable }}
           aria-invalid={hasError || undefined}
           onFocus={(e) => { setIsFocused(true); onFocus?.(e); }}
           onBlur={(e) => { setIsFocused(false); onBlur?.(e); }}
@@ -276,15 +290,18 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.metaCopy.size,
     lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
-    letterSpacing: 0 },
+    letterSpacing: TypographyV2.metaCopy.letterSpacing },
   inputWrap: {
-    paddingHorizontal: 14,
-    minHeight: 48,
+    // `comp_textfield_horizontal_padding` = 16dp and the no-label field is 48dp
+    // (`comp_textfield_min_height_no_label`); the field boundary rounds at the
+    // references' `field_rounding` = 16dp (`Radius.xl` in the appearance blocks).
+    paddingHorizontal: Space.md,
+    minHeight: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm },
   inputWrapDisabled: {
-    opacity: 0.6 },
+    opacity: State.disabledInputOpacity },
   prefixText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },
@@ -314,14 +331,14 @@ const sectionStyles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     marginBottom: Space.sm,
-    letterSpacing: 0.2 },
+    letterSpacing: TypographyV2.meta.letterSpacing },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Space.md,
     gap: Space.sm },
   inputRowDisabled: {
-    opacity: 0.55 },
+    opacity: State.disabledInputOpacity },
   leftIcon: {
     marginRight: Space.xxs },
   prefixText: {

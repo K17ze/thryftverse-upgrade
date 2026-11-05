@@ -59,6 +59,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm },
   sheetHandle: {
     width: Space.xxl,
-    height: Space.xs / 2 + 1,
+    height: Space.xxs + 1,
     borderRadius: Radius.full,
     alignSelf: 'center' } });

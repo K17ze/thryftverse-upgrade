@@ -6,7 +6,7 @@ import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography, Space, Radius } from '../../theme/designTokens';
+import { Typography, Space, Radius, GlyphShadow } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface Props {
@@ -28,10 +28,12 @@ export function VisualCategoryTile({
   const { colors, isDark } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: SCREEN_W } = useWindowDimensions();
+  // One media radius at every size — Radius.xl (16pt), the canonical tile
+  // shape. Scale changes type, not shape.
   const SIZE_MAP = {
-    large: { width: SCREEN_W - Space.md * 2, height: 180, titleSize: TypographyV2.screenTitle.size, radius: Radius.xl },
-    medium: { width: (SCREEN_W - Space.md * 2 - Space.sm) / 2, height: 140, titleSize: TypographyV2.itemTitle.size, radius: Radius.lg },
-    small: { width: (SCREEN_W - Space.md * 2 - Space.sm * 2) / 3, height: 110, titleSize: TypographyV2.body.size, radius: Radius.md } };
+    large: { width: SCREEN_W - Space.xl, height: 180, titleRole: TypographyV2.screenTitle, radius: Radius.xl },
+    medium: { width: (SCREEN_W - Space.xl - Space.sm) / 2, height: 140, titleRole: TypographyV2.itemTitle, radius: Radius.xl },
+    small: { width: (SCREEN_W - Space.xl - Space.md) / 3, height: 110, titleRole: TypographyV2.body, radius: Radius.xl } };
   const dims = SIZE_MAP[size];
 
   const GRADIENT_OVERLAYS: readonly [string, string] = isDark
@@ -63,7 +65,7 @@ export function VisualCategoryTile({
       />
 
       <View style={styles.textOverlay}>
-        <Text style={[styles.title, { fontSize: dims.titleSize }]} numberOfLines={1}>{title}</Text>
+        <Text style={[styles.title, { fontSize: dims.titleRole.size, letterSpacing: dims.titleRole.letterSpacing }]} numberOfLines={1}>{title}</Text>
         {subtitle ? (
           <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
         ) : null}
@@ -89,22 +91,17 @@ function createStyles(colors: ThemeColors) {
     bottom: 0,
     left: 0,
     right: 0,
-    padding: 14 },
+    padding: Space.smMd },
   title: {
     fontFamily: Typography.family.bold,
     color: colors.scrimTextPrimary,
-    letterSpacing: -0.3,
-    textShadowColor: colors.shadow,
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3 },
+    ...GlyphShadow.title },
   subtitle: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
     color: colors.scrimTextSecondary,
     marginTop: Space.xxs,
-    textShadowColor: colors.shadow,
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2 },
+    ...GlyphShadow.label },
   countRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -114,5 +111,5 @@ function createStyles(colors: ThemeColors) {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
     color: colors.scrimTextSecondary,
-    letterSpacing: 0.2 } });
+    letterSpacing: TypographyV2.meta.letterSpacing } });
 }

@@ -145,7 +145,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     creatorAvatar: {
       width: Space.xl + Space.sm,
       height: Space.xl + Space.sm,
@@ -155,7 +155,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       overflow: 'hidden' },
     creatorAvatarImg: { width: Space.xl + Space.sm, height: Space.xl + Space.sm, borderRadius: Radius.xxl },
-    creatorInfo: { flex: 1, gap: Space.xs - 2 },
+    creatorInfo: { flex: 1, gap: Space.xxs },
     creatorName: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -166,7 +166,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted },
     followBtn: {
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm - 2,
+      paddingVertical: Space.xsSm,
       borderRadius: Radius.full,
       backgroundColor: colors.brand },
     followBtnActive: {

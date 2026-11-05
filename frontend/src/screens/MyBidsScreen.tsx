@@ -18,17 +18,17 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
 import { Meta, Body, BodyEmphasis } from '../components/ui/Text';
 import { Space, Radius, Typography, Control, LetterSpacing } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { getMyAuctionBids, getWatchlist, listAuctions, type MyAuctionBid, type MarketAuction } from '../services/marketApi';
 import { haptics } from '../utils/haptics';
 import { useBucketedServerClock } from '../hooks/useServerClock';
-import { useCurrencyContext } from '../context/CurrencyContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { ListPrefetch } from '../constants/listPrefetch';
 
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
-type BidFilter = 'all' | 'active' | 'watching' | 'leading' | 'outbid' | 'won' | 'lost';
+type BidFilter = 'active' | 'won' | 'lost' | 'watching';
 
 type ActivityItem = {
   id: string;
@@ -124,7 +124,7 @@ function bidToActivity(b: MyAuctionBid): ActivityItem {
 
 function getStateInfo(state: ActivityItem['bidState'], colors: ThemeColors): { label: string; color: string; icon: keyof typeof Ionicons.glyphMap; nextAction: string } {
   if (state === 'won') return { label: 'Won', color: colors.successText, icon: 'trophy-outline', nextAction: 'View result' };
-  if (state === 'lost') return { label: 'Lost', color: colors.textMuted, icon: 'close-circle-outline', nextAction: 'Browse more' };
+  if (state === 'lost') return { label: 'Lost', color: colors.textMuted, icon: 'close-circle-outline', nextAction: 'View result' };
   if (state === 'outbid') return { label: "You're outbid", color: colors.dangerText, icon: 'trending-down', nextAction: 'Bid again' };
   if (state === 'leading') return { label: "You're winning", color: colors.successText, icon: 'trending-up', nextAction: 'View auction' };
   if (state === 'watching') return { label: 'Watching', color: colors.textSecondary, icon: 'eye-outline', nextAction: 'View auction' };
@@ -153,7 +153,6 @@ export default function MyBidsScreen() {
   const { colors, isDark } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
-  const { currencyCode } = useCurrencyContext();
   const { isOffline } = useConnectivity();
   // commerce namespace — activity keys live under commerce.auction.activity.*
   // (eBay `myebay_auction_bids_count` grammar: a real bid tally on the row).
@@ -316,7 +315,7 @@ export default function MyBidsScreen() {
           <BodyEmphasis style={styles.activityTitle} numberOfLines={1}>{item.title}</BodyEmphasis>
           <View style={styles.activityStateRow}>
             <AppIcon name={stateInfo.icon} size="xs" color={stateInfo.color} decorative />
-            <Text style={[styles.activityState, { color: stateInfo.color }]}>
+            <Text style={[styles.activityState, { color: stateInfo.color }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {stateInfo.label}
             </Text>
           </View>
@@ -341,20 +340,20 @@ export default function MyBidsScreen() {
           <View style={styles.activityMetaRow}>
             <View style={styles.activityMetaCol}>
               <Meta style={styles.activityMetaLabel}>Time</Meta>
-              <Text style={styles.activityMetaValue}>{formatActivityTime(item.endsAt, item.lifecycle, minuteClock)}</Text>
+              <Text style={styles.activityMetaValue} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{formatActivityTime(item.endsAt, item.lifecycle, minuteClock)}</Text>
             </View>
             {/* eBay `myebay_auction_bids_count` — the market heat on the
                 auction is a decision fact on both bid and watch rows. */}
             {item.bidCount > 0 && (
               <View style={styles.activityMetaCol}>
                 <Meta style={styles.activityMetaLabel}>{t('auction.activity.bidsLabel')}</Meta>
-                <Text style={styles.activityMetaValue}>{item.bidCount}</Text>
+                <Text style={styles.activityMetaValue} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{item.bidCount}</Text>
               </View>
             )}
             {(item.bidState === 'won' || item.bidState === 'lost') && (
               <View style={styles.activityMetaCol}>
                 <Meta style={styles.activityMetaLabel}>Result</Meta>
-                <Text style={[styles.activityMetaValue, { color: stateInfo.color }]}>
+                <Text style={[styles.activityMetaValue, { color: stateInfo.color }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {item.bidState === 'won' ? 'Won' : 'Lost'}
                 </Text>
               </View>
@@ -369,12 +368,12 @@ export default function MyBidsScreen() {
                 accessibilityLabel={`Bid again on ${item.title}`}
               >
                 <AppIcon concept="trending" variant="filled" size="micro" color="textInverse" decorative />
-                <Text style={styles.bidAgainText}>Bid again</Text>
+                <Text style={styles.bidAgainText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Bid again</Text>
               </AnimatedPressable>
             )}
             {item.bidState !== 'outbid' && (
               <View style={styles.activityNextRow}>
-                <Text style={styles.activityNextText}>{stateInfo.nextAction}</Text>
+                <Text style={styles.activityNextText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{stateInfo.nextAction}</Text>
                 <AppIcon concept="chevron-right" size="xs" color="brand" decorative />
               </View>
             )}
@@ -387,7 +386,6 @@ export default function MyBidsScreen() {
     styles,
     navigation,
     formatFromFiat,
-    currencyCode,
     t,
   ]);
 
@@ -413,7 +411,7 @@ export default function MyBidsScreen() {
               accessibilityLabel={opt.accessibilityLabel}
               accessibilityState={{ selected: filter === opt.value }}
             >
-              <Text style={[styles.stateRailText, filter === opt.value && styles.stateRailTextActive]}>
+              <Text style={[styles.stateRailText, filter === opt.value && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {opt.label}
               </Text>
             </AnimatedPressable>
@@ -426,22 +424,26 @@ export default function MyBidsScreen() {
             accessibilityLabel={WATCHING_FILTER.accessibilityLabel}
             accessibilityState={{ selected: filter === WATCHING_FILTER.value }}
           >
-            <Text style={[styles.stateRailText, filter === WATCHING_FILTER.value && styles.stateRailTextActive]}>
+            <Text style={[styles.stateRailText, filter === WATCHING_FILTER.value && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {WATCHING_FILTER.label}
             </Text>
           </AnimatedPressable>
           {/* Ending-soonest sort toggle — integrated into filter rail */}
-          {(filter === 'all' || filter === 'active' || filter === 'outbid' || filter === 'leading') && items.length > 1 && (
+          {filter === 'active' && items.length > 1 && (
             <>
               <Pressable
                 style={[styles.stateRailTab, styles.sortChip, endingSoonest && styles.stateRailTabActive]}
                 onPress={() => { haptics.selection(); setEndingSoonest((v) => !v); }}
-                accessibilityRole="button"
-                accessibilityLabel={endingSoonest ? 'Stop sorting by ending soonest' : 'Sort by ending soonest'}
+                // A toggle is a switch: VoiceOver ignores `checked` on a
+                // button, so the sort state was silent. Static label names the
+                // setting; the checked state carries on/off.
+                accessibilityRole="switch"
+                accessibilityLabel="Ending soonest"
+                accessibilityHint="Sorts bids by auctions ending soonest"
                 accessibilityState={{ checked: endingSoonest }}
               >
                 <AppIcon concept="pending" size="xs" color={endingSoonest ? 'textPrimary' : 'textMuted'} decorative />
-                <Text style={[styles.stateRailText, endingSoonest && styles.stateRailTextActive]}>
+                <Text style={[styles.stateRailText, endingSoonest && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   Ending soonest
                 </Text>
               </Pressable>
@@ -459,7 +461,7 @@ export default function MyBidsScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         onEndReached={loadMore}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={ListPrefetch.feed}
         renderItem={renderBidItem}
         ListEmptyComponent={
           loading ? (
@@ -544,8 +546,6 @@ function createStyles(colors: ThemeColors) {
     borderBottomColor: 'transparent' },
   stateRailTabActive: {
     borderBottomColor: colors.brand },
-  stateRailTabPressed: {
-    opacity: 0.62 },
   stateRailText: {
     fontSize: TypographyV2.meta.size,
     color: colors.textSecondary,
@@ -556,7 +556,7 @@ function createStyles(colors: ThemeColors) {
   sortChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1 },
+    gap: Space.xxs + 1 },
   listContent: {
     paddingHorizontal: Space.md,
     paddingBottom: Space.xl },
@@ -575,16 +575,16 @@ function createStyles(colors: ThemeColors) {
   activityImageWrap: {
     marginRight: Space.sm },
   activityImage: {
-    width: Space.xxl + Space.xxl + Space.xl - 8,
-    height: Space.xxl + Space.xxl + Space.xl - 8,
+    width: Space.xxl + Space.xxl + Space.lg,
+    height: Space.xxl + Space.xxl + Space.lg,
     borderRadius: Radius.md },
   activityImageContainer: {
-    width: Space.xxl + Space.xxl + Space.xl - 8,
-    height: Space.xxl + Space.xxl + Space.xl - 8,
+    width: Space.xxl + Space.xxl + Space.lg,
+    height: Space.xxl + Space.xxl + Space.lg,
     borderRadius: Radius.md },
   activityImagePlaceholder: {
-    width: Space.xxl + Space.xxl + Space.xl - 8,
-    height: Space.xxl + Space.xxl + Space.xl - 8,
+    width: Space.xxl + Space.xxl + Space.lg,
+    height: Space.xxl + Space.xxl + Space.lg,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
@@ -599,7 +599,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    marginBottom: Space.xs + 2 },
+    marginBottom: Space.xsSm },
   activityState: {
     fontSize: TypographyV2.meta.size,
     fontWeight: '600',
@@ -618,7 +618,7 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
-    marginBottom: Space.xs / 2 },
+    marginBottom: Space.xxs },
   activityPriceValue: {
     fontSize: TypographyV2.body.size,
     fontWeight: '600',
@@ -645,7 +645,7 @@ function createStyles(colors: ThemeColors) {
   activityNextRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
+    gap: Space.xxs + 1,
     marginLeft: 'auto' },
   activityNextText: {
     fontSize: TypographyV2.meta.size,
@@ -654,11 +654,11 @@ function createStyles(colors: ThemeColors) {
   bidAgainBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
+    gap: Space.xxs + 1,
     backgroundColor: colors.danger,
     borderRadius: Radius.full,
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.xs + 2,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xsSm,
     minHeight: Control.chromeCompact,
     marginLeft: 'auto' },
   bidAgainText: {

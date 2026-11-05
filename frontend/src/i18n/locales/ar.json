@@ -70,6 +70,9 @@
       "closePickerHint": "إغلاق ورقة المنتقي",
       "goBack": "رجوع",
       "backHint": "يعود إلى الشاشة السابقة"
+    },
+    "filters": {
+      "removeSellerRating": "إزالة عامل التصفية الخاص بتقييم البائع"
     }
   },
   "home": {
@@ -188,6 +191,27 @@
     "follow": {
       "following": "يتابع",
       "follow": "متابعة"
+    }
+  },
+  "filters": {
+    "sizes": {
+      "searchPlaceholder": "ابحث عن المقاسات",
+      "clearA11y": "مسح البحث عن المقاسات"
+    },
+    "sections": {
+      "sellerRating": "تقييم البائع"
+    },
+    "sellerRating": {
+      "any": "الكل",
+      "anyA11y": "أي تقييم للبائع",
+      "fourAndUp": "4★ فأكثر",
+      "fourAndUpA11y": "تقييم البائع 4 من 5 أو أعلى",
+      "fourPointEightAndUp": "4.8★ فأكثر",
+      "fourPointEightAndUpA11y": "تقييم البائع 4.8 من 5 أو أعلى",
+      "unratedNote": "لا يظهر البائعون الذين ليس لديهم تقييم."
+    },
+    "applied": {
+      "sellerRating": "{{rating}}★ فأكثر"
     }
   },
   "settings": {
@@ -362,13 +386,23 @@
     }
   },
   "profile": {
-    "userProfile": "ملف {{name}} الشخصي"
+    "userProfile": "ملف {{name}} الشخصي",
+    "tabs": {
+      "boards": "لوحات"
+    },
+    "states": {
+      "loadingBoards": "جارٍ تحميل اللوحات",
+      "loadErrorBoards": "تعذّر تحميل اللوحات",
+      "emptyBoardsTitle": "{{username}} لم ينشئ أي لوحات بعد…",
+      "emptyBoardsBody": ""
+    }
   },
   "listing": {
     "create": {
       "title": "بيع",
       "createListing": "إنشاء إدراج",
       "editTitle": "تعديل الإدراج",
+      "errorValidWeight": "أدخل وزناً صالحاً حتى 1000 كجم.",
       "listingTitle": "العنوان",
       "description": "الوصف",
       "price": "السعر",
@@ -435,6 +469,13 @@
       "titlePlaceholder": "مثال: سترة جينز ليفاي 501 كلاسيكية",
       "descriptionPlaceholder": "صف حالة المنتج ومقاسه وتفاصيله",
       "selectCategory": "اختر الفئة",
+      "selectSubcategory": "اختر النوع",
+      "sustainability": "الاستدامة",
+      "materialComposition": "تركيبة الخامة",
+      "materialPlaceholder": "مثال: 80% قطن، 20% بوليستر",
+      "weight": "الوزن (كجم)",
+      "weightPlaceholder": "مثال: 0.45",
+      "impactHelper": "يُستخدم لتقدير الأثر البيئي للمنتج.",
       "selectCondition": "اختر الحالة",
       "selectSize": "اختر المقاس",
       "selectBrand": "اختر العلامة التجارية",
@@ -489,7 +530,8 @@
       "removeAttachment": "إزالة المرفق",
       "addAttachment": "إضافة مرفق",
       "openCamera": "فتح الكاميرا",
-      "quickReply": "رد سريع: {{label}}"
+      "quickReply": "رد سريع: {{label}}",
+      "attachmentPreviewA11y": "معاينة المرفق {{index}}"
     },
     "conversation": {
       "title": "الرسائل",
@@ -539,7 +581,9 @@
       "listingHint": "يفتح صفحة تفاصيل الإدراج",
       "scrollToBottom": "التمرير إلى الأسفل{{unread}}",
       "scrollToBottomHint": "يتمرير إلى أحدث رسالة",
-      "unread": "، {{count}} غير مقروء"
+      "unread": "، {{count}} غير مقروء",
+      "boughtBefore": "سبق أن اشتريت من هذا البائع",
+      "soldBefore": "سبق أن بعت لهذا المشتري"
     },
     "requests": {
       "title": "طلبات الرسائل",
@@ -801,6 +845,7 @@
       "subtotal": "المجموع الفرعي",
       "shipping": "الشحن",
       "tax": "الضريبة",
+      "vatIncluded": "الضريبة مشمولة",
       "total": "الإجمالي",
       "payNow": "ادفع الآن",
       "paymentMethod": "طريقة الدفع",
@@ -1154,6 +1199,7 @@
     "tabs": {
       "shop": "المتجر",
       "looks": "الإطلالات",
+      "boards": "لوحات",
       "about": "حول",
       "reviews": "التقييمات"
     },
@@ -1173,6 +1219,14 @@
       "emptyTitle": "لا توجد إطلالات بعد",
       "emptySubtitle": "أنشئ إطلالتك الأولى لإبراز أسلوبك.",
       "createLook": "إنشاء إطلالة"
+    },
+    "boards": {
+      "errorTitle": "تعذّر تحميل لوحاتك",
+      "errorSubtitle": "تحقق من اتصالك وحاول مرة أخرى.",
+      "tryAgain": "حاول مرة أخرى",
+      "emptyTitle": "لا توجد لوحات بعد",
+      "emptySubtitle": "أنشئ لوحتك الأولى لجمع مصادر إلهامك.",
+      "createBoard": "إنشاء لوحة"
     },
     "about": {
       "coOwnPortfolio": "محفظة الملكية المشتركة",
@@ -1231,6 +1285,7 @@
       "holidayMode": "وضع العطلة مفعّل — اضغط للإدارة",
       "importListingsHint": "ابدأ استيراد كتالوج من eBay أو ملف",
       "loadingLooks": "جارٍ تحميل إطلالاتك",
+      "loadingBoards": "جارٍ تحميل لوحاتك",
       "viewCoOwnPortfolio": "عرض محفظة الملكية المشتركة",
       "viewCoOwnPortfolioHint": "يفتح مركز حيازات الملكية المشتركة",
       "dismissCompletion": "تجاهل مطالبة إكمال الملف الشخصي",
@@ -2129,28 +2184,28 @@
   },
   "creator": {
     "effects": {
-     "title": "تأثيرات",
-     "closeHint": "يغلق لوحة التأثيرات",
-     "done": "تم",
-     "doneHint": "إغلاق لوحة التأثيرات",
-     "styleEntry": "تأثيرات الأنماط",
-     "styleEntryHint": "تصفّح تأثيرات الصورة",
-     "rail": "إعدادات مسبقة للفلاتر",
-     "railHint": "اسحب أفقيًا لتصفّح الفلاتر. اضغط مع الاستمرار للمقارنة بالصورة الأصلية.",
-     "intensity": "شدة الفلتر",
-     "intensityHint": "يعدّل شدة الفلتر",
-     "none": "بدون فلتر",
-     "noneHint": "يزيل أي فلتر مطبَّق",
-     "thumbLabel": "معاينة فلتر {{name}}",
-     "thumbHint": "يطبِّق فلتر {{name}} على صورتك",
-     "auto": "تلقائي",
-     "applied": "تم التطبيق",
-     "autoLabel": "تصحيح الألوان التلقائي",
-     "autoRemoveHint": "يزيل تصحيح الألوان التلقائي",
-     "autoApplyHint": "يطبِّق تصحيح الألوان بلمسة واحدة",
-     "empty": "اختر صورة"
-  },
-   "adjust": {
+      "title": "تأثيرات",
+      "closeHint": "يغلق لوحة التأثيرات",
+      "done": "تم",
+      "doneHint": "إغلاق لوحة التأثيرات",
+      "styleEntry": "تأثيرات الأنماط",
+      "styleEntryHint": "تصفّح تأثيرات الصورة",
+      "rail": "إعدادات مسبقة للفلاتر",
+      "railHint": "اسحب أفقيًا لتصفّح الفلاتر. اضغط مع الاستمرار للمقارنة بالصورة الأصلية.",
+      "intensity": "شدة الفلتر",
+      "intensityHint": "يعدّل شدة الفلتر",
+      "none": "بدون فلتر",
+      "noneHint": "يزيل أي فلتر مطبَّق",
+      "thumbLabel": "معاينة فلتر {{name}}",
+      "thumbHint": "يطبِّق فلتر {{name}} على صورتك",
+      "auto": "تلقائي",
+      "applied": "تم التطبيق",
+      "autoLabel": "تصحيح الألوان التلقائي",
+      "autoRemoveHint": "يزيل تصحيح الألوان التلقائي",
+      "autoApplyHint": "يطبِّق تصحيح الألوان بلمسة واحدة",
+      "empty": "اختر صورة"
+    },
+    "adjust": {
       "exposure": "التعريض",
       "contrast": "التباين",
       "highlights": "الإضاءات",
@@ -2505,18 +2560,18 @@
     }
   },
   "ageGate": {
-      "statement": "يجب أن يكون عمرك 18 عامًا أو أكثر لاستخدام Thryftverse.",
-      "declaration": "هذا إقرار ذاتي يُحفظ على جهازك. قد تتطلب بعض الميزات التحقق من العمر لاحقًا.",
-      "confirm": "عمري 18 عامًا أو أكثر",
-      "confirmLabel": "تأكيد أن عمري 18 عامًا أو أكثر",
-      "confirmHint": "يؤكد أن عمرك لا يقل عن 18 عامًا ويكمل إلى السوق",
-      "under": "عمري أقل من 18 عامًا",
-      "underLabel": "أخبرنا أن عمري أقل من 18 عامًا",
-      "underHint": "يوضح أنك دون السن المطلوبة",
-      "deniedTitle": "Thryftverse لمن هم 18 عامًا وأكثر",
-      "deniedBody": "هذا التطبيق متاح فقط لمن هم في سن 18 عامًا أو أكثر.",
-      "close": "إغلاق التطبيق",
-      "iosCloseHint": "اسحب من أسفل الشاشة لإغلاق التطبيق."
+    "statement": "يجب أن يكون عمرك 18 عامًا أو أكثر لاستخدام Thryftverse.",
+    "declaration": "هذا إقرار ذاتي يُحفظ على جهازك. قد تتطلب بعض الميزات التحقق من العمر لاحقًا.",
+    "confirm": "عمري 18 عامًا أو أكثر",
+    "confirmLabel": "تأكيد أن عمري 18 عامًا أو أكثر",
+    "confirmHint": "يؤكد أن عمرك لا يقل عن 18 عامًا ويكمل إلى السوق",
+    "under": "عمري أقل من 18 عامًا",
+    "underLabel": "أخبرنا أن عمري أقل من 18 عامًا",
+    "underHint": "يوضح أنك دون السن المطلوبة",
+    "deniedTitle": "Thryftverse لمن هم 18 عامًا وأكثر",
+    "deniedBody": "هذا التطبيق متاح فقط لمن هم في سن 18 عامًا أو أكثر.",
+    "close": "إغلاق التطبيق",
+    "iosCloseHint": "اسحب من أسفل الشاشة لإغلاق التطبيق."
   },
   "pulseFeed": {
     "filter": {
@@ -2566,6 +2621,86 @@
         "opsAlert": "تنبيه الخدمة",
         "safetyOutcome": "اكتملت مراجعة السلامة"
       }
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "اختر النوع",
+    "field": {
+      "subcategory": "النوع"
+    },
+    "a11y": {
+      "selectSubcategory": "اختر النوع"
+    }
+  },
+  "preview": {
+    "spec": {
+      "subcategory": "الفئة الفرعية",
+      "sustainability": "الاستدامة",
+      "offers": "العروض"
+    },
+    "section": {
+      "auction": "المزاد"
+    },
+    "auction": {
+      "startingBid": "سعر البداية",
+      "reserve": "سعر الاحتياط",
+      "duration": "المدة",
+      "hours": "{{hours}} س"
+    },
+    "offers": {
+      "accepted": "يقبل العروض",
+      "notAccepted": "لا يقبل العروض",
+      "abovePct": "يقبل العروض من {{pct}}% من السعر"
+    }
+  },
+  "sell": {
+    "form": {
+      "fields": {
+        "title": "العنوان",
+        "description": "الوصف",
+        "price": "السعر",
+        "category": "الفئة",
+        "subcategory": "الفئة الفرعية",
+        "brand": "العلامة التجارية",
+        "size": "المقاس",
+        "condition": "الحالة",
+        "images": "الصور",
+        "shippingMethod": "طريقة الشحن",
+        "shippingPayer": "دافع الشحن"
+      },
+      "ready": "جاهز للنشر",
+      "missing": "مفقود: {{fields}}",
+      "suggested": "مقترح: {{fields}}",
+      "counter": "{{count}}/{{max}}"
+    },
+    "templates": {
+      "label": "قوالب الإدراج",
+      "hint": "أعد استخدام التفاصيل المحفوظة — تبقى صورك مع هذا المنتج",
+      "subtitle": "أعد استخدام تفاصيل الإدراج. يبقى عنوانك ووسائطك مع هذا المنتج.",
+      "namePlaceholder": "اسم القالب",
+      "nameA11y": "اسم القالب",
+      "save": "حفظ التفاصيل الحالية كقالب",
+      "applyA11y": "تطبيق {{name}}",
+      "delete": "حذف",
+      "deleteA11y": "حذف القالب {{name}}",
+      "actionFailed": "فشل إجراء القالب"
+    },
+    "quickActions": {
+      "bulkA11y": "إدراج جماعي — أدرج عدة منتجات دفعة واحدة",
+      "bulkHint": "يفتح أداة الإدراج الجماعي",
+      "inventoryA11y": "لوحة المخزون",
+      "inventoryHint": "يفتح شاشة إدارة المخزون",
+      "hubA11y": "مركز البائع",
+      "hubHint": "يفتح لوحة مركز البائع"
+    },
+    "sustainability": {
+      "label": "الاستدامة"
+    },
+    "authPhotos": {
+      "add": "أضف صورة توثيق",
+      "addHint": "يفتح مكتبة الصور",
+      "remove": "إزالة صورة التوثيق",
+      "photoA11y": "صورة التوثيق {{index}}"
     }
   }
 }

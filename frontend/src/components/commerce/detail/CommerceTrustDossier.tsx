@@ -188,15 +188,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     minHeight: Control.row,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'transparent', // overridden inline with theme color
   },
   trustFactDot: {
-    width: Space.xs + 2,
-    height: Space.xs + 2,
-    borderRadius: (Space.xs + 2) / 2,
+    width: Space.xsSm,
+    height: Space.xsSm,
+    borderRadius: (Space.xsSm) / 2,
     flexShrink: 0,
   },
   trustFactText: {

@@ -14,6 +14,7 @@ import { AnalyticsPortfolio } from '../components/seller/analytics/AnalyticsPort
 import { AnalyticsListings } from '../components/seller/analytics/AnalyticsListings';
 import { AnalyticsListingScope } from '../components/seller/analytics/AnalyticsListingScope';
 import { readerLocale } from '../utils/readerLocale';
+import { IconSize } from '../theme/iconTokens';
 export type { MetricDimension, ChartViewMode } from '../components/seller/analytics/useSellerAnalytics';
 
 /**
@@ -199,7 +200,7 @@ export default function SellerAnalyticsScreen() {
                 accessibilityLabel={`Period: ${opt.label}`}
                 accessibilityHint={`Filters analytics to the last ${opt.label}`}
                 accessibilityState={{ selected: isActive }}
-                hitSlop={HitSlop.around(24)}
+                hitSlop={HitSlop.around(IconSize.lg)}
               >
                 <Text
                   style={[
@@ -226,7 +227,7 @@ export default function SellerAnalyticsScreen() {
               accessibilityLabel="Custom date range"
               accessibilityHint="Opens a date picker to select a custom analytics range"
               accessibilityState={{ selected: isCustom }}
-              hitSlop={HitSlop.around(24)}
+              hitSlop={HitSlop.around(IconSize.lg)}
             >
               <Text
                 style={[

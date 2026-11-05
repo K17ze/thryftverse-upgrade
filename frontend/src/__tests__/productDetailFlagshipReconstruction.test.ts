@@ -314,7 +314,7 @@ describe('product-detail-flagship-reconstruction: Co-Own order book typography',
     // The invariant is unchanged: the row speaks the exact figure it draws. It is now the same string in
     // both places (one formatted value per level, grouped in the reader's digit grouping), so the pinned
     // expression is the shared one rather than a per-surface call to a fixed-dot-decimal formatter.
-    expect(src).toContain('levelPriceText} 1ZE');
+    expect(src).toContain('levelPriceText} GBP');
     expect(src).toContain('const levelPriceText = groupedNumber(level.price, 2)');
   });
 

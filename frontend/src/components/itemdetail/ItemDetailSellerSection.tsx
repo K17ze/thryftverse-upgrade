@@ -118,6 +118,12 @@ export function ItemDetailSellerSection({
   );
 }
 
+// Rail card width — the product-rail tile convention shared with
+// components/product (RecommendationRail, SeenInLooksRail): one fixed
+// tile width so every PDP rail lines up. Named here until the theme
+// publishes a shared rail-tile token.
+const SELLER_RAIL_CARD_WIDTH = 160;
+
 const styles = StyleSheet.create({
   // ── Seller row ──
   // The seller row is a distinct group from the identity chapter.
@@ -160,6 +166,6 @@ const styles = StyleSheet.create({
     gap: Space.sm,
   },
   railCardWrap: {
-    width: 160,
+    width: SELLER_RAIL_CARD_WIDTH,
   },
 });

@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginBottom: Space.xs - 2 },
+    marginBottom: Space.xxs },
   heroValue: {
     fontSize: TypographyV2.priceHero.size,
     lineHeight: TypographyV2.priceHero.lineHeight,
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth },
   balanceLabel: {
     fontSize: TypographyV2.body.size,
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   scheduleItemAmount: {
     fontSize: TypographyV2.priceList.size,
     lineHeight: TypographyV2.priceList.lineHeight,

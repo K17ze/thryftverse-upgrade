@@ -12,6 +12,7 @@ import type { InventoryScreenStyles } from './inventoryScreenStyles';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { ListPrefetch } from '../../constants/listPrefetch';
 
 export interface InventoryListProps {
   listings: ListingApiItem[];
@@ -87,7 +88,7 @@ export function InventoryList({
       contentContainerStyle={styles.listContent}
       showsVerticalScrollIndicator={false}
       onEndReached={onEndReached}
-      onEndReachedThreshold={0.5}
+      onEndReachedThreshold={ListPrefetch.feed}
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.textMuted} />}
       ListFooterComponent={
         <View style={{ minHeight: selectionBarHeight || Space.xl, alignItems: 'center', justifyContent: 'center' }}>

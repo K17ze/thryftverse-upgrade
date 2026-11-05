@@ -31,7 +31,7 @@ import Reanimated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { Control, IconGrammar, EditorCanvas, HitSlop } from '../../../theme/designTokens';
+import { Control, IconGrammar, EditorCanvas, HitSlop, Space } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -152,6 +152,8 @@ export interface PosterTimelineDockProps {
   haptic: Haptic;
   /** Opens a mutually-exclusive sheet (speed curve editor). */
   openSheet: (sheet: Exclude<ActiveSheet, null>) => void;
+  /** Selects a canvas layer — clip id === owning media layer id. */
+  selectLayer: (id: string | null) => void;
   /** Toggles `locked` on the media layer owning a clip. */
   toggleClipLock: (clipId: string) => void;
 }
@@ -210,6 +212,7 @@ export function PosterTimelineDock({
   audioUri,
   haptic,
   openSheet,
+  selectLayer,
   toggleClipLock,
 }: PosterTimelineDockProps) {
   const { t } = useAppTranslation('creator');
@@ -366,15 +369,22 @@ export function PosterTimelineDock({
                   const pxPerMs = scaledTrackWidth > 0 && timelineTotalDurationMs > 0
                     ? scaledTrackWidth / timelineTotalDurationMs
                     : 0;
+                  // Drawn footprint = solo runway + blend-out tail:
+                  // duration minus the clip's LEADING boundary window —
+                  // the same widths TimelineTrack draws (displayMsOf +
+                  // the CLIP_GAP trailing margin it subtracts per clip).
+                  const clipGap = Space.xxs;
                   const widthOf = (i: number) =>
-                    Math.max(24, timelineClips[i].durationMs * pxPerMs - 8);
+                    Math.max(24,
+                      Math.max(1, timelineClips[i].durationMs - (clipTransitionWindowsMs?.[i - 1] ?? 0)) * pxPerMs - clipGap);
+                  const footprintOf = (i: number) => widthOf(i) + clipGap;
                   let startEdge = 0;
-                  for (let i = 0; i < fromIndex; i++) startEdge += widthOf(i);
+                  for (let i = 0; i < fromIndex; i++) startEdge += footprintOf(i);
                   const droppedCenter = startEdge + widthOf(fromIndex) / 2 + translationX;
                   let acc = 0;
                   let toIndex = timelineClips.length - 1;
                   for (let i = 0; i < timelineClips.length; i++) {
-                    acc += widthOf(i);
+                    acc += footprintOf(i);
                     if (droppedCenter < acc) { toIndex = i; break; }
                   }
                   toIndex = Math.max(0, Math.min(timelineClips.length - 1, toIndex));
@@ -440,7 +450,19 @@ export function PosterTimelineDock({
           onReplace={() => handleTimelineOperation({ type: 'replace', clipId: selectedClip.id, newAssetId: '', newUri: '' })}
           onSpeedChange={(speed) => handleTimelineOperation({ type: 'speed', clipId: selectedClip.id, speed })}
           onVolumeChange={(volume) => handleTimelineOperation({ type: 'volume', clipId: selectedClip.id, volume })}
-          onOpenSpeedCurve={() => { haptic.light(); openSheet('speedCurve'); }}
+          onOpenSpeedCurve={() => {
+            haptic.light();
+            // The curve editor renders only when canvas.selectedLayer
+            // resolves — select the clip's own media layer (clip id ===
+            // layer id) first, syncing the active page the same way
+            // onSelectClip does so the lookup lands on the right page.
+            const clipIdx = timelineClips.findIndex((c) => c.id === selectedClip.id);
+            if (clipIdx >= 0 && clipPageIndices[clipIdx] !== activePageIndex) {
+              setActivePageIndex(clipPageIndices[clipIdx]);
+            }
+            selectLayer(selectedClip.id);
+            openSheet('speedCurve');
+          }}
           isLocked={!!selectedClip.locked}
           onToggleLock={() => toggleClipLock(selectedClip.id)}
         />

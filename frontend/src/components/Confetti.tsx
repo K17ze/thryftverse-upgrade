@@ -12,6 +12,7 @@ import Reanimated, {
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Motion } from '../theme/motionTokens';
+import { ZIndex } from '../theme/designTokens';
 
 interface ParticleProps {
   x: number;
@@ -113,7 +114,7 @@ export function Confetti({ count = 40 }: { count?: number }) {
   if (!active || reducedMotion) return null;
 
   return (
-    <View style={{ position: 'absolute', top: height * 0.4, left: width / 2, zIndex: 100 }} pointerEvents="none">
+    <View style={{ position: 'absolute', top: height * 0.4, left: width / 2, zIndex: ZIndex.sticky }} pointerEvents="none">
       {particles.map((p) => (
         <Particle key={p.id} {...p} screenHeight={height} />
       ))}

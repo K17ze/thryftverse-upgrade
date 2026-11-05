@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Control, Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -172,7 +172,7 @@ export function InboxFilters({
 const styles = StyleSheet.create({
   header: {
     paddingHorizontal: Space.md,
-    paddingTop: Space.xs + 2,
+    paddingTop: Space.xsSm,
     paddingBottom: 0,
     gap: Space.sm,
   },
@@ -193,9 +193,20 @@ const styles = StyleSheet.create({
     paddingTop: Space.xs,
     paddingBottom: Space.xs,
   },
+  // Measured on device (1080x2400 px @420 dpi, 1 dp = 2.625 px) the chip was
+  // only 28.6 dp tall — "All tab" [42,454][148,529], "Requests tab"
+  // [554,454][764,529] — because its box was the label plus literal padding and
+  // had no height of its own. `Control.hit` is the token this codebase names for
+  // the 44 dp secondary/inline control class (the value Pinterest publishes as
+  // `closeup_action_button_size`), and 22 other components already declare
+  // `minHeight: Control.hit` for the same reason. The drawn box grows; nothing
+  // is propped up from outside with `hitSlop`.
   filterChip: {
-    paddingVertical: Space.xs + 1,
-    paddingHorizontal: Space.sm + Space.xs,
+    minHeight: Control.hit,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Space.smMd,
     borderRadius: RadiusRoleValue.pillAvatar,
     borderWidth: StyleSheet.hairlineWidth,
   },

@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Space.sm,
-    paddingVertical: Space.sm - 2,
+    paddingVertical: Space.xsSm,
   },
   // eBay divider_height = 1dp between spec rows.
   rowSeparated: {

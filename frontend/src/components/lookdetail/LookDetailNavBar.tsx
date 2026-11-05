@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Control } from '../../theme/designTokens';
+import { Control, Space, ZIndex } from '../../theme/designTokens'
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -71,7 +71,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       paddingHorizontal: Space.sm,
       paddingTop: Space.sm,
-      zIndex: 10 },
+      zIndex: ZIndex.elevated },
     backBtn: {
       width: Control.hit,
       height: Control.hit,

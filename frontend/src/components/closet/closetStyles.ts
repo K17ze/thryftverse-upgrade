@@ -24,7 +24,7 @@ export const closetStyles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: Space.xxl + Space.xl + Space.sm + 2,
+    height: Space.xxl + Space.xl + Space.smPlus,
     zIndex: 1 },
   headerRightActions: {
     flexDirection: 'row',
@@ -61,7 +61,7 @@ export const closetStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingHorizontal: Space.xs + 2,
+    paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xs,
     borderRadius: Radius.full,
     borderWidth: 0 },
@@ -127,9 +127,9 @@ export const closetStyles = StyleSheet.create({
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
+    gap: Space.xxs + 1,
     paddingHorizontal: Space.smMd,
-    paddingVertical: Space.xs / 2 + 2,
+    paddingVertical: Space.xs,
     borderRadius: Radius.md,
     borderWidth: Stroke.hairline,
     // 44pt minimum hit area (AGENTS.md §13).
@@ -154,7 +154,7 @@ export const closetStyles = StyleSheet.create({
   statItem: {
     flex: 1,
     alignItems: 'center',
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   statDivider: {
     width: Stroke.standard,
     height: Space.lg + 4 },
@@ -170,7 +170,7 @@ export const closetStyles = StyleSheet.create({
   savingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
+    gap: Space.xxs + 1,
     marginTop: Space.sm,
     paddingTop: Space.sm,
     borderTopWidth: Stroke.hairline },
@@ -181,10 +181,10 @@ export const closetStyles = StyleSheet.create({
     marginBottom: Space.sm },
   brandChipContent: {
     paddingHorizontal: Space.md,
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   brandChip: {
     paddingHorizontal: Space.smMd,
-    paddingVertical: Space.xs / 2 + 2,
+    paddingVertical: Space.xs,
     borderRadius: Radius.md,
     borderWidth: Stroke.hairline,
     // 44pt minimum hit area (AGENTS.md §13).

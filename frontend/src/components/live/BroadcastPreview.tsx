@@ -32,7 +32,7 @@ import {
   usePhotoOutput,
 } from 'react-native-vision-camera';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Radius, Space, Control } from '../../theme/designTokens';
+import { AspectRatio, Control, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -209,7 +209,7 @@ export function BroadcastPreview({
 const styles = StyleSheet.create({
   stage: {
     width: '100%',
-    aspectRatio: 3 / 4,
+    aspectRatio: AspectRatio.portrait,
     maxHeight: 320,
     borderRadius: Radius.lg,
     overflow: 'hidden',

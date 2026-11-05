@@ -4,6 +4,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { IconSize } from '../../theme/iconTokens';
 
 interface GroupDescriptionBarProps {
   description: string;
@@ -39,18 +40,18 @@ export function GroupDescriptionBar({
       accessibilityLabel="Group description"
       accessibilityHint={description}
     >
-      <AppIcon name="people-outline" size={16} color={colors.textMuted} />
+      <AppIcon name="people-outline" size={IconSize.sm} color={colors.textMuted} />
       <Text style={styles.text} numberOfLines={2}>
         {description}
       </Text>
       {onDismiss ? (
         <Pressable
           onPress={onDismiss}
-          hitSlop={HitSlop.around(16)}
+          hitSlop={HitSlop.around(IconSize.sm)}
           accessibilityRole="button"
           accessibilityLabel="Dismiss group description"
         >
-          <AppIcon name="close" size={16} color={colors.textMuted} />
+          <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       ) : null}
     </Pressable>

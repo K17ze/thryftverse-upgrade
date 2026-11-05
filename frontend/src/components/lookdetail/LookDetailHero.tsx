@@ -160,12 +160,15 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       right: 0,
       height: Space.xxl * 3 + Space.xl + Space.xs },
     // ── Lens affordance (Pinterest visual_search_pill) ──
+    // The pill is drawn over the hero art, so the box is the target: 36pt was under
+    // the floor, and this is a single-glyph affordance that cannot be padded by a
+    // neighbour. 44dp square, still inset by Space.xs from the hero's corner.
     lensButton: {
       position: 'absolute',
       right: Space.xs,
       bottom: Space.xs,
-      width: 36,
-      height: 36,
+      width: Control.hit,
+      height: Control.hit,
       borderRadius: Radius.full,
       alignItems: 'center',
       justifyContent: 'center',

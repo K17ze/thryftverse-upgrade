@@ -204,13 +204,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   skeletonTitle: {
     height: 28,
-    borderRadius: 6,
+    borderRadius: Radius.sm,
     backgroundColor: colors.surfaceAlt,
     marginBottom: Space.md,
   },
   skeletonLine: {
     height: 14,
-    borderRadius: 4,
+    borderRadius: Radius.sm,
     backgroundColor: colors.surfaceAlt,
     marginBottom: Space.sm,
   },

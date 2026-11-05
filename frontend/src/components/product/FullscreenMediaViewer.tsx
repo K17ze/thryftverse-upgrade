@@ -27,7 +27,7 @@ import {
   FlatList } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '../common/AppIcon';
-import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -579,7 +579,7 @@ function createStyles(colors: ThemeColors) {
     right: 0,
     bottom: 0,
     backgroundColor: colors.background,
-    zIndex: 999 },
+    zIndex: ZIndex.overlay },
   page: {
     backgroundColor: colors.background },
   imageWrap: {
@@ -607,7 +607,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     justifyContent: 'flex-end',
     paddingHorizontal: Space.md,
-    zIndex: 10,
+    zIndex: ZIndex.elevated,
     elevation: 10 },
   closeButton: {
     width: Control.hit,
@@ -624,7 +624,7 @@ function createStyles(colors: ThemeColors) {
     left: 0,
     right: 0,
     alignItems: 'center',
-    zIndex: 10,
+    zIndex: ZIndex.elevated,
     elevation: 10 },
   thumbStrip: {
     maxWidth: '100%' },
@@ -665,5 +665,5 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: Space.smMd,
     paddingVertical: Space.xs - 1,
     borderRadius: Radius.full,
-    letterSpacing: 0.3 } });
+ } });
 }

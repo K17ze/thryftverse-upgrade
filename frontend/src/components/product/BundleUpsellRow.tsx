@@ -2,7 +2,7 @@ import React, { memo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke} from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { Listing } from '../../domain';
 import { CachedImage } from '../CachedImage';
@@ -150,12 +150,12 @@ function createStyles(colors: ThemeColors) {
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2 },
+    gap: Space.xsSm },
   sectionTitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    letterSpacing: 0.2 },
+ },
   bundleCountBadge: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
@@ -218,7 +218,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginTop: Space.sm,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,

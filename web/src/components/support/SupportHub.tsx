@@ -24,6 +24,9 @@ import { MyReportsSection } from './MyReportsSection';
 import { NewTicketForm } from './NewTicketForm';
 import { TicketListRow } from './TicketListRow';
 import { useSupportTickets } from './useSupportTickets';
+import { SupportKnowledgeSearch } from './SupportKnowledgeSearch';
+import { useQuery } from '@tanstack/react-query';
+import { fetchSupportBootstrap } from '@/lib/api/services/support';
 
 function HubSkeleton() {
   return (
@@ -54,8 +57,9 @@ function HubSkeleton() {
 export function SupportHub() {
   const router = useRouter();
   const { show } = useToast();
-  const { isGuest, sessionLoading } = useSession();
+  const { user, isGuest, sessionLoading } = useSession();
   const { data: tickets, isLoading, isError } = useSupportTickets();
+  const conversationsQuery = useQuery({ queryKey: ['support', 'bootstrap', user?.id ?? 'guest'], enabled: DATA_MODE === 'live' && !isGuest, queryFn: ({ signal }) => fetchSupportBootstrap(signal) });
   const [contactOpen, setContactOpen] = useState(false);
   const [contactTopic, setContactTopic] = useState<SupportTopicId | undefined>(undefined);
   /** Resolution-centre filter — mirrors the mobile Open/All chips. */
@@ -167,11 +171,28 @@ export function SupportHub() {
         </div>
       </section>
 
+      <section className="mt-5 px-4 sm:px-6" aria-label="Return cases">
+        <Button variant="outline" size="md" onClick={() => router.push('/returns')}>View all return cases</Button>
+      </section>
+
       {/* Reports the viewer has filed — self-omits for guests, fixture
           mode, and empty histories. Lives in the main column under the
           resolution centre; the safety cases it references have no
           customer thread, so rows are read-only. */}
       <MyReportsSection />
+
+      {DATA_MODE === 'live' && !isGuest ? <section className="mt-8 px-4 sm:px-6" aria-label="Your support conversations">
+        <h2 className="text-section-title font-semibold text-text-primary">Recent conversations</h2>
+        {conversationsQuery.isError ? <p role="status" className="mt-3 text-caption text-text-muted">Recent conversations are unavailable. You can still open a case below.</p> : null}
+        <ul className="mt-2 divide-y divide-border-subtle">{(conversationsQuery.data?.recentConversations ?? []).map((conversation) => <li key={conversation.id}>
+          <button type="button" onClick={() => router.push(`/support/conversations/${encodeURIComponent(conversation.id)}`)} className="pressable flex min-h-14 w-full items-center justify-between gap-3 text-left">
+            <span className="min-w-0"><span className="block truncate text-body font-medium text-text-primary">{conversation.title ?? 'Support conversation'}</span><span className="text-caption text-text-secondary">{conversation.ownershipState.replaceAll('_', ' ')}</span></span><span aria-hidden="true" className="text-text-muted">›</span>
+          </button>
+        </li>)}</ul>
+        {conversationsQuery.data && conversationsQuery.data.recentConversations.length === 0 ? <p className="mt-3 text-caption text-text-muted">No conversations yet.</p> : null}
+      </section> : null}
+
+      {DATA_MODE === 'live' ? <SupportKnowledgeSearch /> : null}
 
       {/* Right rail on desktop — articles and contact compose beside
           the case list; on mobile the aside is a plain block so the

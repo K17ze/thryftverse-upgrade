@@ -23,6 +23,27 @@ export interface MediaAsset {
   durationMs?: number;
 }
 
+/** Aspect-preserving centered placement for a photo used as a sticker layer. */
+export function photoOverlayBounds(
+  asset: Pick<MediaAsset, 'width' | 'height'>,
+  index: number,
+  canvasAspect: number,
+): { width: number; height: number; x: number; y: number } {
+  const imageAspect = asset.width > 0 && asset.height > 0 ? asset.height / asset.width : 1;
+  let width = 0.55;
+  let height = width * canvasAspect * imageAspect;
+  if (height > 0.85) {
+    height = 0.85;
+    width = height / (canvasAspect * imageAspect);
+  }
+  const offset = Math.min(index, 4) * 0.03;
+  return { width, height, x: 0.5 + offset, y: 0.5 + offset };
+}
+
+export function isPhotoOverlayAllowed(primaryMediaType?: 'image' | 'video'): boolean {
+  return primaryMediaType !== 'video';
+}
+
 // Camera roll category tabs
 // Note: "Selfies" was previously inferred from square aspect ratio, which is
 // not truthful (a square image is not necessarily a selfie). Renamed to

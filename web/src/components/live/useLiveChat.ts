@@ -32,6 +32,9 @@ export interface LiveChatMessage {
   /** Author's backend user id — live mode only; the host moderation
    *  panel needs it to target mute/kick. Absent on fixture lines. */
   userId?: string;
+  held?: boolean;
+  moderationState?: string;
+  pinned?: boolean;
 }
 
 function toMessage(line: LiveChatLine): LiveChatMessage {

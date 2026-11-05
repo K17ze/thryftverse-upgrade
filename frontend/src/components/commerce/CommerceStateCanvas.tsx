@@ -292,7 +292,10 @@ const styles = StyleSheet.create({
   skeletonContainer: {
     flex: 1 },
   skeletonHero: {
-    width: '100%' },
+    width: '100%',
+    // Mirrors the heroMedia radius CommerceMediaStage now carries so the
+    // loading→populated swap keeps the same media shape.
+    borderRadius: Radius.md },
   skeletonIdentity: {
     paddingHorizontal: Space.md,
     paddingTop: Space.md },
@@ -322,7 +325,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + 2 },
+    paddingVertical: Space.smPlus },
   skeletonTrustIcon: {
     width: 16,
     height: 16,

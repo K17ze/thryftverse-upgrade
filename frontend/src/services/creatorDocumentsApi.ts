@@ -269,3 +269,12 @@ export async function listCreatorDocuments(): Promise<CreatorDocumentListItem[]>
   }>('/creator/documents');
   return body.documents;
 }
+
+/** Pending canonical document invitations are separate from active drafts so
+ * the invitee can accept before their document appears in the main list. */
+export async function listCreatorInvitations(): Promise<CreatorDocumentListItem[]> {
+  const body = await fetchJson<{ ok: boolean; invitations: CreatorDocumentListItem[] }>(
+    '/creator/document-invitations',
+  );
+  return body.invitations ?? [];
+}

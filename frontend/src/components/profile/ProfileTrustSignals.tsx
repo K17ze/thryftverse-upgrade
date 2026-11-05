@@ -182,7 +182,7 @@ function createStyles(colors: ThemeColors) {
   chipText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.1,
+    letterSpacing: TypographyV2.meta.letterSpacing,
     lineHeight: TypographyV2.meta.lineHeight },
   separator: {
     width: 3,

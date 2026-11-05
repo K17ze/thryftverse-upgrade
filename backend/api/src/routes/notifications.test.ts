@@ -193,6 +193,33 @@ test("GET /notifications/events returns per-filter counts keyed by frontend filt
   await app.close();
 });
 
+test('browser push config is authenticated and subscription registration never acknowledges unavailable or unsafe targets', async () => {
+  let writes = 0;
+  const db = createMockDb((text) => {
+    if (text.includes('INSERT INTO notification_devices')) {
+      writes += 1;
+      return rows([{ id: 8, user_id: 'user_1', provider: 'webpush', platform: 'web', is_active: true, app_version: 'web', created_at: 'now', last_seen_at: 'now' }]);
+    }
+    return undefined;
+  });
+  const app = await createTestApp(db);
+  const config = await app.inject({ method: 'GET', url: '/notifications/web-push/config' });
+  assert.equal(config.statusCode, 401);
+  const authenticatedConfig = await app.inject({ method: 'GET', url: '/notifications/web-push/config', headers: authHeaders('user_1') });
+  assert.equal(authenticatedConfig.statusCode, 200);
+  const configBody = authenticatedConfig.json();
+  assert.equal(typeof configBody.configured, 'boolean');
+  assert.equal(configBody.publicKey === null, !configBody.configured);
+
+  const unsafeEndpoint = await app.inject({
+    method: 'POST', url: '/notifications/web-push/subscriptions', headers: authHeaders('user_1'),
+    payload: { endpoint: 'https://127.0.0.1/push', keys: { p256dh: 'A'.repeat(44), auth: 'B'.repeat(24) } },
+  });
+  assert.equal(unsafeEndpoint.statusCode, configBody.configured ? 400 : 503);
+  assert.equal(writes, 0);
+  await app.close();
+});
+
 test("GET /notifications/events applies eventType filter and returns filteredCount", async () => {
   const seenParams: unknown[][] = [];
   const db = createMockDb((text, params) => {

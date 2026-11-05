@@ -22,7 +22,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, type ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Stroke } from '../../theme/designTokens';
+import { FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export type FlagshipFormSectionVariant = 'flat' | 'grouped' | 'state' | 'critical';
@@ -113,7 +113,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: TypographyV2.label.size,
     fontFamily: FontFamily.semibold,
-    letterSpacing: 0.3,
     marginBottom: Space.sm,
     marginLeft: Space.xs,
     lineHeight: TypographyV2.label.lineHeight },

@@ -24,7 +24,7 @@ import { useEffect, RefObject } from 'react';
 import { auditAccessibility } from '../utils/accessibilityAudit';
 
 export function useA11yAudit(
-  _ref: RefObject<any>,
+  _ref: RefObject<unknown>,
   _screenName: string
 ): void {
   useEffect(() => {

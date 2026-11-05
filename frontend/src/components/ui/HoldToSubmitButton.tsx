@@ -19,7 +19,7 @@ import Reanimated, {
   Easing,
   cancelAnimation } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Radius, Space } from '../../theme/designTokens';
+import { ButtonGeometry, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
@@ -151,12 +151,15 @@ export function HoldToSubmitButton({
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: Radius.md,
-    paddingVertical: 14,
-    paddingHorizontal: Space.mdLg,
+    // A 48dp labelled commit action draws the published large-button rung
+    // (`ButtonGeometry.lg`: 48dp min height, 16dp rounding, 16/8dp padding)
+    // — the hand-rolled 48/r8/20dp box it replaces drew none of them.
+    borderRadius: ButtonGeometry.lg.radius,
+    paddingVertical: ButtonGeometry.lg.paddingVertical,
+    paddingHorizontal: ButtonGeometry.lg.paddingHorizontal,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
+    minHeight: ButtonGeometry.lg.minHeight,
     overflow: 'hidden' },
   ring: {
     position: 'absolute',
@@ -164,13 +167,17 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderWidth: 2,
-    borderRadius: Radius.md },
+    // The hold-progress ring is a state ring on the control, not an outline:
+    // `Stroke.emphasis` is the named 2dp role it replaces.
+    borderWidth: Stroke.emphasis,
+    borderRadius: ButtonGeometry.lg.radius },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm },
+    gap: ButtonGeometry.lg.iconGap },
   label: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    letterSpacing: TypographyV2.bodyStrong.letterSpacing } });
+    // The canonical large-button label: 16sp semibold, the same rung AppButton
+    // draws at this height.
+    fontSize: TypographyV2.sectionTitle.size,
+    fontFamily: TypographyV2.sectionTitle.fontFamily,
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing } });

@@ -23,7 +23,7 @@ import { createStableId } from '../../utils/createStableId';
 import {
   configureStripeMobile,
   getStripeReturnUrl } from '../../platform/payments/stripeMobile';
-import { Radius, Space, Typography } from '../../theme/designTokens';
+import { LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -260,7 +260,6 @@ const createStyles = (themed: {
     color: themed.textPrimary,
     fontFamily: Typography.family.bold,
     fontSize: TypographyV2.screenTitle.size,
-    letterSpacing: -0.35,
     marginBottom: Space.sm,
     textAlign: 'center' },
   subtitle: {

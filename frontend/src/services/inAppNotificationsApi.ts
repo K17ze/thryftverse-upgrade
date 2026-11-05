@@ -53,7 +53,6 @@ export interface InAppNotification {
   duration: number;
   priority: NotificationPriority;
   createdAt: number;
-  isRead: boolean;
   /** True when the notification is mock/illustrative (demo mode). */
   isDemo: boolean;
   /**
@@ -70,10 +69,10 @@ export interface NotificationQueue {
   pending: InAppNotification[];
 }
 
-/** Input for showNotification — id/createdAt/isRead/isDemo are derived. */
+/** Input for showNotification — id/createdAt/isDemo are derived. */
 export type ShowNotificationInput = Omit<
   InAppNotification,
-  'id' | 'createdAt' | 'isRead' | 'isDemo' | 'duration'
+  'id' | 'createdAt' | 'isDemo' | 'duration'
 > & { duration?: number };
 
 // ---------------------------------------------------------------------------
@@ -202,7 +201,6 @@ export function showNotification(input: ShowNotificationInput): string {
     duration: resolveDuration(input.type, input.duration),
     priority: resolvePriority(input.type, input.priority),
     createdAt: Date.now(),
-    isRead: false,
     isDemo: NOTIFICATION_DEMO_MODE,
     persistedEventId: input.persistedEventId,
   };
@@ -249,17 +247,6 @@ export function getActiveNotifications(): InAppNotification[] {
   return [...queue.active];
 }
 
-/** Mark a notification as read (does not dismiss). */
-export function markAsRead(id: string): void {
-  queue.active = queue.active.map((n) =>
-    n.id === id ? { ...n, isRead: true } : n,
-  );
-  queue.pending = queue.pending.map((n) =>
-    n.id === id ? { ...n, isRead: true } : n,
-  );
-  emit();
-}
-
 /** Clear all active and pending notifications. */
 export function clearAll(): void {
   dismissTimers.forEach((timer) => clearTimeout(timer));
@@ -296,6 +283,13 @@ export function subscribe(
 
 const surfacedEventIds = new Set<string>();
 
+/** Dedupe-set bound — the set lives for the app session, so without a cap
+ *  it grows one entry per surfaced event forever. 500 matches the web
+ *  read-cursor overlay cap (notificationCursor MAX_CLEARED_IDS): an id
+ *  evicted this far back is older than any page the 2-page catch-up poll
+ *  can still fetch, so the eviction can never re-banner a live event. */
+const MAX_SURFACED_EVENT_IDS = 500;
+
 /** Minimal shape shared by the feed API row and the realtime payload. */
 export interface PersistedNotificationEventLike {
   id: string;
@@ -313,6 +307,11 @@ export interface PersistedNotificationEventLike {
 export function claimPersistedEventSurface(eventId: string): boolean {
   if (surfacedEventIds.has(eventId)) return false;
   surfacedEventIds.add(eventId);
+  if (surfacedEventIds.size > MAX_SURFACED_EVENT_IDS) {
+    // Sets iterate in insertion order — the first key is the oldest claim.
+    const oldest = surfacedEventIds.values().next().value;
+    if (oldest !== undefined) surfacedEventIds.delete(oldest);
+  }
   return true;
 }
 

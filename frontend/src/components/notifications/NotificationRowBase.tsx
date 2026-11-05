@@ -7,20 +7,13 @@ import {
   StyleProp,
   AccessibilityActionEvent,
   AccessibilityActionInfo } from 'react-native';
-import { AppIcon } from '../common/AppIcon';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { IoniconsGlyphName, IconSizeKey } from '../../theme/iconTokens';
-import type { Ionicons } from '@expo/vector-icons';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
-import {
-  Space,
-  Radius,
-  Stroke,
-  Control,
-  FontFamily } from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
 
@@ -182,34 +175,26 @@ export function NotificationRowBase({
 // Shared sub-components used by multiple row presenters
 // ---------------------------------------------------------------------------
 
-/** Small rounded-square thumbnail with a subtle border. */
+/** Rounded-square item thumbnail. Renders only for a real image: the
+ *  reference feeds show images, never icon placeholders — a glyph tile in
+ *  this slot duplicated the leading icon and read as list noise (2026-11-04
+ *  notification-surface pass, DEP-025). */
 export function NotificationThumbnail({
   uri,
-  fallbackIcon = 'notifications-outline',
-  size = 44,
+  size = 40,
   colors }: {
   uri?: string;
-  // CachedImage's emptyIcon contract requires a real Ionicons glyph key;
-  // AppIcon accepts it as a subset of IoniconsGlyphName (string).
-  fallbackIcon?: keyof typeof Ionicons.glyphMap;
   size?: number;
   colors: ThemeColors;
 }) {
   const styles = useMemo(() => createThumbnailStyles(colors, size), [colors, size]);
-  if (!uri) {
-    return (
-      <View style={styles.placeholder}>
-        <AppIcon name={fallbackIcon} size={Math.round(size * 0.45)} color="textMuted" decorative />
-      </View>
-    );
-  }
+  if (!uri) return null;
   return (
     <View style={styles.wrap}>
       <CachedImage
         uri={uri}
         style={styles.image}
         contentFit="cover"
-        emptyIcon={fallbackIcon}
       />
     </View>
   );
@@ -256,34 +241,6 @@ export function NotificationStatusIcon({
   );
 }
 
-/** Compact action button for action-required rows. */
-export function NotificationActionButton({
-  label,
-  onPress,
-  colors,
-  variant = 'primary' }: {
-  label: string;
-  onPress: () => void;
-  colors: ThemeColors;
-  variant?: 'primary' | 'quiet';
-}) {
-  const styles = useMemo(() => createActionStyles(colors, variant), [colors, variant]);
-  return (
-    <AnimatedPressable
-      style={styles.button}
-      onPress={onPress}
-      activeOpacity={0.8}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hapticFeedback="light"
-    >
-      <Text style={styles.label} numberOfLines={1}>
-        {label}
-      </Text>
-    </AnimatedPressable>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
@@ -293,8 +250,8 @@ function createStyles(colors: ThemeColors) {
     row: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: Space.sm + 2,
-      paddingVertical: Space.sm + 4,
+      gap: Space.smPlus,
+      paddingVertical: Space.smMd,
       paddingHorizontal: Space.md,
       minHeight: 64,
       backgroundColor: 'transparent',
@@ -316,13 +273,13 @@ function createStyles(colors: ThemeColors) {
       position: 'relative',
       alignItems: 'center',
       justifyContent: 'center',
-      paddingTop: Space.xs / 2 },
+      paddingTop: Space.xxs },
     unreadDot: {
       position: 'absolute',
       top: 0,
       right: 0,
-      width: Space.xs + 2,
-      height: Space.xs + 2,
+      width: Space.xsSm,
+      height: Space.xsSm,
       borderRadius: Radius.full,
       backgroundColor: colors.brand,
       // Functional contrast ring — separates the dot from the underlying
@@ -332,7 +289,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.background },
     body: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     contentHeaderRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -346,7 +303,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      marginTop: Space.xs / 2 },
+      marginTop: Space.xxs },
     time: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.regular,
@@ -354,10 +311,10 @@ function createStyles(colors: ThemeColors) {
       flexShrink: 0,
       marginTop: Space.xxs },
     aggregatedBadge: {
-      minWidth: Space.md + 4,
-      height: Space.md + 4,
+      minWidth: Space.mdLg,
+      height: Space.mdLg,
       borderRadius: Radius.full,
-      paddingHorizontal: Space.xs + 2,
+      paddingHorizontal: Space.xsSm,
       backgroundColor: colors.brand,
       alignItems: 'center',
       justifyContent: 'center' },
@@ -376,7 +333,7 @@ function createStyles(colors: ThemeColors) {
     // than reaching outside a 24pt box with a hitSlop.
     actionButton: {
       alignSelf: 'flex-start',
-      marginTop: Space.xs / 2,
+      marginTop: Space.xxs,
       minHeight: Control.hit,
       paddingVertical: Space.xs,
       paddingHorizontal: Space.sm,
@@ -386,7 +343,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,
       color: colors.brand,
-      letterSpacing: 0.1 },
+ },
     trailing: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -404,31 +361,5 @@ function createThumbnailStyles(colors: ThemeColors, size: number) {
       backgroundColor: 'transparent' },
     image: {
       width: '100%',
-      height: '100%' },
-    placeholder: {
-      width: size,
-      height: size,
-      borderRadius: Radius.md,
-      alignItems: 'center',
-      justifyContent: 'center' } });
-}
-
-function createActionStyles(colors: ThemeColors, variant: 'primary' | 'quiet') {
-  const isPrimary = variant === 'primary';
-  return StyleSheet.create({
-    button: {
-      minHeight: Control.row,
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.xs + 2,
-      borderRadius: Radius.full,
-      backgroundColor: isPrimary ? colors.brand : 'transparent',
-      borderWidth: isPrimary ? 0 : Stroke.standard,
-      borderColor: isPrimary ? 'transparent' : colors.border,
-      alignItems: 'center',
-      justifyContent: 'center' },
-    label: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: FontFamily.semibold,
-      color: isPrimary ? colors.textInverse : colors.textPrimary,
-      letterSpacing: 0.1 } });
+      height: '100%' } });
 }

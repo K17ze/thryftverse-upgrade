@@ -33,6 +33,7 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useTaxonomy } from '../context/TaxonomyContext';
+import type { TaxonomyNode } from '../contracts/taxonomy';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
@@ -52,6 +53,8 @@ import {
 } from '../services/listingMediaSpec';
 import {
   convertPickerAsset,
+  inferMimeTypeFromUri,
+  resolveKind,
   validateMediaAssets,
   type MediaUploadAsset,
 } from '../utils/mediaUploadAsset';
@@ -72,10 +75,12 @@ function emptyDraft(): BulkListingItem {
     description: '',
     price: 0,
     category: '',
+    subcategory: '',
     condition: '',
     brand: '',
     size: '',
     images: [],
+    mediaAssets: [],
     status: 'pending',
     errors: [] };
 }
@@ -178,16 +183,17 @@ export default function BulkListingScreen({ navigation }: Props) {
   }, []);
 
   // Lets the 'validating' row state actually paint before the synchronous
-  // per-item checks resolve it (see validateAll).
-  const validateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // per-item checks resolve it (see validateAll) — a real frame flush, not
+  // an artificial delay.
+  const validateFrameRef = useRef<number | null>(null);
   useEffect(() => () => {
-    if (validateTimerRef.current) clearTimeout(validateTimerRef.current);
+    if (validateFrameRef.current != null) cancelAnimationFrame(validateFrameRef.current);
   }, []);
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [pickerMode, setPickerMode] = useState<'Category' | 'Condition' | null>(null);
+  const [pickerMode, setPickerMode] = useState<'Category' | 'Subcategory' | 'Condition' | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState({ done: 0, total: 0 });
   const [confirmSheet, setConfirmSheet] = useState<{
@@ -253,39 +259,54 @@ export default function BulkListingScreen({ navigation }: Props) {
         // validateMediaAssets enforces the spec's accepted formats, byte /
         // dimension / duration caps and the maxCount budget including the
         // photos already on the draft — the same gate SellScreen uses.
-        const existing: MediaUploadAsset[] = form.images.map((uri, i) => ({
-          id: `existing_${i}`,
-          uri,
-          fileName: 'existing',
-          mimeType: 'image/jpeg',
-          kind: 'image' }));
+        // Existing assets come from the draft's real picker metadata so a
+        // stored video is not mis-counted as an image here.
+        const existing: MediaUploadAsset[] = form.mediaAssets && form.mediaAssets.length > 0
+          ? form.mediaAssets
+          : form.images.map((uri, i) => ({
+              id: `existing_${i}`,
+              uri,
+              fileName: uri.split('/').pop() || 'existing',
+              mimeType: inferMimeTypeFromUri(uri),
+              kind: resolveKind(inferMimeTypeFromUri(uri)) }));
         const validation = validateMediaAssets(assets, existing, specValidationOptions(mediaSpec));
         if (validation.errors.length > 0) {
           show(validation.errors.map((e) => e.message).join('. '), 'error');
         }
         if (validation.assets.length > 0) {
           const uris = validation.assets.map((a) => a.uri);
-          setForm((prev) => ({ ...prev, images: [...prev.images, ...uris] }));
+          // Keep the real picker metadata on the draft — publish
+          // classifies each asset by it instead of a fabricated image/jpeg.
+          setForm((prev) => ({
+            ...prev,
+            images: [...prev.images, ...uris],
+            mediaAssets: [...(prev.mediaAssets ?? []), ...validation.assets] }));
           haptics.success();
         }
       }
     } catch {
       show(t('bulkListing.pickerFailed'), 'error');
     }
-  }, [show, form.images, mediaSpec]);
+  }, [show, form.images, form.mediaAssets, mediaSpec]);
 
   const removePhoto = useCallback((index: number) => {
-    setForm((prev) => ({ ...prev, images: prev.images.filter((_, i) => i !== index) }));
+    setForm((prev) => {
+      const removedUri = prev.images[index];
+      return {
+        ...prev,
+        images: prev.images.filter((_, i) => i !== index),
+        mediaAssets: prev.mediaAssets?.filter((a) => a.uri !== removedUri) };
+    });
   }, []);
 
   const saveForm = useCallback(() => {
     const trimmed = { ...form, title: form.title.trim(), description: form.description.trim() };
     if (editingId) {
       // Re-validate on save when editing
-      const result = validateBulkListing(trimmed);
+      const result = validateBulkListing(trimmed, { categories });
       updateItem(editingId, { ...trimmed, status: result.valid ? 'ready' : 'pending', errors: result.errors });
     } else {
-      const result = validateBulkListing(trimmed);
+      const result = validateBulkListing(trimmed, { categories });
       const newItem: BulkListingItem = {
         ...trimmed,
         status: result.valid ? 'ready' : 'pending',
@@ -294,29 +315,30 @@ export default function BulkListingScreen({ navigation }: Props) {
     }
     setSheetVisible(false);
     haptics.selection();
-  }, [form, editingId, updateItem]);
+  }, [form, editingId, updateItem, categories]);
 
   const validateAll = useCallback(() => {
     haptics.selection();
     // Mark every item 'validating' first so the row status reports the
-    // pass is in flight, then run the checks after a short delay so the
-    // intermediate state actually paints — the alternative (validate
-    // synchronously) resolves before 'validating' can ever render.
+    // pass is in flight, then run the checks on the next frame so the
+    // intermediate state actually paints — a real commit boundary, not an
+    // artificial delay (the checks resolve synchronously otherwise and
+    // 'validating' could never render).
     const checking = items.map((it) => ({ ...it, status: 'validating' as const }));
     setItems(checking);
-    validateTimerRef.current = setTimeout(() => {
+    validateFrameRef.current = requestAnimationFrame(() => {
       // Compute the failing count from the validation just run — the
       // pre-render `errorCount` is stale by one pass and would report the
       // previous state (e.g. "all ready" while items still fail).
       const validated = checking.map((it) => {
-        const result = validateBulkListing(it);
+        const result = validateBulkListing(it, { categories });
         return { ...it, status: (result.valid ? 'ready' : 'error') as BulkListingItem['status'], errors: result.errors };
       });
       setItems(validated);
       const failing = validated.filter((it) => it.status === 'error').length;
       show(failing > 0 ? t('bulkListing.someNeedAttention') : t('bulkListing.allReady'), failing > 0 ? 'error' : 'success');
-    }, 250);
-  }, [items, show]);
+    });
+  }, [items, categories, show]);
 
   const publishAll = useCallback(async () => {
     if (!currentUser?.id) {
@@ -329,7 +351,7 @@ export default function BulkListingScreen({ navigation }: Props) {
     }
     // Validate everything first; only ready items are submitted.
     const validated = items.map((it) => {
-      const result = validateBulkListing(it);
+      const result = validateBulkListing(it, { categories });
       return { ...it, status: result.valid ? 'ready' : 'error', errors: result.errors } as BulkListingItem;
     });
     setItems(validated);
@@ -373,6 +395,10 @@ export default function BulkListingScreen({ navigation }: Props) {
         haptics.error();
         // Keep failed items so the user can retry; annotate each with the
         // real per-item error from the receipt instead of a generic note.
+        // The publication context rides along on the item — the retry
+        // hands it back to executePublication as existingRecovery so an
+        // attach-stage failure resumes the SAME server row instead of
+        // minting a duplicate listingId.
         const resultByTempId = new Map(results.map((r) => [r.tempId, r]));
         setItems((prev) =>
           prev
@@ -380,7 +406,11 @@ export default function BulkListingScreen({ navigation }: Props) {
             .map((it) => {
               const res = resultByTempId.get(it.tempId);
               return res
-                ? { ...it, status: 'error' as const, errors: [res.error ?? t('bulkListing.publishItemFailed')] }
+                ? {
+                    ...it,
+                    status: 'error' as const,
+                    errors: [res.error ?? t('bulkListing.publishItemFailed')],
+                    publication: res.context ?? it.publication }
                 : it;
             }));
       }
@@ -390,7 +420,7 @@ export default function BulkListingScreen({ navigation }: Props) {
     } finally {
       setIsPublishing(false);
     }
-  }, [items, currentUser?.id, isOffline, show]);
+  }, [items, categories, currentUser?.id, isOffline, show]);
 
   const clearAll = useCallback(() => {
     if (items.length === 0) return;
@@ -433,9 +463,29 @@ export default function BulkListingScreen({ navigation }: Props) {
     [expandedId, colors, styles, updateItem, openEditSheet, removeItem],
   );
 
-  const pickerOptions = pickerMode === 'Category' ? categoryOptions : conditionOptions;
-  const pickerTitle = pickerMode === 'Category' ? t('bulkListing.pickerCategory') : t('bulkListing.pickerCondition');
-  const pickerSelected = pickerMode === 'Category' ? form.category : form.condition;
+  // Second-level taxonomy — children of the draft's picked root category.
+  // Same derivation as the sell form's "Type" row: empty until a category
+  // with children is picked, and the value resets when the root changes.
+  const subcategoryOptions = useMemo(() => {
+    const root = categories.find((n) => n.parentId === null && n.name === form.category);
+    return root ? categories.filter((n) => n.parentId === root.id).map((n) => n.name) : [];
+  }, [categories, form.category]);
+
+  const pickerOptions = pickerMode === 'Category'
+    ? categoryOptions
+    : pickerMode === 'Subcategory'
+      ? subcategoryOptions
+      : conditionOptions;
+  const pickerTitle = pickerMode === 'Category'
+    ? t('bulkListing.pickerCategory')
+    : pickerMode === 'Subcategory'
+      ? t('bulkListing.pickerSubcategory')
+      : t('bulkListing.pickerCondition');
+  const pickerSelected = pickerMode === 'Category'
+    ? form.category
+    : pickerMode === 'Subcategory'
+      ? form.subcategory
+      : form.condition;
 
   const renderHeader = () => {
     if (items.length === 0) return null;
@@ -562,6 +612,8 @@ export default function BulkListingScreen({ navigation }: Props) {
           maxPhotos={mediaSpec.maxCount}
           onRemovePhoto={removePhoto}
           onOpenPicker={(mode) => setPickerMode(mode)}
+          subcategoryOptions={subcategoryOptions}
+          categories={categories}
           onSave={saveForm}
           onCancel={() => setSheetVisible(false)}
           isEditing={!!editingId}
@@ -577,7 +629,11 @@ export default function BulkListingScreen({ navigation }: Props) {
         searchable={pickerMode === 'Category'}
         onSelect={(value) => {
           if (pickerMode === 'Category') {
-            setForm((prev) => ({ ...prev, category: value }));
+            // A new root invalidates the picked type — 'Shoes' under Women
+            // is a different taxonomy node than under Men.
+            setForm((prev) => ({ ...prev, category: value, subcategory: '' }));
+          } else if (pickerMode === 'Subcategory') {
+            setForm((prev) => ({ ...prev, subcategory: value }));
           } else if (pickerMode === 'Condition') {
             setForm((prev) => ({ ...prev, condition: value }));
           }
@@ -652,7 +708,7 @@ const BulkRow = React.memo(function BulkRow({
           <CachedImage uri={item.images[0]} style={styles.thumb} containerStyle={styles.thumbWrap} contentFit="cover" />
         ) : (
           <View style={[styles.thumbWrap, styles.thumbFallback]}>
-            <AppIcon name="image-outline" size={18} color="textMuted" accessible={false} />
+            <AppIcon name="image-outline" size={IconSize.compact} color="textMuted" accessible={false} />
           </View>
         )}
 
@@ -693,7 +749,7 @@ const BulkRow = React.memo(function BulkRow({
         </View>
 
         <Reanimated.View style={chevronStyle}>
-          <AppIcon name="chevron-down" size={18} color="textMuted" accessible={false} />
+          <AppIcon name="chevron-down" size={IconSize.compact} color="textMuted" accessible={false} />
         </Reanimated.View>
       </AnimatedPressable>
 
@@ -712,7 +768,7 @@ const BulkRow = React.memo(function BulkRow({
           <View style={styles.expandedMetaRow}>
             {item.category ? (
               <Text style={[styles.expandedMetaText, { color: colors.textSecondary }]}>
-                {item.category}
+                {item.subcategory ? `${item.category} · ${item.subcategory}` : item.category}
               </Text>
             ) : (
               <Text style={[styles.expandedMetaText, { color: colors.textMuted }]}>{t('bulkListing.noCategory')}</Text>
@@ -761,7 +817,14 @@ interface DraftFormProps {
   /** Server media spec's maxCount — the photo cap, never hardcoded. */
   maxPhotos: number;
   onRemovePhoto: (index: number) => void;
-  onOpenPicker: (mode: 'Category' | 'Condition') => void;
+  onOpenPicker: (mode: 'Category' | 'Subcategory' | 'Condition') => void;
+  /** Children of the picked root category — the "Type" row only renders
+   *  when the category actually has children (same as the sell form). */
+  subcategoryOptions: string[];
+  /** Taxonomy category nodes — the live error preview evaluates the same
+   *  policy-aware completeness as saveForm/publishAll, not the default
+   *  policy (a shoes draft missing size must flag in-sheet too). */
+  categories: TaxonomyNode[];
   onSave: () => void;
   onCancel: () => void;
   isEditing: boolean;
@@ -776,11 +839,13 @@ function DraftForm({
   maxPhotos,
   onRemovePhoto,
   onOpenPicker,
+  subcategoryOptions,
+  categories,
   onSave,
   onCancel,
   isEditing }: DraftFormProps) {
   const { currencySymbol, currencyCode } = useFormattedPrice();
-  const validation = validateBulkListing(form);
+  const validation = validateBulkListing(form, { categories });
 
   return (
     <View style={styles.formWrap}>
@@ -891,6 +956,27 @@ function DraftForm({
         </AnimatedPressable>
       </View>
 
+      {/* Type — second-level taxonomy, only when the picked category has
+          children (same reveal rule as the sell form). The value also
+          feeds the category-policy check, so a size-bound type like Shoes
+          can't publish without a size. */}
+      {subcategoryOptions.length > 0 && (
+        <AnimatedPressable
+          style={[styles.pickerField, styles.field, { flex: 0, borderColor: colors.border, backgroundColor: colors.input }]}
+          onPress={() => onOpenPicker('Subcategory')}
+          accessibilityRole="button"
+          accessibilityLabel={t('bulkListing.a11y.selectSubcategory')}
+        >
+          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.subcategory')}</Text>
+          <View style={styles.pickerValueRow}>
+            <Text style={[styles.pickerValue, { color: form.subcategory ? colors.textPrimary : colors.textMuted }]}>
+              {form.subcategory || t('bulkListing.select')}
+            </Text>
+            <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
+          </View>
+        </AnimatedPressable>
+      )}
+
       <AppInput
         label={t('bulkListing.field.size')}
         value={form.size ?? ''}
@@ -957,7 +1043,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: Space.xs + 2,
+      gap: Space.xsSm,
       paddingVertical: Space.sm,
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
@@ -979,7 +1065,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.md,
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
     thumbWrap: {
       width: Space.xxl + Space.xs,
       height: Space.xxl + Space.xs,
@@ -1017,10 +1103,10 @@ function createStyles(colors: ThemeColors) {
     rowStatusRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2 },
+      gap: Space.xsSm },
     statusDot: {
-      width: Space.xs / 2 + 1,
-      height: Space.xs / 2 + 1,
+      width: Space.xxs + 1,
+      height: Space.xxs + 1,
       borderRadius: Radius.sm },
     statusText: {
       fontSize: TypographyV2.meta.size,
@@ -1034,7 +1120,7 @@ function createStyles(colors: ThemeColors) {
       paddingLeft: (Space.xxl + Space.xs) + Space.md,
       gap: Space.xs },
     errorList: {
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     errorText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily },
@@ -1061,7 +1147,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.sm,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderRadius: Radius.lg,
       borderWidth: Stroke.standard },
     progressText: {
@@ -1121,9 +1207,9 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       borderWidth: Stroke.standard,
       borderRadius: Radius.xl,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.sm,
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       minHeight: Control.row + Space.sm,
       justifyContent: 'center' },
     pickerLabel: {
@@ -1137,7 +1223,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily },
     formErrorList: {
-      gap: Space.xs / 2,
+      gap: Space.xxs,
       paddingHorizontal: Space.xs },
     formErrorText: {
       fontSize: TypographyV2.meta.size,

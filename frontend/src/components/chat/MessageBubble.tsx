@@ -12,7 +12,7 @@ import Reanimated, {
   withTiming,
   withSpring,
   type EntryExitAnimationFunction } from 'react-native-reanimated';
-import { Space, Radius, Stroke, AspectRatio, IconGrammar, HitSlop } from '../../theme/designTokens';
+import { Control, Space, Radius, Stroke, AspectRatio, IconGrammar, HitSlop } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -72,7 +72,7 @@ function highlightSearchMatch(
         style={{
           color: baseColor,
           backgroundColor: highlightColor,
-          borderRadius: 2,
+          borderRadius: Radius.xs,
           paddingHorizontal: Space.xxs,
         }}
       >
@@ -562,7 +562,7 @@ function MessageBubbleBase({
                         <Text style={[styles.translationDot, { color: metaColor }]}>·</Text>
                         <Pressable
                           onPress={revert}
-                          hitSlop={HitSlop.around(16)}
+                          hitSlop={HitSlop.around(IconSize.sm)}
                           accessibilityRole="button"
                           accessibilityLabel={t('translation.showOriginal')}
                         >
@@ -582,7 +582,7 @@ function MessageBubbleBase({
                   ) : translationError ? (
                     <Pressable
                       onPress={retry}
-                      hitSlop={HitSlop.around(16)}
+                      hitSlop={HitSlop.around(IconSize.sm)}
                       accessibilityRole="button"
                       accessibilityLabel={t('translation.translate')}
                     >
@@ -593,7 +593,7 @@ function MessageBubbleBase({
                   ) : (
                     <Pressable
                       onPress={translate}
-                      hitSlop={HitSlop.around(16)}
+                      hitSlop={HitSlop.around(IconSize.sm)}
                       accessibilityRole="button"
                       accessibilityLabel={t('translation.translate')}
                     >
@@ -663,7 +663,7 @@ function MessageBubbleBase({
                   <>
                     <AppIcon
                       name={isRead || readStatus === 'read' ? 'checkmark-done' : 'checkmark'}
-                      size={13}
+                      size={IconSize.micro}
                       color={isRead || readStatus === 'read' ? (isMe ? colors.textInverse : colors.brand) : metaColor}
                       accessibilityLabel={
                         isRead || readStatus === 'read'
@@ -683,7 +683,7 @@ function MessageBubbleBase({
                     ) : null}
                   </>
                 ) : (
-                  <AppIcon name="checkmark" size={13} color={metaColor} accessibilityLabel={t('conversation.messageSent')} />
+                  <AppIcon name="checkmark" size={IconSize.xs} color={metaColor} accessibilityLabel={t('conversation.messageSent')} />
                 )}
               </View>
             ) : null}
@@ -803,7 +803,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.label.letterSpacing },
   bubble: {
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.sm - 1,
     gap: Space.xxs },
   bubbleMedia: {
@@ -847,7 +847,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: colors.brandSubtle,
     alignSelf: 'flex-start',
-    minHeight: 32 },
+    minHeight: Control.chromeCompact },
   draftConfirmText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },
@@ -899,7 +899,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: Radius.sm,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     minWidth: 180,
     marginBottom: Space.xxs },
   documentMeta: {

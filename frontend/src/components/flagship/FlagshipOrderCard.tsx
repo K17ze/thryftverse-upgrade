@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { PressPresets } from '../../hooks/usePremiumPressFeedback';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, ThumbSize } from '../../theme/designTokens';
+import { FontFamily, LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens'
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -143,7 +143,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     fontSize: TypographyV2.priceList.size,
     fontFamily: FontFamily.bold,
     color: colors.textPrimary,
-    letterSpacing: -0.2 },
+ },
   middleRow: {
     flexDirection: 'row',
     alignItems: 'center',

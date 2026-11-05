@@ -5,12 +5,13 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { EmptyState } from '../EmptyState';
 import { SkeletonLoader } from '../SkeletonLoader';
-import { Control, Radius, Space } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import {
+import {
   filterLabelForKey,
   type NotificationFilter } from './notificationViewModels';
+import { IconSize } from '../../theme/iconTokens';
 
 function NotificationSkeletonRows({ count }: { count: number }) {
   const { colors } = useAppTheme();
@@ -72,7 +73,7 @@ export function NotificationListLoadMoreError({ onRetry }: { onRetry: () => void
         accessibilityRole="button"
         accessibilityLabel={t('states.retry')}
         hapticFeedback="light"
-        hitSlop={8}
+        hitSlop={HitSlop.around(IconSize.compact)}
       >
         <Text style={[footerErrorStyles.retryText, { color: colors.brand }]}>
           {t('states.retry')}
@@ -193,7 +194,7 @@ function createStyles(colors: ThemeColors) {
     minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     paddingVertical: Space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border },

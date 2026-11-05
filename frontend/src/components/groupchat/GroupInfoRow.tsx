@@ -101,7 +101,7 @@ const createRowStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       gap: Space.sm,
     },
     iconWrap: {

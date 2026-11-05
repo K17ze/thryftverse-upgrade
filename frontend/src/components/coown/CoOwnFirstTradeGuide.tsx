@@ -2,11 +2,12 @@ import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, Radius, Space } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppButton } from '../ui/AppButton';
 import { haptics } from '../../utils/haptics';
 import { BottomSheet } from '../BottomSheet';
+import { IconSize } from '../../theme/iconTokens';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -130,7 +131,7 @@ export function CoOwnFirstTradeGuide({
             </View>
             <Pressable
               onPress={handleSkip}
-              hitSlop={12}
+              hitSlop={HitSlop.around(IconSize.compact)}
               accessibilityRole="button"
               accessibilityLabel="Skip guide"
             >
@@ -183,7 +184,7 @@ export function CoOwnFirstTradeGuide({
                   <Text style={[styles.recapTitle, { color: colors.textPrimary }]}>Quick recap</Text>
                   {GUIDE_STEPS.filter((s) => s.keyTakeaway).map((s, i) => (
                     <View key={i} style={styles.recapRow}>
-                      <AppIcon name="shieldCheck" size={13} color="brand" decorative />
+                      <AppIcon name="shieldCheck" size={IconSize.xs} color="brand" decorative />
                       <Text style={[styles.recapItem, { color: colors.textSecondary }]}>
                         {s.keyTakeaway}
                       </Text>
@@ -286,7 +287,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
-    letterSpacing: -0.3,
     marginBottom: Space.xxs,
   },
   subtitle: {
@@ -338,7 +338,6 @@ const styles = StyleSheet.create({
   stepTitle: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
-    letterSpacing: -0.3,
     textAlign: 'center',
   },
   stepBody: {
@@ -352,7 +351,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     marginTop: Space.xs,
@@ -367,7 +366,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     marginTop: Space.sm,
     gap: Space.sm,
   },
@@ -392,7 +391,6 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     textAlign: 'center',
     marginTop: Space.md,
-    letterSpacing: 0.3,
   },
   footer: {
     flexDirection: 'row',
@@ -407,7 +405,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: Control.row,

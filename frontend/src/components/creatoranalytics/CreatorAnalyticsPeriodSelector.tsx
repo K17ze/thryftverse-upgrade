@@ -3,6 +3,8 @@ import { View, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createCreatorAnalyticsStyles } from './creatorAnalyticsStyles';
 import { PERIOD_LABELS, type PeriodKey } from './creatorAnalyticsTypes';
+import { HitSlop } from '../../theme/designTokens'
+import { IconSize } from '../../theme/iconTokens';
 
 // ── Period selector: hairline tabs ──────────────────────────────────
 export function CreatorAnalyticsPeriodSelector({
@@ -25,7 +27,7 @@ export function CreatorAnalyticsPeriodSelector({
             accessibilityRole="button"
             accessibilityLabel={`Show last ${PERIOD_LABELS[key]}`}
             accessibilityState={{ selected: active }}
-            hitSlop={4}
+            hitSlop={HitSlop.around(IconSize.compact)}
           >
             <Text
               style={[

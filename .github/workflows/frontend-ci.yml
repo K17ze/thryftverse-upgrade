@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "frontend/**"
+      - "packages/contracts/**"
+      - "packages/domain/**"
       - ".github/workflows/frontend-ci.yml"
   push:
     branches:
@@ -13,6 +15,8 @@ on:
       - "feat/product-detail-contract-media-device-closure"
     paths:
       - "frontend/**"
+      - "packages/contracts/**"
+      - "packages/domain/**"
       - ".github/workflows/frontend-ci.yml"
 
 permissions:

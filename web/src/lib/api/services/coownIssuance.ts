@@ -9,14 +9,42 @@
  */
 
 import { fetchJson } from '../http';
-import { mapCoOwnAsset, type MarketCoOwnAssetApi } from '../mappers';
+import { mapCoOwnAsset } from '../mappers';
+import type { MarketCoOwnAssetApi } from '../mappers';
 import type { CoOwnAsset } from '@/lib/contracts/coown';
 import { GBP_PER_USD } from '@/components/wallet/convertViewModel';
+import { formatCoOwnOrderPrice, parseCoOwnIssuanceResponse } from '../../../../../packages/contracts/coown.js';
+import type { CoOwnIssuanceAssetContract } from '../../../../../packages/contracts/coown.js';
 
 /** Server-enforced issuance cap (backend commercePolicies.ts). The live
  *  policy read (/co-own/policy) is authoritative — this constant is only
  *  the fallback when that read fails. */
 export const FALLBACK_MAX_ISSUANCE_UNITS = 20;
+
+/** Issuance returns a smaller projection than market reads. Fill only the
+ * known read defaults before reusing the standard domain mapper. */
+function mapCoOwnIssuanceAsset(asset: CoOwnIssuanceAssetContract): CoOwnAsset {
+  const projection: MarketCoOwnAssetApi = {
+    id: asset.id,
+    listingId: asset.listingId,
+    issuerId: asset.issuerId,
+    title: asset.title,
+    imageUrl: asset.imageUrl,
+    totalUnits: asset.totalUnits,
+    availableUnits: asset.availableUnits,
+    unitPriceGbp: asset.unitPriceGbp,
+    unitPriceStable: asset.unitPriceStable ?? asset.unitPriceGbp,
+    settlementMode: asset.settlementMode ?? 'ONEZE',
+    issuerJurisdiction: asset.issuerJurisdiction ?? null,
+    marketMovePct24h: asset.marketMovePct24h ?? null,
+    holders: asset.holders,
+    volume24hGbp: asset.volume24hGbp ?? null,
+    isOpen: asset.isOpen ?? true,
+    createdAt: asset.createdAt,
+    updatedAt: asset.updatedAt ?? asset.createdAt,
+  };
+  return mapCoOwnAsset(projection);
+}
 
 // ── Issuer verification — the issuance preflight ──────────────────────
 // GET /co-own/issuer-verification/:userId — self-or-admin read of the
@@ -108,6 +136,8 @@ export function unitPriceStableFor(gbpUnitPrice: number): number {
   return Math.round((gbpUnitPrice / GBP_PER_USD) * 10_000) / 10_000;
 }
 
+export { formatCoOwnOrderPrice };
+
 /** POST /co-own/assets — creates the pool and pauses the source listing
  *  (status='paused', pause_source='coown_asset') in the same transaction.
  *  No transport retries: the route mints a fresh id when none is
@@ -116,7 +146,7 @@ export function unitPriceStableFor(gbpUnitPrice: number): number {
 export async function createCoOwnAsset(
   input: CreateCoOwnAssetInput,
 ): Promise<CoOwnAsset> {
-  const payload = await fetchJson<{ ok: true; asset: MarketCoOwnAssetApi }>(
+  const payload = parseCoOwnIssuanceResponse(await fetchJson<unknown>(
     '/co-own/assets',
     {
       method: 'POST',
@@ -124,6 +154,6 @@ export async function createCoOwnAsset(
       body: JSON.stringify(input),
     },
     { maxRetries: 0 },
-  );
-  return mapCoOwnAsset(payload.asset);
+  ));
+  return mapCoOwnIssuanceAsset(payload.asset);
 }

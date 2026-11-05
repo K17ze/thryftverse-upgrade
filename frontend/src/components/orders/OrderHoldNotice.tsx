@@ -112,7 +112,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    marginTop: Space.xs / 2,
+    marginTop: Space.xxs,
   },
   text: {
     flex: 1,

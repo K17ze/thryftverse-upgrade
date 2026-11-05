@@ -6,6 +6,19 @@
  * chains remain authoritative across devices (same source of truth as
  * `MakeOfferScreen`).
  *
+ * Anatomy (com.ebay.mobile 6.277.0.3, aapt2-decoded resource tables this
+ * session: `best_offer_make_offer_experience`, `best_offer_field_text_size`,
+ * `best_offer_field_currency_text_size`, `best_offer_item_card`,
+ * `best_offer_label_value`). The sheet is one scrolling form — headline at a
+ * 32dp gutter and 48dp top inset, the item card, an oversized amount field
+ * whose currency mark is a separate fixed 24sp glyph, the converted-price
+ * line, notices, then the primary CTA at a 16dp gutter and 8dp above it.
+ * The compose CTA opens a review state; the review keeps its primary +
+ * secondary + legal footer fixed while the content above it scrolls. The
+ * reference's 52sp amount has no counterpart in this type ladder —
+ * `priceEntry` (46/56/700) publishes eBay's own 46sp ceiling rung as the
+ * money-entry role and stands in for it. See `OFFER_AMOUNT_ROLE` below.
+ *
  * Truthful UI (AGENTS.md):
  *   - No Smart Sell banner: the only policy endpoint (GET
  *     /smart-sell/policies) is seller-scoped — it returns the caller's
@@ -14,6 +27,15 @@
  *     device-local in-memory Map source was removed entirely.
  *   - No fabricated success: the sheet calls the real offer API and only
  *     reports success when the server returns an offer entity.
+ *   - No quantity control and no "Add message" split row. The create-offer
+ *     wire (CreateListingOfferInput) carries only listingId, offerPriceGbp,
+ *     expiryHours, conversationId, idempotencyKey and metadata — no quantity,
+ *     no buyer message. A control for either would change nothing, so the
+ *     sheet does not render one.
+ *   - The review footer's legal line states what the backend does: accepting
+ *     an offer creates an order plus a checkout reservation
+ *     (backend/api/src/lib/offerAcceptance.ts), so sending is not binding and
+ *     nothing is charged until checkout.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppIcon } from '../../common/AppIcon';
@@ -28,13 +50,8 @@ import {
   TextInput } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../../platform/server/queryKeys';
-import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import {
-  Space,
-  Radius,
-  Stroke,
-  Elevation,
-  Control } from '../../../theme/designTokens';
+import { useAppTheme } from '../../../theme/ThemeContext';
+import { Control, Elevation, Radius, Space, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { BottomSheet } from '../../BottomSheet';
 import { AppButton } from '../../ui/AppButton';
@@ -53,8 +70,10 @@ import {
   lookupOfferByIdempotencyKey,
   type ListingOffer } from '../../../services/listingOffersApi';
 import { createStableId } from '../../../utils/createStableId';
+import { offerShippingNote } from '../../../utils/checkoutFlow';
 import { useUnknownOutcomeReconciliation } from '../../../hooks/useUnknownOutcomeReconciliation';
 import { haptics } from '../../../utils/haptics';
+import { MakeOfferExplainerCard } from '../../offers/MakeOfferExplainerCard';
 
 export interface MakeOfferSheetListing {
   id: string;
@@ -62,6 +81,13 @@ export interface MakeOfferSheetListing {
   /** Asking price in GBP. */
   price: number;
   image?: string;
+  /** Seller-declared offer floor in GBP — absent/null when the listing has
+   *  none; the explainer states it only when it is a real declared fact. */
+  offerFloorGbp?: number | null;
+  /** Who pays shipping on this listing — the shipping-delta line under the
+   *  amount field states the fact only when the record carries it. */
+  shippingPayer?: string | null;
+  shippingMethod?: string | null;
 }
 
 export interface MakeOfferSheetProps {
@@ -102,6 +128,136 @@ const DISCOUNT_QUICK = [
 ];
 const DEFAULT_EXPIRY_HOURS = 48;
 
+// ── eBay make-offer anatomy — named, not guessed ────────────────────
+// Source: com.ebay.mobile 6.277.0.3, aapt2-decoded `resources.arsc` this
+// session (`best_offer_make_offer_experience`, `best_offer_field_text_size`,
+// `best_offer_field_currency_text_size`, `best_offer_item_card`,
+// `best_offer_label_value`).
+//
+// The reference paints the amount at 52sp above its own 46sp ceiling
+// (EBAY-004 Giant3 / EBAY-009). `priceEntry` (46/56/700, tabular figures)
+// publishes that ceiling rung as the money-entry role — the documented
+// stand-in for 52sp, not a claim that a 52sp role exists here.
+const OFFER_AMOUNT_ROLE = TypographyV2.priceEntry;
+// `best_offer_field_currency_text_size` = 24sp. The mark is its own Text with
+// its own role, so it never scales with the amount beside it; 24 is this
+// ladder's `screenTitle` step.
+const OFFER_CURRENCY_ROLE = TypographyV2.screenTitle;
+// `best_offer_field_max_length` — the reference caps the entered amount at 14
+// characters. `sanitizeDecimalInput` still owns what may be typed.
+const OFFER_AMOUNT_MAX_CHARS = 14;
+// `best_offer_item_card`: min height 120dp, an 88dp thumbnail at a 16dp
+// gutter, and a title that ellipsizes at three lines.
+const OFFER_ITEM_CARD_MIN_HEIGHT = 120;
+const OFFER_ITEM_THUMB_SIZE = 88;
+// `best_offer_label_value`: the 40/60 label:value split, i.e. weights 4:6.
+const OFFER_ROW_LABEL_WEIGHT = 4;
+const OFFER_ROW_VALUE_WEIGHT = 6;
+
+type MakeOfferStep = 'compose' | 'review';
+
+/**
+ * The sheet's headline band: Title1 at the reference's 32dp gutter and 48dp
+ * top inset (the sheet body already contributes its own 16dp gutter). The
+ * close action stays a 44pt target at the top right.
+ */
+function OfferHeadline({
+  title,
+  subtitle,
+  onClose,
+}: {
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+}) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={styles.headlineRow}>
+      <View style={styles.headlineText}>
+        <Text
+          style={[styles.headline, { color: colors.textPrimary }]}
+          accessibilityRole="header"
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={[styles.headlineSubtitle, { color: colors.textMuted }]}>{subtitle}</Text>
+        ) : null}
+      </View>
+      <Pressable
+        onPress={onClose}
+        style={({ pressed }) => [styles.closeTarget, pressed && { opacity: 0.5 }]}
+        accessibilityLabel="Close make an offer"
+        accessibilityRole="button"
+        accessibilityHint="Dismisses the offer sheet"
+      >
+        <AppIcon name="close" size={IconSize.standard} color={colors.textSecondary} decorative />
+      </Pressable>
+    </View>
+  );
+}
+
+/**
+ * Item card per `best_offer_item_card`: 120dp minimum, 88dp thumbnail, a
+ * three-line title that ellipsizes, and the listed price beneath it. Flat —
+ * no card surface — because the sheet's body is already the canvas.
+ */
+function OfferItemCard({
+  title,
+  image,
+  askingDisplay,
+}: {
+  title: string;
+  image?: string;
+  askingDisplay: string;
+}) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={styles.itemCard}>
+      {image ? (
+        <CachedImage uri={image} style={styles.itemThumb} contentFit="cover" />
+      ) : (
+        <View style={[styles.itemThumb, { backgroundColor: colors.surfaceAlt }]} />
+      )}
+      <View style={styles.itemCardText}>
+        <Text style={[styles.itemTitle, { color: colors.textPrimary }]} numberOfLines={3}>
+          {title}
+        </Text>
+        <Text style={[styles.itemPrice, { color: colors.textSecondary }]} numberOfLines={1}>
+          {askingDisplay}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A Notice banner — the one grammar for state messaging on this sheet. A
+ * failure is not coloured inline text: it is an icon + message on a subtle
+ * danger surface, announced as an alert.
+ */
+function OfferNotice({ message }: { message: string }) {
+  const { colors } = useAppTheme();
+  return (
+    <View
+      style={[
+        styles.notice,
+        { backgroundColor: colors.dangerSubtle, borderColor: colors.dangerBorder },
+      ]}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
+      <AppIcon
+        name="alert-circle-outline"
+        size={IconSize.sm}
+        color={colors.dangerText}
+        decorative
+      />
+      <Text style={[styles.noticeText, { color: colors.dangerText }]}>{message}</Text>
+    </View>
+  );
+}
+
 export function MakeOfferSheet({
   visible,
   onDismiss,
@@ -120,6 +276,9 @@ export function MakeOfferSheet({
   const [offerDisplay, setOfferDisplay] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Compose → review → confirm. The review state was added in this anatomy
+  // upgrade; there was only a one-step submit before it.
+  const [step, setStep] = useState<MakeOfferStep>('compose');
   const idempotencyKeyRef = useRef<string | null>(null);
   const isMountedRef = useRef(true);
   // Unknown-outcome reconciliation: a lost create-offer response is resolved
@@ -140,6 +299,7 @@ export function MakeOfferSheet({
   useEffect(() => {
     if (!visible || !listing) return;
     setErrorMsg('');
+    setStep('compose');
     idempotencyKeyRef.current = null;
     // Default to 80% of asking — inside the sweet spot.
     const defaultGbp = askingPriceGbp * 0.8;
@@ -285,6 +445,42 @@ export function MakeOfferSheet({
     setOfferFromFraction(sliderFraction - 0.05);
   }, [sliderFraction, setOfferFromFraction]);
 
+  // The same rules the submit path has always enforced, read once for the
+  // compose → review transition. `handleSendOffer` keeps its own checks so a
+  // reviewer who somehow reaches confirm with stale state is still stopped.
+  const validateOffer = useCallback((): string | null => {
+    if (!numericOfferDisplay || !Number.isFinite(numericOfferGbp) || numericOfferGbp <= 0) {
+      return 'Enter a valid offer amount.';
+    }
+    if (numericOfferGbp > askingPriceGbp * 2) {
+      return 'Offer seems too high. Review the amount.';
+    }
+    if (!sellerId) {
+      return 'Could not load seller info. Try again.';
+    }
+    return null;
+  }, [numericOfferDisplay, numericOfferGbp, askingPriceGbp, sellerId]);
+
+  const handleReviewOffer = useCallback(() => {
+    const validationError = validateOffer();
+    if (validationError) {
+      setErrorMsg(validationError);
+      return;
+    }
+    setErrorMsg('');
+    setStep('review');
+    haptics.tap();
+  }, [validateOffer]);
+
+  // Back is a state change, not a reset: the typed amount, the idempotency
+  // key and any reconciliation state stay exactly as the buyer left them.
+  const handleBackToCompose = useCallback(() => {
+    if (isSubmitting) return;
+    setErrorMsg('');
+    setStep('compose');
+    haptics.tap();
+  }, [isSubmitting]);
+
   const handleSendOffer = useCallback(async () => {
     if (!listing) return;
     if (!numericOfferDisplay || !Number.isFinite(numericOfferGbp) || numericOfferGbp <= 0) {
@@ -406,63 +602,67 @@ export function MakeOfferSheet({
 
   const askingDisplay = formatFromFiat(askingPriceGbp, 'GBP', { displayMode: 'fiat' });
   const offerDisplayFormatted = formatFromFiat(numericOfferGbp, 'GBP', { displayMode: 'fiat' });
+  const platformChargeDisplay = formatFromFiat(platformChargeGbp, 'GBP', { displayMode: 'fiat' });
+  const totalDisplay = formatFromFiat(totalGbp, 'GBP', { displayMode: 'fiat' });
+  // DEP-035/038: the shipping-delta line sits under the amount field so the
+  // buyer sees the total-cost implication before the CTA — the same fact the
+  // PDP dock and purchase sheet state, resolved by the shared helper. Null
+  // when the listing record carries neither payer nor method: no claim.
+  const shippingNote = offerShippingNote(listing.shippingPayer, listing.shippingMethod);
+  const shippingLine = shippingNote ? (
+    <View style={styles.shippingRow}>
+      <AppIcon name="cube-outline" size={IconSize.xs} color={colors.textMuted} decorative />
+      <Text style={[styles.shippingText, { color: colors.textMuted }]}>{shippingNote}</Text>
+    </View>
+  ) : null;
 
-  return (
-    <BottomSheet visible={visible} onDismiss={onDismiss} snapPoint={0.78}>
-      <View style={styles.header}>
-        <View style={styles.headerTextWrap}>
-          <Text style={[styles.title, { color: colors.textPrimary }]}>Make an Offer</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>Asking {askingDisplay}</Text>
-        </View>
-        <Pressable
-          onPress={onDismiss}
-          style={({ pressed }) => [styles.closeTarget, pressed && { opacity: 0.5 }]}
-          accessibilityLabel="Close make an offer"
-          accessibilityRole="button"
-          accessibilityHint="Dismisses the offer sheet"
+  const composeContent = (
+    <View style={styles.sheetContent}>
+      <OfferHeadline
+        title="Make an Offer"
+        subtitle={`Asking ${askingDisplay}`}
+        onClose={onDismiss}
+      />
+
+      <OfferItemCard title={listing.title} image={listing.image} askingDisplay={askingDisplay} />
+
+      {/* The sheet explains before it asks for money (DEP-035/038: item card
+          → 1dp rule → explainer CardView → amount entry). */}
+      <MakeOfferExplainerCard offerFloorGbp={listing.offerFloorGbp ?? null} />
+
+      {/* Oversized amount entry — `best_offer_field_text_size` makes the amount
+          the dominant element. The currency mark is its own 24sp Text, so it
+          never scales with the amount, and the field caps at 14 characters. */}
+      <View style={styles.priceSection}>
+        <View
+          style={[styles.priceField, { borderColor: colors.border, backgroundColor: colors.input }]}
         >
-          <AppIcon
-            name="close"
-            size={IconSize.standard}
-            color={colors.textSecondary}
-            decorative
+          <Text style={[styles.currencyMark, { color: colors.textSecondary }]} accessible={false}>
+            {currencySymbol}
+          </Text>
+          <TextInput
+            style={[styles.priceInput, { color: colors.textPrimary }]}
+            value={offerDisplay}
+            onChangeText={handleOfferTextChange}
+            placeholder="0.00"
+            placeholderTextColor={colors.textMuted}
+            keyboardType="decimal-pad"
+            returnKeyType="done"
+            maxLength={OFFER_AMOUNT_MAX_CHARS}
+            accessibilityLabel="Offer amount"
+            accessibilityHint="Enter your offer amount"
           />
-        </Pressable>
-      </View>
-
-      {/* Listing summary row */}
-      <View style={[styles.listingRow, { borderBottomColor: colors.borderSubtle }]}>
-        {listing.image ? (
-          <CachedImage uri={listing.image} style={styles.listingImage} contentFit="cover" />
-        ) : (
-          <View style={[styles.listingImage, { backgroundColor: colors.surfaceAlt }]} />
-        )}
-        <View style={styles.listingText}>
-          <Text style={[styles.listingTitle, { color: colors.textPrimary }]} numberOfLines={2}>
-            {listing.title}
-          </Text>
-          <Text style={[styles.listingPrice, { color: colors.textSecondary }]} numberOfLines={1}>
-            {askingDisplay}
-          </Text>
         </View>
-      </View>
 
-      {/* Offer amount readout */}
-      <View style={styles.amountWrap}>
-        <Text
-          style={[styles.amountValue, { color: colors.textPrimary }]}
-          accessibilityLabel={`Your offer ${offerDisplayFormatted}${discountPct ? `, ${discountPct} percent below asking` : ''}`}
-          accessibilityHint="The offer amount you are about to send"
-        >
+        {/* Converted-price line (Body1Secondary): the GBP amount the entered
+            display-currency offer resolves to, plus the discount readout. The
+            text is its own label — the amount field above carries the input's
+            accessible name. */}
+        <Text style={[styles.convertedPrice, { color: colors.textSecondary }]}>
           {offerDisplayFormatted}
+          {discountPct ? ` · ${discountPct}% below asking` : ''}
         </Text>
-        {discountPct ? (
-          <View style={[styles.discountChip, { backgroundColor: colors.successSubtle }]}>
-            <Text style={[styles.discountChipText, { color: colors.successText }]}>
-              -{discountPct}%
-            </Text>
-          </View>
-        ) : null}
+        {shippingLine}
       </View>
 
       {/* Offer amount slider — the responder lives on the 44pt wrap so the
@@ -558,40 +758,8 @@ export function MakeOfferSheet({
         })}
       </View>
 
-      {/* Manual entry */}
-      <View
-        style={[styles.manualWrap, { borderColor: colors.border, backgroundColor: colors.input }]}
-      >
-        <Text style={[styles.manualPrefix, { color: colors.textSecondary }]}>{currencySymbol}</Text>
-        <TextInput
-          style={[styles.manualInput, { color: colors.textPrimary }]}
-          value={offerDisplay}
-          onChangeText={handleOfferTextChange}
-          placeholder="0.00"
-          placeholderTextColor={colors.textMuted}
-          keyboardType="decimal-pad"
-          accessibilityLabel="Offer amount"
-          accessibilityHint="Enter your offer amount"
-          returnKeyType="done"
-        />
-      </View>
-
-      {/* Error message */}
-      {errorMsg ? (
-        <View
-          style={styles.errorRow}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
-          <AppIcon
-            name="alert-circle-outline"
-            size={IconSize.sm}
-            color={colors.dangerText}
-            decorative
-          />
-          <Text style={[styles.errorText, { color: colors.dangerText }]}>{errorMsg}</Text>
-        </View>
-      ) : null}
+      {/* State messaging is a Notice banner, never coloured inline text. */}
+      {errorMsg ? <OfferNotice message={errorMsg} /> : null}
 
       {/* Offer expiration notice */}
       <View style={styles.expiryRow}>
@@ -606,52 +774,175 @@ export function MakeOfferSheet({
         </Text>
       </View>
 
-      {/* Binding disclosure — matches MakeOfferScreen's Summary math
-          (offer + platform charge = total). One quiet muted line, no badge:
-          the offer is a commitment, and the total is the truth. */}
+      {/* Fee disclosure — matches MakeOfferScreen's Summary math (offer +
+          platform charge = total). One quiet muted line, no badge. It states
+          the total rather than claiming a charge on acceptance: accepting an
+          offer creates an order plus a checkout reservation
+          (offerAcceptance.ts), so money moves at checkout, not on accept. */}
       {numericOfferGbp > 0 ? (
         <Text style={[styles.bindingText, { color: colors.textMuted }]}>
-          If the seller accepts, you'll be charged{' '}
+          If the seller accepts, the total is{' '}
           {formatFromFiat(totalGbp, 'GBP', { displayMode: 'fiat' })}
-          {' — includes the '}
+          {' — including the '}
           {formatFromFiat(platformChargeGbp, 'GBP', { displayMode: 'fiat' })}
           {' platform charge.'}
         </Text>
       ) : null}
 
-      {/* Send offer */}
+      {/* Compose commits the amount; the review state commits the send. The
+          CTA is full width at the sheet body's 16dp gutter, 8dp above it. */}
       <AppButton
-        title={isSubmitting ? 'Sending…' : 'Send Offer'}
+        title="Review offer"
+        onPress={handleReviewOffer}
+        disabled={isOffline}
+        variant="primary"
+        size="lg"
+        style={styles.primaryAction}
+        accessibilityLabel="Review your offer"
+        accessibilityHint="Shows your offer and its fees before it is sent"
+      />
+    </View>
+  );
+
+  const reviewContent = (
+    <View style={styles.sheetContent}>
+      <OfferHeadline title="Review your offer" onClose={onDismiss} />
+
+      {/* Failure notice sits directly under the review headline so it is
+          visible without scrolling — the confirm action is in the fixed
+          footer, so a notice at the end of the scroll would be out of view. */}
+      {errorMsg ? <OfferNotice message={errorMsg} /> : null}
+
+      <OfferItemCard title={listing.title} image={listing.image} askingDisplay={askingDisplay} />
+
+      <View style={styles.reviewAmountBlock}>
+        <Text style={[styles.reviewAmountLabel, { color: colors.textMuted }]}>Your offer</Text>
+        <Text
+          style={[styles.reviewAmountValue, { color: colors.textPrimary }]}
+          accessibilityLabel={`Your offer ${offerDisplayFormatted}`}
+          accessibilityHint="The amount that will be sent to the seller"
+        >
+          {offerDisplayFormatted}
+        </Text>
+        {discountPct ? (
+          <Text style={[styles.reviewAmountMeta, { color: colors.textSecondary }]}>
+            {discountPct}% below asking
+          </Text>
+        ) : null}
+        <Text style={[styles.reviewAmountMeta, { color: colors.textMuted }]}>
+          Offer expires in {DEFAULT_EXPIRY_HOURS} hours
+        </Text>
+      </View>
+
+      {/* Fee context on the 40/60 label:value split (`best_offer_label_value`),
+          Body1 / Body1Secondary. */}
+      <View style={styles.reviewRows}>
+        <View
+          style={[
+            styles.reviewRow,
+            styles.reviewRowSeparated,
+            { borderBottomColor: colors.borderSubtle },
+          ]}
+        >
+          <Text style={[styles.reviewRowLabel, { color: colors.textSecondary }]}>
+            Platform charge
+          </Text>
+          <Text style={[styles.reviewRowValue, { color: colors.textPrimary }]}>
+            {platformChargeDisplay}
+          </Text>
+        </View>
+        <View style={styles.reviewRow}>
+          <Text style={[styles.reviewRowLabel, { color: colors.textPrimary }]}>Total</Text>
+          <Text style={[styles.reviewRowValue, { color: colors.textPrimary }]}>
+            {totalDisplay}
+          </Text>
+        </View>
+      </View>
+
+      {/* The same shipping fact the compose step stated under the field —
+          restated at the commit step so the total-cost implication is still
+          on screen when the send is confirmed. */}
+      {shippingLine}
+    </View>
+  );
+
+  // The review footer is fixed below the scrolling content: 1dp
+  // `colorBorderSubtle` rule, primary then secondary stacked at full width
+  // (8dp apart), then the legal line 8dp below.
+  const reviewFooter = (
+    <View
+      testID="make-offer-review-footer"
+      style={[
+        styles.reviewFooter,
+        { backgroundColor: colors.surfaceElevated, borderTopColor: colors.borderSubtle },
+      ]}
+    >
+      <AppButton
+        title={isSubmitting ? 'Sending…' : 'Confirm and send'}
         onPress={handleSendOffer}
         loading={isSubmitting}
         disabled={isSubmitting || isOffline}
         variant="primary"
         size="lg"
-        style={styles.sendButton}
+        style={styles.reviewAction}
         accessibilityLabel="Send offer to seller"
         accessibilityHint="Submits your offer and opens chat with the seller"
       />
+      <AppButton
+        title="Back"
+        onPress={handleBackToCompose}
+        disabled={isSubmitting}
+        variant="secondary"
+        size="lg"
+        style={[styles.reviewAction, styles.reviewBackAction]}
+        accessibilityLabel="Back to edit your offer"
+        accessibilityHint="Returns to your offer amount"
+      />
+      <Text style={[styles.reviewLegal, { color: colors.textMuted }]}>
+        Sending an offer isn’t binding. If the seller accepts, you’ll be asked to check out —
+        nothing is charged until then.
+      </Text>
+    </View>
+  );
+
+  return (
+    <BottomSheet
+      // Compose and review are two pages of one sheet. Remounting on the step
+      // boundary resets the shared scroll view to the top, so the review never
+      // opens at the scroll offset the buyer reached to tap the compose CTA.
+      key={step}
+      visible={visible}
+      onDismiss={onDismiss}
+      snapPoint={0.78}
+      footer={step === 'review' ? reviewFooter : undefined}
+    >
+      {step === 'compose' ? composeContent : reviewContent}
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
+  sheetContent: {
+    paddingBottom: Space.lg },
+  // ── Headline ──
+  // `best_offer_make_offer_experience`: Title1 at 32dp side margins and 48dp
+  // top. The sheet body already contributes its own 16dp gutter, so this adds
+  // the other 16 and the full 48 top inset.
+  headlineRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    paddingLeft: Space.md,
-    paddingRight: Space.xs,
-    paddingVertical: Space.sm,
-    minHeight: Control.row + Space.sm },
-  headerTextWrap: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.xxl },
+  headlineText: {
     flex: 1,
-    gap: Space.xs / 2 },
-  title: {
-    fontSize: TypographyV2.sectionTitle.size,
-    lineHeight: TypographyV2.sectionTitle.lineHeight,
-    fontFamily: TypographyV2.sectionTitle.fontFamily },
-  subtitle: {
+    gap: Space.xxs },
+  headline: {
+    fontSize: TypographyV2.screenTitle.size,
+    lineHeight: TypographyV2.screenTitle.lineHeight,
+    fontFamily: TypographyV2.screenTitle.fontFamily,
+    letterSpacing: TypographyV2.screenTitle.letterSpacing },
+  headlineSubtitle: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily },
@@ -660,51 +951,81 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center' },
-  listingRow: {
+  // ── Item card (`best_offer_item_card`) ──
+  itemCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm,
+    gap: Space.md,
+    paddingVertical: Space.md,
+    minHeight: OFFER_ITEM_CARD_MIN_HEIGHT },
+  itemThumb: {
+    width: OFFER_ITEM_THUMB_SIZE,
+    height: OFFER_ITEM_THUMB_SIZE,
+    borderRadius: Radius.md },
+  itemCardText: {
+    flex: 1,
+    gap: Space.xs },
+  itemTitle: {
+    fontSize: TypographyV2.itemTitle.size,
+    lineHeight: TypographyV2.itemTitle.lineHeight,
+    fontFamily: TypographyV2.itemTitle.fontFamily,
+    letterSpacing: TypographyV2.itemTitle.letterSpacing },
+  itemPrice: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    fontVariant: ['tabular-nums'] },
+  // ── Amount field ──
+  // The amount is the dominant element: `priceEntry` (the 52sp stand-in at
+  // eBay's 46sp ceiling rung) beside a fixed 24sp currency mark, top-aligned
+  // so the mark never rides the amount's baseline or its scale.
+  priceSection: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.md },
+  priceField: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth },
-  listingImage: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.md },
-  listingText: {
+    borderRadius: Radius.xl,
+    borderWidth: Stroke.standard },
+  currencyMark: {
+    fontSize: OFFER_CURRENCY_ROLE.size,
+    lineHeight: OFFER_CURRENCY_ROLE.lineHeight,
+    fontFamily: OFFER_CURRENCY_ROLE.fontFamily,
+    letterSpacing: OFFER_CURRENCY_ROLE.letterSpacing,
+    marginRight: Space.xs,
+    marginTop: Space.xs },
+  priceInput: {
     flex: 1,
-    gap: Space.xs / 2 },
-  listingTitle: {
+    fontSize: OFFER_AMOUNT_ROLE.size,
+    lineHeight: OFFER_AMOUNT_ROLE.lineHeight,
+    fontFamily: OFFER_AMOUNT_ROLE.fontFamily,
+    letterSpacing: OFFER_AMOUNT_ROLE.letterSpacing,
+    paddingVertical: 0,
+    fontVariant: ['tabular-nums'] },
+  convertedPrice: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: TypographyV2.body.fontFamily },
-  listingPrice: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontFamily: TypographyV2.body.fontFamily,
+    letterSpacing: TypographyV2.body.letterSpacing,
+    paddingTop: Space.xs,
     fontVariant: ['tabular-nums'] },
-  amountWrap: {
+  // Shipping-delta line (DEP-035): a quiet fact row under the amount field —
+  // parcel glyph + muted meta text, the same grammar the floor/context rows
+  // on the full offer screen use.
+  shippingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.sm,
-    paddingTop: Space.md,
-    paddingHorizontal: Space.md },
-  amountValue: {
-    fontSize: TypographyV2.priceHero.size,
-    lineHeight: TypographyV2.priceHero.lineHeight,
-    fontFamily: TypographyV2.priceHero.fontFamily,
-    letterSpacing: TypographyV2.priceHero.letterSpacing,
-    fontVariant: ['tabular-nums'] },
-  discountChip: {
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs / 2 + 1,
-    borderRadius: Radius.md },
-  discountChipText: {
+    gap: Space.xs,
+    paddingTop: Space.xs },
+  shippingText: {
+    flex: 1,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    fontVariant: ['tabular-nums'] },
+    letterSpacing: TypographyV2.meta.letterSpacing },
+  // ── Slider ──
   sliderWrap: {
     position: 'relative',
     height: 44,
@@ -747,6 +1068,38 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     paddingHorizontal: Space.md,
     paddingTop: Space.sm },
+  chip: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Space.sm,
+    borderRadius: Radius.lg,
+    borderWidth: Stroke.standard,
+    minHeight: Control.hit },
+  chipPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.97 }] },
+  chipText: {
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    fontVariant: ['tabular-nums'] },
+  // ── Notice banner — the only state-messaging grammar ──
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Space.sm,
+    marginTop: Space.sm,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.sm,
+    borderRadius: Radius.md,
+    borderWidth: Stroke.standard },
+  noticeText: {
+    flex: 1,
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily },
+  // ── Disclosure rows (non-state) ──
   expiryRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -765,52 +1118,70 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingTop: Space.xs,
     fontVariant: ['tabular-nums'] },
-  chip: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Space.sm,
-    borderRadius: Radius.lg,
-    borderWidth: Stroke.standard,
-    minHeight: 44 },
-  chipPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.97 }] },
-  chipText: {
-    fontSize: TypographyV2.bodyStrong.size,
-    lineHeight: TypographyV2.bodyStrong.lineHeight,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    fontVariant: ['tabular-nums'] },
-  manualWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: Space.md,
-    marginTop: Space.md,
+  // ── Compose action ──
+  // Full width at the body's 16dp gutter (eBay's CTA gutter), 8dp above it.
+  primaryAction: {
+    width: '100%',
+    marginTop: Space.sm },
+  // ── Review ──
+  reviewAmountBlock: {
     paddingHorizontal: Space.md,
-    borderRadius: Radius.xl,
-    borderWidth: Stroke.standard,
-    minHeight: Control.row + Space.xs },
-  manualPrefix: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    marginRight: Space.xs },
-  manualInput: {
-    flex: 1,
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    paddingVertical: Space.sm,
-    fontVariant: ['tabular-nums'] },
-  errorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs,
-    paddingHorizontal: Space.md,
-    paddingTop: Space.sm },
-  errorText: {
-    flex: 1,
+    paddingTop: Space.lg },
+  reviewAmountLabel: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily },
-  sendButton: {
-    marginHorizontal: Space.md,
-    marginTop: Space.md } });
+  reviewAmountValue: {
+    fontSize: TypographyV2.priceHero.size,
+    lineHeight: TypographyV2.priceHero.lineHeight,
+    fontFamily: TypographyV2.priceHero.fontFamily,
+    letterSpacing: TypographyV2.priceHero.letterSpacing,
+    marginTop: Space.xs,
+    fontVariant: ['tabular-nums'] },
+  reviewAmountMeta: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    marginTop: Space.xs },
+  // `best_offer_label_value`: 40/60 label:value, i.e. flex 4 / flex 6.
+  reviewRows: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.lg },
+  reviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Space.sm },
+  reviewRowSeparated: {
+    borderBottomWidth: StyleSheet.hairlineWidth },
+  reviewRowLabel: {
+    flex: OFFER_ROW_LABEL_WEIGHT,
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily,
+    letterSpacing: TypographyV2.body.letterSpacing },
+  reviewRowValue: {
+    flex: OFFER_ROW_VALUE_WEIGHT,
+    textAlign: 'right',
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily,
+    letterSpacing: TypographyV2.body.letterSpacing,
+    fontVariant: ['tabular-nums'] },
+  // Review footer: 1dp `colorBorderSubtle` rule, primary then secondary at
+  // full width (8dp apart), legal line 8dp below.
+  reviewFooter: {
+    borderTopWidth: Stroke.standard,
+    paddingHorizontal: Space.md,
+    paddingTop: Space.md,
+    paddingBottom: Space.md },
+  reviewAction: {
+    width: '100%' },
+  reviewBackAction: {
+    marginTop: Space.sm },
+  reviewLegal: {
+    marginTop: Space.sm,
+    fontSize: TypographyV2.disclosure.size,
+    lineHeight: TypographyV2.disclosure.lineHeight,
+    fontFamily: TypographyV2.disclosure.fontFamily,
+    letterSpacing: TypographyV2.disclosure.letterSpacing } });
+

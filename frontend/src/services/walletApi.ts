@@ -750,9 +750,9 @@ export async function convertIzeToFiat(input: {
 //
 //   - 'acknowledged': a conversion committed under this key; value is the
 //     stored `conversion` payload (receipt truth, not a reconstruction)
-//   - 'processing':   transient lookup failure or a pending claim — poll again
-//   - 'safe_to_retry': no conversion exists under this key (the caller may
-//     still refuse a fresh submit when an offline-queue replay is pending)
+//   - 'processing': a pending claim, transient lookup failure, or no committed
+//     result visible yet. The original POST may still be committing, so callers
+//     must retain its key and command.
 export async function lookupConversionByIdempotencyKey(
   userId: string,
   idempotencyKey: string,
@@ -771,9 +771,10 @@ export async function lookupConversionByIdempotencyKey(
     return { status: 'processing' };
   } catch (error: unknown) {
     const status = (error as { status?: number }).status;
-    if (status === 404) {
-      return { status: 'safe_to_retry' };
-    }
+    // The backend's idempotency row is committed in the same transaction as
+    // the conversion. A 404 can therefore race an uncommitted POST; it does
+    // not prove the operation absent and must never authorize a fresh key.
+    if (status === 404) return { status: 'processing' };
     return { status: 'processing' };
   }
 }
@@ -822,6 +823,49 @@ export async function buyIze(input: {
       idempotencyKey: input.idempotencyKey,
     }),
   });
+}
+
+/** Receipt truth for one committed fiat → 1ZE purchase. */
+export interface BuyIzePurchase {
+  fiatAmount: number;
+  principalFiat: number;
+  feeFiat: number;
+  feeBps: number;
+  fiatCurrency: string;
+  izeAmount: number;
+  rateUsed: number;
+}
+
+/**
+ * Authoritative lookup for one previously submitted `buy_1ze` key.
+ *
+ * The buy writes the same `wallet_idempotency_keys` row the sell conversion
+ * writes, but under a different `operation` name — and the shared lookup route
+ * only matched the sell direction, so a lost buy response could not be
+ * reconciled at all: the client either retried blind or left the buyer unsure
+ * whether the debit happened. `operation=buy_1ze` selects the buy row.
+ */
+export async function lookupBuyIzeByIdempotencyKey(
+  userId: string,
+  idempotencyKey: string,
+): Promise<LookupResult<BuyIzePurchase>> {
+  try {
+    const payload = await fetchJson<{
+      ok: true;
+      status: 'acknowledged' | 'processing';
+      purchase?: BuyIzePurchase | null;
+    }>(
+      `/wallet/1ze/${encodeURIComponent(userId)}/conversions/lookup-by-key/${encodeURIComponent(idempotencyKey)}?operation=buy_1ze`,
+    );
+    if (payload.status === 'acknowledged' && payload.purchase) {
+      return { status: 'acknowledged', value: payload.purchase };
+    }
+    return { status: 'processing' };
+  } catch {
+    // Same rule as the sell lookup: absence is never proof, so keep the
+    // original key rather than authorizing a fresh command.
+    return { status: 'processing' };
+  }
 }
 
 interface WalletSnapshotResponse {

@@ -163,7 +163,7 @@ export function VoiceMessageRecorder({
           accessibilityHint="Sends the recording. Cannot be undone."
         
           hitSlop={HitSlop.around(Control.iconCompact)}>
-          <AppIcon name="arrow-up" size={18} color={colors.textInverse} />
+          <AppIcon name="arrow-up" size={IconSize.compact} color={colors.textInverse} />
         </Pressable>
       </View>
     );
@@ -256,9 +256,9 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.xsSm,
-      minHeight: 44,
+      minHeight: Control.hit,
       borderRadius: Radius.xl,
       backgroundColor: colors.surfaceAlt,
       borderWidth: StyleSheet.hairlineWidth,
@@ -306,9 +306,9 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingHorizontal: Space.sm + 2,
+      paddingHorizontal: Space.smPlus,
       paddingVertical: Space.xsSm,
-      minHeight: 44,
+      minHeight: Control.hit,
       borderRadius: Radius.xl,
       backgroundColor: colors.surfaceAlt,
       borderWidth: StyleSheet.hairlineWidth,

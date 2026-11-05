@@ -653,9 +653,15 @@ test("POST messages with an unknown listingId stores no card rather than an unve
     assert.ok(insert, "expected chat_messages INSERT");
     const stored = JSON.parse(String(insert!.params?.[6])) as Record<string, unknown>;
     assert.equal(stored.listingShare, undefined);
-    // The message itself survives: what the sender said is their own, and needs
-    // no listing to be true.
-    assert.equal(stored.text ?? insert!.params?.[3], "Look at this one");
+    // The unknown card is discarded. When the key service is reachable the
+    // dual-write stores only the encrypted marker; its documented fallback
+    // preserves plaintext for backfill rather than dropping the message.
+    const storedBody = stored.text ?? insert!.params?.[3];
+    if (insert!.params?.[4] !== null && insert!.params?.[4] !== undefined) {
+      assert.equal(storedBody, "[encrypted]");
+    } else {
+      assert.equal(storedBody, "Look at this one");
+    }
   } finally {
     await app.close();
   }

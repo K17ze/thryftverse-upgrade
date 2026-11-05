@@ -12,7 +12,6 @@ export type {
 } from './types';
 export {
   COVER_HEIGHT,
-  GRID_GAP,
   GRID_COLS,
   CARD_ASPECT,
   MAX_FEATURED,

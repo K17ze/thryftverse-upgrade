@@ -39,13 +39,7 @@ import {
   formatEndsInDuration,
   resolveSavedSignalKind,
 } from '../saved/savedItemSignals';
-import {
-  Space,
-  Radius,
-  AspectRatio,
-  PressScale,
-  Control,
-  Stroke } from '../../theme/designTokens';
+import { AspectRatio, Control, LetterSpacing, PressScale, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 const NUM_COLUMNS = 3;
@@ -349,7 +343,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.scrimTextPrimary,
-      letterSpacing: 1,
+      letterSpacing: LetterSpacing.caps,
       textTransform: 'uppercase',
       top: '50%',
       marginTop: -8,
@@ -370,7 +364,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.scrimTextPrimary,
-      letterSpacing: 0.2 },
+ },
     // Toggle row
     toggleRow: {
       position: 'absolute',
@@ -407,7 +401,6 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.scrimTextPrimary,
-      letterSpacing: 0.1,
       textShadowColor: colors.overlay,
       textShadowOffset: { width: 0, height: 1 },
       textShadowRadius: 3,
@@ -417,7 +410,6 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.scrimTextPrimary,
-      letterSpacing: 0.1,
       textShadowColor: colors.overlay,
       textShadowOffset: { width: 0, height: 1 },
       textShadowRadius: 3 },
@@ -428,7 +420,6 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.scrimTextPrimary,
-      letterSpacing: 0.1,
       marginTop: 1,
       textShadowColor: colors.overlay,
       textShadowOffset: { width: 0, height: 1 },

@@ -4,10 +4,11 @@ import { AppIcon } from '../common/AppIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '../BottomSheet';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, HitSlop } from '../../theme/designTokens';
+import { HitSlop, LetterSpacing, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnOwnershipPanel } from './CoOwnOwnershipPanel';
-import type { CoOwnSettlementMode, CoOwnSupplyBuckets } from './CoOwnOwnershipPanel';
+import type { CoOwnSettlementMode, CoOwnSupplyBuckets } from './CoOwnOwnershipPanel';
+import { IconSize } from '../../theme/iconTokens';
 
 /**
  * Supply structure bottom sheet — the full authorised/issued/float/
@@ -56,7 +57,7 @@ export function CoOwnSupplySheet({
             </Text>
             <Pressable
               onPress={onClose}
-              hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}
+              hitSlop={{ top: HitSlop.around(IconSize.standard), bottom: HitSlop.around(IconSize.standard), left: 12, right: 12 }}
               accessibilityLabel="Close"
               accessibilityRole="button"
               style={styles.closeBtn}
@@ -90,7 +91,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
-    letterSpacing: -0.3,
   },
   closeBtn: {
     width: 44,

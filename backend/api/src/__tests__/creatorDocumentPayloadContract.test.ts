@@ -74,6 +74,49 @@ describe('text layer background.style save contract', () => {
     },
   );
 
+  it('round-trips a multi-frame native video document without dropping timeline fields', async () => {
+    const api = route();
+    const body = {
+      id: 'payload_doc', type: 'poster', version: 4,
+      canvas: { aspectRatio: 9 / 16, background: { type: 'color', value: '#111111' }, fps: 30 },
+      pages: [
+        { id: 'page_a', durationMs: 4200, layers: [baseLayer('media', 'clip_a', {
+          mediaUri: 'https://cdn.example.test/a.mp4', mediaType: 'video', trimStartMs: 120,
+          speedCurve: { points: [{ id: 'p1', position: 0, speed: 1 }, { id: 'p2', position: 1, speed: 1.5 }], easing: 'smooth' },
+          reversed: false, effects: [{ type: 'adjust', saturation: 0.8 }],
+        })] },
+        { id: 'page_b', durationMs: 6400, layers: [baseLayer('text', 'caption_b', { text: 'second frame', textStyle: 'editorial' })] },
+      ],
+      metadata: { title: 'Story', caption: 'Two frames', visibility: 'public' },
+      renderVersion: 8,
+      audioMix: { masterVolume: 0.75, keyframes: [{ atMs: 900, volume: 0.3 }] },
+    };
+    expect(await api.save(body)).toMatchObject({ ok: true });
+    const saved = JSON.parse(api.persisted());
+    expect(saved.pages).toHaveLength(2);
+    expect(saved.pages[0].durationMs).toBe(4200);
+    expect(saved.pages[0].layers[0].payload.speedCurve.easing).toBe('smooth');
+    expect(saved.audioMix.keyframes[0].volume).toBe(0.3);
+    expect(saved.renderVersion).toBe(8);
+  });
+
+  it('preserves an unrecognized native layer while allowing browser edits to other fields', async () => {
+    const api = route();
+    const opaqueNativeLayer = {
+      id: 'native_shader_1', type: 'shader', x: 0.4, y: 0.6, width: 0.9, height: 0.8,
+      scale: 1, rotation: 0, zIndex: 4, opacity: 0.8,
+      payload: { shaderId: 'native:glass-v3', uniforms: { refraction: 0.72 }, extension: { revision: 3 } },
+      nativeExtension: { compositing: 'screen' },
+    };
+    expect(await api.save(document([
+      baseLayer('text', 'caption_1', { text: 'Edited in browser', textStyle: 'clean' }),
+      opaqueNativeLayer,
+    ]))).toMatchObject({ ok: true });
+    const saved = JSON.parse(api.persisted());
+    expect(saved.pages[0].layers[1]).toEqual(opaqueNativeLayer);
+    expect(saved.pages[0].layers[0].payload.text).toBe('Edited in browser');
+  });
+
   it('keeps the other declared typography fields the authoring schema writes', async () => {
     const api = route();
     const layer = baseLayer('text', 'caption_1', {
@@ -96,6 +139,26 @@ describe('text layer background.style save contract', () => {
     });
     await expect(api.save(document([layer]))).rejects.toBeInstanceOf(ZodError);
     expect(api.connect).not.toHaveBeenCalled();
+  });
+});
+
+describe('canonical native document discovery contract', () => {
+  it('lists native drafts and pending invitations by authenticated collaborator', async () => {
+    const handlers = new Map<string, (request: FastifyRequest) => Promise<unknown>>();
+    const stored = JSON.stringify({ ...document([{ ...baseLayer('text', 'caption_1', { text: 'Native authored', textStyle: 'clean' }), nativeNote: { revision: 3 } }]), type: 'poster', metadata: { title: 'Native story' } });
+    const dbQuery = vi.fn(async (sql: string) => sql.includes("cc.state = 'invited'")
+      ? { rowCount: 1, rows: [{ document_json: stored, role: 'editor', updated_at: '2026-10-30T00:00:00.000Z' }] }
+      : { rowCount: 1, rows: [{ id: 'payload_doc', type: 'poster', document_json: stored, status: 'draft', lock_version: 7, updated_at: '2026-10-30T00:00:00.000Z', collaborator_role: 'owner' }] });
+    const app = { get(path: string, handler: (request: FastifyRequest) => Promise<unknown>) { handlers.set(path, handler); }, post() {}, put() {}, delete() {}, log: { error: vi.fn() } } as unknown as FastifyInstance;
+    registerCreatorDocumentRoutes({ app, db: { query: dbQuery } as unknown as Pool, resolveAuthenticatedUserId: () => 'native_creator' });
+    const list = handlers.get('/creator/documents'); const invites = handlers.get('/creator/document-invitations');
+    if (!list || !invites) throw new Error('Canonical discovery routes were not registered');
+    const documents = await list({ headers: {} } as FastifyRequest) as { documents: Array<Record<string, unknown>> };
+    const pending = await invites({ headers: {} } as FastifyRequest) as { invitations: Array<Record<string, unknown>> };
+    expect(documents.documents[0]).toMatchObject({ id: 'payload_doc', status: 'draft', serverVersion: 7, collaboratorRole: 'owner', metadata: { title: 'Native story' } });
+    expect(pending.invitations[0]).toMatchObject({ id: 'payload_doc', status: 'draft', collaboratorRole: 'editor', collaboratorState: 'invited', serverVersion: 0 });
+    expect(JSON.parse(stored).pages[0].layers[0].nativeNote).toEqual({ revision: 3 });
+    expect(dbQuery).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -5,6 +5,7 @@ import { HitSlop } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface MakeOfferErrorBlockProps {
   message: string;
@@ -42,7 +43,7 @@ export function MakeOfferErrorBlock({ message, onRetry, alternativeAction }: Mak
           pressed && { opacity: 0.7 },
         ]}
         onPress={alternativeAction ? alternativeAction.onPress : onRetry}
-        hitSlop={HitSlop.around(16)}
+        hitSlop={HitSlop.around(IconSize.sm)}
         accessibilityRole="button"
         accessibilityLabel={alternativeAction ? alternativeAction.accessibilityLabel : t('offers:make.a11y.retrySubmitting')}
       >

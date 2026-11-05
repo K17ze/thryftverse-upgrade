@@ -30,7 +30,7 @@ import {
   type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily, Control, Radius } from '../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -313,13 +313,13 @@ const styles = StyleSheet.create({
     // AnimatedPressable applies scale + opacity; no extra layout needed.
   },
   inner: {
-    paddingVertical: Space.sm + Space.xs,
+    paddingVertical: Space.smMd,
     paddingHorizontal: Space.md,
     justifyContent: 'center' },
   contentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + Space.xs,
+    gap: Space.smMd,
     minHeight: Control.row },
   iconWrap: {
     width: Control.iconCompact + Space.xs,
@@ -333,7 +333,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     justifyContent: 'center',
-    gap: Space.xs / 4 },
+    // `Space.xxs` (2pt) is the scale's floor — the 1pt sub-rung this replaces
+    // sits below every published step.
+    gap: Space.xxs },
   label: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: FontFamily.semibold,
@@ -352,7 +354,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end' },
   badge: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs / 2 + 1,
+    paddingVertical: Space.xxs + 1,
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -360,7 +362,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.semibold,
-    letterSpacing: 0.2 },
+ },
   value: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.regular,
@@ -370,4 +372,4 @@ const styles = StyleSheet.create({
     paddingTop: Space.sm },
   separator: {
     height: StyleSheet.hairlineWidth,
-    marginTop: Space.sm + Space.xs } });
+    marginTop: Space.smMd } });

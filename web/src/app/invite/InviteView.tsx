@@ -16,7 +16,7 @@
  * pretending attribution exists.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
@@ -34,6 +34,8 @@ import {
   type ReferralHistoryItem,
 } from '@/lib/api/services/referrals';
 import { formatPrice } from '@/lib/utils/format';
+import { useReducedMotion } from '@/lib/motion';
+import ShinyText from '@/components/react-bits/ShinyText/ShinyText';
 
 const LIVE = DATA_MODE === 'live';
 
@@ -79,6 +81,8 @@ export function InviteView() {
   const { user, isGuest } = useSession();
   const toast = useToast();
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const reducedMotion = useReducedMotion();
+  const shinyInk = useShinyInk();
 
   const authed = LIVE && !!user && !isGuest;
 
@@ -262,7 +266,20 @@ export function InviteView() {
         <section className="mt-8 border-t border-border-subtle pt-5">
           <p className="flex items-center gap-2 text-body font-semibold text-text-primary">
             <Icon name="verified" size={16} className="text-commerce-trust" />
-            {stats.rewarded >= 10 ? 'Gold' : stats.rewarded >= 3 ? 'Silver' : 'Bronze'} referrer
+            {shinyInk && !reducedMotion ? (
+              <ShinyText
+                text={`${stats.rewarded >= 10 ? 'Gold' : stats.rewarded >= 3 ? 'Silver' : 'Bronze'} referrer`}
+                color={shinyInk.base}
+                shineColor={shinyInk.shine}
+                trigger="view"
+                speed={2.6}
+                shineWidth={36}
+              />
+            ) : (
+              <>
+                {stats.rewarded >= 10 ? 'Gold' : stats.rewarded >= 3 ? 'Silver' : 'Bronze'} referrer
+              </>
+            )}
             {stats.rewarded < 10 ? (
               <span className="text-meta font-normal text-text-muted">
                 · {stats.rewarded >= 3 ? 10 - stats.rewarded : 3 - stats.rewarded} more to{' '}
@@ -330,6 +347,30 @@ export function InviteView() {
       </div>
     </div>
   );
+}
+
+/** Resolved theme ink for ShinyText — the vendored component parses its
+ *  colors through a canvas, so CSS vars can't be passed; read the
+ *  computed values once mounted and re-read on theme flips. */
+function useShinyInk(): { base: string; shine: string } | null {
+  const [ink, setInk] = useState<{ base: string; shine: string } | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const cs = getComputedStyle(document.documentElement);
+      setInk({
+        base: cs.getPropertyValue('--text-primary').trim(),
+        shine: cs.getPropertyValue('--commerce-trust').trim(),
+      });
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    return () => observer.disconnect();
+  }, []);
+  return ink;
 }
 
 function Stat({ value, label, accent }: { value: number; label: string; accent?: boolean }) {

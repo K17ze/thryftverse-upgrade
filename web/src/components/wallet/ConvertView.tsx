@@ -53,6 +53,11 @@ function ConvertSkeleton() {
 }
 
 export function ConvertView() {
+  const { user } = useSession();
+  return <OwnerConvertView key={user?.id ?? 'guest'} />;
+}
+
+function OwnerConvertView() {
   const router = useRouter();
   const { data, isLoading, isError, refetch } = useWalletData();
   const { user, isGuest, sessionLoading } = useSession();
@@ -102,11 +107,11 @@ export function ConvertView() {
     return (
       <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
         <UnknownOutcomeState
-          body="The confirmation was lost — the conversion may have completed. Check your balances before converting again; resubmitting replays the same request safely."
+          body="The confirmation was lost — the conversion may have completed. Check its saved request status or retry the original conversion with the same details."
           onCheckStatus={() => void workflow.checkConvertStatus()}
           checking={workflow.checkingStatus}
-          onDismiss={() => workflow.setStep('amount')}
-          dismissLabel="Back to convert"
+          onDismiss={workflow.retryOriginalConversion}
+          dismissLabel="Retry original conversion"
         />
       </div>
     );
@@ -176,6 +181,7 @@ export function ConvertView() {
         errorMessage={workflow.errorMessage}
         onReview={() => workflow.setReviewing(true)}
         onSetPercentage={workflow.setPercentage}
+        attemptLocked={workflow.attemptLocked}
       />
 
       <ConvertReviewSheet

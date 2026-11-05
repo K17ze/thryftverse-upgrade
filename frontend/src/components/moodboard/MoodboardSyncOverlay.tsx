@@ -16,7 +16,7 @@ import {
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, Radius, Stroke, Elevation } from '../../theme/designTokens';
+import { Control, Elevation, HitSlop, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -52,7 +52,7 @@ export function MoodboardSyncOverlay({
           <AppIcon name="alert-circle-outline" size={IconSize.sm} color={colors.warningText} accessible={false} />
           <Text style={styles.conflictText}>{conflictDetail.message}</Text>
           <Pressable
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: HitSlop.around(IconSize.sm), right: HitSlop.around(IconSize.sm) }}
             onPress={onCompareConflict}
             accessibilityRole="button"
             accessibilityLabel={t('sync.compareVersions')}
@@ -60,7 +60,7 @@ export function MoodboardSyncOverlay({
             <Text style={styles.conflictDismiss}>{t('sync.compare')}</Text>
           </Pressable>
           <Pressable
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: HitSlop.around(IconSize.sm), right: HitSlop.around(IconSize.sm) }}
             onPress={onDismissConflict}
             accessibilityRole="button"
             accessibilityLabel={t('sync.dismissConflict')}
@@ -148,7 +148,7 @@ function useStyles() {
           ...Elevation.floating },
         // Transparent 44pt text target — no pill or card chrome (AGENTS.md §4).
         retryTarget: {
-          minHeight: 44,
+          minHeight: Control.hit,
           minWidth: 44,
           alignItems: 'center',
           justifyContent: 'center' },

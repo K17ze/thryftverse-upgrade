@@ -13,6 +13,7 @@ import { createFilterStyles } from './filterStyles';
 // copy even when mounted outside the app shell (tests, previews).
 import '../../i18n/i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
   /** Whether any filter selection is active — gates the "Save current" affordances. */
@@ -25,6 +26,8 @@ interface Props {
     condition: ConditionOption;
     priceMin: number | null;
     priceMax: number | null;
+    openToOffers?: boolean;
+    minSellerRating?: number | null;
   };
   /** Applies a preset's full selection values to the draft selection. */
   onApplyPreset: (preset: FilterPreset) => void;
@@ -56,7 +59,9 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
       sizes: selection.sizes,
       condition: selection.condition,
       priceMin: selection.priceMin,
-      priceMax: selection.priceMax });
+      priceMax: selection.priceMax,
+      openToOffers: selection.openToOffers,
+      minSellerRating: selection.minSellerRating });
     show(t('presets.savedToast', { name: trimmed }), 'success');
     setPresetName('');
     setIsSavingPreset(false);
@@ -120,7 +125,7 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
                     accessibilityLabel={t('presets.applyA11y', { name: preset.name })}
                     accessibilityRole="button"
                   >
-                    <AppIcon name="bookmark" size={12} color={colors.brand} accessible={false} />
+                    <AppIcon name="bookmark" size={IconSize.micro} color={colors.brand} accessible={false} />
                     <Text style={styles.presetChipText} numberOfLines={1}>{preset.name}</Text>
                   </AnimatedPressable>
                   <AnimatedPressable
@@ -129,7 +134,7 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
                     accessibilityLabel={t('presets.removeA11y', { name: preset.name })}
                     accessibilityRole="button"
                   >
-                    <AppIcon name="close-circle" size={16} color={colors.textMuted} accessible={false} />
+                    <AppIcon name="close-circle" size={IconSize.sm} color={colors.textMuted} accessible={false} />
                   </AnimatedPressable>
                 </View>
               ))}

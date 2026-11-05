@@ -107,6 +107,18 @@ const CheckoutSelectionRow = React.memo(CheckoutSelectionRowBase);
 CheckoutSelectionRow.displayName = 'CheckoutSelectionRow';
 export { CheckoutSelectionRow };
 
+/**
+ * Reserved geometry of the selection row, exported so CheckoutSkeleton and
+ * this row draw the same box (VNT-039 pairing, wave-34 item 11). The floor
+ * 56 sits above the natural height of a one-line option row (label 20 +
+ * 2×md padding) so a thin row can never collapse to control-chip height;
+ * two-line rows ride above it on their own content. The 22pt icon slot is
+ * the indicator column's reserved width. The floor is deliberately above
+ * Control.row (48): these rows carry option text, not controls.
+ */
+export const CHECKOUT_SELECTION_ROW_MIN_HEIGHT = 56;
+export const CHECKOUT_SELECTION_ICON_SLOT = 22;
+
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   wrapper: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -116,19 +128,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     paddingVertical: Space.md,
-    minHeight: 56 },
+    minHeight: CHECKOUT_SELECTION_ROW_MIN_HEIGHT },
   rowPressed: {
     opacity: 0.6 },
   left: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.sm + 2 },
+    gap: Space.smPlus },
   iconSlot: {
-    width: 22,
+    width: CHECKOUT_SELECTION_ICON_SLOT,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 3 },
+    marginTop: Space.xs },
   textCol: {
     flex: 1,
     gap: Space.xxs },

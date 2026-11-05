@@ -12,6 +12,7 @@
  * Pure module — no RN imports.
  */
 import type { BrushType } from './DrawingTypes';
+import { CREATOR_DRAWING_TOOL_CATALOG } from '../../../../../packages/domain/creatorCatalogs';
 
 export interface BrushSpec {
   /** Brush identity — matches `Stroke.brushType` and the draw-layer `tool`. */
@@ -200,20 +201,7 @@ export const BRUSH_SPECS: Record<BrushType, BrushSpec> = {
 
 /** Brush pill order — the selectable set, in toolbar order. */
 export const SELECTABLE_BRUSHES: readonly BrushSpec[] = [
-  BRUSH_SPECS.pen,
-  BRUSH_SPECS.marker,
-  BRUSH_SPECS.highlighter,
-  BRUSH_SPECS.neon,
-  BRUSH_SPECS.glow,
-  BRUSH_SPECS.chalk,
-  // Animated doodle family — live swatch pills (IG `doodle_*` order).
-  BRUSH_SPECS.wiggle,
-  BRUSH_SPECS.electricity,
-  BRUSH_SPECS.glitter,
-  BRUSH_SPECS.water,
-  BRUSH_SPECS.pixelate,
-  BRUSH_SPECS.eraser,
-  BRUSH_SPECS.emoji,
+  ...CREATOR_DRAWING_TOOL_CATALOG.map((brush) => BRUSH_SPECS[brush.id as BrushType]),
 ];
 
 /** Look up the parametric spec for a brush type. */

@@ -92,16 +92,16 @@ const styles = StyleSheet.create({
   escrowBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Space.sm + 2,
+    gap: Space.smPlus,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     marginHorizontal: Space.md,
     marginBottom: Space.sm,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth },
   escrowTextWrap: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   escrowTitle: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

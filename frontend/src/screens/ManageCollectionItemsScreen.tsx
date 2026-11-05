@@ -23,6 +23,8 @@ import { EmptyState } from '../components/EmptyState';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { BodyEmphasis, Caption } from '../components/ui/Text';
 import { openProductDetail } from '../platform/product/openProductDetail';
+import {useCollectionMembers} from '../hooks/useCollectionMembers';
+import {moveMember} from '../../../packages/domain/collectionOrder';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageCollectionItems'>;
 
@@ -35,8 +37,6 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
 
   const collections = useStore((state) => state.collections);
   const removeFromCollectionOnApi = useStore((state) => state.removeFromCollectionOnApi);
-  const removeFromCollection = useStore((state) => state.removeFromCollection);
-  const addToCollection = useStore((state) => state.addToCollection);
   const addToCollectionOnApi = useStore((state) => state.addToCollectionOnApi);
   const savedProducts = useStore((state) => state.savedProducts);
   const { listings } = useBackendData();
@@ -46,12 +46,16 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
     [collections, collectionId]
   );
 
-  const collectionItems = useMemo(() => {
-    if (!collection?.itemIds?.length) return [];
-    return collection.itemIds
-      .map((id) => listings.find((l) => l.id === id))
-      .filter((l): l is NonNullable<typeof l> => !!l);
-  }, [collection, listings]);
+  const members=useCollectionMembers(collection?.itemIds??[],listings);
+  const collectionItems=members.items;
+  const [reordering,setReordering]=useState(false);
+  const reorder=async (id:string,offset:number)=>{
+    if(!collection||reordering)return;
+    setReordering(true);
+    try {await useStore.getState().reorderCollectionOnApi(collectionId,moveMember(collection.itemIds,id,offset));}
+    catch(error){show(error instanceof Error?error.message:'Could not save collection order.','error');}
+    finally{setReordering(false);}
+  };
 
   // Saved items not yet in this collection — available to add
   const availableToAdd = useMemo(
@@ -87,14 +91,10 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
       variant: 'danger',
       onConfirm: async () => {
         setRemovingIds((prev) => new Set(prev).add(itemId));
-        // Optimistic removal
-        removeFromCollection(collectionId, itemId);
         try {
           await removeFromCollectionOnApi(collectionId, itemId);
           show('Item removed', 'info');
         } catch {
-          // Rollback: re-add the item since API call failed
-          addToCollection(collectionId, itemId);
           show('Failed to remove item. Try again.', 'error');
         } finally {
           setRemovingIds((prev) => {
@@ -104,20 +104,16 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           });
         }
       } });
-  }, [collectionId, haptic, addToCollection, removeFromCollection, removeFromCollectionOnApi, show]);
+  }, [collectionId, haptic, removeFromCollectionOnApi, show]);
 
   const handleAdd = useCallback(async (itemId: string) => {
     if (addingIds.has(itemId)) return;
     haptic.light();
-    // Optimistic add
-    addToCollection(collectionId, itemId);
     setAddingIds((prev) => new Set(prev).add(itemId));
     try {
       await addToCollectionOnApi(collectionId, itemId);
       show('Item added to collection', 'success');
     } catch {
-      // Rollback
-      removeFromCollection(collectionId, itemId);
       show('Failed to add item. Try again.', 'error');
     } finally {
       setAddingIds((prev) => {
@@ -126,7 +122,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
         return next;
       });
     }
-  }, [addingIds, haptic, collectionId, addToCollection, addToCollectionOnApi, removeFromCollection, show]);
+  }, [addingIds, haptic, collectionId, addToCollectionOnApi, show]);
 
   if (!collection) {
     return (
@@ -169,6 +165,10 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
         <Text style={styles.rowPrice} numberOfLines={1}>
           {formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}
         </Text>
+        <View>
+          <Pressable disabled={reordering||collection.itemIds.indexOf(item.id)===0} accessibilityRole="button" accessibilityLabel={`Move ${item.title} earlier`} onPress={()=>void reorder(item.id,-1)}><Text style={{color:colors.brand,padding:Space.xs}}>↑</Text></Pressable>
+          <Pressable disabled={reordering||collection.itemIds.indexOf(item.id)===collection.itemIds.length-1} accessibilityRole="button" accessibilityLabel={`Move ${item.title} later`} onPress={()=>void reorder(item.id,1)}><Text style={{color:colors.brand,padding:Space.xs}}>↓</Text></Pressable>
+        </View>
         <AnimatedPressable
           style={styles.removeBtn}
           onPress={() => handleRemove(item.id, item.title)}
@@ -236,6 +236,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {(members.loading||members.unavailableIds.length>0)&&<Pressable accessibilityRole="button" onPress={()=>void members.refresh()}><Text style={{color:colors.textMuted}}>{members.loading?'Loading saved items…':`${members.unavailableIds.length} unavailable items. Tap to retry.`}</Text></Pressable>}
         {/* Items in collection */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>In this collection</Text>
@@ -357,7 +358,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border },
     rowBody: {
       flex: 1,
-      gap: Space.xs / 2 },
+      gap: Space.xxs },
     rowPrice: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,

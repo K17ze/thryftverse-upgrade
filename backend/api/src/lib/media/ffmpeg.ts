@@ -129,7 +129,7 @@ function parseProgressFraction(stderr: string, totalDurationMs: number): number 
 export function runFfmpeg(
   args: string[],
   onProgress?: (fraction: number) => void,
-  options?: { totalDurationMs?: number; timeoutMs?: number },
+  options?: { totalDurationMs?: number; timeoutMs?: number; signal?: AbortSignal },
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const runId = randomUUID();
@@ -137,6 +137,11 @@ export function runFfmpeg(
 
     if (!ffmpegPath) {
       reject(new FfmpegError('operational', null, '', 'ffmpeg binary is not available for this platform'));
+      return;
+    }
+
+    if (options?.signal?.aborted) {
+      reject(new FfmpegError('transient', null, '', 'ffmpeg render was cancelled'));
       return;
     }
 
@@ -148,6 +153,8 @@ export function runFfmpeg(
     let lastReportedFraction = -1;
     let settled = false;
     let timedOut = false;
+    let cancelled = false;
+    let killTimer: ReturnType<typeof setTimeout> | null = null;
 
     const timeout = timeoutMs > 0
       ? setTimeout(() => {
@@ -157,8 +164,19 @@ export function runFfmpeg(
       }, timeoutMs)
       : null;
 
+    const onAbort = () => {
+      if (settled) return;
+      cancelled = true;
+      child.kill('SIGTERM');
+      killTimer = setTimeout(() => child.kill('SIGKILL'), 2_000);
+      killTimer.unref?.();
+    };
+    options?.signal?.addEventListener('abort', onAbort, { once: true });
+
     const cleanup = () => {
       if (timeout) clearTimeout(timeout);
+      if (killTimer) clearTimeout(killTimer);
+      options?.signal?.removeEventListener('abort', onAbort);
     };
 
     child.stderr.on('data', (chunk: Buffer) => {
@@ -188,6 +206,10 @@ export function runFfmpeg(
       cleanup();
       if (timedOut) {
         reject(new FfmpegError('transient', code, stderr, `ffmpeg render exceeded ${timeoutMs}ms deadline`));
+        return;
+      }
+      if (cancelled) {
+        reject(new FfmpegError('transient', code, stderr, 'ffmpeg render was cancelled'));
         return;
       }
       if (code === 0) {

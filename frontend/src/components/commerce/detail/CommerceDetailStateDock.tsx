@@ -5,7 +5,7 @@ import { View, StyleSheet, Text, Pressable, ActivityIndicator, useWindowDimensio
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { CommerceLayout, Control, DockConstants, Elevation, PressScale, Radius, Space, Stroke } from '../../../theme/designTokens';
+import { CommerceLayout, Control, DockConstants, Elevation, PressScale, Radius, Space, Stroke, ZIndex } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    zIndex: 100 },
+    zIndex: ZIndex.sticky },
   // ── Buyer protection strip ──
   // Flattened into the dock surface with a hairline divider.
   protectionStrip: {
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     alignItems: 'stretch',
     gap: Space.sm,
-    minHeight: 44 },
+    minHeight: Control.hit },
   valueCluster: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
   // Single-line disclosure slot above the action row. No card, no
   // badge — flat on the dock surface.
   noticeRow: {
-    paddingBottom: Space.xs + 2 },
+    paddingBottom: Space.xsSm },
   // ── Low-stock indicator ──
   // Subtle warning text shown above the primary CTA when real inventory
   // data indicates low stock. 12sp, warning color, single line — quiet

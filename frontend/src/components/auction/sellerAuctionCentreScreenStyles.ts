@@ -1,6 +1,6 @@
 import { StyleSheet, Platform } from 'react-native';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, Typography, Control } from '../../theme/designTokens';
+import { Control, LetterSpacing, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /** Screen-level styles for SellerAuctionCentreScreen — extracted to keep the
@@ -40,7 +40,7 @@ export function createSellerAuctionCentreScreenStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       color: colors.textSecondary,
       marginTop: Space.xs / 4,
-      letterSpacing: -0.1 },
+ },
     // ── List ──
     listContent: {
       paddingBottom: Space.xl },

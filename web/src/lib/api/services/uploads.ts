@@ -19,6 +19,7 @@
  */
 
 import { fetchJson } from '../http';
+import { uploadMultipartMediaFile } from './multipartUploads';
 
 /** The backend `folder` enum — presign rejects anything outside it. */
 export type UploadFolder =
@@ -240,6 +241,7 @@ function putWithProgress(
   presigned: PresignResponse,
   file: File,
   onProgress: (ratio: number | null) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -258,6 +260,14 @@ function putWithProgress(
       }
     };
     xhr.onerror = () => reject(new Error('Upload failed'));
+    xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'));
+    const abort = () => xhr.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    xhr.onloadend = () => signal?.removeEventListener('abort', abort);
+    if (signal?.aborted) {
+      reject(new DOMException('Upload cancelled', 'AbortError'));
+      return;
+    }
     xhr.send(file);
   });
 }
@@ -280,6 +290,12 @@ export async function uploadMediaFile(
   signal?: AbortSignal,
 ): Promise<UploadedMedia> {
   const target = targetForPurpose(purpose);
+  // Browser Files can be reselected after a reload; multipart session IDs and
+  // completed ETags are persisted by the web adapter. Small files retain the
+  // simpler single-PUT path.
+  if (file.size >= 24 * 1024 * 1024) {
+    return uploadMultipartMediaFile(file, target.folder, onProgress, signal);
+  }
   const presigned = await presignUpload({
     fileName: file.name,
     contentType: file.type || 'application/octet-stream',
@@ -289,7 +305,7 @@ export async function uploadMediaFile(
   });
 
   if (onProgress) {
-    await putWithProgress(presigned, file, onProgress);
+    await putWithProgress(presigned, file, onProgress, signal);
   } else {
     const put = await fetch(presigned.url, {
       method: 'PUT',

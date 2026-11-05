@@ -1,40 +1,39 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useStore } from '../../store/useStore';
-import { makeStableId } from '../../utils/createStableId';
+import type { DraftListing } from '../../store/useStore';
 import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
+import type { TaxonomyNode } from '../../contracts/taxonomy';
 import type { ListingMode } from '../../components/listing/ListingModeSelector';
+import type { ListingAttributes } from '../../services/categoryAttributes';
+import {
+  readSellDraft,
+  buildSellDraftPatch,
+  sellDraftSignature,
+  resolveCategoryId,
+  resolveSubcategoryId,
+  SELL_DRAFT_FIELD_KEYS,
+  SELL_DRAFT_STORE_KEY,
+  type SellDraftFieldValues,
+  type SellDraftFieldKey,
+} from './listingDraftModel';
 
-interface SellDraftPersistenceValues {
-  photos: string[];
+/**
+ * Trailing-edge debounce for draft writes. Every keystroke rebuilds the
+ * pending patch but only the pause commits — a 26-field patch plus
+ * JSON.stringify signature no longer hits the persisted store (and
+ * AsyncStorage behind it) on every input event.
+ */
+export const SELL_DRAFT_PERSIST_DEBOUNCE_MS = 400;
+
+/** The value bag this hook persists — form fields + the media list.
+ *  `photos` is deliberately absent: it is derived inside
+ *  `buildSellDraftPatch` from `mediaDraftItems` (single media source). */
+interface SellDraftPersistenceValues extends SellDraftFieldValues {
   mediaDraftItems: ListingMediaDraftItem[];
-  title: string;
-  desc: string;
-  price: string;
-  originalPrice: string;
-  minOfferPct: string;
-  acceptsOffers: boolean;
-  brand: string;
-  size: string;
-  condition: string;
-  category: string;
-  subcategory: string;
-  tags: string[];
-  listingMode: ListingMode;
-  shippingMethod: 'standard' | 'express' | null;
-  shippingPayer: 'buyer' | 'seller' | null;
-  startingBid: string;
-  reservePrice: string;
-  auctionDurationHours: number;
-  coOwnEnabled: boolean;
-  shareCountInput: string;
-  sharePriceInput: string;
-  offeringWindowHours: number;
-  authPhotos: string[];
 }
 
 interface SellDraftPersistenceSetters {
   setMediaDraftItems: React.Dispatch<React.SetStateAction<ListingMediaDraftItem[]>>;
-  setPhotos: React.Dispatch<React.SetStateAction<string[]>>;
   setTitle: React.Dispatch<React.SetStateAction<string>>;
   setDesc: React.Dispatch<React.SetStateAction<string>>;
   setPrice: React.Dispatch<React.SetStateAction<string>>;
@@ -47,6 +46,7 @@ interface SellDraftPersistenceSetters {
   setCategory: React.Dispatch<React.SetStateAction<string>>;
   setSubcategory: React.Dispatch<React.SetStateAction<string>>;
   setTags: React.Dispatch<React.SetStateAction<string[]>>;
+  setSustainabilityTags: React.Dispatch<React.SetStateAction<string[]>>;
   setListingMode: React.Dispatch<React.SetStateAction<ListingMode>>;
   setShippingMethod: React.Dispatch<React.SetStateAction<'standard' | 'express' | null>>;
   setShippingPayer: React.Dispatch<React.SetStateAction<'buyer' | 'seller' | null>>;
@@ -58,94 +58,44 @@ interface SellDraftPersistenceSetters {
   setSharePriceInput: React.Dispatch<React.SetStateAction<string>>;
   setOfferingWindowHours: React.Dispatch<React.SetStateAction<number>>;
   setAuthPhotos: React.Dispatch<React.SetStateAction<string[]>>;
+  setAttributes: React.Dispatch<React.SetStateAction<ListingAttributes>>;
+  setScheduledAt: React.Dispatch<React.SetStateAction<string>>;
+  setAutoRelist: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-type DraftStoreShape = Record<string, unknown>;
-
-const DRAFT_FIELD_KEYS = [
-  'title',
-  'desc',
-  'price',
-  'originalPrice',
-  'minOfferPct',
-  'acceptsOffers',
-  'brand',
-  'size',
-  'condition',
-  'category',
-  'subcategory',
-  'tags',
-  'listingMode',
-  'shippingMethod',
-  'shippingPayer',
-  'startingBid',
-  'reservePrice',
-  'auctionDurationHours',
-  'coOwnEnabled',
-  'shareCountInput',
-  'sharePriceInput',
-  'offeringWindowHours',
-  'authPhotos',
-] as const;
-
-type DraftFieldKey = (typeof DRAFT_FIELD_KEYS)[number];
-
-/** Store key → local values key (only description/categoryId differ). */
-const STORE_KEY_BY_FIELD: Record<DraftFieldKey, string> = {
-  title: 'title',
-  desc: 'description',
-  price: 'price',
-  originalPrice: 'originalPrice',
-  minOfferPct: 'minOfferPct',
-  acceptsOffers: 'acceptsOffers',
-  brand: 'brand',
-  size: 'size',
-  condition: 'condition',
-  category: 'categoryId',
-  subcategory: 'subcategoryId',
-  tags: 'tags',
-  listingMode: 'listingMode',
-  shippingMethod: 'shippingMethod',
-  shippingPayer: 'shippingPayer',
-  startingBid: 'startingBid',
-  reservePrice: 'reservePrice',
-  auctionDurationHours: 'auctionDurationHours',
-  coOwnEnabled: 'coOwnEnabled',
-  shareCountInput: 'shareCountInput',
-  sharePriceInput: 'sharePriceInput',
-  offeringWindowHours: 'offeringWindowHours',
-  authPhotos: 'authPhotos',
-};
-
-function draftSignature(draft: DraftStoreShape): string {
-  // Sign only the fields this hook owns — the store draft may carry extra
-  // keys written by other surfaces, which must not make this hook's own
-  // writes look like external changes.
-  const projected: DraftStoreShape = {};
-  for (const storeKey of ['photos', 'mediaDraftItems', ...DRAFT_FIELD_KEYS.map((f) => STORE_KEY_BY_FIELD[f])]) {
-    if (draft[storeKey] !== undefined) {
-      projected[storeKey] = draft[storeKey];
-    }
-  }
-  return JSON.stringify(projected);
+export interface SellDraftPersistenceContext {
+  /** Taxonomy category nodes (roots + children) — the id↔name vocabulary
+   *  the restore path normalizes `categoryId`/`subcategoryId` through. */
+  categoryNodes?: readonly TaxonomyNode[];
 }
 
 /**
- * Owns the transient "Saved" indicator state and the draft save/load effects.
+ * Owns the transient "Saved" indicator state and the draft save/load
+ * effects.
  *
- * Restore semantics: the persisted draft is applied on mount, and while the
- * screen stays mounted the hook subscribes to the store slice so external
- * draft writes (e.g. another surface updating the shared sell draft) are
- * picked up without a remount. External updates win ONLY for fields the
- * user has not touched this session — a field is untouched when its current
- * local value still equals the value this hook last persisted.
+ * Restore semantics: the persisted draft is applied on mount through
+ * `readSellDraft` (typed coercion + taxonomy-id normalization + honest
+ * media records — no `uri.startsWith('http')` fabrication). While the
+ * screen stays mounted the hook watches the store slice so external draft
+ * writes (another surface updating the shared sell draft) are picked up
+ * without a remount. External updates win ONLY for fields the user has not
+ * touched this session — a field is untouched when its current local value
+ * still equals the value this hook last committed.
+ *
+ * Persist semantics: field changes rebuild the pending patch immediately
+ * but the store write is debounced (~400ms trailing edge) and flushed on
+ * unmount, so rapid typing costs one write per pause instead of one per
+ * keystroke. The "Saved" indicator fires on commit, not on schedule — it
+ * only ever claims a write that actually happened.
  */
 export function useSellDraftPersistence(
   values: SellDraftPersistenceValues,
   setters: SellDraftPersistenceSetters,
+  ctx?: SellDraftPersistenceContext,
 ) {
   const sellDraft = useStore((s) => s.sellDraft);
   const updateSellDraft = useStore((s) => s.updateSellDraft);
+  const categoryNodes = ctx?.categoryNodes;
 
   const [draftSavedVisible, setDraftSavedVisible] = useState(false);
   const draftSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,50 +105,52 @@ export function useSellDraftPersistence(
   const lastPersistedSigRef = useRef<string | null>(null);
   const lastPersistedValuesRef = useRef<SellDraftPersistenceValues | null>(null);
   const hydratedRef = useRef(false);
+  const categoryNodesRef = useRef<readonly TaxonomyNode[]>(categoryNodes ?? []);
+  useEffect(() => {
+    categoryNodesRef.current = categoryNodes ?? [];
+  }, [categoryNodes]);
 
   const applyStoreDraft = useMemo(() => {
-    const apply = (draft: DraftStoreShape) => {
-      const mediaDraftItems = draft.mediaDraftItems as ListingMediaDraftItem[] | undefined;
-      const photos = draft.photos as string[] | undefined;
-      if (mediaDraftItems && mediaDraftItems.length > 0) {
-        setters.setMediaDraftItems(mediaDraftItems);
-        setters.setPhotos(mediaDraftItems.map((m) => m.publicUrl || m.uri));
-      } else if (photos) {
-        setters.setPhotos(photos);
-        setters.setMediaDraftItems(
-          photos.map((uri) => ({
-            id: makeStableId('draft'),
-            uri,
-            kind: 'image' as const,
-            source: uri.startsWith('http') ? ('remote' as const) : ('local' as const),
-            status: uri.startsWith('http') ? ('uploaded' as const) : ('draft' as const),
-            publicUrl: uri.startsWith('http') ? uri : undefined,
-          }))
-        );
+    const apply = (draft: DraftListing | Record<string, unknown>) => {
+      const { fields, media } = readSellDraft(draft, {
+        categoryNodes: categoryNodesRef.current,
+      });
+      if (media.items.length > 0) {
+        setters.setMediaDraftItems(media.items);
       }
-      if (draft.title) setters.setTitle(draft.title as string);
-      if (draft.description) setters.setDesc(draft.description as string);
-      if (draft.price) setters.setPrice(draft.price as string);
-      if (draft.originalPrice) setters.setOriginalPrice(draft.originalPrice as string);
-      if (draft.minOfferPct !== undefined) setters.setMinOfferPct(draft.minOfferPct as string);
-      if (draft.acceptsOffers !== undefined) setters.setAcceptsOffers(draft.acceptsOffers as boolean);
-      if (draft.brand) setters.setBrand(draft.brand as string);
-      if (draft.size) setters.setSize(draft.size as string);
-      if (draft.condition) setters.setCondition(draft.condition as string);
-      if (draft.categoryId) setters.setCategory(draft.categoryId as string);
-      if (draft.subcategoryId) setters.setSubcategory(draft.subcategoryId as string);
-      if (draft.tags) setters.setTags(draft.tags as string[]);
-      if (draft.listingMode) setters.setListingMode(draft.listingMode as ListingMode);
-      if (draft.shippingMethod) setters.setShippingMethod(draft.shippingMethod as 'standard' | 'express' | null);
-      if (draft.shippingPayer) setters.setShippingPayer(draft.shippingPayer as 'buyer' | 'seller' | null);
-      if (draft.startingBid) setters.setStartingBid(draft.startingBid as string);
-      if (draft.reservePrice) setters.setReservePrice(draft.reservePrice as string);
-      if (draft.auctionDurationHours) setters.setAuctionDurationHours(draft.auctionDurationHours as number);
-      if (draft.coOwnEnabled !== undefined) setters.setCoOwnEnabled(draft.coOwnEnabled as boolean);
-      if (draft.shareCountInput) setters.setShareCountInput(draft.shareCountInput as string);
-      if (draft.sharePriceInput) setters.setSharePriceInput(draft.sharePriceInput as string);
-      if (draft.offeringWindowHours) setters.setOfferingWindowHours(draft.offeringWindowHours as number);
-      if (draft.authPhotos) setters.setAuthPhotos(draft.authPhotos as string[]);
+      const nextSetters: Record<SellDraftFieldKey, (v: never) => void> = {
+        title: setters.setTitle,
+        desc: setters.setDesc,
+        price: setters.setPrice,
+        originalPrice: setters.setOriginalPrice,
+        minOfferPct: setters.setMinOfferPct,
+        acceptsOffers: setters.setAcceptsOffers,
+        brand: setters.setBrand,
+        size: setters.setSize,
+        condition: setters.setCondition,
+        category: setters.setCategory,
+        subcategory: setters.setSubcategory,
+        tags: setters.setTags,
+        sustainabilityTags: setters.setSustainabilityTags,
+        listingMode: setters.setListingMode,
+        shippingMethod: setters.setShippingMethod,
+        shippingPayer: setters.setShippingPayer,
+        startingBid: setters.setStartingBid,
+        reservePrice: setters.setReservePrice,
+        auctionDurationHours: setters.setAuctionDurationHours,
+        coOwnEnabled: setters.setCoOwnEnabled,
+        shareCountInput: setters.setShareCountInput,
+        sharePriceInput: setters.setSharePriceInput,
+        offeringWindowHours: setters.setOfferingWindowHours,
+        authPhotos: setters.setAuthPhotos,
+        attributes: setters.setAttributes,
+        scheduledAt: setters.setScheduledAt,
+        autoRelist: setters.setAutoRelist,
+      };
+      for (const field of SELL_DRAFT_FIELD_KEYS) {
+        const value = fields[field];
+        if (value !== undefined) nextSetters[field](value as never);
+      }
     };
     return apply;
   // Restore setters are stable useState dispatches; the apply closure is
@@ -208,7 +160,7 @@ export function useSellDraftPersistence(
 
   /* -- draft restore on mount -- */
   useEffect(() => {
-    applyStoreDraft(sellDraft as DraftStoreShape);
+    applyStoreDraft(sellDraft);
     hydratedRef.current = true;
     // Restore runs once on mount; sellDraft at mount time is the persisted draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -217,17 +169,17 @@ export function useSellDraftPersistence(
   /* -- external draft re-sync while mounted -- */
   useEffect(() => {
     if (!hydratedRef.current) return;
-    const sig = draftSignature(sellDraft as DraftStoreShape);
+    const sig = sellDraftSignature(sellDraft);
     if (sig === lastPersistedSigRef.current) return;
     // The store changed outside this hook's persist effect. Re-apply only
-    // fields the user has not edited since the last persist.
+    // fields the user has not edited since the last commit.
     const last = lastPersistedValuesRef.current;
     if (!last) return;
-    const draft = sellDraft as DraftStoreShape;
+    const draft = sellDraft as Record<string, unknown>;
     let hasExternalChange = false;
     // `(v: never) => void` accepts every Dispatch<SetStateAction<T>> by
     // parameter contravariance; the call site casts the store value once.
-    const nextSetters: Record<DraftFieldKey, (v: never) => void> = {
+    const nextSetters: Record<SellDraftFieldKey, (v: never) => void> = {
       title: setters.setTitle,
       desc: setters.setDesc,
       price: setters.setPrice,
@@ -240,6 +192,7 @@ export function useSellDraftPersistence(
       category: setters.setCategory,
       subcategory: setters.setSubcategory,
       tags: setters.setTags,
+      sustainabilityTags: setters.setSustainabilityTags,
       listingMode: setters.setListingMode,
       shippingMethod: setters.setShippingMethod,
       shippingPayer: setters.setShippingPayer,
@@ -251,15 +204,31 @@ export function useSellDraftPersistence(
       sharePriceInput: setters.setSharePriceInput,
       offeringWindowHours: setters.setOfferingWindowHours,
       authPhotos: setters.setAuthPhotos,
+      attributes: setters.setAttributes,
+      scheduledAt: setters.setScheduledAt,
+      autoRelist: setters.setAutoRelist,
     };
-    for (const field of DRAFT_FIELD_KEYS) {
-      const storeKey = STORE_KEY_BY_FIELD[field];
-      const externalValue = draft[storeKey];
+    for (const field of SELL_DRAFT_FIELD_KEYS) {
+      const storeKey = SELL_DRAFT_STORE_KEY[field];
+      let externalValue = draft[storeKey];
       if (externalValue === undefined) continue;
+      // External writes may carry the legacy display-name spelling for
+      // category fields — normalize to the id contract before comparing,
+      // so a name→id write is not mistaken for a semantic change and vice
+      // versa.
+      if (field === 'category' && typeof externalValue === 'string') {
+        externalValue = resolveCategoryId(externalValue, categoryNodesRef.current);
+      } else if (field === 'subcategory' && typeof externalValue === 'string') {
+        externalValue = resolveSubcategoryId(externalValue, categoryNodesRef.current);
+      }
       const localValue = values[field];
       const persistedValue = last[field];
-      const untouched = localValue === persistedValue;
-      const differs = externalValue !== persistedValue;
+      // Object-valued fields (the attributes map) compare structurally —
+      // a fresh {} per render would otherwise read as perpetually changed.
+      const sameValue = (a: unknown, b: unknown) =>
+        a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+      const untouched = sameValue(localValue, persistedValue);
+      const differs = !sameValue(externalValue, persistedValue);
       if (untouched && differs) {
         nextSetters[field](externalValue as never);
         hasExternalChange = true;
@@ -271,56 +240,56 @@ export function useSellDraftPersistence(
     }
   }, [sellDraft, values, setters]);
 
-  /* -- persist draft on change -- */
+  /* -- persist draft on change (debounced, trailing edge) -- */
   const isInitialMountRef = useRef(true);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRef = useRef<{ patch: DraftListing; values: SellDraftPersistenceValues } | null>(null);
+
+  const commitPersist = useCallback(
+    (flashSaved: boolean) => {
+      const pending = pendingRef.current;
+      if (!pending) return;
+      pendingRef.current = null;
+      updateSellDraft(pending.patch);
+      lastPersistedSigRef.current = sellDraftSignature(pending.patch);
+      lastPersistedValuesRef.current = pending.values;
+      // The "Saved" flash only fires on a committed write — it is never
+      // shown for a change still inside the debounce window.
+      if (flashSaved) {
+        setDraftSavedVisible(true);
+        if (draftSavedTimerRef.current) clearTimeout(draftSavedTimerRef.current);
+        draftSavedTimerRef.current = setTimeout(() => setDraftSavedVisible(false), 1500);
+      }
+    },
+    [updateSellDraft],
+  );
+
   useEffect(() => {
-    const patch = {
-      photos: values.photos,
-      mediaDraftItems: values.mediaDraftItems,
-      title: values.title,
-      description: values.desc,
-      price: values.price,
-      originalPrice: values.originalPrice,
-      minOfferPct: values.minOfferPct,
-      acceptsOffers: values.acceptsOffers,
-      brand: values.brand,
-      size: values.size,
-      condition: values.condition,
-      categoryId: values.category,
-      subcategoryId: values.subcategory,
-      tags: values.tags,
-      listingMode: values.listingMode,
-      shippingMethod: values.shippingMethod,
-      shippingPayer: values.shippingPayer,
-      startingBid: values.startingBid,
-      reservePrice: values.reservePrice,
-      auctionDurationHours: values.auctionDurationHours,
-      coOwnEnabled: values.coOwnEnabled,
-      shareCountInput: values.shareCountInput,
-      sharePriceInput: values.sharePriceInput,
-      offeringWindowHours: values.offeringWindowHours,
-      authPhotos: values.authPhotos,
-    };
-    updateSellDraft(patch);
-    lastPersistedSigRef.current = draftSignature(patch as DraftStoreShape);
-    lastPersistedValuesRef.current = values;
-    // Skip the transient flash on initial mount (draft restore) — only
-    // show "Saved" when the user actually edits a field.
+    pendingRef.current = { patch: buildSellDraftPatch(values), values };
+    // Mount: persist the (just-restored) values synchronously so the
+    // persisted-signature baseline is stamped before any external write
+    // can merge — but no "Saved" flash for a write the user didn't make.
     if (isInitialMountRef.current) {
       isInitialMountRef.current = false;
+      commitPersist(false);
       return;
     }
-    setDraftSavedVisible(true);
-    if (draftSavedTimerRef.current) clearTimeout(draftSavedTimerRef.current);
-    draftSavedTimerRef.current = setTimeout(() => setDraftSavedVisible(false), 1500);
-  }, [values.photos, values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.listingMode, values.shippingMethod, values.shippingPayer, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, updateSellDraft]);
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(
+      () => commitPersist(true),
+      SELL_DRAFT_PERSIST_DEBOUNCE_MS,
+    );
+  }, [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist, commitPersist]);
 
-  // Cleanup the transient timer on unmount
+  // Unmount: cancel the indicator timer and flush any pending write so the
+  // tail of a fast edit is never lost inside the debounce window.
   useEffect(() => {
     return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       if (draftSavedTimerRef.current) clearTimeout(draftSavedTimerRef.current);
+      commitPersist(false);
     };
-  }, []);
+  }, [commitPersist]);
 
   return { draftSavedVisible };
 }

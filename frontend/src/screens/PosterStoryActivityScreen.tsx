@@ -533,7 +533,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             <React.Fragment key={i}>
               <View style={styles.summaryMetric}>
                 <SkeletonLoader width={32} height={TypographyV2.screenTitle.size} borderRadius={Radius.sm} />
-                <SkeletonLoader width={48} height={TypographyV2.meta.size} borderRadius={Radius.sm} style={{ marginTop: Space.xs - 2 }} />
+                <SkeletonLoader width={48} height={TypographyV2.meta.size} borderRadius={Radius.sm} style={{ marginTop: Space.xxs }} />
               </View>
               {i < 3 && <View style={styles.summaryDivider} />}
             </React.Fragment>
@@ -554,7 +554,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
               <SkeletonLoader width={AVATAR_SIZE} height={AVATAR_SIZE} borderRadius={AVATAR_SIZE / 2} />
               <View style={styles.rowContent}>
                 <SkeletonLoader width="50%" height={TypographyV2.body.size} borderRadius={Radius.sm} />
-                <SkeletonLoader width="70%" height={TypographyV2.meta.size} borderRadius={Radius.sm} style={{ marginTop: Space.xs - 2 }} />
+                <SkeletonLoader width="70%" height={TypographyV2.meta.size} borderRadius={Radius.sm} style={{ marginTop: Space.xxs }} />
               </View>
               <SkeletonLoader width={28} height={TypographyV2.meta.size} borderRadius={Radius.sm} />
             </View>
@@ -806,7 +806,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.sm + 2 },
+      paddingVertical: Space.smPlus },
     topTitle: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: TypographyV2.sectionTitle.fontFamily,
@@ -835,7 +835,7 @@ function createStyles(colors: ThemeColors) {
     summaryMetric: {
       flex: 1,
       alignItems: 'center',
-      gap: Space.xs - 2 },
+      gap: Space.xxs },
     summaryMetricValue: {
       fontSize: TypographyV2.screenTitle.size,
       fontFamily: TypographyV2.screenTitle.fontFamily,
@@ -845,7 +845,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      letterSpacing: 0.5 },
+ },
     summaryDivider: {
       width: StyleSheet.hairlineWidth,
       height: Space.xl,
@@ -890,7 +890,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textSecondary,
       textTransform: 'uppercase',
-      letterSpacing: 0.5 },
+      letterSpacing: LetterSpacing.caps },
     frameBreakdownRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -931,7 +931,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingVertical: Space.sm + 2,
+      paddingVertical: Space.smPlus,
       borderBottomWidth: Stroke.standard,
       borderBottomColor: 'transparent' },
     tabActive: {
@@ -952,7 +952,7 @@ function createStyles(colors: ThemeColors) {
     tabBadge: {
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.md,
-      paddingHorizontal: Space.xs + 2,
+      paddingHorizontal: Space.xsSm,
       paddingVertical: Space.xs - 3,
       minWidth: Space.md,
       alignItems: 'center' },
@@ -991,7 +991,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.body.size },
     rowContent: {
       flex: 1,
-      gap: Space.xs - 2 },
+      gap: Space.xxs },
     rowTitle: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -1059,8 +1059,8 @@ function createStyles(colors: ThemeColors) {
     retryBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs + 2,
-      paddingHorizontal: Space.md + 4,
+      gap: Space.xsSm,
+      paddingHorizontal: Space.mdLg,
       paddingVertical: Space.sm,
       borderRadius: Radius.full,
       backgroundColor: colors.brand,

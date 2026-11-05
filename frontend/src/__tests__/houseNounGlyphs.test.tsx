@@ -154,8 +154,11 @@ describe('the house layer: nouns this product owns, drawn here', () => {
   it('carries the published weight rule across the size bands the app asks for', () => {
     // A stroke is a line of a width on a screen, not a number of grid units. The
     // measured ink of the marks these nouns sit beside (web/scripts/
-    // oct12-icon-weight-*.mjs|py) is ~1.5px at 16px and ~2.25px at 18px, while a
-    // constant 1.6-unit stroke renders 1.07px and 1.2px there — the quieter mark.
+    // oct12-icon-weight-*.mjs|py) is ~1.5px at 16px and ~2.25px at 18px. The
+    // base stroke is now a constant 2.0 units on the 24 grid, which is 8.33% of
+    // nominal at every size — the same optical ratio the reference icon set
+    // holds — instead of the previous 1.6 units (6.67%), which read as the
+    // quieter, thinner mark than the glyphs it sits beside.
     for (const size of [12, 14, 16, 18, 20, 22, 24, 32]) {
       const { props } = renderPairAt('offer', size);
       const stroke = Number(props.strokeWidth);
@@ -171,18 +174,22 @@ describe('the house layer: nouns this product owns, drawn here', () => {
       }
       expect(stroke).toBeLessThanOrEqual(2.1);
       expect(stroke).toBeGreaterThanOrEqual(1.6);
-      if (size >= 22) expect(stroke).toBe(1.6);
+      // Above 22 the grid cap stops binding and the base stroke is what ships.
+      // That base is 2.0 units on a 24 grid — 8.33% of nominal, the same optical
+      // weight the reference icon set holds at every size — so the drawn line is
+      // the intentional 2.0, not the previous 1.6.
+      if (size >= 22) expect(stroke).toBe(2.0);
     }
   });
 
   it('holds one drawing grammar across every noun and both states', () => {
-    expect(HOUSE_GLYPH_GRAMMAR).toMatchObject({ grid: 24, stroke: 1.6, linecap: 'butt', linejoin: 'miter' });
+    expect(HOUSE_GLYPH_GRAMMAR).toMatchObject({ grid: 24, stroke: 2.0, linecap: 'butt', linejoin: 'miter' });
 
     for (const name of NOUNS) {
       for (const variant of ['outline', 'filled'] as const) {
         const { props } = renderPair(name, variant);
         expect(props.viewBox).toBe('0 0 24 24');
-        expect(props.strokeWidth).toBe(1.6);
+        expect(props.strokeWidth).toBe(2);
         expect(props.strokeLinecap).toBe('butt');
         expect(props.strokeLinejoin).toBe('miter');
         expect(props.stroke).toBe(PALETTE.textPrimary);

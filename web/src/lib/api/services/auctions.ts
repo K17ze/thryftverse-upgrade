@@ -606,6 +606,23 @@ export type BidRetractionReason =
   | 'description_changed'
   | 'seller_unreachable';
 
+export interface AuctionBidTerms {
+  ok: true;
+  auction: { id: string; lifecycle: 'cancelled' | 'settled' | 'ended' | 'live' | 'upcoming'; status: string; startsAt: string; endsAt: string; currentBidGbp: number; minimumNextBidGbp: number; bidCount: number };
+  reserve: { priceGbp: number | null; met: boolean; status: 'not_set' | 'met' | 'not_met' };
+  antiSniping: { enabled: boolean; windowSeconds: number | null; extensionSeconds: number | null; maxExtensions: number | null; extensionsUsed: number };
+  retraction: { closeWindowHours: number; recentBidMinutes: number; allowedReasons: BidRetractionReason[]; viewer: { participant: boolean; canRetract: boolean; reason: 'allowed' | 'window_closed' | 'auction_not_live' | 'no_live_bids'; participationStartedAt: string | null; liveBidCount: number } | null };
+  viewerRole: 'anonymous' | 'seller' | 'bidder' | 'spectator';
+}
+
+/** Server projection is advisory; the bid writes recheck terms under lock. */
+export async function fetchAuctionBidTerms(auctionId: string, signal?: AbortSignal): Promise<AuctionBidTerms | null> {
+  try {
+    const payload = await fetchJson<AuctionBidTerms>(`/auctions/${encodeURIComponent(auctionId)}/bid-terms`, undefined, { signal });
+    return payload?.ok === true ? payload : null;
+  } catch { return null; }
+}
+
 /** The post-retraction auction echo — the price/count after the
  *  bidder's rows came out, so callers can patch before the refetch. */
 export interface RetractAuctionBidEcho {

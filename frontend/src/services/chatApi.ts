@@ -49,6 +49,10 @@ interface ApiConversationPayload {
   /** Server-derived transaction context (listing/offer/order/protection)
    *  plus seller-scoped counterparty commerce history. */
   context?: ConversationContext | null;
+  /** Which side wrote the newest visible message: the inbox row's reply badge.
+   *  `offer` is in the vocabulary for forward compatibility but is not emitted —
+   *  chat rows cannot prove the last message was an offer. */
+  lastMessageReplyType?: 'ai_replied' | 'not_replied' | 'user_replied' | 'offer' | 'none';
 }
 
 interface ApiMessageReaction {
@@ -390,6 +394,9 @@ function mapApiConversationToApp(
     requestStatus: payload.requestStatus ?? 'accepted',
     isPinned: (payload.pinnedRank ?? 0) > 0,
     markedUnread: payload.markedUnread ?? false,
+    // Direction of the newest visible message — the inbox's reply badge. Absent on
+    // older payloads, so consumers must treat undefined as "no badge".
+    lastMessageReplyType: payload.lastMessageReplyType ?? undefined,
     context: payload.context ?? undefined,
   };
 }

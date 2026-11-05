@@ -138,13 +138,20 @@ export function OverflowMenu({
   if (!visible) return null;
 
   return (
-    <Pressable
-      style={styles.overflowBackdrop}
-      onPress={onClose}
-      accessibilityLabel="Close menu"
-      accessibilityRole="button"
-      accessibilityHint="Double-tap to dismiss menu"
-    >
+    // The scrim has to be the menu's SIBLING, not its ancestor. A Pressable is an
+    // accessibility element that groups its children, so wrapping the menu in the
+    // scrim made VoiceOver announce the whole menu as one "Close menu" button —
+    // Undo, Redo, Preview, Layers, Templates, Drafts and Settings were unreachable.
+    // Modal isolation also belongs on the wrapper: its siblings are the composer
+    // chrome the menu covers, whereas the menu itself has no siblings to hide.
+    <View style={styles.overflowBackdrop} accessibilityViewIsModal>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityLabel="Close menu"
+        accessibilityRole="button"
+        accessibilityHint="Double-tap to dismiss menu"
+      />
       <View
         style={[
           styles.overflowMenu,
@@ -154,7 +161,6 @@ export function OverflowMenu({
             top,
             right: 12 },
         ]}
-        accessibilityViewIsModal
         accessibilityRole="menu"
       >
         <OverflowItem
@@ -237,7 +243,7 @@ export function OverflowMenu({
           onPress={onSettings}
         />
       </View>
-    </Pressable>
+    </View>
   );
 }
 

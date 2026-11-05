@@ -348,6 +348,9 @@ export interface AgentBot {
   isDraft?: boolean;
   runtimeReady?: boolean;
   runtimeReadinessReason?: string | null;
+  /** Full authored runtime configuration, retained for validation/publish. */
+  agentConfig?: { instructions?: string; model?: string; triggerMode?: string; responseLength?: string; tone?: string; reasoningEffort?: string; historyLimit?: number; starterPrompts?: string[] };
+  agentInstructions?: string;
   createdAt: string;
 }
 

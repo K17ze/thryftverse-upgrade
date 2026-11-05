@@ -1,9 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Stroke, Control } from '../../theme/designTokens';
+import { Control, FontFamily, HitSlop, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
   message: string;
@@ -22,7 +23,7 @@ function CheckoutCapabilityErrorBase({ message, onRetry }: Props) {
       <Pressable
         style={styles.capabilityRetryBtn}
         onPress={onRetry}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
         accessibilityRole="button"
         accessibilityLabel="Try again"
         accessibilityHint="Retry loading checkout details"
@@ -52,7 +53,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textMuted,
   },
   capabilityRetryBtn: {
-    paddingHorizontal: Space.sm + 2,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs + 1,
     borderRadius: RadiusRoleValue.compactControl,
     borderWidth: Stroke.standard,

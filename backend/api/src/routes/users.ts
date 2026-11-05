@@ -14,6 +14,7 @@ import {
   listingImageUrls,
 } from '../lib/media/listingMediaProjection.js';
 import { normalizeStorefrontPolicies } from '../lib/storefrontPolicies.js';
+import { currentUkTaxYear, ukTaxYearPeriod } from '../lib/ukTaxYear.js';
 
 // ── ProfileUserRow (mirrors the type in index.ts) ────────────────────
 type ProfileUserRow = {
@@ -1432,27 +1433,17 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
   }
 
   const querySchema = z.object({
-    taxYear: z.string().regex(/^\d{4}-\d{4}$/).optional(),
+    taxYear: z.string().regex(/^\d{4}-\d{4}$/).refine(value=>{const [start,end]=value.split('-').map(Number);return end===start+1;},'Tax year must span one calendar year').optional(),
   });
   const { taxYear } = querySchema.parse(request.query);
 
-  // Determine UK tax year (April 6 to April 5)
-  let startDate: string;
-  let endDate: string;
-  if (taxYear) {
-    const [startYear] = taxYear.split('-');
-    startDate = `${startYear}-04-06`;
-    endDate = `${parseInt(startYear) + 1}-04-05`;
-  } else {
-    const now = new Date();
-    const currentYear = now.getMonth() < 3 || (now.getMonth() === 3 && now.getDate() < 6)
-      ? now.getFullYear() - 1
-      : now.getFullYear();
-    startDate = `${currentYear}-04-06`;
-    endDate = `${currentYear + 1}-04-05`;
-  }
+  // The statement is labelled as a UK tax year, so the half-open interval is
+  // London civil time. Bind explicit instants to avoid inheriting DB/server TZ.
+  const startYear=taxYear?Number(taxYear.slice(0,4)):currentUkTaxYear();
+  const period=ukTaxYearPeriod(startYear);
+  const {startDate,endDate}=period;
 
-  // Get all executions for the user in the tax year
+  // The settled Co-Own trade tape is the canonical transaction ledger.
   const buysResult = await db.query<{
     asset_id: string;
     total_gbp_minor: string | number;
@@ -1460,13 +1451,13 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
     execution_count: string | number;
   }>(
     `SELECT asset_id,
-            SUM(price_gbp_minor * units)::bigint AS total_gbp_minor,
+            SUM(notional_gbp * 100)::bigint AS total_gbp_minor,
             SUM(units)::int AS units,
             COUNT(*)::int AS execution_count
-     FROM coown_executions
-     WHERE buyer_user_id = $1 AND executed_at >= $2 AND executed_at < $3
+     FROM coown_trades
+     WHERE buyer_id = $1 AND settlement_status = 'settled' AND created_at >= $2 AND created_at < $3
      GROUP BY asset_id`,
-    [request.authUser.userId, startDate, endDate]
+    [request.authUser.userId, period.startInclusive, period.endExclusive]
   );
 
   const sellsResult = await db.query<{
@@ -1476,13 +1467,13 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
     execution_count: string | number;
   }>(
     `SELECT asset_id,
-            SUM(price_gbp_minor * units)::bigint AS total_gbp_minor,
+            SUM(notional_gbp * 100)::bigint AS total_gbp_minor,
             SUM(units)::int AS units,
             COUNT(*)::int AS execution_count
-     FROM coown_executions
-     WHERE seller_user_id = $1 AND executed_at >= $2 AND executed_at < $3
+     FROM coown_trades
+     WHERE seller_id = $1 AND settlement_status = 'settled' AND created_at >= $2 AND created_at < $3
      GROUP BY asset_id`,
-    [request.authUser.userId, startDate, endDate]
+    [request.authUser.userId, period.startInclusive, period.endExclusive]
   );
 
   // Get distributions in the tax year
@@ -1495,22 +1486,54 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
             SUM(amount_gbp_minor)::bigint AS total_gbp_minor,
             COUNT(*)::int AS count
      FROM coown_distributions
-     WHERE recipient_user_id = $1 AND created_at >= $2 AND created_at < $3
+     WHERE recipient_user_id = $1 AND status IN ('settled', 'reinvested', 'retained_cash')
+       AND settled_at >= $2 AND settled_at < $3
      GROUP BY asset_id`,
-    [request.authUser.userId, startDate, endDate]
+    [request.authUser.userId, period.startInclusive, period.endExclusive]
   );
 
   const totalBuys = buysResult.rows.reduce((sum, r) => sum + Number(r.total_gbp_minor), 0);
   const totalSells = sellsResult.rows.reduce((sum, r) => sum + Number(r.total_gbp_minor), 0);
   const totalDistributions = distributionsResult.rows.reduce((sum, r) => sum + Number(r.total_gbp_minor), 0);
-  const realizedPnl = totalSells - totalBuys;
+  const realizedResult = await db.query<{ realized_pnl_gbp_minor: string | number }>(
+    `WITH RECURSIVE movements AS (
+       SELECT asset_id, created_at, id, 'buy'::text AS side, units::numeric AS units, unit_price_gbp::numeric AS price
+       FROM coown_trades WHERE buyer_id = $1 AND settlement_status = 'settled'
+       UNION ALL
+       SELECT asset_id, created_at, id, 'sell'::text AS side, units::numeric AS units, unit_price_gbp::numeric AS price
+       FROM coown_trades WHERE seller_id = $1 AND settlement_status = 'settled'
+     ), ordered AS (
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY asset_id ORDER BY created_at, id, side) AS seq
+       FROM movements
+     ), cost_walk AS (
+       SELECT asset_id, seq, created_at, side, units,
+              CASE WHEN side = 'buy' THEN units ELSE -units END AS units_after,
+              CASE WHEN side = 'buy' THEN units * price ELSE 0 END AS cost_after,
+              0::numeric AS realized_minor
+       FROM ordered WHERE seq = 1
+       UNION ALL
+       SELECT o.asset_id, o.seq, o.created_at, o.side, o.units,
+              w.units_after + CASE WHEN o.side = 'buy' THEN o.units ELSE -o.units END,
+              CASE WHEN o.side = 'buy' THEN w.cost_after + o.units * o.price
+                   WHEN w.units_after > 0 THEN w.cost_after - (w.cost_after / w.units_after) * o.units
+                   ELSE w.cost_after END,
+              CASE WHEN o.side = 'sell' AND w.units_after > 0
+                   THEN o.units * (o.price - w.cost_after / w.units_after) * 100 ELSE 0 END
+       FROM cost_walk w JOIN ordered o ON o.asset_id = w.asset_id AND o.seq = w.seq + 1
+     )
+     SELECT COALESCE(SUM(realized_minor), 0)::bigint AS realized_pnl_gbp_minor
+     FROM cost_walk WHERE side = 'sell' AND created_at >= $2 AND created_at < $3`,
+    [request.authUser.userId, period.startInclusive, period.endExclusive],
+  );
+  const realizedPnl = Number(realizedResult.rows[0]?.realized_pnl_gbp_minor ?? 0);
 
   return {
     ok: true,
     taxDocument: {
-      taxYear: taxYear ?? `${startDate.slice(0, 4)}-${endDate.slice(0, 4)}`,
+      taxYear: period.taxYear,
       startDate,
       endDate,
+      timezone:period.timezone,
       currency: 'GBP',
       summary: {
         totalPurchasesGbpMinor: totalBuys,

@@ -4,7 +4,7 @@ import { AppIcon } from './common/AppIcon';
 import { FormSheet } from './sheets/FormSheet';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, FontFamily } from '../theme/designTokens';
+import { Space, Radius, FontFamily, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import {
@@ -14,6 +14,7 @@ import {
   type MoodboardVersion } from '../services/moodboardApi';
 import { formatShortDateTime } from '../utils/dateFormat';
 import { ConfirmationSheet } from './ConfirmationSheet';
+import { IconSize } from '../theme/iconTokens';
 
 export interface MoodboardVersionHistorySheetProps {
   visible: boolean;
@@ -142,7 +143,7 @@ export function MoodboardVersionHistorySheet({
               <AppIcon
                 name="pin"
                 focused={version.isPinned}
-                size={18}
+                size={IconSize.compact}
                 color={version.isPinned ? colors.brand : colors.textMuted}
                 accessible={false}
               />
@@ -250,10 +251,12 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textSecondary },
     rowActions: { flexDirection: 'row', alignItems: 'center', gap: Space.xs },
     iconButton: {
-      width: 36, height: 36, borderRadius: Radius.sm,
+      width: Control.hit, height: Control.hit, borderRadius: Radius.sm,
       alignItems: 'center', justifyContent: 'center' },
+    // Restore is this sheet's commit action; 32pt put it under the floor every other
+    // creator control now clears. minHeight, not height, so the label can grow.
     restoreButton: {
-      height: 32, paddingHorizontal: Space.sm, borderRadius: Radius.md,
+      minHeight: Control.hit, paddingHorizontal: Space.sm, borderRadius: Radius.md,
       alignItems: 'center', justifyContent: 'center',
       backgroundColor: colors.brandSubtle },
     restoreText: { fontFamily: FontFamily.semibold, fontSize: TypographyV2.meta.size, color: colors.brand },
@@ -265,7 +268,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight,
       color: colors.textSecondary, textAlign: 'center' },
     retryButton: {
-      marginTop: Space.md, paddingHorizontal: Space.md, height: 36,
+      marginTop: Space.md, paddingHorizontal: Space.md, minHeight: Control.hit,
       borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center',
       backgroundColor: colors.brandSubtle },
     retryText: { fontFamily: FontFamily.semibold, fontSize: TypographyV2.meta.size, color: colors.brand } });

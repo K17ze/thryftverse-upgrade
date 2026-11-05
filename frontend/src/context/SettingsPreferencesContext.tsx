@@ -27,6 +27,7 @@ import { fetchPrivacyConsent, patchPrivacyConsent } from '../services/consentApi
 import { fetchMyProfile } from '../services/profileApi';
 import { updateLocalePreferences } from '../services/accountApi';
 import { useStore } from '../store/useStore';
+import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
 import { makeStableId } from '../utils/createStableId';
 import { useToast } from './ToastContext';
 
@@ -78,6 +79,21 @@ const DEFAULT_PUSH_NOTIFICATION_TOGGLES = buildDefaultPushNotificationToggles(
 const SettingsPreferencesContext = React.createContext<SettingsPreferencesContextValue | undefined>(undefined);
 
 export function SettingsPreferencesProvider({ children }: { children: React.ReactNode }) {
+  const ownerId = useStore((state) => state.currentUser?.id ?? null);
+  return (
+    <SettingsPreferencesOwnerProvider key={ownerId ?? '<guest>'} ownerId={ownerId}>
+      {children}
+    </SettingsPreferencesOwnerProvider>
+  );
+}
+
+function SettingsPreferencesOwnerProvider({
+  children,
+  ownerId: currentUserId,
+}: {
+  children: React.ReactNode;
+  ownerId: string | null;
+}) {
   const [language, setLanguage] = React.useState<SupportedLanguageOption>(DEFAULT_LANGUAGE);
   const [emailNotificationsEnabled, setEmailNotificationsEnabled] = React.useState(true);
   const [quietHours, setQuietHoursState] = React.useState<QuietHoursSettings>(DEFAULT_QUIET_HOURS);
@@ -86,7 +102,7 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
   const [pushNotificationToggles, setPushNotificationToggles] = React.useState<PushNotificationToggles>(
     DEFAULT_PUSH_NOTIFICATION_TOGGLES
   );
-  const [analyticsOptOut, setAnalyticsOptOutState] = React.useState(false);
+  const [analyticsOptOut, setAnalyticsOptOutState] = React.useState(true);
   const [developerMode, setDeveloperModeState] = React.useState(false);
   const [biometricEnabled, setBiometricEnabledState] = React.useState(true);
   const [biometricLoginEnabled, setBiometricLoginEnabledState] = React.useState(false);
@@ -94,12 +110,12 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
   const [recommendationPersonalization, setRecommendationPersonalizationState] = React.useState(true);
   const [thirdPartySharing, setThirdPartySharingState] = React.useState(false);
   const [autoTranslateMessages, setAutoTranslateMessagesState] = React.useState(false);
-  const [isHydrated, setIsHydrated] = React.useState(false);
+  const [hydratedOwnerId, setHydratedOwnerId] = React.useState<string | null | undefined>(undefined);
   // Tracks the last locale value PATCHed to the server so the hydration-time
   // assignment doesn't fire a redundant write.
   const prevSyncedLocaleRef = React.useRef<string | null>(null);
   // The authenticated user — server locale preference rides on /users/me.
-  const currentUserId = useStore((state) => state.currentUser?.id ?? null);
+  const isHydrated = hydratedOwnerId !== undefined && hydratedOwnerId === currentUserId;
   const { show } = useToast();
 
   // GDPR-relevant consent toggles write through to the backend. When the
@@ -109,16 +125,42 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
     show('Couldn’t save this privacy setting — check your connection and try again.', 'error');
   }, [show]);
 
+  React.useLayoutEffect(() => {
+    // The keyed owner subtree starts with a closed analytics gate before
+    // passive preference/consent loading begins.
+    setTelemetryOptOut(true);
+    setGateOptOut(true);
+  }, [currentUserId]);
+
   React.useEffect(() => {
     let isMounted = true;
+    const scope = getAccountScope();
+    setHydratedOwnerId(undefined);
+
+    // Private settings belong to the active account. Clear them while the
+    // next owner is loading so the mounted provider never renders A's state
+    // under B's identity. Device preferences intentionally remain in place.
+    setEmailNotificationsEnabled(true);
+    setQuietHoursState(DEFAULT_QUIET_HOURS);
+    setMySizesState([]);
+    setFilterPresets([]);
+    setPushNotificationToggles(DEFAULT_PUSH_NOTIFICATION_TOGGLES);
+    // Fail closed while consent ownership is unknown during hydration.
+    setAnalyticsOptOutState(true);
+    setPersonalizedAdsState(false);
+    setRecommendationPersonalizationState(true);
+    setThirdPartySharingState(false);
+    setAutoTranslateMessagesState(false);
+    setTelemetryOptOut(true);
+    setGateOptOut(true);
 
     Promise.all([
-      getStoredSettingsPreferences(),
-      getStoredPushNotificationToggles(DEFAULT_PUSH_NOTIFICATION_TOGGLES),
+      getStoredSettingsPreferences(currentUserId),
+      getStoredPushNotificationToggles(DEFAULT_PUSH_NOTIFICATION_TOGGLES, currentUserId),
       hydratePersistedLocale(),
     ])
       .then(([settingsPreferences, storedPushToggles, persistedLocale]) => {
-        if (!isMounted) {
+        if (!isMounted || !isAccountScopeCurrent(scope) || scope.ownerId !== currentUserId) {
           return;
         }
 
@@ -145,29 +187,32 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
         // Keep defaults when persistence is unavailable.
       })
       .finally(() => {
-        if (isMounted) {
-          setIsHydrated(true);
+        if (isMounted && isAccountScopeCurrent(scope) && scope.ownerId === currentUserId) {
+          setHydratedOwnerId(currentUserId);
+          if (currentUserId) {
+            // The server consent record is authoritative. Fetch after local
+            // hydration so a slower device read cannot overwrite it.
+            fetchPrivacyConsent()
+              .then((consent) => {
+                if (!isMounted || !isAccountScopeCurrent(scope) || scope.ownerId !== currentUserId) return;
+                setAnalyticsOptOutState(consent.analyticsOptOut);
+                setPersonalizedAdsState(consent.personalisedAds);
+                setRecommendationPersonalizationState(consent.recommendationPersonalisation);
+                setThirdPartySharingState(consent.partnerSharing);
+                setTelemetryOptOut(consent.analyticsOptOut);
+                setGateOptOut(consent.analyticsOptOut);
+              })
+              .catch(() => {
+                // Backend unreachable — this owner's local preferences remain in effect.
+              });
+          }
         }
-      });
-
-    fetchPrivacyConsent()
-      .then((consent) => {
-        if (!isMounted) return;
-        setAnalyticsOptOutState(consent.analyticsOptOut);
-        setPersonalizedAdsState(consent.personalisedAds);
-        setRecommendationPersonalizationState(consent.recommendationPersonalisation);
-        setThirdPartySharingState(consent.partnerSharing);
-        setTelemetryOptOut(consent.analyticsOptOut);
-        setGateOptOut(consent.analyticsOptOut);
-      })
-      .catch(() => {
-        // Backend unreachable — local preferences remain in effect.
       });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [currentUserId]);
 
   // Server-locale hydrate: GET /users/me emits the account's persisted
   // locale — when present it wins over the on-device preference so a
@@ -235,6 +280,8 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
       return;
     }
 
+    const scope = getAccountScope();
+    if (scope.ownerId !== currentUserId || !isAccountScopeCurrent(scope)) return;
     setStoredSettingsPreferences({
       language,
       emailNotificationsEnabled,
@@ -249,20 +296,22 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
       recommendationPersonalization,
       thirdPartySharing,
       autoTranslateMessages,
-    }).catch(() => {
+    }, currentUserId).catch(() => {
       // Best-effort persistence should not block preferences updates.
     });
-  }, [language, emailNotificationsEnabled, quietHours, mySizes, filterPresets, analyticsOptOut, developerMode, biometricEnabled, biometricLoginEnabled, personalizedAds, recommendationPersonalization, thirdPartySharing, autoTranslateMessages, isHydrated]);
+  }, [language, emailNotificationsEnabled, quietHours, mySizes, filterPresets, analyticsOptOut, developerMode, biometricEnabled, biometricLoginEnabled, personalizedAds, recommendationPersonalization, thirdPartySharing, autoTranslateMessages, currentUserId, isHydrated]);
 
   React.useEffect(() => {
     if (!isHydrated) {
       return;
     }
 
-    setStoredPushNotificationToggles(pushNotificationToggles).catch(() => {
+    const scope = getAccountScope();
+    if (scope.ownerId !== currentUserId || !isAccountScopeCurrent(scope)) return;
+    setStoredPushNotificationToggles(pushNotificationToggles, currentUserId).catch(() => {
       // Best-effort persistence should not block preferences updates.
     });
-  }, [pushNotificationToggles, isHydrated]);
+  }, [pushNotificationToggles, currentUserId, isHydrated]);
 
   const toggleEmailNotifications = React.useCallback(() => {
     setEmailNotificationsEnabled((prev) => !prev);
@@ -332,12 +381,24 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
     setPushNotificationToggles(nextState);
   }, []);
 
+  const captureConsentScope = React.useCallback(() => {
+    const scope = getAccountScope();
+    return scope.ownerId === currentUserId && isAccountScopeCurrent(scope) ? scope : null;
+  }, [currentUserId]);
+
+  const isConsentScopeCurrent = React.useCallback((scope: ReturnType<typeof getAccountScope>) =>
+    scope.ownerId === currentUserId && isAccountScopeCurrent(scope), [currentUserId]);
+
   const setAnalyticsOptOutPref = React.useCallback((optOut: boolean) => {
+    const scope = captureConsentScope();
+    if (!scope) return;
     const previous = analyticsOptOut;
     setAnalyticsOptOutState(optOut);
     setTelemetryOptOut(optOut);
     setGateOptOut(optOut);
+    if (!scope.ownerId) return;
     patchPrivacyConsent({ analyticsOptOut: optOut }).catch(() => {
+      if (!isConsentScopeCurrent(scope)) return;
       // Only roll back if this optimistic value is still current — a newer
       // toggle supersedes it and carries its own failure handling. The
       // functional update reads the committed state at apply time, so a
@@ -353,9 +414,11 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
       });
       reportConsentSyncFailure();
     });
-  }, [analyticsOptOut, reportConsentSyncFailure]);
+  }, [analyticsOptOut, captureConsentScope, isConsentScopeCurrent, reportConsentSyncFailure]);
 
   const toggleAnalyticsOptOut = React.useCallback(() => {
+    const scope = captureConsentScope();
+    if (!scope) return;
     // Resolve `next` inside the functional update so a rapid double-tap
     // flips the committed value twice instead of writing the stale closure
     // value twice.
@@ -363,7 +426,9 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
       const next = !prev;
       setTelemetryOptOut(next);
       setGateOptOut(next);
+      if (!scope.ownerId) return next;
       patchPrivacyConsent({ analyticsOptOut: next }).catch(() => {
+        if (!isConsentScopeCurrent(scope)) return;
         setAnalyticsOptOutState((current) => {
           if (current !== next) {
             return current;
@@ -376,7 +441,7 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
       });
       return next;
     });
-  }, [reportConsentSyncFailure]);
+  }, [captureConsentScope, isConsentScopeCurrent, reportConsentSyncFailure]);
 
   const setDeveloperMode = React.useCallback((enabled: boolean) => {
     setDeveloperModeState(enabled);
@@ -395,31 +460,43 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
   }, []);
 
   const setPersonalizedAds = React.useCallback((enabled: boolean) => {
+    const scope = captureConsentScope();
+    if (!scope) return;
     const previous = personalizedAds;
     setPersonalizedAdsState(enabled);
+    if (!scope.ownerId) return;
     patchPrivacyConsent({ personalisedAds: enabled }).catch(() => {
+      if (!isConsentScopeCurrent(scope)) return;
       setPersonalizedAdsState((current) => (current === enabled ? previous : current));
       reportConsentSyncFailure();
     });
-  }, [personalizedAds, reportConsentSyncFailure]);
+  }, [personalizedAds, captureConsentScope, isConsentScopeCurrent, reportConsentSyncFailure]);
 
   const setRecommendationPersonalization = React.useCallback((enabled: boolean) => {
+    const scope = captureConsentScope();
+    if (!scope) return;
     const previous = recommendationPersonalization;
     setRecommendationPersonalizationState(enabled);
+    if (!scope.ownerId) return;
     patchPrivacyConsent({ recommendationPersonalisation: enabled }).catch(() => {
+      if (!isConsentScopeCurrent(scope)) return;
       setRecommendationPersonalizationState((current) => (current === enabled ? previous : current));
       reportConsentSyncFailure();
     });
-  }, [recommendationPersonalization, reportConsentSyncFailure]);
+  }, [recommendationPersonalization, captureConsentScope, isConsentScopeCurrent, reportConsentSyncFailure]);
 
   const setThirdPartySharing = React.useCallback((enabled: boolean) => {
+    const scope = captureConsentScope();
+    if (!scope) return;
     const previous = thirdPartySharing;
     setThirdPartySharingState(enabled);
+    if (!scope.ownerId) return;
     patchPrivacyConsent({ partnerSharing: enabled }).catch(() => {
+      if (!isConsentScopeCurrent(scope)) return;
       setThirdPartySharingState((current) => (current === enabled ? previous : current));
       reportConsentSyncFailure();
     });
-  }, [thirdPartySharing, reportConsentSyncFailure]);
+  }, [thirdPartySharing, captureConsentScope, isConsentScopeCurrent, reportConsentSyncFailure]);
 
   const setAutoTranslateMessages = React.useCallback((enabled: boolean) => {
     setAutoTranslateMessagesState(enabled);

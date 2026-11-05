@@ -29,6 +29,8 @@ import { formatDate } from '@/lib/utils/format';
 import { SizeGuideSheet, resolveSizeGuide } from './SizeGuideSheet';
 import { PdpSectionTitle } from './PdpSectionTitle';
 import { resolveEvidenceGroups } from './pdpEvidence';
+import { SELLER_SUSTAINABILITY_TAGS } from '../../../../packages/contracts/sustainabilityTags';
+import { scrollElementTo } from '@/lib/lenis';
 
 interface PdpAboutProps {
   listing: Listing;
@@ -94,10 +96,10 @@ export function PdpAbout({ listing }: PdpAboutProps) {
     setOverflows(el.scrollHeight > el.clientHeight + 1);
   }, [listing.description]);
 
-  const scrollToGallery = () =>
-    document
-      .getElementById('pdp-gallery')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollToGallery = () => {
+    const el = document.getElementById('pdp-gallery');
+    if (el) scrollElementTo(el);
+  };
 
   // Condition is deliberately absent from the ledger — the evidence block
   // directly above already renders the grade with its definition, so a
@@ -247,6 +249,20 @@ export function PdpAbout({ listing }: PdpAboutProps) {
           </button>
         ) : null}
       </div>
+
+      {listing.sustainabilityTags?.length ? (
+        <div className="mt-4" aria-label="Seller-declared sustainability information">
+          <p className="text-meta font-semibold text-text-secondary">Seller-declared · not verified</p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {listing.sustainabilityTags.map((tag) => {
+              const label = SELLER_SUSTAINABILITY_TAGS.find((entry) => entry.id === tag)?.label;
+              return label ? (
+                <li key={tag} className="rounded-full border border-border-subtle px-3 py-1 text-caption text-text-primary">{label}</li>
+              ) : null;
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       {/* Specifics — two-column ledger, hairline rows, label quieter than
           value so the eye lands on what the item is. Multi-section

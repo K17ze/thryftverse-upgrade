@@ -92,8 +92,8 @@ function createStyles(colors: ThemeColors) {
     height: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs / 2 + 1,
-    paddingHorizontal: Space.xs / 2,
+    gap: Space.xxs + 1,
+    paddingHorizontal: Space.xxs,
     position: 'relative' },
   tabPressed: {
     opacity: 0.5 },
@@ -114,8 +114,8 @@ function createStyles(colors: ThemeColors) {
   tabIndicator: {
     position: 'absolute',
     bottom: -Stroke.hairline,
-    left: Space.xs / 2,
-    right: Space.xs / 2,
+    left: Space.xxs,
+    right: Space.xxs,
     height: Stroke.emphasis,
     backgroundColor: colors.textPrimary,
     borderRadius: Stroke.hairline } });

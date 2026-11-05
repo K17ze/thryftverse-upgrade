@@ -37,9 +37,14 @@
  *     `anket_inline_survey_btn_height` = 44dp (10), eBay sizes the same control
  *     from `min_touch_target_unit` = 48dp - and a control that sits beside others
  *     in a bar 52-58pt tall is exactly where guessing wrong is visible.
- *   - a chip or a pill keeps what it has. The references put those well under 48
- *     while keeping the target above 44 through padding, which is a layout
- *     decision this environment cannot check: there is no device here.
+ *   - a chip or a pill declares the 44 floor for itself instead of assuming
+ *     padding will reach it. That assumption was checkable and it was wrong: on
+ *     a device (1080x2400 px @420 dpi, 1 dp = 2.625 px) the inbox filter chips -
+ *     a label plus `paddingVertical: Space.xs + 1` and no height of their own -
+ *     produced a 28.6 dp target ("All tab" [42,454][148,529], "Requests tab"
+ *     [554,454][764,529]), 15 dp under the floor. Chips keep the chip family's
+ *     own box, `Control.hit`, which is still below the 48 row box and therefore
+ *     stays in this register by name.
  *
  * What this test does not claim: it reads source. Nothing here has been looked
  * at on a screen, and rows are 4pt taller than they were.
@@ -149,6 +154,7 @@ const FLOOR_REGISTER = [
   'components/offers/makeOfferScreenStyles.ts expiryChip',
   'components/product/OfferToLikersSheet.tsx expiryChip',
   'components/sell/AuctionFieldsSection.tsx togglePill',
+  'components/sell/sellFormStyles.ts togglePill', // toggle pill in the sell form — chip family, declared 44 dp box, `flex: 1` so it fills its row
   'components/sell/SustainabilityTags.tsx chip',
   'components/seller/analytics/AnalyticsDateRangeSheet.tsx quickPresetChip',
   'components/seller/analytics/analyticsStyles.ts productChip',
@@ -187,6 +193,8 @@ const FLOOR_REGISTER = [
   'screens/ConversationalSearchScreen.tsx suggestionChip', // chip
   'screens/LiveShoppingHomeScreen.tsx goLiveHit', // transparent "Go live" header action, text only
   'screens/SellScreen.tsx togglePill', // toggle pill
+  'screens/CategoryDetailScreen.tsx categoryChip', // subcategory rail chip — AnimatedPressable's default 12pt hitSlop gives a ~60pt target (same grammar as the registered unifiedDiscoveryStyles categoryPill)
+  'screens/CategoryDetailScreen.tsx filterPill', // filter-bar rail pill — same chip family and hitSlop-derived target as categoryChip
   // Co-Own discovery/detail compact controls — the chip and inline-link
   // families keep the floor; every one below reaches >=44pt through
   // hitSlop rather than by drawing a bigger box.
@@ -205,7 +213,6 @@ const FLOOR_REGISTER = [
   'components/ai/AITrustSignal.tsx undoBtn', // compact inline undo action beside the signal, not a full settings row
   'components/auctionhome/FilterChipsBar.tsx filterChip', // compact filter chip
   'components/auctionhome/FilterChipsBar.tsx filterChipClear', // compact filter-chip clear action
-  'components/browse/browseStyles.ts sellerIdentityChip', // compact seller identity chip
   'components/chat/AttachmentReviewSheet.tsx header', // sheet header band; the close action owns its own target
   'components/chat/AttachmentReviewSheet.tsx captionInput', // text input content minimum; field padding supplies the touch area
   'components/chat/ChatComposerBar.tsx quickReplyChip', // compact quick-reply chip
@@ -222,7 +229,7 @@ const FLOOR_REGISTER = [
   'components/chat/MessageBubble.tsx draftConfirmBadge', // inline draft badge, not a row control
   'components/chat/MessageBubble.tsx metaRow', // metadata line, not an interactive target
   'components/chat/MessageBubble.tsx reactionChip', // compact reaction chip
-  'components/chat/MessagingSegmentRail.tsx tab', // compact segment rail tab; its rail supplies the grouping chrome
+  'components/chat/MessagingSegmentRail.tsx tab', // segment rail tab — declared 36 pt until it was measured against the floor; now a 44 pt box inside a compact rail, so it stays below the 48 row box
   'components/chat/ScamWarningCard.tsx closeBtn', // compact close action inside an already padded warning card
   'components/chat/SuggestedRepliesBar.tsx pill', // compact suggested-reply pill
   'components/chat/VoiceMessageRecorder.tsx recordingContainer', // recorder content container, not a standalone control
@@ -248,6 +255,25 @@ const FLOOR_REGISTER = [
   'components/filters/filterStyles.ts seeAllBtn', // compact inline see-all action
   'components/home/HomeStoryRail.tsx posterCreatorOverlay', // overlay label slot, not a standalone control
   'components/inbox/InboxBanners.tsx listingFilterShowAll', // compact inline filter action
+  // The inbox/notifications filter chrome, measured on a device and moved off
+  // padding-derived height. All four declare the 44 floor (`Control.hit`) and
+  // none of them is a row: they are pills inside a rail.
+  'components/inbox/InboxFilters.tsx filterChip', // filter pill — 28.6 dp when its box was label + padding; now the chip family's 44 dp box
+  'components/lookdetail/LookExploreFilterRail.tsx chip', // related-feed filter rep — same padding-derived defect class; 44 dp box replaces hitSlop={12}
+  'components/lookdetail/LookExploreFilterRail.tsx resetChip', // "Reset <tag>" action in the filtered-empty state — same chip grammar, 44 dp box
+  'components/notifications/NotificationFilterTabs.tsx filterTab', // primary filter pill — same padding-derived defect class, 44 dp box
+  'components/orders/OrdersTabRail.tsx tab', // text tab in a rail — padding-derived (~34dp) until it declared the 44 floor; the rail owns the underline
+  'components/RetryState.tsx retryBtn', // quiet recovery action in a full-screen state — a compact bordered button beside the message, not a settings row
+  'creator/capture/CreatorCameraStyles.ts stagingDoneBtn', // commit action of the capture staging tray — takes the 44 floor instead of its old 36
+  'creator/surfaces/CreatorPreviewOverlay.tsx publishBtnWrap', // the publish pill — 36 until it was measured against the floor; now 44 and growable
+  // Creation-adjacent sheets: moodboard and look comments. All three are commit or
+  // recovery actions inside a sheet body, so they carry the 44 floor, not a row box.
+  'components/MoodboardCommentsSheet.tsx sendButton', // comment send pill — 40 until measured; now the 44 floor and growable
+  'components/MoodboardVersionHistorySheet.tsx restoreButton', // version restore — 32 until measured; now the 44 floor and growable
+  'components/MoodboardVersionHistorySheet.tsx retryButton', // history retry — 36 until measured; now the 44 floor and growable
+  'components/notifications/SocialNotificationRow.tsx avatarWrap', // profile target around the 40 dp avatar — reached 56 only via hitSlop={8}; now a declared 44 dp box
+  'components/commerce/CommerceMediaStage.tsx countBadge', // "1/8" photo-count pill over the media pager — the gallery's "see all N photos" entry; keeps its drawn pill size but declares a 44 dp target so the item page can open the full-screen gallery from the photo count
+  'components/itemdetail/ItemDetailQuantitySelector.tsx valueBox', // the readout between two 44 dp stepper buttons — a display cell in a compact stepper, not a tappable row; the buttons beside it carry the targets
   'components/listing/ListingSellerRow.tsx messageBtn', // compact seller-row action beside the row target
   'components/live/SessionCards.tsx remindHit', // compact reminder action inside a dense card
   'components/livestream/LiveLotDock.tsx checkoutBtn', // compact dock action; the dock owns the larger target
@@ -261,7 +287,44 @@ const FLOOR_REGISTER = [
   'components/orders/OrderActionsSheet.tsx header', // sheet header band; actions own their targets
   'components/orders/OrdersFilterSheet.tsx header', // sheet header band; actions own their targets
   'components/orders/OrderTrackingTimeline.tsx connector', // timeline connector, not an interactive target
+  'screens/SuccessScreen.tsx connector', // the success flow's timeline connector — same kind as the one above: a 20 pt decorative line, not an interactive target. Its value was `Space.md + 4`, which this file's reader could not resolve; the alias codemod (wave-33-A) renamed it to the rung it already equalled (`Space.mdLg`, 20), and only then did this gate see it. Registration of an existing decision, not a new concession.
+  'creator/publish/CreatorPublishStyles.ts cancelUploadBtn', // upload-cancel pill in the publish sheet — the 44 pt Control.hit box, the compact-action reference floor (Pinterest closeup_action_button_size); surfaced 2026-11-03 by the sell-flow work
+  'creator/publish/CreatorPublishStyles.ts saveDraftLink', // draft-save link beside publish metadata — a 44 pt inline text action inside a sheet that owns its rows
+  'creator/publish/CreatorPublishStyles.ts viewLink', // link-view action in the publish sheet — same inline-text family as saveDraftLink
+  'components/profile/ProfileHero.tsx seamStat', // hero stat cell — declares its 44 pt box after the hitSlop-derived padding was closed under the touch-area gate (2026-11-03); the cell sits in a row that owns the line height
+  'components/profile/MyProfileIdentityHero.tsx statLink', // the same shared profile-stat grammar as seamStat, declared box rather than slop
   'components/poster/PosterStickerLayer.tsx stickerInner', // sticker content wrapper; the outer sticker target owns interaction
+  'components/ui/AppButton.tsx sizeSm', // the compact button variant at the published `ButtonGeometry.sm` (36) rung — a size variant of the shared button, not a row: full-width/row instances use the default size, and the compact variant is only placed inside chrome that already owns the row target
+  // Shop-inventory controls and the profile list's clear action sit inside dense
+  // rows that own no row box of their own. Each now DECLARES the 44pt inline floor
+  // (`Control.hit`) instead of a bare 44 literal, so the token names them and the
+  // register has to as well — otherwise the floor is borrowed without a reason.
+  'components/userprofile/ShopInventoryControls.tsx input',
+  'components/userprofile/ShopInventoryControls.tsx icon',
+  'components/userprofile/ShopInventoryControls.tsx sort',
+  'components/userprofile/UserProfileListStates.tsx clearSearch',
+  // Inline legal link targets under the signup agreement checkbox. They are text
+  // links in a sentence-sized block, not rows; each declares the 44pt inline floor
+  // so the link is tappable on its own after the device finding that the links used
+  // to steal the checkbox's tap.
+  'screens/SignUpScreen.tsx termsLinkTarget',
+  // Wave-36 (2026-11-04): the numeric-minHeight rename pass
+  // (.flagship/nov03-rea/minheight-sweep-ledger.json) renamed four bare `44`
+  // declarations to `Control.hit` — the value they already drew. Renaming
+  // changes no pixel, but this gate names what each surface is, so these four
+  // are named now that the token does. Each read in context first
+  // (.flagship/nov03-rea/minheight-context.txt); each keeps the floor for the
+  // family reason the register already states.
+  'components/ui/BidSheet.tsx incrementChip', // bid-increment chips laid side-by-side in the ladder strip; each is flex:1 inside a lane that owns the line, and the chip family keeps the floor (same grammar as the registered togglePill/expiryChip)
+  'components/ui/PreBidSheet.tsx incrementChip', // the same increment chips in the pre-bid sheet — same grammar
+  'screens/OrderSupportScreen.tsx topicRow', // support-topic option row inside a details card: a compact option list under the sheet that owns the card; same grammar as the registered CoOwnAssetDossier infoRow / OrdersTabRail tab. Marked open debt: a device-measured pass may give this one the 48 row box; nothing in this wave claimed it did
+  'screens/SyndicateHubScreen.tsx refreshRetry', // the refresh-failure band's retry action: a 44×44 square (minWidth==minHeight) beside the failure text — same grammar as the registered OfflineBanner retryBtn / SyncRetryBanner actionBtn
+  // The two text reservations that controlGeometryContract's own register
+  // carries with these same reasons. Naming them here too takes them out of
+  // this gate's open count — they were already in it as bare `44` literals;
+  // the rename left their values alone, and now both gates name what they are.
+  'components/product/SizeGuideSheet.tsx tableRow', // size-guide table row: a text-line reservation inside a static table the sheet opens; the table is read, not tapped, and the sheet's controls name their own boxes
+  'screens/SupportTicketDetailScreen.tsx timelineEntry', // ticket timeline entry: an information block that grows with its content, not a press target
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };
@@ -337,5 +400,26 @@ describe('a control names the box it declares, at the size the references declar
  * were closed or registered and 61 named non-row/compact exceptions were
  * added. Remaining declarations are closed one surface at a time; `measured` is what it
  * reads now, so a change in the reader itself cannot quietly move the bar.
+ *
+ * 2026-11-01: 32. `RetryState.retryBtn` declared the 44 floor and was registered by
+ * name, which took one surface out of the open list - so the ceiling follows it
+ * down. A ratchet that only ever holds its number is a ratchet with slack in it.
+ *
+ * 2026-11-04 (wave-36): 28 -> 22. The numeric-minHeight rename pass moved 75
+ * bare literals to the Control token each already equalled - `44` to
+ * `Control.hit`, `48` to `Control.row`, `36` to `Control.chrome`, `32` to
+ * `Control.chromeCompact` (values unchanged;
+ * .flagship/nov03-rea/minheight-sweep-ledger.json). Four of those surfaces
+ * were unregistered here and the renamed `Control.hit` expressions surfaced in
+ * the "a row no longer borrows the floor" assertion - exactly what that gate
+ * is for: the token now names what the literal hid. Each was read in context
+ * (.flagship/nov03-rea/minheight-context.txt), each keeps the floor for a
+ * family the register already states (chips, banner retry actions), and one -
+ * OrderSupportScreen topicRow - is registered as compact-list grammar with the
+ * 48 row box explicitly kept as open debt for a device-measured pass. The two
+ * text reservations (SizeGuideSheet tableRow, SupportTicketDetailScreen
+ * timelineEntry) are named here and in controlGeometryContract with the same
+ * reasons. Registration names existing decisions; none of these six changed a
+ * rendered pixel.
  */
-const OPEN_BELOW_ROW = { measured: 33, ceiling: 33 };
+const OPEN_BELOW_ROW = { measured: 22, ceiling: 22 };

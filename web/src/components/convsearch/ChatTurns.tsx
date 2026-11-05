@@ -11,6 +11,8 @@
  */
 
 import Link from 'next/link';
+import {useQuery} from '@tanstack/react-query';
+import {fetchSearchSuggestions} from '@/lib/api/services/searchSuggestions';
 import { ProductTile } from '@/components/cards/ProductTile';
 import { Icon } from '@/components/ui/Icon';
 import { Chip } from '@/components/ui/Chip';
@@ -65,6 +67,12 @@ const RAIL_LIMIT = 8;
 // ---------------------------------------------------------------------------
 
 export function EmptyThread({ onPick }: { onPick: (prompt: string) => void }) {
+  const suggestions=useQuery({
+    queryKey:['conversational-search','suggestions'],
+    enabled:DATA_MODE==='live', staleTime:5*60_000,
+    queryFn:({signal})=>fetchSearchSuggestions(signal),
+  });
+  const prompts=suggestions.data?.length?suggestions.data.map(item=>({label:item.label,query:item.query})):STARTER_PROMPTS.map(query=>({label:query,query}));
   return (
     <div className="flex h-full flex-col justify-center px-1 py-10">
       <h2 className="text-item-title font-semibold text-text-primary">
@@ -78,9 +86,9 @@ export function EmptyThread({ onPick }: { onPick: (prompt: string) => void }) {
         Try
       </p>
       <div className="mt-2.5 flex flex-wrap gap-1.5">
-        {STARTER_PROMPTS.map((prompt) => (
-          <Chip key={prompt} onClick={() => onPick(prompt)}>
-            {prompt}
+        {prompts.map((prompt) => (
+          <Chip key={prompt.query} onClick={() => onPick(prompt.query)}>
+            {prompt.label}
           </Chip>
         ))}
       </div>

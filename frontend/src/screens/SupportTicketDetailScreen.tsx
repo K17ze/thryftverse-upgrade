@@ -337,7 +337,7 @@ function createStyles(colors: ThemeColors) {
   statusTitle: {
     fontSize: TypographyV2.screenTitle.size,
     color: colors.textPrimary,
-    marginBottom: Space.xs / 2 },
+    marginBottom: Space.xxs },
   statusId: {
     letterSpacing: TypographyV2.label.letterSpacing },
   metaRow: {
@@ -393,7 +393,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: Radius.md },
   orderContextInfo: {
     flex: 1,
-    gap: Space.xs / 2 },
+    gap: Space.xxs },
   orderContextTitle: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -438,7 +438,7 @@ function createStyles(colors: ThemeColors) {
     flex: 1,
     minHeight: Space.lg,
     backgroundColor: colors.border,
-    marginTop: Space.xs / 2 },
+    marginTop: Space.xxs },
   timelineBody: {
     flex: 1,
     paddingBottom: Space.lg,
@@ -455,5 +455,5 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginTop: Space.xs / 2 } });
+    marginTop: Space.xxs } });
 }

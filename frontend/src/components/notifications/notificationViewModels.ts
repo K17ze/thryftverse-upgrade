@@ -171,6 +171,8 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   'support.operator_reply': 'resolution',
   'support.information_requested': 'resolution',
   'support.case_resolved': 'resolution',
+  'support.appeal_requested': 'resolution',
+  'support.resolution_accepted': 'resolution',
   coown_buyout_accepted: 'order',
   coown_verification_demanded: 'order',
   coown_verification_responded: 'order',
@@ -250,9 +252,13 @@ function formatRelativeTime(value: string): string {
     return `${days}d`;
   }
 
+  // Absolute branch — carry the year when the stamp isn't from this year,
+  // so a notification from last year can't read as an ambiguous "Jan 5".
+  const sameYear = parsed.getFullYear() === new Date().getFullYear();
   return parsed.toLocaleDateString(undefined, {
     month: 'short',
-    day: 'numeric' });
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' as const }) });
 }
 
 export function mapEventToCard(event: NotificationEvent): NotificationCard {
@@ -556,6 +562,7 @@ export function resolveCardActionLabel(card: NotificationCard): string | undefin
     case 'offer_accepted':
       return t('actions.completeCheckout');
     case 'support.information_requested':
+    case 'support.appeal_requested':
       return t('actions.reply');
     case 'scheduled_publication_blocked':
     case 'scheduled_publication_failed':

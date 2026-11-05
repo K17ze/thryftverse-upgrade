@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ListPrefetch } from '../../constants/listPrefetch';
 import {
   View,
   Text,
@@ -8,7 +9,7 @@ import {
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../../theme/designTokens';
+import { Control, Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi';
 import { formatRelativeTime, formatDayLabel } from '../../utils/dateFormat';
@@ -81,9 +82,9 @@ export function WalletTransactionHistory({
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  // Keyset pagination (same pattern as MarketLedgerScreen): the endpoint
-  // hands back an opaque `nextCursor` (null = exhausted); pages append
-  // deduped by id so a refresh that lands mid-scroll never duplicates rows.
+  // Keyset pagination: the endpoint hands back an opaque `nextCursor`
+  // (null = exhausted); pages append deduped by id so a refresh that lands
+  // mid-scroll never duplicates rows.
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -282,14 +283,14 @@ export function WalletTransactionHistory({
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         onEndReached={() => { if (!pageError) void loadMore(); }}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={ListPrefetch.feed}
         ListFooterComponent={
           pageError ? (
             <Pressable
               onPress={() => { setPageError(false); void loadMore(); }}
               accessibilityRole="button"
               accessibilityLabel={t('wallet.history.loadMoreRetryA11y')}
-              style={{ minHeight: 48, padding: Space.md }}
+              style={{ minHeight: Control.row, padding: Space.md }}
             >
               <Text style={{ color: colors.textPrimary }}>{t('wallet.history.loadMoreRetry')}</Text>
             </Pressable>
@@ -318,8 +319,8 @@ function createStyles(colors: ThemeColors) {
     txRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Space.sm + 2,
-      gap: Space.sm + 2,
+      paddingVertical: Space.smPlus,
+      gap: Space.smPlus,
       minHeight: 56 },
     txContent: {
       flex: 1,
@@ -347,7 +348,7 @@ function createStyles(colors: ThemeColors) {
       textAlign: 'right' },
     sectionHeader: {
       paddingTop: Space.lg,
-      paddingBottom: Space.xs + 2,
+      paddingBottom: Space.xsSm,
       backgroundColor: colors.background },
     sectionHeaderText: {
       fontSize: TypographyV2.label.size,
@@ -368,8 +369,8 @@ function createStyles(colors: ThemeColors) {
     skeletonRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Space.sm + 2,
-      gap: Space.sm + 2 },
+      paddingVertical: Space.smPlus,
+      gap: Space.smPlus },
     skeletonIcon: {
       // Matches the StatusIconChip disc (Space.xlXxl = 40pt Radius.full) the
       // loaded row renders — the skeleton keeps the final silhouette.

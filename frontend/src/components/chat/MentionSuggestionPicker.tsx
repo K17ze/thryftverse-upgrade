@@ -149,7 +149,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.brand,
     },
     avatarText: {
-      fontSize: 12,
+      fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textPrimary,
     },

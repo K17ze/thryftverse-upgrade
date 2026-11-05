@@ -70,6 +70,9 @@
       "closePickerHint": "Seçici sayfasını kapat",
       "goBack": "Geri git",
       "backHint": "Önceki ekrana döner"
+    },
+    "filters": {
+      "removeSellerRating": "Satıcı puanı filtresini kaldır"
     }
   },
   "home": {
@@ -188,6 +191,27 @@
     "follow": {
       "following": "Takip ediliyor",
       "follow": "Takip et"
+    }
+  },
+  "filters": {
+    "sizes": {
+      "searchPlaceholder": "Beden ara",
+      "clearA11y": "Beden aramasını temizle"
+    },
+    "sections": {
+      "sellerRating": "Satıcı puanı"
+    },
+    "sellerRating": {
+      "any": "Tümü",
+      "anyA11y": "Tüm satıcı puanları",
+      "fourAndUp": "4★ ve üzeri",
+      "fourAndUpA11y": "Satıcı puanı 5 üzerinden 4 veya daha yüksek",
+      "fourPointEightAndUp": "4.8★ ve üzeri",
+      "fourPointEightAndUpA11y": "Satıcı puanı 5 üzerinden 4.8 veya daha yüksek",
+      "unratedNote": "Puanı olmayan satıcılar gösterilmez."
+    },
+    "applied": {
+      "sellerRating": "{{rating}}★ ve üzeri"
     }
   },
   "settings": {
@@ -362,13 +386,23 @@
     }
   },
   "profile": {
-    "userProfile": "{{name}} profili"
+    "userProfile": "{{name}} profili",
+    "tabs": {
+      "boards": "Board'lar"
+    },
+    "states": {
+      "loadingBoards": "Board'lar yükleniyor",
+      "loadErrorBoards": "Board'lar yüklenemedi",
+      "emptyBoardsTitle": "{{username}} henüz Board oluşturmadı…",
+      "emptyBoardsBody": ""
+    }
   },
   "listing": {
     "create": {
       "title": "Sat",
       "createListing": "İlan oluştur",
       "editTitle": "İlanı düzenle",
+      "errorValidWeight": "1000 kg'a kadar geçerli bir ağırlık girin.",
       "listingTitle": "Başlık",
       "description": "Açıklama",
       "price": "Fiyat",
@@ -435,6 +469,13 @@
       "titlePlaceholder": "ör. Vintage Levi's 501 Denim Ceket",
       "descriptionPlaceholder": "Ürünün durumunu, bedenini ve detaylarını açıklayın",
       "selectCategory": "Kategori seç",
+      "selectSubcategory": "Tür seç",
+      "sustainability": "Sürdürülebilirlik",
+      "materialComposition": "Malzeme bileşimi",
+      "materialPlaceholder": "ör. %80 pamuk, %20 polyester",
+      "weight": "Ağırlık (kg)",
+      "weightPlaceholder": "ör. 0,45",
+      "impactHelper": "Ürünün çevresel etkisini tahmin etmek için kullanılır.",
       "selectCondition": "Durum seç",
       "selectSize": "Beden seç",
       "selectBrand": "Marka seç",
@@ -489,7 +530,8 @@
       "removeAttachment": "Eki kaldır",
       "addAttachment": "Eki ekle",
       "openCamera": "Kamerayı aç",
-      "quickReply": "Hızlı yanıt: {{label}}"
+      "quickReply": "Hızlı yanıt: {{label}}",
+      "attachmentPreviewA11y": "Ek {{index}} önizlemesi"
     },
     "conversation": {
       "title": "Mesajlar",
@@ -539,7 +581,9 @@
       "listingHint": "İlan detay sayfasını açar",
       "scrollToBottom": "En alta kaydır{{unread}}",
       "scrollToBottomHint": "En son mesaja kaydırır",
-      "unread": ", {{count}} okunmamış"
+      "unread": ", {{count}} okunmamış",
+      "boughtBefore": "Bu satıcıdan daha önce satın aldınız",
+      "soldBefore": "Bu alıcıya daha önce satış yaptınız"
     },
     "requests": {
       "title": "Mesaj istekleri",
@@ -792,6 +836,7 @@
       "subtotal": "Ara toplam",
       "shipping": "Kargo",
       "tax": "Vergi",
+      "vatIncluded": "KDV dahil",
       "total": "Toplam",
       "payNow": "Şimdi öde",
       "paymentMethod": "Ödeme yöntemi",
@@ -1145,6 +1190,7 @@
     "tabs": {
       "shop": "Mağaza",
       "looks": "Look'lar",
+      "boards": "Board'lar",
       "about": "Hakkında",
       "reviews": "Değerlendirmeler"
     },
@@ -1164,6 +1210,14 @@
       "emptyTitle": "Henüz Look yok",
       "emptySubtitle": "Tarzınızı sergilemek için ilk Look'unuzu oluşturun.",
       "createLook": "Look oluştur"
+    },
+    "boards": {
+      "errorTitle": "Board'larınız yüklenemedi",
+      "errorSubtitle": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "tryAgain": "Tekrar dene",
+      "emptyTitle": "Henüz Board yok",
+      "emptySubtitle": "İlhamınızı toplamak için ilk Board'unuzu oluşturun.",
+      "createBoard": "Board oluştur"
     },
     "about": {
       "coOwnPortfolio": "CO-OWN PORTFÖYÜ",
@@ -1222,6 +1276,7 @@
       "holidayMode": "Tatil modu açık — yönetmek için dokunun",
       "importListingsHint": "eBay veya dosyadan katalog içe aktarımı başlat",
       "loadingLooks": "Look'larınız yükleniyor",
+      "loadingBoards": "Board'larınız yükleniyor",
       "viewCoOwnPortfolio": "Co-Own portföyünü görüntüle",
       "viewCoOwnPortfolioHint": "Co-Own varlık merkezinizi açar",
       "dismissCompletion": "Profil tamamlama istemini kapat",
@@ -2117,28 +2172,28 @@
   },
   "creator": {
     "effects": {
-     "title": "Efektler",
-     "closeHint": "Efektler panelini kapatır",
-     "done": "Bitti",
-     "doneHint": "Efektler panelini kapat",
-     "styleEntry": "Stil efektleri",
-     "styleEntryHint": "Foto efektlerine göz at",
-     "rail": "Filtre ön ayarları",
-     "railHint": "Filtrelere göz atmak için yatay kaydırın. Orijinalle karşılaştırmak için basılı tutun.",
-     "intensity": "Filtre yoğunluğu",
-     "intensityHint": "Filtre yoğunluğunu ayarlar",
-     "none": "Filtresiz",
-     "noneHint": "Uygulanan filtreyi kaldırır",
-     "thumbLabel": "{{name}} filtre önizlemesi",
-     "thumbHint": "Fotoğrafına {{name}} filtresini uygular",
-     "auto": "Otomatik",
-     "applied": "Uygulandı",
-     "autoLabel": "Otomatik renk düzeltme",
-     "autoRemoveHint": "Otomatik renk düzeltmeyi kaldırır",
-     "autoApplyHint": "Tek dokunuşla renk düzeltme uygular",
-     "empty": "Bir fotoğraf seçin"
-  },
-   "adjust": {
+      "title": "Efektler",
+      "closeHint": "Efektler panelini kapatır",
+      "done": "Bitti",
+      "doneHint": "Efektler panelini kapat",
+      "styleEntry": "Stil efektleri",
+      "styleEntryHint": "Foto efektlerine göz at",
+      "rail": "Filtre ön ayarları",
+      "railHint": "Filtrelere göz atmak için yatay kaydırın. Orijinalle karşılaştırmak için basılı tutun.",
+      "intensity": "Filtre yoğunluğu",
+      "intensityHint": "Filtre yoğunluğunu ayarlar",
+      "none": "Filtresiz",
+      "noneHint": "Uygulanan filtreyi kaldırır",
+      "thumbLabel": "{{name}} filtre önizlemesi",
+      "thumbHint": "Fotoğrafına {{name}} filtresini uygular",
+      "auto": "Otomatik",
+      "applied": "Uygulandı",
+      "autoLabel": "Otomatik renk düzeltme",
+      "autoRemoveHint": "Otomatik renk düzeltmeyi kaldırır",
+      "autoApplyHint": "Tek dokunuşla renk düzeltme uygular",
+      "empty": "Bir fotoğraf seçin"
+    },
+    "adjust": {
       "exposure": "Pozlama",
       "contrast": "Kontrast",
       "highlights": "Parlak Alanlar",
@@ -2478,18 +2533,18 @@
     }
   },
   "ageGate": {
-      "statement": "Thryftverse’i kullanmak için 18 yaşında veya daha büyük olmanız gerekir.",
-      "declaration": "Bu, cihazınızda saklanan kendi beyanınızdır. Bazı özellikler ileride yaş doğrulaması gerektirebilir.",
-      "confirm": "18 yaşında veya üstüyüm",
-      "confirmLabel": "18 yaşında veya üstü olduğumu onayla",
-      "confirmHint": "En az 18 yaşında olduğunuzu doğrular ve pazaryerine devam eder",
-      "under": "18 yaşından küçüğüm",
-      "underLabel": "18 yaşından küçük olduğumu bildir",
-      "underHint": "Gerekli yaşın altında olduğunu belirtir",
-      "deniedTitle": "Thryftverse 18 yaş ve üzeri içindir",
-      "deniedBody": "Bu uygulama yalnızca 18 yaş ve üzeri kişiler için kullanılabilir.",
-      "close": "Uygulamayı kapat",
-      "iosCloseHint": "Uygulamayı kapatmak için ekranın altından yukarı kaydırın."
+    "statement": "Thryftverse’i kullanmak için 18 yaşında veya daha büyük olmanız gerekir.",
+    "declaration": "Bu, cihazınızda saklanan kendi beyanınızdır. Bazı özellikler ileride yaş doğrulaması gerektirebilir.",
+    "confirm": "18 yaşında veya üstüyüm",
+    "confirmLabel": "18 yaşında veya üstü olduğumu onayla",
+    "confirmHint": "En az 18 yaşında olduğunuzu doğrular ve pazaryerine devam eder",
+    "under": "18 yaşından küçüğüm",
+    "underLabel": "18 yaşından küçük olduğumu bildir",
+    "underHint": "Gerekli yaşın altında olduğunu belirtir",
+    "deniedTitle": "Thryftverse 18 yaş ve üzeri içindir",
+    "deniedBody": "Bu uygulama yalnızca 18 yaş ve üzeri kişiler için kullanılabilir.",
+    "close": "Uygulamayı kapat",
+    "iosCloseHint": "Uygulamayı kapatmak için ekranın altından yukarı kaydırın."
   },
   "pulseFeed": {
     "filter": {
@@ -2539,6 +2594,86 @@
         "opsAlert": "Hizmet uyarısı",
         "safetyOutcome": "Güvenlik incelemesi tamamlandı"
       }
+    }
+  },
+  "bulkListing": {
+    "pickerSubcategory": "Tür seç",
+    "field": {
+      "subcategory": "Tür"
+    },
+    "a11y": {
+      "selectSubcategory": "Tür seç"
+    }
+  },
+  "preview": {
+    "spec": {
+      "subcategory": "Alt kategori",
+      "sustainability": "Sürdürülebilirlik",
+      "offers": "Teklifler"
+    },
+    "section": {
+      "auction": "Açık artırma"
+    },
+    "auction": {
+      "startingBid": "Başlangıç teklifi",
+      "reserve": "Rezerv fiyat",
+      "duration": "Süre",
+      "hours": "{{hours}} sa"
+    },
+    "offers": {
+      "accepted": "Teklifleri kabul eder",
+      "notAccepted": "Teklif kabul etmez",
+      "abovePct": "Fiyatın %{{pct}}’i ve üzeri teklifleri kabul eder"
+    }
+  },
+  "sell": {
+    "form": {
+      "fields": {
+        "title": "başlık",
+        "description": "açıklama",
+        "price": "fiyat",
+        "category": "kategori",
+        "subcategory": "alt kategori",
+        "brand": "marka",
+        "size": "beden",
+        "condition": "durum",
+        "images": "fotoğraflar",
+        "shippingMethod": "kargo yöntemi",
+        "shippingPayer": "kargoyu ödeyen"
+      },
+      "ready": "Yayınlanmaya hazır",
+      "missing": "Eksik: {{fields}}",
+      "suggested": "Önerilen: {{fields}}",
+      "counter": "{{count}}/{{max}}"
+    },
+    "templates": {
+      "label": "İlan şablonları",
+      "hint": "Kayıtlı ayrıntıları yeniden kullanın — fotoğraflarınız bu üründe kalır",
+      "subtitle": "İlan ayrıntılarını yeniden kullanın. Başlığınız ve medyanız bu üründe kalır.",
+      "namePlaceholder": "Şablon adı",
+      "nameA11y": "Şablon adı",
+      "save": "Mevcut ayrıntıları şablon olarak kaydet",
+      "applyA11y": "{{name}} uygula",
+      "delete": "Sil",
+      "deleteA11y": "{{name}} şablonunu sil",
+      "actionFailed": "Şablon işlemi başarısız"
+    },
+    "quickActions": {
+      "bulkA11y": "Toplu listeleme — aynı anda birden fazla ürün listeleyin",
+      "bulkHint": "Toplu listeleme aracını açar",
+      "inventoryA11y": "Envanter paneli",
+      "inventoryHint": "Envanter yönetimi ekranını açar",
+      "hubA11y": "Satıcı Merkezi",
+      "hubHint": "Satıcı Merkezi panelini açar"
+    },
+    "sustainability": {
+      "label": "Sürdürülebilirlik"
+    },
+    "authPhotos": {
+      "add": "Doğrulama fotoğrafı ekle",
+      "addHint": "Fotoğraf kitaplığını açar",
+      "remove": "Doğrulama fotoğrafını kaldır",
+      "photoA11y": "Doğrulama fotoğrafı {{index}}"
     }
   }
 }

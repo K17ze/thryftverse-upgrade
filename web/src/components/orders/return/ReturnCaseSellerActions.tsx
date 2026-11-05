@@ -48,6 +48,7 @@ export function ReturnCaseSellerActions({
     <>
       {(status === 'requested' || status === 'evidence_review') && (
         <>
+          <ActionRow label="Request more evidence" icon="images" disabled={isSubmitting} onPress={() => openForm('evidence_request')} />
           <ActionRow
             label="Approve return"
             icon="check"
@@ -63,6 +64,10 @@ export function ReturnCaseSellerActions({
           />
         </>
       )}
+
+      {form === 'evidence_request' ? <FormShell submitLabel="Request evidence" submitDisabled={!reason.trim()} isSubmitting={isSubmitting} onCancel={() => setForm(null)} onSubmit={() => submit({ type: 'evidence_request', note: reason.trim() })}>
+        <textarea className={inputCls} rows={3} aria-label="Evidence requested" placeholder="Tell the buyer what evidence is needed" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />
+      </FormShell> : null}
       {status === 'approved' && (
         <ActionRow
           label="Add return tracking"

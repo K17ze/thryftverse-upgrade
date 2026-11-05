@@ -67,7 +67,7 @@ export const OutfitBuilderItemThumb = React.memo(OutfitBuilderItemThumbImpl);
 function createStyles(colors: ThemeColors, screenWidth: number) {
   return StyleSheet.create({
   card: {
-    width: (screenWidth - Space.md * 2 - Space.sm) / 2,
+    width: (screenWidth - Space.xl - Space.sm) / 2,
     overflow: 'hidden',
     marginBottom: Space.sm,
     borderBottomWidth: Stroke.hairline,

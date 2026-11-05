@@ -152,6 +152,11 @@ export function useSmartGuides({
   // Throttle state is private to the guide model: it belongs to the model that
   // decides "did the box actually change", not to the caller drawing the lines.
   const lastScaleSV = useSharedValue(0);
+  // Guides are a *set of lines*, not a position. Publishing on every 2px of
+  // movement posted a brand-new guide object into canvas state ~60x a second
+  // during a drag, re-rendering the whole canvas subtree for lines that had not
+  // changed. Only a change in the set is worth a bridge hop.
+  const lastPublishedKeySV = useSharedValue('');
 
   // Built once per geometry change on the JS thread and captured by the
   // worklet (the same way the pan snap captures its target lists).
@@ -167,7 +172,11 @@ export function useSmartGuides({
   useAnimatedReaction(
     () => ({ x: translateX.value, y: translateY.value, scale: scaleSV.value }),
     (live) => {
-      if (!showGuides) return;
+      if (!showGuides) {
+        // Reset so the next drag republishes even if it lands on the same lines.
+        lastPublishedKeySV.value = '';
+        return;
+      }
       const dx = Math.abs(live.x - lastGuideX.value);
       const dy = Math.abs(live.y - lastGuideY.value);
       const ds = Math.abs(live.scale - lastScaleSV.value);
@@ -181,9 +190,13 @@ export function useSmartGuides({
       const match = matchAlignmentGuides(layerEdges(live.x, live.y, halfWidth, halfHeight), targets);
       const center = Math.abs(live.x - canvasWidth / 2) < CENTER_GUIDE_PX
         || Math.abs(live.y - canvasHeight / 2) < CENTER_GUIDE_PX;
-      runOnJS(publishGuides)(match.vertical, match.horizontal, center);
+      const key = `${match.vertical.join(',')}|${match.horizontal.join(',')}|${center ? 1 : 0}`;
+      if (key !== lastPublishedKeySV.value) {
+        lastPublishedKeySV.value = key;
+        runOnJS(publishGuides)(match.vertical, match.horizontal, center);
+      }
     },
     [showGuides, layer.width, layer.height, canvasWidth, canvasHeight, targets, publishGuides,
-      lastGuideX, lastGuideY, lastScaleSV, translateX, translateY, scaleSV],
+      lastGuideX, lastGuideY, lastScaleSV, lastPublishedKeySV, translateX, translateY, scaleSV],
   );
 }

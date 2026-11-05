@@ -5,7 +5,7 @@ import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography, Space, Radius, Stroke} from '../../theme/designTokens';
+import { Typography, Space, Radius, Stroke, GlyphShadow } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { PressPresets } from '../../hooks/usePremiumPressFeedback';
 
@@ -103,7 +103,8 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: Radius.lg,
+    // cardMedia (16) — the canonical card/tile corner the grid tiles share.
+    borderRadius: Radius.xl,
     overflow: 'hidden',
     marginBottom: Space.md,
     borderWidth: Stroke.standard,
@@ -119,18 +120,18 @@ function createStyles(colors: ThemeColors) {
     height: '100%' },
   hotspot: {
     position: 'absolute',
-    width: 20,
-    height: 20,
-    marginLeft: -10,
-    marginTop: -10,
+    width: Space.mdLg,
+    height: Space.mdLg,
+    marginLeft: -Space.smPlus,
+    marginTop: -Space.smPlus,
     alignItems: 'center',
     justifyContent: 'center' },
   hotspotDot: {
-    width: 10,
-    height: 10,
-    borderRadius: Radius.sm,
+    width: Space.smPlus,
+    height: Space.smPlus,
+    borderRadius: Radius.full,
     backgroundColor: 'rgba(255,255,255,0.9)',
-    borderWidth: 2,
+    borderWidth: Stroke.emphasis,
     borderColor: 'rgba(0,0,0,0.3)' },
   coverInfo: {
     position: 'absolute',
@@ -142,29 +143,25 @@ function createStyles(colors: ThemeColors) {
   coverTitle: {
     fontFamily: Typography.family.bold,
     fontSize: TypographyV2.body.size,
-    color: '#fff',
-    textShadowColor: 'rgba(0,0,0,0.4)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3 },
+    color: colors.scrimTextPrimary,
+    ...GlyphShadow.title },
   coverMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     marginTop: Space.xs },
   creatorName: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
-    color: 'rgba(255,255,255,0.85)',
-    textShadowColor: 'rgba(0,0,0,0.3)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2 },
+    color: colors.scrimTextSecondary,
+    ...GlyphShadow.label },
   actionBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.lg,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
-    borderTopWidth: 1,
+    borderTopWidth: Stroke.standard,
     borderTopColor: colors.border },
   actionItem: {
     flexDirection: 'row',

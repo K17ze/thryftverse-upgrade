@@ -24,8 +24,9 @@
  *         drawables; Depop's `bg_see_all_item` points both corners at
  *         `@dimen/space_4dp`.
  *   12    grouped content blocks - eBay's `corner_radius_large`.
- *   16    a dialog or menu that floats above the page - eBay's
- *         `dialog_rounded_corner_radius`.
+ *   16    the canonical card/tile radius and a dialog or menu that floats above
+ *         the page - Pinterest's `rounding_400`, which every feed and board
+ *         preview drawable writes, and eBay's `dialog_rounded_corner_radius`.
  *   24    a bottom sheet or a navigation dock: a takeover surface. eBay's
  *         `bottom_sheet_corner_radius`, referenced by 27 drawables. Depop's
  *         inset sheets sit at `space_8dp` instead, because its sheets are
@@ -58,8 +59,11 @@ export type RadiusRole =
   | 'editorialEdge' // 0 — media, full-bleed
   | 'compactControl' // 4 — buttons, inputs, small elements
   | 'mediaThumbnail' // 8 — chips, badges, small cards
+  | 'heroMedia' // 8 — closeup/detail hero media (Pinterest `pin_closeup_rounded_image`)
   | 'contentBlock' // 12 — grouped panels, cards and list containers
+  | 'cardMedia' // 16 — the canonical product card/tile radius (Pinterest `rounding_400`)
   | 'elevatedPanel' // 16 — a surface lifted clear of the page: dialog, menu, standalone panel
+  | 'sheetTop' // 24 — sheet top corners (Pinterest `comp_sheet_rounding_*_container_top`)
   | 'sheetSurface' // 24 — a bottom sheet, which covers the page it came from
   | 'dominantPanel' // 24 — navigation docks and genuinely dominant panels
   | 'pillAvatar'; // full — pills, avatars, floating buttons, tags
@@ -68,8 +72,33 @@ export const RadiusRoleValue: Record<RadiusRole, number> = {
   editorialEdge: Radius.none,
   compactControl: Radius.sm,
   mediaThumbnail: Radius.md,
+  /**
+   * Closeup/detail hero media — Pinterest clips the pin closeup image at 8dp
+   * (`pin_closeup_rounded_image`, `visual_search_cropper_radius`; `rounding_200`,
+   * sema-tokens.md §2). A large media stage rounds less than a feed tile: the
+   * corner is the frame's, not the card's.
+   */
+  heroMedia: Radius.md,
   contentBlock: Radius.lg,
+  /**
+   * The canonical product card/tile radius — 16. Pinterest's `rounding_400` is
+   * what every feed and board preview drawable writes (`feed_snapshot_pin_corner_radius`,
+   * `board_rep_pin_preview_corner_radius`, `lego_section_rep_pin_preview_corner_radius`,
+   * `news_hub_corner_radius`, `corner_radius_gs_lego` — sema-tokens.md §2), and it
+   * is this app's brand-editorial card radius: the tile radii this app ships
+   * (8/12/16 across home, browse and flagship cards — gap #1 in our-gaps.md)
+   * converge on this role.
+   */
+  cardMedia: Radius.xl,
   elevatedPanel: Radius.xl,
+  /**
+   * Sheet top corners — 24. Pinterest's sheet container tops are
+   * `comp_sheet_rounding_*_container_top` = 24 (`rounding_600`); eBay's
+   * `bottom_sheet_corner_radius` is also 24. Same value as `sheetSurface` —
+   * kept as its own role because a sheet rounds its top edge only, and the
+   * name is what a caller reaches for when it rounds two corners.
+   */
+  sheetTop: Radius.sheet,
   sheetSurface: Radius.sheet,
   dominantPanel: Radius.xxl,
   pillAvatar: Radius.full,

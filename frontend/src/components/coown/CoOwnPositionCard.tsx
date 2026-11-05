@@ -3,12 +3,13 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import type { CoOwnPositionState as CanonicalCoOwnPositionState } from '../../data/coOwnModels';
 import { formatFullCount } from '../../utils/numberFormat';
+import { formatRatePercent, groupedNumber, percentNumberToRatio } from '../../utils/currency';
 import { readerLocale } from '../../utils/readerLocale';
 
 export type CoOwnPositionStatus = 'open' | 'closed' | 'paused';
@@ -161,8 +162,8 @@ export function CoOwnPositionCard({
   // separate prop, then fall back to totalUnits
   const supply = positionState?.outstandingUnits ?? outstandingUnits ?? totalUnits;
   const ownershipLabel = supply > 0
-    ? `${settledUnits} of ${formatFullCount(supply)} units · ${ownershipPct}%`
-    : `${settledUnits} units`;
+    ? `${formatFullCount(settledUnits)} of ${formatFullCount(supply)} units · ${formatRatePercent(percentNumberToRatio(ownershipPct), 2)}`
+    : `${formatFullCount(settledUnits)} units`;
 
   // Lockup / holding period — only render a chip when the lockup is still
   // in the future. Past lockups are not shown (no chrome for resolved state).
@@ -251,7 +252,7 @@ export function CoOwnPositionCard({
 
           <Pressable onPress={() => setExpanded(value => !value)} accessibilityRole="button"
             accessibilityState={{ expanded }} accessibilityLabel={`${expanded ? 'Hide' : 'Show'} position breakdown for ${title}`}
-            style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.72 : 1 })}>
+            style={({ pressed }) => ({ minHeight: Control.hit, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.72 : 1 })}>
             <Text style={[styles.ownership, { color: colors.textSecondary }]}>{expanded ? 'Hide breakdown' : 'Position breakdown'}</Text>
             <AppIcon concept={expanded ? 'chevron-up' : 'chevron-down'} size="md" color="textMuted" decorative />
           </Pressable>
@@ -262,7 +263,7 @@ export function CoOwnPositionCard({
               <View style={styles.markSourceCol}>
                 <Text style={[styles.markLabel, { color: colors.textMuted }]}>Mark</Text>
                 <Text style={[styles.markSource, { color: markColor }]}>
-                  {markSourceLabel}{mark.price != null ? ` ${mark.price.toFixed(2)}` : ''}
+                  {markSourceLabel}{mark.price != null ? ` ${groupedNumber(mark.price, 2)}` : ''}
                   {markAgeLabel && (
                     <Text style={[styles.markAge, { color: colors.textMuted }]}> · {markAgeLabel}</Text>
                   )}
@@ -351,7 +352,7 @@ export function CoOwnPositionCard({
                       },
                     ]}
                   >
-                    {premiumLastNavPct > 0 ? '+' : ''}{premiumLastNavPct.toFixed(1)}%
+                    {formatRatePercent(percentNumberToRatio(premiumLastNavPct), 1, { signed: true })}
                   </Text>
                 </View>
               )}
@@ -383,7 +384,7 @@ export function CoOwnPositionCard({
             </View>
             {portfolioWeightPct != null && (
               <Text style={[styles.portfolioWeightLabel, { color: colors.textMuted }]}>
-                {portfolioWeightPct.toFixed(2)}% of your portfolio
+                {formatRatePercent(percentNumberToRatio(portfolioWeightPct), 2)} of your portfolio
               </Text>
             )}
           </View>}
@@ -399,7 +400,7 @@ export function CoOwnPositionCard({
                 // Direction-tinted secondary action — subtle bid fill +
                 // direction border + direction label, the same quiet
                 // grammar as the book's depth rows.
-                style={({ pressed }) => [styles.buyBtn, { backgroundColor: colors.coownUpSubtle, borderColor: colors.coownUpBorder, borderWidth: StyleSheet.hairlineWidth, opacity: status !== 'open' ? 0.4 : pressed ? 0.65 : 1 }]}
+                style={({ pressed }) => [styles.buyBtn, { backgroundColor: colors.coownUpSubtle, borderColor: colors.coownUpBorder, borderWidth: StyleSheet.hairlineWidth, opacity: status !== 'open' ? State.disabledOpacity : pressed ? 0.65 : 1 }]}
                 disabled={status !== 'open'}
                 accessibilityState={{ disabled: status !== 'open' }}
                 accessibilityRole="button"
@@ -414,7 +415,7 @@ export function CoOwnPositionCard({
             {onSell ? (
               <Pressable
                 onPress={(e) => { if (!sellable) return; e.stopPropagation(); onSell(); }}
-                style={({ pressed }) => [styles.sellBtn, { backgroundColor: sellable ? colors.coownDownSubtle : 'transparent', borderColor: sellable ? colors.coownDownBorder : colors.border, opacity: !sellable ? 0.4 : pressed ? 0.65 : 1 }]}
+                style={({ pressed }) => [styles.sellBtn, { backgroundColor: sellable ? colors.coownDownSubtle : 'transparent', borderColor: sellable ? colors.coownDownBorder : colors.border, opacity: !sellable ? State.disabledOpacity : pressed ? 0.65 : 1 }]}
                 disabled={!sellable}
                 accessibilityState={{ disabled: !sellable }}
                 accessibilityRole="button"
@@ -516,13 +517,11 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.2,
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
-    letterSpacing: -0.2,
   },
   ownership: {
     fontSize: TypographyV2.meta.size,
@@ -544,7 +543,6 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.sectionTitle.size,
     lineHeight: TypographyV2.sectionTitle.lineHeight,
     fontFamily: FontFamily.bold,
-    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'] as ['tabular-nums'],
   },
   // U37: Concise cost/P&L context — compact hairline rows, not tiles
@@ -555,7 +553,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
+    paddingVertical: Space.smPlus,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   contextLabel: {
@@ -571,7 +569,7 @@ const styles = StyleSheet.create({
   },
   // U39: Partial liquidity + quote age
   liquidityRow: {
-    gap: Space.xs / 2,
+    gap: Space.xxs,
     paddingTop: Space.xs,
   },
   liquidityText: {
@@ -630,7 +628,7 @@ const styles = StyleSheet.create({
   },
   // ── Phase 3: stale mark badge ──
   staleBadge: {
-    paddingHorizontal: Space.xs + 2,
+    paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
     marginLeft: Space.xs,
@@ -646,7 +644,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingHorizontal: Space.xs + 2,
+    paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,

@@ -6,7 +6,7 @@ import { RootStackParamList } from '../../navigation/types';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -89,14 +89,14 @@ const createStyles = (colors: ThemeColors) =>
     mediaWrap: {
       width: RAIL_TILE_WIDTH,
       height: RAIL_TILE_IMAGE_HEIGHT,
-      borderRadius: Radius.lg,
+      borderRadius: Radius.xl,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt },
     media: {
       width: '100%',
       height: '100%' },
     brand: {
-      marginTop: Space.xs + 2,
+      marginTop: Space.xsSm,
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -109,12 +109,14 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: TypographyV2.body.fontFamily,
       letterSpacing: TypographyV2.body.letterSpacing,
       color: colors.textPrimary },
+    // Price rides the same grid-price role as the feed tiles (15sp semibold
+    // tabular) — one price voice across home cards.
     price: {
       marginTop: Space.xxs,
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: TypographyV2.meta.letterSpacing,
-      color: colors.textSecondary,
+      fontSize: TypographyV2.priceGrid.size,
+      lineHeight: TypographyV2.priceGrid.lineHeight,
+      fontFamily: FontFamily.semibold,
+      letterSpacing: TypographyV2.priceGrid.letterSpacing,
+      color: colors.textPrimary,
       fontVariant: ['tabular-nums'] },
   });

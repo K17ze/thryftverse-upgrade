@@ -92,11 +92,11 @@ export function createVerificationScreenStyles(colors: ThemeColors) {
   countryScroll: {
     marginVertical: -Space.xs },
   countryScrollContent: {
-    gap: Space.xs + 2,
+    gap: Space.xsSm,
     paddingVertical: Space.xs },
   countryChip: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs + 2,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.sm,
     borderWidth: Stroke.standard },
   countryChipText: {

@@ -61,6 +61,9 @@ export interface SearchQueryParams {
     includeSold?: boolean;
     /** eBay "Accepts offers" — listings.accepts_offers (migration 378). */
     acceptsOffers?: boolean;
+    /** Seller-rating floor (0-5). Part of the cache identity: a slate produced
+     *  under a different floor must never be served for this one. */
+    minSellerRating?: number;
   };
   sort?: 'relevance' | 'recent' | 'price_asc' | 'price_desc' | 'most_liked' | 'ending_soon';
   page?: number;
@@ -139,6 +142,9 @@ export interface PriceHistogramQueryParams {
     sustainableOnly?: boolean;
     includeSold?: boolean;
     acceptsOffers?: boolean;
+    /** Seller-rating floor (0-5). Part of the histogram's cache identity: a
+     *  distribution computed under a different floor is a different domain. */
+    minSellerRating?: number;
   };
 }
 

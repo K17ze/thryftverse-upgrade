@@ -1,13 +1,12 @@
 import React from 'react';
-import { prefersReducedMotion } from '@/lib/motion';
+import { scrollPageTo } from '@/lib/lenis';
 
 /** Shared jump-to-head for every new-drops affordance — the floating
- *  pill below lg and the control bar's docked count at lg+. */
+ *  pill below lg and the control bar's docked count at lg+. Routes
+ *  through Lenis when smooth scroll is live so an in-flight wheel
+ *  animation can't fight the jump. */
 export function scrollToFeedTop() {
-  window.scrollTo({
-    top: 0,
-    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-  });
+  scrollPageTo(0);
 }
 
 /**

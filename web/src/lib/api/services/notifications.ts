@@ -43,9 +43,15 @@ export interface NotificationActionMeta {
 
 export type NotificationEntryWithAction = NotificationEntry & NotificationActionMeta;
 
-/** Registry subset carrying requiresAction: true (notificationsApi.ts). */
-const ACTIONABLE_EVENT_TYPES: ReadonlySet<string> = new Set([
+/** Registry subset carrying requiresAction: true (notificationsApi.ts) —
+ *  the full 17-member set, kept in sync with the mobile registry mirror.
+ *  Rows written before the wire `requiresAction` field existed fall back
+ *  to this table, so a missing member silently loses its "Needs attention"
+ *  bucket and quiet action on legacy events. Exported for the
+ *  notificationActionabilityParity test. */
+export const ACTIONABLE_EVENT_TYPES: ReadonlySet<string> = new Set([
   'order_dispatch_sla_breach',
+  'order_verification_decision_required',
   'resolution_opened',
   'auction_outbid',
   'auction_won',
@@ -54,9 +60,13 @@ const ACTIONABLE_EVENT_TYPES: ReadonlySet<string> = new Set([
   'offer_countered',
   'offer_accepted',
   'dispatch_extension_proposed',
+  'support_case_opened',
   'scheduled_publication_blocked',
   'scheduled_publication_failed',
+  'live_outbid',
   'support.information_requested',
+  'support.appeal_requested',
+  'coown_verification_demanded',
 ]);
 
 /** Route names the shared mapper doesn't know — web-equivalent targets.
@@ -71,10 +81,39 @@ function fallbackHref(route: NotificationEventApi['route']): string | undefined 
   return undefined;
 }
 
+/** Backend semanticRole: "social" event types — the registry's complete
+ *  six-member set. Mobile answers a route-less social tap by navigating
+ *  to the actor's profile (handleOpenNotification's
+ *  `semanticRole === 'social' && actorUserId → UserProfile` fallback);
+ *  web needs the same last-resort href or those rows degrade to the
+ *  no-destination toast while mobile still navigates. /u/* resolves
+ *  usernames only, so actorUsername is required — a bare actorUserId
+ *  cannot produce a web route and the row stays an honest dead end.
+ *  Exported for the notificationActionabilityParity test. */
+export const SOCIAL_EVENT_TYPES: ReadonlySet<string> = new Set([
+  'review_received',
+  'chat_message',
+  'new_follower',
+  'review_response_received',
+  'live_started',
+  'new_listing_from_followed_seller',
+]);
+
+/** Last-resort destination for actor-driven social events that carry no
+ *  object route — mobile's actor-profile fallback, web-shaped. */
+function actorFallbackHref(event: NotificationEventApi): string | undefined {
+  if (!SOCIAL_EVENT_TYPES.has(event.eventType ?? '')) return undefined;
+  return event.actorUsername ? `/u/${event.actorUsername}` : undefined;
+}
+
 /** Action label grammar — ported from mobile resolveCardActionLabel:
  *  route-aware first (a dispatch breach routed to fulfilment reads
- *  "Dispatch now"), then per-event-type, defaulting to 'View'. */
-function actionLabelFor(
+ *  "Dispatch now"), then per-event-type, defaulting to 'View'. The
+ *  auction cases mirror AuctionNotificationRow's visual.actionLabel —
+ *  mobile's auction presenter owns its labels (it never consults
+ *  resolveCardActionLabel), so the web row needs the same strings to
+ *  stay 1:1. Exported for the notificationActionabilityParity test. */
+export function actionLabelFor(
   eventType: string | undefined,
   route: NotificationEventApi['route'],
 ): string {
@@ -83,17 +122,32 @@ function actionLabelFor(
   switch (eventType) {
     case 'dispatch_extension_proposed':
       return 'Respond';
+    case 'order_verification_decision_required':
+      return 'Review report';
+    case 'coown_verification_demanded':
+      return 'Respond';
+    case 'live_outbid':
+    case 'auction_outbid':
+      return 'Bid again';
+    case 'auction_won':
+      return 'Complete purchase';
+    case 'auction_ending_soon':
+      return 'Place bid';
     case 'offer_created':
     case 'offer_countered':
       return 'Review offer';
     case 'offer_accepted':
       return 'Complete checkout';
     case 'support.information_requested':
+    case 'support.appeal_requested':
       return 'Reply';
     case 'scheduled_publication_blocked':
     case 'scheduled_publication_failed':
       return 'Review';
     case 'resolution_opened':
+    case 'resolution_status_changed':
+      return 'Respond';
+    case 'support_case_opened':
       return 'Respond';
     default:
       return 'View';
@@ -105,7 +159,8 @@ function withNotificationAction(
   entry: NotificationEntry,
   event: NotificationEventApi,
 ): NotificationEntryWithAction {
-  const href = entry.href ?? fallbackHref(event.route);
+  const href =
+    entry.href ?? fallbackHref(event.route) ?? actorFallbackHref(event);
   // The V2 wire already computes requiresAction server-side — the local
   // table is the fallback for rows written before the field existed.
   const requiresAction =
@@ -266,6 +321,28 @@ interface NotificationPreferencesResponse {
     end?: number | string;
     timezone?: string;
   } | null;
+}
+
+export interface BrowserPushConfig { configured: boolean; publicKey: string | null }
+export interface BrowserPushDevice { id: number; userId: string; provider: 'webpush'; platform: 'web'; isActive: boolean }
+
+export async function fetchBrowserPushConfig(signal?: AbortSignal): Promise<BrowserPushConfig> {
+  const payload = await fetchJson<{ ok: boolean; configured?: boolean; publicKey?: string | null }>(
+    '/notifications/web-push/config', undefined, { signal },
+  );
+  return { configured: payload.configured === true && typeof payload.publicKey === 'string', publicKey: payload.publicKey ?? null };
+}
+
+export async function registerBrowserPushSubscription(subscription: PushSubscription): Promise<BrowserPushDevice> {
+  const payload = await fetchJson<{ ok: boolean; device: BrowserPushDevice }>(
+    '/notifications/web-push/subscriptions',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(subscription.toJSON()) },
+  );
+  return payload.device;
+}
+
+export async function deactivateBrowserPushDevice(deviceId: number): Promise<void> {
+  await fetchJson(`/notifications/devices/${encodeURIComponent(String(deviceId))}`, { method: 'DELETE' });
 }
 
 const PREVIEW_POLICIES: ReadonlySet<string> = new Set([

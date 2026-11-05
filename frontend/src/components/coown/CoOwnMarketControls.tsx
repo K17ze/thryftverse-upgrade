@@ -5,7 +5,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { ModalBottomSheet } from '../ModalBottomSheet';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { Space } from '../../theme/designTokens';
+import { Control, Space } from '../../theme/designTokens';
 import { AppInput } from '../ui/AppInput';
 import { AnimatedPressable } from '../AnimatedPressable';
 
@@ -80,7 +80,7 @@ export function CoOwnMarketControls({ query, onQueryChange, sort, onSortChange, 
 const styles = StyleSheet.create({
   controls: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: Space.sm, gap: Space.smMd },
   search: { flex: 1, minWidth: 0 },
-  sort: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: Space.xsSm },
+  sort: { minHeight: Control.hit, flexDirection: 'row', alignItems: 'center', gap: Space.xsSm },
   sortLabel: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.bodyStrong.fontFamily },
   iconTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: Space.mdLg },

@@ -15,6 +15,7 @@ import {
 import { haptics } from '../../utils/haptics';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { walletScreenStyles as styles } from './walletScreenStyles';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface WalletCurrencyBalancesProps {
   userId: string | undefined;
@@ -132,7 +133,7 @@ export function WalletCurrencyBalances({ userId, reloadToken = 0 }: WalletCurren
           </Text>
           <Pressable
             onPress={handleRetry}
-            hitSlop={HitSlop.around(16)}
+            hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="button"
             accessibilityLabel={t('retry')}
           >
@@ -167,7 +168,7 @@ export function WalletCurrencyBalances({ userId, reloadToken = 0 }: WalletCurren
         </Text>
         <Pressable
           onPress={handleExchange}
-          hitSlop={HitSlop.around(16)}
+          hitSlop={HitSlop.around(IconSize.sm)}
           accessibilityRole="button"
           accessibilityLabel={t('balancesExchange')}
           accessibilityHint={t('a11y.exchangeHint')}

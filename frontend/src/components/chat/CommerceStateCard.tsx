@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, FontFamily } from '../../theme/designTokens';
+import { FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -11,6 +11,7 @@ import { OrderStatusStepper, OrderStepperStage } from '../orders/OrderStatusStep
 import { formatShortDateTime } from '../../utils/dateFormat';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { IconSize } from '../../theme/iconTokens';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -302,7 +303,7 @@ export function CommerceStateCard({
       {/* Carrier & Tracking Chip */}
       {(trackingNumber || carrier) && (
         <View style={styles.trackingChip}>
-          <AppIcon concept="package" size={13} color="textSecondary" decorative />
+          <AppIcon concept="package" size={IconSize.xs} color="textSecondary" decorative />
           <Text style={styles.trackingText} numberOfLines={1}>
             {carrier ? `${carrier.toUpperCase()}` : 'TRACKED'}
             {trackingNumber ? ` · ${trackingNumber}` : ''}
@@ -323,7 +324,7 @@ export function CommerceStateCard({
       {/* Footer CTA Action */}
       <View style={styles.footerRow}>
         <Text style={styles.viewDetailsText}>{config.ctaLabel ?? t('orders.viewDetails')}</Text>
-        <AppIcon concept="forward" variant="filled" size={13} color="brand" decorative />
+        <AppIcon concept="forward" variant="filled" size={IconSize.xs} color="brand" decorative />
       </View>
     </AnimatedPressable>
   );
@@ -369,7 +370,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       color: colors.textPrimary,
-      letterSpacing: -0.2,
     },
     statusBadge: {
       paddingHorizontal: Space.sm,
@@ -379,7 +379,6 @@ const createStyles = (colors: ThemeColors) =>
     statusBadgeText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.bold,
-      letterSpacing: 0.6,
     },
     subtitle: {
       fontSize: TypographyV2.meta.size,
@@ -399,7 +398,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: Space.sm,
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.md,
-      padding: Space.xs + 2,
+      padding: Space.xsSm,
     },
     itemImage: {
       width: 44,
@@ -425,7 +424,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      letterSpacing: 0.2,
     },
     stepperWrap: {
       paddingVertical: Space.xs,
@@ -444,7 +442,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.medium,
       color: colors.textSecondary,
-      letterSpacing: 0.3,
     },
     nextStepRow: {
       flexDirection: 'row',
@@ -455,7 +452,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textSecondary,
-      letterSpacing: 0.1,
     },
     footerRow: {
       flexDirection: 'row',

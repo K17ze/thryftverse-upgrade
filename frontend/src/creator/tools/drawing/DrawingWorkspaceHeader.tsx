@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Text, View, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space } from '../../../theme/designTokens';
+import { Control, Space } from '../../../theme/designTokens';
 import { CreatorIconButton } from '../../controls';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
@@ -55,19 +55,19 @@ export const DrawingWorkspaceHeader = React.memo(function DrawingWorkspaceHeader
         {snapshotPending ? <Text style={[styles.fallbackText, { textAlign: 'center' }]} accessibilityLiveRegion="polite">
           {t('drawing.finishingStroke')}</Text> : snapshotError ? <PressScale onPress={onRetrySnapshot}
           accessibilityLabel={t(snapshotError === 'active' ? 'drawing.finishStrokeFirst' : 'drawing.snapshotFailed')}
-          accessibilityHint={t('drawing.retrySnapshotHint')} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={[styles.fallbackText, { color: colors.danger, textAlign: 'center' }]} accessibilityRole="alert">
+          accessibilityHint={t('drawing.retrySnapshotHint')} style={{ minHeight: Control.hit, justifyContent: 'center' }}>
+          <Text style={[styles.fallbackText, { color: colors.dangerText, textAlign: 'center' }]} accessibilityRole="alert">
             {t(snapshotError === 'active' ? 'drawing.finishStrokeFirst' : 'drawing.snapshotFailed')}</Text>
         </PressScale> : persistence.status === 'failed' ? (
           <PressScale
             onPress={persistence.retry}
             accessibilityLabel={`${t(persistence.failedAction === 'discard' ? 'drawing.discardFailed' : 'drawing.saveFailed')}. ${t('drawing.retrySave')}`}
             accessibilityHint={t('drawing.retrySaveHint')}
-            style={{ minHeight: 44, justifyContent: 'center' }}
+            style={{ minHeight: Control.hit, justifyContent: 'center' }}
           >
             <Text
               accessibilityRole="alert"
-              style={[styles.fallbackText, { color: colors.danger, textAlign: 'center' }]}
+              style={[styles.fallbackText, { color: colors.dangerText, textAlign: 'center' }]}
             >
               {t(
                 persistence.failedAction === 'discard'
