@@ -175,7 +175,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     // Warm off-white text on always-dark toast — intentional
     color: colors.textPrimary,
     letterSpacing: Typography.tracking.normal,
-    lineHeight: 19 },
+    lineHeight: TypographyV2.body.lineHeight },
   // Inline action — text-only, brand color. No fill/outline: a toast CTA
   // is a whisper, not a button (AGENTS.md surface budget).
   actionBtn: {

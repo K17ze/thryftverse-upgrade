@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { LetterSpacing, Space } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import type { CommerceDetailFamily } from './types';
 
 /**
@@ -117,7 +117,7 @@ export function CommerceDetailTransactionSurface({
           adjustsFontSizeToFit
           minimumFontScale={family === 'auction' ? 0.6 : 0.78}
           numberOfLines={1}
-          maxFontSizeMultiplier={2}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.content}
         >
           {primaryValue}
         </Text>
@@ -126,7 +126,7 @@ export function CommerceDetailTransactionSurface({
         <Text
           style={[styles.primaryEquivalent, { color: colors.textMuted }]}
           numberOfLines={1}
-          maxFontSizeMultiplier={2}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.content}
         >
           {primaryEquivalent}
         </Text>

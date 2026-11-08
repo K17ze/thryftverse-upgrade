@@ -206,16 +206,6 @@ export function MediaLayerContent({
   const skiaMaskImage = useSkiaImage(maskUri);
   const hasMask = !!skiaMaskImage;
 
-  // ── Skia image for effect/mask rendering ─────────────────────────
-  // For images with effects or masks, we load the image via Skia's
-  // useImage hook so we can render it inside a Skia Canvas with
-  // develop shader and Mask components.
-  const hasBlur = compiled.blurRadius > 0;
-  const skiaImage = useSkiaImage(payload.mediaUri);
-  const useDevelop = needsDevelopShader(compiled);
-  const developEffect = useDevelop ? getDevelopEffect() : null;
-  const lutImage = useDevelop && developEffect ? getLutImage(compiled) : null;
-
   // ── Green screen (chroma key) ────────────────────────────────────
   // The capture-time recipe lands on payload.greenScreen: key the media's
   // keyColor out of its own pixels, despill the surviving edge, and
@@ -224,6 +214,8 @@ export function MediaLayerContent({
   // the develop shader as its `image` child when a grade is also applied,
   // so keying happens on the captured pixels and grading on the despilled
   // survivors — identical ordering to the backend raster pass.
+  // (Declared before the Skia image decode so the decode predicate below
+  // can see it — the recipe itself never depends on skiaImage.)
   const greenScreen: GreenScreenRecipe | undefined = payload.greenScreen;
   const gsBgImage = useSkiaImage(greenScreen?.backgroundUri || null);
   const chromaEffect = greenScreen ? getChromaKeyEffect() : null;
@@ -234,6 +226,26 @@ export function MediaLayerContent({
     () => (greenScreen ? chromaKeyUniforms(greenScreen) : null),
     [greenScreen],
   );
+
+  // ── Skia image for effect/mask rendering ─────────────────────────
+  // For images with effects or masks, we load the image via Skia's
+  // useImage hook so we can render it inside a Skia Canvas with
+  // develop shader and Mask components.
+  //
+  // Decode gating (F7): useImage is a real decoder — passing mediaUri
+  // unconditionally made EVERY layer pay a second decode the render
+  // path never uses. Video layers return through the video branch above
+  // and never touch skiaImage; image layers only reach the Skia branch
+  // when useSkiaRendering's predicate holds. Passing null keeps the hook
+  // mounted (rules-of-hooks) while Skia skips the decode entirely.
+  const hasBlur = compiled.blurRadius > 0;
+  const useDevelop = needsDevelopShader(compiled);
+  const developEffect = useDevelop ? getDevelopEffect() : null;
+  const lutImage = useDevelop && developEffect ? getLutImage(compiled) : null;
+  const wantsSkiaImage =
+    payload.mediaType !== 'video' &&
+    (useDevelop || !!maskUri || hasBlur || useChromaKey || hasGrid);
+  const skiaImage = useSkiaImage(wantsSkiaImage ? payload.mediaUri : null);
 
   // Every evaluated channel must reach pixels — the develop shader covers
   // colour grade, sharpness, vignette, and grain; the chroma-key shader

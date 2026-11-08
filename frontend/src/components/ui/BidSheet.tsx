@@ -4,10 +4,10 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ActivityIndicator,
   Switch } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
+import { FlagshipState } from '../flagship/FlagshipState';
 import { IconSize } from '../../theme/iconTokens';
 import { AppButton } from './AppButton';
 import { AppInput } from './AppInput';
@@ -18,10 +18,13 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
   sanitizeDecimalInput,
-  convertDisplayToGbpAmount } from '../../utils/currencyAuthoringFlows';
+  convertDisplayToGbpAmount,
+  convertGbpToDisplayAmount,
+} from '../../utils/currencyAuthoringFlows';
 import { toIze, formatIzeAmount } from '../../utils/currency';
 import { createStableId } from '../../utils/createStableId';
 import { haptics } from '../../utils/haptics';
+import { HapticPatterns } from '../../utils/hapticPatterns';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type { FxRates } from '../../utils/currency';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -32,7 +35,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatTime } from '../../utils/dateFormat';
 import {
   validateBidEntry,
-  applyQuickIncrement,
+  applyIncrementStep,
   mapApiErrorToTransactionError,
   formatGbpEquivalent,
   getSuggestedBid,
@@ -54,6 +57,10 @@ export interface BidSheetAuctionContext {
   imageUrl: string | null;
   currentBidGbp: number;
   minimumNextBidGbp: number;
+  /** The effective enforced bid step at the standing price — the larger
+   *  of the seller's floor and the price-scaled tier (GET bid-terms
+   *  `auction.minIncrementGbp`). Drives the increment-multiple chips. */
+  minIncrementGbp?: number;
   endsAt: string;
   sellerName: string;
   effectiveState: AuctionEffectiveState;
@@ -131,8 +138,11 @@ export function BidSheet({
   // lookup replay; null means "this bid did not provably extend the
   // close" and the success stage stays silent.
   const [bidExtension, setBidExtension] = React.useState<{ endsAt: string | null } | null>(null);
-  // Proxy bidding (max bid) state
-  const [proxyEnabled, setProxyEnabled] = React.useState(false);
+  // Proxy bidding (max bid) state — G-18: max-bid is the default
+  // grammar (eBay/Whatnot): every bid is a ceiling the engine defends.
+  // The toggle stays as the explicit-bid escape for a bidder who wants
+  // exactly this amount and nothing more.
+  const [proxyEnabled, setProxyEnabled] = React.useState(true);
   const [maxBidInput, setMaxBidInput] = React.useState('');
   const [maxBidGbp, setMaxBidGbp] = React.useState<number | null>(null);
   const idempotencyKeyRef = React.useRef<string | null>(null);
@@ -182,7 +192,9 @@ export function BidSheet({
       setIsSubmitting(false);
       setCurrentMinimum(auction.minimumNextBidGbp);
       setSheetOpenedAtMs(Date.now());
-      setProxyEnabled(false);
+      // G-18: proxy max-bid is the default grammar — reset to ON each
+      // open so a previous session's escape never leaks into a new bid.
+      setProxyEnabled(true);
       setMaxBidInput('');
       setMaxBidGbp(null);
       setBidExtension(null);
@@ -219,9 +231,24 @@ export function BidSheet({
     setError(null);
   };
 
-  const handleQuickIncrement = (pct: number) => {
+  // G-14: increment-multiple chips — eBay's concrete "+£5 / +£10" grammar.
+  // The step is the server's effective enforced increment (bid-terms
+  // `minIncrementGbp`); fall back to minimumNextBid − currentBid, then a
+  // 1-unit floor so the chips can never suggest below the real minimum.
+  const effectiveIncrementGbp =
+    auction.minIncrementGbp != null && auction.minIncrementGbp > 0
+      ? auction.minIncrementGbp
+      : Math.max(0.01, auction.minimumNextBidGbp - auction.currentBidGbp);
+  const incrementChips = [1, 2, 5].map((multiplier) => ({
+    multiplier,
+    stepGbp: effectiveIncrementGbp * multiplier,
+  }));
+
+  const handleIncrementStep = (stepGbp: number) => {
     haptics.selection();
-    setBidInput(applyQuickIncrement(bidInput, pct, currentMinimum, currencyCode, fxRates));
+    const stepDisplay = convertGbpToDisplayAmount(stepGbp, currencyCode, fxRates);
+    const floorDisplay = convertGbpToDisplayAmount(currentMinimum, currencyCode, fxRates);
+    setBidInput(applyIncrementStep(bidInput, stepDisplay, floorDisplay));
     setError(null);
   };
 
@@ -404,7 +431,9 @@ export function BidSheet({
           : null,
       );
       setStage('success');
-      haptics.success();
+      // Bid-placed compound haptic — fires only on a committed bid
+      // (selection → light tap), never on entry/review/submitting.
+      HapticPatterns.bidPlaced();
     } catch (err) {
       const parsed = parseApiError(err, 'Unable to place bid');
       const txError = mapApiErrorToTransactionError(
@@ -446,7 +475,7 @@ export function BidSheet({
                 : null,
             );
             setStage('success');
-            haptics.success();
+            HapticPatterns.bidPlaced();
             // Refresh detail so the auction reflects the new bid.
             void onRefreshDetail();
           },
@@ -608,23 +637,28 @@ export function BidSheet({
               {formatIzeAmount(toIze(Number(bidInput) || 0, currencyCode, fxRates), 2)}
             </Text>
 
-            {/* Quick adjustments */}
+            {/* Quick adjustments — G-14: concrete increment multiples of
+                the enforced step (eBay "+£5" grammar), never percentages
+                that can land below the real minimum. */}
             <View style={styles.incrementRow}>
-              {[0.01, 0.03, 0.05].map((pct) => (
-                <Pressable
-                  key={pct}
-                  style={({ pressed }) => [
-                    styles.incrementChip,
-                    pressed && styles.incrementChipPressed,
-                  ]}
-                  onPress={() => handleQuickIncrement(pct)}
-                  disabled={isPreflighting || isSubmitting}
-                  accessibilityLabel={`Increase bid by ${Math.round(pct * 100)} percent`}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.incrementText}>+{Math.round(pct * 100)}%</Text>
-                </Pressable>
-              ))}
+              {incrementChips.map(({ multiplier, stepGbp }) => {
+                const stepLabel = `+${formatFromFiat(stepGbp, 'GBP')}`;
+                return (
+                  <Pressable
+                    key={multiplier}
+                    style={({ pressed }) => [
+                      styles.incrementChip,
+                      pressed && styles.incrementChipPressed,
+                    ]}
+                    onPress={() => handleIncrementStep(stepGbp)}
+                    disabled={isPreflighting || isSubmitting}
+                    accessibilityLabel={`Increase bid by ${stepLabel.replace('+', '')}`}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.incrementText}>{stepLabel}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
             {/* Proxy bidding toggle — restrained switch, no card chrome */}
@@ -834,30 +868,33 @@ export function BidSheet({
         )}
 
         {/* ── Submitting stage ── */}
+        {/* Submitting fills the sheet stage — an area load, not a
+            control-local spinner. Same grammar as the reconciling
+            stage below: the shared loading surface owns the shimmer
+            and the live region. */}
         {stage === 'submitting' && (
           <View style={styles.centerStage}>
-            <View style={styles.submittingSpinnerWrap}>
-              <AppIcon name="hourglass-outline" size={IconSize.hero} color={themed.brand} />
-            </View>
-            <Text style={styles.submittingText}>Submitting your bid...</Text>
-            <Text style={styles.submittingDetail}>This may take a moment.</Text>
+            <FlagshipState
+              variant="loading"
+              title="Submitting your bid..."
+              subtitle="This may take a moment."
+            />
           </View>
         )}
 
         {/* ── Unknown outcome stage ── */}
         {/* The bid response was lost. We are polling the backend to
             determine whether the bid was committed. The user must not
-            retry until the status is resolved. */}
+            retry until the status is resolved. Reconciling is an area
+            load, not a control-local spinner — the shared loading
+            surface owns the grammar (shimmer + live region). */}
         {stage === 'unknown_outcome' && (
           <View style={styles.centerStage}>
-            <View style={styles.submittingSpinnerWrap}>
-              <ActivityIndicator size="large" color={themed.brand} />
-            </View>
-            <Text style={styles.submittingText}>Checking your bid...</Text>
-            <Text style={styles.submittingDetail}>
-              We lost connection while placing your bid. We are checking
-              whether it went through. Please do not place another bid.
-            </Text>
+            <FlagshipState
+              variant="loading"
+              title="Checking your bid..."
+              subtitle="We lost connection while placing your bid. We are checking whether it went through. Please do not place another bid."
+            />
           </View>
         )}
 
@@ -1263,16 +1300,6 @@ const createStyles = (themed: {
     alignItems: 'center',
     paddingVertical: Space.xl,
     gap: Space.md },
-  submittingText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: themed.textPrimary },
-  submittingSpinnerWrap: {
-    marginBottom: Space.xs },
-  submittingDetail: {
-    fontSize: TypographyV2.meta.size,
-    color: themed.textMuted,
-    fontFamily: TypographyV2.meta.fontFamily },
   successIcon: {
     marginBottom: Space.xs },
   successTitle: {

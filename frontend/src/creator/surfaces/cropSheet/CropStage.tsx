@@ -7,6 +7,7 @@
  */
 import React from 'react';
 import { Space, Radius } from '../../../theme/designTokens';
+import { TypographyV2 } from '../../../theme/typography.v2';
 import {
   View,
   Text,
@@ -180,7 +181,8 @@ export function CropStage({
       <View style={[styles.previewFrame, { width: displayW, height: displayH }]}>
         {imageLoadFailed ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: Space.smMd }}>
-            <Text style={{ color: colors.textSecondary, fontSize: 15, textAlign: 'center' }}>
+            {/* Error copy is sheet body text — bodyStrong is its rung. */}
+            <Text style={{ color: colors.textSecondary, fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight, textAlign: 'center' }}>
               {t('crop.loadError')}
             </Text>
             <PressScale
@@ -190,7 +192,7 @@ export function CropStage({
               accessibilityHint="Retries the crop"
               accessibilityRole="button"
             >
-              <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '600' }}>
+              <Text style={{ color: colors.textPrimary, fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight, fontWeight: '600' }}>
                 {t('crop.retry')}
               </Text>
             </PressScale>

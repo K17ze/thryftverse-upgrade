@@ -18,7 +18,6 @@
  *   - designTokens Stroke / Control / FontFamily for consistent chrome.
  *   - Matches FreezeFramePicker / KeyframeEditor visual style.
  */
-
 import React, { useCallback, useState } from 'react';
 import {
   View,

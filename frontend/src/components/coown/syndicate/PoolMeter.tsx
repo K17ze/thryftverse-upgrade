@@ -24,7 +24,7 @@ export function PoolMeter({ pct }: { pct: number }) {
 
 const styles = StyleSheet.create({
   track: {
-    height: Space.xxs + 1,
+    height: Space.xxsXs,
     borderRadius: Radius.full,
     overflow: 'hidden',
   },

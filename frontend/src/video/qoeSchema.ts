@@ -74,7 +74,9 @@ export interface VideoQoESession {
   loopCount: number;
 
   // ── Cache / network ──
-  cacheHit: boolean;
+  /** null = the platform reported no cache outcome (expo-video exposes
+   *  none today); a boolean is only ever a measured value. */
+  cacheHit: boolean | null;
   networkType: string;
 
   // ── Device / context ──

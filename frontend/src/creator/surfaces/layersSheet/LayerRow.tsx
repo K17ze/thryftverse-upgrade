@@ -179,7 +179,10 @@ export function LayerRow({
       if (index < active.fromIndex && index >= active.toIndex) offset = active.height;
     }
     return {
-      transform: [{ translateY: dragging.value ? dragY.value : (reduceMotion ? offset : withTiming(offset, { duration: 160 })) }],
+      // Rows making way for the dragged layer is exactly what the
+      // layerLift rung names; an off-scale 160 here would desync the
+      // sheet's own reflow from the drag gesture driving it.
+      transform: [{ translateY: dragging.value ? dragY.value : (reduceMotion ? offset : withTiming(offset, { duration: Motion.duration.layerLift })) }],
       zIndex: dragging.value ? 1 : 0 };
   });
 
@@ -321,7 +324,9 @@ export function LayerRow({
     }}>
       <SwipeableRow
         accessibilityLabel={`Layer ${getLayerDisplayName(layer)}, ${index + 1} of ${total}${layer.locked ? ', locked' : ''}${layer.hidden ? ', hidden' : ''}${isSelected ? ', selected' : ''}`}
-        accessibilityHint="Double tap to select. Use actions to arrange, hide or edit this layer."
+        accessibilityHint={reorderMode
+          ? 'Use actions to move this layer.'
+          : 'Double tap to select. Use actions to arrange, hide or edit this layer.'}
         extraAccessibilityActions={[
           ...(!layer.locked && index > 0 ? [{ name: 'moveUp', label: 'Move layer up', onPress: () => onReorder(layer.id, 'forward') }] : []),
           ...(!layer.locked && index < total - 1 ? [{ name: 'moveDown', label: 'Move layer down', onPress: () => onReorder(layer.id, 'backward') }] : []),
@@ -332,7 +337,7 @@ export function LayerRow({
         // truthful activate/longpress actions — touches still resolve to the
         // inner pressable first via responder negotiation (same pattern as
         // InboxScreen's conversation rows).
-        onPress={() => onSelect(layer.id)}
+        onPress={reorderMode ? undefined : () => onSelect(layer.id)}
         onLongPress={() => onLongPressRow(layer.id)}
         longPressActionLabel="Reorder layer"
         leftAction={reorderMode ? undefined : {

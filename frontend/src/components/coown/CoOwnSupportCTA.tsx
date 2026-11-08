@@ -8,7 +8,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/09 Phase 6 §8.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';

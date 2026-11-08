@@ -82,6 +82,7 @@ const LABEL_CASES: ReadonlyArray<readonly [string, string]> = [
   ['auction_outbid', 'bidAgain'],
   ['auction_won', 'completePurchase'],
   ['auction_ending_soon', 'placeBid'],
+  ['auction_started', 'placeBid'],
   ['offer_created', 'reviewOffer'],
   ['offer_countered', 'reviewOffer'],
   ['offer_accepted', 'completeCheckout'],

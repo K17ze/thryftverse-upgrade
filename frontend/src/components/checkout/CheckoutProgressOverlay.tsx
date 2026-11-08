@@ -101,7 +101,7 @@ const progressOverlayStyles = StyleSheet.create({
     fontFamily: FontFamily.medium,
   },
   track: {
-    height: Space.xs - 1,
+    height: Space.xxsXs,
     borderRadius: RadiusRoleValue.pillAvatar,
     overflow: 'hidden',
   },

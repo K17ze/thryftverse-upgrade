@@ -27,6 +27,7 @@ import {
 } from '@/components/checkout/checkoutViewModel';
 import type { CheckoutDeliveryQuote } from '@/lib/data/fixtures-checkout';
 import { useDisplayCurrency } from '@/lib/currency';
+import { computeIncludedVat } from '@/lib/commerce/vatDisclosure';
 
 function Line({
   label,
@@ -111,6 +112,11 @@ export function BreakdownSheet({
   const postagePending =
     liveDelivery && postagePendingFor(items, delivery, liveQuotes, combinedPostage);
   const payableTotal = Math.round((totals.total - bundleDiscount) * 100) / 100;
+  // VAT-included disclosure — same integer-pence decomposition the
+  // backend freezes into the quote snapshot (mobile vatDisclosure.ts
+  // parity). Display-only: tax already inside the payable gross, never
+  // a charge. '—' while live postage is unresolved, like the total.
+  const vatIncludedGbp = computeIncludedVat(payableTotal).taxIncludedGbp;
 
   return (
     <Sheet open={open} onClose={onClose} title="Full breakdown" maxWidth={480}>
@@ -169,6 +175,14 @@ export function BreakdownSheet({
               />
             );
           })}
+          {/* VAT sits directly after shipping and before fees/discounts/
+              total — the mobile CheckoutBreakdownSheet row order. A
+              disclosure of VAT already inside the prices, never a
+              charge of its own. */}
+          <Line
+            label="VAT included"
+            value={postagePending ? '—' : formatPrice(vatIncludedGbp)}
+          />
           <Line label="Buyer protection fee" value={formatPrice(totals.protectionFee)} />
           {verificationRequested ? (
             <Line label="Item verification" value={verificationLabel ?? 'Free'} />

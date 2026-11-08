@@ -1,118 +1,42 @@
 import type { ChatAgentConfig, ChatBot, Conversation, Message } from '../domain';
 import { parseMessageCommerceState } from '../domain';
-import type { ConversationContext } from '../domain/conversationContext';
 import { fetchJson } from '../lib/apiClient';
 import { parseServerDate } from '../utils/dateFormat';
+import type {
+  ChatConversationPayload,
+  ChatMessagePayload,
+  ChatMessageReaction,
+  ChatSenderType,
+  GroupInviteLink as ContractGroupInviteLink,
+  GroupPermissionScope,
+  GroupSettings,
+  GroupSettingsCapabilities,
+  VoiceMessageReceipt,
+  VoiceTranscriptionReceipt,
+} from '../../../packages/contracts/chat';
 
-type ApiConversationType = 'dm' | 'group';
-type ApiSenderType = 'user' | 'bot' | 'system';
+// The chat wire contract lives in packages/contracts/chat — the local names
+// are kept as aliases so existing imports keep working while the canonical
+// types are the single source of truth (backend routes/chat.ts
+// serializeChatMessageRows + the conversations/messages projections).
+export type {
+  ChatConversationPayload,
+  ChatMessagePayload,
+  ChatMessageReaction,
+  ChatPollPayload,
+  ChatSenderType,
+  GroupPermissionScope,
+  GroupSettings,
+  GroupSettingsCapabilities,
+  VoiceMessageReceipt,
+  VoiceTranscriptionReceipt,
+} from '../../../packages/contracts/chat';
 
-interface ApiConversationPayload {
-  id: string;
-  type: ApiConversationType;
-  title: string | null;
-  ownerId: string | null;
-  itemId: string | null;
-  description?: string | null;
-  avatar?: string | null;
-  coverPhoto?: string | null;
-  participantIds: string[];
-  participantProfiles?: Array<{
-    id: string;
-    username: string;
-    displayName: string | null;
-    avatar: string | null;
-    emailVerified: boolean;
-    identityVerified?: boolean;
-  }>;
-  botIds: string[];
-  lastMessage: string;
-  lastMessageTime: string;
-  unread: boolean;
-  memberRoles?: Record<string, string>;
-  isMuted?: boolean;
-  /** Moderation ladder state vs the DM counterparty — viewer-scoped. */
-  isBlocked?: boolean;
-  isRestricted?: boolean;
-  isAuthorMuted?: boolean;
-  isAuthorRestricted?: boolean;
-  isArchived?: boolean;
-  requestStatus?: 'pending' | 'accepted' | 'declined';
-  pinnedRank?: number;
-  markedUnread?: boolean;
-  /** Server-derived count of messages after the viewer's last_read_at. */
-  unreadCount?: number;
-  /** Server-derived count of shared media in the conversation — the same
-   *  visibility predicates as GET /conversations/:id/media. Optional: only
-   *  the detail endpoint emits it today. */
-  mediaCount?: number;
-  /** Server-derived transaction context (listing/offer/order/protection)
-   *  plus seller-scoped counterparty commerce history. */
-  context?: ConversationContext | null;
-  /** Which side wrote the newest visible message: the inbox row's reply badge.
-   *  `offer` is in the vocabulary for forward compatibility but is not emitted —
-   *  chat rows cannot prove the last message was an offer. */
-  lastMessageReplyType?: 'ai_replied' | 'not_replied' | 'user_replied' | 'offer' | 'none';
-}
-
-interface ApiMessageReaction {
-  emoji: string;
-  userIds: string[];
-}
-
-export interface ApiMessagePayload {
-  id: string;
-  senderType: ApiSenderType;
-  senderUserId: string | null;
-  senderBotId: string | null;
-  body: string;
-  metadata: Record<string, unknown>;
-  createdAt: string;
-  clientMessageId?: string;
-  replyToMessageId?: string;
-  deletedForEveryoneAt?: string;
-  editVersion?: number;
-  editedAt?: string;
-  reactions?: ApiMessageReaction[];
-  readBy?: string[];
-  isReadByMe?: boolean;
-  /** Server moderation verdict for the sender's own row. Present only when
-   *  the message was held; other participants never receive the row at all. */
-  moderationState?: 'quarantined';
-  /** Save-in-chat shared state — user IDs that currently have the
-   *  message saved; present only when non-empty. */
-  savedBy?: string[];
-  /** ISO timestamp of the first save. */
-  savedAt?: string | null;
-}
-
-// Voice message receipt — the canonical voice metadata returned by the
-// backend serializer (joined from voice_messages). The client renders a
-// real waveform from `waveform.samples` or an honest progress line when
-// `waveform` is null (never fake bars).
-export interface VoiceMessageReceipt {
-  id: string;
-  durationMs: number;
-  bytes: number;
-  container: 'm4a' | 'ogg' | 'webm' | 'mp4';
-  codec: 'aac' | 'opus' | 'mp3';
-  waveform: {
-    samples: number[];
-    sampleCount: number;
-    algorithmVersion: number;
-  } | null;
-  moderationState: 'pending' | 'allowed' | 'limited' | 'blocked';
-}
-
-export interface VoiceTranscriptionReceipt {
-  id: string;
-  state: 'queued' | 'processing' | 'complete' | 'failed_retryable' | 'failed_final' | 'unsupported';
-  text: string | null;
-  language: string | null;
-  rating: 'good' | 'bad' | null;
-  failureReason: string | null;
-  derived: true;
-}
+type ApiConversationType = ChatConversationPayload['type'];
+type ApiSenderType = ChatSenderType;
+type ApiConversationPayload = ChatConversationPayload;
+type ApiMessageReaction = ChatMessageReaction;
+export type ApiMessagePayload = ChatMessagePayload;
 
 interface ApiBotPayload {
   id: string;
@@ -135,46 +59,9 @@ interface ApiBotPayload {
   runtimeReadinessReason?: string | null;
 }
 
-interface ApiGroupInvitePayload {
-  id: string;
-  inviteLink: string;
-  tokenPreview: string;
-  createdBy: string;
-  ownerId: string;
-  expiresAt: string;
-  maxUses: number;
-  useCount: number;
-}
+type ApiGroupInvitePayload = ContractGroupInviteLink;
 
-export interface GroupInviteLink {
-  id: string;
-  inviteLink: string;
-  tokenPreview: string;
-  createdBy: string;
-  ownerId: string;
-  expiresAt: string;
-  maxUses: number;
-  useCount: number;
-  isExpired?: boolean;
-  isRevoked?: boolean;
-}
-
-export type GroupPermissionScope = 'admins' | 'everyone';
-
-export interface GroupSettings {
-  editGroupInfo: GroupPermissionScope;
-  sendMessages: GroupPermissionScope;
-  addMembers: GroupPermissionScope;
-  updatedBy: string | null;
-  updatedAt: string | null;
-}
-
-export interface GroupSettingsCapabilities {
-  canManage: boolean;
-  canEditGroupInfo: boolean;
-  canAddMembers: boolean;
-  canSendMessages: boolean;
-}
+export type GroupInviteLink = ContractGroupInviteLink;
 
 function normalizeMemberRoles(
   raw?: Record<string, string>

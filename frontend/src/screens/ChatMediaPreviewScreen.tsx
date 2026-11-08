@@ -276,7 +276,7 @@ export default function ChatMediaPreviewScreen({ navigation, route }: Props) {
         style={styles.retryBtn}
         onPress={handleRetry}
         activeOpacity={0.7}
-        scaleValue={0.95}
+        scaleValue={0.97}
         hapticFeedback="light"
         accessibilityRole="button"
         accessibilityLabel={t('mediaPreview.retryA11y')}
@@ -330,7 +330,7 @@ export default function ChatMediaPreviewScreen({ navigation, route }: Props) {
             navigation.goBack();
           }}
           activeOpacity={0.7}
-          scaleValue={0.92}
+          scaleValue={0.97}
           hapticFeedback="light"
           accessibilityLabel={t('mediaPreview.closeA11y')}
           accessibilityRole="button"
@@ -347,7 +347,7 @@ export default function ChatMediaPreviewScreen({ navigation, route }: Props) {
               onPress={handleSave}
               disabled={saveBusy}
               activeOpacity={0.7}
-              scaleValue={0.92}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityLabel={t('mediaPreview.saveA11y')}
               accessibilityRole="button"
@@ -363,7 +363,7 @@ export default function ChatMediaPreviewScreen({ navigation, route }: Props) {
               style={styles.actionBtn}
               onPress={handleShare}
               activeOpacity={0.7}
-              scaleValue={0.92}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityLabel={t('mediaPreview.shareA11y')}
               accessibilityRole="button"
@@ -436,7 +436,7 @@ function createStyles(colors: ThemeColors) {
     errorWrap: {
       justifyContent: 'center',
       alignItems: 'center',
-      gap: Space.sm + Space.xs },
+      gap: Space.smMd },
     errorText: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,

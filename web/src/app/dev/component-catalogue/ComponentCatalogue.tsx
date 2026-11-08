@@ -195,7 +195,7 @@ function NoticeSheet() {
       {NOTICE_TONES.map((tone) => (
         <div key={tone} className="flex flex-col gap-2">
           <Label>{`tone=${tone} · card edge + icon`}</Label>
-          <Notice tone={tone} icon="info" className="max-w-xl">
+          <Notice tone={tone} icon="info" className="max-w-compact">
             {tone === 'danger'
               ? 'Payment failed — update your card to keep the order.'
               : `This is the ${tone} notice tone.`}
@@ -204,13 +204,13 @@ function NoticeSheet() {
       ))}
       <div className="flex flex-col gap-2">
         <Label>edge=band · with quiet action</Label>
-        <Notice tone="warning" edge="band" icon="warning" className="max-w-xl">
+        <Notice tone="warning" edge="band" icon="warning" className="max-w-compact">
           You&apos;re offline — bids will send when you reconnect.
         </Notice>
         <Notice
           tone="info"
           icon="info"
-          className="max-w-xl"
+          className="max-w-compact"
           action={
             <button type="button" className="pressable font-semibold underline">
               Review

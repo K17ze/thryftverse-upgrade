@@ -15,9 +15,10 @@ import Reanimated, {
   runOnJS,
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, ZIndex } from '../../theme/designTokens'
+import { ChromeGeometry, Space, ZIndex } from '../../theme/designTokens'
 import { KeyboardStickyView } from '../../platform/keyboard/KeyboardProvider';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useWindowGutter } from '../../hooks/useBreakpoint';
 
 export interface FlagshipScreenProps {
   children: React.ReactNode;
@@ -57,6 +58,12 @@ export const FlagshipScreen = React.forwardRef<View, FlagshipScreenProps>(functi
   const { colors, isDark } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
+  // Window-size page gutter (eBay EBAY-003): the base gutter is the compact
+  // 16pt keyline and widens to 32/48 on medium/expanded windows. Sits
+  // between the stylesheet default and `contentStyle`, so a consumer that
+  // passes its own paddingHorizontal (including 0 for self-padding or
+  // full-bleed grids) still wins.
+  const gutter = useWindowGutter();
   const scrollY = useSharedValue(0);
 
   // Stable JS callback reference for the worklet → JS bridge.
@@ -110,7 +117,10 @@ export const FlagshipScreen = React.forwardRef<View, FlagshipScreenProps>(functi
   // its own bottom safe-area padding (FlagshipStickyFooter), so we only add
   // the system inset when explicitly requested for full-bleed scroll surfaces.
   const bottomInset = respectBottomInset ? insets.bottom : 0;
-  const trailingSpace = footerInsetHeight ?? (stickyFooter ? Space.xxl : Space.xl);
+  // Footer-less surfaces end full-bleed: the base guarantees the registered
+  // root-screen clearance (home-indicator band + comfort), so no screen built
+  // on this base can clip its last element by default.
+  const trailingSpace = footerInsetHeight ?? (stickyFooter ? Space.xxl : ChromeGeometry.screenBottomInset);
 
   const innerContent = (
     <View style={[styles.container, { backgroundColor: colors.background }, style]}>
@@ -123,7 +133,7 @@ export const FlagshipScreen = React.forwardRef<View, FlagshipScreenProps>(functi
         <Reanimated.ScrollView
           ref={scrollRef}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.scrollContent, contentStyle]}
+          contentContainerStyle={[styles.scrollContent, { paddingHorizontal: gutter }, contentStyle]}
           keyboardShouldPersistTaps="handled"
           onScroll={scrollHandler}
           scrollEventThrottle={16}
@@ -132,10 +142,10 @@ export const FlagshipScreen = React.forwardRef<View, FlagshipScreenProps>(functi
           <View style={{ height: trailingSpace + bottomInset }} />
         </Reanimated.ScrollView>
       ) : (
-        <View style={[styles.content, contentStyle]}>{children}</View>
+        <View style={[styles.content, { paddingHorizontal: gutter }, contentStyle]}>{children}</View>
       )}
       {stickyFooter && (
-        <View style={[styles.stickyFooter, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+        <View style={[styles.stickyFooter, { backgroundColor: colors.background, borderTopColor: colors.border, paddingHorizontal: gutter }]}>
           {stickyFooter}
         </View>
       )}

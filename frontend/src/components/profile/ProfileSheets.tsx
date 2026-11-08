@@ -4,12 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { NativeSheet } from '../../platform/native';
-import { ButtonGeometry, DockConstants, HitSlop, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { Control, ButtonGeometry, DockConstants, HitSlop, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { KeyboardAwareScrollView, KeyboardStickyView, type KeyboardAwareScrollViewRef } from '../../platform/keyboard/KeyboardProvider';
 import type { ReportReason } from '../../services/profileApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { IconSize } from '../../theme/iconTokens';
 
 // ── Sheet item ────────────────────────────────────────────────────────────
@@ -46,6 +47,10 @@ function SheetItem({
 }
 
 // ── More actions sheet ────────────────────────────────────────────────────
+// Every label resolves through the `report.userSheet` i18n section so the
+// block/report/mute/restrict surfaces are localised like the rest of the
+// profile chrome (G-18). Reason labels reuse the canonical `report.reasons`
+// vocabulary shared with ReportScreen.
 interface MoreSheetProps {
   visible: boolean;
   onDismiss: () => void;
@@ -70,31 +75,32 @@ export function ProfileMoreSheet({
   visible, onDismiss, isSelfProfile, isBlocked, isMuted, isRestricted, displayHandle,
   onShare, onCopyLink, onReport, onMute, onUnmute, onRestrict, onUnrestrict, onBlock, onUnblock }: MoreSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('report');
   return (
     <NativeSheet visible={visible} onDismiss={onDismiss} snapPoints={[{ fraction: 0.55 }]}>
       <View style={styles.sheetContainer}>
         <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
-          More options
+          {t('userSheet.moreTitle')}
         </Text>
-        <SheetItem icon="share-outline" label="Share" onPress={() => { onDismiss(); onShare(); }} colors={colors} />
-        <SheetItem icon="link-outline" label="Copy link" onPress={onCopyLink} colors={colors} />
+        <SheetItem icon="share-outline" label={t('userSheet.share')} onPress={() => { onDismiss(); onShare(); }} colors={colors} />
+        <SheetItem icon="link-outline" label={t('userSheet.copyLink')} onPress={onCopyLink} colors={colors} />
         {!isSelfProfile ? (
           <>
-            <SheetItem icon="flag-outline" label="Report" onPress={onReport} colors={colors} />
+            <SheetItem icon="flag-outline" label={t('userSheet.report')} onPress={onReport} colors={colors} />
             {isMuted ? (
-              <SheetItem icon="notifications-outline" label={`Unmute ${displayHandle}`} onPress={onUnmute} colors={colors} />
+              <SheetItem icon="notifications-outline" label={t('userSheet.unmute', { handle: displayHandle })} onPress={onUnmute} colors={colors} />
             ) : (
-              <SheetItem icon="notifications-off-outline" label={`Mute ${displayHandle}`} onPress={onMute} colors={colors} />
+              <SheetItem icon="notifications-off-outline" label={t('userSheet.mute', { handle: displayHandle })} onPress={onMute} colors={colors} />
             )}
             {isRestricted ? (
-              <SheetItem icon="eye-outline" label={`Unrestrict ${displayHandle}`} onPress={onUnrestrict} colors={colors} />
+              <SheetItem icon="eye-outline" label={t('userSheet.unrestrict', { handle: displayHandle })} onPress={onUnrestrict} colors={colors} />
             ) : (
-              <SheetItem icon="eye-off-outline" label={`Restrict ${displayHandle}`} onPress={onRestrict} colors={colors} />
+              <SheetItem icon="eye-off-outline" label={t('userSheet.restrict', { handle: displayHandle })} onPress={onRestrict} colors={colors} />
             )}
             {isBlocked ? (
-              <SheetItem icon="hand-right-outline" label="Unblock" onPress={onUnblock} colors={colors} />
+              <SheetItem icon="hand-right-outline" label={t('userSheet.unblock')} onPress={onUnblock} colors={colors} />
             ) : (
-              <SheetItem icon="hand-right-outline" label="Block" onPress={onBlock} destructive colors={colors} />
+              <SheetItem icon="hand-right-outline" label={t('userSheet.block')} onPress={onBlock} destructive colors={colors} />
             )}
           </>
         ) : null}
@@ -104,14 +110,29 @@ export function ProfileMoreSheet({
 }
 
 // ── Report sheet ──────────────────────────────────────────────────────────
-const REPORT_REASONS: { key: ReportReason; label: string }[] = [
-  { key: 'spam', label: 'Spam or misleading' },
-  { key: 'inappropriate', label: 'Inappropriate content' },
-  { key: 'counterfeit', label: 'Counterfeit item' },
-  { key: 'unresponsive', label: 'Seller unresponsive' },
-  { key: 'harassment', label: 'Harassment' },
-  { key: 'other', label: 'Other' },
-];
+// Mirrors the backend report enum exactly (users.ts POST /users/:userId/report
+// accepts all 14 reasons). Labels resolve through `report.reasons.*` — the
+// same moderation vocabulary ReportScreen uses — so a reason reads identically
+// wherever it is filed. Order follows the backend enum.
+// `as const` keeps reasonKey a literal union so the typed t() resolves each
+// `reasons.*` key to string — a plain `string` annotation degrades the
+// template to i18next's catch-all return union (TS error in JSX).
+const REPORT_REASONS = [
+  { key: 'spam', reasonKey: 'spam' },
+  { key: 'inappropriate', reasonKey: 'inappropriate' },
+  { key: 'counterfeit', reasonKey: 'counterfeit' },
+  { key: 'unresponsive', reasonKey: 'unresponsive' },
+  { key: 'harassment', reasonKey: 'harassment' },
+  { key: 'off_platform', reasonKey: 'offPlatform' },
+  { key: 'hate_speech', reasonKey: 'hateSpeech' },
+  { key: 'prohibited', reasonKey: 'prohibited' },
+  { key: 'scam', reasonKey: 'scam' },
+  { key: 'misinformation', reasonKey: 'misinformation' },
+  { key: 'privacy', reasonKey: 'privacy' },
+  { key: 'impersonation', reasonKey: 'impersonation' },
+  { key: 'minor_safety', reasonKey: 'minorSafety' },
+  { key: 'other', reasonKey: 'other' },
+] as const satisfies readonly { key: ReportReason; reasonKey: string }[];
 
 interface ReportSheetProps {
   visible: boolean;
@@ -122,6 +143,7 @@ interface ReportSheetProps {
 
 export function ProfileReportSheet({ visible, onDismiss, isPending, onSubmit }: ReportSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('report');
   const [selected, setSelected] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
@@ -151,10 +173,10 @@ export function ProfileReportSheet({ visible, onDismiss, isPending, onSubmit }: 
         {/* Title stays visible — not scrolled */}
         <View style={styles.reportSheetHeader}>
           <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
-            Report
+            {t('userSheet.reportTitle')}
           </Text>
           <Text style={[styles.sheetDescription, { color: colors.textSecondary }]}>
-            Tell us what's wrong. Our team reviews all reports.
+            {t('userSheet.reportSubtitle')}
           </Text>
         </View>
 
@@ -169,6 +191,7 @@ export function ProfileReportSheet({ visible, onDismiss, isPending, onSubmit }: 
         >
           {REPORT_REASONS.map((reason) => {
             const isActive = selected === reason.key;
+            const reasonLabel = t(`reasons.${reason.reasonKey}`);
             return (
               <Pressable
                 key={reason.key}
@@ -180,7 +203,7 @@ export function ProfileReportSheet({ visible, onDismiss, isPending, onSubmit }: 
                 onPress={() => setSelected(reason.key)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: isActive }}
-                accessibilityLabel={reason.label}
+                accessibilityLabel={reasonLabel}
               >
                 <View style={[
                   styles.radioOuter,
@@ -193,7 +216,7 @@ export function ProfileReportSheet({ visible, onDismiss, isPending, onSubmit }: 
                   { color: colors.textPrimary },
                   isActive && { fontFamily: Typography.family.semibold },
                 ]}>
-                  {reason.label}
+                  {reasonLabel}
                 </Text>
               </Pressable>
             );
@@ -202,7 +225,7 @@ export function ProfileReportSheet({ visible, onDismiss, isPending, onSubmit }: 
           {selected ? (
             <View style={styles.detailsWrap}>
               <Text style={[styles.detailsLabel, { color: colors.textSecondary }]}>
-                {requiresDetails ? 'Details' : 'Add details (optional)'}
+                {requiresDetails ? t('userSheet.detailsRequired') : t('userSheet.detailsOptional')}
               </Text>
               <TextInput
                 style={[
@@ -213,12 +236,12 @@ export function ProfileReportSheet({ visible, onDismiss, isPending, onSubmit }: 
                 ]}
                 value={details}
                 onChangeText={setDetails}
-                placeholder={requiresDetails ? 'What\'s the issue?' : 'Add more context'}
+                placeholder={requiresDetails ? t('userSheet.detailsRequiredPlaceholder') : t('userSheet.detailsOptionalPlaceholder')}
                 placeholderTextColor={colors.textMuted}
                 multiline
                 maxLength={500}
-                accessibilityLabel="Report details"
-                accessibilityHint={requiresDetails ? 'Required when Other is selected' : 'Optional additional context'}
+                accessibilityLabel={t('userSheet.detailsA11y')}
+                accessibilityHint={requiresDetails ? t('userSheet.detailsRequiredHint') : t('userSheet.detailsOptionalHint')}
                 onFocus={() => {
                   // Scroll details into view when keyboard appears
                   setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), Motion.transitions.tabSwitch.duration);
@@ -236,11 +259,11 @@ export function ProfileReportSheet({ visible, onDismiss, isPending, onSubmit }: 
           activeOpacity={0.85}
           disabled={!canSubmit || isPending}
           accessibilityRole="button"
-          accessibilityLabel="Submit report"
+          accessibilityLabel={t('userSheet.submitA11y')}
         >
           {isPending ? <ActivityIndicator size="small" color={colors.textInverse} /> : (
             <Text style={[styles.submitBtnText, { color: colors.textInverse }]}>
-              Submit report
+              {t('userSheet.submit')}
             </Text>
           )}
         </AnimatedPressable>
@@ -262,14 +285,15 @@ interface BlockConfirmSheetProps {
 export function ProfileBlockConfirmSheet({
   visible, onDismiss, displayHandle, isPending, onConfirm }: BlockConfirmSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('report');
   return (
     <NativeSheet visible={visible} onDismiss={onDismiss} snapPoints={[{ fraction: 0.4 }]}>
       <View style={styles.sheetContainer}>
         <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
-          Block {displayHandle}?
+          {t('userSheet.blockTitle', { handle: displayHandle })}
         </Text>
         <Text style={[styles.sheetDescription, { color: colors.textSecondary }]}>
-          They can't follow, message, or view your profile. Unblock anytime.
+          {t('userSheet.blockBody')}
         </Text>
         <View style={styles.confirmRow}>
           <AnimatedPressable
@@ -277,10 +301,10 @@ export function ProfileBlockConfirmSheet({
             onPress={onDismiss}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Cancel block"
+            accessibilityLabel={t('userSheet.cancelBlockA11y')}
           >
             <Text style={[styles.cancelBtnText, { color: colors.textPrimary }]}>
-              Cancel
+              {t('userSheet.cancel')}
             </Text>
           </AnimatedPressable>
           <AnimatedPressable
@@ -289,11 +313,11 @@ export function ProfileBlockConfirmSheet({
             activeOpacity={0.85}
             disabled={isPending}
             accessibilityRole="button"
-            accessibilityLabel="Confirm block"
+            accessibilityLabel={t('userSheet.confirmBlockA11y')}
           >
             {isPending ? <ActivityIndicator size="small" color={colors.textInverse} /> : (
               <Text style={[styles.confirmBlockBtnText, { color: colors.textInverse }]}>
-                Block
+                {t('userSheet.block')}
               </Text>
             )}
           </AnimatedPressable>
@@ -315,14 +339,15 @@ interface RestrictConfirmSheetProps {
 export function ProfileRestrictConfirmSheet({
   visible, onDismiss, displayHandle, isPending, onConfirm }: RestrictConfirmSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('report');
   return (
     <NativeSheet visible={visible} onDismiss={onDismiss} snapPoints={[{ fraction: 0.4 }]}>
       <View style={styles.sheetContainer}>
         <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
-          Restrict {displayHandle}?
+          {t('userSheet.restrictTitle', { handle: displayHandle })}
         </Text>
         <Text style={[styles.sheetDescription, { color: colors.textSecondary }]}>
-          Their messages move to your requests and they won't see when you've read them or when you're typing. They won't know they're restricted.
+          {t('userSheet.restrictBody')}
         </Text>
         <View style={styles.confirmRow}>
           <AnimatedPressable
@@ -330,10 +355,10 @@ export function ProfileRestrictConfirmSheet({
             onPress={onDismiss}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Cancel restrict"
+            accessibilityLabel={t('userSheet.cancelRestrictA11y')}
           >
             <Text style={[styles.cancelBtnText, { color: colors.textPrimary }]}>
-              Cancel
+              {t('userSheet.cancel')}
             </Text>
           </AnimatedPressable>
           <AnimatedPressable
@@ -342,11 +367,11 @@ export function ProfileRestrictConfirmSheet({
             activeOpacity={0.85}
             disabled={isPending}
             accessibilityRole="button"
-            accessibilityLabel="Confirm restrict"
+            accessibilityLabel={t('userSheet.confirmRestrictA11y')}
           >
             {isPending ? <ActivityIndicator size="small" color={colors.textInverse} /> : (
               <Text style={[styles.confirmBlockBtnText, { color: colors.textInverse }]}>
-                Restrict
+                {t('userSheet.restrict')}
               </Text>
             )}
           </AnimatedPressable>
@@ -379,7 +404,7 @@ const styles = StyleSheet.create({
     gap: Space.md,
     paddingVertical: Space.mdLg,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 52 },
+    minHeight: Control.row },
   sheetItemText: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -400,7 +425,7 @@ const styles = StyleSheet.create({
     gap: Space.md,
     paddingVertical: Space.mdLg,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 52 },
+    minHeight: Control.row },
   radioOuter: {
     width: 22,
     height: 22,

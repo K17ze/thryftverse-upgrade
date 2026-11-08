@@ -65,6 +65,14 @@ export interface Syndicate {
   members: SyndicateMember[];
   executions: SyndicateExecution[];
   createdAt: string;
+  /** C1 lifecycle deadlines (ISO) — funding bounds the raise; once the
+   * pool funds, executionDeadline bounds the organizer's pooled buy.
+   * Both are null on pre-migration rows and terminal pools. */
+  fundingDeadline?: string | null;
+  executionDeadline?: string | null;
+  /** Unit price the target was measured against when the pool funded —
+   * the pooled buy fills at then-current price, so members see drift. */
+  fundedPriceGbp?: number | null;
 }
 
 /** Creation bounds — kept narrow so pools stay group buys, not solo
@@ -108,6 +116,26 @@ export function syndicatePhase(s: Syndicate, asset: CoOwnAsset): SyndicatePhase 
   if (s.status === 'executed') return 'executed';
   if (s.status === 'dissolved') return 'dissolved';
   return remainingGbp(s, asset) <= 0.005 ? 'funded' : 'open';
+}
+
+/** The deadline that bounds the pool's current phase — funding while it
+ * raises, execution once funded. Null on pre-migration payloads and on
+ * terminal pools. Mirrors the mobile syndicateDomain helpers. */
+export function activeDeadlineIso(s: Syndicate, asset: CoOwnAsset): string | null {
+  if (s.status !== 'open') return null;
+  const phase = syndicatePhase(s, asset);
+  if (phase === 'funded') return s.executionDeadline ?? s.fundingDeadline ?? null;
+  return s.fundingDeadline ?? null;
+}
+
+/** True when the pool's active deadline has passed — the backend sweep
+ * dissolves+refunds on its next tick, so the UI can say "refunding
+ * shortly" rather than pretending the deadline is still live. */
+export function isDeadlinePassed(s: Syndicate, asset: CoOwnAsset, now: number = Date.now()): boolean {
+  const iso = activeDeadlineIso(s, asset);
+  if (!iso) return false;
+  const t = new Date(iso).getTime();
+  return Number.isFinite(t) && t <= now;
 }
 
 /** The cap gates joining — existing members can still top up. */

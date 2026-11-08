@@ -25,12 +25,10 @@
  *  6. Validation parity — the unified listingValidation grammar mirrors
  *     the server's draft minimums and activation policy.
  */
-
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { readFileSync } from 'node:fs';
-
 import {
   buildSellDraftPatch,
   readSellDraft,

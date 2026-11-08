@@ -40,7 +40,7 @@ export function TwoFactorSection() {
   if (!isLive && !hydrated) {
     return (
       <div role="status" aria-busy aria-label="Loading sign-in protection">
-        <Skeleton className="h-13 w-full rounded-none" />
+        <Skeleton className="h-12 w-full rounded-none" />
       </div>
     );
   }
@@ -121,7 +121,7 @@ export function TwoFactorSection() {
 
   return (
     <>
-      <div className="flex min-h-13 items-center gap-3 px-4 py-2.5 sm:px-5">
+      <div className="flex min-h-12 items-center gap-3 px-4 py-2.5 sm:px-5">
         <Icon
           name="shieldCheck"
           size={20}

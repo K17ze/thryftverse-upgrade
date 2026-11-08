@@ -20,8 +20,8 @@ export function WithdrawSkeleton() {
       </div>
       <div className="mt-10 px-4 sm:px-6">
         <Skeleton className="h-3 w-28" />
-        <Skeleton className="mt-3 h-13 w-full" />
-        <Skeleton className="mt-px h-13 w-full" />
+        <Skeleton className="mt-3 h-12 w-full" />
+        <Skeleton className="mt-px h-12 w-full" />
       </div>
     </div>
   );

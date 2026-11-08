@@ -151,7 +151,9 @@ function AuthLandingInner() {
           aria-current="page"
           className="-mb-px border-b-2 border-text-primary pb-3 text-body font-semibold text-text-primary"
         >
-          Sign up
+          {/* Mobile canonical: the sign-up entry action reads "Create
+              account" (signIn.createAccount), not "Sign up". */}
+          Create account
         </span>
         <Link
           href={withReturnTo('/auth/login', next)}

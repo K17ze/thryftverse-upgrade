@@ -9,7 +9,6 @@
  * This is the canonical shared primitive. The Co-Own-specific
  * `CoOwnOfflineBanner` delegates to this same pattern.
  */
-
 import React from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';

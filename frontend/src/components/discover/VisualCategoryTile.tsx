@@ -32,8 +32,8 @@ export function VisualCategoryTile({
   // shape. Scale changes type, not shape.
   const SIZE_MAP = {
     large: { width: SCREEN_W - Space.xl, height: 180, titleRole: TypographyV2.screenTitle, radius: Radius.xl },
-    medium: { width: (SCREEN_W - Space.xl - Space.sm) / 2, height: 140, titleRole: TypographyV2.itemTitle, radius: Radius.xl },
-    small: { width: (SCREEN_W - Space.xl - Space.md) / 3, height: 110, titleRole: TypographyV2.body, radius: Radius.xl } };
+    medium: { width: (SCREEN_W - Space.lg) / 2, height: 140, titleRole: TypographyV2.itemTitle, radius: Radius.xl },
+    small: { width: (SCREEN_W - Space.md) / 3, height: 110, titleRole: TypographyV2.body, radius: Radius.xl } };
   const dims = SIZE_MAP[size];
 
   const GRADIENT_OVERLAYS: readonly [string, string] = isDark

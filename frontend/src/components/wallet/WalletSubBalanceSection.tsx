@@ -6,6 +6,7 @@ import type { CoOwn1ZeBalance } from '../coown';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatWalletBalance, hasWalletSubBalances } from './walletViewModels';
 import { walletScreenStyles as styles } from './walletScreenStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 export interface WalletSubBalanceSectionProps {
   balance: CoOwn1ZeBalance;
@@ -53,7 +54,7 @@ export function WalletSubBalanceSection({ balance, withdrawable }: WalletSubBala
         <AppIcon name="arrow-down-circle-outline" size="sm" color="textMuted" decorative />
         <Text style={[styles.withdrawableLabel, { color: colors.textMuted }]}>{t('commerce:wallet.withdrawable')}</Text>
       </View>
-      <Text style={[styles.withdrawableValue, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+      <Text style={[styles.withdrawableValue, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {formatWalletBalance(withdrawable)}
         <Text style={[styles.subBalanceUnit, { color: colors.textMuted }]}> 1ZE</Text>
       </Text>
@@ -81,12 +82,12 @@ function SubBalanceRow({
       <Text
         style={[styles.subBalanceLabel, { color: emphasize ? colors.textSecondary : colors.textMuted }]}
         numberOfLines={1}
-       maxFontSizeMultiplier={2}>
+       maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {label}
       </Text>
       <Text
         style={[styles.subBalanceValue, { color: emphasize ? colors.textPrimary : colors.textSecondary }]}
-       maxFontSizeMultiplier={2}>
+       maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {formatWalletBalance(value)}
         <Text style={[styles.subBalanceUnit, { color: colors.textMuted }]}> 1ZE</Text>
       </Text>

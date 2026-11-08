@@ -89,7 +89,7 @@ function ExploreFooterImpl({ loading, loadingMore, error, hasItems, hasMore, onR
       </View>
     );
   }
-  return <View style={{ height: Space.xl + Space.sm }} />;
+  return <View style={{ height: Space.xlXxl }} />;
 }
 
 export const ExploreFooter = React.memo(ExploreFooterImpl);

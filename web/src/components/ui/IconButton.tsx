@@ -8,6 +8,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { Icon, type AppIconName } from './Icon';
+import { blockDisabledLinkActivation } from './disabledLinkActivation';
 
 interface IconButtonBaseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   name: AppIconName;
@@ -123,11 +124,19 @@ export const IconButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Icon
         return (
           <a
             ref={ref as Ref<HTMLAnchorElement>}
-            className={`${classNames} pointer-events-none opacity-40`}
+            className={`${classNames} opacity-40`}
             {...anchorRest}
             role="link"
             aria-disabled="true"
             tabIndex={-1}
+            onClickCapture={blockDisabledLinkActivation}
+            onClick={blockDisabledLinkActivation}
+            onAuxClickCapture={blockDisabledLinkActivation}
+            onAuxClick={blockDisabledLinkActivation}
+            onKeyDownCapture={blockDisabledLinkActivation}
+            onKeyDown={blockDisabledLinkActivation}
+            onKeyUpCapture={blockDisabledLinkActivation}
+            onKeyUp={blockDisabledLinkActivation}
           >
             {glyph}
           </a>

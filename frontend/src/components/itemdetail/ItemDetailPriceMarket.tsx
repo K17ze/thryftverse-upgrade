@@ -8,8 +8,8 @@ import {
   CommerceDetailDisclosureRow,
   CommerceDetailMetricRow,
 } from '../commerce/detail';
-import { Space, FontFamily, Control, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space, FontFamily, Control, Stroke } from '../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import type { ItemDetailPriceInsightRow } from '../../hooks/itemDetail/itemDetailDerived';
 
@@ -99,7 +99,7 @@ export function ItemDetailPriceMarket({
                   color={priceAlertEnabled ? 'brand' : 'textSecondary'}
                   decorative
                 />
-                <Text style={[styles.alertRowLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+                <Text style={[styles.alertRowLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   Price drop alerts
                 </Text>
               </View>

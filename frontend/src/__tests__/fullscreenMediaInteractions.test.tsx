@@ -35,7 +35,6 @@ vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../hooks/useMotionConfig', () => ({ useMotionConfig: () => ({ spring: { tap: {}, lift: {}, entrance: {} } }) }));
 vi.mock('../components/CachedImage', () => ({ CachedImage: () => null }));
 vi.mock('../components/AnimatedPressable', () => ({ AnimatedPressable: (props: Record<string, unknown>) => React.createElement('Pressable', props) }));
-
 import { FullscreenMediaViewer } from '../components/product/FullscreenMediaViewer';
 
 const mountViewer = async (visible = true) => {

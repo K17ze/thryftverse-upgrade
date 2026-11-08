@@ -10,6 +10,10 @@ import {
   type NotificationEventApi,
 } from '../mappers';
 import type { NotificationEntry } from '@/lib/contracts/domain';
+import type {
+  NotificationPreviewPolicy as ContractPreviewPolicy,
+  NotificationQuietHours as ContractQuietHours,
+} from '../../../../../packages/contracts/notifications';
 
 interface NotificationListResponse {
   ok: boolean;
@@ -44,7 +48,8 @@ export interface NotificationActionMeta {
 export type NotificationEntryWithAction = NotificationEntry & NotificationActionMeta;
 
 /** Registry subset carrying requiresAction: true (notificationsApi.ts) —
- *  the full 17-member set, kept in sync with the mobile registry mirror.
+ *  the complete mirror of the backend registry's requiresAction set, kept in
+ *  sync with the mobile registry mirror.
  *  Rows written before the wire `requiresAction` field existed fall back
  *  to this table, so a missing member silently loses its "Needs attention"
  *  bucket and quiet action on legacy events. Exported for the
@@ -56,6 +61,17 @@ export const ACTIONABLE_EVENT_TYPES: ReadonlySet<string> = new Set([
   'auction_outbid',
   'auction_won',
   'auction_ending_soon',
+  // G-05: a scheduled lot's starts_at passed. The backend registry marks
+  // it requiresAction — "the whole point is to bid now" — and mobile's
+  // auction presenter answers it with Place bid + the openBidSheet route
+  // param. The web row without this entry would render a live auction
+  // row with no affordance while mobile sends the reader to the bid sheet.
+  'auction_started',
+  // Buyout opened for the holders: the backend marks it requiresAction and
+  // mobile's financial row renders it with its buyout glyph. The affordance
+  // is the route (the buyout screen); 'View' via the default is mobile's
+  // own quiet label here, so the 1:1 grammar holds.
+  'coown_buyout_opened',
   'offer_created',
   'offer_countered',
   'offer_accepted',
@@ -63,6 +79,13 @@ export const ACTIONABLE_EVENT_TYPES: ReadonlySet<string> = new Set([
   'support_case_opened',
   'scheduled_publication_blocked',
   'scheduled_publication_failed',
+  // Scheduled-RELIST outcomes (same lineage as the pair above): the backend
+  // registry marks held/blocked attention:"action" requiresAction:true — a
+  // relist that was held or blocked is precisely what the reader must go
+  // fix. `activated`/`auto_relisted` are informational (requiresAction:false)
+  // and stay out of this set by the same rule.
+  'listing_scheduled_held',
+  'listing_scheduled_blocked',
   'live_outbid',
   'support.information_requested',
   'support.appeal_requested',
@@ -132,6 +155,11 @@ export function actionLabelFor(
     case 'auction_won':
       return 'Complete purchase';
     case 'auction_ending_soon':
+    case 'auction_started':
+      // auction_started reads Place bid on both surfaces: mobile's
+      // AuctionNotificationRow gives it the placeBid action label plus the
+      // openBidSheet deep link (notificationViewModels resolveCardActions);
+      // the quiet label here is the same verb.
       return 'Place bid';
     case 'offer_created':
     case 'offer_countered':
@@ -164,8 +192,7 @@ function withNotificationAction(
   // The V2 wire already computes requiresAction server-side — the local
   // table is the fallback for rows written before the field existed.
   const requiresAction =
-    event.requiresAction === true ||
-    ACTIONABLE_EVENT_TYPES.has(event.eventType ?? '');
+    event.requiresAction ?? ACTIONABLE_EVENT_TYPES.has(event.eventType ?? '');
   const out: NotificationEntryWithAction = {
     ...(href ? { ...entry, href } : entry),
     // Wire actor identity — the in-row Follow back resolves the id
@@ -271,16 +298,14 @@ export type NotificationPushCategory =
   | 'auctionAlerts'
   | 'news';
 
-/** Lock-screen preview policy — the zod enum verbatim. */
-export type NotificationPreviewPolicy = 'full' | 'sender_only' | 'hidden';
+/** Lock-screen preview policy — canonical contract
+ *  (packages/contracts/notifications NotificationPreviewPolicy). */
+export type NotificationPreviewPolicy = ContractPreviewPolicy;
 
-/** User-level quiet window — wall-clock hours (0–23) in `timezone`. */
-export interface NotificationQuietHours {
-  enabled: boolean;
-  startHour: number;
-  endHour: number;
-  timezone?: string;
-}
+/** User-level quiet window — canonical contract
+ *  (packages/contracts/notifications NotificationQuietHours): wall-clock
+ *  hours (0–23) in `timezone`. */
+export type NotificationQuietHours = ContractQuietHours;
 
 /** Resolved projection of GET /notifications/preferences. */
 export interface NotificationPreferences {

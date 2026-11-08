@@ -818,6 +818,65 @@ export const registerCreatorDocumentRoutes = ({
     return { ok: true, documents };
   });
 
+  // GET /creator/document-invitations — drafts shared WITH the actor whose
+  // collaborator row is still 'invited' (not yet accepted). This is the
+  // invitee-side discovery feed that pairs with POST
+  // /creator/documents/:documentId/collaborators: the owner sees pending
+  // invites on the document's collaborator list, the invitee sees them here
+  // so the draft tray can offer "accept" before the document joins the
+  // active list (which only surfaces state='active' rows).
+  //
+  // Scope notes:
+  //  - Drafts only (d.status = 'draft'): this feed exists for the draft
+  //    tray — both clients filter to drafts anyway, and a published
+  //    document's pending invite stays manageable through the document's
+  //    own collaborator list, so surfacing it here would only produce a row
+  //    no client can act on.
+  //  - creator_id <> actor: an invitation is addressed TO the actor; the
+  //    owner's own row is always 'active', so this also guards the edge case
+  //    where a self-invite flipped the owner row to 'invited' (the owner
+  //    must never see their own document listed as an invitation).
+  //  - serverVersion is the document's real lock_version when the row
+  //    carries one; the invitee cannot save until they accept (the access
+  //    gate denies state='invited'), so clients re-fetch after accepting
+  //    rather than trusting this value.
+  app.get('/creator/document-invitations', async (request) => {
+    const actorUserId = resolveAuthenticatedUserId(request);
+
+    const result = await db.query<{
+      document_json: string;
+      role: string;
+      lock_version: number | null;
+      updated_at: string;
+    }>(
+      `SELECT d.document_json::text AS document_json, cc.role,
+              d.lock_version, d.updated_at
+       FROM creator_collaborators cc
+       JOIN creator_documents d ON d.id = cc.document_id
+       WHERE cc.user_id = $1
+         AND cc.state = 'invited'
+         AND d.status = 'draft'
+         AND d.creator_id <> $1
+       ORDER BY d.updated_at DESC
+       LIMIT 100`,
+      [actorUserId]
+    );
+
+    const invitations = result.rows.map((row) => ({
+      ...JSON.parse(row.document_json),
+      status: 'draft',
+      serverVersion: row.lock_version ?? 0,
+      serverUpdatedAt: row.updated_at,
+      // Fail-closed role mapping — same contract as GET /creator/documents:
+      // only a recognised role is emitted; anything else reads as viewer.
+      collaboratorRole:
+        row.role === 'owner' || row.role === 'editor' ? row.role : 'viewer',
+      collaboratorState: 'invited',
+    }));
+
+    return { ok: true, invitations };
+  });
+
   app.get('/creator/documents/:documentId', async (request, reply) => {
     const actorUserId = resolveAuthenticatedUserId(request);
     const { documentId } = documentIdParamsSchema.parse(request.params);

@@ -195,10 +195,10 @@ export function AITransparencyDisclosure({
       justifyContent: 'flex-end' },
     sheet: {
       backgroundColor: colors.surface,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
+      borderTopLeftRadius: Radius.sheet,
+      borderTopRightRadius: Radius.sheet,
       maxHeight: '85%',
-      paddingBottom: 34 },
+      paddingBottom: Space.xl },
     header: {
       paddingHorizontal: Space.lg,
       paddingTop: Space.lg,
@@ -221,10 +221,10 @@ export function AITransparencyDisclosure({
       lineHeight: TypographyV2.bodyStrong.lineHeight },
     sectionLabel: {
       fontSize: TypographyV2.label.size,
+      letterSpacing: TypographyV2.label.letterSpacing,
       fontWeight: '600',
       color: colors.textMuted,
       textTransform: 'uppercase',
-      letterSpacing: 0.5,
       paddingHorizontal: Space.lg,
       paddingTop: Space.lg,
       paddingBottom: Space.sm },
@@ -256,7 +256,9 @@ export function AITransparencyDisclosure({
       backgroundColor: colors.surfaceAlt,
       paddingHorizontal: Space.smMd,
       paddingVertical: Space.xs,
-      borderRadius: 8,
+      // Compliance tag chip: md (8) is exactly the value this chip already
+      // used — registered now, not re-registered with a new shape.
+      borderRadius: Radius.md,
       marginRight: Space.sm,
       marginBottom: Space.xs },
     chipText: {

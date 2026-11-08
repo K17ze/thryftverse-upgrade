@@ -58,7 +58,7 @@ export function BuyoutFormSection({
           Make a buyout offer
         </h2>
         <p className="mt-2 text-body text-text-secondary">
-          Submit an offer for the remaining {remainingUnits.toLocaleString()} units. Holders are
+          Submit an offer for the remaining {remainingUnits.toLocaleString('en-GB')} units. Holders are
           notified and can accept or decline.
         </p>
 
@@ -91,7 +91,7 @@ export function BuyoutFormSection({
               step={1}
               value={unitsRaw}
               onChange={(e) => onUnitsChange(e.target.value)}
-              placeholder={`All remaining (${remainingUnits.toLocaleString()})`}
+              placeholder={`All remaining (${remainingUnits.toLocaleString('en-GB')})`}
               className={`mt-2 ${FIELD}`}
             />
             <p className="mt-1.5 text-meta text-text-muted">
@@ -103,11 +103,11 @@ export function BuyoutFormSection({
         {totalGbp != null ? (
           <div className="mt-5 border-t border-border-subtle pt-4">
             <p className="text-body font-semibold text-text-primary tnum">
-              {gbp(priceNum)} per unit × {effectiveUnits.toLocaleString()} units ={' '}
+              {gbp(priceNum)} per unit × {effectiveUnits.toLocaleString('en-GB')} units ={' '}
               {gbp(totalGbp)} commitment
             </p>
             <div className="mt-1">
-              <Row label="Target" value={`${effectiveUnits.toLocaleString()} units`} />
+              <Row label="Target" value={`${effectiveUnits.toLocaleString('en-GB')} units`} />
               <Row label="Expires" value={dateTime(expiresAt.toISOString())} />
               <Row label="Settlement" value="1ZE" last />
             </div>
@@ -135,12 +135,12 @@ export function BuyoutFormSection({
         <div className="p-5">
           {totalGbp != null ? (
             <p className="text-body font-semibold text-text-primary tnum">
-              {gbp(priceNum)} per unit × {effectiveUnits.toLocaleString()} units = {gbp(totalGbp)}{' '}
+              {gbp(priceNum)} per unit × {effectiveUnits.toLocaleString('en-GB')} units = {gbp(totalGbp)}{' '}
               commitment
             </p>
           ) : null}
           <div className="mt-3">
-            <Row label="Target" value={`${effectiveUnits.toLocaleString()} units`} />
+            <Row label="Target" value={`${effectiveUnits.toLocaleString('en-GB')} units`} />
             <Row label="Expires" value={dateTime(expiresAt.toISOString())} />
             <Row label="Settlement" value="1ZE" last />
           </div>

@@ -13,7 +13,6 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
 import { DEFAULT_BROWSE_FILTERS } from '../store/browseFilterContexts';
 import type { BrowseFilterState } from '../store/useStore';
 import { useBrowseBackendListings } from '../hooks/browse/useBrowseBackendListings';

@@ -2,8 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space, FontFamily, Stroke } from '../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { formatIzeBalance, formatIzeRequirement } from '../../utils/currency';
 
@@ -35,10 +35,10 @@ function CheckoutOnezeOptionBase({ onezeBalance, neededAmount, onPress }: Props)
     >
       <AppIcon concept="wallet" size="md" color="brand" decorative />
       <View style={styles.textCol}>
-        <Text style={styles.title} maxFontSizeMultiplier={2}>
+        <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           1ZE Wallet
         </Text>
-        <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={2}>
+        <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {formatIzeBalance(onezeBalance)} 1ZE · {formatIzeRequirement(neededAmount)} 1ZE needed
         </Text>
       </View>

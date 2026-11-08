@@ -6,7 +6,6 @@ import { Elevation, HitSlop, LetterSpacing, Radius, Space, Typography } from '..
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AuctionStateBadge } from './AuctionStateBadge';
@@ -108,7 +107,7 @@ function AuctionRunwayCardBase({
             {onWatch && (
               <AnimatedPressable
                 style={styles.watchBtn}
-                scaleValue={0.9}
+                scaleValue={0.97}
                 onPress={onWatch}
                 hitSlop={HitSlop.around(IconSize.sm)}
                 accessibilityRole="button"
@@ -145,7 +144,7 @@ function AuctionRunwayCardBase({
           {personalActionLabel && onPersonalAction && (
             <AnimatedPressable
               style={styles.personalActionBtn}
-              scaleValue={0.95}
+              scaleValue={0.97}
               onPress={onPersonalAction}
               hitSlop={{ top: 8, bottom: 8 }}
               accessibilityRole="button"
@@ -188,7 +187,7 @@ function AuctionRunwayCardBase({
           {onWatch && (
             <AnimatedPressable
               style={styles.watchBtn}
-              scaleValue={0.9}
+              scaleValue={0.97}
               onPress={onWatch}
               hitSlop={HitSlop.around(IconSize.sm)}
               accessibilityRole="button"

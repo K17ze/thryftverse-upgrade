@@ -1,6 +1,7 @@
 import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 type AgentIconName = keyof typeof Ionicons.glyphMap;
 
@@ -35,7 +36,10 @@ function resolveAgentIcon(category?: string, name?: string): AgentIconName {
 export function AgentIcon({
   category,
   name,
-  size = 21,
+  // The ladder's standard navigation/action rung — the previous default of 21
+  // sat between rungs (13/15/17/21 are the documented false-rungs the ladder
+  // contract retired) and every consumer passes an explicit IconSize anyway.
+  size = IconSize.standard,
   color,
 }: {
   category?: string;

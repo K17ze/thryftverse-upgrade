@@ -32,7 +32,7 @@ export function GovernanceMeter({
     <div className="flex items-baseline justify-between gap-4 py-2">
       <span className="text-body text-text-secondary">{label}</span>
       <span className={`tnum text-body ${tone === 'up' ? 'text-coown-up' : tone === 'down' ? 'text-coown-down' : 'text-text-secondary'}`}>
-        {units.toLocaleString()} {units === 1 ? 'unit' : 'units'}
+        {units.toLocaleString('en-GB')} {units === 1 ? 'unit' : 'units'}
         {share(units) != null ? (
           <span className="text-text-muted"> · {share(units)}%</span>
         ) : null}
@@ -47,7 +47,7 @@ export function GovernanceMeter({
           <div className="flex items-baseline justify-between gap-4">
             <span className="text-meta text-text-secondary">Quorum</span>
             <span className="tnum text-meta text-text-secondary">
-              {cast.toLocaleString()} of {quorumUnits.toLocaleString()} units voted
+              {cast.toLocaleString('en-GB')} of {quorumUnits.toLocaleString('en-GB')} units voted
               {quorumPct != null ? ` (${quorumPct}%)` : ''}
             </span>
           </div>

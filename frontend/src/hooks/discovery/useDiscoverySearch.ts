@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useHaptic } from '../useHaptic';
+import { useDebouncedValue } from '../useDebouncedValue';
 import { useStore, type BrowseFilterState } from '../../store/useStore';
 import { searchListingsFromApi, type ListingSearchSort } from '../../services/feedApi';
 import { searchUsers, type UserSearchResult } from '../../services/profileApi';
@@ -14,6 +15,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Search debounce ──
 const SEARCH_DEBOUNCE_MS = 180;
+const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
 /** Page size for item search — matches the limit sent to /search/listings. */
 const SEARCH_PAGE_SIZE = 50;
 
@@ -183,11 +185,48 @@ export function useDiscoverySearch(initialQuery?: string) {
   // stale page request that is still pending.
   const pageInFlightEpochRef = useRef(-1);
 
+  // People-search request identity — the people fetch has no epoch of its
+  // own; this monotonic id plays the role the old effect's `cancelled`
+  // flag did, invalidating an in-flight people request the moment any of
+  // its inputs moves (the debounced commit only restarts the window).
+  const peopleReqIdRef = useRef(0);
+
   // ── Search debounce ──
+  // Each fetch is gated on a memoized composite of every input that used
+  // to retrigger its hand-rolled effect timer: any one of them moving
+  // restarts the same trailing-edge window, and unrelated renders cannot
+  // keep resetting it. `initialValue: null` keeps the mount commit inside
+  // the delay window, matching the original setTimeout-on-mount timing.
+  const itemSearchInputs = useMemo(
+    () => ({
+      normalizedQuery,
+      searchScope,
+      searchRetryCount,
+      searchFilters,
+      t }),
+    [normalizedQuery, searchScope, searchRetryCount, searchFilters, t],
+  );
+  const debouncedItemSearchInputs = useDebouncedValue(
+    itemSearchInputs,
+    SEARCH_DEBOUNCE_MS,
+    null,
+  );
+  const peopleSearchInputs = useMemo(
+    () => ({ normalizedQuery, searchScope, peopleRetryCount, t }),
+    [normalizedQuery, searchScope, peopleRetryCount, t],
+  );
+  const debouncedPeopleSearchInputs = useDebouncedValue(
+    peopleSearchInputs,
+    PEOPLE_SEARCH_DEBOUNCE_MS,
+    null,
+  );
+
+  // ── Search request bookkeeping (runs immediately on every input change,
+  //  exactly like the head of the original single effect) ──
   useEffect(() => {
-    // Every effect run is a new request identity — pending initial fetches
+    // Every run is a new request identity — pending initial fetches
     // and in-flight page fetches from the previous identity are dead.
-    const epoch = ++searchEpochRef.current;
+    searchEpochRef.current += 1;
 
     if (!normalizedQuery || normalizedQuery.length < 2) {
       setSearchResults([]);
@@ -215,21 +254,32 @@ export function useDiscoverySearch(initialQuery?: string) {
       return;
     }
 
-    let cancelled = false;
     setIsSearching(true);
     setIsSearchingMore(false);
     setSearchPageError(null);
+    // `searchFilters` is memoized — a filter edit re-issues the request.
+    // The epoch additionally invalidates any page fetch still in flight
+    // from the previous identity.
+  }, [normalizedQuery, searchScope, searchRetryCount, searchFilters, t]);
 
-    const timer = setTimeout(() => {
-      searchListingsFromApi(normalizedQuery, searchFilters)
-        .then((result) => {
-          if (cancelled || epoch !== searchEpochRef.current) return;
-          if (result.error) {
-            setSearchResults([]);
-            setSearchHasMore(false);
-            setSearchError(t('errors.searchUnavailableBody'));
-          } else {
-            setSearchError(null);
+  // ── Item search fetch — fires only when the debounced inputs commit ──
+  useEffect(() => {
+    const d = debouncedItemSearchInputs;
+    if (!d) return;
+    if (!d.normalizedQuery || d.normalizedQuery.length < 2) return;
+    if (d.searchScope !== 'items') return;
+
+    let cancelled = false;
+    const epoch = searchEpochRef.current;
+    searchListingsFromApi(d.normalizedQuery, d.searchFilters)
+      .then((result) => {
+        if (cancelled || epoch !== searchEpochRef.current) return;
+        if (result.error) {
+          setSearchResults([]);
+          setSearchHasMore(false);
+          setSearchError(d.t('errors.searchUnavailableBody'));
+        } else {
+          setSearchError(null);
             // Map search results to feed units directly — each result becomes
             // a ListingFeedUnit with its real media URI.
             setSearchResults(result.items.map((item) => buildListingFeedUnit(
@@ -283,13 +333,11 @@ export function useDiscoverySearch(initialQuery?: string) {
         .finally(() => {
           if (!cancelled && epoch === searchEpochRef.current) setIsSearching(false);
         });
-    }, SEARCH_DEBOUNCE_MS);
 
-    return () => { cancelled = true; clearTimeout(timer); };
-    // `searchFilters` is memoized — a filter edit re-issues the request.
+    return () => { cancelled = true; };
     // `cancelled` guards this effect's own writes; the epoch additionally
     // invalidates any page fetch still in flight from the previous identity.
-  }, [normalizedQuery, searchScope, searchRetryCount, searchFilters, t]);
+  }, [debouncedItemSearchInputs]);
 
   // ── Search pagination — page-based (the contract supports `page`, not a
   //  cursor). Appends deduped units; an error mid-pagination keeps the
@@ -376,32 +424,44 @@ export function useDiscoverySearch(initialQuery?: string) {
     t,
   ]);
 
-  // ── People search ──
+  // ── People search bookkeeping — runs immediately on every input change;
+  //  the cleanup invalidates any in-flight people fetch, the role the old
+  //  effect's `cancelled` flag played. ──
   useEffect(() => {
     if (!normalizedQuery || normalizedQuery.length < 2 || searchScope !== 'people') {
       setPeopleResults([]);
       setPeopleError(null);
       setIsSearchingPeople(false);
+    }
+    return () => { peopleReqIdRef.current += 1; };
+  }, [normalizedQuery, searchScope, peopleRetryCount, t]);
+
+  // ── People search fetch — fires only when the debounced inputs commit ──
+  useEffect(() => {
+    const d = debouncedPeopleSearchInputs;
+    if (!d) return;
+    if (!d.normalizedQuery || d.normalizedQuery.length < 2 || d.searchScope !== 'people') {
       return;
     }
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      setIsSearchingPeople(true);
-      setPeopleError(null);
-      searchUsers(normalizedQuery, 20)
-        .then((results) => { if (!cancelled) setPeopleResults(results); })
-        .catch(() => {
-          // A failed people search is an error state, not "No people found" —
-          // keep the distinction honest so the user can retry.
-          if (!cancelled) {
-            setPeopleResults([]);
-            setPeopleError(t('errors.peopleUnavailableBody'));
-          }
-        })
-        .finally(() => { if (!cancelled) setIsSearchingPeople(false); });
-    }, 300);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [normalizedQuery, searchScope, peopleRetryCount, t]);
+    const reqId = peopleReqIdRef.current;
+    setIsSearchingPeople(true);
+    setPeopleError(null);
+    searchUsers(d.normalizedQuery, 20)
+      .then((results) => {
+        if (reqId === peopleReqIdRef.current) setPeopleResults(results);
+      })
+      .catch(() => {
+        // A failed people search is an error state, not "No people found" —
+        // keep the distinction honest so the user can retry.
+        if (reqId === peopleReqIdRef.current) {
+          setPeopleResults([]);
+          setPeopleError(d.t('errors.peopleUnavailableBody'));
+        }
+      })
+      .finally(() => {
+        if (reqId === peopleReqIdRef.current) setIsSearchingPeople(false);
+      });
+  }, [debouncedPeopleSearchInputs]);
 
   const handleSubmitSearch = useCallback(() => {
     if (normalizedQuery.length >= 2) {

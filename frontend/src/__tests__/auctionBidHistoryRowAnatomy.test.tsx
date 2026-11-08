@@ -75,16 +75,16 @@ const bids: AuctionBidActivity[] = [
 
 type Renderer = TestRenderer.ReactTestRenderer;
 
-function renderSheet(onRetractBid = vi.fn()): { renderer: Renderer; onRetractBid: ReturnType<typeof vi.fn> } {
+function renderSheet(onRetractBid = vi.fn(), activity = bids): { renderer: Renderer; onRetractBid: ReturnType<typeof vi.fn> } {
   let renderer!: Renderer;
   act(() => {
     renderer = TestRenderer.create(
       <AuctionBidHistorySheet
         visible
         onDismiss={vi.fn()}
-        bidActivity={bids}
+        bidActivity={activity}
         bidActivityError={false}
-        bidCount={bids.length}
+        bidCount={activity.length}
         serverNow={serverNow}
         formatFromFiat={formatFromFiat}
         onRetry={vi.fn()}
@@ -117,6 +117,21 @@ function rowChild(renderer: Renderer, bidId: number, part: string) {
 }
 
 describe('bid history row anatomy', () => {
+  it('distinguishes retract actions for multiple bids by their amounts', () => {
+    const activity = [bids[1], { ...bids[1], id: 14, amountGbp: 105 }];
+    const { renderer, onRetractBid } = renderSheet(vi.fn(), activity);
+    const actions = renderer.root.findAll((node) =>
+      typeof node.type === 'string' && String(node.props.accessibilityLabel).startsWith('Retract your bid of '),
+    );
+    expect(actions.map((node) => node.props.accessibilityLabel)).toEqual([
+      'Retract your bid of £110.00',
+      'Retract your bid of £105.00',
+    ]);
+    act(() => actions[1].props.onPress());
+    expect(onRetractBid.mock.calls[0][0].id).toBe(14);
+    act(() => renderer.unmount());
+  });
+
   it('reads amount, then masked handle, then timestamp in every row', () => {
     const { renderer } = renderSheet();
     const order = hostTestIds(renderer);
@@ -178,7 +193,7 @@ describe('bid history row anatomy', () => {
     expect(texts(12, 'Top bid')).toHaveLength(0);
 
     const retractActions = renderer.root.findAll(
-      (node) => typeof node.type === 'string' && node.props.accessibilityLabel === 'Retract your bid',
+      (node) => typeof node.type === 'string' && node.props.accessibilityLabel === 'Retract your bid of £110.00',
     );
     // Only the live, non-retracted viewer row may retract.
     expect(retractActions).toHaveLength(1);

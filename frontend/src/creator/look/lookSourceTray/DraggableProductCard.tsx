@@ -5,7 +5,8 @@
  * Extracted verbatim from LookSourceTray.tsx.
  */
 import React, { useMemo } from 'react';
-import { View, Text, Image } from 'react-native';
+import { View, Text } from 'react-native';
+import { CachedImage } from '../../../components/CachedImage';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
@@ -91,10 +92,10 @@ export const DraggableProductCard = React.memo(function DraggableProductCard({
         accessibilityRole="button"
       >
         {item.imageUrl ? (
-          <Image
-            source={{ uri: item.imageUrl }}
+          <CachedImage
+            uri={item.imageUrl}
             style={styles.itemImage}
-            resizeMode="cover"
+            contentFit="cover"
           />
         ) : (
           <View style={[styles.itemImagePlaceholder, { backgroundColor: colors.surfaceAlt }]}>

@@ -60,7 +60,6 @@ vi.mock('../context/ToastContext', () => ({
 // i18n initialises on import (expo-localization is mocked in setup.ts);
 // the hook's t() calls must resolve to the real catalogue strings.
 import '../i18n/i18n';
-
 import { useVisualSearchResults } from '../hooks/visualsearch/useVisualSearchResults';
 import { useVisualSearchImage } from '../hooks/visualsearch/useVisualSearchImage';
 import type { Listing } from '../domain';

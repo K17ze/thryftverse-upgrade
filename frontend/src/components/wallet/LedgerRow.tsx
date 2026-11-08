@@ -2,12 +2,12 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatRelativeTime } from '../../utils/dateFormat';
-import type { CurrencyDisplayMode } from '../../utils/currency';
+import { formatCoOwnIze, type CurrencyDisplayMode } from '../../utils/currency';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import {
   getLedgerKindMeta,
@@ -34,8 +34,11 @@ export function LedgerRow({ item, onPress }: { item: WalletLedgerItem; onPress?:
   // and must never reach a major-unit formatter. Sign is explicit: debits
   // render "−£x" — Math.abs() on the value alone would hide the direction.
   const sign = isPositive ? '+' : '−';
+  // 1ZE amounts go through the shared currency formatter — reader-locale
+  // grouping at the ledger's 3-decimal precision — not a bare toFixed,
+  // which writes dot-decimal ungrouped for every reader.
   const amountText = item.asset === '1ZE'
-    ? `${sign}${Math.abs(item.amountDisplay).toFixed(3)} 1ZE`
+    ? `${sign}${formatCoOwnIze(Math.abs(item.amountDisplay), 3)}`
     : `${sign}${formatFromFiat(Math.abs(item.amountDisplay), isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' })}`;
   const balanceText = formatLedgerBalance(item, formatFromFiat);
 
@@ -101,7 +104,9 @@ function formatLedgerBalance(
   formatFiat: (amount: number, currency: SupportedCurrencyCode, options?: { displayMode?: CurrencyDisplayMode }) => string
 ): string {
   if (!Number.isFinite(item.balanceAfterDisplay)) return '—';
-  if (item.asset === '1ZE') return `${item.balanceAfterDisplay.toFixed(3)} 1ZE`;
+  // Same formatter as the amount column — a negative balance keeps its
+  // sign through formatCoOwnIze's own minus handling.
+  if (item.asset === '1ZE') return formatCoOwnIze(item.balanceAfterDisplay, 3);
   return formatFiat(
     item.balanceAfterDisplay,
     isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP',
@@ -134,7 +139,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       paddingVertical: Space.smPlus,
       gap: Space.smPlus,
-      minHeight: 56 },
+      minHeight: Control.row },
     content: {
       flex: 1,
       gap: Space.xxs },

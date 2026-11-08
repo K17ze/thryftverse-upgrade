@@ -57,9 +57,10 @@ export interface InAppNotification {
   isDemo: boolean;
   /**
    * Backend `notification_events.id` when this banner mirrors a persisted
-   * event. The persisted event is marked read only when the banner leaves
-   * the screen (auto-dismiss, manual dismiss, or action tap) — not when it
-   * was fetched. Surfacing ≠ reading.
+   * event. The persisted event is marked read only when the user engages
+   * with the banner (manual dismiss or action tap) — NOT when it auto-
+   * dismisses unseen and NOT when it was merely fetched. Surfacing ≠
+   * reading; auto-expiry ≠ engagement (RN-report G8).
    */
   persistedEventId?: string;
 }
@@ -166,7 +167,9 @@ function scheduleAutoDismiss(notification: InAppNotification): void {
   dismissTimers.set(
     notification.id,
     setTimeout(() => {
-      dismissNotification(notification.id);
+      // Auto-expiry is not engagement — the banner timed out whether or not
+      // the user saw it, so the persisted event must stay unread (G8).
+      dismissNotification(notification.id, { autoExpired: true });
     }, notification.duration),
   );
 }
@@ -217,18 +220,29 @@ export function showNotification(input: ShowNotificationInput): string {
   return id;
 }
 
-/** Dismiss a single notification by id (removes from active + pending). */
-export function dismissNotification(id: string): void {
+/**
+ * Dismiss a single notification by id (removes from active + pending).
+ *
+ * Read-state contract (RN-report G8): a persisted event is marked read only
+ * on user engagement — manual dismiss (X / swipe-up) or action tap. The
+ * auto-dismiss timer passes `autoExpired: true` and leaves the event
+ * unread: a banner that timed out before the user engaged must not consume
+ * the unread state it carried, or the feed loses an event nobody saw.
+ */
+export function dismissNotification(
+  id: string,
+  options?: { autoExpired?: boolean },
+): void {
   const dismissed =
     queue.active.find((n) => n.id === id) ??
     queue.pending.find((n) => n.id === id);
   queue.active = queue.active.filter((n) => n.id !== id);
   queue.pending = queue.pending.filter((n) => n.id !== id);
-  // A banner that left the screen was seen by the user — mark the persisted
-  // event read now (not at fetch time) and drop the unread badge it carried
+  // Engagement dismissal — the user saw the banner and chose to close it.
+  // Mark the persisted event read and drop the unread badge it carried
   // (realtime bumped it +1 on arrival). Best-effort: the banner is already
   // gone regardless of the mutation's outcome.
-  if (dismissed?.persistedEventId) {
+  if (!options?.autoExpired && dismissed?.persistedEventId) {
     markNotificationRead(dismissed.persistedEventId).catch(() => {});
     const s = useStore.getState();
     s.setNotificationCount(Math.max(0, s.notificationCount - 1));
@@ -353,9 +367,10 @@ function mapEventTypeToBannerType(eventType: string): NotificationType {
  * not already shown as in-app banners. Returns the count of newly surfaced
  * notifications.
  *
- * Read-state contract: an event stays unread until its banner leaves the
- * screen (see dismissNotification). Merely fetching and queueing a banner
- * must not consume the unread state — the user may never see it.
+ * Read-state contract: an event stays unread until the user engages with
+ * its banner — manual dismiss or action tap (see dismissNotification).
+ * Merely fetching, queueing, or letting a banner auto-expire must not
+ * consume the unread state — the user may never have seen it (G8).
  */
 export async function surfacePersistedNotifications(): Promise<number> {
   let surfaced = 0;

@@ -18,7 +18,6 @@
  *     keeps the key so the next attempt hits the same dedupe slot — and the
  *     editor reports an honest error, never a phantom board.
  */
-
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -113,7 +112,6 @@ vi.mock('../services/moodboardApi', () => ({
   getThemeById: () => THEME,
   submitMoodboardOperation: vi.fn(),
 }));
-
 import { useMoodboardBoard } from '../components/moodboard/useMoodboardBoard';
 import type { Moodboard } from '../services/moodboardApi';
 

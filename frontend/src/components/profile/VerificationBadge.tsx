@@ -30,6 +30,15 @@ function resolveColor(colorKey: string, colors: ThemeColors): string {
   return colors.textSecondary;
 }
 
+/** Pill surface pair for the same color key — the semantic subtle/border
+ *  tokens that replaced the `${color}15` / `${color}30` hex-alpha. */
+function resolveSurface(colorKey: string, colors: ThemeColors): { backgroundColor: string; borderColor: string } {
+  if (colorKey === 'success') return { backgroundColor: colors.successSubtle, borderColor: colors.successBorder };
+  if (colorKey === 'brand') return { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder };
+  if (colorKey === 'danger') return { backgroundColor: colors.dangerSubtle, borderColor: colors.dangerBorder };
+  return { backgroundColor: colors.surfaceAlt, borderColor: colors.border };
+}
+
 export function VerificationBadge({ tier, compact = false }: VerificationBadgeProps) {
   const { colors } = useAppTheme();
   const info = VERIFICATION_TIERS[tier];
@@ -47,8 +56,10 @@ export function VerificationBadge({ tier, compact = false }: VerificationBadgePr
     );
   }
 
+  const surface = resolveSurface(info.color, colors);
+
   return (
-    <View style={[styles.pill, { backgroundColor: `${color}15` /* TODO: replace with subtle token once color is resolved */, borderColor: `${color}30` /* TODO: replace with subtle token once color is resolved */ }]}>
+    <View style={[styles.pill, surface]}>
       <AppIcon name={info.icon} size={IconSize.xs} color={color} decorative />
       <Text style={[styles.pillText, { color }]} numberOfLines={1}>
         {info.label}

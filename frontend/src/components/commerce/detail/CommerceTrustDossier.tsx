@@ -6,11 +6,11 @@ import { Space, Control } from '../../../theme/designTokens';
 import { IconSize } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
 import { FontFamily } from '../../../theme/fontFamily';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { formatShortDate } from '../../../utils/dateFormat';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { describeSellerStanding } from '../../../utils/sellerStanding';
-import { SELLER_COVERED_POSTAGE_LABEL } from '../../../utils/checkoutFlow';
+import { sellerCoveredPostageLabel } from '../../../utils/checkoutFlow';
 import type { SellerTrustSummary, ListingCommerceContext } from '../../../platform/product/listingDetailContract';
 
 /**
@@ -99,7 +99,7 @@ export function CommerceTrustDossier({
           trustRows.push({
             icon: commerce.shippingPayer === 'seller' ? 'gift-outline' : 'cube-outline',
             label: commerce.shippingPayer === 'seller'
-              ? SELLER_COVERED_POSTAGE_LABEL
+              ? sellerCoveredPostageLabel()
               : commerce.shippingMethod,
           });
         }
@@ -163,7 +163,7 @@ export function CommerceTrustDossier({
                     decorative
                   />
                 )}
-                <Text style={[styles.trustFactText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+                <Text style={[styles.trustFactText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {row.label}
                 </Text>
               </View>

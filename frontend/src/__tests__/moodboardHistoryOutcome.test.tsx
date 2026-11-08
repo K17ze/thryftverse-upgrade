@@ -17,7 +17,6 @@ import TestRenderer, { act } from 'react-test-renderer';
  * submitBoardOps resolved without an outcome — a half-persisted inverse
  * displayed as fully undone.
  */
-
 import { useMoodboardHistory } from '../components/moodboard/useMoodboardHistory';
 import type { useMoodboardBoard, SubmitBoardOpsOutcome } from '../components/moodboard/useMoodboardBoard';
 import type { useMoodboardMutations } from '../components/moodboard/useMoodboardMutations';

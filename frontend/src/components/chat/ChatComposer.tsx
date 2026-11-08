@@ -1,33 +1,23 @@
 import React, { useMemo } from "react";
-import { HitSlop } from '../../theme/designTokens';
-
 import { View, Text, StyleSheet, Pressable } from "react-native";
-
 import { Ionicons } from "@expo/vector-icons";
-
 import { AnimatedPressable } from "../AnimatedPressable";
 import { AppIcon } from "../common/AppIcon";
-
 import { useAppTheme } from "../../theme/ThemeContext";
-import { Space, Radius, Control } from "../../theme/designTokens";
-import { TypographyV2 } from "../../theme/typography.v2";
-
+import { Space, Radius, Control, HitSlop } from "../../theme/designTokens";
+import { TypographyV2, MAX_FONT_SCALE } from "../../theme/typography.v2";
 import { useAppTranslation } from "../../i18n/useAppTranslation";
 import { describeChatSenderName } from "../../utils/chatSenderName";
-
 import { KeyboardStickyView } from "../../platform/keyboard/KeyboardProvider";
-
 import { ChatComposerBar } from "./ChatComposerBar";
 import { ReplyQuote } from "./ReplyQuote";
 import { EmojiReactionsBar } from "./EmojiReactionsBar";
 import { SuggestedRepliesBar } from "./SuggestedRepliesBar";
 import { OfflineBanner } from "../OfflineBanner";
-
 import {
   resolveComposerStack,
   isSlotVisible,
   type ComposerStackSlotState } from "../../utils/chatComposerStack";
-
 import {
   type Message,
   DEFAULT_SELLER_QUICK_REPLIES,
@@ -234,7 +224,7 @@ export function ChatComposer({
 
     suggestedRepliesClose: {
       position: 'absolute',
-      top: Space.xs - 1,
+      top: Space.xxsXs,
       right: Space.xs,
       width: Control.icon - 6,
       height: Control.icon - 6,
@@ -260,13 +250,13 @@ export function ChatComposer({
           accessibilityLiveRegion="polite"
         >
           <AppIcon concept="lock" size="xs" color="textMuted" decorative />
-          <Text style={styles.blockedNoticeText} maxFontSizeMultiplier={2}>
+          <Text style={styles.blockedNoticeText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {blockedNotice.message}
             {blockedNotice.actionLabel && blockedNotice.onAction ? (
               <Text
                 style={[styles.blockedNoticeAction, { color: colors.textPrimary }]}
                 onPress={blockedNotice.onAction}
-                maxFontSizeMultiplier={2}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
               >
                 {" "}{blockedNotice.actionLabel}
               </Text>
@@ -334,14 +324,14 @@ export function ChatComposer({
                 <Text
                   style={styles.undoBannerText}
                   accessibilityLiveRegion="polite"
-                 maxFontSizeMultiplier={2}>
+                 maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {recentlyDeletedCount} message
                   {recentlyDeletedCount === 1 ? "" : "s"} deleted
                 </Text>
                 <AnimatedPressable
                   onPress={onUndoDelete}
                   activeOpacity={0.7}
-                  scaleValue={0.95}
+                  scaleValue={0.97}
                   hapticFeedback="light"
                   accessibilityRole="button"
                   accessibilityLabel={msg('conversation.undoMessageDeletion')}
@@ -405,7 +395,7 @@ export function ChatComposer({
               color="brand"
               decorative
             />
-            <Text style={[styles.agentChipText, { color: colors.brand }]} maxFontSizeMultiplier={2}>
+            <Text style={[styles.agentChipText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {deployedAgents.length === 1
                 ? `${deployedAgents[0].name} active`
                 : `${deployedAgents.length} agents active`}

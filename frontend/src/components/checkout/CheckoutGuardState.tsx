@@ -3,8 +3,8 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
-import { Space, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space, FontFamily } from '../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -27,15 +27,15 @@ function CheckoutGuardStateBase({ icon, title, body, ctaLabel, onCtaPress }: Pro
   return (
     <View style={styles.container}>
       <AppIcon name={icon} size="xl" color="textMuted" decorative />
-      <Text style={styles.title} maxFontSizeMultiplier={2}>{title}</Text>
-      <Text style={styles.body} maxFontSizeMultiplier={2}>{body}</Text>
+      <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{title}</Text>
+      <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{body}</Text>
       <Pressable
         style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]}
         onPress={onCtaPress}
         accessibilityRole="button"
         accessibilityLabel={ctaLabel}
       >
-        <Text style={styles.btnText} maxFontSizeMultiplier={2}>{ctaLabel}</Text>
+        <Text style={styles.btnText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{ctaLabel}</Text>
       </Pressable>
     </View>
   );

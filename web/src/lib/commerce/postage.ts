@@ -20,6 +20,24 @@ import type { Listing } from '@/lib/contracts/domain';
  *  buyer-paid line. */
 export const SELLER_COVERED_POSTAGE_LABEL = 'Free delivery — covered by seller';
 
+/**
+ * The shipping fact an offer composer states under its amount field —
+ * web port of mobile utils/checkoutFlow.offerShippingNote (DEP-035/038):
+ * the buyer sees the total-cost implication before submitting. Seller-
+ * covered postage is the one stated fact; a buyer-paid or unqualified
+ * listing defers to checkout rather than guessing a number the listing
+ * does not carry, and a listing that states neither fact renders no
+ * line at all.
+ */
+export function offerShippingNote(
+  shippingPayer: string | null | undefined,
+  shippingMethod?: string | null,
+): string | null {
+  if (shippingPayer === 'seller') return SELLER_COVERED_POSTAGE_LABEL;
+  if (shippingPayer === 'buyer' || shippingMethod) return 'Shipping calculated at checkout';
+  return null;
+}
+
 /** Estimate the seller group's postage using its explicit fixture opt-in. */
 export function parcelPostageFor(group: SellerGroup): number {
   const buyerPaidCount = group.items.filter((item) => item.shippingPayer !== 'seller').length;

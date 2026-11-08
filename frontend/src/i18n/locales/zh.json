@@ -544,7 +544,6 @@
       "newMessages": "新消息",
       "undo": "撤销",
       "message": "消息",
-      "mediaPress": "媒体点击",
       "messageSent": "消息已发送",
       "sending": "发送中…",
       "draft": "草稿",
@@ -947,6 +946,15 @@
       "unsettledSaleProceeds": "未结算销售收入",
       "withdrawable": "可提现",
       "sellerEarnings": "卖家收入",
+      "sendMoney": "汇款",
+      "sendMoneySubtitle": "收款人、已报价转账和转账历史",
+      "sendMoneyA11y": "汇款并管理收款人",
+      "sellerSegments": {
+        "available": "可提现 {{amount}}",
+        "pending": "待处理 {{amount}}",
+        "inReserve": "储备中 {{amount}}",
+        "exceptionHeld": "已保留 {{amount}} — 配送异常"
+      },
       "earnings": {
         "awaitingDelivery": "正在等待买家收货",
         "heldUntil": "保留至 {{date}}",
@@ -987,7 +995,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "已入账"
+          "posted": "已入账",
+          "reserved": "已预留",
+          "settled": "已结算",
+          "reversed": "已冲销"
         },
         "date": "日期",
         "type": "类型",
@@ -2106,8 +2117,8 @@
         "body": "请稍候，正在加载。"
       },
       "empty": {
-        "headline": "暂无内容",
-        "body": "内容可用时会显示在这里。"
+        "headline": "暂无可展示内容",
+        "body": "请稍后再来——总有新鲜事等着你。"
       },
       "error": {
         "headline": "无法加载",
@@ -2581,6 +2592,9 @@
         "publicationSuccess": "定时帖子已发布",
         "publicationBlocked": "定时帖子已被拦截",
         "publicationFailed": "定时帖子发布失败",
+        "listingActivated": "定时帖子已发布",
+        "listingHeld": "定时帖子已暂存",
+        "listingBlocked": "定时帖子已屏蔽",
         "operatorReply": "客服已回复",
         "infoRequested": "客服需要更多信息",
         "caseResolved": "工单已解决",

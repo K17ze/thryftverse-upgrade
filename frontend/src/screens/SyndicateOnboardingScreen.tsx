@@ -7,7 +7,6 @@ import Reanimated, {
   FadeIn,
   FadeOut,
 } from 'react-native-reanimated';
-
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
@@ -100,7 +99,7 @@ export default function CoOwnOnboardingScreen() {
           <AnimatedPressable
             onPress={handleBack}
             style={[styles.headerBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            scaleValue={0.92}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
             accessibilityLabel="Previous slide"
@@ -112,7 +111,7 @@ export default function CoOwnOnboardingScreen() {
           <AnimatedPressable
             onPress={() => navigation.goBack()}
             style={[styles.headerBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            scaleValue={0.92}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
             accessibilityLabel="Close"
@@ -125,7 +124,7 @@ export default function CoOwnOnboardingScreen() {
         </Text>
         <AnimatedPressable
           onPress={handleSkip}
-          scaleValue={0.96}
+          scaleValue={0.97}
           hapticFeedback="light"
           accessibilityRole="button"
           accessibilityLabel="Skip onboarding"
@@ -223,8 +222,8 @@ const styles = StyleSheet.create({
     letterSpacing: LetterSpacing.wide + 0.18,
   },
   headerBtn: {
-    width: Space.xl + Space.sm,
-    height: Space.xl + Space.sm,
+    width: Space.xlXxl,
+    height: Space.xlXxl,
     borderRadius: Radius.xxl,
     borderWidth: Stroke.standard,
     alignItems: 'center',
@@ -257,7 +256,7 @@ const styles = StyleSheet.create({
   welcomeBadge: {
     marginTop: Space.md,
     paddingHorizontal: Space.smPlus,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.full,
   },
   welcomeBadgeText: {

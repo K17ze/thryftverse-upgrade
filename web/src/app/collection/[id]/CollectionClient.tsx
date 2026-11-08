@@ -125,7 +125,7 @@ export function CollectionClient() {
             <EmptyState
               icon="bookmark"
               title="This collection is empty"
-              subtitle="Add saved items or favourites to start building it."
+              subtitle="Add saved or wishlist items to start building it."
               actionLabel="Add items"
               onAction={() => w.setImportOpen(true)}
               compact
@@ -153,7 +153,7 @@ export function CollectionClient() {
             emptyTitle="This collection is empty"
             emptySubtitle={
               w.resolved.editable
-                ? 'Add saved items or favourites to start building it.'
+                ? 'Add saved or wishlist items to start building it.'
                 : 'Nothing has been added here yet.'
             }
             emptyActionLabel={w.resolved.editable ? 'Add items' : undefined}

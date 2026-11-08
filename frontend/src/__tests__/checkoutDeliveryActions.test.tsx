@@ -9,8 +9,14 @@ vi.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: m
 vi.mock('../hooks/useNotifications', () => ({ useNotifications: () => ({ showError: mocks.showError, showInfo: mocks.showInfo }) }));
 vi.mock('../utils/haptics', () => ({ haptics: { tap: mocks.tap } }));
 vi.mock('../services/commerceApi', () => ({ listUserPaymentMethods: vi.fn() }));
-vi.mock('../i18n', () => ({ t: (key: string) => key }));
-
+vi.mock('../i18n', () => ({
+  t: (key: string) => key,
+  EN_TRANSLATIONS: {},
+  ES_TRANSLATION_PATCH: {},
+  FR_TRANSLATION_PATCH: {},
+  DE_TRANSLATION_PATCH: {},
+  maintainedOverridesFor: () => ({}),
+}));
 import { useCheckoutSelectionActions, type UseCheckoutSelectionActionsOptions } from '../hooks/checkout/useCheckoutSelectionActions';
 import { toPostageOptionFromQuote } from '../utils/checkoutFlow';
 import type { ShippingQuoteItem } from '../services/commerceApi';

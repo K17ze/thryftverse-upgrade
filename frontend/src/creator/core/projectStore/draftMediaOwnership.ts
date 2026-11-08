@@ -48,7 +48,7 @@ export async function persistOwnedDraft(
 
   const replacements = new Map<string, string>();
   try {
-    if (!existing && !await store.saveProject(project)) throw new Error('Could not create draft');
+    if (!existing && !await store.saveProject(project, { allowCreate: true })) throw new Error('Could not create draft');
     for (const [uri, type] of uris) {
       const owned = Object.values(project.assets).find((asset) =>
         asset.sourceUri === uri || registry.getAssetUri(document.id, asset.localPath) === uri,
@@ -67,13 +67,11 @@ export async function persistOwnedDraft(
       replacements.set(uri, registry.getAssetUri(document.id, asset.localPath));
     }
     const ownedDocument = replaceMediaUris(document, replacements);
-    const saved = await store.saveProject({
-      ...project,
-      name: document.metadata.title || 'Untitled',
-      composition: ownedDocument,
-      updatedAt: Date.now(),
+    const updated = await store.updateProject(document.id, (current) => {
+      current.name = document.metadata.title || 'Untitled';
+      current.composition = ownedDocument;
     });
-    if (!saved) throw new Error('Could not persist draft');
+    if (!updated) throw new Error('Could not persist draft');
     return ownedDocument;
   } catch (error) {
     if (!existing) {

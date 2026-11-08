@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens'
@@ -143,7 +142,7 @@ const styles = StyleSheet.create({
   shippingSheetRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Space.sm + Space.xs,
+    paddingVertical: Space.smMd,
     minHeight: Control.row,
     borderBottomWidth: StyleSheet.hairlineWidth },
   shippingSheetRowLabel: {

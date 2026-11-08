@@ -53,7 +53,6 @@ vi.mock('../store/useStore', () => ({
 // The setup-level analytics mock only exports store-facing methods — the
 // hook calls `track` for bid telemetry.
 vi.mock('../analytics', () => ({ track: vi.fn() }));
-
 import { useLiveBidActions } from '../hooks/livestream/useLiveBidActions';
 import {
   clearAllLiveBidAttempts,

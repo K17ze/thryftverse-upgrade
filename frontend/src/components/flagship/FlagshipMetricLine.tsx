@@ -18,7 +18,6 @@
  *   Orders to ship                             2
  *   Active listings                           14
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, type TextStyle } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

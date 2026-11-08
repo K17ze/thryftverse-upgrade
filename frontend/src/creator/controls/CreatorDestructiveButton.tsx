@@ -7,12 +7,11 @@
  *     second press within 3s confirms the action
  *   - Warning haptic on first press
  *   - Error haptic on confirm
- *   - Press scale 0.97
- *   - Disabled at 0.4 opacity
+ *   - Press feedback via canonical AnimatedPressable (PressScale.tap)
+ *   - Disabled at canonical disabled opacity (State.disabledOpacity)
  *   - Loading spinner replaces label
  *   - Corner radius 12pt
  *   - Auto-resets to initial state after 3s timeout
- *   - Reduced-motion: fade instead of spring
  *
  * Design references:
  *   - 05_ICONS_BUTTONS_CONTROL_CRAFT.md §2
@@ -21,17 +20,9 @@
  *   - AGENTS.md §27.3 (Flagship spring configs — tap)
  */
 import React, { useCallback, useRef, useState } from 'react';
-import { StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import Reanimated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
-
-import { Control, PressScale, Radius, Space, Stroke} from '../../theme/designTokens';
-import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
+import { StyleSheet, ActivityIndicator, View, Text } from 'react-native';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { Control, PressScale, Radius, Space, Stroke, LetterSpacing } from '../../theme/designTokens';
 import { FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -41,7 +32,6 @@ import { useHaptic } from '../../hooks/useHaptic';
 
 const MIN_HEIGHT = Control.row;
 const PRESS_SCALE = PressScale.tap;
-const DISABLED_OPACITY = 0.4;
 const LABEL_SIZE = TypographyV2.bodyStrong.size;
 const CONFIRM_TIMEOUT_MS = 3000;
 const CONFIRM_LABEL = 'Are you sure?';
@@ -75,14 +65,9 @@ export function CreatorDestructiveButton({
 }: CreatorDestructiveButtonProps): React.ReactElement {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
-  const reduceMotion = useReducedMotion();
 
   const [confirming, setConfirming] = useState(false);
   const confirmTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const pressedSV = useSharedValue(0);
-  const confirmSV = useSharedValue(0);
-  const springConfig = reduceMotion ? REDUCED_SPRING : Motion.spring.tap;
 
   const clearConfirmTimeout = useCallback(() => {
     if (confirmTimeoutRef.current) {
@@ -93,34 +78,19 @@ export function CreatorDestructiveButton({
 
   const resetConfirm = useCallback(() => {
     setConfirming(false);
-    confirmSV.value = withTiming(0, {
-      duration: Motion.duration.fast,
-      easing: Motion.easing.crisp,
-    });
     clearConfirmTimeout();
-  }, [confirmSV, clearConfirmTimeout]);
-
-  const handlePressIn = useCallback(() => {
-    if (disabled || loading) return;
-    pressedSV.value = withSpring(1, springConfig);
-  }, [disabled, loading, pressedSV, springConfig]);
-
-  const handlePressOut = useCallback(() => {
-    if (disabled || loading) return;
-    pressedSV.value = withSpring(0, springConfig);
-  }, [disabled, loading, pressedSV, springConfig]);
+  }, [clearConfirmTimeout]);
 
   const handlePress = useCallback(() => {
-    if (disabled || loading) return;
+    // Loading keeps the button inert: disableAnimation suppresses the
+    // press spring and this guard suppresses the haptics + callback —
+    // matching the previous Pressable disabled={isDisabled} contract.
+    if (loading) return;
 
     if (!confirming) {
       // First press — enter confirmation state
       haptic.warning();
       setConfirming(true);
-      confirmSV.value = withTiming(1, {
-        duration: Motion.duration.fast,
-        easing: Motion.easing.entrance,
-      });
       // Auto-reset after 3s
       clearConfirmTimeout();
       confirmTimeoutRef.current = setTimeout(() => {
@@ -131,44 +101,14 @@ export function CreatorDestructiveButton({
       haptic.error();
       clearConfirmTimeout();
       setConfirming(false);
-      confirmSV.value = withTiming(0, {
-        duration: Motion.duration.fast,
-        easing: Motion.easing.crisp,
-      });
       onPress?.();
     }
-  }, [disabled, loading, confirming, haptic, clearConfirmTimeout, resetConfirm, confirmSV, onPress]);
+  }, [loading, confirming, haptic, clearConfirmTimeout, resetConfirm, onPress]);
 
   // Cleanup on unmount
   React.useEffect(() => {
     return () => clearConfirmTimeout();
   }, [clearConfirmTimeout]);
-
-  const animatedStyle = useAnimatedStyle(() => {
-    if (reduceMotion) {
-      return {
-        transform: [{ scale: 1 }],
-        opacity: 1 - 0.3 * pressedSV.value,
-      };
-    }
-    return {
-      transform: [{ scale: 1 - (1 - PRESS_SCALE) * pressedSV.value }],
-    };
-  });
-
-  // Background color interpolation: subtle red tint → stronger red tint when confirming
-  const bgStyle = useAnimatedStyle(() => {
-    if (reduceMotion) {
-      return {
-        backgroundColor: confirming ? colors.danger : 'transparent',
-        opacity: confirming ? 1 : 1,
-      };
-    }
-    // Animate between tinted and more-filled
-    return {
-      opacity: 1,
-    };
-  });
 
   const isDisabled = disabled || loading;
   // Fill vs foreground roles (theme contract): `danger` is the fill accent,
@@ -177,19 +117,25 @@ export function CreatorDestructiveButton({
   const dangerForeground = colors.dangerText;
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      disabled={isDisabled}
+      // `disabled` covers the real disabled state only; `loading` uses
+      // disableAnimation + the onPress guard so the spinner stays
+      // full-opacity and inert, exactly as before. hitSlop 0 preserves
+      // the previous no-extra-slop contract.
+      disabled={disabled}
+      disableAnimation={loading}
+      scaleValue={PRESS_SCALE}
+      activeOpacity={1}
+      hapticFeedback="none"
+      hitSlop={0}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (confirming ? `${label} — tap again to confirm` : label)}
       accessibilityState={{ disabled: isDisabled || undefined }}
       accessibilityHint={confirming ? 'Tap again within 3 seconds to confirm' : undefined}
       testID={testID}
-      style={{ opacity: disabled ? DISABLED_OPACITY : 1 }}
     >
-      <Reanimated.View
+      <View
         style={[
           styles.button,
           {
@@ -198,8 +144,6 @@ export function CreatorDestructiveButton({
             borderWidth: Stroke.standard,
             borderColor: dangerForeground,
           },
-          animatedStyle,
-          bgStyle,
         ]}
       >
         {loading ? (
@@ -208,7 +152,7 @@ export function CreatorDestructiveButton({
             color={confirming ? colors.textInverse : dangerForeground}
           />
         ) : (
-          <Reanimated.Text
+          <Text
             style={[
               styles.label,
               { color: confirming ? colors.textInverse : dangerForeground },
@@ -216,10 +160,10 @@ export function CreatorDestructiveButton({
             numberOfLines={1}
           >
             {confirming ? CONFIRM_LABEL : label}
-          </Reanimated.Text>
+          </Text>
         )}
-      </Reanimated.View>
-    </Pressable>
+      </View>
+    </AnimatedPressable>
   );
 }
 
@@ -236,7 +180,7 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: FontFamily.bold,
     fontSize: LABEL_SIZE,
-    letterSpacing: 0,
+    letterSpacing: LetterSpacing.normal,
   },
 });
 

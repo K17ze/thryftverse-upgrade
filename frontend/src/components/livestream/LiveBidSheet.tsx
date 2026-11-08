@@ -3,7 +3,6 @@
  * and a fixed increment ladder. Selecting an amount submits the bid and the
  * sheet closes via the bid flow.
  */
-
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

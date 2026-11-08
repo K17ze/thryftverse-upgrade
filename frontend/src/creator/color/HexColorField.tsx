@@ -9,7 +9,6 @@
  * History semantics (spec §12): commit on valid submit/blur.
  * Invalid input is visually indicated but never persisted.
  */
-
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   StyleSheet,

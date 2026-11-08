@@ -7,7 +7,8 @@ import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import {
   NotificationRowBase,
-  NotificationThumbnail } from './NotificationRowBase';
+  NotificationThumbnail,
+  type NotificationInlineAction } from './NotificationRowBase';
 import {
   Control,
   Radius,
@@ -67,6 +68,9 @@ export interface SocialNotificationRowProps {
   onActorPress?: () => void;
   actionLabel?: string;
   onActionPress?: () => void;
+  /** Structured inline verbs (route-contract actions[]) — replaces the
+   *  single actionLabel affordance when present. */
+  inlineActions?: NotificationInlineAction[];
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
@@ -81,6 +85,7 @@ export function SocialNotificationRow({
   onActorPress,
   actionLabel,
   onActionPress,
+  inlineActions,
   accessibilityActions,
   onAccessibilityAction }: SocialNotificationRowProps) {
   const { colors } = useAppTheme();
@@ -158,6 +163,7 @@ export function SocialNotificationRow({
       onPress={onPress}
       actionLabel={actionLabel}
       onActionPress={onActionPress}
+      inlineActions={inlineActions}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}
@@ -215,7 +221,7 @@ export function describeSocialEvent(
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   // The avatar is 40 and the profile target used to reach 56 only through
-  // `hitSlop={8}` — a box padded from outside its own bounds, which overlaps the
+  // slop added outside its own bounds — which overlaps the
   // row's other controls. The wrapper now declares the floor box (`Control.hit`
   // = 44dp) and the avatar stays the 40dp media it is: the target is the box, the
   // 40 is what is drawn inside it.

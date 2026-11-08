@@ -31,7 +31,6 @@ import {
   LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-
 import { useAppTheme } from '../theme/ThemeContext';
 import { Space, Radius, Stroke, Elevation, Control, PressScale } from '../theme/designTokens';
 import { useNavigation } from '@react-navigation/native';

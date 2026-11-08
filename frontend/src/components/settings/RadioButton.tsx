@@ -29,25 +29,12 @@ const createStyles = (colors: ThemeColors) =>
 export function RadioButton({ selected, onPress, size = 22 }: RadioButtonProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-
-  return (
-    <AnimatedPressable
-      onPress={onPress}
-      disabled={!onPress}
-      style={[
-        styles.radio,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-        },
-        selected && styles.radioSelected,
-      ]}
-      hapticFeedback="light"
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-    >
-      {selected && (
+  const appearance = [
+    styles.radio,
+    { width: size, height: size, borderRadius: size / 2 },
+    selected && styles.radioSelected,
+  ];
+  const dot = selected ? (
         <View
           style={[
             styles.dot,
@@ -58,7 +45,23 @@ export function RadioButton({ selected, onPress, size = 22 }: RadioButtonProps) 
             },
           ]}
         />
-      )}
+  ) : null;
+
+  // When the containing row owns selection, this is only its visual mark.
+  // A nested disabled radio creates an extra, unnamed accessibility target.
+  if (!onPress) {
+    return <View style={appearance} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{dot}</View>;
+  }
+
+  return (
+    <AnimatedPressable
+      onPress={onPress}
+      style={appearance}
+      hapticFeedback="light"
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+    >
+      {dot}
     </AnimatedPressable>
   );
 }

@@ -4,7 +4,6 @@
  * Spring press feedback + spring scale selection badge.
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
-
 import React, { useEffect } from 'react';
 import { View, Text, Pressable, type ImageStyle } from 'react-native';
 import { Image } from 'expo-image';

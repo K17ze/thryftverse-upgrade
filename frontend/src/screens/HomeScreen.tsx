@@ -4,12 +4,13 @@ import {
   Text,
   StyleSheet,
   StatusBar,
-  RefreshControl,
   Modal,
   Pressable,
   AppState,
   Platform,
   useWindowDimensions } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
+import { AnimatedPressable } from '../components/AnimatedPressable';
 import {
   useSharedValue,
   useAnimatedScrollHandler,
@@ -32,6 +33,7 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useMotionConfig } from '../hooks/useMotionConfig';
+import { useWindowGutter } from '../hooks/useBreakpoint';
 import { Motion } from '../theme/motionTokens';
 import { useBackendData } from '../context/BackendDataContext';
 import { MediaPreview as CanonicalMediaPreview } from '../components/MediaPreview';
@@ -41,8 +43,8 @@ import { useConnectivity } from '../hooks/useConnectivity';
 import { toHomeDiscoveryItemVM, type HomeDiscoveryItemVM } from '../presentation/homeDiscoveryViewModel';
 import { preloadCriticalImages } from '../utils/imagePreloader';
 import { AppButton } from '../components/ui/AppButton';
-import { Space, Control, Radius, FontFamily, FeedLayout } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { ChromeGeometry, Space, Control, Radius, FontFamily, FeedLayout } from '../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { appStorage } from '../storage/mmkv';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { ProductAnalytics } from '../platform/product/productAnalytics';
@@ -341,7 +343,7 @@ export default function HomeScreen() {
   }, [scrollRef]);
 
   const handleRefresh = async () => {
-    haptic.patterns.refresh();
+    // Pull haptic owned by AppRefreshControl — fires once per gesture.
     setRefreshing(true);
     await refreshListings();
     void followingFeed.refresh();
@@ -424,12 +426,21 @@ export default function HomeScreen() {
   // loads underneath (F-home-skeleton).
   const showFeedLoadingSkeleton = isSyncing && !lastError && forYouFeed.listings.length === 0 && followingFeed.listings.length === 0;
 
+  // Window-size page gutter (eBay EBAY-003): the feed's edge rail widens
+  // with the window class — 16pt keyline on compact, 32/48 on medium/
+  // expanded. The content-container inset is the edge minus the per-cell
+  // pad (Space.xs), the same split gridContentInset/gridEdgeMargin encode
+  // for the compact rail.
+  const windowGutter = useWindowGutter();
+  const feedGridInset = windowGutter - Space.xs;
+
   const gridTileWidth = React.useMemo(
     // Feed geometry (FeedLayout): tile width = (width − 2×edge rails −
     // (columns−1) gutters) / columns — the published formula (wave-34 item
-    // 4). Columns come from the same ladder HomeMasonryFeed renders with.
-    () => FeedLayout.tileWidth(windowWidth, FeedLayout.columnsFor(windowWidth)),
-    [windowWidth],
+    // 4). Columns come from the same ladder HomeMasonryFeed renders with;
+    // the edge rail is the window gutter resolved above.
+    () => FeedLayout.tileWidth(windowWidth, FeedLayout.columnsFor(windowWidth), windowGutter),
+    [windowWidth, windowGutter],
   );
 
   const savedProducts = useStore((state) => state.savedProducts);
@@ -751,7 +762,7 @@ export default function HomeScreen() {
         ref={scrollRef}
         feedOpacity={feedOpacity}
         data={feedGridData}
-        contentContainerStyle={[styles.feedContent, { paddingTop: headerExpandedHeight + Space.sm }]}
+        contentContainerStyle={[styles.feedContent, { paddingHorizontal: feedGridInset, paddingTop: headerExpandedHeight + Space.sm }]}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         viewabilityConfig={playbackViewabilityConfig}
@@ -765,7 +776,7 @@ export default function HomeScreen() {
           // The header counter-insets the feed content pad so its chrome
           // (tabs, chips, banners, skeleton rail) keeps the 16pt keyline it
           // was authored on — the same edge the tiles now land on.
-          <View style={{ marginHorizontal: -FeedLayout.gridContentInset }}>
+          <View style={{ marginHorizontal: -feedGridInset }}>
           <HomeFeedHeader
             feedMode={feedMode}
             onFeedModeChange={setFeedMode}
@@ -811,7 +822,7 @@ export default function HomeScreen() {
           ) : null
         }
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.brand}
@@ -822,6 +833,7 @@ export default function HomeScreen() {
         }
         gridTileWidth={gridTileWidth}
         windowWidth={windowWidth}
+        gridEdgeMargin={windowGutter}
         formatPrice={formatFromFiat}
         onTilePress={handleTilePress}
         onTileLongPress={handleTileLongPress}
@@ -890,7 +902,7 @@ export default function HomeScreen() {
               </View>
 
               <View style={styles.peekMeta}>
-                <Text style={styles.peekTitle} numberOfLines={1} maxFontSizeMultiplier={1.3}>{peekItem.identity.primary}</Text>
+                <Text style={styles.peekTitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{peekItem.identity.primary}</Text>
 
                 <View style={styles.peekActionsRow}>
                   <AppButton
@@ -932,9 +944,12 @@ export default function HomeScreen() {
                     sheet and the camera surface). Rendered only when the
                     tile carries a still image or poster frame. ── */}
                 {(peekItem.media.posterUri || peekItem.media.uri) ? (
-                  <Pressable
+                  // Canonical press feedback replaces the previously
+                  // feedback-less raw Pressable (scale + opacity spring).
+                  <AnimatedPressable
                     style={styles.peekSearchRow}
                     onPress={handlePeekSearchImage}
+                    hapticFeedback="none"
                     accessibilityRole="button"
                     accessibilityLabel={`Search image for ${peekItem.identity.primary}`}
                     accessibilityHint="Opens visual search seeded with this item's photo"
@@ -943,7 +958,7 @@ export default function HomeScreen() {
                     <Text style={styles.peekSearchText} numberOfLines={1} maxFontSizeMultiplier={1.8}>
                       Search image
                     </Text>
-                  </Pressable>
+                  </AnimatedPressable>
                 ) : null}
               </View>
             </Pressable>
@@ -960,7 +975,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.background },
   feedContent: {
     paddingHorizontal: FeedLayout.gridContentInset,
-    paddingBottom: 120 },
+    paddingBottom: ChromeGeometry.scrollBottomInset },
   peekBackdrop: {
     flex: 1,
     alignItems: 'center',
@@ -982,8 +997,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: '100%',
     height: '100%' },
   peekMeta: {
-    paddingHorizontal: 14,
-    paddingVertical: 14 },
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.md },
   peekTitle: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: FontFamily.bold,

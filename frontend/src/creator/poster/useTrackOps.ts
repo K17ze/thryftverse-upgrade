@@ -14,8 +14,8 @@ import { useCallback } from 'react';
 import type { CreatorDocument } from '../core/projectStore/composition';
 import { updateLayerInPage } from '../core/projectStore/composition';
 import type { useHaptic } from '../../hooks/useHaptic';
-import type { PlaybackClock } from '../core/playback';
-import type { PosterClip, TimelineOperation } from './timeline';
+import { projectTimeline, type PlaybackClock } from '../core/playback';
+import type { TimelineOperation } from './timeline';
 import type { ActiveSheet } from './useActiveSheet';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -36,8 +36,6 @@ type ReorderOp = Extract<TimelineOperation, { type: 'reorder' }>;
 export interface UseTrackOpsInput {
   /** The composition document (pages array + layer lookup). */
   document: CreatorDocument;
-  /** Pages with video media mapped to PosterClip objects. */
-  timelineClips: PosterClip[];
   /** Which page each clip originated from. */
   clipPageIndices: number[];
   /** The PlaybackClock instance (playhead coherence after reorder). */
@@ -71,7 +69,6 @@ export interface UseTrackOpsResult {
 
 export function useTrackOps({
   document,
-  timelineClips,
   clipPageIndices,
   playbackClock,
   commitDocument,
@@ -109,17 +106,21 @@ export function useTrackOps({
     const fromPage = clipPageIndices[op.fromIndex];
     const toPage = clipPageIndices[op.toIndex];
     if (fromPage == null || toPage == null || fromPage === toPage) return;
-    reorderPages(fromPage, toPage);
+    const movedPage = document.pages[fromPage];
+    if (!movedPage) return;
     // Keep the playhead coherent: without a seek it stays at its old
     // absolute ms while the canvas jumps to the moved clip's page.
-    const reordered = [...timelineClips];
-    const [mv] = reordered.splice(op.fromIndex, 1);
-    reordered.splice(op.toIndex, 0, mv);
-    const newStart = reordered
-      .slice(0, op.toIndex)
-      .reduce((acc, c) => acc + c.durationMs, 0);
-    playbackClock.seek(newStart);
-  }, [clipPageIndices, reorderPages, timelineClips, playbackClock]);
+    // Project the reordered page order so the seek lands on the moved
+    // clip's folded start — summing clip durations ignores transition
+    // windows and media-less page spans, landing the playhead late.
+    const nextPages = [...document.pages];
+    nextPages.splice(fromPage, 1);
+    nextPages.splice(toPage, 0, movedPage);
+    const movedClip = projectTimeline({ ...document, pages: nextPages }).clips
+      .find((c) => c.pageId === movedPage.id);
+    reorderPages(fromPage, toPage);
+    playbackClock.seek(movedClip?.timelineStartMs ?? 0);
+  }, [clipPageIndices, document, reorderPages, playbackClock]);
 
   // ── Transition icon tap (from the timeline clip boundary) ──────────
   // When the user taps a transition icon between two clips in the timeline,

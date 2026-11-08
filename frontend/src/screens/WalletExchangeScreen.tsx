@@ -9,9 +9,9 @@ import {
   View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
-
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { FlagshipState, LoadingShimmer } from '../components/flagship/FlagshipState';
 import { AppButton } from '../components/ui/AppButton';
 import { ConvertSkeleton } from '../components/wallet/ConvertSkeleton';
 import { ConvertSummaryRow } from '../components/wallet/ConvertSummaryRow';
@@ -19,16 +19,17 @@ import { createConvertStyles } from '../components/wallet/convertStyles';
 import {
   getConvertActiveStepIndex,
   type ConvertStep } from '../components/wallet/convertViewModels';
-
 import { useAppTheme } from '../theme/ThemeContext';
-import {
-  HitSlop,
+import { HitSlop,
   LetterSpacing,
   Radius,
   Space,
-  Typography } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+  ChromeGeometry,
+  Typography,
+} from '../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useToast } from '../context/ToastContext';
 import { useStore } from '../store/useStore';
 import { useConnectivity } from '../hooks/useConnectivity';
@@ -601,7 +602,7 @@ export default function WalletExchangeScreen() {
 
       <KeyboardAwareScrollView
         style={styles.content}
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: ChromeGeometry.scrollBottomInset }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -812,14 +813,11 @@ export default function WalletExchangeScreen() {
         {/* ================================================================ */}
         {step === 'executing' && (
           <View style={styles.centeredStep}>
-            <AppIcon name="trade" size="display" color="brand" style={styles.stepIcon} decorative />
-            <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>
-              {t('executingTitle')}
-            </Text>
-            <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]}>
-              {t('executingBody', { source: sourceCurrency, target: targetCurrency })}
-            </Text>
-            <ActivityIndicator color={colors.brand} size="large" style={{ marginTop: Space.lg }} />
+            <FlagshipState
+              variant="loading"
+              title={t('executingTitle')}
+              subtitle={t('executingBody', { source: sourceCurrency, target: targetCurrency })}
+            />
           </View>
         )}
 
@@ -927,7 +925,7 @@ function CurrencyChipRow({
           >
             <Text
               style={[fxStyles.chipText, { color: isSelected ? colors.background : colors.textPrimary }]}
-              maxFontSizeMultiplier={2}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}
             >
               {code}
             </Text>
@@ -1056,6 +1054,7 @@ function AuthState({
   const { colors } = useAppTheme();
   const styles = useMemo(() => createConvertStyles(colors), [colors]);
   const { t } = useAppTranslation('walletFx');
+  const reducedMotion = useReducedMotion();
 
   return (
     <View style={styles.centeredStep}>
@@ -1085,13 +1084,21 @@ function AuthState({
         </View>
       )}
       {isAuthenticating && (
-        <ActivityIndicator color={colors.textMuted} style={{ marginTop: Space.lg }} />
+        // Waiting on the OS biometric prompt is an in-flight wait, not a
+        // control-local spinner — the shared shimmer owns the grammar.
+        <View style={{ marginTop: Space.lg }}>
+          <LoadingShimmer colors={colors} reduced={reducedMotion} />
+        </View>
       )}
     </View>
   );
 }
 
 // ── Error step — shared by balance-load and execution failures ──
+// An area-level failure, not a control-local spinner: the canonical error
+// surface owns the icon/title/recovery grammar (icon circle, headline,
+// body, quiet retry + secondary). Same anatomy as
+// components/wallet/ConvertErrorStep, which renders the same surface.
 function ErrorState({
   title,
   message,
@@ -1110,27 +1117,17 @@ function ErrorState({
   const styles = useMemo(() => createConvertStyles(colors), [colors]);
 
   return (
-    <View style={styles.centeredStep}>
-      <AppIcon name="closeCircle" size="xxl" color="dangerText" style={styles.stepIcon} decorative />
-      <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>{title}</Text>
-      <Text style={[styles.stepSubtitle, { color: colors.textSecondary }]} numberOfLines={4}>
-        {message}
-      </Text>
-      <View style={styles.authActions}>
-        <AppButton
-          title={tryAgainLabel}
-          onPress={onTryAgain}
-          variant="primary"
-          style={styles.authActionBtn}
-        />
-        <AppButton
-          title={cancelLabel}
-          onPress={onCancel}
-          variant="secondary"
-          style={styles.authActionBtn}
-        />
-      </View>
-    </View>
+    <FlagshipState
+      variant="error"
+      style={styles.centeredStep}
+      icon="closeCircle"
+      title={title}
+      subtitle={message}
+      actionLabel={tryAgainLabel}
+      onAction={onTryAgain}
+      secondaryActionLabel={cancelLabel}
+      onSecondaryAction={onCancel}
+    />
   );
 }
 

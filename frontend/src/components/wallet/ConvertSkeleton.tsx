@@ -1,6 +1,5 @@
 import React from 'react';
 import { View } from 'react-native';
-
 import { SkeletonLoader } from '../SkeletonLoader';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';

@@ -22,7 +22,6 @@
  *    works (lots, chat, bids do not depend on the camera)
  *  - granted + device → real camera feed
  */
-
 import React from 'react';
 import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import {

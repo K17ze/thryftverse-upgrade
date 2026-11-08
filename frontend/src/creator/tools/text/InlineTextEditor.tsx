@@ -52,7 +52,6 @@ import {
   textLayerPaddingPx,
   type TextLayerMeasurement,
 } from '../../studio/layers/textLayerFit';
-
 import type { CreatorLayer } from '../../core/projectStore/composition';
 
 type TextLayer = Extract<CreatorLayer, { type: 'text' }>;
@@ -644,7 +643,7 @@ function createStyles(colors: ThemeColors) {
   cancelButtonText: {
     color: colors.scrimTextPrimary,
     fontFamily: Typography.family.semibold,
-    fontSize: 14,
+    fontSize: TypographyV2.body.size,
   },
   doneButton: {
     minHeight: Control.row,
@@ -661,7 +660,7 @@ function createStyles(colors: ThemeColors) {
   },
   doneButtonText: {
     fontFamily: Typography.family.bold,
-    fontSize: 14,
+    fontSize: TypographyV2.body.size,
     color: '#000000',
   },
   textInputWrapper: {
@@ -713,7 +712,8 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.scrimTextPrimary,
   },
   fontPresetText: {
-    fontSize: 13,
+    // Font preset pill copy: captionElevated (13) is the pill-copy rung.
+    fontSize: TypographyV2.captionElevated.size,
     color: '#E0E0E0',
   },
   fontPresetTextActive: {

@@ -15,7 +15,6 @@ vi.mock('expo-image', () => {
       React.createElement('Image', { ref, ...props })),
   };
 });
-
 import {
   CreatorEntryEditorCrossfade,
   containFitFrame,

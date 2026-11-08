@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const disk = vi.hoisted(() => ({
   files: new Map<string, string>(),
   directories: new Set<string>(),
+  failWrites: false,
 }));
 
 vi.mock('expo-file-system', () => {
@@ -41,6 +42,7 @@ vi.mock('expo-file-system', () => {
       disk.files.set(this.uri, '');
     }
     write(value: string) {
+      if (disk.failWrites) throw new Error('disk unavailable');
       disk.files.set(this.uri, value);
     }
     textSync() {
@@ -67,6 +69,7 @@ import {
   CrashJournal,
   MAX_RECOVERY_ATTEMPTS,
   RECOVERY_EXPIRY_MS,
+  RecoveryJournalChangedError,
 } from '../projectStore/CrashJournal';
 import type { JournalEntry } from '../projectStore/projectTypes';
 
@@ -89,6 +92,7 @@ describe('CrashJournal recovery gates', () => {
   beforeEach(() => {
     disk.files.clear();
     disk.directories.clear();
+    disk.failWrites = false;
     journal = new CrashJournal('file:///documents/creator_projects/');
   });
 
@@ -170,5 +174,35 @@ describe('CrashJournal recovery gates', () => {
     });
     expect(entry).not.toBeNull();
     await expect(journal.read()).resolves.toMatchObject({ recoveryAttempts: 1 });
+  });
+
+  it('does not clear a newer journal written while recovery is running', async () => {
+    const old = makeEntry();
+    const newer = makeEntry({ projectId: 'proj_b', timestamp: NOW + 1, data: { id: 'new' } });
+    await journal.begin(old);
+    await journal.attemptRecovery(async () => {
+      await journal.begin(newer);
+      return true;
+    });
+    await expect(journal.read()).resolves.toEqual(newer);
+  });
+
+  it('does not stamp or dismiss an entry that has been replaced', async () => {
+    const old = makeEntry();
+    const newer = makeEntry({ projectId: 'proj_b', timestamp: NOW + 1 });
+    await journal.begin(old);
+    await journal.begin(newer);
+    await expect(journal.recordRecoveryAttempt(old)).rejects.toBeInstanceOf(RecoveryJournalChangedError);
+    await expect(journal.commitIfCurrent(old)).resolves.toBe(false);
+    await expect(journal.read()).resolves.toEqual(newer);
+  });
+
+  it('reports a failed dismissal write without losing the recovery entry', async () => {
+    const entry = makeEntry();
+    await journal.begin(entry);
+    disk.failWrites = true;
+    await expect(journal.commitIfCurrent(entry)).rejects.toThrow('disk unavailable');
+    disk.failWrites = false;
+    await expect(journal.read()).resolves.toEqual(entry);
   });
 });

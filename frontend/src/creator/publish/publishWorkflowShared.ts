@@ -118,6 +118,9 @@ export function isNetworkError(error: string | undefined): boolean {
 export function humanizeUploadError(error: string | undefined): string {
   if (!error) return 'Something went wrong. Try again.';
   const e = error.toLowerCase();
+  if (e.includes('could not determine file size') || e.includes('file may be inaccessible')) {
+    return 'This media is no longer available. Choose it again before publishing.';
+  }
   if (e.includes('network') || e.includes('fetch')) return 'Check your connection and try again.';
   if (e.includes('403')) return 'Permission denied. Try again.';
   if (e.includes('413') || e.includes('too large')) return 'File too large.';

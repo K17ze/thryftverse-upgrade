@@ -24,7 +24,7 @@ import type { Listing } from '../domain';
 import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
 import { AppButton } from '../components/ui/AppButton';
-import { AppInput } from '../components/ui/AppInput';
+import { PriceInput } from '../components/price/PriceInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Stroke, Typography, ZIndex } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
@@ -61,6 +61,30 @@ const DURATION_OPTIONS = [
   { label: '12h Evening', labelKey: 'auction.create.duration.h12', hours: 12, subtitle: 'Cross-timezone', subtitleKey: 'auction.create.durationSub.h12' },
   { label: '24h Full Day', labelKey: 'auction.create.duration.h24', hours: 24, subtitle: 'Maximum reach', subtitleKey: 'auction.create.durationSub.h24' },
   { label: '3d Archive', labelKey: 'auction.create.duration.h72', hours: 72, subtitle: 'Collector piece', subtitleKey: 'auction.create.durationSub.h72' },
+  // G-08: eBay's longer arc — the API always accepted arbitrary
+  // endsAt > startsAt, so the 72h ceiling was a UI fiction, not a rule.
+  // 5/7/10 days match the marketplace grammar for slower-burn lots.
+  { label: '5d Showcase', labelKey: 'auction.create.duration.h120', hours: 120, subtitle: 'Slow burn', subtitleKey: 'auction.create.durationSub.h120' },
+  { label: '7d Weeklong', labelKey: 'auction.create.duration.h168', hours: 168, subtitle: 'Full week', subtitleKey: 'auction.create.durationSub.h168' },
+  { label: '10d Marathon', labelKey: 'auction.create.duration.h240', hours: 240, subtitle: 'Maximum window', subtitleKey: 'auction.create.durationSub.h240' },
+];
+
+// G-13: anti-sniping presets mapped verbatim onto the wire contract
+// (POST /auctions antiSniping block; bounds enforced server-side:
+// window/extension 5–3600s, maxExtensions 0–100). 'standard' mirrors the
+// platform defaults (5-minute trigger/extension, ≤10 extensions);
+// 'tight' is the short-fuse variant; 'off' is sudden death — no
+// extension, the close is the close.
+const ANTI_SNIPING_PRESETS = {
+  standard: { enabled: true, windowSeconds: 300, extensionSeconds: 300, maxExtensions: 10 },
+  tight: { enabled: true, windowSeconds: 120, extensionSeconds: 120, maxExtensions: 3 },
+  off: { enabled: false, windowSeconds: 300, extensionSeconds: 300, maxExtensions: 0 },
+} as const;
+
+const ANTI_SNIPING_MODES = [
+  { mode: 'standard' as const, label: 'Standard shield', labelKey: 'auction.create.antiSnipingMode.standard', subtitle: 'Extends +5m in the final 5m, up to 10×', subtitleKey: 'auction.create.antiSnipingModeSub.standard' },
+  { mode: 'tight' as const, label: 'Tight window', labelKey: 'auction.create.antiSnipingMode.tight', subtitle: 'Extends +2m in the final 2m, up to 3×', subtitleKey: 'auction.create.antiSnipingModeSub.tight' },
+  { mode: 'off' as const, label: 'Sudden death', labelKey: 'auction.create.antiSnipingMode.off', subtitle: 'No extensions — close is final', subtitleKey: 'auction.create.antiSnipingModeSub.off' },
 ];
 
 const START_WINDOWS = [
@@ -120,6 +144,11 @@ export default function CreateAuctionScreen() {
     auctionPrefillSeed.reservePriceInput ?? '');
   const [buyNowEnabled, setBuyNowEnabled] = useState(true);
   const [buyNowInput, setBuyNowInput] = useState('');
+  // G-13: anti-sniping is seller-configurable — the server always
+  // accepted the block; the UI only ever sent nothing (platform
+  // defaults). Presets map onto the wire contract verbatim; 'off' is
+  // the Whatnot-style sudden-death choice.
+  const [antiSnipingMode, setAntiSnipingMode] = useState<'standard' | 'tight' | 'off'>('standard');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stage, setStage] = useState<0 | 1>(0); // 0: Drop & Schedule, 1: Economics & Ladder
   const [showItemPicker, setShowItemPicker] = useState(false);
@@ -255,6 +284,7 @@ export default function CreateAuctionScreen() {
       listingId: selectedListing.id,
       startInMinutes,
       durationHours,
+      antiSnipingMode,
     });
     if (fingerprintRef.current !== fingerprint) {
       fingerprintRef.current = fingerprint;
@@ -274,6 +304,7 @@ export default function CreateAuctionScreen() {
         ...(amounts.minIncrementGbp ? { minIncrementGbp: amounts.minIncrementGbp } : {}),
         ...(amounts.reservePriceGbp ? { reservePriceGbp: amounts.reservePriceGbp } : {}),
         ...(amounts.buyNowPriceGbp ? { buyNowPriceGbp: amounts.buyNowPriceGbp } : {}),
+        antiSniping: ANTI_SNIPING_PRESETS[antiSnipingMode],
       });
 
       const startLabel =
@@ -620,7 +651,10 @@ export default function CreateAuctionScreen() {
                       {selectedListing?.title}
                     </Text>
                     <Text style={styles.recapSchedule}>
-                      {startInMinutes === 0 ? t('auction.create.liveNow') : scheduledStartLabel} · {durationHours}h
+                      {startInMinutes === 0 ? t('auction.create.liveNow') : scheduledStartLabel} ·{' '}
+                      {durationHours >= 48 && durationHours % 24 === 0
+                        ? t('auction.create.durationDays', { defaultValue: '{{days}}d', days: durationHours / 24 })
+                        : t('auction.create.durationFallback', { hours: durationHours })}
                     </Text>
                   </View>
                   <Pressable
@@ -642,15 +676,16 @@ export default function CreateAuctionScreen() {
                 </View>
 
                 <View style={styles.inputCard}>
-                  <AppInput
+                  {/* Display-denominated money entry — the shared PriceInput
+                      carries the reader's currency glyph inside the field
+                      (DEP-048); the value converts display→GBP at publish. */}
+                  <PriceInput
+                    variant="field"
                     value={startingBidInput}
                     onChangeText={setStartingBidInput}
                     onBlur={() => touchField('startingBid')}
-                    keyboardType="decimal-pad"
                     placeholder="0.00"
-                    prefix={currencyCode}
                     accessibilityLabel={t('auction.create.startingBidA11y')}
-                    containerStyle={styles.numericInput}
                   />
                   {fieldError('startingBid') ? (
                     <Text style={styles.fieldError} accessibilityLiveRegion="polite">
@@ -702,16 +737,16 @@ export default function CreateAuctionScreen() {
                         {t('auction.create.minBidStepHint')}
                       </Text>
                     </View>
-                    <AppInput
-                      value={minIncrementInput}
-                      onChangeText={setMinIncrementInput}
-                      onBlur={() => touchField('increment')}
-                      keyboardType="decimal-pad"
-                      placeholder={effectiveIncrement.toFixed(2)}
-                      prefix={currencyCode}
-                      accessibilityLabel={t('auction.create.minBidStepA11y')}
-                      containerStyle={styles.bidStepInput}
-                    />
+                    <View style={styles.bidStepInput}>
+                      <PriceInput
+                        variant="field"
+                        value={minIncrementInput}
+                        onChangeText={setMinIncrementInput}
+                        onBlur={() => touchField('increment')}
+                        placeholder={effectiveIncrement.toFixed(2)}
+                        accessibilityLabel={t('auction.create.minBidStepA11y')}
+                      />
+                    </View>
                   </View>
                   {fieldError('increment') ? (
                     <Text style={styles.fieldError} accessibilityLiveRegion="polite">
@@ -736,15 +771,13 @@ export default function CreateAuctionScreen() {
                 </View>
 
                 <View style={styles.inputCard}>
-                  <AppInput
+                  <PriceInput
+                    variant="field"
                     value={reservePriceInput}
                     onChangeText={setReservePriceInput}
                     onBlur={() => touchField('reserve')}
-                    keyboardType="decimal-pad"
                     placeholder={t('auction.create.reservePlaceholder')}
-                    prefix={currencyCode}
                     accessibilityLabel={t('auction.create.reserveA11y')}
-                    containerStyle={styles.numericInput}
                   />
                   {fieldError('reserve') ? (
                     <Text style={styles.fieldError} accessibilityLiveRegion="polite">
@@ -819,15 +852,13 @@ export default function CreateAuctionScreen() {
 
                   {buyNowEnabled && (
                     <View style={styles.buyNowInputWrap}>
-                      <AppInput
+                      <PriceInput
+                        variant="field"
                         value={buyNowInput}
                         onChangeText={setBuyNowInput}
                         onBlur={() => touchField('buyNow')}
-                        keyboardType="decimal-pad"
                         placeholder="0.00"
-                        prefix={currencyCode}
                         accessibilityLabel={t('auction.create.buyNowA11y')}
-                        containerStyle={styles.numericInput}
                       />
                       {fieldError('buyNow') ? (
                         <Text style={styles.fieldError} accessibilityLiveRegion="polite">
@@ -856,10 +887,40 @@ export default function CreateAuctionScreen() {
                   currencyCode={currencyCode}
                 />
 
+                {/* G-13: anti-sniping is a seller choice, not a platform
+                    constant — the wire always accepted the block; the UI
+                    now sends it. */}
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionEyebrow}>{t('auction.create.antiSnipingEyebrow', { defaultValue: 'CLOSE PROTECTION' })}</Text>
+                  <Text style={styles.sectionHeading}>{t('auction.create.antiSnipingHeading', { defaultValue: 'Anti-sniping' })}</Text>
+                </View>
+                <View style={styles.durationRow}>
+                  {ANTI_SNIPING_MODES.map((opt) => {
+                    const isSelected = antiSnipingMode === opt.mode;
+                    return (
+                      <AnimatedPressable
+                        key={opt.mode}
+                        style={[styles.durationChip, isSelected && styles.durationChipSelected]}
+                        onPress={() => {
+                          haptics.selection();
+                          setAntiSnipingMode(opt.mode);
+                        }}
+                      >
+                        <Text style={[styles.durationChipLabel, isSelected && styles.durationChipLabelSelected]}>
+                          {t(opt.labelKey, { defaultValue: opt.label })}
+                        </Text>
+                        <Text style={[styles.durationChipSub, isSelected && styles.durationChipSubSelected]}>
+                          {t(opt.subtitleKey, { defaultValue: opt.subtitle })}
+                        </Text>
+                      </AnimatedPressable>
+                    );
+                  })}
+                </View>
+
                 {/* 5. Settlement terms — values mirror the server defaults
                      (workerHelpers.AUCTION_PLATFORM_FEE_RATE, config.ts
-                     auctionAntiSniping*); the create payload sets none of
-                     these, so what renders here is what the server applies. */}
+                     auctionAntiSniping*); the anti-sniping row now reflects
+                     the preset the seller actually picked above. */}
                 <View style={styles.settlementCard}>
                   <Text style={styles.settlementHeading}>{t('auction.create.settlementHeading')}</Text>
                   <View style={styles.settlementRow}>
@@ -875,7 +936,13 @@ export default function CreateAuctionScreen() {
                   <View style={styles.settlementRow}>
                     <AppIcon name="shield-outline" size={IconSize.xs} color="textSecondary" />
                     <Text style={styles.settlementLabel}>{t('auction.create.antiSnipingLabel')}</Text>
-                    <Text style={styles.settlementValue}>{t('auction.create.antiSnipingValue')}</Text>
+                    <Text style={styles.settlementValue}>
+                      {antiSnipingMode === 'off'
+                        ? t('auction.create.antiSnipingValueOff', { defaultValue: 'Off — close is final' })
+                        : antiSnipingMode === 'tight'
+                          ? t('auction.create.antiSnipingValueTight', { defaultValue: '+2 min on bids in the final 2 minutes' })
+                          : t('auction.create.antiSnipingValue', { defaultValue: '+5 min on bids in the final 5 minutes' })}
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -1395,9 +1462,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       padding: Space.md,
       marginBottom: Space.sm,
     },
-    numericInput: {
-      backgroundColor: colors.surface,
-    },
     // Minimum bid step — compact inline row inside the starting-floor card.
     bidStepRow: {
       flexDirection: 'row',
@@ -1423,7 +1487,6 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       color: colors.textMuted,
     },
     bidStepInput: {
-      backgroundColor: colors.surface,
       width: Space.xxl * 3,
       flexShrink: 0,
     },

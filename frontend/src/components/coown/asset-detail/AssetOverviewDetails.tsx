@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Space.sm,
     paddingVertical: Space.sm,
-    minHeight: 52,
+    minHeight: Control.row,
   },
   navLabel: {
     fontSize: TypographyV2.body.size,
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   },
   // ── Disclosure ──
   disclosure: {
-    minHeight: 52,
+    minHeight: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,

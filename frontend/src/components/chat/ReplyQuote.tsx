@@ -41,7 +41,7 @@ export function ReplyQuote({
         accessibilityLabel={t('messageActions.quotedReply', { sender: senderName })}
         accessibilityHint={onPress ? t('messageActions.scrollToOriginal') : undefined}
         activeOpacity={0.7}
-        scaleValue={0.99}
+        scaleValue={0.985}
         hapticFeedback={onPress ? 'light' : undefined}
       >
         <Meta color={colors.brand}>{senderName}</Meta>
@@ -56,7 +56,7 @@ export function ReplyQuote({
         accessibilityRole="button"
         accessibilityLabel={t('messageActions.dismissReply')}
         activeOpacity={0.7}
-        scaleValue={0.9}
+        scaleValue={0.97}
         hapticFeedback="light"
       >
         <AppIcon name="close" size="sm" color="textMuted" />

@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Radius, FontFamily } from '../../theme/designTokens';
@@ -41,7 +40,10 @@ export function DiscoveryCollectionRailCard({
           contentFit="cover"
         />
         <LinearGradient
-          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.6)']}
+          // Semantic scrim ramp — same bottom-band grammar the listing tiles
+          // paint (DEP-008); 'transparent' keyword keeps the light stop
+          // theme-free while mediaOverlayScrim carries the dark end.
+          colors={['transparent', colors.mediaOverlayScrim]}
           style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' }}
           pointerEvents="none"
         />

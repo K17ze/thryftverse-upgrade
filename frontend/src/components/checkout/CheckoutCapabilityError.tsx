@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Control, FontFamily, HitSlop, Space, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Control, FontFamily, HitSlop, Space, Stroke } from '../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { IconSize } from '../../theme/iconTokens';
 
@@ -17,7 +17,7 @@ function CheckoutCapabilityErrorBase({ message, onRetry }: Props) {
 
   return (
     <View style={styles.capabilityErrorRow}>
-      <Text style={styles.hintText} maxFontSizeMultiplier={2}>
+      <Text style={styles.hintText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {message}
       </Text>
       <Pressable
@@ -28,7 +28,7 @@ function CheckoutCapabilityErrorBase({ message, onRetry }: Props) {
         accessibilityLabel="Try again"
         accessibilityHint="Retry loading checkout details"
       >
-        <Text style={styles.capabilityRetryText} maxFontSizeMultiplier={2}>Try again</Text>
+        <Text style={styles.capabilityRetryText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Try again</Text>
       </Pressable>
     </View>
   );

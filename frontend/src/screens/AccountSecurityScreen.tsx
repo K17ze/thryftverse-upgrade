@@ -3,8 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
-  RefreshControl,
   ScrollView } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -14,7 +14,7 @@ import { parseApiError } from '../lib/apiClient';
 import { FlagshipScreen, FlagshipHeader, FlagshipState, FlagshipNavigationRow } from '../components/flagship';
 import { AppButton } from '../components/ui/AppButton';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
-import { Space, Radius, Stroke, IconGrammar } from '../theme/designTokens';
+import { Control, Space, Radius, Stroke, IconGrammar } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize, type SemanticIconName } from '../theme/iconTokens';
@@ -33,6 +33,7 @@ import {
   listUserPasskeys,
   removeUserPasskey,
   type PasskeyInfo } from '../services/passkeyApi';
+import { formatShortDate } from '../utils/dateFormat';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AccountSecurity'>;
 
@@ -48,7 +49,7 @@ function formatLastActive(iso: string | null): string {
   if (diffHr < 24) return `${diffHr}h ago`;
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 7) return `${diffDay}d ago`;
-  return date.toLocaleDateString();
+  return formatShortDate(date);
 }
 
 function platformIcon(platform: string): SemanticIconName {
@@ -305,7 +306,7 @@ export default function AccountSecurityScreen({ navigation }: Props) {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingTop: Space.sm, paddingBottom: Space.xl }}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.textMuted}
@@ -559,7 +560,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.smMd,
       paddingHorizontal: Space.md,
       borderBottomWidth: Stroke.hairline,
-      minHeight: 52 },
+      minHeight: Control.row },
     sessionIconWrap: {
       marginRight: Space.md },
     sessionContent: {

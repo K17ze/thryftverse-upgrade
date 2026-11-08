@@ -103,7 +103,10 @@ const AWAITING_THEIR_SCREEN = [
   // the surface that owns it — naming them here keeps the register true
   // until that pass lands.
   'commerce.auction.activity.bids',
+  'commerce.checkout.postage.workingDay',
   'commerce.checkout.sellerRating',
+  'orders.list.needsAction',
+  'orders.list.needsActionA11y',
   // The accessible reading of a seller's standing, and the count-only form the standing
   // resolver can fall back to on a partial read, arrived with the one owner that reads
   // those facts (src/utils/sellerStanding.ts) and are English-only with it, waiting on the
@@ -118,6 +121,49 @@ const AWAITING_THEIR_SCREEN = [
   'inventory.bulkEdit.title',
   'settings.connectedAccounts.countConnected',
   'settings.sustainability.impactItems',
+  // The "(s)" hacks the human-feel pass replaced with real plural pairs in English only:
+  // agent-studio counters, the settings sync warnings, and the report/appeal evidence
+  // photo counts. Each surface still owes its translation pass; until then the English
+  // pair is the fallback every locale reaches.
+  'aiAgent.agents.sessionsRunning',
+  'aiAgent.connection.modelsCount',
+  'aiAgent.provider.modelsAvailable',
+  'aiAgent.status.agents',
+  'aiAgent.status.pendingApprovals',
+  'aiAgent.status.viewPending',
+  'aiAgent.toast.removedWithAgents',
+  'appeal.toast.photosAttached',
+  'report.toast.photosAttached',
+  'settings.sync.deadLetterToast',
+  'settings.sync.discardConfirmBody',
+  'settings.sync.failedBody',
+  // English plural pairs whose owning surfaces are still English-only: the
+  // closet saved-search counters and relative-time stamps, the groups
+  // member/agent counters, and the conversation bulk-delete toast. They wait
+  // on the translation pass that localises those screens as a unit.
+  'closet.searches.countHint',
+  'closet.searches.newMatchesBanner',
+  'closet.searches.timeDaysAgo',
+  'closet.searches.timeHoursAgo',
+  'closet.searches.timeMinutesAgo',
+  'groups.a11y.avatarMembers',
+  'groups.add.addCount',
+  'groups.create.continueA11y',
+  'groups.hero.agentsConnected',
+  'groups.hero.members',
+  'groups.invite.seeAllMembers',
+  'messaging.conversation.messagesDeleted',
+  // The returns-ledger summary counts, the saved-address count, and the
+  // write-review star/photo counters arrived with this pass's screen
+  // localisation (personalisation, withdraw, addBank, returns, addresses,
+  // reviews namespaces). Their English plural pairs exist because the
+  // components pass `count`; the other twelve languages are owed by the
+  // translation pass that localises those surfaces.
+  'addresses.postureCount',
+  'returns.summaryOpen',
+  'returns.summaryWaiting',
+  'reviews.existingStars',
+  'reviews.photosAttachedToast',
 ].sort();
 
 const readCatalogue = (lang: SupportedLocale) =>

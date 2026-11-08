@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Space.md,
     paddingHorizontal: Space.md,
-    paddingTop: Space.sm + Space.xs,
+    paddingTop: Space.smMd,
     borderTopWidth: StyleSheet.hairlineWidth },
   skeletonCta: {
     width: 112,

@@ -6,11 +6,11 @@
  * onStartShouldSetResponder so taps on the sheet do not fall through to the
  * dismiss overlay — it is intentionally NOT a pressable.
  */
-
 import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
+import { SheetChrome } from '../../theme/sheetChrome';
 import { AnimatedPressable } from '../AnimatedPressable';
 
 interface LiveSheetScaffoldProps {
@@ -34,6 +34,11 @@ export function LiveSheetScaffold({ onClose, overlayAccessibilityLabel, children
         style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
         onStartShouldSetResponder={() => true}
       >
+        {/* Canonical sheet chrome: Radius.sheet corners and the measured
+            32×4 drag handle all three reference apps name
+            (m3_comp_sheet_bottom_docked_drag_handle_*). This scaffold is an
+            in-stage overlay rather than the BottomSheet engine, so it reads
+            the same tokens directly instead of mounting a second engine. */}
         <View style={[styles.sheetHandle, { backgroundColor: colors.border }]} />
         {children}
       </View>
@@ -50,15 +55,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     top: 0,
     justifyContent: 'flex-end' },
   sheet: {
-    borderTopLeftRadius: Radius.sheet,
-    borderTopRightRadius: Radius.sheet,
+    borderTopLeftRadius: SheetChrome.radius,
+    borderTopRightRadius: SheetChrome.radius,
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Space.lg,
     paddingTop: Space.sm,
     paddingBottom: Space.xl,
     gap: Space.sm },
   sheetHandle: {
-    width: Space.xxl,
-    height: Space.xxs + 1,
-    borderRadius: Radius.full,
+    width: SheetChrome.grabber.width,
+    height: SheetChrome.grabber.height,
+    borderRadius: SheetChrome.grabber.borderRadius,
     alignSelf: 'center' } });

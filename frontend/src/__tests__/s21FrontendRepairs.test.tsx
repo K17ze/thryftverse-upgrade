@@ -132,7 +132,6 @@ vi.mock('../components/flagship', async () => {
     FlagshipState: (props: any) => React.createElement('FlagshipState', props),
   };
 });
-
 import { MAX_FONT_SCALE } from '../theme/typography.v2';
 import {
   markItemNotInterested,

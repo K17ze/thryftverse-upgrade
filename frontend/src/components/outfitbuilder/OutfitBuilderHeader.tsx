@@ -53,8 +53,8 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm },
   iconBtn: {
-    width: Space.xl + Space.sm,
-    height: Space.xl + Space.sm,
+    width: Space.xlXxl,
+    height: Space.xlXxl,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     borderColor: colors.border,

@@ -39,8 +39,8 @@ export function PortfolioInsights({ rows, positions, complete }: { rows: readonl
   return <section id="portfolio-insights" className="mt-10 scroll-mt-24 border-t border-border-subtle pt-6">
     <h2 className="text-section-title font-semibold text-text-primary">Insights</h2>
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
-      <div className="border-y border-border-subtle py-3"><p className="text-meta text-text-muted">Unrealised P&amp;L</p><p className="tnum mt-1 text-xl font-semibold">{unrealized == null ? 'Not fully reported' : `£${unrealized.toFixed(2)}`}</p></div>
-      <div className="border-y border-border-subtle py-3"><p className="text-meta text-text-muted">Realised P&amp;L</p><p className="tnum mt-1 text-xl font-semibold">{realized == null ? 'Not fully reported' : `£${realized.toFixed(2)}`}</p></div>
+      <div className="border-y border-border-subtle py-3"><p className="text-meta text-text-muted">Unrealised P&amp;L</p><p className="tnum mt-1 text-price-list font-semibold">{unrealized == null ? 'Not fully reported' : `£${unrealized.toFixed(2)}`}</p></div>
+      <div className="border-y border-border-subtle py-3"><p className="text-meta text-text-muted">Realised P&amp;L</p><p className="tnum mt-1 text-price-list font-semibold">{realized == null ? 'Not fully reported' : `£${realized.toFixed(2)}`}</p></div>
     </div>
     <div className="grid gap-x-8 md:grid-cols-2">{bars('Allocation by class', classes)}{bars('Allocation by issuer', issuers)}</div>
     <section className="mt-8" aria-label="Position performers"><h3 className="text-section-title font-semibold text-text-primary">Position performers</h3><ul className="mt-3 divide-y divide-border-subtle">{performers.slice(0, 5).map((row) => <li key={row.position.assetId} className="flex items-center justify-between gap-3 py-3"><span>{row.title}</span><span className="tnum">{row.plGbp == null ? '—' : `${row.plGbp >= 0 ? '+' : ''}£${row.plGbp.toFixed(2)}`}</span></li>)}</ul></section>

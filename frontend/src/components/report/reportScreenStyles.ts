@@ -46,8 +46,9 @@ export function createReportScreenStyles(colors: ThemeColors) {
     justifyContent: 'center',
     backgroundColor: colors.surfaceAlt },
   reasonIconSelected: {
-    // TODO: replace `${colors.textPrimary}14` with textPrimarySubtle token when available
-    backgroundColor: `${colors.textPrimary}14` },
+    // Selected-state neutral fill — rowPressed is the interaction-surface
+    // token (surfaceAlt is already the unselected fill).
+    backgroundColor: colors.rowPressed },
   reasonCopy: {
     minWidth: 0,
     flex: 1,
@@ -63,8 +64,8 @@ export function createReportScreenStyles(colors: ThemeColors) {
     fontSize: TypographyV2.metaCopy.size,
     lineHeight: TypographyV2.metaCopy.lineHeight },
   radio: {
-    width: Space.lg - Space.xs,
-    height: Space.lg - Space.xs,
+    width: Space.mdLg,
+    height: Space.mdLg,
     borderRadius: Radius.full,
     borderWidth: Stroke.standard,
     borderColor: colors.border,
@@ -86,7 +87,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight },
   detailsInput: {
-    minHeight: Space.xl * 3 + Space.md + Space.xs,
+    minHeight: Space.xl * 3 + Space.mdLg,
     padding: Space.md,
     borderWidth: Stroke.standard,
     borderColor: colors.border,
@@ -143,8 +144,8 @@ export function createReportScreenStyles(colors: ThemeColors) {
     position: 'absolute',
     bottom: Space.xs,
     left: Space.xs,
-    width: Space.lg - Space.xs,
-    height: Space.lg - Space.xs,
+    width: Space.mdLg,
+    height: Space.mdLg,
     borderRadius: Radius.full,
     backgroundColor: colors.success,
     alignItems: 'center',

@@ -8,6 +8,7 @@ import test from 'node:test';
 import {
   evaluateBidRetractionWindow,
   resolvePostRetractionResolution,
+  resolvePostRetractionIncrementGbp,
   BID_RETRACTION_REASONS,
   SELLER_BID_CANCEL_REASON,
   BID_RETRACTION_CLOSE_WINDOW_MS,
@@ -649,6 +650,31 @@ test('recompute: a different-bidder row below the leader\'s ladder still anchors
   });
   assert.equal(resolution.leadingBidderId, 'A');
   assert.equal(resolution.currentBidGbp, 46);
+});
+
+test('recompute: scaled increment uses the surviving runner-up tier, not the old resolved price tier', () => {
+  // A proxy book previously crossed from £49 to £51 using the £49 tier's £2
+  // step. If a retraction leaves a £100 ceiling against that £49 runner-up,
+  // the surviving book still resolves at £51. Applying the new-standing
+  // £51 tier's £5 step would incorrectly reprice it to £54.
+  const runnerUpGbp = 49;
+  const rows = [
+    { id: 3, bidderId: 'leader', amountGbp: 51, maxBidGbp: 100 },
+    { id: 2, bidderId: 'runner-up', amountGbp: runnerUpGbp, maxBidGbp: null },
+  ];
+  const incrementGbp = resolvePostRetractionIncrementGbp({
+    rows,
+    fallbackCurrentBidGbp: 51,
+    sellerMinIncrementGbp: 1,
+  });
+  const resolution = resolvePostRetractionResolution({
+    rows,
+    incrementGbp,
+    startingBidGbp: 5,
+  });
+
+  assert.equal(incrementGbp, 2);
+  assert.equal(resolution.currentBidGbp, 51);
 });
 
 test('recompute: sole-bidder retraction leaves a lone leader at their top row — never below it', () => {

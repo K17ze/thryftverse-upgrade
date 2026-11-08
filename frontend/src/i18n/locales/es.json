@@ -544,7 +544,6 @@
       "newMessages": "Mensajes nuevos",
       "undo": "Deshacer",
       "message": "Mensaje",
-      "mediaPress": "Pulsación de medio",
       "messageSent": "Mensaje enviado",
       "sending": "Enviando…",
       "draft": "Borrador",
@@ -950,6 +949,15 @@
       "unsettledSaleProceeds": "Ingresos de venta no liquidados",
       "withdrawable": "Retirable",
       "sellerEarnings": "Ingresos del vendedor",
+      "sendMoney": "Enviar dinero",
+      "sendMoneySubtitle": "Destinatarios, transferencias cotizadas e historial de transferencias",
+      "sendMoneyA11y": "Enviar dinero y gestionar destinatarios",
+      "sellerSegments": {
+        "available": "{{amount}} disponible",
+        "pending": "{{amount}} pendiente",
+        "inReserve": "{{amount}} en reserva",
+        "exceptionHeld": "{{amount}} retenido — excepción de entrega"
+      },
       "earnings": {
         "awaitingDelivery": "A la espera de entrega",
         "heldUntil": "Retenido hasta {{date}}",
@@ -990,7 +998,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "Registrada"
+          "posted": "Registrada",
+          "reserved": "Reservada",
+          "settled": "Liquidada",
+          "reversed": "Revertida"
         },
         "date": "Fecha",
         "type": "Tipo",
@@ -2110,8 +2121,8 @@
         "body": "Un momento mientras se carga."
       },
       "empty": {
-        "headline": "Todavía no hay nada",
-        "body": "El contenido aparecerá aquí cuando esté disponible."
+        "headline": "Nada que mostrar aún",
+        "body": "Vuelve pronto: siempre hay algo nuevo a la vuelta de la esquina."
       },
       "error": {
         "headline": "No se pudo cargar",
@@ -2594,6 +2605,9 @@
         "publicationSuccess": "Publicación programada publicada",
         "publicationBlocked": "Publicación programada bloqueada",
         "publicationFailed": "Fallo en la publicación programada",
+        "listingActivated": "La publicación programada ya está activa",
+        "listingHeld": "Publicación programada retenida",
+        "listingBlocked": "Publicación programada bloqueada",
         "operatorReply": "Soporte respondió",
         "infoRequested": "Soporte necesita información",
         "caseResolved": "Caso resuelto",

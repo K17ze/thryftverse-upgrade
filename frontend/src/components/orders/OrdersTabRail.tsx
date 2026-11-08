@@ -9,6 +9,7 @@ import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export type OrdersTab = 'all' | 'buying' | 'selling' | 'completed';
 
@@ -23,6 +24,7 @@ export function OrdersTabRail({
   activeTab,
   onChange }: OrdersTabRailProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('orders');
   const reducedMotion = useReducedMotion();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
@@ -31,10 +33,10 @@ export function OrdersTabRail({
   // loaded page only ever describes the active tab. Showing counts would
   // require fabricating numbers for tabs whose data is not loaded.
   const tabs: { key: OrdersTab; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'buying', label: 'Buying' },
-    { key: 'selling', label: 'Selling' },
-    { key: 'completed', label: 'Completed' },
+    { key: 'all', label: t('list.tabs.all') },
+    { key: 'buying', label: t('list.tabs.buying') },
+    { key: 'selling', label: t('list.tabs.selling') },
+    { key: 'completed', label: t('list.tabs.completed') },
   ];
 
   // Per-tab measured layout (x offset + width) so the shared indicator can
@@ -92,7 +94,7 @@ export function OrdersTabRail({
             hitSlop={{ top: 8, bottom: 8 }}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
-            accessibilityLabel={`${tab.label} tab`}
+            accessibilityLabel={t('list.tabA11y', { label: tab.label })}
           >
             <Text
               style={[
@@ -121,7 +123,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingTop: Space.sm,
     paddingBottom: Space.xxs,
-    gap: Space.md + Space.xs },
+    gap: Space.mdLg },
   // A text tab whose box was its label plus `paddingVertical: Space.sm`, which
   // lands near 34dp - the same padding-derived defect the inbox filter chips had
   // at 28.6dp on device. The rail's underline is measured from the tab's layout,

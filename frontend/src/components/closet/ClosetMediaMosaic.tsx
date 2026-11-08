@@ -24,7 +24,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
 import { AppIcon } from '../common/AppIcon';
-import { IconSize } from '../../theme/iconTokens';
+import { IconHitTarget, IconSize } from '../../theme/iconTokens';
 import { Motion } from '../../theme/motionTokens';
 import { useStore } from '../../store/useStore';
 import { useProductSave } from '../../hooks/useProductSave';
@@ -39,7 +39,7 @@ import {
   formatEndsInDuration,
   resolveSavedSignalKind,
 } from '../saved/savedItemSignals';
-import { AspectRatio, Control, LetterSpacing, PressScale, Radius, Space, Stroke } from '../../theme/designTokens';
+import { AspectRatio, LetterSpacing, PressScale, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 const NUM_COLUMNS = 3;
@@ -212,23 +212,11 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
           />
         )}
 
-        {/* Sold scrim — preserves sold-state legibility without hiding media */}
+        {/* Sold — DEP-009: a full-bleed overlay with a centered label, not a
+            corner badge. The media stays recognisable under the scrim. */}
         {isSold ? (
-          <>
-            <View style={styles.soldScrim} />
+          <View style={styles.soldScrim}>
             <Text style={styles.soldLabel}>{translate('signals.sold')}</Text>
-          </>
-        ) : null}
-
-        {/* Price-drop badge — compact, top-left, only when on sale & not sold.
-            `originalPrice > price` is the only real price-drop signal the
-            contract carries; nothing else is claimed. */}
-        {!isSold && hasPriceDrop ? (
-          <View style={styles.priceDropBadge}>
-            <AppIcon name="pricetag-outline" size={IconSize.micro} color={colors.scrimTextPrimary} accessible={false} />
-            <Text style={styles.priceDropText}>
-              -{Math.round(((item.originalPrice! - item.price) / item.originalPrice!) * 100)}%
-            </Text>
           </View>
         ) : null}
 
@@ -280,11 +268,15 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
           </View>
         ) : null}
 
-        {/* Bottom gradient + price overlay — media-first, price as secondary signal */}
+        {/* Bottom gradient + price overlay — media-first, price as secondary
+            signal. The discount is encoded inline in the price row as the
+            fixed 12dp price-tag glyph beside the struck-through original
+            (DEP-010 `discountPriceTagSmall`), never as a corner percentage
+            badge — the same grammar the discovery tile ships. */}
         {!isSold ? (
           <>
             <LinearGradient
-              colors={['transparent', 'rgba(0,0,0,0.6)']}
+              colors={['transparent', colors.mediaOverlayScrim]}
               style={styles.bottomScrim}
               pointerEvents="none"
             />
@@ -294,9 +286,19 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
                   {item.brand}
                 </Text>
               ) : null}
-              <Text style={styles.priceText} numberOfLines={1}>
-                {formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}
-              </Text>
+              <View style={styles.priceRowOnMedia}>
+                {hasPriceDrop ? (
+                  <AppIcon concept="tag" variant="filled" size={IconSize.micro} color="danger" decorative />
+                ) : null}
+                <Text style={styles.priceText} numberOfLines={1}>
+                  {formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}
+                </Text>
+                {hasPriceDrop ? (
+                  <Text style={styles.priceWasText} numberOfLines={1}>
+                    {formatFromFiat(item.originalPrice!, 'GBP', { displayMode: 'fiat' })}
+                  </Text>
+                ) : null}
+              </View>
               {signalText ? (
                 <Text style={styles.signalText} numberOfLines={1}>
                   {signalText}
@@ -326,45 +328,27 @@ const createStyles = (colors: ThemeColors) =>
       // width is set inline per tile
     },
     tile: {
-      borderRadius: Radius.lg,
+      // cardMedia role (Radius.xl = 16pt) — the canonical product-tile
+      // corner; listing tiles share one radius across closet, discovery,
+      // and feed grids (surfaceRadiusRules.ts).
+      borderRadius: Radius.xl,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt,
       position: 'relative' },
     image: {
-      borderRadius: Radius.lg },
-    // Sold state
+      borderRadius: Radius.xl },
+    // Sold state — DEP-009 full-bleed overlay; the label centres inside it.
     soldScrim: {
       ...StyleSheet.absoluteFill,
       backgroundColor: colors.overlay,
       alignItems: 'center',
       justifyContent: 'center' },
     soldLabel: {
-      position: 'absolute',
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.scrimTextPrimary,
       letterSpacing: LetterSpacing.caps,
-      textTransform: 'uppercase',
-      top: '50%',
-      marginTop: -8,
-      alignSelf: 'center' },
-    // Price-drop badge
-    priceDropBadge: {
-      position: 'absolute',
-      top: Space.xs,
-      left: Space.xs,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xxs,
-      paddingHorizontal: Space.xs + 1,
-      paddingVertical: Space.xxs,
-      borderRadius: Radius.sm,
-      backgroundColor: colors.danger },
-    priceDropText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      color: colors.scrimTextPrimary,
- },
+      textTransform: 'uppercase' },
     // Toggle row
     toggleRow: {
       position: 'absolute',
@@ -372,28 +356,49 @@ const createStyles = (colors: ThemeColors) =>
       right: 0,
       flexDirection: 'row',
       gap: 0 },
-    // 44pt hit area — the glyph stays 18pt; only the target grows.
+    // 48pt hit area (DEP-012/DEP-063 — IconHitTarget.preferred) — the glyph
+    // stays small; only the target grows. No resting plate.
     toggleHit: {
-      width: Control.hit,
-      height: Control.hit,
+      width: IconHitTarget.preferred,
+      height: IconHitTarget.preferred,
       alignItems: 'center',
       justifyContent: 'center' },
     toggleGlyph: {
       textShadowColor: colors.overlay,
       textShadowOffset: { width: 0, height: 1 },
       textShadowRadius: 4 },
-    // Bottom price overlay
+    // Bottom price overlay — DEP-014's fixed-height band carries the scrim
+    // (semantic mediaOverlayScrim), DEP-011's measured inset: 8dp side
+    // insets (Space.sm) and 10dp off the bottom edge (Space.smPlus).
     bottomScrim: {
       position: 'absolute',
       bottom: 0,
       left: 0,
       right: 0,
-      height: 48 },
+      height: Space.xxl },
     priceOverlay: {
       position: 'absolute',
-      bottom: Space.xs,
-      left: Space.xs + 1,
-      right: Space.xs + 1 },
+      bottom: Space.smPlus,
+      left: Space.sm,
+      right: Space.sm },
+    priceRowOnMedia: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xxs,
+      flexWrap: 'wrap' },
+    // Struck original — meta rung, secondary on-scrim ink, line-through.
+    // The discount itself is encoded by the 12dp price-tag glyph beside it
+    // (DEP-010), never as a fabricated percentage badge.
+    priceWasText: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.scrimTextSecondary,
+      textDecorationLine: 'line-through',
+      fontVariant: ['tabular-nums'],
+      textShadowColor: colors.overlay,
+      textShadowOffset: { width: 0, height: 1 },
+      textShadowRadius: 3 },
     // Brand label — recognition cue above price. In a closet the user is
     // re-scanning known items; brand is the fastest recognition signal.
     brandText: {
@@ -404,7 +409,7 @@ const createStyles = (colors: ThemeColors) =>
       textShadowColor: colors.overlay,
       textShadowOffset: { width: 0, height: 1 },
       textShadowRadius: 3,
-      marginBottom: 1 },
+      marginBottom: Space.xxs },
     priceText: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
@@ -420,7 +425,7 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.scrimTextPrimary,
-      marginTop: 1,
+      marginTop: Space.xxs,
       textShadowColor: colors.overlay,
       textShadowOffset: { width: 0, height: 1 },
       textShadowRadius: 3 } });

@@ -1,21 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle, DimensionValue } from 'react-native';
-import Reanimated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withRepeat,
-  withSequence,
-  withTiming,
-  Easing,
-  cancelAnimation,
-  FadeIn } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { ShimmerSweepOverlay } from './skeleton/shimmerSweep';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-
 import { Space, Radius, Stroke} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -127,8 +118,6 @@ const DEFAULT_ICONS: Record<StateVariant, string> = {
   unavailable: 'lock-closed-outline',
   partial: 'alert-outline',
   conflict: 'refresh-outline' };
-
-const AnimatedLinearGradient = Reanimated.createAnimatedComponent(LinearGradient);
 
 /**
  * Press cooldown for recovery actions. A retry is a server-state mutation, so
@@ -422,6 +411,10 @@ export function FlagshipState({
 // per AGENTS §14 ("Do not use a generic centred spinner for every state")
 // and §27.4 (flagship loading = skeleton matching final silhouette + shimmer).
 //
+// The sweep itself is the shared grammar (`skeleton/shimmerSweep.tsx` —
+// UX-polish audit P1-2): one highlight band crossing each bar once per
+// `Motion.transitions.shimmer` cycle, identical to every SkeletonBlock.
+//
 // ShimmerBar is extracted as a memoized component so the inline style objects
 // that the old `bar()` closure created on every render are eliminated
 // (research doc §5: "561 inline style objects … each is a potential re-render
@@ -433,14 +426,13 @@ const ShimmerBar = React.memo(function ShimmerBar({
   marginTop,
   surfaceColor,
   reduced,
-  shimmerStyle }: {
+}: {
   width: DimensionValue;
   height: number;
   borderRadius: number;
   marginTop: number;
   surfaceColor: string;
   reduced: boolean;
-  shimmerStyle: ReturnType<typeof useAnimatedStyle>;
 }) {
   return (
     <View
@@ -454,16 +446,7 @@ const ShimmerBar = React.memo(function ShimmerBar({
           marginTop },
       ]}
     >
-      {reduced ? null : (
-        <Reanimated.View style={[StyleSheet.absoluteFill, shimmerStyle]}>
-          <AnimatedLinearGradient
-            colors={['transparent', 'rgba(255,255,255,0.06)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={[StyleSheet.absoluteFill, shimmerBarStyles.gradient]}
-          />
-        </Reanimated.View>
-      )}
+      {reduced ? null : <ShimmerSweepOverlay />}
     </View>
   );
 });
@@ -477,27 +460,6 @@ export function LoadingShimmer({
   /** `inline` is the single-bar form used inside an action button. */
   variant?: 'block' | 'inline';
 }) {
-  const shimmerX = useSharedValue(-1);
-
-  React.useEffect(() => {
-    if (reduced) {
-      cancelAnimation(shimmerX);
-      shimmerX.value = -1;
-      return;
-    }
-    shimmerX.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.ease) }),
-        withTiming(-1, { duration: Motion.duration.instant })
-      ),
-      -1,
-      false
-    );
-  }, [reduced, shimmerX]);
-
-  const shimmerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: shimmerX.value * 120 }] }));
-
   if (variant === 'inline') {
     return (
       <View style={styles.inlineShimmer}>
@@ -508,7 +470,6 @@ export function LoadingShimmer({
           marginTop={0}
           surfaceColor={colors.border}
           reduced={reduced}
-          shimmerStyle={shimmerStyle}
         />
       </View>
     );
@@ -526,7 +487,6 @@ export function LoadingShimmer({
         marginTop={12}
         surfaceColor={colors.surfaceAlt}
         reduced={reduced}
-        shimmerStyle={shimmerStyle}
       />
       <ShimmerBar
         width="80%"
@@ -535,7 +495,6 @@ export function LoadingShimmer({
         marginTop={8}
         surfaceColor={colors.surfaceAlt}
         reduced={reduced}
-        shimmerStyle={shimmerStyle}
       />
     </View>
   );
@@ -646,6 +605,4 @@ const styles = StyleSheet.create({
 
 const shimmerBarStyles = StyleSheet.create({
   base: {
-    overflow: 'hidden' },
-  gradient: {
-    width: 240 } });
+    overflow: 'hidden' } });

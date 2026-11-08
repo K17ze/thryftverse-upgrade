@@ -1,6 +1,51 @@
-import type { SellerPolicySnapshot } from './storefrontApi';
 import { fetchJson, parseApiError } from '../lib/apiClient';
-import type { DispatchExtension, FulfilmentSnapshot } from '../components/orders/orderCapabilities';
+import type {
+  DispatchExtension,
+  FulfilmentSnapshot,
+  OrderAuthentication,
+  OrderAuthenticationStatus,
+  OrderCheckoutPayload,
+  OrderDetailPayload,
+  OrderDetailResponse,
+  OrderListItem,
+  OrderParcelEvent,
+  OrderParcelEventsResponse,
+  OrderReturnCaseSummary,
+  OrderSaleReceipt,
+  OrderSellerPolicySnapshot,
+  OrderVerificationBuyerDecision,
+  OrderVerificationPointers,
+  OrderVerificationRecord,
+  OrderVerificationVerdict,
+  PostageBreakdown,
+  PostageModel,
+  SaleReceiptClipStatus,
+  SaleReceiptTimelineEntry,
+  UserOrdersResponse,
+  CreateOrderResponse,
+} from '../../../packages/contracts/orders';
+
+// The order wire contract lives in packages/contracts/orders — re-exported
+// here so existing imports keep working while the canonical types are the
+// single source of truth (backend serializeCheckoutOrder + the
+// GET /orders/:orderId and GET /users/:userId/orders projections in
+// backend/api/src/index.ts).
+export type {
+  DispatchExtension,
+  FulfilmentSnapshot,
+  OrderAuthentication,
+  OrderAuthenticationStatus,
+  OrderParcelEvent,
+  OrderReturnCaseSummary,
+  OrderSaleReceipt,
+  OrderVerificationBuyerDecision,
+  OrderVerificationRecord,
+  OrderVerificationVerdict,
+  PostageBreakdown,
+  PostageModel,
+  SaleReceiptClipStatus,
+  SaleReceiptTimelineEntry,
+};
 
 export interface CommerceAddress {
   id: number;
@@ -100,167 +145,38 @@ export interface StripeOrderSheetConfiguration {
 }
 
 /**
- * W30-A postage model v2 — the server-persisted postage classification
- * and the frozen group breakdown (orders.quote_snapshot.postage). The
- * receipt renders this verbatim so a free/combined line names WHY.
+ * The order payload as this app consumes it — a union of the two backend
+ * projections:
+ *
+ *  - POST /orders (+ idempotent replays, PATCH /orders/:id/checkout) emits
+ *    `OrderCheckoutPayload` (serializeCheckoutOrder).
+ *  - GET /orders/:orderId emits `OrderDetailPayload` — the same columns plus
+ *    party joins, deadlines, escrow projection and reservation state.
+ *
+ * Neither projection emits `listingTitle`/`listingImageUrl` (those are
+ * list-projection fields on GET /users/:userId/orders), so they stay
+ * optional here — an honest absence the UI must tolerate, matching how the
+ * wire actually behaves. Detail-only fields are optional because the
+ * checkout payload never carries them.
  */
-export type PostageModel =
-  | 'per_item'
-  | 'seller_covered'
-  | 'combined_payer'
-  | 'combined_member';
-
-export interface PostageBreakdown {
-  model: PostageModel;
-  /** listings.shipping_payer frozen at write — 'seller' lines bill £0. */
-  shippingPayer: 'buyer' | 'seller' | null;
-  /** The line's single-item buyer postage (0 when seller-covered). */
-  itemPostageGbp: number;
-  /** Combined-group facts — present on combined_* models only. */
-  groupListingIds?: string[];
-  groupPostageGbp?: number;
-  payerListingId?: string | null;
-}
-
-export interface CommerceOrder {
-  /** Frozen quote-time text, absent on older orders. */
-  sellerPolicySnapshot?: SellerPolicySnapshot | null;
-  id: string;
-  buyerId: string;
-  sellerId: string;
-  listingId: string;
-  listingTitle: string;
-  listingImageUrl: string | null;
-  subtotalGbp: number;
-  buyerProtectionFeeGbp: number;
-  platformChargeGbp: number;
-  postageFeeGbp: number;
-  /** W30-A: how postageFeeGbp was priced + the frozen group breakdown.
-   *  Absent on orders written before postage model v2. */
-  postageModel?: PostageModel;
-  postage?: PostageBreakdown | null;
-  totalGbp: number;
-  status: string;
-  addressId: number | null;
-  paymentMethodId: number | null;
-  shippingCarrierId: string | null;
-  shippingProvider: string | null;
-  trackingNumber: string | null;
-  shippingLabelUrl: string | null;
-  shippingQuoteGbp: number | null;
-  /**
-   * Buyer-requested item verification add-on captured at checkout.
-   * Optional for backward compatibility with orders that predate the
-   * orders.verification_requested column.
-   */
-  verificationRequested?: boolean;
-  /**
-   * Pointer to the item-verification record bound at checkout, and whether
-   * it currently blocks dispatch. `verificationBlocksDispatch` is null when
-   * the order has no record — absence is not a hold.
-   */
-  verificationRecordId?: string | null;
-  verificationPath?: 'remote_check' | 'pre_verified' | null;
-  verificationBlocksDispatch?: boolean | null;
-  shippedAt: string | null;
-  deliveredAt: string | null;
-  /** ISO timestamp the buyer paid; anchors the dispatch SLA clock. */
-  paidAt?: string | null;
-  createdAt: string;
-  updatedAt: string;
-  buyer: { id: string; username: string; avatar: string | null } | null;
-  seller: { id: string; username: string; avatar: string | null } | null;
-  /**
-   * Immutable snapshot of the buyer-selected shipping service, captured at
-   * checkout. When present, the seller's guided dispatch flow shows the exact
-   * service the buyer paid for and suppresses the generic carrier picker.
-   * Backend-provided; optional for backward compatibility with older orders.
-   */
-  fulfilmentSnapshot?: FulfilmentSnapshot | null;
-  /**
-   * Checkout reservation deadline — the hold POST /orders places on the
-   * listing. GET /orders/:id serializes it (reservation TTL preferred over
-   * orders.checkout_expires_at — the same precedence the payment-intent
-   * paths apply); createOrder also folds the POST response's `checkout`
-   * block in here. Absent on orders that took no hold (honest absence —
-   * surfaces render no countdown rather than a guessed one).
-   */
-  checkoutExpiresAt?: string | null;
-  /**
-   * The listing_checkout_reservations row bound to this order — its
-   * identity and live status so a surface can tell an active hold from a
-   * released one. Null when the order took no reservation.
-   */
-  reservationId?: string | null;
-  reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
-  /**
-   * Whether the hold behind this order has lapsed, answered by the server's
-   * own clock — the database that stores the deadline and reconciles a lapsed
-   * hold through the guarded order cancel. Prefer this over comparing
-   * checkoutExpiresAt against the device clock: a phone whose clock is off
-   * reads a live hold as ended, or an ended one as live, and the pay path
-   * refuses with 410 on the server's answer, not the phone's.
-   * Absent on payloads that predate the field — surfaces fall back to the
-   * device clock rather than assuming either way.
-   */
-  reservationExpired?: boolean | null;
-  /**
-   * Server-derived ship-by deadline (ISO 8601). The seller must dispatch by
-   * this date or risk cancellation / SLA penalties. Server-computed: the
-   * latest accepted dispatch extension wins, otherwise paid_at +
-   * dispatch_sla_days.
-   */
-  shipByDate?: string | null;
-  /**
-   * Server-derived inspection window deadline (ISO 8601). Null until the
-   * order is delivered; the client renders it but never invents one.
-   */
-  inspectionDeadlineAt?: string | null;
-  /**
-   * Server-computed escrow money projection: the scheduled auto-release and
-   * the actual release timestamp (null until released), plus the read's own
-   * judgement about that money — why it has not reached the seller yet and
-   * whether the window the release sweep waits for is still open. Both are
-   * projected inside the statement that loads the order (backend
-   * src/lib/escrowRelease.ts), so the app never decides them against the
-   * phone's clock. Optional because payloads from an older backend carry
-   * neither field; absence is rendered as absence, never as 'not held'.
-   */
-  moneyProjection?: {
-    estimatedReleaseAt: string | null;
-    releasedAt: string | null;
-    escrowState?: string | null;
-    releaseWindowClosed?: boolean | null;
-  } | null;
-  /**
-   * Latest pending dispatch extension awaiting buyer response, or null.
-   * Accepted/declined extensions are folded into `shipByDate` server-side.
-   */
-  dispatchExtension?: DispatchExtension | null;
-  /**
-   * Recorded seller SLA defect flag (migration 284). Present when the
-   * platform's auto-feedback sweep detected the order past its effective
-   * ship-by while still awaiting dispatch. This is a platform flag, not a
-   * review — surfaces render it as a breach notice, never as feedback
-   * authored by the buyer.
-   */
-  slaBreach?: {
-    breachType: 'dispatch_sla';
-    shipBy: string;
-    detectedAt: string;
-  } | null;
-  /**
-   * Server-derived open-resolution flag (open protection/return/support
-   * ticket or open return case). Same predicate as the list endpoint —
-   * the detail screen should prefer this over a separately-fetched ticket
-   * store that may lag the order payload.
-   */
-  hasOpenResolution?: boolean;
-}
+export type CommerceOrder = Omit<OrderCheckoutPayload, 'verificationRequested'> &
+  Partial<Omit<OrderDetailPayload, keyof OrderCheckoutPayload | 'reservationExpired'>> &
+  OrderVerificationPointers & {
+    /** createOrder folds the POST `checkout.expired` answer in here — null
+     *  means "the server did not say", distinct from a live `false`. */
+    reservationExpired?: boolean | null;
+    /** Listing display fields. Neither the checkout nor the detail order
+     *  payload emits them (they are list-projection fields); the service
+     *  boundary normalises absence to '' / null so consumers keep the
+     *  non-optional shape they were written against — falsy, never a
+     *  fabricated title. */
+    listingTitle: string;
+    listingImageUrl: string | null;
+  };
 
 export interface ShippingQuoteItem {
   /** Same snapshot persisted with this quote and carried into its order. */
-  sellerPolicySnapshot?: SellerPolicySnapshot | null;
+  sellerPolicySnapshot?: OrderSellerPolicySnapshot | null;
   quoteId: string | null;
   quoteHash: string | null;
   expiresAt: string | null;
@@ -326,27 +242,6 @@ interface ListPaymentMethodsResponse {
   items: CommercePaymentMethod[];
 }
 
-interface CreateOrderResponse {
-  ok: true;
-  order: CommerceOrder;
-  /** POST /orders emits the listing reservation it took out alongside the
-   *  order — the checkout_expires_at TTL the buyer must pay within, and the
-   *  database's own answer about that deadline in the transaction that wrote
-   *  it (`expired`, measured by the same statement that inserted the row). */
-  checkout?: {
-    reservationId?: string;
-    expiresAt?: string | null;
-    expired?: boolean | null;
-    quoteVersion?: string;
-    quoteHash?: string;
-  };
-}
-
-interface GetOrderResponse {
-  ok: true;
-  order: CommerceOrder;
-}
-
 export interface ShippingQuoteResponse {
   ok: true;
   source: 'live' | 'fallback' | 'unavailable';
@@ -386,113 +281,17 @@ export interface CreatePaymentIntentResult {
   idempotent: boolean;
 }
 
-export interface CommerceUserOrder {
-  id: string;
-  buyerId: string;
-  sellerId: string;
-  listingId: string;
-  listingTitle: string | null;
-  listingImageUrl: string | null;
-  status: string;
-  subtotalGbp: number;
-  postageFeeGbp: number;
-  /** W30-A: the postage classification + frozen group breakdown (the
-   *  list projection emits them — receipts can label the line without
-   *  a detail fetch). Absent on pre-v2 orders. */
-  postageModel?: PostageModel;
-  postage?: PostageBreakdown | null;
-  totalGbp: number;
-  /** Units bought, from the order's frozen quote snapshot. Absent on payloads
-   *  that predate the list projection; a single unit is the default and is never
-   *  rendered as a badge. */
-  quantity?: number;
-  trackingNumber: string | null;
-  shippingProvider: string | null;
-  shippedAt: string | null;
-  deliveredAt: string | null;
-  createdAt: string;
-  buyerUsername: string | null;
-  sellerUsername: string | null;
-  /** Server-derived ship-by deadline (ISO 8601). Optional for older orders. */
-  shipByDate?: string | null;
-  /**
-   * Checkout-reservation deadline the list endpoint now emits per row —
-   * the same projection GET /orders/:id ships (reservation TTL wins over
-   * orders.checkout_expires_at). Absent on orders that took no hold.
-   */
-  checkoutExpiresAt?: string | null;
-  /** The listing_checkout_reservations row bound to this order (id + live
-   *  status) so a list row can tell an active hold from a released one. */
-  reservationId?: string | null;
-  reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
-  /** Whether the hold has lapsed — the server's answer, decided by the
-   *  database clock. Same field GET /orders/:id ships; a list row must not
-   *  decide this from the device clock. */
-  reservationExpired?: boolean | null;
-  /** Immutable purchased-service snapshot (optional for older orders). */
-  fulfilmentSnapshot?: FulfilmentSnapshot | null;
-  /** Whether a buyer-authored review exists for this order (server-derived). */
-  hasReview?: boolean;
-  /** Server-derived: an open protection claim / return / support ticket
-   *  is attached to this order. Drives the dispute badge in list rows. */
-  hasOpenResolution?: boolean;
-  /** The order's open return case and who it is waiting on. Null when there
-   *  is none; absent from older backends. */
-  returnCase?: OrderReturnCaseSummary | null;
-}
-
 /**
- * Mirrors OrderReturnCaseSummary in backend routes/returns.ts. `respondBy` is
- * the seller's response window (after it the buyer can ask for a step-in);
- * it is null whenever the case is not waiting on the seller.
- *
- * `evidenceRequested` is the other clock on the same case and cannot be derived from `awaiting`:
- * the decision is still the seller's while the buyer owes this case an attachment they were asked
- * for. Optional because the field post-dates some deployed backends; an absent value means no
- * request is standing on the case, not that one might be.
+ * One row of GET /users/:userId/orders — the canonical `OrderListItem`
+ * projection plus the client-side `quantity` hint (the list serializer does
+ * not emit it today; kept optional so surfaces that derive it locally still
+ * compile — it is never rendered as a badge when absent).
  */
-export interface OrderReturnCaseSummary {
-  id: string;
-  status: string;
-  awaiting: 'seller' | 'buyer' | null;
-  respondBy: string | null;
-  evidenceRequested?: boolean;
-}
+export type CommerceUserOrder = OrderListItem & { quantity?: number };
 
-export interface OrderParcelEvent {
-  id: number;
-  provider: string;
-  eventType:
-    | 'picked_up'
-    | 'in_transit'
-    | 'out_for_delivery'
-    | 'delivered'
-    | 'collection_confirmed'
-    | 'delivery_failed'
-    | 'returned'
-    // Discrete carrier-reported failures (migration 325). Webhook-ingested
-    // rows may still carry event_type 'delivery_failed' with the discrete
-    // kind on payload.carrierEventType — see resolveParcelFailureKind.
-    | 'lost'
-    | 'damaged'
-    // Seller-asserted drop-off for integrated-label orders — NOT carrier
-    // evidence. Written by POST /orders/:id/fulfilment/handoff-assertion.
-    | 'handoff_asserted';
-  providerEventId: string | null;
-  trackingId: string | null;
-  occurredAt: string | null;
-  receivedAt: string;
-  payload: Record<string, unknown>;
-}
-
-interface ListOrdersResponse {
-  ok: true;
+type ListOrdersResponse = Omit<UserOrdersResponse, 'items'> & {
   items: CommerceUserOrder[];
-  nextCursor: string | null;
-  /** Server-truthful count of orders needing this user's action —
-   *  a page-scoped count would under-report past page 1. */
-  needsActionCount?: number;
-}
+};
 
 export interface ListUserOrdersParams {
   role?: 'buyer' | 'seller' | 'all';
@@ -513,19 +312,7 @@ export interface ListUserOrdersResult {
   needsActionCount: number | null;
 }
 
-interface ListOrderParcelEventsResponse {
-  ok: true;
-  source: 'orders_with_parcel_events' | 'orders_status_only';
-  order: {
-    id: string;
-    status: string;
-    trackingNumber: string | null;
-    shippingProvider: string | null;
-    shippedAt: string | null;
-    deliveredAt: string | null;
-  };
-  items: OrderParcelEvent[];
-}
+type ListOrderParcelEventsResponse = OrderParcelEventsResponse;
 
 export interface CreateAddressInput {
   name: string;
@@ -567,6 +354,17 @@ export interface CreateOrderInput {
    * orders.verification_requested.
    */
   verificationRequested?: boolean;
+  /**
+   * W26-B bundle context — the same-seller sibling listing ids this
+   * checkout intends to buy together (the listingId itself may be
+   * included; the server dedupes). The server prices the seller's
+   * published bundle discount only when durable purchase evidence
+   * exists for the siblings (a 'created' sibling order with a live
+   * reservation, or a settled sibling order inside the session
+   * window), so declaring ids can never manufacture a discount.
+   * Omitted → single-item order, no bundle evaluation.
+   */
+  bundleListingIds?: string[];
 }
 
 export interface ShippingQuoteInput {
@@ -693,11 +491,16 @@ export async function createOrder(input: CreateOrderInput): Promise<CommerceOrde
 
   // Fold the reservation deadline and the server's answer about it into the
   // order shape — the checkout block is order metadata, not a separate
-  // resource the caller should have to track.
+  // resource the caller should have to track. The POST payload is the
+  // checkout projection; reservationExpired only exists on the detail
+  // projection, so read it defensively.
+  const order = payload.order as OrderCheckoutPayload & Partial<OrderDetailPayload>;
   return {
-    ...payload.order,
-    checkoutExpiresAt: payload.checkout?.expiresAt ?? payload.order.checkoutExpiresAt ?? null,
-    reservationExpired: payload.checkout?.expired ?? payload.order.reservationExpired ?? null,
+    ...order,
+    checkoutExpiresAt: payload.checkout?.expiresAt ?? order.checkoutExpiresAt ?? null,
+    reservationExpired: payload.checkout?.expired ?? order.reservationExpired ?? null,
+    listingTitle: (order as { listingTitle?: string }).listingTitle ?? '',
+    listingImageUrl: (order as { listingImageUrl?: string | null }).listingImageUrl ?? null,
   };
 }
 
@@ -752,8 +555,18 @@ export async function completeOrderCheckout(
 }
 
 export async function getOrder(orderId: string): Promise<CommerceOrder> {
-  const payload = await fetchJson<GetOrderResponse>(`/orders/${encodeURIComponent(orderId)}`);
-  return payload.order;
+  const payload = await fetchJson<OrderDetailResponse>(`/orders/${encodeURIComponent(orderId)}`);
+  // The detail projection does not join listing display fields — normalise
+  // absence to the falsy values consumers already fall back on.
+  const order = payload.order as OrderDetailPayload & {
+    listingTitle?: string;
+    listingImageUrl?: string | null;
+  };
+  return {
+    ...order,
+    listingTitle: order.listingTitle ?? '',
+    listingImageUrl: order.listingImageUrl ?? null,
+  };
 }
 
 export async function getOrderParcelEvents(orderId: string): Promise<OrderParcelEvent[]> {
@@ -764,65 +577,9 @@ export async function getOrderParcelEvents(orderId: string): Promise<OrderParcel
 }
 
 // ── Order authentication (verification pipeline) ──────────────────────────
-
-/**
- * Pipeline statuses emitted by the backend authentication pipeline
- * (backend/api/src/lib/authenticationPipeline.ts), plus two endpoint-level
- * states: 'not_requested' (order never asked for verification) and
- * 'request_pending' (the durable orders.verification_requested flag is set
- * but the Redis pipeline record is absent — post-commit create failure or
- * 90-day TTL expiry).
- */
-export type OrderAuthenticationStatus =
-  | 'not_requested'
-  | 'request_pending'
-  | 'pending_ai_triage'
-  | 'ai_triage_complete'
-  | 'pending_expert_review'
-  | 'expert_review_complete'
-  | 'pending_lab_analysis'
-  | 'lab_analysis_complete'
-  | 'authenticated'
-  | 'counterfeit'
-  | 'inconclusive'
-  | 'cancelled';
-
-export interface OrderAuthentication {
-  requested: boolean;
-  status: OrderAuthenticationStatus;
-  request: {
-    id: string;
-    listingId: string;
-    tier: 1 | 2 | 3 | 4;
-    status: OrderAuthenticationStatus;
-    createdAt: string;
-    updatedAt: string;
-    completedAt: string | null;
-    aiTriage: {
-      confidenceScore: number;
-      recommendation: 'pass' | 'review' | 'fail';
-      /** Always true — AI triage is a preliminary assessment, not a guarantee. */
-      isPreliminary: true;
-      triagedAt: string;
-    } | null;
-    expertReview: { verdict: string; completedAt: string | null } | null;
-    labReport: { result: string; submittedAt: string } | null;
-    badge: {
-      type: 'AI_VERIFIED' | 'EXPERT_VERIFIED' | 'LAB_CERTIFIED';
-      certificateId: string;
-      authenticator: string;
-      method: string;
-      confidenceLevel: number;
-      issuedAt: string;
-      expiresAt: string | null;
-    } | null;
-  } | null;
-  storage?: {
-    /** Pipeline state is Redis-backed with a 90-day TTL — not archival. */
-    persistence: 'ephemeral';
-    recordExpiresAt: string | null;
-  };
-}
+//
+// OrderAuthenticationStatus / OrderAuthentication are re-exported from
+// packages/contracts/orders — the canonical pipeline projection.
 
 export async function getOrderAuthentication(
   orderId: string
@@ -843,25 +600,8 @@ export async function getOrderAuthentication(
 // that an item differs from its listing but could not accept it or ask for the
 // refund inside the window — the decision existed only in the browser.
 
-export type OrderVerificationVerdict = 'matches' | 'differs_acceptable' | 'differs_drastically';
-
-export type OrderVerificationBuyerDecision = 'accepted' | 'refund_requested' | 'auto_refund';
-
-export interface OrderVerificationRecord {
-  recordId: string;
-  path: 'remote_check' | 'pre_verified';
-  status: string;
-  method: string | null;
-  verdict: OrderVerificationVerdict | null;
-  verdictNotes: string | null;
-  authenticityResult: 'authentic' | 'counterfeit' | 'inconclusive' | null;
-  /** Open buyer-decision window — set only on a differs_* verdict. */
-  buyerDecisionDueAt: string | null;
-  buyerDecision: OrderVerificationBuyerDecision | null;
-  buyerDecidedAt: string | null;
-  certificateId: string | null;
-  dispatchReleasedAt: string | null;
-}
+// OrderVerificationVerdict / OrderVerificationBuyerDecision /
+// OrderVerificationRecord are re-exported from packages/contracts/orders.
 
 interface OrderVerificationWire {
   recordId?: string;
@@ -951,46 +691,8 @@ export async function requestOrderVerificationRefund(
 // inside the show recording. `receipt: null` means the order was not a
 // live sale — an honest absence, not an error.
 
-/** Clip verdicts the API emits — each non-'available' state is an honest
- *  reason, never a fabricated clip. */
-export type SaleReceiptClipStatus =
-  | 'available'
-  | 'pending'
-  | 'no_recording'
-  | 'recording_disabled'
-  | 'expired';
-
-export interface SaleReceiptTimelineEntry {
-  type: string;
-  at: string;
-  actorId?: string | null;
-  amountGbp?: number | null;
-  orderId?: string | null;
-  extensionCount?: number | null;
-}
-
-export interface OrderSaleReceipt {
-  orderId: string;
-  lotId: string;
-  sessionId: string;
-  sessionTitle: string;
-  listingId: string;
-  lotNumber: number;
-  soldAt: string;
-  salePriceGbp: number;
-  currency: string;
-  receiptExpiresAt: string | null;
-  expired: boolean;
-  issuedAt?: string | null;
-  clip: {
-    status: SaleReceiptClipStatus;
-    url: string | null;
-    startSeconds: number | null;
-    endSeconds: number | null;
-    source: 'session_recording' | null;
-  };
-  timeline: SaleReceiptTimelineEntry[];
-}
+// SaleReceiptClipStatus / SaleReceiptTimelineEntry / OrderSaleReceipt are
+// re-exported from packages/contracts/orders — the canonical receipt shape.
 
 /** Resolves null for a non-live order and for a non-party read (403/404) —
  *  the section simply stays hidden; other errors propagate to the caller. */

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { listAuctions } from '../../services/marketApi';
+import { useDebouncedValue } from '../useDebouncedValue';
 import {
   createSearchState,
   IDLE_SEARCH_STATE,
@@ -13,6 +14,9 @@ import {
 } from '../../utils/auctionHomeLogic';
 
 const RECENT_AUCTION_SEARCHES_KEY = '@thryftverse_recent_auction_searches';
+
+/** Trailing-edge delay before a settled query/scope/sort fires listAuctions. */
+const AUCTION_SEARCH_DEBOUNCE_MS = 400;
 
 export interface UseAuctionSearchResult {
   searchOverlayVisible: boolean;
@@ -41,7 +45,6 @@ export function useAuctionSearch({
   const [searchOverlayVisible, setSearchOverlayVisible] = useState(false);
   const [searchState, setSearchState] = useState<AuctionSearchState>(IDLE_SEARCH_STATE);
   const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [isLoadingMoreSearch, setIsLoadingMoreSearch] = useState(false);
 
   // ── Recent auction searches (persisted, per audit doc 07) ──
@@ -73,10 +76,24 @@ export function useAuctionSearch({
 
   const searchReqIdRef = useRef(0);
 
+  // The fetch debounce covers the query AND the scope/sort it is issued
+  // with: any of the three moving restarts the same trailing-edge window,
+  // exactly like the hand-rolled effect timer this replaces. The composite
+  // is memoized so unrelated renders cannot keep resetting the window.
+  const searchInputs = useMemo(
+    () => ({ query: searchQuery, scope: browseState.scope, sort: browseState.sort }),
+    [searchQuery, browseState.scope, browseState.sort],
+  );
+  const debouncedSearchInputs = useDebouncedValue(searchInputs, AUCTION_SEARCH_DEBOUNCE_MS);
+
+  // `debouncedQuery` was always written in lockstep with `searchQuery`
+  // (handleSearchChange/handleClearSearch set both to the same text), so
+  // the value consumers saw is unchanged — only the fetch is debounced now.
+  const debouncedQuery = searchQuery;
+
   const handleSearchChange = useCallback((text: string) => {
     searchReqIdRef.current++;
     setSearchQuery(text);
-    setDebouncedQuery(text);
     if (text.trim().length === 0) {
       setSearchState(IDLE_SEARCH_STATE);
     } else {
@@ -88,36 +105,33 @@ export function useAuctionSearch({
   const handleClearSearch = useCallback(() => {
     searchReqIdRef.current++;
     setSearchQuery('');
-    setDebouncedQuery('');
     setSearchState(IDLE_SEARCH_STATE);
     setPaginationError(null);
   }, [setPaginationError]);
 
   useEffect(() => {
-    if (debouncedQuery.trim().length === 0) {
+    const d = debouncedSearchInputs;
+    if (d.query.trim().length === 0) {
       setSearchState(IDLE_SEARCH_STATE);
       return;
     }
-    const timer = setTimeout(() => {
-      const reqId = ++searchReqIdRef.current;
-      setSearchState(createSearchState(debouncedQuery, 'loading'));
-      listAuctions({ query: debouncedQuery, status: scopeToApiStatus(browseState.scope), sort: sortToApiSort(browseState.sort) ?? 'endingSoon', limit: 30 })
-        .then((result) => {
-          if (reqId !== searchReqIdRef.current) return;
-          const items = result.items.map(toViewModel);
-          setSearchState(createSearchState(debouncedQuery, items.length > 0 ? 'ready' : 'empty', items, result.nextCursor));
-          // Persist recent search only when results are found
-          if (items.length > 0) {
-            void saveRecentSearch(debouncedQuery.trim());
-          }
-        })
-        .catch(() => {
-          if (reqId !== searchReqIdRef.current) return;
-          setSearchState(createSearchState(debouncedQuery, 'error'));
-        });
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [debouncedQuery, browseState.scope, browseState.sort, saveRecentSearch]);
+    const reqId = ++searchReqIdRef.current;
+    setSearchState(createSearchState(d.query, 'loading'));
+    listAuctions({ query: d.query, status: scopeToApiStatus(d.scope), sort: sortToApiSort(d.sort) ?? 'endingSoon', limit: 30 })
+      .then((result) => {
+        if (reqId !== searchReqIdRef.current) return;
+        const items = result.items.map(toViewModel);
+        setSearchState(createSearchState(d.query, items.length > 0 ? 'ready' : 'empty', items, result.nextCursor));
+        // Persist recent search only when results are found
+        if (items.length > 0) {
+          void saveRecentSearch(d.query.trim());
+        }
+      })
+      .catch(() => {
+        if (reqId !== searchReqIdRef.current) return;
+        setSearchState(createSearchState(d.query, 'error'));
+      });
+  }, [debouncedSearchInputs, saveRecentSearch]);
 
   useEffect(() => {
     return () => { searchReqIdRef.current++; };

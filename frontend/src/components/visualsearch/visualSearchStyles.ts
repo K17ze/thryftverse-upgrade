@@ -129,7 +129,7 @@ export function createVisualSearchStyles(colors: ThemeColors) {
     color: colors.textMuted },
   suggestionChip: {
     paddingHorizontal: Space.xsSm,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.full,
     backgroundColor: colors.surfaceAlt },
   suggestionText: {

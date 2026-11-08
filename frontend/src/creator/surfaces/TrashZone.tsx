@@ -24,7 +24,6 @@ import Reanimated, {
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
-
 import { Space, Radius } from '../../theme/designTokens';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';

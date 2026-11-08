@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   },
   topicContent: {
     flex: 1,
-    gap: 3,
+    gap: Space.xxsXs,
   },
   topicTitle: {
     fontSize: TypographyV2.bodyStrong.size,

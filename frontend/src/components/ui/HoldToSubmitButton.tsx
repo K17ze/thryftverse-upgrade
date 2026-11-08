@@ -8,7 +8,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/05 §Review & Confirm + 07 §Motion.
  */
-
 import React, { useRef, useCallback, useState } from 'react';
 import { View, Pressable, StyleSheet, AccessibilityInfo } from 'react-native';
 import Reanimated, {

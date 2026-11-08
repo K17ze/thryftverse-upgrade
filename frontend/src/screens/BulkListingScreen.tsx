@@ -13,10 +13,9 @@ import Reanimated, {
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { NativeStackScreenProps, type RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
@@ -36,7 +35,7 @@ import { useTaxonomy } from '../context/TaxonomyContext';
 import type { TaxonomyNode } from '../contracts/taxonomy';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { useFormattedPrice } from '../hooks/useFormattedPrice';
+import { PriceInput } from '../components/price/PriceInput';
 import { haptics } from '../utils/haptics';
 import { makeStableId } from '../utils/createStableId';
 import {
@@ -682,7 +681,6 @@ const BulkRow = React.memo(function BulkRow({
   onPriceChange,
   onEdit,
   onDelete }: RowProps) {
-  const { currencySymbol } = useFormattedPrice();
   const statusLabel = statusLabelFor(item.status);
   const statusColor = colors[STATUS_COLOR[item.status]];
   const reducedMotion = useReducedMotion();
@@ -725,18 +723,17 @@ const BulkRow = React.memo(function BulkRow({
               accessibilityLabel={t('bulkListing.a11y.editTitle')}
             />
           </View>
-          <View style={styles.rowPriceRow}>
-            <Text style={[styles.pricePrefix, { color: colors.textMuted }]}>{currencySymbol}</Text>
-            <TextInput
-              style={[styles.rowPriceInput, { color: colors.textPrimary }]}
-              value={item.price > 0 ? String(item.price) : ''}
-              placeholder="0.00"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-              onChangeText={onPriceChange}
-              accessibilityLabel={t('bulkListing.a11y.editPrice')}
-            />
-          </View>
+          {/* Shared money entry — `item.price` publishes as `priceGbp`
+              verbatim, so the field is GBP-denominated (currency glyph
+              inside the field, DEP-048). */}
+          <PriceInput
+            variant="field"
+            currencyCode="GBP"
+            value={item.price > 0 ? String(item.price) : ''}
+            placeholder="0.00"
+            onChangeText={onPriceChange}
+            accessibilityLabel={t('bulkListing.a11y.editPrice')}
+          />
           <View style={styles.rowStatusRow}>
             <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
             <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
@@ -844,7 +841,6 @@ function DraftForm({
   onSave,
   onCancel,
   isEditing }: DraftFormProps) {
-  const { currencySymbol, currencyCode } = useFormattedPrice();
   const validation = validateBulkListing(form, { categories });
 
   return (
@@ -861,6 +857,7 @@ function DraftForm({
               <CachedImage uri={uri} style={styles.photoImg} containerStyle={styles.photoImgWrap} contentFit="cover" />
               <AnimatedPressable
                 style={[styles.photoRemove, { backgroundColor: colors.danger }]}
+                hitSlop={HitSlop.around(Space.md + 2)}
                 onPress={() => onRemovePhoto(i)}
                 accessibilityRole="button"
                 accessibilityLabel={t('bulkListing.a11y.removePhoto')}
@@ -902,20 +899,25 @@ function DraftForm({
       />
 
       <View style={styles.fieldRow}>
-        <AppInput
-          label={t('bulkListing.field.price', { code: currencyCode })}
-          value={form.price > 0 ? String(form.price) : ''}
-          onChangeText={(text) => {
-            // Strict single parse — a multi-dot entry is NaN, never
-            // silently truncated into a price the seller didn't type.
-            const numeric = Number(text.replace(/[^0-9.]/g, ''));
-            setForm((prev) => ({ ...prev, price: Number.isFinite(numeric) ? numeric : 0 }));
-          }}
-          placeholder="0.00"
-          keyboardType="decimal-pad"
-          prefix={currencySymbol}
-          containerStyle={[styles.field, { flex: 1 }]}
-        />
+        {/* `form.price` publishes as `priceGbp` verbatim — GBP entry. */}
+        <View style={[styles.field, { flex: 1 }]}>
+          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>
+            {t('bulkListing.field.price', { code: 'GBP' })}
+          </Text>
+          <PriceInput
+            variant="field"
+            currencyCode="GBP"
+            value={form.price > 0 ? String(form.price) : ''}
+            onChangeText={(text) => {
+              // Strict single parse — a multi-dot entry is NaN, never
+              // silently truncated into a price the seller didn't type.
+              const numeric = Number(text.replace(/[^0-9.]/g, ''));
+              setForm((prev) => ({ ...prev, price: Number.isFinite(numeric) ? numeric : 0 }));
+            }}
+            placeholder="0.00"
+            accessibilityLabel={t('bulkListing.a11y.editPrice')}
+          />
+        </View>
         <AppInput
           label={t('bulkListing.field.brand')}
           value={form.brand ?? ''}
@@ -1089,24 +1091,13 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       padding: 0 },
-    rowPriceRow: {
-      flexDirection: 'row',
-      alignItems: 'center' },
-    pricePrefix: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    rowPriceInput: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      padding: 0,
-      minWidth: Space.xxl + Space.xs },
     rowStatusRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xsSm },
     statusDot: {
-      width: Space.xxs + 1,
-      height: Space.xxs + 1,
+      width: Space.xxsXs,
+      height: Space.xxsXs,
       borderRadius: Radius.sm },
     statusText: {
       fontSize: TypographyV2.meta.size,

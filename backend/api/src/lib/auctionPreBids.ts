@@ -23,7 +23,11 @@
 // bids been live — a winner only ever pays one increment over the
 // runner-up ceiling, capped by their own.
 
-import { resolveProxyBidPlan, type ProxyBidPlanRow } from './auctionProxyBidding.js';
+import {
+  resolveEffectiveBidIncrementGbp,
+  resolveProxyBidPlan,
+  type ProxyBidPlanRow,
+} from './auctionProxyBidding.js';
 import { roundTo } from './workerHelpers.js';
 
 export type PreBidRecord = {
@@ -57,9 +61,14 @@ export type PreBidFoldPlan = {
 };
 
 /** The minimum a pre-bid may commit — identical to the first live bid's
- *  floor: the opening price plus the configured increment. */
+ *  floor: the opening price plus its price-scaled increment (bounded by the
+ *  seller's configured minimum). */
 export function preBidOpeningFloorGbp(startingBidGbp: number, minIncrementGbp: number): number {
-  return roundTo(startingBidGbp + Math.max(minIncrementGbp, 0.01), 2);
+  const openingIncrement = resolveEffectiveBidIncrementGbp({
+    currentBidGbp: startingBidGbp,
+    sellerMinIncrementGbp: minIncrementGbp,
+  });
+  return roundTo(startingBidGbp + openingIncrement, 2);
 }
 
 /**
@@ -75,15 +84,13 @@ export function preBidOpeningFloorGbp(startingBidGbp: number, minIncrementGbp: n
  * commitment, recorded honestly) — the incumbent's armed ceiling either
  * defends it away or the pre-bid's own ceiling takes over.
  */
-export function planPreBidFold(preBids: PreBidRecord[], incrementGbp: number): PreBidFoldPlan {
-  const increment = roundTo(Math.max(incrementGbp, 0.01), 2);
+export function planPreBidFold(preBids: PreBidRecord[], sellerMinIncrementGbp: number): PreBidFoldPlan {
   const rows: PreBidFoldPlanRow[] = [];
   // Accumulated folded ledger — the leader is the (amount DESC,
   // insertion order DESC) top row, identical to the wire's
   // ORDER BY amount_gbp DESC, id DESC over auction_bids.
   const ledger: { bidderId: string; amountGbp: number; ceilingGbp: number }[] = [];
   let currentBidGbp = 0;
-  let leadingBidderId: string | null = null;
 
   const topLedgerRow = () => {
     let top: { bidderId: string; amountGbp: number; ceilingGbp: number } | null = null;
@@ -95,11 +102,18 @@ export function planPreBidFold(preBids: PreBidRecord[], incrementGbp: number): P
 
   for (const preBid of preBids) {
     const top = topLedgerRow();
+    // The tier can change during this fold as the standing price rises. Resolve
+    // the next challenge from the same current-price rule the live bid route
+    // uses, while preserving the seller's configured minimum as a floor.
+    const incrementGbp = resolveEffectiveBidIncrementGbp({
+      currentBidGbp,
+      sellerMinIncrementGbp,
+    });
     const plan = resolveProxyBidPlan({
       bidderId: preBid.bidderId,
       amountGbp: preBid.amountGbp,
       maxBidGbp: preBid.maxBidGbp,
-      incrementGbp: increment,
+      incrementGbp,
       topBidderId: top?.bidderId ?? null,
       topCeilingGbp: top?.ceilingGbp ?? null,
     });
@@ -118,11 +132,21 @@ export function planPreBidFold(preBids: PreBidRecord[], incrementGbp: number): P
         ceilingGbp: planRow.maxBidGbp ?? planRow.amountGbp,
       });
     }
-    currentBidGbp = plan.currentBidGbp;
-    leadingBidderId = plan.leadingBidderId;
+    // A later scheduled commitment can be below the price already established
+    // by an earlier folded bid. It still belongs in the ledger, but it cannot
+    // pull the standing price backwards; live bid placement rejects that same
+    // move at the minimum-next-bid gate.
+    currentBidGbp = Math.max(currentBidGbp, plan.currentBidGbp);
   }
 
-  return { rows, currentBidGbp, leadingBidderId };
+  // Match the database leader query exactly: amount DESC, then newest ledger
+  // insertion on ties. This keeps the planner's winner echo aligned with the
+  // rows the settlement sweep will later inspect.
+  return {
+    rows,
+    currentBidGbp,
+    leadingBidderId: topLedgerRow()?.bidderId ?? null,
+  };
 }
 
 // ── Placement / cancellation decisions (pure) ────────────────────────
@@ -173,13 +197,32 @@ export function evaluatePreBidPlacement(input: {
       error: 'Pre-bids can only be placed while the auction is scheduled.',
     };
   }
+  // Keep malformed monetary state out of the planner and database even if a
+  // caller bypasses the HTTP schema. NaN is especially dangerous here because
+  // every comparison against it is false, which would otherwise let a
+  // non-finite commitment pass both the opening-floor and Buy Now guards.
+  if (
+    !Number.isFinite(input.amountGbp)
+    || !Number.isFinite(input.startingBidGbp)
+    || !Number.isFinite(input.minIncrementGbp)
+    || (input.maxBidGbp !== null && !Number.isFinite(input.maxBidGbp))
+    || (input.buyNowPriceGbp !== null && !Number.isFinite(input.buyNowPriceGbp))
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'PREBID_INVALID_AMOUNT',
+      error: 'Pre-bid amounts must be finite GBP values.',
+    };
+  }
   const minimumPreBidGbp = preBidOpeningFloorGbp(input.startingBidGbp, input.minIncrementGbp);
+  const openingIncrementGbp = roundTo(minimumPreBidGbp - input.startingBidGbp, 2);
   if (input.amountGbp < minimumPreBidGbp) {
     return {
       ok: false,
       status: 400,
       code: 'PREBID_BELOW_MINIMUM',
-      error: `Pre-bid must be at least ${minimumPreBidGbp.toFixed(2)} GBP (starting bid ${input.startingBidGbp.toFixed(2)} GBP + min increment ${Math.max(input.minIncrementGbp, 0.01).toFixed(2)} GBP)`,
+      error: `Pre-bid must be at least ${minimumPreBidGbp.toFixed(2)} GBP (starting bid ${input.startingBidGbp.toFixed(2)} GBP + minimum increment ${openingIncrementGbp.toFixed(2)} GBP)`,
       minimumPreBidGbp,
     };
   }
@@ -261,7 +304,7 @@ export type PreBidFoldOutcome = {
  */
 export async function foldDueAuctionPreBids(
   client: Queryable,
-  input: { auctionId: string; minIncrementGbp: number },
+  input: { auctionId: string; sellerMinIncrementGbp: number },
 ): Promise<PreBidFoldOutcome> {
   const pending = await client.query<{
     id: number;
@@ -295,7 +338,7 @@ export async function foldDueAuctionPreBids(
           ? row.created_at.toISOString()
           : String(row.created_at),
     })),
-    input.minIncrementGbp,
+    input.sellerMinIncrementGbp,
   );
 
   // Insert the resolved rows in plan order — auction_sequence assigns

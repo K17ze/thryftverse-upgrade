@@ -11,7 +11,6 @@ import {
   unlikeLookOnApi,
   saveLookOnApi,
   unsaveLookOnApi } from '../../services/looksApi';
-
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';

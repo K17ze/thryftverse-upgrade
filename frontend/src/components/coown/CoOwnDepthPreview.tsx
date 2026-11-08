@@ -7,7 +7,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/05 §1 (Expanded → DEPTH IMPACT).
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';

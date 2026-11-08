@@ -4,6 +4,10 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, AspectRatio, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
+// Static placeholders by design (same choice as CoOwnSkeletons and
+// ProductDetailSkeleton): geometry-matched `surfaceAlt` blocks, shimmer
+// opt-in per surface — the shared sweep grammar lives in
+// flagship/skeleton/shimmerSweep.tsx (UX-polish audit P1-2).
 export function AuctionSkeletons() {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -94,7 +98,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => {
   attentionStrip: {
     // The live strip: a Control.row band with its published smPlus padding
     // above and below (AuctionAttentionStrip pairs with it at load).
-    minHeight: Control.row + Space.smPlus + Space.smPlus,
+    minHeight: Control.row + Space.mdLg,
     borderRadius: Radius.md,
     backgroundColor: SKELETON_BG,
   },
@@ -107,7 +111,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => {
     width: 80,
     // Mirrors the live rail's construction (label baseline + symmetric
     // padding), which its own file describes the same way.
-    height: TypographyV2.body.lineHeight + Space.md + Space.md,
+    height: TypographyV2.body.lineHeight + Space.xl,
     borderRadius: Radius.sm,
     backgroundColor: SKELETON_BG,
   },

@@ -16,7 +16,6 @@
  * data); metrics:null inside a loaded payload renders the honest
  * "no 90-day history" row — never a fabricated score.
  */
-
 import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -250,7 +249,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
                     key={defect.metric}
                     onPress={() => setAppealMetric(defect.metric)}
                     activeOpacity={0.7}
-                    scaleValue={0.99}
+                    scaleValue={0.985}
                     hapticFeedback="selection"
                     accessibilityRole="button"
                     accessibilityLabel={`Appeal ${defectMeta(defect.metric).label}`}
@@ -278,7 +277,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
                   key={ground.key}
                   onPress={() => setAppealGrounds(ground.key)}
                   activeOpacity={0.7}
-                  scaleValue={0.99}
+                  scaleValue={0.985}
                   hapticFeedback="selection"
                   accessibilityRole="button"
                   accessibilityLabel={`Grounds: ${ground.label}`}

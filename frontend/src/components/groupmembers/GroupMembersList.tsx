@@ -2,7 +2,6 @@
  * GroupMembersList — the member directory: hairline-divided member rows or
  * the empty-search state. Extracted verbatim from GroupMembersScreen.
  */
-
 import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import { AppIcon } from '../common/AppIcon';

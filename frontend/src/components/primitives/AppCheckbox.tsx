@@ -7,7 +7,6 @@ import Reanimated, {
   withSpring,
   interpolateColor } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useHaptics } from '../../platform/haptics';

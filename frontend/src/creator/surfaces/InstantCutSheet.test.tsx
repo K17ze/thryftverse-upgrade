@@ -49,7 +49,6 @@ vi.mock('../look/layout/LayoutPreviewRenderer', () => ({
 vi.mock('../../components/common/AppIcon', () => ({
   AppIcon: (props: Record<string, unknown>) => React.createElement('AppIcon', props),
 }));
-
 import { InstantCutSheet } from './InstantCutSheet';
 
 function mount({ visible = true, onClose = vi.fn(), onPublish = vi.fn(), onOpenEditor = vi.fn() } = {}) {

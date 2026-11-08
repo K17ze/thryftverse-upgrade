@@ -5,6 +5,7 @@
  */
 
 import type { Conversation, Message } from '../../domain/conversation';
+import { formatShortDate } from '../../utils/dateFormat';
 import type { GroupInviteLink } from '../../services/chatApi';
 import type { GroupInfoHeroMember } from '../groupchat/GroupInfoHero';
 import type { GroupMediaStripItem } from '../groupchat/GroupMediaStrip';
@@ -30,7 +31,7 @@ export type GroupInfoMediaItem = GroupInfoRemoteMedia | Message;
 export function formatInviteDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString();
+  return isNaN(d.getTime()) ? '—' : formatShortDate(d);
 }
 
 /** Format creation date */

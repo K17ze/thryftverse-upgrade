@@ -3,7 +3,6 @@
  * winner checkout when the viewer won) and the single contained panel with
  * current lot, price, and bid / buy-now actions.
  */
-
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

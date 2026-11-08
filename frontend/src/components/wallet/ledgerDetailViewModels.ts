@@ -17,11 +17,36 @@ export interface LedgerDetailRow {
   copyable?: boolean;
 }
 
+/**
+ * The state a ledger entry is in, stated rather than assumed.
+ *
+ * Robinhood's shipped ledger models cash movement as a pending→settled
+ * machine where reserved-withdrawal, settled and reversed are distinct
+ * states (.flagship/references/evidence/robinhood.md — "reserved-withdrawal,
+ * settled and reversed are distinct ledger states, surfaced in
+ * cash/transaction/ui"). Thryftverse's wallet_ledger carries the same
+ * three withdrawal kinds (migration 363), so the detail sheet must say
+ * which one it is looking at instead of stamping every entry "posted".
+ * Everything else on this ledger is a committed double-entry row — 'posted'
+ * is the honest label for it.
+ */
+export type LedgerEntryStatus = 'posted' | 'reserved' | 'settled' | 'reversed';
+
+const KIND_STATUS: Record<string, LedgerEntryStatus> = {
+  WITHDRAWAL_RESERVED: 'reserved',
+  WITHDRAWAL_SETTLED: 'settled',
+  WITHDRAWAL_REVERSED: 'reversed',
+};
+
+export function ledgerEntryStatus(kind: string): LedgerEntryStatus {
+  return KIND_STATUS[kind] ?? 'posted';
+}
+
 export interface LedgerDetail {
   kindLabelKey: string;
   direction: 'credit' | 'debit';
   signedAmountDisplay: string;
-  status: 'posted';
+  status: LedgerEntryStatus;
   rows: LedgerDetailRow[];
 }
 
@@ -71,6 +96,6 @@ export function buildLedgerDetail(
     kindLabelKey: getLedgerKindMeta(item.kind).label,
     direction,
     signedAmountDisplay,
-    status: 'posted',
+    status: ledgerEntryStatus(item.kind),
     rows };
 }

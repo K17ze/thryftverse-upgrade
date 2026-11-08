@@ -1,8 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-
 import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
@@ -374,7 +373,7 @@ export function OfferRow({
         onPress={() => onPress(offer)}
         disabled={isActing}
         activeOpacity={0.7}
-        scaleValue={0.99}
+        scaleValue={0.985}
         hapticFeedback={isActing ? undefined : "light"}
         accessibilityRole="button"
         accessibilityLabel={a11y}
@@ -420,7 +419,7 @@ export function OfferRow({
               <Text
                 style={[styles.holdText, { color: holdLapsed ? colors.warningText : colors.textMuted }]}
                 numberOfLines={2}
-                maxFontSizeMultiplier={2}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
               >
                 {holdMessage}
               </Text>

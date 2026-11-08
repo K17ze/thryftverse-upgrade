@@ -4,7 +4,7 @@ import { AppIcon } from '../common/AppIcon';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { t } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatDeadlineDateTime } from '../../utils/dateFormat';
@@ -82,7 +82,7 @@ export function InspectionBanner({
               { color: colors.textSecondary },
               windowDate !== null ? styles.inspectionTabular : null,
             ]}
-            maxFontSizeMultiplier={2}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.content}
           >
             {copyKey === null
               ? tCommerce('order.escrowReleasedToSeller')

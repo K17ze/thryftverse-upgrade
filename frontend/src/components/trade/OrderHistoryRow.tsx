@@ -205,7 +205,7 @@ export function OrderHistoryRow({
               <Meta style={styles.receiptToggleLabel}>Receipt</Meta>
               <AppIcon
                 name={isReceiptOpen ? 'chevron-up' : 'chevron-down'}
-                size={13}
+                size={IconSize.xs}
                 color="textMuted"
                 decorative
               />

@@ -56,7 +56,7 @@ export function EmojiReactionsBar({
         accessibilityState={{ selected: isActive }}
         accessibilityLabel={t('conversation.reactWith', { emoji })}
         activeOpacity={0.7}
-        scaleValue={0.9}
+        scaleValue={0.97}
         hapticFeedback="light"
       >
         <Caption style={styles.emoji}>{emoji}</Caption>
@@ -81,9 +81,9 @@ export function EmojiReactionsBar({
           onPress={() => setExpanded((v) => !v)}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
-          accessibilityLabel={expanded ? 'Fewer reactions' : 'More reactions'}
+          accessibilityLabel={expanded ? t('conversation.fewerReactions') : t('conversation.moreReactions')}
           activeOpacity={0.7}
-          scaleValue={0.9}
+          scaleValue={0.97}
           hapticFeedback="light"
         >
           <Caption color={expanded ? colors.brand : colors.textMuted} style={styles.plus}>

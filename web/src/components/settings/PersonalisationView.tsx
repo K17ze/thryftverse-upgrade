@@ -225,7 +225,7 @@ export function PersonalisationView() {
         ) : (
           <div role="status" aria-busy aria-label="Loading discovery preferences">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-13 w-full rounded-none" />
+              <Skeleton key={i} className="h-12 w-full rounded-none" />
             ))}
           </div>
         )}

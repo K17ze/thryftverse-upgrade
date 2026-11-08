@@ -20,7 +20,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, type ViewStyle } from 'react-native';
-
 import {
   Space,
   Radius,

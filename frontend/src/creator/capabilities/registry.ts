@@ -103,7 +103,11 @@ export const CAPABILITY_REGISTRY: Record<string, CreatorCapability> = {
     editor: 'preview-only',
     viewer: 'hidden', // unverified end-to-end
     export: 'hidden',
-    backend: 'hidden', // metadata only
+    // Backend DOES render speed/speedCurve — compositionRenderer routes
+    // them to the FFmpeg transcode path (setpts/atempo chains). The
+    // column stays honest at 'supported'; advertisement is still gated
+    // by editor 'preview-only' + viewer 'hidden' above.
+    backend: 'supported',
   },
 
   // ── Image effects ──
@@ -118,7 +122,12 @@ export const CAPABILITY_REGISTRY: Record<string, CreatorCapability> = {
   videoEffect: {
     id: 'videoEffect',
     mediaKinds: ['video'],
-    editor: 'hidden', // native video path does not fully render Skia effects
+    // Hidden: per-pixel video effects require the Skia frame path
+    // (skiaVideoFrames), which is itself gated — Skia's useVideo renders
+    // frames only (no audio pipeline, no playback-rate control), so
+    // enabling it would drop video audio and break speed edits. Revisit
+    // only when a frame+audio renderer path exists.
+    editor: 'hidden',
     viewer: 'hidden',
     export: 'hidden',
     backend: 'hidden', // stored only, not rendered
@@ -128,6 +137,11 @@ export const CAPABILITY_REGISTRY: Record<string, CreatorCapability> = {
   skiaVideoFrames: {
     id: 'skiaVideoFrames',
     mediaKinds: ['video'],
+    // Hidden: evaluated against @shopify/react-native-skia 2.6.2 —
+    // useVideo exposes frame seek/pause/volume but NO audio output and
+    // NO playback-rate option. The native VideoView path carries both;
+    // switching would silently mute video and desync speed edits. The
+    // gate stays until a renderer offers frame access WITH audio.
     editor: 'hidden', // gate until parity passes
     viewer: 'hidden',
     export: 'hidden',
@@ -319,7 +333,14 @@ export const CAPABILITY_REGISTRY: Record<string, CreatorCapability> = {
     editor: 'preview-only', // local preview only
     viewer: 'hidden', // viewer fallback to original crop
     export: 'hidden',
-    backend: 'hidden', // mask asset upload not implemented
+    // Backend DOES persist + render image cutouts: the mask PNG uploads
+    // as a 'mask'-role media reference (maskMediaAssetId →
+    // mediaReferenceWalker) and compositionRenderer bakes it via a
+    // sharp dest-in composite. Scoped to image media — the video
+    // filtergraph does not burn alpha masks, which is why
+    // mediaKinds stays ['image']. Advertisement remains gated by
+    // editor 'preview-only' + viewer 'hidden' above.
+    backend: 'supported',
   },
 
   // ── Draft crash recovery ──

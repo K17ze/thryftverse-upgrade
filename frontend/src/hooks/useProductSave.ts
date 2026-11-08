@@ -23,10 +23,12 @@ export function useProductSave(itemId: string, onOrganize?: () => void) {
     const nextSaved = !useStore.getState().isSavedProduct(itemId);
     inFlight.current = true;
     setPending(true);
-    haptic.light();
     try {
       const result = await setSavedProduct(itemId, nextSaved);
       if (currentItem.current !== itemId) return;
+      // Semantic haptic on confirmed outcome only: 'save' pattern for a
+      // new save, light tap for removal. Nothing fires on failure.
+      if (nextSaved) haptic.patterns.save(); else haptic.light();
       if (nextSaved) ProductAnalytics.itemSave(itemId);
       show(nextSaved ? (result.persisted ? 'Saved' : 'Saved on this device') : 'Removed from Saved',
         result.persisted ? 'success' : 'info',

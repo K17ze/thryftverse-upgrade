@@ -155,7 +155,6 @@ export interface CreatorContextValue {
     contentFit?: 'cover' | 'contain' | 'fill';
     videoDurationMs?: number | null;
   }) => void;
-  autoArrangeLook: (layout?: 'hero' | 'pair' | 'dominant' | 'collage') => void;
 
   // ── Multi-clip capture → poster composition ────────────────────────
   // Creates a new poster composition from a set of captured clips. Each
@@ -475,13 +474,9 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     addLookMedia,
     addLookProduct,
     swapLookAsset,
-    autoArrangeLook,
   } = useLookIntents({
     document,
     documentRef,
-    setDocumentState,
-    pushHistory,
-    setIsDirty,
     addLayer,
     updateLayer,
   });
@@ -585,7 +580,6 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       addLookMedia,
       addLookProduct,
       swapLookAsset,
-      autoArrangeLook,
       createCompositionFromClips,
       // ── Durable project store integration ──
       projectStore: projectStoreRef.current,
@@ -665,7 +659,6 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       addLookMedia,
       addLookProduct,
       swapLookAsset,
-      autoArrangeLook,
       createCompositionFromClips,
       projectStoreRef.current,
       assetRegistryRef.current,

@@ -26,7 +26,6 @@
  * fact: it renders only when the host can open it, because naming a thing the
  * reader cannot reach is a tease, not information.
  */
-
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '../common/AppIcon';

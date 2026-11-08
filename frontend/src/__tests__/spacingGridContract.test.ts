@@ -1,7 +1,7 @@
 /**
  * The published spacing grid is a contract, not a suggestion.
  *
- * frontend/src/theme/designTokens.ts publishes Space with twelve steps - 2, 4, 6, 8, 10, 12,
+ * frontend/src/theme/designTokens.ts publishes Space with thirteen steps - 2, 3, 4, 6, 8, 10, 12,
  * 16, 20, 24, 32, 40, 48 - and describes each one's purpose in its own comment. A component that
  * writes `gap: 7` or `paddingHorizontal: 14` invents a step the system does not have, and screens assembled from
  * invented steps have no visible rhythm: adjacent gaps one or two pixels apart read as noise, which
@@ -85,6 +85,12 @@ const nearestStep = (value: number) => {
  * not a fix to a failing test.
  */
 const OFF_GRID_REGISTER = {
+  // The midpoint of xxs(2) and xs(4) — compound name per the scale's naming
+  // rule. Depop names space_3dp outright in its dimens (nov03 resources dump:
+  // its space_N series runs 1,2,3,4,5,6,7,8,9,10,11,12), and 11 call sites
+  // already wrote gap: 3 as the dense meta-stack step (chat bubble meta,
+  // coown card internals).
+  xxsXs: 3,
   // The midpoint of xs(4) and sm(8). Every reference application ships 6dp as a
   // named step — Depop space_6dp x35, eBay x34, Pinterest x144, Snapchat x90 in
   // the decoded arsc histograms (.flagship/w89/reference-dimension-tables.txt) —

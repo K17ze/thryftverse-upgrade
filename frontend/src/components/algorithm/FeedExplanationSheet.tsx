@@ -22,7 +22,6 @@
  * - Full accessibilityLabel / accessibilityRole / accessibilityHint
  * - Confidence label is announced as text (not a percentage)
  */
-
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
@@ -34,13 +33,13 @@ import { BottomSheet } from '../BottomSheet';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
+import { FlagshipState } from '../flagship/FlagshipState';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { Control, LetterSpacing, Radius, Space, Stroke, ThumbSize } from '../../theme/designTokens'
 import { IconSize, type IoniconsGlyphName } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-
 import {
   AlgorithmFeedExplanation,
   FeedExplanationReason,
@@ -209,27 +208,23 @@ export function FeedExplanationSheet({
           </View>
         )}
 
-        {/* ── Loading ── */}
+        {/* ── Loading — an area load inside the sheet; the shared
+            loading surface owns the grammar (shimmer + live region)
+            instead of a bare spinner. ── */}
         {isLoading && (
           <View style={styles.loadingWrap}>
-            <ActivityIndicator size="large" color={colors.textMuted} />
-            <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-              {t('explanation.loading')}
-            </Text>
+            <FlagshipState variant="loading" title={t('explanation.loading')} />
           </View>
         )}
 
-        {/* ── Error ── */}
+        {/* ── Error — the shared error surface (icon + headline + body)
+            replaces the hand-rolled copy stack. ── */}
         {!isLoading && error && (
-          <View style={styles.errorWrap}>
-            <AppIcon name="alert-circle-outline" size={IconSize.xl} color={colors.textMuted} accessible={false} />
-            <Text style={[styles.errorTitle, { color: colors.textPrimary }]}>
-              {t('explanation.errorTitle')}
-            </Text>
-            <Text style={[styles.errorSubtitle, { color: colors.textSecondary }]}>
-              {t('explanation.errorSubtitle')}
-            </Text>
-          </View>
+          <FlagshipState
+            variant="error"
+            title={t('explanation.errorTitle')}
+            subtitle={t('explanation.errorSubtitle')}
+          />
         )}
 
         {/* ── Populated ── */}
@@ -435,34 +430,10 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textSecondary },
 
-    // Loading
+    // Loading — the wrap keeps the sheet slot's geometry; FlagshipState
+    // owns the shimmer/copy inside it.
     loadingWrap: {
-      alignItems: 'center',
       paddingVertical: Space.xl },
-    loadingText: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      letterSpacing: TypographyV2.body.letterSpacing,
-      marginTop: Space.md },
-
-    // Error
-    errorWrap: {
-      alignItems: 'center',
-      paddingVertical: Space.xl,
-      paddingHorizontal: Space.md },
-    errorTitle: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: TypographyV2.bodyStrong.fontFamily,
-      letterSpacing: TypographyV2.bodyStrong.letterSpacing,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
-      marginTop: Space.md,
-      marginBottom: Space.xs },
-    errorSubtitle: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      letterSpacing: TypographyV2.body.letterSpacing,
-      lineHeight: TypographyV2.body.lineHeight,
-      textAlign: 'center' },
 
     // Item identity
     itemRow: {

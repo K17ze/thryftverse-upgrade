@@ -4,9 +4,9 @@ import {
   Text,
   StyleSheet,
   StatusBar,
-  RefreshControl,
   LayoutChangeEvent,
   AccessibilityInfo } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -16,7 +16,7 @@ import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
-import { Space, Radius, Typography, Control, Stroke, LetterSpacing, Elevation } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Typography, Control, Stroke, LetterSpacing, Elevation } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -723,7 +723,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
         renderItem={renderActivityItem}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={() => loadActivity(true)}
             tintColor={colors.brand}
@@ -966,7 +966,7 @@ function createStyles(colors: ThemeColors) {
       color: '#fff' },
     // ── List ───────────────────────────────────────────────────────────
     listContent: {
-      paddingBottom: Space.xl },
+      paddingBottom: ChromeGeometry.screenBottomInset },
     row: {
       flexDirection: 'row',
       alignItems: 'center',

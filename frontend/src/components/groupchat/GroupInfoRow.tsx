@@ -5,13 +5,12 @@
  * value · trailing node or disclosure chevron · hairline divider inset to
  * the text edge. Flat on the section canvas — no card chrome of its own.
  */
-
 import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { FontFamily, Space } from '../../theme/designTokens';
+import { Control, FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { IoniconsGlyphName, SemanticIconName } from '../../theme/iconTokens';
 
@@ -97,7 +96,7 @@ export function GroupInfoRow({
 const createRowStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     row: {
-      minHeight: 52,
+      minHeight: Control.row,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.md,

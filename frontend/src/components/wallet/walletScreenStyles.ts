@@ -3,8 +3,6 @@ import { Control, LetterSpacing, Radius, Space, Typography } from '../../theme/d
 import { TypographyV2 } from '../../theme/typography.v2';
 
 // Wallet balance — large numeric display, not a typographic token.
-// This is a financial display glyph size, not body text.
-const WALLET_BALANCE_SIZE = 40;
 
 /** Screen-level styles for WalletScreen and its wallet/* sections —
  *  extracted to keep the orchestrator under the size budget. All colours
@@ -35,18 +33,16 @@ export const walletScreenStyles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: -Space.xs },
   balanceMasked: {
-    fontSize: WALLET_BALANCE_SIZE,
-    lineHeight: 44,
-    fontFamily: Typography.family.bold,
-    letterSpacing: 2,
+    // The scale names this surface: priceDisplay is "the one number on a
+    // screen (portfolio total, checkout hero, wallet balance)", at the
+    // references' tight display-numeral leading. The old custom 40/44 sat
+    // off the scale with looser lead than the documented 1.05–1.08 band.
+    ...TypographyV2.priceDisplay,
     marginTop: Space.xs },
   // Largest text on screen — tabular-nums, bold
   balanceValue: {
-    fontSize: WALLET_BALANCE_SIZE,
-    lineHeight: 44,
-    fontFamily: Typography.family.bold,
+    ...TypographyV2.priceDisplay,
     fontVariant: ['tabular-nums'],
-    letterSpacing: -1,
     marginTop: Space.xs },
   balanceUnit: {
     fontSize: TypographyV2.priceList.size,
@@ -80,7 +76,7 @@ export const walletScreenStyles = StyleSheet.create({
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xs - 1,
+    gap: Space.xxsXs,
     paddingVertical: Space.sm },
   actionBtnPrimary: {
     borderWidth: 0 },

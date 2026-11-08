@@ -123,7 +123,7 @@ export function CanonicalHistoryPanel({
           {history.data?.revisions.map((revision) => (
             <li key={revision.id}>
               Version {revision.revisionNumber} ·{" "}
-              {new Date(revision.publishedAt).toLocaleString()}
+              {new Date(revision.publishedAt).toLocaleString('en-GB')}
             </li>
           ))}
         </ul>
@@ -134,7 +134,7 @@ export function CanonicalHistoryPanel({
           {history.data.operations.slice(0, 12).map((entry) => (
             <li key={entry.id}>
               {operationLabels[entry.operation] ?? "Project activity"} ·{" "}
-              {new Date(entry.createdAt).toLocaleString()}
+              {new Date(entry.createdAt).toLocaleString('en-GB')}
             </li>
           ))}
         </ul>

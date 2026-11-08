@@ -11,7 +11,7 @@ import { SettingsRow } from '../components/settings/SettingsRow';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppIcon } from '../components/common/AppIcon';
 import { AppInput } from '../components/ui/AppInput';
-import { Space, Radius, Stroke, Control, FontFamily, PressScale, HitSlop } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Stroke, Control, FontFamily, PressScale, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import {
   type SupportConversation,
@@ -555,7 +555,7 @@ function createStyles(colors: ThemeColors) {
     scroll: {
       flex: 1 },
     scrollContent: {
-      paddingBottom: Space.xl },
+      paddingBottom: ChromeGeometry.screenBottomInset },
     // ── Search ──
     searchWrap: {
       paddingHorizontal: Space.md,
@@ -612,7 +612,7 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.meta.letterSpacing },
     // ── Article rows ──
     articleRow: {
-      paddingVertical: Space.md - Space.xs },
+      paddingVertical: Space.smMd },
     rowBorder: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
@@ -696,7 +696,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: Space.sm,
-      paddingVertical: Space.sm + Space.xs,
+      paddingVertical: Space.smMd,
       borderRadius: Radius.lg,
       borderWidth: Stroke.standard,
       borderColor: colors.brandBorder,

@@ -48,6 +48,16 @@ import type {
 } from '@/lib/contracts/coown';
 import { timeAgo } from '@/lib/utils/format';
 import { filterSellerSustainabilityTags } from '../../../../packages/contracts/sustainabilityTags';
+import type {
+  OrderDetailPayload,
+  OrderListItem,
+} from '../../../../packages/contracts/orders';
+import type { NotificationEvent } from '../../../../packages/contracts/notifications';
+import type {
+  ChatConversationPayload,
+  ChatMessagePayload,
+  VoiceMessageReceipt,
+} from '../../../../packages/contracts/chat';
 
 // ============================================================================
 // Listings
@@ -774,81 +784,61 @@ export function mapReviewRow(row: {
 }
 
 // ============================================================================
-// Chat / inbox — mirrors chatApi.ts ApiConversationPayload / ApiMessagePayload
+// Chat / inbox — wire shapes derived from packages/contracts/chat
+// (ChatConversationPayload / ChatMessagePayload). Web reads a tolerant
+// projection: fields the backend may omit on older payloads stay optional,
+// while the display floor stays required. `isPinned`/`pinnedRank` nullability,
+// `senderBotId` optionality, the `offer` metadata escape hatch and the loose
+// `voice` read-shape are web-side tolerances layered on the contract — never
+// a fork of it.
 // ============================================================================
 
-export interface ApiConversationPayload {
-  id: string;
-  type: 'dm' | 'group';
-  title: string | null;
-  ownerId: string | null;
-  itemId: string | null;
-  description?: string | null;
-  avatar?: string | null;
-  coverPhoto?: string | null;
-  participantIds: string[];
-  participantProfiles?: Array<{
-    id: string;
-    username: string;
-    displayName: string | null;
-    avatar: string | null;
-    emailVerified?: boolean;
-    identityVerified?: boolean;
-  }>;
-  lastMessage: string;
-  lastMessageTime: string;
-  unread: boolean;
-  memberRoles?: Record<string, string>;
-  isMuted?: boolean;
-  isBlocked?: boolean;
-  isRestricted?: boolean;
-  isArchived?: boolean;
-  /** Server-side pin projection (rank is authoritative across devices). */
-  isPinned?: boolean;
-  pinnedRank?: number | null;
-  requestStatus?: 'pending' | 'accepted' | 'declined';
-  markedUnread?: boolean;
-  unreadCount?: number;
-}
+export type ApiConversationPayload = Partial<
+  Omit<
+    ChatConversationPayload,
+    | 'id'
+    | 'type'
+    | 'title'
+    | 'ownerId'
+    | 'itemId'
+    | 'participantIds'
+    | 'lastMessage'
+    | 'lastMessageTime'
+    | 'unread'
+    | 'pinnedRank'
+  >
+> &
+  Pick<
+    ChatConversationPayload,
+    | 'id'
+    | 'type'
+    | 'title'
+    | 'ownerId'
+    | 'itemId'
+    | 'participantIds'
+    | 'lastMessage'
+    | 'lastMessageTime'
+    | 'unread'
+  > & {
+    /** Server-side pin projection (rank is authoritative across devices). */
+    isPinned?: boolean;
+    pinnedRank?: number | null;
+  };
 
-export interface ApiMessagePayload {
-  id: string;
-  senderType: 'user' | 'bot' | 'system';
-  senderUserId: string | null;
-  senderBotId?: string | null;
-  body: string;
-  metadata: Record<string, unknown>;
-  createdAt: string;
-  replyToMessageId?: string;
-  deletedForEveryoneAt?: string;
-  editedAt?: string;
-  editVersion?: number;
-  reactions?: Array<{ emoji: string; userIds: string[] }>;
-  readBy?: string[];
-  isReadByMe?: boolean;
-  offer?: Record<string, unknown>;
-  /** Embedded poll — `chat_polls` joined at serialize time; votes are
-   *  already the viewer's (`myVotes`) and public (`voteCounts`). */
-  poll?: {
-    id: string;
-    question: string;
-    options: string[];
-    allowMultiple: boolean;
-    isAnonymous: boolean;
-    closesAt?: string;
-    voteCounts: number[];
-    myVotes: number[];
+export type ApiMessagePayload = Partial<
+  Omit<
+    ChatMessagePayload,
+    'id' | 'senderType' | 'senderUserId' | 'senderBotId' | 'body' | 'metadata' | 'createdAt' | 'voice'
+  >
+> &
+  Pick<ChatMessagePayload, 'id' | 'senderType' | 'senderUserId' | 'body' | 'metadata' | 'createdAt'> & {
+    senderBotId?: string | null;
+    offer?: Record<string, unknown>;
+    /** Canonical voice receipt — duration/waveform stamped server-side;
+     *  read tolerantly (Partial) because pre-contract rows may carry a
+     *  thinner shape. The metadata mediaUri stays the playback source. */
+    voice?: Partial<VoiceMessageReceipt> | null;
   };
-  /** Canonical voice receipt — duration/waveform stamped server-side;
-   *  the metadata mediaUri stays the playback source. */
-  voice?: {
-    durationMs?: number;
-    waveform?: { samples?: number[] };
-    container?: string;
-    codec?: string;
-    moderationState?: string;
-  };
-}
 
 export function mapApiMessageToWebMessage(
   payload: ApiMessagePayload,
@@ -1061,31 +1051,25 @@ export function mapApiConversationToWeb(
 // Notifications — mirrors notificationsApi.ts NotificationEvent
 // ============================================================================
 
-export interface NotificationEventApi {
+/**
+ * Tolerant notification wire row — derived from the canonical
+ * `NotificationEvent` in packages/contracts/notifications. Web reads a
+ * looser projection than the contract guarantees (legacy rows, partial
+ * backend builds), so every field stays optional except the display floor
+ * (id/title/body/createdAt). `route`, `objectRef`, `eventType` and `status`
+ * are redeclared because the web wire tolerates shapes the closed contract
+ * unions do not name (route.name/href/path aliases, arbitrary eventType
+ * strings on locally-built rows).
+ */
+export type NotificationEventApi = Partial<
+  Omit<NotificationEvent, 'route' | 'objectRef' | 'eventType' | 'status'>
+> & {
   id: string;
-  userId?: string;
-  channel?: string;
   title: string;
   body: string;
-  payload?: Record<string, unknown>;
-  status?: string;
   createdAt: string;
-  sentAt?: string | null;
   eventType?: string;
-  actorUserId?: string | null;
-  actorUsername?: string | null;
-  actorDisplayName?: string | null;
-  actorAvatar?: string | null;
-  readAt?: string | null;
-  imageUrl?: string | null;
-  /** V2 wire flag — the backend's own attention computation. */
-  requiresAction?: boolean;
-  /** V2 aggregation key (registry `aggregationTemplate` — e.g.
-   *  "listing:l5"). Events sharing it collapse into one card within the
-   *  24h window; null means the event never aggregates. */
-  aggregationKey?: string | null;
-  /** V2 structured object reference (registry `objectExtractor`) — the
-   *  grouped sentence's object label and the fallback group entity. */
+  status?: string;
   objectRef?: {
     type: string;
     id: string;
@@ -1101,7 +1085,7 @@ export interface NotificationEventApi {
     href?: string;
     path?: string;
   } | null;
-}
+};
 
 const EVENT_KIND_MAP: Record<string, NotificationKind> = {
   listing_liked: 'like',
@@ -1358,78 +1342,38 @@ export function mapNotificationEventToEntry(event: NotificationEventApi): Notifi
 // Commerce — orders (mirrors commerceApi.ts CommerceUserOrder)
 // ============================================================================
 
-export interface CommerceUserOrderApi {
-  id: string;
-  buyerId: string;
-  sellerId: string;
-  listingId: string;
-  listingTitle?: string | null;
-  listingImageUrl?: string | null;
-  status: string;
-  subtotalGbp: number;
-  postageFeeGbp: number;
-  /** Buyer-protection fee — detail read only; the list projection omits it. */
-  buyerProtectionFeeGbp?: number;
-  /** Same value under the settlement-ledger name — detail read only. */
-  platformChargeGbp?: number;
-  /** W26-B bundle discount — the applied seller-funded amount, the pct
-   *  snapshot, and the reconstructed gross item price (detail read). */
-  bundleDiscountGbp?: number;
-  bundleDiscountPct?: number;
-  listSubtotalGbp?: number;
-  /** W30-A: how postage_fee_gbp was priced + the frozen group breakdown
-   *  (quote_snapshot.postage) — receipts render these verbatim; absent on
-   *  orders written before postage model v2. */
-  postageModel?: 'per_item' | 'seller_covered' | 'combined_payer' | 'combined_member';
-  postage?: CommerceOrder['postage'];
-  totalGbp: number;
-  trackingNumber: string | null;
-  shippingProvider?: string | null;
-  /** Hosted carrier label URL — present once the label path provisioned it. */
-  shippingLabelUrl?: string | null;
-  shippedAt?: string | null;
-  deliveredAt?: string | null;
-  /** Payment-capture instant — anchors the paid milestone + dispatch SLA. */
-  paidAt?: string | null;
-  createdAt: string;
-  updatedAt?: string;
-  buyerUsername?: string | null;
-  sellerUsername?: string | null;
-  shipByDate?: string | null;
-  estimatedDeliveryAt?: string | null;
-  estimatedReleaseAt?: string | null;
-  inspectionDeadlineAt?: string | null;
-  verificationRequested?: boolean;
-  /** O3: the produced VerificationRecord's id + trust path (migration
-   *  355 gate columns) — detail read emits them once the backend
-   *  projects them; absent on pre-migration rows. */
-  verificationRecordId?: string | null;
-  verificationPath?: 'remote_check' | 'pre_verified' | null;
-  /** O3: the server-published verification rule block on checkout-capable
-   *  order payloads — autoIncluded/threshold/SLA the client renders
-   *  verbatim. Absent on backends that don't project it. */
-  verification?: CheckoutVerification | null;
-  /** Checkout instrument refs — detail read only (GET /orders/:id emits
-   *  them; the list projection omits them). The order-bound checkout
-   *  resume hydrates selections from these, mirroring the native
-   *  CommerceOrder fields. */
-  addressId?: number | null;
-  paymentMethodId?: number | null;
-  /** The carrier id the bound shipping quote charged — detail read. */
-  shippingCarrierId?: string | null;
-  fulfilmentSnapshot?: CommerceOrder['fulfilmentSnapshot'];
-  dispatchExtension?: CommerceOrder['dispatchExtension'];
-  /** Frozen quote-time shop policies — absent on pre-contract orders. */
-  sellerPolicySnapshot?: CommerceOrder['sellerPolicySnapshot'];
-  hasReview?: boolean;
-  hasOpenResolution?: boolean;
-  /** Seller SLA defect record (migration 284) — detail read only. */
-  slaBreach?: CommerceOrder['slaBreach'];
-  /** Escrow projection — detail read carries release schedule + settlement. */
-  moneyProjection?: CommerceOrder['moneyProjection'];
-  /** Checkout-reservation deadline — emitted on the checkout payloads. */
-  checkoutExpiresAt?: string | null;
-}
+/**
+ * Tolerant order wire row — the same interface serves both backend order
+ * projections (GET /users/:userId/orders list rows and GET /orders/:orderId
+ * detail), so every projection-dependent field stays optional. The shape is
+ * derived from the canonical contracts in packages/contracts/orders —
+ * `OrderListItem & OrderDetailPayload` names every field either projection
+ * emits; `Partial` keeps the absent-on-one-endpoint fields honest, and the
+ * `Pick` restores the fields BOTH projections always emit.
+ *
+ * Web-only extras the canonical order payloads do not carry:
+ *  - `estimatedDeliveryAt` / `estimatedReleaseAt` — legacy projection hints.
+ *  - `verification` — the server-published rule block on checkout-capable
+ *    payloads (contracts/verification.ts CheckoutVerification).
+ */
+export type CommerceUserOrderApi = Partial<OrderListItem & OrderDetailPayload> &
+  Pick<
+    OrderListItem,
+    | 'id'
+    | 'buyerId'
+    | 'sellerId'
+    | 'listingId'
+    | 'status'
+    | 'subtotalGbp'
+    | 'postageFeeGbp'
+    | 'totalGbp'
+    | 'trackingNumber'
+    | 'createdAt'
+  > & {
+    estimatedDeliveryAt?: string | null;
+    estimatedReleaseAt?: string | null;
+    verification?: CheckoutVerification | null;
+  };
 
 export function mapCommerceUserOrder(o: CommerceUserOrderApi): CommerceOrder {
   return {

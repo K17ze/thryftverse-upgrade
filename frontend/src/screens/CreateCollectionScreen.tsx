@@ -148,7 +148,7 @@ export default function CreateCollectionScreen() {
               onPress={handleCreate}
               disabled={!canSubmit}
               activeOpacity={0.7}
-              scaleValue={0.95}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityLabel="Create collection"
               accessibilityRole="button"
@@ -216,7 +216,7 @@ export default function CreateCollectionScreen() {
                 setIsPrivate((v) => !v);
               }}
               activeOpacity={0.7}
-              scaleValue={0.92}
+              scaleValue={0.97}
               accessibilityLabel="Toggle private collection"
               accessibilityRole="switch"
               accessibilityState={{ checked: isPrivate }}
@@ -397,13 +397,13 @@ function createStyles(colors: ThemeColors) {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     justifyContent: 'center',
-    paddingHorizontal: Space.xs - 1 },
+    paddingHorizontal: Space.xxsXs },
   togglePillActive: {
     backgroundColor: colors.textPrimary,
     borderColor: colors.textPrimary },
   toggleKnob: {
-    width: Space.lg - Space.xs,
-    height: Space.lg - Space.xs,
+    width: Space.mdLg,
+    height: Space.mdLg,
     borderRadius: Radius.lg,
     backgroundColor: colors.background,
     ...Elevation.card },

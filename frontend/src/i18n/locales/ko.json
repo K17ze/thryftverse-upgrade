@@ -544,7 +544,6 @@
       "newMessages": "새 메시지",
       "undo": "실행 취소",
       "message": "메시지",
-      "mediaPress": "미디어 누름",
       "messageSent": "메시지 전송됨",
       "sending": "전송 중…",
       "draft": "임시 보관",
@@ -947,6 +946,15 @@
       "unsettledSaleProceeds": "정산되지 않은 판매 대금",
       "withdrawable": "출금 가능",
       "sellerEarnings": "판매자 수익",
+      "sendMoney": "송금",
+      "sendMoneySubtitle": "수취인, 견적 완료 이체 및 이체 내역",
+      "sendMoneyA11y": "송금 및 수취인 관리",
+      "sellerSegments": {
+        "available": "사용 가능 {{amount}}",
+        "pending": "대기자금 {{amount}}",
+        "inReserve": "예치금 {{amount}}",
+        "exceptionHeld": "보류 {{amount}} — 배송 예외"
+      },
       "earnings": {
         "awaitingDelivery": "배송 대기 중입니다",
         "heldUntil": "{{date}}까지 보류",
@@ -987,7 +995,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "처리 완료"
+          "posted": "처리 완료",
+          "reserved": "예약됨",
+          "settled": "정산됨",
+          "reversed": "취소됨"
         },
         "date": "날짜",
         "type": "유형",
@@ -2106,8 +2117,8 @@
         "body": "불러오는 동안 잠시 기다려 주세요."
       },
       "empty": {
-        "headline": "아직 아무것도 없습니다",
-        "body": "내용은 이용 가능해지면 여기에 표시됩니다."
+        "headline": "아직 보여줄 것이 없습니다",
+        "body": "곧 다시 확인하세요. 새 소식이 계속 올라옵니다."
       },
       "error": {
         "headline": "불러올 수 없습니다",
@@ -2581,6 +2592,9 @@
         "publicationSuccess": "예약 게시물 게시됨",
         "publicationBlocked": "예약 게시물 차단됨",
         "publicationFailed": "예약 게시물 게시 실패",
+        "listingActivated": "예약 게시물이 게시되었습니다",
+        "listingHeld": "예약 게시물이 보류되었습니다",
+        "listingBlocked": "예약 게시물이 차단되었습니다",
         "operatorReply": "고객지원 답변",
         "infoRequested": "고객지원 정보 요청",
         "caseResolved": "케이스 해결됨",

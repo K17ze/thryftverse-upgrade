@@ -1,65 +1,42 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
 import {
   View,
   StyleSheet,
   type NativeSyntheticEvent,
   type NativeScrollEvent } from "react-native";
-
 import { useSafeAreaInsets, SafeAreaView } from "react-native-safe-area-context";
-
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-
 import { RootStackParamList } from "../navigation/types";
 import { openProfile } from "../navigation/openProfile";
 import { openProductDetail } from "../platform/product/openProductDetail";
-
 import { useAppTheme } from "../theme/ThemeContext";
 import { useChatPreferences } from '../hooks/useChatPreferences';
 import { chatThemeBackground } from '../services/chatPreferencesApi';
-
 import { useFormattedPrice } from "../hooks/useFormattedPrice";
-
 import { useBackendData } from "../context/BackendDataContext";
 
-
 import { useStore } from "../store/useStore";
-
 import {
   clearComposerStateOnApi,
   pinMessageOnApi,
   unpinMessageOnApi } from "../services/chatApi";
-
 import { useToast } from "../context/ToastContext";
-
 import { useHaptic } from "../hooks/useHaptic";
+import { useAppTranslation } from "../i18n/useAppTranslation";
 import { useA11yAudit } from "../hooks/useA11yAudit";
-
 import { ChatComposer } from "../components/chat/ChatComposer";
-
 import { ChatMessageList } from "../components/chat/ChatMessageList";
-
 import { ChatTopBar } from "../components/chat/ChatTopBar";
-
 import { ChatListingContextBar } from "../components/chat/ChatListingContextBar";
 import { ChatTransactionStrip } from "../components/chat/ChatTransactionStrip";
-
 import { ChatSafetyBanner } from "../components/chat/ChatSafetyBanner";
-
 import { ChatBlockedBanner } from "../components/chat/ChatBlockedBanner";
-
 import { ChatSelectionToolbar } from "../components/chat/ChatSelectionToolbar";
-
 import { ChatSheets } from "../components/chat/ChatSheets";
-
 import { PinnedMessageBar } from "../components/chat/PinnedMessageBar";
-
 import { useChatMessageRenderer } from "../components/chat/useChatMessageRenderer";
-
 import { detectChatSafetyWarning } from "../utils/chatSafetyWarnings";
-
 import { useVisuallyComplete } from "../performance/visuallyComplete";
-
 import {
   useConversationMessages,
   useConversationComposer,
@@ -111,6 +88,7 @@ export default function ChatScreen({ navigation, route }: Props) {
   const addMessageReaction = useStore((state) => state.addMessageReaction);
 
   const { show } = useToast();
+  const { t: chatT } = useAppTranslation("messaging");
 
   const haptic = useHaptic();
 
@@ -155,13 +133,13 @@ export default function ChatScreen({ navigation, route }: Props) {
       request
         .then(() => {
           refreshPinnedMessage();
-          show(isPinned ? "Message unpinned" : "Message pinned", "success");
+          show(isPinned ? chatT("messageActions.unpinnedToast") : chatT("messageActions.pinnedToast"), "success");
         })
         .catch(() =>
           show(
             isPinned
-              ? "Failed to unpin message. Please try again."
-              : "Failed to pin message. Please try again.",
+              ? chatT("messageActions.unpinFailedToast")
+              : chatT("messageActions.pinFailedToast"),
             "error",
           ),
         );
@@ -172,6 +150,7 @@ export default function ChatScreen({ navigation, route }: Props) {
       pinnedMessage?.messageId,
       refreshPinnedMessage,
       show,
+      chatT,
     ],
   );
 
@@ -514,7 +493,7 @@ export default function ChatScreen({ navigation, route }: Props) {
     if (!linkedListing) return;
     sendListingShare({
       id: linkedListing.id,
-      title: linkedListing.title ?? 'Listing',
+      title: linkedListing.title ?? chatT("inbox.listingFallback"),
       price: linkedListing.price ?? 0,
       originalPrice: linkedListing.originalPrice ?? null,
       images: linkedListing.images,
@@ -527,7 +506,7 @@ export default function ChatScreen({ navigation, route }: Props) {
       sellerReviewCount: linkedListing.seller?.reviewCount ?? null,
       isSold: linkedListing.isSold === true,
     });
-  }, [linkedListing, sendListingShare]);
+  }, [linkedListing, sendListingShare, chatT]);
 
   // Conversation-level safety warning (triggered by conversation state,
   // e.g. off-platform payment requests in messages). This is distinct
@@ -752,8 +731,8 @@ export default function ChatScreen({ navigation, route }: Props) {
           blockedNotice={
             isPartnerBlocked
               ? {
-                  message: "You blocked this user.",
-                  actionLabel: "Unblock to message.",
+                  message: chatT("blockedNotice.message"),
+                  actionLabel: chatT("blockedNotice.actionLabel"),
                   onAction: handleUnblockPartner }
               : undefined
           }

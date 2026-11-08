@@ -19,7 +19,6 @@
  * For trade screens that need a plain opaque dock, continue to use
  * CoOwnStickyActionDock / CommerceStickyDock.
  */
-
 import React from 'react';
 import {
   View,

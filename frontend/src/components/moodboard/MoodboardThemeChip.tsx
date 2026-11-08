@@ -11,7 +11,6 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -38,7 +37,7 @@ export const ThemeChip = React.memo(function ThemeChip({ theme, selected, onPres
       style={styles.themeChip}
       onPress={onPress}
       activeOpacity={0.85}
-      scaleValue={0.96}
+      scaleValue={0.97}
       accessibilityRole="button"
       accessibilityLabel={t('theme.a11y', { label: theme.label, selected: selected ? t('theme.selectedSuffix') : '' })}
       accessibilityHint={t('theme.setHint')}

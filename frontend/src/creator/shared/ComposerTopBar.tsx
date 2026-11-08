@@ -38,7 +38,6 @@ import {
 } from 'react-native';
 import Reanimated, { type useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-
 import { AppIcon } from '../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
 import {
@@ -49,6 +48,7 @@ import {
   PressScale as PressFeedback,
   Scrim,
   Space,
+  ZIndex,
 } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -82,7 +82,7 @@ export const composerChromeStyles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 100,
+    zIndex: ZIndex.sticky,
   },
   bar: {
     height: BAR_HEIGHT,

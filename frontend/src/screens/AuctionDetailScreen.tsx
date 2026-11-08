@@ -2,8 +2,8 @@ import React, { useRef } from 'react';
 import {
   View,
   StyleSheet,
-  RefreshControl,
 } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { StatusBar } from 'expo-status-bar';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -14,9 +14,10 @@ import { RootStackParamList } from '../navigation/types';
 import { useA11yAudit } from '../hooks/useA11yAudit';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { useBreakpoint } from '../hooks/useBreakpoint';
+import { useBreakpoint, useWindowGutter } from '../hooks/useBreakpoint';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Motion } from '../theme/motionTokens';
+import { Space } from '../theme/designTokens';
 import { CommerceStateCanvas } from '../components/commerce';
 import { CommerceDetailHeader } from '../components/commerce/detail';
 import {
@@ -119,6 +120,10 @@ export default function AuctionDetailScreen() {
     handleCancelAuction,
     cancelAuctionConfirmation,
     dismissCancelAuctionConfirmation,
+    handleEndEarlyAuction,
+    endEarlyAuctionConfirmation,
+    dismissEndEarlyAuctionConfirmation,
+    isEndEarlyLoading,
     refreshDetailForTransaction,
     retractTarget,
     retractError,
@@ -163,6 +168,12 @@ export default function AuctionDetailScreen() {
   const currentUser = useStore((state) => state.currentUser);
 
   const { isCommerceCompact: isCompact } = useBreakpoint();
+  // Window-size content gutter (eBay EBAY-003): body children self-pad at
+  // the 16pt keyline; the scroll container adds only the delta to the
+  // resolved window gutter while the hero counter-margins back to
+  // full-bleed — edge-to-edge media stays an existing contract.
+  const windowGutter = useWindowGutter();
+  const gutterDelta = Math.max(0, windowGutter - Space.md);
   const reducedMotion = useReducedMotion();
 
   // All derived presentation state — canonical detail input, timing,
@@ -300,11 +311,11 @@ export default function AuctionDetailScreen() {
         showsVerticalScrollIndicator={false}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingBottom: derived.scrollBottomPadding }}
+        contentContainerStyle={{ paddingBottom: derived.scrollBottomPadding, paddingHorizontal: gutterDelta }}
         accessibilityElementsHidden={sheetVisible}
         importantForAccessibility={sheetVisible ? 'no-hide-descendants' : 'auto'}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.brand}
@@ -314,6 +325,7 @@ export default function AuctionDetailScreen() {
         }
       >
         {/* ── Zone A — Media stage + collapsed media rail ── */}
+        <View style={{ marginHorizontal: -gutterDelta }}>
         <AuctionDetailHero
           auction={auction}
           mediaItems={derived.auctionMediaItems}
@@ -334,6 +346,7 @@ export default function AuctionDetailScreen() {
           }}
           onOverflow={() => setOverflowVisible(true)}
         />
+        </View>
 
         {/* ── Countdown bar + offline/freshness + post-end banners ── */}
         <AuctionDetailStatusBanners
@@ -495,11 +508,15 @@ export default function AuctionDetailScreen() {
         onViewBids={() => setBidHistorySheetVisible(true)}
         onCancelAuction={handleCancelAuction}
         isCancelLoading={isCancelLoading}
+        onEndEarlyAuction={handleEndEarlyAuction}
+        isEndEarlyLoading={isEndEarlyLoading}
         onDismissRules={() => setRulesSheetVisible(false)}
         onMediaIndexChange={setFullscreenMediaIndex}
         onCloseMediaViewer={() => setMediaViewerVisible(false)}
         cancelAuctionConfirmation={cancelAuctionConfirmation}
+        endEarlyAuctionConfirmation={endEarlyAuctionConfirmation}
         onDismissConfirmation={dismissCancelAuctionConfirmation}
+        onDismissEndEarlyConfirmation={dismissEndEarlyAuctionConfirmation}
         onRetractBid={requestRetractBid}
         retractTarget={retractTarget}
         retractError={retractError}

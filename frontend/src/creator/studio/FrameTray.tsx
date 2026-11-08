@@ -13,7 +13,8 @@ import Animated, {
   type AnimatedRef,
   type SharedValue,
 } from 'react-native-reanimated';
-import { Space, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
+import { Space, FontFamily, Stroke, HitSlop, Radius } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -240,7 +241,10 @@ function FrameThumb({
       ? (index > f && index <= t ? -STRIDE : 0)
       : (index >= t && index < f ? STRIDE : 0);
     return {
-      transform: [{ translateX: withTiming(shift, { duration: 140 }) }, { scale: 1 }],
+      // Rail re-flow during drag — same action as the composer rail's
+      // re-rank, so it runs at the same named rung (PosterComposer uses
+      // railSwap for this exact shift).
+      transform: [{ translateX: withTiming(shift, { duration: Motion.duration.railSwap }) }, { scale: 1 }],
       zIndex: 0,
       opacity: 1 };
   });
@@ -427,15 +431,18 @@ export function FrameTray({
     const dragging = dragFrom.value !== -1;
     const armed = trashArmed.value === 1;
     return {
-      opacity: withTiming(dragging ? 1 : 0, { duration: 140 }),
-      transform: [{ scale: withTiming(armed ? 1.18 : 1, { duration: 140 }) }],
+      // Drag-arm chrome: a press-gated state change, not a layout move —
+      // the pressRelease rung (SelectionHandles uses it for the same
+      // arm/disarm feedback).
+      opacity: withTiming(dragging ? 1 : 0, { duration: Motion.duration.pressRelease }),
+      transform: [{ scale: withTiming(armed ? 1.18 : 1, { duration: Motion.duration.pressRelease }) }],
     };
   });
 
   const trashBandStyle = useAnimatedStyle(() => {
     'worklet';
     return {
-      opacity: withTiming(trashArmed.value === 1 ? 1 : 0.6, { duration: 120 }),
+      opacity: withTiming(trashArmed.value === 1 ? 1 : 0.6, { duration: Motion.duration.pressRelease }),
     };
   });
 
@@ -581,6 +588,7 @@ const styles = StyleSheet.create({
   trashBand: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    // 34px round drop target — the fixed-circle idiom, not a half-width magic.
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' } });

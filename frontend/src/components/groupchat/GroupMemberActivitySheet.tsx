@@ -6,13 +6,13 @@
  * fabricated "joined" rows — entries only exist where the backend has a
  * real timestamp.
  */
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
 import { Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { fetchConversationMembersFromApi } from '../../services/chatApi';
@@ -22,7 +22,8 @@ function formatActivityDate(iso?: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  // undefined locale → the device's own date conventions, not a pinned en-GB.
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export interface GroupMemberActivitySheetProps {
@@ -49,6 +50,7 @@ export function GroupMemberActivitySheet({
   subtitle,
 }: GroupMemberActivitySheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const [members, setMembers] = useState<Array<{ userId: string; role: string; joinedAt: string }>>([]);
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
@@ -92,13 +94,13 @@ export function GroupMemberActivitySheet({
           <View style={styles.item}>
             <AppIcon name="plus" variant="filled" size={IconSize.compact} color="brand" accessible={false} />
             <View style={styles.textCol}>
-              <Text style={[styles.itemTitle, { color: colors.textPrimary }]}>Group created</Text>
+              <Text style={[styles.itemTitle, { color: colors.textPrimary }]}>{t('activity.groupCreated')}</Text>
               {createdLabel ? <Caption color={colors.textMuted}>{createdLabel}</Caption> : null}
             </View>
           </View>
 
           {state === 'loading' ? (
-            <View style={styles.stateRow} accessibilityLabel="Loading member activity">
+            <View style={styles.stateRow} accessibilityLabel={t('activity.loading')}>
               <ActivityIndicator size="small" color={colors.textMuted} />
             </View>
           ) : state === 'error' ? (
@@ -114,9 +116,9 @@ export function GroupMemberActivitySheet({
               }}
               style={styles.stateRow}
               accessibilityRole="button"
-              accessibilityLabel="Retry loading member activity"
+              accessibilityLabel={t('activity.retryLoading')}
             >
-              <Caption color={colors.textMuted}>Could not load activity. Tap to retry.</Caption>
+              <Caption color={colors.textMuted}>{t('activity.loadFailed')}</Caption>
             </Pressable>
           ) : (
             ordered.map((m) => {
@@ -127,7 +129,7 @@ export function GroupMemberActivitySheet({
                   <AppIcon name="profile" variant="filled" size={IconSize.compact} color="textSecondary" accessible={false} />
                   <View style={styles.textCol}>
                     <Text style={[styles.itemTitle, { color: colors.textPrimary }]}>
-                      {memberLabel(m.userId)} joined{role ? ` (${role})` : ''}
+                      {t('activity.joined', { name: memberLabel(m.userId), role: role ? ` (${role})` : '' })}
                     </Text>
                     {joinedLabel ? <Caption color={colors.textMuted}>{joinedLabel}</Caption> : null}
                   </View>

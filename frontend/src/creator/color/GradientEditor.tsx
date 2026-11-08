@@ -2,7 +2,6 @@
  * GradientEditor — gradient stop editor for background fills and shapes.
  * Supports 2-4 stops, draggable positions, angle, reverse, and per-stop color editing.
  */
-
 import React, { useState, useCallback, useMemo } from 'react';
 import {
   StyleSheet,

@@ -12,6 +12,7 @@ import { Space, Radius, FontFamily, Control, FeedLayout } from '../../theme/desi
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useWindowGutter } from '../../hooks/useBreakpoint';
 import { pageStateNamesThisLoadFailure } from './feedStatusPolicy';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
 
@@ -96,7 +97,11 @@ export function HomeFeedHeader({
   onBrowse,
   gridTileWidth }: HomeFeedHeaderProps) {
   const { colors } = useAppTheme();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  // The header lives inside the feed's counter-inset wrapper, so its
+  // page-level pads are the edge rail — the window gutter (eBay EBAY-003)
+  // widens them with the window class.
+  const windowGutter = useWindowGutter();
+  const styles = React.useMemo(() => createStyles(colors, windowGutter), [colors, windowGutter]);
   const haptic = useHaptic();
 
 
@@ -379,10 +384,10 @@ export function HomeFeedHeader({
   );
 }
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create({
   feedTabBar: {
     minHeight: Control.row,
-    marginHorizontal: Space.md,
+    marginHorizontal: gutter,
     marginBottom: Space.sm,
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -426,7 +431,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: Space.xs },
   signalTarget: { minHeight: Control.row, justifyContent: 'center' },
   signalRailContent: {
-    paddingHorizontal: Space.md,
+    paddingHorizontal: gutter,
     gap: Space.xs,
     alignItems: 'center' },
   signalChip: {
@@ -463,7 +468,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   newListingsBannerWrap: {
     marginTop: Space.xs,
     marginBottom: Space.smMd,
-    paddingHorizontal: Space.md },
+    paddingHorizontal: gutter },
   newListingsBanner: {
     alignSelf: 'center',
     minHeight: Control.row,
@@ -487,12 +492,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing },
   feedStatusBanner: {
     marginTop: Space.sm,
-    marginHorizontal: Space.md,
+    marginHorizontal: gutter,
     marginBottom: Space.xxs },
   degradedRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Space.md,
+    paddingHorizontal: gutter,
     paddingVertical: Space.sm,
     gap: Space.xs },
   degradedText: {
@@ -502,7 +507,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textSecondary },
   exploreLoadingGrid: {
     flexDirection: 'row',
-    paddingHorizontal: FeedLayout.gridEdgeMargin,
+    paddingHorizontal: gutter,
     gap: Space.sm },
   exploreLoadingColumn: {
     flex: 1,

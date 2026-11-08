@@ -151,6 +151,7 @@ export class PhotoroomProvider implements MediaEnhancementProvider {
           'Accept': 'application/json',
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
       }),
       this.timeoutMs,
     );
@@ -182,6 +183,7 @@ export class PhotoroomProvider implements MediaEnhancementProvider {
             'x-api-key': this.apiKey,
             'Accept': 'application/json',
           },
+          signal: AbortSignal.timeout(this.timeoutMs),
         }),
         this.timeoutMs,
       );
@@ -218,6 +220,7 @@ export class PhotoroomProvider implements MediaEnhancementProvider {
             'x-api-key': this.apiKey,
             'Accept': 'application/json',
           },
+          signal: AbortSignal.timeout(this.timeoutMs),
         }),
         this.timeoutMs,
       );

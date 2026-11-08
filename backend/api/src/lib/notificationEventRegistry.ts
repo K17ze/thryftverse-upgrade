@@ -453,6 +453,26 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     aggregationTemplate: auctionAggregation,
     objectExtractor: getAuctionObject,
   },
+  // G-05: a scheduled lot's starts_at passed — the "Notify me" watchers
+  // and participants who asked to hear are told it is open for bidding.
+  // Actionable: the whole point is to bid now.
+  auction_started: {
+    semanticRole: "auction",
+    attention: "action",
+    requiresAction: true,
+    aggregationTemplate: auctionAggregation,
+    objectExtractor: getAuctionObject,
+  },
+  // G-04: the auction sold and this bidder did not win. Informational —
+  // the result is final once the winner's payment lands; there is no
+  // bidder action to take on a closed lot.
+  auction_lost: {
+    semanticRole: "auction",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: auctionAggregation,
+    objectExtractor: getAuctionObject,
+  },
 
   // Offer lifecycle — emitted by the domain outbox drain. The recipient of
   // offer_created / offer_countered must respond, so they require action.
@@ -603,6 +623,37 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     objectExtractor: () => undefined,
   },
 
+  // Seller listing-lifecycle notices emitted by lib/listingClone.ts —
+  // auto-relist outcomes and scheduled-publication sweep results.
+  listing_auto_relisted: {
+    semanticRole: "commerce",
+    attention: "info",
+    requiresAction: false,
+    aggregationTemplate: noAggregation,
+    objectExtractor: () => undefined,
+  },
+  listing_scheduled_activated: {
+    semanticRole: "system",
+    attention: "info",
+    requiresAction: false,
+    aggregationTemplate: noAggregation,
+    objectExtractor: () => undefined,
+  },
+  listing_scheduled_held: {
+    semanticRole: "system",
+    attention: "action",
+    requiresAction: true,
+    aggregationTemplate: noAggregation,
+    objectExtractor: () => undefined,
+  },
+  listing_scheduled_blocked: {
+    semanticRole: "system",
+    attention: "action",
+    requiresAction: true,
+    aggregationTemplate: noAggregation,
+    objectExtractor: () => undefined,
+  },
+
   // Operator support-case lifecycle — surfaced to the customer.
   "support.operator_reply": {
     semanticRole: "system",
@@ -716,6 +767,125 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     aggregationTemplate: (payload) => {
       const id = getString(payload, "demandId") ?? getString(payload, "assetId");
       return id ? `coown_demand:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+
+  // Co-own order lifecycle — fill/partial/cancel/expiry/reject receipts
+  // for the order owner, delivered through the domain outbox drain.
+  coown_order_filled: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "assetId");
+      return id ? `coown:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+  coown_order_partially_filled: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "assetId");
+      return id ? `coown:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+  coown_order_cancelled: {
+    semanticRole: "financial",
+    attention: "info",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "assetId");
+      return id ? `coown:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+  coown_order_expired: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "assetId");
+      return id ? `coown:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+  coown_order_rejected: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "assetId");
+      return id ? `coown:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+
+  // Co-own syndicate lifecycle — pool funded / pooled buy executed /
+  // dissolved-with-refund, fanned out to members by the outbox drain.
+  coown_syndicate_funded: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "syndicateId");
+      return id ? `coown_syndicate:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+  coown_syndicate_executed: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "syndicateId");
+      return id ? `coown_syndicate:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+  coown_syndicate_dissolved: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "syndicateId");
+      return id ? `coown_syndicate:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+
+  // Co-own buyout lifecycle — offer opened (holders), expired and settled
+  // (bidder), delivered through the domain outbox drain.
+  coown_buyout_opened: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: true,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "assetId");
+      return id ? `coown:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+  coown_buyout_expired: {
+    semanticRole: "financial",
+    attention: "info",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "assetId");
+      return id ? `coown:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+  coown_buyout_settled: {
+    semanticRole: "financial",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: (payload) => {
+      const id = getString(payload, "assetId");
+      return id ? `coown:${id}` : null;
     },
     objectExtractor: () => undefined,
   },
@@ -842,6 +1012,15 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "payment_failed",
     "dispatch_extension_proposed",
     "dispatch_extension_responded",
+    // A buyer opened a case against the order. There is no seller case inbox —
+    // the seller answers on the order — so this is an order event, and the
+    // client FILTER_EVENT_TYPES.order bucket already lists it (badge/list
+    // parity — RN-report G4).
+    "support_case_opened",
+    // Return/refund resolution lifecycle — emitted by routes/returns.ts for
+    // both parties; order-scoped commerce, so it rides the order bucket.
+    "resolution_opened",
+    "resolution_status_changed",
     "offer_created",
     "offer_countered",
     "offer_accepted",
@@ -858,6 +1037,17 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "coown_verification_responded",
     "coown_price_alert_triggered",
     "coown_drip_receipt",
+    "coown_order_filled",
+    "coown_order_partially_filled",
+    "coown_order_cancelled",
+    "coown_order_expired",
+    "coown_order_rejected",
+    "coown_syndicate_funded",
+    "coown_syndicate_executed",
+    "coown_syndicate_dissolved",
+    "coown_buyout_opened",
+    "coown_buyout_expired",
+    "coown_buyout_settled",
   ],
   new_item: [
     "new_listing_from_followed_seller",
@@ -878,7 +1068,40 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "auction_sold_awaiting_payment",
     "auction_payment_expired",
     "auction_sold",
+    "auction_started",
+    "auction_lost",
     "live_outbid",
+  ],
+  // Direct-message traffic — chat_message plus the support.* thread family
+  // (operator replies, information requests, resolutions, appeals). The
+  // push layer already gates all of these under the 'messages' preference
+  // (workerHelpers.mapEventToPushCategory); the feed filter mirrors it.
+  messages: [
+    "chat_message",
+    "support.operator_reply",
+    "support.information_requested",
+    "support.case_resolved",
+    "support.appeal_requested",
+    "support.resolution_accepted",
+  ],
+  // Audience-growth events — follower notifications. 'follow_received' is a
+  // client-union alias that is never emitted (emitters use 'new_follower'),
+  // so it is deliberately absent here and from the client bucket.
+  social: ["new_follower"],
+  // Platform/account events — creator publication lifecycle, internal ops
+  // alerts, safety outcomes, and the 'generic' catch-all (test pushes and
+  // any future type emitted without a narrower bucket).
+  system: [
+    "scheduled_publication_success",
+    "scheduled_publication_blocked",
+    "scheduled_publication_failed",
+    "listing_auto_relisted",
+    "listing_scheduled_activated",
+    "listing_scheduled_held",
+    "listing_scheduled_blocked",
+    "ops_alert",
+    "safety_outcome",
+    "generic",
   ],
 };
 

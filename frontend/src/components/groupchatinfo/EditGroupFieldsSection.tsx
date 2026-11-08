@@ -6,10 +6,10 @@
  * keystroke can invalidate a pending save. Extracted verbatim from
  * EditGroupScreen.
  */
-
 import React, { useMemo } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { FlagshipFormSection } from '../flagship';
 import { Caption } from '../ui/Text';
 import { Control, Radius, Space } from '../../theme/designTokens';
@@ -29,34 +29,35 @@ export function EditGroupFieldsSection({
   onDescriptionChange,
 }: EditGroupFieldsSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <>
-      <FlagshipFormSection title="Name" variant="flat" style={styles.section}>
+      <FlagshipFormSection title={t('edit.nameSection')} variant="flat" style={styles.section}>
         <TextInput
           style={styles.input}
           value={name}
           onChangeText={onNameChange}
-          placeholder="Group name"
+          placeholder={t('edit.namePlaceholder')}
           placeholderTextColor={colors.textMuted}
           maxLength={80}
-          accessibilityLabel="Group name"
+          accessibilityLabel={t('edit.nameA11y')}
         />
         <Caption color={colors.textMuted} style={styles.charCount}>
           {name.length}/80
         </Caption>
       </FlagshipFormSection>
 
-      <FlagshipFormSection title="Description" variant="flat" style={styles.section}>
+      <FlagshipFormSection title={t('edit.descriptionSection')} variant="flat" style={styles.section}>
         <TextInput
           style={[styles.input, styles.textarea]}
           value={description}
           onChangeText={onDescriptionChange}
-          placeholder="What is this group about?"
+          placeholder={t('edit.descriptionPlaceholder')}
           placeholderTextColor={colors.textMuted}
           maxLength={280}
           multiline
-          accessibilityLabel="Group description"
+          accessibilityLabel={t('edit.descriptionA11y')}
         />
         <Caption color={colors.textMuted} style={styles.charCount}>
           {description.length}/280

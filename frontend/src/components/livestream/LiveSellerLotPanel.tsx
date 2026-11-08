@@ -3,7 +3,6 @@
  * current lot snapshot, real lot-engine transitions (open / close /
  * cancel / settle / next), settlement status and the queue count.
  */
-
 import React from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

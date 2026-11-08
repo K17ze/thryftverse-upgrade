@@ -8,6 +8,7 @@ import {
   getIzePosition,
   getSellerWalletBalances,
   type SellerWalletBalanceItem } from '../../services/walletApi';
+import { getCurrencyBalances, minorUnitsToMajor } from '../../services/fxApi';
 import type { CoOwn1ZeBalance } from '../../components/coown';
 import { t } from '../../i18n';
 
@@ -56,8 +57,16 @@ export function useWalletData() {
   // ── Balance state (canonical 1ZE sub-balances) ──
   const [balance, setBalance] = React.useState<CoOwn1ZeBalance>(INITIAL_BALANCE);
   // Fiat balance kept in parallel for the "Buy 1ZE with fiat balance" flow.
-  // null = unknown (fetch failed / not yet loaded); never coerced to 0.
+  // This is the wallet's OWN fiat pocket — the same read web's
+  // AddMoneyLiveFlow makes — NOT the seller_payable ledger: buy-1ze debits
+  // wallet_currency_balances[fiatCurrency] via applyWalletLedgerDelta, so
+  // seller earnings must never stand in for it. null = unknown (fetch
+  // failed / not yet loaded); never coerced to 0.
   const [availableFiatBalance, setAvailableFiatBalance] = useState<number | null>(null);
+  // ISO-4217 code of that pocket — the denomination of the fiat-balance
+  // input and the fiatCurrency buy-1ze is asked to debit. null whenever the
+  // pocket read failed (availableFiatBalance is null at the same time).
+  const [fiatPocketCurrency, setFiatPocketCurrency] = useState<string | null>(null);
   const [sellerBalances, setSellerBalances] = useState<SellerBalancesSummary | null>(null);
   // Distinct from isError: the seller-balance fetch is swallowed inside
   // Promise.all so a failure must surface as its own flag — otherwise a
@@ -80,8 +89,11 @@ export function useWalletData() {
     Promise.all([
       getIzePosition(currentUser.id, currencyCode),
       getSellerWalletBalances(currentUser.id).catch(() => null),
+      // The wallet fiat pocket — independent of the seller read so a
+      // seller-ledger outage cannot hide pocket money (and vice versa).
+      getCurrencyBalances(currentUser.id).catch(() => null),
     ])
-      .then(([position, sellerWallet]) => {
+      .then(([position, sellerWallet, currencyBalances]) => {
         if (cancelled) return;
         setBalance({
           available: position.balances.availableIze,
@@ -99,9 +111,19 @@ export function useWalletData() {
           snapshotSequence: position.balances.snapshotSequence,
           serverTimestamp: position.balances.serverTimestamp,
           reconciliationState: position.balances.reconciliationState });
-        // availableFiatBalance now reads the ledger-backed seller balances —
-        // the snapshot endpoint's client-asserted blob is not a money source.
-        setAvailableFiatBalance(sellerWallet ? sellerWallet.balances.availableGbp : null);
+        // The fiat-balance funding source is the wallet's own fiat pocket —
+        // GET /wallets/:id/currency-balances reports wallets.fiat_currency +
+        // fiat_balance_minor, the same figures web's AddMoneyLiveFlow gates
+        // its buy-1ze rail on. sellerWallet.balances.availableGbp is
+        // seller_payable: a different ledger that buy-1ze never debits, so
+        // it must not stand in here (RW P0-1). A failed pocket read stays
+        // null — the sheet disables the source rather than show a fake £0.
+        setFiatPocketCurrency(currencyBalances?.fiatCurrency ?? null);
+        setAvailableFiatBalance(
+          currencyBalances
+            ? minorUnitsToMajor(currencyBalances.fiatBalanceMinor, currencyBalances.fiatCurrency)
+            : null
+        );
         // A null here means the fetch failed (the API resolves an object
         // otherwise) — flag it so the screen can refuse the empty state.
         setSellerBalancesError(sellerWallet === null);
@@ -164,6 +186,7 @@ export function useWalletData() {
   return {
     balance,
     availableFiatBalance,
+    fiatPocketCurrency,
     sellerBalances,
     sellerBalancesError,
     isLoading,

@@ -24,12 +24,12 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
+import { SettingsListSkeleton } from '../components/skeletons/SettingsListSkeleton';
 import { useBiometricGate } from '../hooks/useBiometricGate';
 import { BiometricGatePrompt } from '../components/security/BiometricGate';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { t } from '../i18n';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
-
 import { Space, Radius, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 type Props = NativeStackScreenProps<RootStackParamList, 'Payments'>;
@@ -286,7 +286,7 @@ export default function PaymentsScreen({ navigation }: Props) {
           rightAction={
             <AnimatedPressable
               onPress={() => setAddCardSheetVisible(true)}
-              scaleValue={0.92}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
               accessibilityLabel={t('payments.a11y.addPaymentMethod')}
@@ -302,7 +302,9 @@ export default function PaymentsScreen({ navigation }: Props) {
       ) : null}
 
       {isSyncing && backendPaymentMethods.length === 0 && (
-        <FlagshipState variant="loading" />
+        // EBAY-011: same-slot settings-row skeletons reserve the payment
+        // list's geometry instead of the generic 3-bar shimmer block.
+        <SettingsListSkeleton count={3} />
       )}
 
       {hasError ? (

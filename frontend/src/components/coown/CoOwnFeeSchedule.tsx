@@ -9,12 +9,11 @@
  * palette. When no fees are disclosed the surface says so plainly
  * rather than hiding the section.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { formatFeeTableAmount } from './assetFeeDisclosure';
 
 export interface CoOwnFeeScheduleEntry {
@@ -66,7 +65,7 @@ export function CoOwnFeeSchedule({ fees, isEmpty }: CoOwnFeeScheduleProps) {
         <Text style={[styles.emptyText, { color: colors.textMuted }]}>
           No fees disclosed
         </Text>
-        <Text style={[styles.footerText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
+        <Text style={[styles.footerText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           Fees apply whether the investment gains or loses value.
         </Text>
       </View>
@@ -118,7 +117,7 @@ export function CoOwnFeeSchedule({ fees, isEmpty }: CoOwnFeeScheduleProps) {
         );
       })}
       {/* Fee honesty footer — fees are owed regardless of outcome. */}
-      <Text style={[styles.footerText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
+      <Text style={[styles.footerText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
         Fees apply whether the investment gains or loses value.
       </Text>
     </View>

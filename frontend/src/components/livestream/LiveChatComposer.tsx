@@ -4,7 +4,6 @@
  * the viewer's dark stage overlay ('scrim', default) and the host console's
  * standard screen canvas ('canvas').
  */
-
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

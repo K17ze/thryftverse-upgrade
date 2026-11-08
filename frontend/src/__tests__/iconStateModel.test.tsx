@@ -162,6 +162,65 @@ describe('Accessibility intent parity on the SVG glyph layers', () => {
   });
 });
 
+describe('Glyph accessibility posture — presentational by default', () => {
+  // Evidence: the N4 milestone report (.flagship/icon-milestone/task-N4-report.md)
+  // documented that `accessible={false}` never hid a glyph —
+  // `hiddenFromAccessibility = decorative && !isAccessible` left the
+  // private-use codepoint at importantForAccessibility='auto', so TalkBack
+  // read it inside already-labelled controls. The wrapped render path already
+  // hid every non-accessible child via 'no-hide-descendants'; the bare glyph
+  // path now agrees: a glyph enters the accessibility tree only when it
+  // carries a label or is explicitly `accessible`. This matches the Gestalt
+  // AUTO record the HouseGlyphs comment cites — icons are presentational
+  // unless they declare intent.
+  it('an undeclared AppIcon glyph stays out of the accessibility tree', () => {
+    const root = render(<AppIcon name="heart" />);
+    const icon = root.findByType('Ionicons');
+    expect(icon.props.accessibilityElementsHidden).toBe(true);
+    expect(icon.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
+  it('accessible={false} hides the glyph — the documented N4 defect class', () => {
+    const root = render(<AppIcon name="heart" accessible={false} />);
+    const icon = root.findByType('Ionicons');
+    expect(icon.props.accessibilityElementsHidden).toBe(true);
+    expect(icon.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
+  it('an explicit label still exposes the glyph as an image', () => {
+    const root = render(<AppIcon name="heart" accessibilityLabel="Liked" />);
+    const icon = root.findByType('Ionicons');
+    expect(icon.props.accessibilityElementsHidden).toBe(false);
+    expect(icon.props.importantForAccessibility).toBe('auto');
+    // The labelled glyph takes the wrapped path so the label has a node to
+    // live on — the same posture an explicit `accessible` produces.
+    const labelled = root.findAll((n: any) => n.props?.accessibilityLabel === 'Liked');
+    expect(labelled.length).toBeGreaterThan(0);
+  });
+
+  it('accessible={true} exposes the glyph even without a label', () => {
+    const root = render(<AppIcon name="heart" accessible />);
+    const icon = root.findByType('Ionicons');
+    expect(icon.props.accessibilityElementsHidden).toBe(false);
+    expect(icon.props.importantForAccessibility).toBe('auto');
+  });
+
+  it('an undeclared house glyph stays out of the accessibility tree', () => {
+    const root = render(<AppIcon name="box" />);
+    const svg = root.findByProps({ testID: 'house-glyph-box' });
+    expect(svg.props.accessibilityElementsHidden).toBe(true);
+    expect(svg.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(svg.props.accessible).toBe(false);
+  });
+
+  it('an undeclared AppGlyph drawing stays out of the accessibility tree', () => {
+    const root = render(<AppGlyph name="camera" />);
+    const svg = root.findByType('Svg');
+    expect(svg.props.accessibilityElementsHidden).toBe(true);
+    expect(svg.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+});
+
 describe('AppIconButton colorRole + indicator', () => {
   it('resolves the role to a theme key passed through to the glyph', () => {
     const root = render(
@@ -184,6 +243,20 @@ describe('AppIconButton colorRole + indicator', () => {
       />,
     );
     expect(root.findByType('Ionicons').props.color).toBe('#999999');
+  });
+
+  it('keeps disabled selected controls muted and announces loading as unavailable', () => {
+    const disabled = render(
+      <AppIconButton name="heart" selected disabled containerVariant="tinted" accessibilityLabel="Like" />,
+    );
+    expect(disabled.findByType('Ionicons').props.color).toBe('#999999');
+
+    const loading = render(
+      <AppIconButton name="heart" loading accessibilityLabel="Like" testID="loading" />,
+    );
+    const control = loading.findByType('Pressable');
+    expect(control.props.disabled).toBe(true);
+    expect(control.props.accessibilityState).toMatchObject({ disabled: true, busy: true });
   });
 
   it('renders the indicator dot when no count badge occupies the slot', () => {

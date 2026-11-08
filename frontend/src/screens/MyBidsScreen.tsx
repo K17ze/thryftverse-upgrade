@@ -1,5 +1,6 @@
 import React, { useMemo, useCallback } from 'react';
-import { View, StyleSheet, StatusBar, RefreshControl, Text, Pressable, ScrollView } from 'react-native';
+import { View, StyleSheet, StatusBar, Text, Pressable, ScrollView } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +18,7 @@ import { SkeletonLoader } from '../components/SkeletonLoader';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
 import { Meta, Body, BodyEmphasis } from '../components/ui/Text';
-import { Space, Radius, Typography, Control, LetterSpacing } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Typography, Control, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { getMyAuctionBids, getWatchlist, listAuctions, type MyAuctionBid, type MarketAuction } from '../services/marketApi';
 import { haptics } from '../utils/haptics';
@@ -509,7 +510,7 @@ export default function MyBidsScreen() {
           ) : null
         }
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.brand}
@@ -556,10 +557,12 @@ function createStyles(colors: ThemeColors) {
   sortChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1 },
+    gap: Space.xxsXs },
   listContent: {
     paddingHorizontal: Space.md,
-    paddingBottom: Space.xl },
+    // Root-pushed: no bar floats here, but the list must clear the home-
+    // indicator band (root-screen clearance, ChromeGeometry.screenBottomInset).
+    paddingBottom: ChromeGeometry.screenBottomInset },
   loadingWrap: {
     paddingHorizontal: Space.md,
     paddingTop: Space.sm },
@@ -645,7 +648,7 @@ function createStyles(colors: ThemeColors) {
   activityNextRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     marginLeft: 'auto' },
   activityNextText: {
     fontSize: TypographyV2.meta.size,
@@ -654,7 +657,7 @@ function createStyles(colors: ThemeColors) {
   bidAgainBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     backgroundColor: colors.danger,
     borderRadius: Radius.full,
     paddingHorizontal: Space.smPlus,

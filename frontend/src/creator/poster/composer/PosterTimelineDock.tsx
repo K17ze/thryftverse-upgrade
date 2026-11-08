@@ -30,7 +30,6 @@ import Reanimated, {
   type AnimatedRef,
   type SharedValue,
 } from 'react-native-reanimated';
-
 import { Control, IconGrammar, EditorCanvas, HitSlop, Space } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';

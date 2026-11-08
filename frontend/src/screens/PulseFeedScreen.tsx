@@ -3,8 +3,8 @@ import {
   View,
   Text,
   ScrollView,
-  RefreshControl,
   StyleSheet } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -15,13 +15,13 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Typography, LetterSpacing } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Typography, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import { EmptyState } from '../components/EmptyState';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { useConnectivity } from '../hooks/useConnectivity';
-import { formatCountdown } from '../data/tradeHub';
+import { formatCountdownHms } from '../utils/timeFormat';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
@@ -143,7 +143,7 @@ export default function PulseFeedScreen() {
   // Ticking clock — countdown labels were frozen at mount because `now` was
   // a render-time constant. eBay's CountdownTimerConfig cadence, adopted
   // verbatim: per-second tick inside the final ~61 minutes, per-minute
-  // inside 24h, and no timer at all beyond that — formatCountdown renders
+  // inside 24h, and no timer at all beyond that — formatCountdownHms renders
   // HH:MM:SS, so the last hour genuinely needs the 1s cadence.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -171,7 +171,7 @@ export default function PulseFeedScreen() {
   // so the promise always resolves and the spinner can never stick.
   const [refreshing, setRefreshing] = useState(false);
   const handleRefresh = useCallback(async () => {
-    haptic.patterns.refresh();
+    // Pull haptic owned by AppRefreshControl — fires once per gesture.
     setRefreshing(true);
     await refreshListings();
     setRefreshing(false);
@@ -179,7 +179,7 @@ export default function PulseFeedScreen() {
 
   const pulseCopy = useMemo<PulseCopy>(() => ({
     auctionSubtitle: (bid) => t('event.currentBid', { bid: formatFromFiat(bid, 'GBP') }),
-    auctionMeta: (endsAtMs) => t('event.endsIn', { time: formatCountdown(Math.max(0, endsAtMs - now)) }),
+    auctionMeta: (endsAtMs) => t('event.endsIn', { time: formatCountdownHms(Math.max(0, endsAtMs - now)) }),
     freshDropTitle: () => t('event.newListing'),
     freshDropSubtitle: () => 'Thryftverse',
     freshDropMeta: (l) => formatFromFiat(l.price, 'GBP'),
@@ -280,7 +280,7 @@ export default function PulseFeedScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />
+          <AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />
         }
         ListFooterComponent={
           visibleEvents.length > 0 ? (
@@ -305,7 +305,9 @@ function createStyles(colors: ThemeColors) {
     scrollContent: {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
-      paddingBottom: Space.xl },
+      // Root-pushed: no bar floats here, but the feed must clear the home-
+      // indicator band (root-screen clearance, ChromeGeometry.screenBottomInset).
+      paddingBottom: ChromeGeometry.screenBottomInset },
     card: {
       flexDirection: 'row',
       alignItems: 'center',

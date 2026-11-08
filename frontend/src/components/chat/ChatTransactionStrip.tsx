@@ -229,7 +229,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.full },
     stripContent: {
       flex: 1,
-      gap: 1 },
+      gap: Space.xxs },
     statusLabel: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily },

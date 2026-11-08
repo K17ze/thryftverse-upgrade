@@ -16,7 +16,6 @@ import Reanimated, {
   useAnimatedStyle,
   withSpring,
   runOnJS } from 'react-native-reanimated';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Elevation, PressScale, Radius, Stroke, Space, HitSlop } from '../../theme/designTokens';
 import { CachedImage } from '../CachedImage';

@@ -37,7 +37,9 @@ yarn-error.*
 # local env files
 .env
 .env*.local
+.env.backup
 backend/.env
+backend/api/.env.backup
 .env.local-run
 *.env.local-run
 

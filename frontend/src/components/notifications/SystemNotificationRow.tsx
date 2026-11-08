@@ -6,7 +6,8 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   NotificationRowBase,
   NotificationStatusIcon,
-  NotificationThumbnail } from './NotificationRowBase';
+  NotificationThumbnail,
+  type NotificationInlineAction } from './NotificationRowBase';
 import {
   FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -35,6 +36,9 @@ export interface SystemNotificationRowProps {
    *  trailing action — rendered as a text line under the body. */
   actionLabel?: string;
   onActionPress?: () => void;
+  /** Structured inline verbs (route-contract actions[]) — replaces the
+   *  single action affordance when present. */
+  inlineActions?: NotificationInlineAction[];
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
@@ -92,6 +96,19 @@ export function resolveSystemVisual(eventType: NotificationEventV2['eventType'],
     case 'safety_outcome':
       // Trust & Safety reached a decision — the shield seal.
       return { icon: 'shield-outline', accentKey: 'brand', statusLabel: label('safetyOutcome') };
+    case 'listing_scheduled_activated':
+      // The scheduled listing launched — the play disc, completing the
+      // held=pause / blocked=stop / activated=play state trio this family
+      // uses for the three listing_scheduled_* outcomes. (rocket-outline
+      // is a banned novelty-boost metaphor — AGENTS icon grammar §38.2.)
+      return { icon: 'play-circle-outline', accentKey: 'successText', statusLabel: label('listingActivated') };
+    case 'listing_scheduled_held':
+      // Publishable but paused before its slot — the pause disc, distinct
+      // from publicationBlocked's raised hand (a gate, not a hold).
+      return { icon: 'pause-circle-outline', accentKey: 'warningText', statusLabel: label('listingHeld') };
+    case 'listing_scheduled_blocked':
+      // Gate-decided, not user-paused — the stop disc.
+      return { icon: 'stop-circle-outline', accentKey: 'dangerText', statusLabel: label('listingBlocked') };
     case 'generic':
       // The registered "everything else" type: a bell, the notification
       // itself — still distinct from the unregistered-type info marker.
@@ -110,6 +127,7 @@ export function SystemNotificationRow({
   onAction,
   actionLabel,
   onActionPress,
+  inlineActions,
   accessibilityActions,
   onAccessibilityAction }: SystemNotificationRowProps) {
   const { colors } = useAppTheme();
@@ -162,6 +180,7 @@ export function SystemNotificationRow({
       onPress={onPress}
       actionLabel={hasVisualAction ? visual.actionLabel : actionLabel}
       onActionPress={hasVisualAction ? (onAction ?? onPress) : onActionPress}
+      inlineActions={inlineActions}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}

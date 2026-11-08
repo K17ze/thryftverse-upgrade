@@ -6,7 +6,6 @@
  * slot, the host chat composer, and the viewer chat with long-press host
  * moderation (mute/unmute/kick — enforced server-side per stream).
  */
-
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,

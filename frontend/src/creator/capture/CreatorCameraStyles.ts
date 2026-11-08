@@ -206,8 +206,8 @@ export const styles = StyleSheet.create({
     top: '50%',
     width: 16,
     height: 16,
-    marginLeft: -8,
-    marginTop: -8,
+    marginLeft: -Space.sm,
+    marginTop: -Space.sm,
     alignItems: 'center',
     justifyContent: 'center' },
   crosshairH: {

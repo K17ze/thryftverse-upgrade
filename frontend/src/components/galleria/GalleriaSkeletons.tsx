@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, useWindowDimensions } from 'react-native';
-
 import { Radius } from '../../theme/designTokens';
 import { HorizontalRail } from '../HorizontalRail';
 import { PremiumSkeletonTile } from '../discover/PremiumSkeletonTile';

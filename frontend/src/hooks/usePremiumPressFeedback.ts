@@ -67,7 +67,7 @@ export const PressPresets = {
   },
   /** Small icon buttons, save buttons */
   iconButton: {
-    scaleValue: 0.88,
+    scaleValue: 0.97,
     activeOpacity: 0.8,
     hapticFeedback: 'light' as const,
     disableAnimation: false,
@@ -88,14 +88,14 @@ export const PressPresets = {
   },
   /** List rows, settings rows */
   listRow: {
-    scaleValue: 0.99,
+    scaleValue: 0.985,
     activeOpacity: 0.95,
     hapticFeedback: 'light' as const,
     disableAnimation: false,
   },
   /** Tab rail items */
   tabItem: {
-    scaleValue: 0.96,
+    scaleValue: 0.97,
     activeOpacity: 0.9,
     hapticFeedback: 'selection' as const,
     disableAnimation: false,

@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
-
 import { HorizontalRail } from '../HorizontalRail';
 import { useGalleriaStyles } from '../../hooks/galleria';
 import { useAppTranslation } from '../../i18n/useAppTranslation';

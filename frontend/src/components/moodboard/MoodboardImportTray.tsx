@@ -14,7 +14,6 @@ import {
   StyleSheet,
   ActivityIndicator } from 'react-native';
 import { CachedImage } from '../CachedImage';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Control, Stroke, Elevation, GlyphShadow, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -84,7 +83,7 @@ function JobTile({
         onPress={failed ? () => onRetry(job.id) : undefined}
         disabled={!failed}
         activeOpacity={0.85}
-        scaleValue={0.96}
+        scaleValue={0.97}
         accessibilityRole="button"
         accessibilityLabel={
           failed
@@ -127,7 +126,7 @@ function JobTile({
             style={[styles.jobDismiss, { backgroundColor: colors.mediaOverlayScrim }]}
             onPress={() => onDismiss(job.id)}
             activeOpacity={0.8}
-            scaleValue={0.9}
+            scaleValue={0.97}
             hitSlop={HitSlop.around(IconSize.micro)}
             accessibilityRole="button"
             accessibilityLabel={t('import.removeJob', { name: fileLabel })}

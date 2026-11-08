@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -22,7 +23,7 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { formatCoOwnIze } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
-import {collectCoOwnScreenerPages} from '../../../packages/domain/coownScreener';
+import { collectCoOwnScreenerPages } from '../../../packages/domain/coownScreener';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -320,7 +321,7 @@ export default function AssetLeaderboardScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.textSecondary}
@@ -403,7 +404,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
   },
   rank: {
-    width: Space.md + Space.xs,
+    width: Space.mdLg,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,

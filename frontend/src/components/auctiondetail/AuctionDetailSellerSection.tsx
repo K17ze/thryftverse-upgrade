@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   // white space, while the hairline border provides visual separation.
   identityExtension: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + Space.xs,
+    paddingVertical: Space.smMd,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'transparent', // overridden inline with theme color
   },

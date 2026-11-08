@@ -378,8 +378,8 @@ function WalletRowBody({ option }: { option: WalletTenderOption }) {
           1ZE Wallet
         </span>
         <span className="tnum text-caption text-text-secondary">
-          {Math.ceil(option.available).toLocaleString()} 1ZE ·{' '}
-          {Math.ceil(option.needed).toLocaleString()} 1ZE needed
+          {Math.ceil(option.available).toLocaleString('en-GB')} 1ZE ·{' '}
+          {Math.ceil(option.needed).toLocaleString('en-GB')} 1ZE needed
         </span>
         {option.selected && option.available < option.needed ? (
           <span className="block text-caption text-warning-text">
@@ -439,7 +439,7 @@ export function PaymentPicker({
       ? selectedId
       : (methods.find((m) => !paymentMethodExpired(m) && !cardsDisabled)?.id ?? null);
   const summaryLabel = walletOption?.selected
-    ? `Payment method: 1ZE Wallet — ${Math.ceil(walletOption.available).toLocaleString()} 1ZE available, ${Math.ceil(walletOption.needed).toLocaleString()} 1ZE needed`
+    ? `Payment method: 1ZE Wallet — ${Math.ceil(walletOption.available).toLocaleString('en-GB')} 1ZE available, ${Math.ceil(walletOption.needed).toLocaleString('en-GB')} 1ZE needed`
     : `Payment method: ${selectedMethod ? cardBrandLabel(selectedMethod) : 'none'}`;
   return (
     // Payment encapsulation (Baymard: perceived security is visual) —
@@ -500,7 +500,7 @@ export function PaymentPicker({
             <SelectableRow
               selected={walletOption.selected}
               onSelect={walletOption.onSelect}
-              label={`1ZE Wallet — ${Math.ceil(walletOption.available).toLocaleString()} 1ZE available, ${Math.ceil(walletOption.needed).toLocaleString()} 1ZE needed`}
+              label={`1ZE Wallet — ${Math.ceil(walletOption.available).toLocaleString('en-GB')} 1ZE available, ${Math.ceil(walletOption.needed).toLocaleString('en-GB')} 1ZE needed`}
               tabIndex={walletOption.selected || rovingId === null ? 0 : -1}
             >
               <WalletRowBody option={walletOption} />

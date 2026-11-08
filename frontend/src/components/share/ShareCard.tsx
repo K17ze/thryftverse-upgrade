@@ -18,7 +18,6 @@
  * can be passed to a view-shot/capture pipeline when a rasterised share
  * image is needed.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

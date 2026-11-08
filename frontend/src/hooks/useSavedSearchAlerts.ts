@@ -27,9 +27,21 @@ interface SavedSearchAlertResult {
  * - Brand filter: listing brand must be in the saved brands list
  * - Size filter: listing size must be in the saved sizes list
  * - Condition filter: listing condition must match (if not 'Any')
+ * - openToOffers + minSellerRating: same semantics as the server matcher in
+ *   backend/api/src/routes/savedSearches.ts — an opt-out (`acceptsOffers ===
+ *   false`) excludes, and an unrated seller fails EVERY rating floor.
  *
- * The hook updates `lastCheckedAt` and `lastMatchCount` on each saved search
- * so the UI can show "N new" badges.
+ * "New" is measured against `lastCheckedAt`, falling back to the search's
+ * `createdAt`: a listing that already matched when the search was saved is
+ * not "new". `lastCheckedAt` advances ONLY on explicit user action — opening
+ * the search in SavedSearchesScreen or "mark all seen" (Depop DEP-053: the
+ * savedSearchHighlight dot clears when the search is opened). A passive
+ * evaluation must never stamp it: the previous version wrote `lastCheckedAt =
+ * now` here, which invalidated the very counts the screen had just computed —
+ * every "N new" badge flashed for one commit then self-erased.
+ *
+ * The hook updates `lastMatchCount` (the last evaluated count record) so the
+ * UI can show "N new" badges.
  */
 export function useSavedSearchAlerts(): SavedSearchAlertResult[] {
   const savedSearches = useStore((s) => s.savedSearches);
@@ -42,21 +54,7 @@ export function useSavedSearchAlerts(): SavedSearchAlertResult[] {
       .map((search) => {
         const matched = listings.filter((listing) => listingMatchesSearch(listing, search));
         const newMatchedIds = matched.map((l) => l.id);
-
-        // Determine "new" matches by comparing against lastCheckedAt
-        // If we have a lastCheckedAt, only count listings created after it
-        let newCount = matched.length;
-        if (search.lastCheckedAt) {
-          const lastCheckedTs = Date.parse(search.lastCheckedAt);
-          if (!Number.isNaN(lastCheckedTs)) {
-            newCount = matched.filter((l) => {
-              if (!l.createdAt) return false;
-              const createdTs = Date.parse(l.createdAt);
-              if (Number.isNaN(createdTs)) return false;
-              return createdTs > lastCheckedTs;
-            }).length;
-          }
-        }
+        const newCount = countNewSavedSearchMatches(matched, search);
 
         return {
           newMatches: newCount,
@@ -67,16 +65,16 @@ export function useSavedSearchAlerts(): SavedSearchAlertResult[] {
       });
   }, [savedSearches, listings]);
 
-  // Update the store with the latest match counts
+  // Record the latest evaluated count. This must NOT touch `lastCheckedAt`:
+  // that stamp is the "the user actually looked" marker, advanced only by
+  // opening the search or "mark all seen". Writing it here made every badge
+  // self-erasing — the stamp invalidated the counts just computed.
   React.useEffect(() => {
-    const now = new Date().toISOString();
     results.forEach((result) => {
       const search = savedSearches.find((s) => s.id === result.searchId);
       if (!search) return;
-      // Only update if the count has changed or it's been more than 5 minutes
-      if (search.lastMatchCount !== result.newMatches || !search.lastCheckedAt) {
+      if (search.lastMatchCount !== result.newMatches) {
         updateSavedSearchMeta(result.searchId, {
-          lastCheckedAt: now,
           lastMatchCount: result.newMatches,
         });
       }
@@ -86,7 +84,39 @@ export function useSavedSearchAlerts(): SavedSearchAlertResult[] {
   return results;
 }
 
-function listingMatchesSearch(
+function parseIsoTs(iso?: string): number | null {
+  if (!iso) return null;
+  const ts = Date.parse(iso);
+  return Number.isNaN(ts) ? null : ts;
+}
+
+/**
+ * Count matches that are genuinely "new": created after `lastCheckedAt` — or,
+ * when the user has never checked, after the search itself was saved. A match
+ * that existed at save time was part of the result set the user already saw,
+ * so `createdAt` is the correct floor, not "everything counts". A listing with
+ * no `createdAt` can never prove it is new, so it is not counted.
+ */
+export function countNewSavedSearchMatches(
+  matched: readonly Listing[],
+  search: { createdAt?: string; lastCheckedAt?: string },
+): number {
+  const baseline = parseIsoTs(search.lastCheckedAt) ?? parseIsoTs(search.createdAt);
+  if (baseline === null) return matched.length;
+  return matched.filter((listing) => {
+    const createdTs = parseIsoTs(listing.createdAt);
+    return createdTs !== null && createdTs > baseline;
+  }).length;
+}
+
+/**
+ * Client-side replica of the server alert matcher's constraint set
+ * (backend/api/src/routes/savedSearches.ts `matchesSavedSearch`). Exported so
+ * the parity test can pin the semantics the badge counts rely on — a drift
+ * here makes the in-app "N new" badge disagree with the push alerts the
+ * server actually sends.
+ */
+export function listingMatchesSearch(
   listing: Listing,
   search: {
     query: string;
@@ -104,6 +134,8 @@ function listingMatchesSearch(
       maxPrice?: number;
       priceMin?: number;
       priceMax?: number;
+      openToOffers?: boolean;
+      minSellerRating?: number | null;
     };
   }
 ): boolean {
@@ -182,6 +214,25 @@ function listingMatchesSearch(
     const hi = search.filters.maxPrice ?? search.filters.priceMax;
     if (lo !== undefined && price < lo) return false;
     if (hi !== undefined && price > hi) return false;
+  }
+
+  // "Open to offers" — same rule as the server matcher: only a bare `false`
+  // opts out; absent/null is the platform default (accepting). A truthy
+  // `!== true` check would hide listings whose seller never touched the
+  // setting.
+  if (search.filters.openToOffers === true && listing.acceptsOffers === false) {
+    return false;
+  }
+
+  // Seller-rating floor — strict like browse/search and the server matcher:
+  // an unrated seller is excluded at EVERY floor, including 0 ("no rating is
+  // not a good rating").
+  const minSellerRating = search.filters.minSellerRating;
+  if (typeof minSellerRating === 'number' && Number.isFinite(minSellerRating)) {
+    const rating = listing.seller?.rating;
+    if (rating == null || !Number.isFinite(rating) || rating < minSellerRating) {
+      return false;
+    }
   }
 
   return true;

@@ -44,7 +44,6 @@ vi.mock('../components/commerce/detail', () => {
     SustainabilityImpact: () => null,
   };
 });
-
 import { ItemDetailQuantitySelector } from '../components/itemdetail/ItemDetailQuantitySelector';
 import { ItemDetailBuyingSection } from '../components/itemdetail/ItemDetailBuyingSection';
 import { Control } from '../theme/designTokens';

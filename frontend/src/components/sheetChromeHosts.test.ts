@@ -10,6 +10,11 @@ const hosts = {
   picker: read('./BottomSheetPicker.tsx'),
   actionSheet: read('./sheets/ActionSheet.tsx'),
   formSheet: read('./sheets/FormSheet.tsx'),
+  // Bespoke sheet engines that predate BottomSheet but already read the
+  // measured authority — locked here so their chrome cannot drift back to
+  // literals while the engine migration stays open debt.
+  languagePicker: read('./LanguagePickerSheet.tsx'),
+  liveScaffold: read('./livestream/LiveSheetScaffold.tsx'),
 };
 
 describe('component sheet hosts — one chrome grammar', () => {
@@ -54,6 +59,25 @@ describe('component sheet hosts — one chrome grammar', () => {
     expect(hosts.formSheet).toContain('SheetChrome.done.minWidth');
     expect(hosts.formSheet).toContain('SheetChrome.done.minHeight');
     expect(hosts.formSheet).not.toContain('Control.row');
+  });
+
+  it('keeps the bespoke sheet engines on the measured chrome tokens', () => {
+    // LanguagePickerSheet is a hand-rolled drag sheet (PanResponder +
+    // Animated) rather than the BottomSheet engine, but its radius,
+    // grabber and row targets are the same measured values.
+    expect(hosts.languagePicker).toContain('SheetChrome.radius');
+    expect(hosts.languagePicker).toContain('SheetChrome.grabber.width');
+    expect(hosts.languagePicker).toContain('SheetChrome.grabber.height');
+    expect(hosts.languagePicker).toContain('SheetChrome.handle.bottomPadding');
+    expect(hosts.languagePicker).toContain('SheetChrome.touchTarget.row');
+
+    // LiveSheetScaffold is an in-stage overlay for the live viewer; it is
+    // intentionally not the modal engine, but its corners and grabber are
+    // the same measured chrome (32×4 handle, not the old 48×3 literal).
+    expect(hosts.liveScaffold).toContain('SheetChrome.radius');
+    expect(hosts.liveScaffold).toContain('SheetChrome.grabber.width');
+    expect(hosts.liveScaffold).toContain('SheetChrome.grabber.height');
+    expect(hosts.liveScaffold).not.toContain('Space.xxl');
   });
 
   it('asserts the shared values and capped frame used by every host', () => {

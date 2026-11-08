@@ -91,6 +91,19 @@ vi.mock('../hooks/useReducedMotion', () => ({
   useReducedMotion: () => false,
 }));
 
+// SellEnhanceSection's original-price field is the shared PriceInput,
+// which resolves its in-field currency glyph through useFormattedPrice →
+// useCurrencyContext. These section mounts run without the currency
+// provider, so stub the hook at its boundary.
+vi.mock('../hooks/useFormattedPrice', () => ({
+  useFormattedPrice: () => ({
+    currencySymbol: '$',
+    currencyCode: 'USD',
+    formatFromFiat: (amount: number) => `$${amount}`,
+    formatFromIze: (amount: number) => `$${amount}`,
+  }),
+}));
+
 // AppSwitch animates via reanimated's useDerivedValue (not in the shared
 // reanimated mock); the switch's behaviour is outside these contracts.
 vi.mock('../components/primitives', async (importOriginal) => {
@@ -108,7 +121,6 @@ vi.mock('../services/listingTemplatesApi', () => ({
   deleteListingTemplate: vi.fn(),
   applyListingTemplate: vi.fn(() => Promise.resolve({})),
 }));
-
 import {SellEnhanceSection} from '../components/sell/SellEnhanceSection';
 import {SellTitleSection} from '../components/sell/SellTitleSection';
 import {SellDescriptionSection} from '../components/sell/SellDescriptionSection';

@@ -1,5 +1,5 @@
 import type { StorefrontPolicies } from '../../services/storefrontApi';
-import type { Listing, ListingSeller } from '../../services/listingsApi';
+import type { Listing, ListingSeller, ListingShippingOptionsPayload } from '../../services/listingsApi';
 
 export interface SellerTrustSummary {
   id: string;
@@ -146,6 +146,13 @@ export interface ListingCommerceContext {
   shippingMethod?: string | null;
   shippingPayer?: 'buyer' | 'seller' | null;
   /**
+   * Structured shipping model (listings.shipping_options JSONB) emitted
+   * by the PDP endpoint — the authoritative shipping facts when present.
+   * The legacy shippingMethod/shippingPayer columns remain the fallback
+   * for payloads predating migration 395.
+   */
+  shippingOptions?: ListingShippingOptionsPayload | null;
+  /**
    * DEAD — the PDP commerce endpoint never emits an estimated-delivery
    * window (no dispatch/courier signal is persisted). Declared only so
    * non-PDP consumers keep compiling; always undefined in practice and
@@ -155,12 +162,22 @@ export interface ListingCommerceContext {
   estimatedDeliveryEnd?: string | null;
   returnPolicy?: {
     /** Tri-state: true = accepted, false = not accepted, null = confirmed
-     *  at checkout. The PDP endpoint emits `null` plus `summary` today. */
+     *  at checkout. resolvePdpReturnPolicy resolves a real policy so
+     *  `accepted` is normally boolean; null stays honest for older
+     *  payloads and must never render as "not accepted". */
     accepted: boolean | null;
     windowDays?: number | null;
     conditions?: string | null;
     /** Server-authored summary shown when `accepted` is null. */
     summary?: string | null;
+    /** Seller-policy mechanics from resolvePdpReturnPolicy — refund form
+     *  and return-postage payer. Both may be null on the statutory
+     *  fallback; render only when present. */
+    refundType?: 'money_back' | 'money_back_or_replacement' | null;
+    returnShippingPayer?: 'buyer' | 'seller' | null;
+    /** 'seller' = per-listing policy; 'platform_statutory' = platform
+     *  14-day default. Provenance only — never rendered as a claim. */
+    source?: 'seller' | 'platform_statutory' | null;
   } | null;
   protectionPolicy?: {
     available: boolean;
@@ -243,6 +260,12 @@ export function buildSellerTrustSummary(
     rating: seller.rating ?? null,
     reviewCount: seller.reviewCount ?? null,
     location: seller.location ?? null,
+    // Trimmed trust aggregates embedded by GET /listings/:id — real
+    // backend counts, never client-derived. The richer /sellers/:id
+    // response still wins via extras when it resolves.
+    completedSales: seller.completedSales ?? null,
+    responseRate: seller.responseRate ?? null,
+    memberSince: seller.memberSince ?? null,
     ...extras,
   };
 }
@@ -260,6 +283,7 @@ export function buildCommerceContext(
     currency: 'GBP',
     shippingMethod: extras?.shippingMethod ?? null,
     shippingPayer: extras?.shippingPayer ?? null,
+    shippingOptions: extras?.shippingOptions ?? null,
     estimatedDeliveryStart: extras?.estimatedDeliveryStart ?? null,
     estimatedDeliveryEnd: extras?.estimatedDeliveryEnd ?? null,
     sellerPolicies: extras?.sellerPolicies ?? null,

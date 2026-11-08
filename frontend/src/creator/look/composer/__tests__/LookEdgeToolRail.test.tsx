@@ -10,7 +10,6 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
-
 import { useAnimatedStyle } from 'react-native-reanimated';
 // Importing i18n runs its module-level initI18n(), so t() resolves real
 // locale strings (e.g. "More options") rather than returning the key.

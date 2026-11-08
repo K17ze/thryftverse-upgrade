@@ -24,6 +24,7 @@ import {
   type MotionTransform,
 } from '../../../../modules/thryft-media-export/src/motionEffects';
 import { keyframeEasingToReanimated, type KeyframeEasing, type KeyframeProperty } from '../../poster/keyframes/KeyframeTypes';
+import { resolveAnimatedTransform, type AnimatedLayerTransform } from '../../engine/pinResolver';
 import { Motion } from '../../../theme/motionTokens';
 import type { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { KEYFRAME_SEEK_JUMP_MS } from './layerGeometry';
@@ -63,6 +64,14 @@ export interface LayerTemporalPlaybackParams {
    *  while a gesture owns the transform so playback never rubber-bands
    *  the dragged layer. */
   session?: SharedValue<LayerManipulation>;
+  /** ALL page layers (including hidden/temporally-invisible) — the pin
+   *  resolver needs the full set to distinguish "target deleted" (fall
+   *  back to authored transform) from "target hidden" (pinned layer
+   *  hides with it). */
+  pinTargetLayers?: CreatorLayer[];
+  /** The page's authored duration (ms) — progress-keyed motion effects
+   *  span it; also forwarded to the pin resolver for target motion. */
+  pageDurationMs?: number;
   translateX: SharedValue<number>;
   translateY: SharedValue<number>;
   scaleSV: SharedValue<number>;
@@ -80,6 +89,8 @@ export function useLayerTemporalPlayback({
   reducedMotion,
   spring,
   session,
+  pinTargetLayers,
+  pageDurationMs,
   translateX,
   translateY,
   scaleSV,
@@ -93,13 +104,50 @@ export function useLayerTemporalPlayback({
   // pin layers on page 2+ at their final keyframed state for the whole clip.
   const keyframeTimeMs = clipTimeMs ?? timeMs;
 
+  // ── Object pin ────────────────────────────────────────────────────
+  // A layer carrying `pin` resolves its transform through the shared
+  // pinResolver — the same math evaluateScene runs for preview/viewer/
+  // export — so the canvas, the scene, and the exporters can never
+  // disagree about where a pinned sticker sits. `pinTransform` is null
+  // when the layer is unpinned or its target is absent (deleted): the
+  // resolver then reports the layer's own animated transform, which is
+  // exactly the authored fallback.
+  const pinLayersById = useMemo(() => {
+    if (!pinTargetLayers) return undefined;
+    return new Map(pinTargetLayers.map((l) => [l.id, l]));
+  }, [pinTargetLayers]);
+  const pinTarget = layer.pin ? pinLayersById?.get(layer.pin.layerId) : undefined;
+  const pinTransform: AnimatedLayerTransform | null = useMemo(() => {
+    if (!layer.pin || !pinTarget || !pinLayersById) return null;
+    return resolveAnimatedTransform(layer, {
+      // Static composers (no playback clock) resolve the authored pose —
+      // identical to evaluateScene's timeMs === undefined contract.
+      clipTimeMs: hasPlaybackClock ? keyframeTimeMs : undefined,
+      pageDurationMs,
+      viewport: { width: canvasWidth, height: canvasHeight },
+      layersById: pinLayersById,
+    });
+  }, [layer, pinTarget, pinLayersById, hasPlaybackClock, keyframeTimeMs, pageDurationMs, canvasWidth, canvasHeight]);
+
+  // A pinned layer hides with its target: hidden targets and targets
+  // outside their timeRange at the playhead make the pin unresolvable
+  // on screen — the layer fades out exactly like a temporally-invisible
+  // layer instead of floating at a stale anchor. An absent target does
+  // NOT hide it (authored fallback, matching evaluateScene).
+  const pinTargetVisible = useMemo(() => {
+    if (!hasPlaybackClock || !layer.pin || !pinTarget) return true;
+    if (pinTarget.hidden) return false;
+    if (!pinTarget.timeRange) return true;
+    return timeMs >= pinTarget.timeRange.startMs && timeMs < pinTarget.timeRange.endMs;
+  }, [hasPlaybackClock, layer.pin, pinTarget, timeMs]);
+
   // Temporal visibility: if the layer has a timeRange and we have a clock,
   // check whether the current time is within the range.
   const isTemporallyVisible = useMemo(() => {
-    if (!hasPlaybackClock) return true;
-    if (!layer.timeRange) return true;
-    return timeMs >= layer.timeRange.startMs && timeMs < layer.timeRange.endMs;
-  }, [hasPlaybackClock, layer.timeRange, timeMs]);
+    const ownVisible = !hasPlaybackClock || !layer.timeRange
+      || (timeMs >= layer.timeRange.startMs && timeMs < layer.timeRange.endMs);
+    return ownVisible && pinTargetVisible;
+  }, [hasPlaybackClock, layer.timeRange, timeMs, pinTargetVisible]);
 
   // Keyframe evaluation: if the layer has keyframes and we have a clock,
   // compute the interpolated values at the current time.
@@ -173,6 +221,21 @@ export function useLayerTemporalPlayback({
     }
   }, [hasPlaybackClock, keyframeValues, activeKeyframeEasings, timeMs, canvasWidth, canvasHeight, reducedMotion, spring, session, translateX, translateY, scaleSV, rotationSV]);
 
+  // Apply pin-resolved transform to the shared values each tick. Runs
+  // AFTER the keyframe effect so the pin placement (which already
+  // composes the layer's own keyframed scale/rotation) wins the shared
+  // values — position keyframes are pin-owned and never surface while
+  // pinned. Suspended during a live gesture for the same reason
+  // keyframes are: never rubber-band a dragged layer.
+  useEffect(() => {
+    if (!hasPlaybackClock || !pinTransform) return;
+    if (session && session.value.active !== 0) return;
+    translateX.value = pinTransform.x * canvasWidth;
+    translateY.value = pinTransform.y * canvasHeight;
+    scaleSV.value = pinTransform.scale;
+    rotationSV.value = pinTransform.rotationDeg;
+  }, [hasPlaybackClock, pinTransform, session, translateX, translateY, scaleSV, rotationSV, canvasWidth, canvasHeight]);
+
   // Motion effect — the animated transform overlay for media layers
   // (payload.motionEffect). Evaluated on the same clip-relative clock as
   // keyframes and composed with them by the renderer (added to position/
@@ -201,5 +264,5 @@ export function useLayerTemporalPlayback({
     return opacity;
   }, [layer.opacity, keyframeValues, hasPlaybackClock, isTemporallyVisible]);
 
-  return { effectiveOpacity, keyframeValues, isTemporallyVisible, motionTransform };
+  return { effectiveOpacity, keyframeValues, isTemporallyVisible, motionTransform, pinTransform };
 }

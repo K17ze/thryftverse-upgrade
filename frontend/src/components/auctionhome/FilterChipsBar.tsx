@@ -74,7 +74,7 @@ export function FilterChipsBar({
           hitSlop={CHIP_HIT_SLOP}
           accessibilityRole="button"
           accessibilityLabel="Clear all filters"
-          scaleValue={0.95}
+          scaleValue={0.97}
         >
           <Text style={styles.filterChipClearText}>Clear all</Text>
         </AnimatedPressable>

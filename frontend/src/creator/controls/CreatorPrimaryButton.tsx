@@ -4,13 +4,12 @@
  * Features:
  *   - Filled with theme accent color
  *   - 48pt height minimum
- *   - Press scale 0.97
+ *   - Press feedback via canonical AnimatedPressable (PressScale.tap)
  *   - Loading spinner replaces label
- *   - Disabled at 0.4 opacity
+ *   - Disabled at canonical disabled opacity (State.disabledOpacity)
  *   - Corner radius 12pt
  *   - Bold label
- *   - Light haptic on press
- *   - Reduced-motion: fade instead of spring
+ *   - Selection haptic on press
  *
  * Design references:
  *   - 05_ICONS_BUTTONS_CONTROL_CRAFT.md §2
@@ -19,19 +18,12 @@
  *   - AGENTS.md §27.3 (Flagship spring configs — tap)
  */
 import React, { useCallback } from 'react';
-import { StyleSheet, Pressable, ActivityIndicator, View } from 'react-native';
-import Reanimated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-} from 'react-native-reanimated';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
-
+import { StyleSheet, ActivityIndicator, View, Text } from 'react-native';
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
 import { AppIcon } from '../../components/common/AppIcon';
-import { Control, Radius, Space, PressScale } from '../../theme/designTokens';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { Control, Radius, Space, PressScale, LetterSpacing } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
-import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -40,7 +32,6 @@ import { useHaptic } from '../../hooks/useHaptic';
 // ── Constants ────────────────────────────────────────────────────────
 
 const MIN_HEIGHT = Control.row;
-const DISABLED_OPACITY = 0.4;
 const LABEL_SIZE = TypographyV2.bodyStrong.size;
 const ICON_SIZE = IconSize.md;
 
@@ -79,60 +70,42 @@ export function CreatorPrimaryButton({
 }: CreatorPrimaryButtonProps): React.ReactElement {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
-  const reduceMotion = useReducedMotion();
-
-  const pressedSV = useSharedValue(0);
-  const springConfig = reduceMotion ? REDUCED_SPRING : Motion.spring.tap;
-
-  const handlePressIn = useCallback(() => {
-    if (disabled || loading) return;
-    pressedSV.value = withSpring(1, springConfig);
-  }, [disabled, loading, pressedSV, springConfig]);
-
-  const handlePressOut = useCallback(() => {
-    if (disabled || loading) return;
-    pressedSV.value = withSpring(0, springConfig);
-  }, [disabled, loading, pressedSV, springConfig]);
 
   const handlePress = useCallback(() => {
-    if (disabled || loading) return;
+    // Loading keeps the button inert: disableAnimation suppresses the
+    // press spring and this guard suppresses the haptic + callback —
+    // matching the previous Pressable disabled={isDisabled} contract.
+    if (loading) return;
     haptic.selection();
     onPress?.();
-  }, [disabled, loading, haptic, onPress]);
-
-  const animatedStyle = useAnimatedStyle(() => {
-    if (reduceMotion) {
-      return {
-        transform: [{ scale: 1 }],
-        opacity: 1 - 0.3 * pressedSV.value,
-      };
-    }
-    return {
-      transform: [{ scale: 1 - (1 - PressScale.tap) * pressedSV.value }],
-    };
-  });
+  }, [loading, haptic, onPress]);
 
   const isDisabled = disabled || loading;
   const labelColor = colors.textInverse;
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      disabled={isDisabled}
+      // `disabled` covers the real disabled state only; `loading` uses
+      // disableAnimation + the onPress guard so the spinner stays
+      // full-opacity and inert, exactly as before. hitSlop 0 preserves
+      // the previous no-extra-slop contract for this full-width control.
+      disabled={disabled}
+      disableAnimation={loading}
+      scaleValue={PressScale.tap}
+      activeOpacity={1}
+      hapticFeedback="none"
+      hitSlop={0}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint="Performs the primary action"
       accessibilityState={{ disabled: isDisabled || undefined, busy: loading || undefined }}
       testID={testID}
-      style={{ opacity: disabled ? DISABLED_OPACITY : 1 }}
     >
-      <Reanimated.View
+      <View
         style={[
           styles.button,
           { backgroundColor: colors.brand, borderRadius: Radius.lg },
-          animatedStyle,
         ]}
       >
         {loading ? (
@@ -153,16 +126,16 @@ export function CreatorPrimaryButton({
                 ) : null}
               </View>
             )}
-            <Reanimated.Text
+            <Text
               style={[styles.label, { color: labelColor }]}
               numberOfLines={1}
             >
               {label}
-            </Reanimated.Text>
+            </Text>
           </View>
         )}
-      </Reanimated.View>
-    </Pressable>
+      </View>
+    </AnimatedPressable>
   );
 }
 
@@ -189,7 +162,7 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: FontFamily.bold,
     fontSize: LABEL_SIZE,
-    letterSpacing: 0,
+    letterSpacing: LetterSpacing.normal,
   },
 });
 

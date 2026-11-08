@@ -4,7 +4,6 @@
  * results list and the sticky "Next step" action. Extracted verbatim
  * from CreateGroupChatScreen.
  */
-
 import React, { useCallback, useMemo } from 'react';
 import { ScrollView, Text, View, Pressable } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
@@ -17,6 +16,7 @@ import { AppButton } from '../ui/AppButton';
 import { Caption } from '../ui/Text';
 import { FlagshipScreen, FlagshipHeader } from '../flagship';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { HitSlop, Space } from '../../theme/designTokens';
 import { MIN_MEMBERS } from '../../utils/chatGroupHelpers';
 import type { SelectableUser } from '../../utils/chatGroupHelpers';
@@ -62,6 +62,7 @@ export function GroupMemberSelectStage({
   onBack,
 }: GroupMemberSelectStageProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = useMemo(() => createGroupChatStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
 
@@ -82,29 +83,29 @@ export function GroupMemberSelectStage({
   );
 
   return (
-    <FlagshipScreen header={<FlagshipHeader title="New group" onBack={onBack} />} scrollEnabled={false}>
+    <FlagshipScreen header={<FlagshipHeader title={t('create.title')} onBack={onBack} />} scrollEnabled={false}>
       <View style={styles.selectRoot}>
         <View style={styles.searchRow}>
           <AppIcon name="search" size="sm" color="textMuted" accessible={false} />
           <AppInput
             value={searchQuery}
             onChangeText={onSearchQueryChange}
-            placeholder="Search by username..."
+            placeholder={t('create.searchPlaceholder')}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
             inputContainerStyle={styles.searchInputWrap}
             inputStyle={styles.searchInput}
-            accessibilityLabel="Search members"
-            accessibilityHint="Search for users to add to the group"
+            accessibilityLabel={t('create.searchA11y')}
+            accessibilityHint={t('create.searchHint')}
           />
           {searchQuery.length > 0 && (
             <AnimatedPressable
               onPress={() => onSearchQueryChange('')}
               activeOpacity={0.7}
-              scaleValue={0.9}
+              scaleValue={0.97}
               hapticFeedback="light"
-              accessibilityLabel="Clear search"
+              accessibilityLabel={t('create.clearSearch')}
               accessibilityRole="button"
             >
               <AppIcon name="close" variant="filled" size="sm" color="textMuted" accessible={false} />
@@ -117,14 +118,14 @@ export function GroupMemberSelectStage({
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.selectedRailContent}>
             {selectedIds.map((id) => {
               const user = selectedUsers.get(id);
-              const displayName = user?.displayName ?? user?.username ?? 'User';
+              const displayName = user?.displayName ?? user?.username ?? t('members.unknownUser');
               return (
                 <Pressable
                   key={id}
                   onPress={() => user && onToggleMember(user)}
                   style={styles.selectedChip}
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove ${displayName} from selection`}
+                  accessibilityLabel={t('create.removeFromSelection', { name: displayName })}
                 >
                   {user?.avatar ? (
                     <CachedImage uri={user.avatar} style={styles.selectedChipAvatar} contentFit="cover" />
@@ -146,15 +147,15 @@ export function GroupMemberSelectStage({
         <View style={styles.searchErrorBanner}>
           <AppIcon name="alert" size="sm" color="dangerText" accessible={false} />
           <Text style={styles.searchErrorText}>
-            {isOffline ? 'You are offline. ' : ''}{searchError}
+            {isOffline ? `${t('common:states.youAreOffline')} ` : ''}{searchError}
           </Text>
           <Pressable
             onPress={onRetrySearch}
             hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
-            accessibilityLabel="Retry search"
+            accessibilityLabel={t('create.retrySearch')}
           >
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={styles.retryText}>{t('common:buttons.retry')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -169,7 +170,7 @@ export function GroupMemberSelectStage({
           >
             {recentUsers.length > 0 && (
               <View style={styles.sectionBlock}>
-                <Text style={styles.sectionHeaderText}>Recent</Text>
+                <Text style={styles.sectionHeaderText}>{t('create.recent')}</Text>
                 {recentUsers.map((user) => (
                   <GroupMemberSelectRow
                     key={user.id}
@@ -182,7 +183,7 @@ export function GroupMemberSelectStage({
             )}
             {suggestedUsers.length > 0 && (
               <View style={styles.sectionBlock}>
-                <Text style={styles.sectionHeaderText}>Suggested</Text>
+                <Text style={styles.sectionHeaderText}>{t('create.suggested')}</Text>
                 {suggestedUsers.map((user) => (
                   <GroupMemberSelectRow
                     key={user.id}
@@ -198,7 +199,7 @@ export function GroupMemberSelectStage({
           <View style={styles.emptyWrap}>
             <AppIcon name="search" size="hero" color="textMuted" accessible={false} />
             <Caption color={colors.textMuted} style={styles.emptyText}>
-              Search by username to add members to your group.
+              {t('create.searchEmptyHint')}
             </Caption>
           </View>
         )
@@ -218,7 +219,7 @@ export function GroupMemberSelectStage({
         <View style={styles.emptyWrap}>
           <AppIcon name="people" size="hero" color="textMuted" accessible={false} />
           <Caption color={colors.textMuted} style={styles.emptyText}>
-            {hasSearched && !searchError ? 'No users match your search.' : 'Type at least 2 characters to search.'}
+            {hasSearched && !searchError ? t('create.noUserMatches') : t('create.minChars')}
           </Caption>
         </View>
       ) : (
@@ -237,10 +238,10 @@ export function GroupMemberSelectStage({
           variant="primary"
           size="md"
           align="center"
-          title={`Next step${selectedIds.length > 0 ? ` · ${selectedIds.length}` : ''}`}
+          title={selectedIds.length > 0 ? `${t('create.nextStep')} · ${selectedIds.length}` : t('create.nextStep')}
           onPress={onContinue}
           disabled={selectedIds.length < MIN_MEMBERS}
-          accessibilityLabel={`Continue to group details with ${selectedIds.length} member${selectedIds.length === 1 ? '' : 's'}`}
+          accessibilityLabel={t('create.continueA11y', { count: selectedIds.length })}
           accessibilityRole="button"
         />
       </View>

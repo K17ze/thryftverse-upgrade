@@ -25,7 +25,7 @@ import { FilterAppliedRail, type AppliedFilterChip } from '../components/filters
 import { getContextualSortOptions, type SortOption } from '../components/filters/filterTypes';
 import { RootStackParamList } from '../navigation/types';
 import { openProductDetail } from '../platform/product/openProductDetail';
-import { Space, Typography, Control, Stroke, Radius, HitSlop, FeedLayout } from '../theme/designTokens';
+import { ChromeGeometry, Space, Typography, Control, Stroke, Radius, HitSlop, FeedLayout } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { useStore } from '../store/useStore';
@@ -240,7 +240,9 @@ export default function CategoryDetailScreen() {
           lineHeight: TypographyV2.body.lineHeight },
         categoryRail: {
           paddingHorizontal: DISCOVERY_GRID_PADDING,
-          paddingBottom: Space.sm,
+          // Grids need the full scroll-bottom clearance (bar + safe-area) or
+          // the last product row sits under the floating tab bar.
+          paddingBottom: ChromeGeometry.scrollBottomInset,
           gap: Space.sm },
         categoryChip: {
           paddingHorizontal: Space.smPlus,

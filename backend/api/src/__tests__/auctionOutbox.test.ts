@@ -167,6 +167,26 @@ interface FakeOpts {
     { id: number; bidder_id: string; amount_gbp: string } | null
   >;
   declinedIds?: Record<string, string[]>;
+  /** Pass 4 rows: lots whose starts_at passed inside the lookback. */
+  goingLive?: Array<{
+    id: string;
+    listing_id: string;
+    seller_id: string;
+    title: string;
+    starts_at: string;
+  }>;
+  /** Pass 5 rows: live lots ending inside the reminder window. */
+  endingSoon?: Array<{
+    id: string;
+    listing_id: string;
+    seller_id: string;
+    title: string;
+    ends_at: string;
+    tier: 'day' | 'hour';
+  }>;
+  /** Stakeholder union (watchers ∪ bidders ∪ prebidders − seller)
+   *  per auction id for passes 4/5. */
+  stakeholders?: Record<string, string[]>;
   /** Failure injection — return true to throw for that statement. */
   failOn?: (sql: string, values: unknown[] | undefined) => boolean;
 }
@@ -321,6 +341,15 @@ function createFakeDb(opts: FakeOpts = {}) {
     }
 
     // ── Sweep pass selects ──
+    // Pass 4/5 must be matched BEFORE the generic pass-0/pass-1 patterns:
+    // their WHERE clauses contain the same `starts_at <= NOW()` /
+    // `ends_at <= NOW()` substrings and would otherwise be swallowed.
+    if (sql.includes("interval '30 minutes'")) {
+      return { rows: (opts.goingLive ?? []) as T[], rowCount: (opts.goingLive ?? []).length };
+    }
+    if (sql.includes("interval '24 hours'")) {
+      return { rows: (opts.endingSoon ?? []) as T[], rowCount: (opts.endingSoon ?? []).length };
+    }
     if (sql.includes('FROM auctions a') && sql.includes('a.starts_at <= NOW()')) {
       return { rows: [] as T[], rowCount: 0 }; // pass 0: no due pre-bids
     }
@@ -345,9 +374,22 @@ function createFakeDb(opts: FakeOpts = {}) {
       return { rows: [{ second_chance_declined_ids: ids }] as T[], rowCount: 1 };
     }
 
-    // Bidder fan-out for reserve-not-met.
+    // Stakeholder union for passes 4/5 — watchers ∪ live bidders ∪
+    // pending prebidders, minus the seller (values[1]).
+    if (sql.includes('auction_watchlist') && sql.includes('UNION')) {
+      const ids = opts.stakeholders?.[String(values![0])] ?? [];
+      return { rows: ids.map((u) => ({ user_id: u })) as T[], rowCount: ids.length };
+    }
+
+    // Bidder fan-out — reserve-not-met notifies ALL bidders; the G-04
+    // losing-bidder fan-out adds `bidder_id <> $2` and must exclude the
+    // winner the same way the real query does.
     if (sql.includes('SELECT DISTINCT bidder_id FROM auction_bids')) {
-      const ids = opts.bidders?.[String(values![0])] ?? [];
+      let ids = opts.bidders?.[String(values![0])] ?? [];
+      if (sql.includes('bidder_id <>')) {
+        const excluded = String(values![1]);
+        ids = ids.filter((b) => b !== excluded);
+      }
       return { rows: ids.map((b) => ({ bidder_id: b })) as T[], rowCount: ids.length };
     }
 
@@ -518,6 +560,117 @@ test('R3-b2: reserve_not_met fans out seller + bidder notifications through the 
       (n) => n.idempotencyKey?.startsWith('auction-reserve-not-met-bidder-auc_3-'),
     );
     assert.equal(bidderNotices.length, 2, 'each bidder must be notified once');
+    assert.ok(fake.committed.every((r) => r.status === 'completed'));
+  } finally {
+    restore();
+  }
+});
+
+test('G-04: a sold auction notifies every losing bidder once — never the winner', async () => {
+  resetSinks();
+  const fake = createFakeDb({
+    expiring: [{
+      id: 'auc_sold',
+      listing_id: 'lst_sold',
+      seller_id: 'seller_sold',
+      title: 'Sold Lot',
+      // Reserve met — the 120 top bid clears the 50 floor, so the lot
+      // goes awaiting_payment and the loser fan-out runs.
+      reserve_price_gbp: '50.00',
+    }],
+    topBids: {
+      auc_sold: { id: 401, bidder_id: 'winner_1', amount_gbp: '120.00', auction_sequence: 2 },
+    },
+    bidders: { auc_sold: ['winner_1', 'loser_1', 'loser_2'] },
+  });
+  const restore = patchPool(fake);
+  try {
+    await sweepExpiredAuctions('manual');
+
+    const lost = notifSink().filter((n) => n.eventType === 'auction_lost');
+    assert.equal(lost.length, 2, 'each non-winning bidder notified exactly once');
+    assert.ok(
+      lost.every((n) => n.userId !== 'winner_1'),
+      'the winner must not receive a losing-bidder notice',
+    );
+    assert.ok(
+      lost.some((n) => n.idempotencyKey === 'auction-lost-auc_sold-loser_1'),
+    );
+    assert.ok(
+      lost.some((n) => n.idempotencyKey === 'auction-lost-auc_sold-loser_2'),
+    );
+    // The winner still gets the win notice — the two audiences are disjoint.
+    assert.ok(notifSink().some((n) => n.eventType === 'auction_won' && n.userId === 'winner_1'));
+    assert.ok(fake.committed.every((r) => r.status === 'completed'));
+  } finally {
+    restore();
+  }
+});
+
+test('G-03/G-05: ending-soon sweep notifies watchers, bidders and prebidders — seller excluded', async () => {
+  resetSinks();
+  const fake = createFakeDb({
+    endingSoon: [{
+      id: 'auc_end',
+      listing_id: 'lst_end',
+      seller_id: 'seller_end',
+      title: 'Closing Lot',
+      ends_at: '2025-01-01T23:00:00.000Z',
+      tier: 'hour',
+    }],
+    stakeholders: { auc_end: ['watcher_1', 'bidder_1', 'prebidder_1'] },
+  });
+  const restore = patchPool(fake);
+  try {
+    await sweepExpiredAuctions('interval');
+
+    const soon = notifSink().filter((n) => n.eventType === 'auction_ending_soon');
+    assert.equal(soon.length, 3, 'every stakeholder gets one reminder');
+    assert.deepEqual(
+      soon.map((n) => n.userId).sort(),
+      ['bidder_1', 'prebidder_1', 'watcher_1'],
+    );
+    assert.ok(
+      soon.every((n) => n.idempotencyKey?.endsWith('-hour')),
+      'dedup key carries the tier so day/hour never collide',
+    );
+    assert.ok(
+      !soon.some((n) => n.userId === 'seller_end'),
+      'the seller is not a stakeholder',
+    );
+    assert.ok(fake.committed.every((r) => r.status === 'completed'));
+  } finally {
+    restore();
+  }
+});
+
+test('G-03: going-live sweep publishes realtime on both topics and notifies stakeholders', async () => {
+  resetSinks();
+  const fake = createFakeDb({
+    goingLive: [{
+      id: 'auc_live',
+      listing_id: 'lst_live',
+      seller_id: 'seller_live',
+      title: 'Live Lot',
+      starts_at: '2025-01-01T10:00:00.000Z',
+    }],
+    stakeholders: { auc_live: ['watcher_9'] },
+  });
+  const restore = patchPool(fake);
+  try {
+    await sweepExpiredAuctions('interval');
+
+    const rt = rtSink().filter((e) => e.type === 'auction.going_live');
+    assert.equal(rt.length, 2, 'per-auction topic + market topic');
+    assert.deepEqual(
+      rt.map((e) => e.topic).sort(),
+      ['auction:auc_live', 'auctions.market'],
+    );
+
+    const started = notifSink().filter((n) => n.eventType === 'auction_started');
+    assert.equal(started.length, 1);
+    assert.equal(started[0]!.userId, 'watcher_9');
+    assert.equal(started[0]!.idempotencyKey, 'auction-started-auc_live-watcher_9');
     assert.ok(fake.committed.every((r) => r.status === 'completed'));
   } finally {
     restore();

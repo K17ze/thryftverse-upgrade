@@ -10,10 +10,8 @@
  * tool drawer (our overflow sheet), and accessible names ride on
  * `accessibilityLabel` instead. Same grammar as LookEdgeToolRail.
  */
-
 import React, { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View, Text, type ViewStyle } from 'react-native';
-
 import { Space } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';

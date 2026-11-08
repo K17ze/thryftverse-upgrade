@@ -43,8 +43,8 @@ function PayoutsSkeleton() {
       </div>
       <div className="mt-8 px-4 sm:px-6">
         <Skeleton className="h-3 w-32" />
-        <Skeleton className="mt-3 h-13 w-full" />
-        <Skeleton className="mt-px h-13 w-full" />
+        <Skeleton className="mt-3 h-12 w-full" />
+        <Skeleton className="mt-px h-12 w-full" />
       </div>
       <div className="mt-10 px-4 sm:px-6">
         <Skeleton className="h-3 w-36" />
@@ -233,7 +233,7 @@ export function PayoutsView() {
               <button
                 type="button"
                 onClick={openAddFlow}
-                className="pressable flex min-h-13 w-full items-center gap-3 py-2.5 text-left"
+                className="pressable flex min-h-12 w-full items-center gap-3 py-2.5 text-left"
               >
                 <span className="flex h-11 w-9 shrink-0 items-center text-brand">
                   <Icon name="plus" size={18} />

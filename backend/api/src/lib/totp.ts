@@ -80,6 +80,64 @@ export function totp(secret: string, options?: { stepSeconds?: number; digits?: 
   return hotp(secret, counter, digits);
 }
 
+/**
+ * Constant-time code comparison. `timingSafeEqual` requires equal-length
+ * inputs; a length mismatch can never be a valid code, so the early
+ * return leaks nothing about the expected value.
+ */
+function totpCodeEquals(expected: string, candidate: string): boolean {
+  const expectedBytes = Buffer.from(expected, 'utf8');
+  const candidateBytes = Buffer.from(candidate, 'utf8');
+  if (expectedBytes.length !== candidateBytes.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(expectedBytes, candidateBytes);
+}
+
+/**
+ * Verify a TOTP token and, on success, return the counter (time-step)
+ * it matched. Callers that consume codes use the counter for replay
+ * protection — a code must never authenticate twice within its
+ * validity window.
+ *
+ * Every drift candidate is evaluated (no early exit) so verification
+ * time does not reveal which step matched.
+ */
+export function matchTotpCounter(
+  secret: string,
+  token: string,
+  options?: {
+    stepSeconds?: number;
+    digits?: number;
+    timestampMs?: number;
+    window?: number;
+  }
+): number | null {
+  const normalizedToken = token.replace(/\s+/g, '');
+  const stepSeconds = options?.stepSeconds ?? 30;
+  const digits = options?.digits ?? 6;
+  const timestampMs = options?.timestampMs ?? Date.now();
+  const window = options?.window ?? 1;
+  const currentCounter = Math.floor(timestampMs / 1000 / stepSeconds);
+
+  // A code can legitimately match more than one counter (adjacent steps
+  // produce independent codes, but collisions are possible). Record the
+  // highest matched counter so replay tracking covers the whole window.
+  let matchedCounter: number | null = null;
+  for (let drift = -window; drift <= window; drift += 1) {
+    const counter = currentCounter + drift;
+    const expected = hotp(secret, counter, digits);
+    if (
+      totpCodeEquals(expected, normalizedToken)
+      && (matchedCounter === null || counter > matchedCounter)
+    ) {
+      matchedCounter = counter;
+    }
+  }
+
+  return matchedCounter;
+}
+
 export function verifyTotp(
   secret: string,
   token: string,
@@ -90,21 +148,7 @@ export function verifyTotp(
     window?: number;
   }
 ): boolean {
-  const normalizedToken = token.replace(/\s+/g, '');
-  const stepSeconds = options?.stepSeconds ?? 30;
-  const digits = options?.digits ?? 6;
-  const timestampMs = options?.timestampMs ?? Date.now();
-  const window = options?.window ?? 1;
-  const currentCounter = Math.floor(timestampMs / 1000 / stepSeconds);
-
-  for (let drift = -window; drift <= window; drift += 1) {
-    const expected = hotp(secret, currentCounter + drift, digits);
-    if (expected === normalizedToken) {
-      return true;
-    }
-  }
-
-  return false;
+  return matchTotpCounter(secret, token, options) !== null;
 }
 
 export function createOtpauthUrl(input: {

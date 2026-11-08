@@ -1,6 +1,7 @@
 import type { CapabilityCarrier } from '../services/capabilitiesApi';
 import type { ShippingQuoteItem } from '../services/commerceApi';
 import { t } from '../i18n';
+import { namespaceT } from '../i18n/i18n';
 
 export interface CheckoutSavedAddress {
   id?: number;
@@ -43,17 +44,25 @@ export type CheckoutStage =
   | 'payment_failed'
   | 'unknown_outcome';
 
-export const STAGE_LABELS: Record<CheckoutStage, string> = {
-  idle: '',
-  creating_order: 'Reviewing your order',
-  opening_payment: 'Processing payment',
-  authenticating: 'Confirm with your bank',
-  awaiting_payment: 'Processing payment',
-  payment_succeeded: 'Order confirmed',
-  payment_pending: 'Payment is pending. We’ll update this order when your bank confirms it.',
-  payment_failed: 'Payment didn’t go through',
-  unknown_outcome: 'We’re checking your payment. Please don’t retry yet.',
-};
+/**
+ * Payment-progress stage copy, resolved at call time so a locale change
+ * mid-checkout still reads in the reader's language. `idle` has no label —
+ * the overlay is not mounted before a stage is reached.
+ */
+export function checkoutStageLabel(stage: CheckoutStage): string {
+  if (stage === 'idle') return '';
+  const t = namespaceT('commerce');
+  switch (stage) {
+    case 'creating_order': return t('checkout.stage.creatingOrder');
+    case 'opening_payment': return t('checkout.stage.openingPayment');
+    case 'authenticating': return t('checkout.stage.authenticating');
+    case 'awaiting_payment': return t('checkout.stage.awaitingPayment');
+    case 'payment_succeeded': return t('checkout.stage.paymentSucceeded');
+    case 'payment_pending': return t('checkout.stage.paymentPending');
+    case 'payment_failed': return t('checkout.stage.paymentFailed');
+    case 'unknown_outcome': return t('checkout.stage.unknownOutcome');
+  }
+}
 
 // ── Postage options ──────────────────────────────────────────────────────
 
@@ -87,18 +96,23 @@ export const DEFAULT_POSTAGE_OPTION: CheckoutPostageOption = {
   tracking: false,
 };
 
-export const UNAVAILABLE_REGION_POSTAGE_OPTION: CheckoutPostageOption = {
-  quoteId: null,
-  carrierId: null,
-  label: 'Shipping not available for your region',
-  etaLabel: 'Unavailable',
-  priceFromGbp: 0,
-  liveQuote: false,
-  tracking: false,
-};
+export function unavailableRegionPostageOption(): CheckoutPostageOption {
+  const t = namespaceT('commerce');
+  return {
+    quoteId: null,
+    carrierId: null,
+    label: t('checkout.shippingNotAvailable'),
+    etaLabel: t('checkout.postage.etaUnavailable'),
+    priceFromGbp: 0,
+    liveQuote: false,
+    tracking: false,
+  };
+}
 
 /** Exact buyer-facing copy for a seller-covered postage line. */
-export const SELLER_COVERED_POSTAGE_LABEL = 'Free delivery — covered by seller';
+export function sellerCoveredPostageLabel(): string {
+  return namespaceT('commerce')('checkout.postage.sellerCovered');
+}
 
 /**
  * The shipping fact an offer composer states under its amount field
@@ -113,8 +127,10 @@ export function offerShippingNote(
   shippingPayer: string | null | undefined,
   shippingMethod?: string | null,
 ): string | null {
-  if (shippingPayer === 'seller') return SELLER_COVERED_POSTAGE_LABEL;
-  if (shippingPayer === 'buyer' || shippingMethod) return 'Shipping calculated at checkout';
+  if (shippingPayer === 'seller') return sellerCoveredPostageLabel();
+  if (shippingPayer === 'buyer' || shippingMethod) {
+    return namespaceT('commerce')('checkout.postage.shippingAtCheckout');
+  }
   return null;
 }
 
@@ -125,13 +141,16 @@ export function offerShippingNote(
  * still stated once, from here. Never write "free shipping" beside this —
  * the term the product uses for the fact is seller-covered postage.
  */
-export const SELLER_COVERED_POSTAGE_VALUE = 'Covered by seller';
+export function sellerCoveredPostageValue(): string {
+  return namespaceT('commerce')('checkout.postage.sellerCoveredValue');
+}
 
 export function toEtaLabelFromRange(etaMinDays: number, etaMaxDays: number): string {
+  const t = namespaceT('commerce');
   if (etaMinDays === etaMaxDays) {
-    return `${etaMinDays} working day${etaMinDays === 1 ? '' : 's'}`;
+    return t('checkout.postage.workingDay', { count: etaMinDays });
   }
-  return `${etaMinDays}-${etaMaxDays} working days`;
+  return t('checkout.postage.workingDaysRange', { min: etaMinDays, max: etaMaxDays });
 }
 
 export function toEtaLabel(carrier: CapabilityCarrier): string {
@@ -208,6 +227,11 @@ export function buildOrderSignature(params: {
   /** Item verification add-on — part of the signature so toggling it
    *  produces a fresh order rather than mutating a stale one. */
   verificationRequested?: boolean;
+  /** Declared same-seller bundle siblings — part of the signature so a
+   *  changed bundle selection re-keys the order rather than silently
+   *  replaying a create made under a different declared set. Sorted
+   *  before hashing: the declared set is unordered to the server. */
+  bundleListingIds?: readonly string[];
 }): string {
   return [
     params.buyerId,
@@ -221,5 +245,8 @@ export function buildOrderSignature(params: {
     params.walletDebit?.toFixed(2) ?? 'none',
     params.paymentGatewayId ?? 'none',
     params.verificationRequested ? 'verified' : 'none',
+    params.bundleListingIds && params.bundleListingIds.length > 0
+      ? [...params.bundleListingIds].sort().join(',')
+      : 'none',
   ].join('|');
 }

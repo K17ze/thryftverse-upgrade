@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
 import { createPriceStyles } from './priceStyles';
 
 /**
@@ -32,7 +33,22 @@ export interface PriceInputProps {
   keyboardType?: 'numeric' | 'decimal-pad';
   returnKeyType?: 'next' | 'done';
   onSubmitEditing?: () => void;
+  onBlur?: () => void;
+  onFocus?: () => void;
   blurOnSubmit?: boolean;
+  editable?: boolean;
+  maxLength?: number;
+  /**
+   * Denomination override. Defaults to the reader's display currency —
+   * correct for fields whose value is converted to GBP at the wire
+   * (auction economics, co-own unit price, offer/buyout amounts). Pass
+   * `'GBP'` for fields persisted verbatim into a `*Gbp` column (list
+   * price, original price, bulk/AI listing price, syndicate coverage):
+   * the glyph inside the field must name the currency the number is
+   * actually stored in (DEP-048), not a currency it will be relabelled
+   * as downstream.
+   */
+  currencyCode?: SupportedCurrencyCode;
   ref?: React.Ref<TextInput>;
 }
 
@@ -46,11 +62,17 @@ function PriceInputBase({
   keyboardType = 'decimal-pad',
   returnKeyType,
   onSubmitEditing,
+  onBlur,
+  onFocus,
   blurOnSubmit,
+  editable,
+  maxLength,
+  currencyCode,
   ref,
 }: PriceInputProps) {
   const { colors } = useAppTheme();
-  const { currencySymbol } = useFormattedPrice();
+  const { currencySymbol: displayCurrencySymbol } = useFormattedPrice();
+  const currencySymbol = currencyCode ? CURRENCIES[currencyCode].symbol : displayCurrencySymbol;
   const styles = React.useMemo(() => createPriceStyles(colors), [colors]);
 
   if (variant === 'amount') {
@@ -69,7 +91,11 @@ function PriceInputBase({
           selectTextOnFocus
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
+          onBlur={onBlur}
+          onFocus={onFocus}
           blurOnSubmit={blurOnSubmit}
+          editable={editable}
+          maxLength={maxLength}
           accessibilityLabel={accessibilityLabel}
           accessibilityHint={accessibilityHint}
         />
@@ -92,7 +118,11 @@ function PriceInputBase({
         selectTextOnFocus
         returnKeyType={returnKeyType}
         onSubmitEditing={onSubmitEditing}
+        onBlur={onBlur}
+        onFocus={onFocus}
         blurOnSubmit={blurOnSubmit}
+        editable={editable}
+        maxLength={maxLength}
         accessibilityLabel={accessibilityLabel}
         accessibilityHint={accessibilityHint}
       />

@@ -12,13 +12,12 @@
  * no badges-as-decoration. Every row renders only when the contract
  * supplies the field — absence is honest, never padded.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, HitSlop, PressScale, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { formatCoOwnIze } from '../../utils/currency';
 import type { MarketCoOwnAsset } from '../../services/marketApi';
 import { CoOwnFeeSchedule, type CoOwnFeeScheduleEntry } from './CoOwnFeeSchedule';
@@ -63,10 +62,10 @@ function Row({
 }) {
   return (
     <View style={styles.row}>
-      <Text style={[styles.rowLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
+      <Text style={[styles.rowLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {label}
       </Text>
-      <Text style={[styles.rowValue, { color: colors.textPrimary }]} numberOfLines={2} maxFontSizeMultiplier={2}>
+      <Text style={[styles.rowValue, { color: colors.textPrimary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {value}
       </Text>
     </View>
@@ -86,7 +85,7 @@ function SectionTitle({
     <Text
       style={[styles.sectionTitle, { color: colors.textPrimary, borderTopColor: colors.borderSubtle }, first && styles.sectionTitleFirst]}
       accessibilityRole="header"
-      maxFontSizeMultiplier={2}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.content}
     >
       {title}
     </Text>
@@ -225,7 +224,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
           exists for platform remuneration, so this is stated once in
           plain language rather than implied by a fabricated fee row. */}
       <View style={[styles.conflictsBlock, { borderTopColor: colors.borderSubtle }]}>
-        <Text style={[styles.conflictsText, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
+        <Text style={[styles.conflictsText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           Thryftverse and its affiliates may receive fees from this vehicle. The issuer controls asset decisions per the rights agreement.
         </Text>
       </View>
@@ -235,10 +234,10 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
           <SectionTitle title="Key risks" colors={colors} />
           {topRisks.map((risk) => (
             <View key={risk.title} style={styles.riskRow}>
-              <Text style={[styles.riskTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>
+              <Text style={[styles.riskTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {risk.title}
               </Text>
-              <Text style={[styles.riskBody, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+              <Text style={[styles.riskBody, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {risk.body}
               </Text>
             </View>
@@ -251,7 +250,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
               accessibilityRole="button"
               accessibilityLabel="Open full risk disclosure"
             >
-              <Text style={[styles.linkText, { color: colors.brand }]} maxFontSizeMultiplier={2}>
+              <Text style={[styles.linkText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 Full risk disclosure
               </Text>
               <AppIcon
@@ -284,7 +283,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
                   color="brand"
                   decorative
                 />
-                <Text style={[styles.docChipText, { color: colors.brand }]} numberOfLines={1} maxFontSizeMultiplier={2}>
+                <Text style={[styles.docChipText, { color: colors.brand }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {doc.label}
                 </Text>
               </Pressable>

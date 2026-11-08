@@ -520,6 +520,32 @@ export function registerOrderFulfilmentRoutes({
         };
       }
 
+      // Replays may have been written by older releases with the carrier
+      // name in `provider` (for example `evri`). The order row lock above
+      // serializes this lookup with other handoff requests for the same
+      // order, while matching the durable order/event identity independent
+      // of that historical provider value.
+      const providerEventId = `handoff_asserted:${order.id}`;
+      const priorClaim = await client.query<{ occurred_at: string }>(
+        `SELECT COALESCE(occurred_at, received_at)::text AS occurred_at
+         FROM order_parcel_events
+         WHERE order_id = $1
+           AND event_type = 'handoff_asserted'
+           AND provider_event_id = $2
+         ORDER BY received_at ASC
+         LIMIT 1`,
+        [order.id, providerEventId],
+      );
+      if (priorClaim.rowCount) {
+        await client.query('COMMIT');
+        return {
+          ok: true,
+          orderId: order.id,
+          handoffClaimedAt: priorClaim.rows[0].occurred_at,
+          status: order.status,
+        };
+      }
+
       if (order.status !== 'paid') {
         await client.query('ROLLBACK');
         reply.code(409);
@@ -546,7 +572,10 @@ export function registerOrderFulfilmentRoutes({
         };
       }
 
-      const providerEventId = `handoff_asserted:${order.id}`;
+      // Retain the established provider value for compatibility with the
+      // provider-scoped unique index and older event consumers. The lookup
+      // above binds retries to the order/event id across historical values.
+      const eventProvider = body.shippingProvider ?? order.shipping_provider ?? 'seller_assertion';
       const inserted = await client.query<{
         occurred_at: string;
         payload: Record<string, unknown> | null;
@@ -562,7 +591,7 @@ export function registerOrderFulfilmentRoutes({
          RETURNING occurred_at::text, payload`,
         [
           order.id,
-          body.shippingProvider ?? order.shipping_provider ?? 'seller_assertion',
+          eventProvider,
           providerEventId,
           body.trackingNumber ?? order.tracking_number ?? null,
           toJsonString({
@@ -585,7 +614,7 @@ export function registerOrderFulfilmentRoutes({
            WHERE provider = $1 AND provider_event_id = $2
            LIMIT 1`,
           [
-            body.shippingProvider ?? order.shipping_provider ?? 'seller_assertion',
+            eventProvider,
             providerEventId,
           ],
         );

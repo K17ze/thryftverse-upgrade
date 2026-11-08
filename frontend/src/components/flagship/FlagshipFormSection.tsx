@@ -18,7 +18,6 @@
  * default to flat canvas; grouping is achieved through proximity, dividers,
  * and typography — not borders.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, type ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

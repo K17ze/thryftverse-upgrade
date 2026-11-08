@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Modal,
-  RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space, HitSlop } from '../../theme/designTokens';
@@ -32,6 +32,7 @@ import type {
   SellerPromotionsController,
 } from '../../hooks/inventory';
 import { ShopBoostSection } from './ShopBoostSection';
+import { groupedNumber } from '../../utils/currency';
 
 export interface SellerPromotionsPanelProps {
   visible: boolean;
@@ -92,7 +93,7 @@ function formatDay(iso: string): string {
 /** Integer counters from the stats payload — a malformed/partial value
  *  renders nothing rather than "NaN" or a TypeError on toLocaleString. */
 function formatCount(n: number | null | undefined): string | null {
-  return typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString() : null;
+  return typeof n === 'number' && Number.isFinite(n) ? groupedNumber(n, 0) : null;
 }
 
 // ── Promotion row ───────────────────────────────────────────────────────────
@@ -456,7 +457,7 @@ export function SellerPromotionsPanel({
         ListHeaderComponent={listHeader}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={() => void handleRefresh()}
             tintColor={colors.textMuted}

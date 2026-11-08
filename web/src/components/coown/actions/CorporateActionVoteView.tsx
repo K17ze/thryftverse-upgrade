@@ -64,7 +64,7 @@ function VoteSkeleton() {
           <Skeleton key={i} className="h-14 w-full rounded-lg" />
         ))}
       </div>
-      <Skeleton className="mt-8 h-13 w-full rounded-md" />
+      <Skeleton className="mt-8 h-12 w-full rounded-md" />
     </div>
   );
 }
@@ -181,7 +181,7 @@ export function CorporateActionVoteView({
           </h1>
           <p className="tnum mt-1 text-body text-text-secondary">
             {VOTE_WORD[receipt.vote].charAt(0).toUpperCase() + VOTE_WORD[receipt.vote].slice(1)} ·{' '}
-            {receipt.votingPowerUnits.toLocaleString()}{' '}
+            {receipt.votingPowerUnits.toLocaleString('en-GB')}{' '}
             {receipt.votingPowerUnits === 1 ? 'unit' : 'units'} of voting power
           </p>
           <p className="mt-3 max-w-copy text-meta text-text-muted">
@@ -260,7 +260,7 @@ export function CorporateActionVoteView({
               Your voting power
             </span>
             <span className="tnum text-body font-semibold text-text-primary">
-              {votingPower == null ? '—' : `${votingPower.toLocaleString()} ${votingPower === 1 ? 'unit' : 'units'}`}
+              {votingPower == null ? '—' : `${votingPower.toLocaleString('en-GB')} ${votingPower === 1 ? 'unit' : 'units'}`}
             </span>
           </div>
 
@@ -318,7 +318,7 @@ export function CorporateActionVoteView({
                 {submitting
                   ? 'Recording…'
                   : selected
-                    ? `Submit ${VOTE_WORD[selected]} — ${votingPower?.toLocaleString() ?? ''} ${votingPower === 1 ? 'unit' : 'units'}`
+                    ? `Submit ${VOTE_WORD[selected]} — ${votingPower?.toLocaleString('en-GB') ?? ''} ${votingPower === 1 ? 'unit' : 'units'}`
                     : 'Choose a vote'}
               </Button>
               <p className="mt-2 text-center text-meta text-text-muted">

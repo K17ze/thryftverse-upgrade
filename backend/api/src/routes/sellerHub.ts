@@ -281,6 +281,26 @@ interface BatchCommandResponse {
   conflictCount: number;
 }
 
+interface BatchJobRow {
+  id: string;
+  request_hash: string;
+  status: string;
+  applied_count: number;
+  rejected_count: number;
+  conflict_count: number;
+  total_items: number;
+}
+
+/**
+ * Postgres unique-violation (23505) — same contract as
+ * routes/listingOffers.ts: a concurrent same-key submit committed first,
+ * so the loser's INSERT is an idempotent replay, not a failure.
+ */
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null
+    && (error as { code?: string }).code === '23505';
+}
+
 /**
  * Which reply windows close while the seller is away, expressed as a bound on
  * `return_cases.updated_at` instead of on each case's own deadline.
@@ -1813,38 +1833,29 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             .digest('hex');
 
     // ── Idempotency replay ────────────────────────────────────────────
-    // If a batch job with this idempotency key already exists, return its
-    // durable receipt. This makes the endpoint safe to retry after a
-    // network timeout: the client re-sends the same key and gets back the
-    // exact same per-item outcomes.
-    const existingJob = await db.query<{
-      id: string;
-      request_hash: string;
-      status: string;
-      applied_count: number;
-      rejected_count: number;
-      conflict_count: number;
-      total_items: number;
-    }>(
-      `SELECT id, request_hash, status, applied_count, rejected_count,
-              conflict_count, total_items
-         FROM listing_batch_jobs
-        WHERE idempotency_key = $1
-        LIMIT 1`,
-      [idempotencyKey],
-    );
+    // If a batch job with this idempotency key already exists FOR THIS
+    // SELLER, return its durable receipt. This makes the endpoint safe to
+    // retry after a network timeout: the client re-sends the same key and
+    // gets back the exact same per-item outcomes.
+    //
+    // The lookup is scoped by seller_id even though idempotency_key is
+    // globally UNIQUE (migration 231): a key owned by a different seller
+    // must never replay their receipts or confirm the key exists.
+    const loadOwnBatchJob = () =>
+      db.query<BatchJobRow>(
+        `SELECT id, request_hash, status, applied_count, rejected_count,
+                conflict_count, total_items
+           FROM listing_batch_jobs
+          WHERE idempotency_key = $1 AND seller_id = $2
+          LIMIT 1`,
+        [idempotencyKey, sellerId],
+      );
 
-    if (existingJob.rowCount && existingJob.rows.length > 0) {
-      const job = existingJob.rows[0];
-      if (job.request_hash !== requestHash) {
-        reply.code(409);
-        return {
-          ok: false,
-          error: 'idempotencyKey was already used with a different request body',
-          code: 'IDEMPOTENCY_PAYLOAD_MISMATCH',
-        };
-      }
-      // Replay the persisted per-item results.
+    // Replay the persisted per-item results for an existing job. Returns
+    // null when the stored request hash differs — the caller maps that to
+    // the same 409 IDEMPOTENCY_PAYLOAD_MISMATCH as before.
+    const replayBatchJob = async (job: BatchJobRow): Promise<BatchCommandResponse | null> => {
+      if (job.request_hash !== requestHash) return null;
       const persistedItems = await db.query<{
         listing_id: string;
         status: string;
@@ -1866,7 +1877,7 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
         appliedFields: row.detail?.appliedFields ?? undefined,
       }));
       const hasFailures = results.some((r) => r.state !== 'applied');
-      const response: BatchCommandResponse = {
+      return {
         ok: true,
         batchId: job.id,
         idempotencyKey,
@@ -1876,17 +1887,56 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
         rejectedCount: job.rejected_count,
         conflictCount: job.conflict_count,
       };
-      return response;
+    };
+
+    const respondPayloadMismatch = () => {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'idempotencyKey was already used with a different request body',
+        code: 'IDEMPOTENCY_PAYLOAD_MISMATCH',
+      };
+    };
+
+    const existingJob = await loadOwnBatchJob();
+
+    if (existingJob.rowCount && existingJob.rows.length > 0) {
+      const replay = await replayBatchJob(existingJob.rows[0]);
+      if (!replay) return respondPayloadMismatch();
+      return replay;
     }
 
     // ── Create the durable batch job row ──────────────────────────────
+    // The SELECT→INSERT pair is racy: two concurrent submits with the same
+    // key both pass the lookup. The globally UNIQUE idempotency_key makes
+    // the loser fail with 23505 — resolve it exactly like the fast path
+    // above (same-seller replay, hash-mismatch 409, or a cross-seller key
+    // collision refused without leaking the other seller's job).
     const batchId = randomUUID();
-    await db.query(
-      `INSERT INTO listing_batch_jobs
-         (id, idempotency_key, request_hash, seller_id, command, status, total_items)
-       VALUES ($1, $2, $3, $4, $5, 'processing', $6)`,
-      [batchId, idempotencyKey, requestHash, sellerId, command, items.length],
-    );
+    try {
+      await db.query(
+        `INSERT INTO listing_batch_jobs
+           (id, idempotency_key, request_hash, seller_id, command, status, total_items)
+         VALUES ($1, $2, $3, $4, $5, 'processing', $6)`,
+        [batchId, idempotencyKey, requestHash, sellerId, command, items.length],
+      );
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      const racedJob = await loadOwnBatchJob();
+      if (racedJob.rowCount && racedJob.rows.length > 0) {
+        const replay = await replayBatchJob(racedJob.rows[0]);
+        if (!replay) return respondPayloadMismatch();
+        return replay;
+      }
+      // The key is owned by a different seller — refuse without confirming
+      // or exposing their batch job.
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'idempotencyKey is already in use',
+        code: 'IDEMPOTENCY_KEY_IN_USE',
+      };
+    }
 
     const results: BatchCommandResult[] = [];
     let appliedCount = 0;

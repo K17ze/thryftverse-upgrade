@@ -109,7 +109,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.label.size,
     lineHeight: TypographyV2.label.lineHeight,
     fontFamily: TypographyV2.label.fontFamily,
-    marginTop: Space.xxs + 1,
+    marginTop: Space.xxsXs,
     letterSpacing: TypographyV2.label.letterSpacing },
   summaryPrimaryDivider: {
     width: StyleSheet.hairlineWidth,
@@ -135,6 +135,6 @@ function createStyles(colors: ThemeColors) {
     lineHeight: TypographyV2.meta.lineHeight,
     color: colors.textMuted,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xxs + 1,
+    marginTop: Space.xxsXs,
     letterSpacing: TypographyV2.meta.letterSpacing } });
 }

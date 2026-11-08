@@ -555,7 +555,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   commerceBadge: {
     borderRadius: Radius.sm,
     paddingHorizontal: Space.xs + 1,
-    paddingVertical: 1,
+    paddingVertical: Space.xxs,
     maxWidth: 120 },
   commerceBadgeText: {
     fontSize: TypographyV2.meta.size - 1,
@@ -580,7 +580,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 5 },
+    paddingHorizontal: Space.xs },
   unreadBadgeMuted: {
     backgroundColor: colors.surfaceAlt },
   unreadBadgeText: {

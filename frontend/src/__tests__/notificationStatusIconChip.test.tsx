@@ -15,7 +15,6 @@ vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_CO
 vi.mock('../components/CachedImage', () => ({
   CachedImage: (props: Record<string, unknown>) => React.createElement('cached-image', props),
 }));
-
 import { NotificationStatusIcon } from '../components/notifications/NotificationRowBase';
 
 const render = (el: React.ReactElement): TestRenderer.ReactTestRenderer => {

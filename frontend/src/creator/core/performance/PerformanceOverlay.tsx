@@ -16,7 +16,6 @@
  * Per AGENTS.md §11: all displayed metrics are real measurements from
  * FrameProfiler — no fabricated or estimated values.
  */
-
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { Canvas, Rect, Line, Text as SkiaText, useFont } from '@shopify/react-native-skia';

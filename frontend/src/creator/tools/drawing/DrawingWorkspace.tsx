@@ -32,7 +32,6 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useTranslation } from 'react-i18next';
-
 import { Space } from '../../../theme/designTokens';
 import { Motion } from '../../../theme/motionTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';

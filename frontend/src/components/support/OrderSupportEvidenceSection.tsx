@@ -35,7 +35,6 @@
  * own minimum is nullable, and refusing a case for it is a decision for a running system, not
  * one this screen makes on its own.
  */
-
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Meta } from '../ui/Text';

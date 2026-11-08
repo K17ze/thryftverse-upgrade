@@ -2,7 +2,6 @@
  * ActivityBadge — Real-time social proof & scarcity indicators.
  * Contextual urgency signals for activity badges.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import type { MutableRefObject } from 'react';
 import type { CreatorDocument, CreatorLayer } from '../../core/projectStore/composition';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
-import { haptics } from '../../../utils/haptics';
 import { createLookProductLayer, createMediaLayer } from './mediaBuilders';
 import type { LookProductParams } from './mediaBuilders';
 import { localizeEntryMedia } from './entryMediaLocalize';
@@ -14,9 +13,6 @@ export interface UseLookIntentsOptions {
    *  localization hops) so decisions use the current document, not the
    *  render-time closure this hook was last called with. */
   documentRef: MutableRefObject<CreatorDocument>;
-  setDocumentState: Dispatch<SetStateAction<CreatorDocument>>;
-  pushHistory: (doc: CreatorDocument, label: string) => void;
-  setIsDirty: Dispatch<SetStateAction<boolean>>;
   addLayer: (layer: CreatorLayer) => void;
   updateLayer: (id: string, updates: Partial<CreatorLayer>, label?: string) => void;
 }
@@ -39,7 +35,6 @@ export interface UseLookIntents {
     contentFit?: 'cover' | 'contain' | 'fill';
     videoDurationMs?: number | null;
   }) => void;
-  autoArrangeLook: (layout?: 'hero' | 'pair' | 'dominant' | 'collage') => void;
 }
 
 // ─── Look-specific intent methods ────────────────────────────────────
@@ -49,9 +44,6 @@ export interface UseLookIntents {
 export function useLookIntents({
   document,
   documentRef,
-  setDocumentState,
-  pushHistory,
-  setIsDirty,
   addLayer,
   updateLayer,
 }: UseLookIntentsOptions): UseLookIntents {
@@ -171,75 +163,10 @@ export function useLookIntents({
     });
   }, [document.type, document.pages, documentRef, updateLayer]);
 
-  const autoArrangeLook = useCallback((layout: 'hero' | 'pair' | 'dominant' | 'collage' = 'collage') => {
-    if (document.type !== 'look') return;
-    setDocumentState((prev) => {
-      const page0 = prev.pages[0];
-      if (!page0) return prev;
-      const mediaLayers = page0.layers.filter((l) => l.type === 'media' && !l.hidden);
-      const otherLayers = page0.layers.filter((l) => l.type !== 'media');
-      if (mediaLayers.length === 0) return prev;
-
-      let arranged: CreatorLayer[];
-      const n = mediaLayers.length;
-
-      if (layout === 'hero' || n === 1) {
-        // 1 → hero composition
-        arranged = [{
-          ...mediaLayers[0],
-          x: 0.5, y: 0.5, width: 0.9, height: 0.9, scale: 1, rotation: 0,
-        }];
-      } else if (layout === 'pair' || n === 2) {
-        // 2 → balanced editorial pairing
-        arranged = [
-          { ...mediaLayers[0], x: 0.27, y: 0.5, width: 0.44, height: 0.8, scale: 1, rotation: 0 },
-          { ...mediaLayers[1], x: 0.73, y: 0.5, width: 0.44, height: 0.8, scale: 1, rotation: 0 },
-        ];
-      } else if (layout === 'dominant' || n === 3) {
-        // 3 → dominant + two supporting
-        arranged = [
-          { ...mediaLayers[0], x: 0.5, y: 0.42, width: 0.7, height: 0.7, scale: 1, rotation: 0 },
-          { ...mediaLayers[1], x: 0.22, y: 0.82, width: 0.3, height: 0.3, scale: 1, rotation: 0 },
-          { ...mediaLayers[2], x: 0.78, y: 0.82, width: 0.3, height: 0.3, scale: 1, rotation: 0 },
-        ];
-      } else {
-        // 4+ → scattered collage with collision avoidance
-        // Distribute around the canvas with slight overlap but no full overlap
-        arranged = mediaLayers.map((layer, i) => {
-          const angle = (i / n) * Math.PI * 2;
-          const radius = 0.28;
-          const cx = 0.5 + Math.cos(angle) * radius;
-          const cy = 0.5 + Math.sin(angle) * radius;
-          const size = 0.34;
-          return {
-            ...layer,
-            x: Math.max(0.18, Math.min(0.82, cx)),
-            y: Math.max(0.18, Math.min(0.82, cy)),
-            width: size,
-            height: size,
-            scale: 1,
-            rotation: (i % 2 === 0 ? 1 : -1) * 4,
-          };
-        });
-      }
-
-      // Reassign zIndex in order
-      const allLayers = [...arranged, ...otherLayers].map((l, i) => ({ ...l, zIndex: i }));
-      const newPages = [...prev.pages];
-      newPages[0] = { ...page0, layers: allLayers };
-      const doc = { ...prev, pages: newPages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Auto-arrange look');
-      setIsDirty(true);
-      return doc;
-    });
-    haptics.selection();
-  }, [document.type, pushHistory, setDocumentState, setIsDirty]);
-
   return {
     addLookCutout,
     addLookMedia,
     addLookProduct,
     swapLookAsset,
-    autoArrangeLook,
   };
 }

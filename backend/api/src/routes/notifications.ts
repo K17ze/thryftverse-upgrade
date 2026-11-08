@@ -116,6 +116,10 @@ const notificationPreferencesSchema = z.object({
   // Existing contract — per-category on/off toggles. Optional now so a
   // client can persist quiet hours / preview policy alone.
   preferences: z.record(z.boolean()).default({}),
+  // Master pause — persisted as the 'master' sentinel row in
+  // notification_preferences and enforced at push time by workerRuntime.
+  // Absent means "leave unchanged"; GET reports true when no row exists.
+  masterEnabled: z.boolean().optional(),
   // User-level quiet window, persisted to every category row (the
   // push-time reader resolves quiet_hours per category).
   // `null` clears the window.
@@ -151,9 +155,10 @@ for (const [filter, types] of Object.entries(NOTIFICATION_FILTER_EVENT_TYPES)) {
 
 /**
  * Per-filter totals for the notification feed's tab badges, keyed by the
- * frontend NotificationFilter keys ('all' | 'unread' | order/new_item/
- * review/price/auction). Counts describe the user's whole non-suppressed
- * set — not the loaded page — so badges stay truthful while paginating.
+ * frontend NotificationFilter keys ('all' | 'unread' | the
+ * NOTIFICATION_FILTER_EVENT_TYPES buckets). Counts describe the user's
+ * whole non-suppressed set — not the loaded page — so badges stay
+ * truthful while paginating.
  */
 async function loadNotificationFilterCounts(
   db: Pool,
@@ -749,6 +754,9 @@ export const registerNotificationRoutes = ({
       previewPolicies,
       previewPolicy,
       quietHours: quietHoursRow?.quiet_hours ?? null,
+      // 'master' is a sentinel row outside notificationPushCategories —
+      // absent means the user never paused, i.e. enabled.
+      masterEnabled: storedPreferences.get("master") ?? true,
     };
   });
 
@@ -799,12 +807,29 @@ export const registerNotificationRoutes = ({
     const hasWrites =
       entries.length > 0 ||
       previewEntries.length > 0 ||
-      payload.quietHours !== undefined;
+      payload.quietHours !== undefined ||
+      payload.masterEnabled !== undefined;
 
     if (hasWrites) {
       const client = await db.connect();
       try {
         await client.query("BEGIN");
+        if (payload.masterEnabled !== undefined) {
+          // Master pause — sentinel 'master' row, enforced at push time by
+          // workerRuntime.queueUserNotification. Like a per-category
+          // opt-out it marks events 'suppressed' (reason 'master_paused'),
+          // which also hides them from the feed — the same scope the
+          // category toggles already have.
+          await client.query(
+            `
+              INSERT INTO notification_preferences (user_id, category, enabled, updated_at, revision)
+              VALUES ($1, 'master', $2, NOW(), 1)
+              ON CONFLICT (user_id, category)
+              DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = NOW(), revision = notification_preferences.revision + 1
+            `,
+            [authUserId, payload.masterEnabled],
+          );
+        }
         for (const [category, enabled] of entries) {
           await client.query(
             `

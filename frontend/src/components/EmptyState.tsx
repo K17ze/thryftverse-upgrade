@@ -312,7 +312,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     color: colors.background },
   ctaSecondary: {
     marginTop: Space.smPlus,
-    paddingHorizontal: Space.md + Space.sm,
+    paddingHorizontal: Space.lg,
     paddingVertical: Space.smMd,
     borderRadius: Radius.xxl,
     borderWidth: Stroke.standard,

@@ -1,6 +1,5 @@
 import React, { useMemo, useRef } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
-
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { FlagshipState } from '../flagship';
 import { AppIcon } from '../common/AppIcon';

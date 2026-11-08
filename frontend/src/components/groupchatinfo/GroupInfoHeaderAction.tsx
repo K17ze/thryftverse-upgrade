@@ -4,7 +4,6 @@
  * otherwise; the owning screen decides what the press does (navigation
  * wiring stays in the orchestrator).
  */
-
 import React from 'react';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -22,7 +21,7 @@ export function GroupInfoHeaderAction({ canEdit, onPress }: GroupInfoHeaderActio
       onPress={onPress}
       style={styles.headerAction}
       activeOpacity={0.68}
-      scaleValue={0.94}
+      scaleValue={0.97}
       hapticFeedback="light"
       accessibilityRole="button"
       accessibilityLabel={canEdit ? 'Edit group' : 'Share group'}

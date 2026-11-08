@@ -16,12 +16,10 @@
  * taps Publish gets the server's 403 as written — never a smoothed-over
  * success. Guests get a sign-in gate, same as the web desk.
  */
-
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AspectRatio, FontFamily, Radius, Space } from '../theme/designTokens';

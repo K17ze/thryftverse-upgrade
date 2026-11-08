@@ -232,12 +232,12 @@ describe('the screen itself no longer carries copy', () => {
     // The heading no longer carries a hard line break: a break position chosen for English is
     // wrong in every other language. A header role and a font-scale cap replace it, matching
     // the sign-in screen.
-    expect(source).toMatch(/<Text style=\{styles\.title\} maxFontSizeMultiplier=\{1\.3\} accessibilityRole="header">\{t\('reset\.title'\)\}<\/Text>/);
+    expect(source).toMatch(/<Text style=\{styles\.title\} maxFontSizeMultiplier=\{MAX_FONT_SCALE\.utility\} accessibilityRole="header">\{t\('reset\.title'\)\}<\/Text>/);
     expect(source).not.toContain("{'\\n'}");
   });
 
   it('announces the confirmation it produces', () => {
-    expect(source).toMatch(/styles\.successText\} maxFontSizeMultiplier=\{1\.3\} accessibilityLiveRegion="polite"/);
+    expect(source).toMatch(/styles\.successText\} maxFontSizeMultiplier=\{MAX_FONT_SCALE\.utility\} accessibilityLiveRegion="polite"/);
   });
 
   it('keeps English ellipses where the source wrote three dots and the translations use one character', () => {

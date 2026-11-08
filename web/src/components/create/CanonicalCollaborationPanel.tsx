@@ -118,9 +118,18 @@ export function CanonicalCollaborationPanel({
                 ))}
               </ul>
             ) : null}
+            {!selected && search.trim().length >= 2 && invitees.isError ? (
+              <p role="alert" className="mt-1 text-meta text-danger-text">
+                People search is unavailable.{' '}
+                <button type="button" className="underline" onClick={() => void invitees.refetch()}>
+                  Try again
+                </button>
+              </p>
+            ) : null}
             {!selected &&
             search.trim().length >= 2 &&
-            invitees.isFetched &&
+            invitees.isSuccess &&
+            !invitees.isFetching &&
             (invitees.data?.length ?? 0) === 0 ? (
               <p className="mt-1 text-meta text-text-muted">No people found.</p>
             ) : null}
@@ -147,8 +156,13 @@ export function CanonicalCollaborationPanel({
       ) : null}
       {collaborators.isError ? (
         <p role="alert" className="mt-2 text-meta text-danger-text">
-          Sharing details could not be loaded.
+          Sharing details could not be loaded.{' '}
+          <button type="button" className="underline" onClick={() => void collaborators.refetch()}>
+            Try again
+          </button>
         </p>
+      ) : collaborators.isPending ? (
+        <p className="mt-2 text-meta text-text-muted">Loading sharing details…</p>
       ) : null}
       <ul className="mt-3 divide-y divide-border-subtle">
         {(collaborators.data ?? []).map((member) => (
@@ -209,7 +223,9 @@ export function CanonicalCollaborationPanel({
           </li>
         ))}
       </ul>
-      {presence.isError ? (
+      {presence.isPending ? (
+        <p className="mt-2 text-meta text-text-muted">Loading active collaborators…</p>
+      ) : presence.isError ? (
         <p className="mt-2 text-meta text-text-muted">
           Presence is temporarily unavailable.
         </p>

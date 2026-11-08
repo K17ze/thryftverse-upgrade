@@ -193,7 +193,7 @@ export function CoOwnHubView() {
         totalCount={knownAssets.length}
       />
 
-      <nav aria-label="Co-Own tools" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-b border-border-subtle pb-3 text-sm">
+      <nav aria-label="Co-Own tools" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-b border-border-subtle pb-3 text-meta">
         <Link className="underline underline-offset-4" href="/co-own/portfolio">Portfolio</Link>
         <Link className="underline underline-offset-4" href="/co-own/recurring">Recurring orders</Link>
         <Link className="underline underline-offset-4" href="/co-own/statements">Annual statements</Link>

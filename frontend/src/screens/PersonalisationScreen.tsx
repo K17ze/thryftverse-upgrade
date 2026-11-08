@@ -18,12 +18,41 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { RootStackParamList } from '../navigation/types';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type PreferencePickerMode = 'categories' | 'brands' | 'members' | null;
+type ActivePickerMode = Exclude<PreferencePickerMode, null>;
 
-const CATEGORY_SIZE_OPTIONS = ['Balanced', 'Mostly XS-S', 'Mostly M-L', 'All sizes'];
-const BRAND_OPTIONS = ['Any', 'Streetwear first', 'Luxury first', 'Vintage first'];
-const MEMBER_OPTIONS = ['Everyone', 'Verified sellers first', 'People I follow first'];
+interface PreferenceOption {
+  /** Canonical value persisted to the account — never translated. */
+  value: string;
+  /** i18n key in the personalisation namespace for the display label. */
+  labelKey: string;
+}
+
+const CATEGORY_SIZE_OPTIONS: PreferenceOption[] = [
+  { value: 'Balanced', labelKey: 'options.categories.balanced' },
+  { value: 'Mostly XS-S', labelKey: 'options.categories.mostlyXsS' },
+  { value: 'Mostly M-L', labelKey: 'options.categories.mostlyML' },
+  { value: 'All sizes', labelKey: 'options.categories.allSizes' },
+];
+const BRAND_OPTIONS: PreferenceOption[] = [
+  { value: 'Any', labelKey: 'options.brands.any' },
+  { value: 'Streetwear first', labelKey: 'options.brands.streetwear' },
+  { value: 'Luxury first', labelKey: 'options.brands.luxury' },
+  { value: 'Vintage first', labelKey: 'options.brands.vintage' },
+];
+const MEMBER_OPTIONS: PreferenceOption[] = [
+  { value: 'Everyone', labelKey: 'options.members.everyone' },
+  { value: 'Verified sellers first', labelKey: 'options.members.verifiedFirst' },
+  { value: 'People I follow first', labelKey: 'options.members.followedFirst' },
+];
+
+const PICKER_OPTION_SETS: Record<ActivePickerMode, PreferenceOption[]> = {
+  categories: CATEGORY_SIZE_OPTIONS,
+  brands: BRAND_OPTIONS,
+  members: MEMBER_OPTIONS,
+};
 
 const DEFAULT_GENDER_FILTER = ['Women', 'Men'];
 const DEFAULT_CATEGORIES_PREF = 'Balanced';
@@ -53,6 +82,7 @@ export default function PersonalisationScreen() {
   }>({ visible: false, title: '', message: '', onConfirm: () => {} });
   const { show } = useToast();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('personalisation');
   const fromOnboarding = route.params?.fromOnboarding === true;
 
   const handleContinue = useCallback(() => {
@@ -92,31 +122,28 @@ export default function PersonalisationScreen() {
     [genderFilter, updatePersonalisationPreferences, haptic]
   );
 
-  const pickerTitle =
-    pickerMode === 'categories'
-      ? 'Categories and Sizes'
-      : pickerMode === 'brands'
-      ? 'Brand Preference'
-      : pickerMode === 'members'
-      ? 'Member Preference'
-      : 'Preference';
+  // Picker options are canonical values synced to the account — the picker
+  // and the settings rows display their translated labels while the stored
+  // value stays the English enum the backend knows.
+  const preferenceLabel = useCallback(
+    (mode: ActivePickerMode, storedValue: string) => {
+      const option = PICKER_OPTION_SETS[mode].find((o) => o.value === storedValue);
+      return option ? t(option.labelKey) : storedValue;
+    },
+    [t]
+  );
 
-  const pickerOptions =
-    pickerMode === 'categories'
-      ? CATEGORY_SIZE_OPTIONS
-      : pickerMode === 'brands'
-      ? BRAND_OPTIONS
-      : pickerMode === 'members'
-      ? MEMBER_OPTIONS
-      : [];
+  const pickerTitle = pickerMode ? t(`picker.${pickerMode}Title`) : t('picker.fallbackTitle');
+
+  const pickerOptions = pickerMode ? PICKER_OPTION_SETS[pickerMode].map((o) => t(o.labelKey)) : [];
 
   const selectedPickerValue =
     pickerMode === 'categories'
-      ? categoriesAndSizesPref
+      ? preferenceLabel('categories', categoriesAndSizesPref)
       : pickerMode === 'brands'
-      ? brandsPref
+      ? preferenceLabel('brands', brandsPref)
       : pickerMode === 'members'
-      ? membersPref
+      ? preferenceLabel('members', membersPref)
       : undefined;
 
   // Applies an optimistic update and only toasts once the write resolves —
@@ -124,32 +151,37 @@ export default function PersonalisationScreen() {
   const applyPreference = useCallback(
     (updates: Parameters<typeof updatePersonalisationPreferences>[0], successMessage: string) => {
       void updatePersonalisationPreferences(updates).then((saved) => {
-        show(saved ? successMessage : 'Could not save your preference. Try again.', saved ? 'success' : 'error');
+        show(saved ? successMessage : t('toasts.saveFailed'), saved ? 'success' : 'error');
       });
     },
-    [updatePersonalisationPreferences, show]
+    [updatePersonalisationPreferences, show, t]
   );
 
-  const handleSelectPreference = (value: string) => {
+  const handleSelectPreference = (label: string) => {
+    if (!pickerMode) return;
+    // The picker emits the translated label — resolve it back to the
+    // canonical stored value before persisting.
+    const option = PICKER_OPTION_SETS[pickerMode].find((o) => t(o.labelKey) === label);
+    if (!option) return;
     if (pickerMode === 'categories') {
-      applyPreference({ categoriesAndSizesPref: value }, 'Categories and sizes preference updated.');
+      applyPreference({ categoriesAndSizesPref: option.value }, t('toasts.categoriesUpdated'));
       return;
     }
     if (pickerMode === 'brands') {
-      applyPreference({ brandsPref: value }, 'Brand preference updated.');
+      applyPreference({ brandsPref: option.value }, t('toasts.brandsUpdated'));
       return;
     }
     if (pickerMode === 'members') {
-      applyPreference({ membersPref: value }, 'Member preference updated.');
+      applyPreference({ membersPref: option.value }, t('toasts.membersUpdated'));
     }
   };
 
   const handleReset = () => {
     setConfirmSheet({
       visible: true,
-      title: 'Reset preferences',
-      message: 'Reset all preferences to their default values?',
-      confirmLabel: 'Reset',
+      title: t('reset.sheetTitle'),
+      message: t('reset.sheetMessage'),
+      confirmLabel: t('reset.sheetConfirm'),
       onConfirm: () => {
         haptic.medium();
         void updatePersonalisationPreferences({
@@ -157,7 +189,7 @@ export default function PersonalisationScreen() {
           categoriesAndSizesPref: DEFAULT_CATEGORIES_PREF,
           brandsPref: DEFAULT_BRANDS_PREF,
           membersPref: DEFAULT_MEMBERS_PREF }).then((saved) => {
-          show(saved ? 'Preferences reset to defaults.' : 'Could not reset preferences. Try again.', saved ? 'success' : 'error');
+          show(saved ? t('reset.toastSaved') : t('reset.toastFailed'), saved ? 'success' : 'error');
         });
       } });
   };
@@ -166,7 +198,7 @@ export default function PersonalisationScreen() {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Personalisation"
+          title={t('title')}
           onBack={fromOnboarding ? undefined : () => navigation.goBack()}
         />
       }
@@ -181,7 +213,7 @@ export default function PersonalisationScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Visual shopping-audience selection */}
-        <SettingsSection title="Shop for">
+        <SettingsSection title={t('shopFor')}>
           <AudiencePreferenceGrid
             selectedGenders={genderFilter}
             onSelect={handleSelectGender}
@@ -189,27 +221,27 @@ export default function PersonalisationScreen() {
         </SettingsSection>
 
         {/* Discovery preference rows — flat, hairline-separated */}
-        <SettingsSection title="Discovery preferences">
+        <SettingsSection title={t('discoveryTitle')}>
           <SettingsRow
             icon="grid"
-            title="Categories and sizes"
-            subtitle="Keep a preferred size mix."
-            value={categoriesAndSizesPref}
+            title={t('rows.categories.title')}
+            subtitle={t('rows.categories.subtitle')}
+            value={preferenceLabel('categories', categoriesAndSizesPref)}
             onPress={() => { haptic.light(); setPickerMode('categories'); }}
             isFirst
           />
           <SettingsRow
             icon="bag-handle-outline"
-            title="Brands"
-            subtitle="Choose a general brand direction."
-            value={brandsPref}
+            title={t('rows.brands.title')}
+            subtitle={t('rows.brands.subtitle')}
+            value={preferenceLabel('brands', brandsPref)}
             onPress={() => { haptic.light(); setPickerMode('brands'); }}
           />
           <SettingsRow
             icon="people"
-            title="Members"
-            subtitle="Choose whose listings you prefer to browse."
-            value={membersPref}
+            title={t('rows.members.title')}
+            subtitle={t('rows.members.subtitle')}
+            value={preferenceLabel('members', membersPref)}
             onPress={() => { haptic.light(); setPickerMode('members'); }}
             isLast
           />
@@ -221,10 +253,10 @@ export default function PersonalisationScreen() {
             style={styles.resetBtn}
             onPress={handleReset}
             accessibilityRole="button"
-            accessibilityLabel="Reset preferences to defaults"
+            accessibilityLabel={t('reset.buttonA11y')}
           >
             <AppIcon name="refresh" size={IconSize.sm} color="textMuted" accessible={false} />
-            <Text style={[styles.resetBtnText, { color: colors.textMuted }]}>Reset preferences</Text>
+            <Text style={[styles.resetBtnText, { color: colors.textMuted }]}>{t('reset.button')}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -235,17 +267,17 @@ export default function PersonalisationScreen() {
             onPress={handleSkip}
             hitSlop={Control.hit / 2}
             accessibilityRole="button"
-            accessibilityLabel="Skip personalisation"
+            accessibilityLabel={t('onboarding.skipA11y')}
           >
-            <Text style={[styles.skipText, { color: colors.textSecondary }]}>Skip for now</Text>
+            <Text style={[styles.skipText, { color: colors.textSecondary }]}>{t('onboarding.skip')}</Text>
           </Pressable>
           <AppButton
-            title="Continue"
+            title={t('onboarding.continue')}
             onPress={handleContinue}
             variant="primary"
             size="lg"
             style={styles.continueBtn}
-            accessibilityLabel="Continue to the app"
+            accessibilityLabel={t('onboarding.continueA11y')}
           />
         </View>
       )}
@@ -265,7 +297,7 @@ export default function PersonalisationScreen() {
         onDismiss={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />

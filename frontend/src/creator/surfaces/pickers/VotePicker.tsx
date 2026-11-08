@@ -164,7 +164,7 @@ export const VotePicker = React.memo(function VotePicker({ onClose, onAddLayer }
         )}
         {/* Timer selection */}
         <Text style={styles.sectionLabel}>Timer</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.styleScroll}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.styleScroll}>
           {TIMER_OPTIONS.map((t) => {
             const isActive = timerMs === t.value;
             return (

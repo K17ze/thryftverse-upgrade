@@ -11,7 +11,6 @@ import { AppIcon } from '../../components/common/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Space, Radius, Typography, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useCreator } from '../studio/CreatorContext';
 import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
@@ -113,7 +112,7 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
           </PressScale>
         </View>
 
-        <ScrollView style={styles.scrollBody} contentContainerStyle={styles.scrollContent}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollBody} contentContainerStyle={styles.scrollContent}>
           {/* Shared: Title */}
           <Text style={styles.sectionLabel}>Title</Text>
           <TextInput
@@ -271,7 +270,7 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
 
           {/* Shared: Canvas background */}
           <Text style={styles.sectionLabel}>Background</Text>
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps="handled"
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.bgScroll}

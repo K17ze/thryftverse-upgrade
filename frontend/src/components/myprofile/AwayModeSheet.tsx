@@ -6,9 +6,9 @@ import {
   Pressable,
   StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
+import { FontFamily, Space, Radius, Control, LetterSpacing, Typography } from '../../theme/designTokens';
 import { DENSITY_CONFIGS } from '../../theme/density';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -147,7 +147,7 @@ export function AwayModeSheet({
           alone cannot describe the state once the return date expires. */}
       <View style={styles.header}>
         <Text style={styles.title}>{tt('holiday.sheet.title')}</Text>
-        <Text style={styles.status} maxFontSizeMultiplier={2}>{statusLine}</Text>
+        <Text style={styles.status} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{statusLine}</Text>
       </View>
 
       {/* Flag toggle — bound to the stored flag (same binding as
@@ -162,7 +162,7 @@ export function AwayModeSheet({
         />
         <View style={styles.rowText}>
           <Text style={styles.rowTitle}>{tt('holiday.sheet.toggleLabel')}</Text>
-          <Text style={styles.rowSub} maxFontSizeMultiplier={2}>
+          <Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {tt('holiday.sheet.toggleSubtitle')}
           </Text>
         </View>
@@ -182,7 +182,7 @@ export function AwayModeSheet({
               <AppIcon name="calendar-outline" size={IconSize.md} color="textMuted" accessible={false} />
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>{tt('holiday.sheet.returnDate')}</Text>
-                <Text style={styles.rowSub} maxFontSizeMultiplier={2}>
+                <Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {holidayModeUntil
                     ? tt('holiday.sheet.returnDateHint', { date: formatShortDate(holidayModeUntil) })
                     : tt('holiday.sheet.returnDateEmpty')}
@@ -209,7 +209,7 @@ export function AwayModeSheet({
               <AppIcon name="chatbubble-outline" size={IconSize.md} color="textMuted" accessible={false} />
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>{tt('holiday.sheet.messageLabel')}</Text>
-                <Text style={styles.rowSub} maxFontSizeMultiplier={2}>
+                <Text style={styles.rowSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {tt('holiday.sheet.messageHint')}
                 </Text>
               </View>
@@ -243,23 +243,23 @@ export function AwayModeSheet({
               <View style={styles.previewRow}>
                 <AppIcon name="pause-circle" size={IconSize.sm} color="textMuted" accessible={false} />
                 <View style={styles.previewTextWrap}>
-                  <Text style={styles.previewTitle} maxFontSizeMultiplier={2}>
+                  <Text style={styles.previewTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {tt('common:awayMode.shopOnHoliday')}
                   </Text>
-                  <Text style={styles.previewSub} maxFontSizeMultiplier={2}>
+                  <Text style={styles.previewSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {awayMessage?.trim()
                       ? awayMessage.trim()
                       : tt('common:awayMode.awayDefaultMessage')}
                   </Text>
                   {holidayModeUntil ? (
-                    <Text style={styles.previewSub} maxFontSizeMultiplier={2}>
+                    <Text style={styles.previewSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                       {tt('common:awayMode.backOn', { date: formatShortDate(holidayModeUntil) })}
                     </Text>
                   ) : null}
                 </View>
               </View>
             ) : (
-              <Text style={styles.previewSub} maxFontSizeMultiplier={2}>
+              <Text style={styles.previewSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {tt('holiday.sheet.buyersLive')}
               </Text>
             )}

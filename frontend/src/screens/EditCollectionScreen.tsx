@@ -156,7 +156,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
               onPress={handleSave}
               disabled={!canSave}
               activeOpacity={0.7}
-              scaleValue={0.95}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityLabel="Save changes"
               accessibilityRole="button"
@@ -222,7 +222,7 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
                   setIsPrivate((v) => !v);
                 }}
                 activeOpacity={0.7}
-                scaleValue={0.92}
+                scaleValue={0.97}
                 accessibilityLabel="Toggle private collection"
                 accessibilityRole="switch"
                 accessibilityState={{ checked: isPrivate }}
@@ -334,7 +334,7 @@ function createStyles(colors: ThemeColors) {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     justifyContent: 'center',
-    paddingHorizontal: Space.xs - 1 },
+    paddingHorizontal: Space.xxsXs },
   togglePillActive: {
     backgroundColor: colors.textPrimary,
     borderColor: colors.textPrimary },

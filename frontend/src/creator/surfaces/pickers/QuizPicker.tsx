@@ -168,7 +168,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
           </Pressable>
         )}
         <Text style={styles.pickerSectionLabel}>Emoji</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.styleScroll}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.styleScroll}>
           {QUIZ_EMOJIS.map((e) => (
             <Pressable
               key={e}
@@ -186,7 +186,7 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
         </ScrollView>
         {/* Timer selection */}
         <Text style={styles.pickerSectionLabel}>Timer</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.styleScroll}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.styleScroll}>
           {QUIZ_TIMER_OPTIONS.map((t) => {
             const isActive = timerMs === t.value;
             return (

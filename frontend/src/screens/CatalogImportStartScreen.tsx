@@ -6,7 +6,6 @@
  * the dominant object and unavailable sources recede as a flat hairline list.
  * The single obvious action lives in a persistent bottom dock.
  */
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -14,7 +13,8 @@ import {
   StyleSheet,
   ActivityIndicator,
   ScrollView,
-  RefreshControl } from 'react-native';
+   } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -162,7 +162,7 @@ export default function CatalogImportStartScreen() {
           { paddingBottom: insets.bottom + DockConstants.singleActionHeight + Space.md },
         ]}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />
+          <AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />
         }
         showsVerticalScrollIndicator={false}
       >

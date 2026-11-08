@@ -86,7 +86,7 @@ function LookDetailInfoSectionImpl({
               uri={look.creator.avatar}
               style={styles.creatorAvatarImg}
               contentFit="cover"
-              downscaleWidth={Space.xl + Space.sm}
+              downscaleWidth={Space.xlXxl}
               accessible={false}
             />
           ) : (
@@ -147,14 +147,14 @@ function createStyles(colors: ThemeColors) {
       gap: Space.sm,
       marginTop: Space.xxs },
     creatorAvatar: {
-      width: Space.xl + Space.sm,
-      height: Space.xl + Space.sm,
+      width: Space.xlXxl,
+      height: Space.xlXxl,
       borderRadius: Radius.xxl,
       backgroundColor: colors.surfaceAlt,
       alignItems: 'center',
       justifyContent: 'center',
       overflow: 'hidden' },
-    creatorAvatarImg: { width: Space.xl + Space.sm, height: Space.xl + Space.sm, borderRadius: Radius.xxl },
+    creatorAvatarImg: { width: Space.xlXxl, height: Space.xlXxl, borderRadius: Radius.xxl },
     creatorInfo: { flex: 1, gap: Space.xxs },
     creatorName: {
       fontSize: TypographyV2.bodyStrong.size,

@@ -3,7 +3,6 @@
  * separators over the dark media canvas, auto-pinned to the latest message
  * (animated unless reduced motion is on).
  */
-
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, Alert, useWindowDimensions } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

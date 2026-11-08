@@ -14,7 +14,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/04 §A5.
  */
-
 import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ViewStyle, useWindowDimensions, PanResponder, Pressable } from 'react-native';
 import { Canvas, Rect, Line, Path, Skia, LinearGradient, DashPathEffect, vec } from '@shopify/react-native-skia';

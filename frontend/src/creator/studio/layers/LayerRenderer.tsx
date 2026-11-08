@@ -17,7 +17,8 @@ import Reanimated, {
   interpolate,
   Extrapolation,
   type SharedValue } from 'react-native-reanimated';
-import { Radius, Typography } from '../../../theme/designTokens';
+import { Radius, Stroke, Typography } from '../../../theme/designTokens';
+import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -120,6 +121,17 @@ export interface LayerRendererProps {
   onTrashZoneEnter?: (layerId: string) => void;
   /** When true, media layers render without effects (compare-to-original). */
   compareOriginal?: boolean;
+  /** ALL page layers (incl. hidden) — pin target lookup for `layer.pin`. */
+  pinTargetLayers?: CreatorLayer[];
+  /** Shared value holding the layer id currently hovered as a pin target
+   *  during an armed pin drag ('' = none). Every layer reads it to draw
+   *  the pin-target outline on the UI thread. */
+  pinHoverSV?: SharedValue<string>;
+  /** True while THIS layer is the armed pin source — its drag tracks
+   *  pin candidates and commits a pin instead of a free drop. */
+  pinArmed?: boolean;
+  /** Fired when an armed pin drag releases over a target layer. */
+  onPinCommit?: (layerId: string, targetLayerId: string, dropX: number, dropY: number) => void;
 }
 
 export const LayerRenderer = React.memo(function LayerRenderer({
@@ -157,7 +169,11 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   onGuidesChange,
   isInTrashZoneSV,
   onTrashZoneEnter,
-  compareOriginal }: LayerRendererProps) {
+  compareOriginal,
+  pinTargetLayers,
+  pinHoverSV,
+  pinArmed = false,
+  onPinCommit }: LayerRendererProps) {
   const { colors } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const haptic = useHaptic();
@@ -206,6 +222,30 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     }
   }, [isSelected, selectionOpacity, handleScale, reducedMotion, haptic, spring.settle, spring.tap]);
 
+  // Pin-target boxes for the armed drag's UI-thread hit test — static
+  // authored transforms (the same approximation smart guides use). Only
+  // computed for the armed layer; temporally-invisible layers are
+  // excluded so a drop can't pin to something not on screen.
+  const pinGestureTargets = React.useMemo(() => {
+    if (!pinArmed || mode !== 'edit') return undefined;
+    return siblingLayers
+      .filter((l) => {
+        if (l.type === 'adjustment') return false;
+        if (!playbackClock) return true;
+        if (!l.timeRange) return true;
+        const t = currentTimeMs ?? 0;
+        return t >= l.timeRange.startMs && t < l.timeRange.endMs;
+      })
+      .map((l) => ({
+        id: l.id,
+        cx: l.x * canvasWidth,
+        cy: l.y * canvasHeight,
+        halfW: (l.width * l.scale * canvasWidth) / 2,
+        halfH: (l.height * l.scale * canvasHeight) / 2,
+        rotationDeg: normaliseDegrees(l.rotation),
+      }));
+  }, [pinArmed, mode, siblingLayers, canvasWidth, canvasHeight, playbackClock, currentTimeMs]);
+
   // All manipulation gestures (pan/pinch/rotate/tap/double-tap/long-press)
   // plus their commit handlers — extracted to useLayerGestures.
   const { composedGesture, panGesture, gestureBadge, beginManipulation, finishManipulation, session, pendingTransform } = useLayerGestures({
@@ -232,6 +272,10 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     onGuidesChange,
     isInTrashZoneSV,
     onTrashZoneEnter,
+    pinArmed,
+    pinHoverSV,
+    pinTargets: pinGestureTargets,
+    onPinCommit,
     translateX,
     translateY,
     scaleSV,
@@ -270,17 +314,12 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     };
   }, [layer.id, isMultiSelectActive, layerPosSVs, multiDrag]);
 
-  useLayerTransformSync({
-    canonical: { x: layer.x * canvasWidth, y: layer.y * canvasHeight, scale: layer.scale, rotation: normaliseDegrees(layer.rotation) },
-    values: { x: translateX, y: translateY, scale: scaleSV, rotation: rotationSV },
-    session, pending: pendingTransform, groupActive: multiDrag?.active, isGroupMember: isMultiSelectActive,
-    reducedMotion, spring: spring.settle,
-  });
-
   // Temporal visibility + keyframe evaluation — two time bases preserved:
   // `currentTimeMs` (absolute) gates timeRange; `clipTimeMs` (clip-relative)
-  // feeds keyframe interpolation. See useLayerTemporalPlayback.
-  const { effectiveOpacity, keyframeValues, isTemporallyVisible, motionTransform } = useLayerTemporalPlayback({
+  // feeds keyframe interpolation. See useLayerTemporalPlayback. The hook
+  // also resolves `pinTransform` — the object-pin placement through the
+  // shared pinResolver (null when unpinned or target deleted).
+  const { effectiveOpacity, keyframeValues, isTemporallyVisible, motionTransform, pinTransform } = useLayerTemporalPlayback({
     layer,
     playbackClock,
     currentTimeMs,
@@ -293,10 +332,33 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     reducedMotion,
     spring,
     session,
+    pinTargetLayers,
+    pageDurationMs,
     translateX,
     translateY,
     scaleSV,
     rotationSV,
+  });
+
+  // Static-mode canonical: with no playback clock the per-tick pin
+  // effect never runs, so the transform sync must be driven by the
+  // pin-resolved pose directly. With a clock the per-tick effect owns
+  // the shared values — canonical stays authored so the sync reaction
+  // never fights the pin writes.
+  const pinCanonical = !playbackClock && pinTransform
+    ? {
+        x: pinTransform.x * canvasWidth,
+        y: pinTransform.y * canvasHeight,
+        scale: pinTransform.scale,
+        rotation: normaliseDegrees(pinTransform.rotationDeg),
+      }
+    : null;
+
+  useLayerTransformSync({
+    canonical: pinCanonical ?? { x: layer.x * canvasWidth, y: layer.y * canvasHeight, scale: layer.scale, rotation: normaliseDegrees(layer.rotation) },
+    values: { x: translateX, y: translateY, scale: scaleSV, rotation: rotationSV },
+    session, pending: pendingTransform, groupActive: multiDrag?.active, isGroupMember: isMultiSelectActive,
+    reducedMotion, spring: spring.settle,
   });
 
   // Resolved on the JS thread and captured by value. `layerScalesContent` is a
@@ -312,10 +374,13 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   // same remote-call constraint as layerScalesContent above). The Reanimated
   // dependency tracker refreshes these captures every quantised tick, so the
   // wobble advances with the clip clock like every other playback state.
-  const motionDX = motionTransform.dx * canvasWidth;
-  const motionDY = motionTransform.dy * canvasHeight;
-  const motionRot = motionTransform.rotationDeg;
-  const motionScale = motionTransform.scale;
+  // When the layer is pinned, pinTransform already composes the layer's own
+  // motion (the resolver adds dx/dy and multiplies scale/rotation) — adding
+  // the overlay again here would double-apply it.
+  const motionDX = pinTransform ? 0 : motionTransform.dx * canvasWidth;
+  const motionDY = pinTransform ? 0 : motionTransform.dy * canvasHeight;
+  const motionRot = pinTransform ? 0 : motionTransform.rotationDeg;
+  const motionScale = pinTransform ? 1 : motionTransform.scale;
 
   const animatedStyle = useAnimatedStyle(() => {
     const baseWidth = layer.width * canvasWidth;
@@ -389,6 +454,22 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   // that stayed at full strength through the whole pinch, which is what read
   // as a border reference line around text while it was being sized. See
   // creator/shared/transformChrome.ts for the reference weights.
+  // Pin-target hover outline — drawn while ANOTHER layer's armed pin
+  // drag hovers over this one. Reads the canvas-level pinHoverSV on the
+  // UI thread so the highlight tracks the finger with zero JS round-
+  // trips. Always mounted (opacity 0 at rest) so the animated style
+  // never violates hook rules when pinHoverSV is absent.
+  // Chrome grammar (transformChrome.ts rule 1): a boundary over content
+  // is neutral — brand ink belongs on controls, never on the content's
+  // own edge. The pin target takes the same hairline + neutral ink as
+  // the selection outline; only the opacity differs.
+  const pinHoverStyle = useAnimatedStyle(() => ({
+    borderWidth: TransformChrome.outline.width,
+    borderColor: TransformChrome.outline.color,
+    borderRadius: layerRadius,
+    opacity: pinHoverSV && pinHoverSV.value === layer.id ? 0.9 : 0,
+  }), [pinHoverSV, layer.id, layerRadius]);
+
   const selectionBorderStyle = useAnimatedStyle(() => ({
     borderWidth: TransformChrome.outline.width,
     borderColor: layer.locked ? colors.warning : TransformChrome.outline.color,
@@ -418,6 +499,9 @@ export const LayerRenderer = React.memo(function LayerRenderer({
             {isSelected && (
               <Reanimated.View style={[StyleSheet.absoluteFill, selectionBorderStyle]} pointerEvents="none" />
             )}
+            {/* Pin-target hover outline — only visible while another
+                layer's armed pin drag is over this layer. */}
+            <Reanimated.View style={[StyleSheet.absoluteFill, pinHoverStyle]} pointerEvents="none" />
             {/* Multi-select index badge — 16pt circle, brand bg, white text, top-right */}
             {isSelected && isMultiSelectActive && (multiSelectIndex ?? 0) > 0 && (
               <View style={[styles.multiSelectBadge, { backgroundColor: colors.brand }]} pointerEvents="none" accessibilityLabel={`Selected ${multiSelectIndex}`} accessibilityRole="text" accessibilityHint="Shows this layer's order in the multi-selection">
@@ -451,6 +535,14 @@ export const LayerRenderer = React.memo(function LayerRenderer({
                 <AppIcon name="lock-closed" size="micro" color="scrimTextPrimary" decorative />
               </View>
             )}
+            {/* Pin badge — the layer is glued to another layer's anchor.
+                Dragging it unpins (tears it off); the floating menu's
+                Unpin action freezes it at its current pose. */}
+            {isSelected && layer.pin && (
+              <View style={[styles.pinBadge, { backgroundColor: colors.brand }]} pointerEvents="none" accessibilityLabel="Pinned to another layer" accessibilityRole="image" accessibilityHint="This layer follows another layer's position. Drag to unpin.">
+                <AppIcon name="pin" size="micro" color="scrimTextPrimary" decorative />
+              </View>
+            )}
 
           </Reanimated.View>
         </GestureDetector>
@@ -469,11 +561,21 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   // Non-edit (preview/view) render path — apply keyframe-driven transform
   // and temporal opacity when a playback clock is present. The motion
   // overlay composes the same way it does in evaluateScene: dx/dy added to
-  // the normalized centre, scale multiplied, rotation added.
-  const previewScale = (keyframeValues?.scale ?? layer.scale) * motionTransform.scale;
-  const previewRotation = (keyframeValues?.rotation ?? layer.rotation) + motionTransform.rotationDeg;
-  const previewLeft = (keyframeValues?.positionX ?? keyframeValues?.position ?? layer.x) * canvasWidth + motionDX;
-  const previewTop = (keyframeValues?.positionY ?? layer.y) * canvasHeight + motionDY;
+  // the normalized centre, scale multiplied, rotation added. A pinned
+  // layer's pinTransform already carries keyframes + motion + pin — it
+  // replaces all three, never adds to them.
+  const previewScale = pinTransform
+    ? pinTransform.scale
+    : (keyframeValues?.scale ?? layer.scale) * motionTransform.scale;
+  const previewRotation = pinTransform
+    ? pinTransform.rotationDeg
+    : (keyframeValues?.rotation ?? layer.rotation) + motionTransform.rotationDeg;
+  const previewLeft = pinTransform
+    ? pinTransform.x * canvasWidth
+    : (keyframeValues?.positionX ?? keyframeValues?.position ?? layer.x) * canvasWidth + motionDX;
+  const previewTop = pinTransform
+    ? pinTransform.y * canvasHeight
+    : (keyframeValues?.positionY ?? layer.y) * canvasHeight + motionDY;
   const scalesContent = layerScalesContent(layer);
   const width = layer.width * canvasWidth * (scalesContent ? 1 : previewScale);
   const height = layer.height * canvasHeight * (scalesContent ? 1 : previewScale);
@@ -517,11 +619,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center' },
   multiSelectBadgeText: {
-    fontSize: Typography.size.micro,
-    lineHeight: 12,
-    fontFamily: Typography.family.semibold,
+    // Count badge on media = numericMeta (13/16 semibold) — the quantity
+    // role; 11px/12 lead sat under the scale.
+    ...TypographyV2.numericMeta,
     textAlign: 'center' },
   // Locked badge
+  pinBadge: {
+    position: 'absolute',
+    bottom: -10,
+    right: -8,
+    width: 22,
+    height: 22,
+    // 22px round badge — same fixed-circle idiom as every other chip in
+    // the app (half-width magic numbers are how circles drift).
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: Stroke.standard,
+    borderColor: 'rgba(0,0,0,0.15)',
+  },
   lockedBadge: {
     position: 'absolute',
     top: -10,

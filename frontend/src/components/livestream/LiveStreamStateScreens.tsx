@@ -4,7 +4,6 @@
  * variant), and ended (with the stream-end summary from the contract).
  * Each is a full FlagshipScreen — the live stage itself never uses one.
  */
-
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

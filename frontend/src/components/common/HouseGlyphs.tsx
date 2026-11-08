@@ -78,11 +78,13 @@ export interface HouseGlyphProps {
   style?: StyleProp<ViewStyle>;
   /**
    * The glyph carries no meaning of its own — the control it sits inside owns
-   * the label. Mirrors `AppIcon.decorative`: hides the drawing from
-   * accessibility services unless it also carries a label (an explicit label
-   * always wins). Before this prop existed, `decorative` passed to `AppIcon`
-   * was silently dropped on the house path — a gap in the
-   * importantForAccessibility parity this layer is meant to honour.
+   * the label. Mirrors `AppIcon.decorative`: declares that intent explicitly.
+   * Hiding is the default posture on every glyph layer (a glyph announces
+   * itself only when it carries a label or is explicitly `accessible`), so
+   * this prop documents intent rather than performing the hide. Before this
+   * prop existed, `decorative` passed to `AppIcon` was silently dropped on
+   * the house path — a gap in the importantForAccessibility parity this
+   * layer is meant to honour.
    */
   decorative?: boolean;
   /**
@@ -371,11 +373,11 @@ function frame(
 ) {
   const size = props.size ?? 24;
   // The same accessibility contract `AppIcon` applies to the borrowed family:
-  // a label or an explicit `accessible` makes the drawing an image; an
-  // explicit `decorative` without a label hides it outright; anything else is
-  // left to the platform's default (AUTO, per the Gestalt state record).
+  // a label or an explicit `accessible` makes the drawing an image; anything
+  // else is hidden — presentational is the default posture on every glyph
+  // layer, and `decorative` documents intent rather than performing the hide.
   const isAccessible = props.accessible ?? Boolean(props.accessibilityLabel);
-  const hidden = Boolean(props.decorative) && !isAccessible;
+  const hidden = !isAccessible;
   return (
     <Svg
       width={size}

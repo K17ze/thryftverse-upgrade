@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
@@ -8,6 +7,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import type { UserSearchResult } from '../../services/profileApi';
 import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 // ============================================================================
 // PEOPLE RESULT ROW
@@ -42,11 +42,11 @@ export function DiscoveryPeopleResultRow({
         </View>
       )}
       <View style={styles.peopleInfo}>
-        <Text style={styles.peopleName} numberOfLines={1} maxFontSizeMultiplier={2}>
+        <Text style={styles.peopleName} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {user.displayName || `@${user.username}`}
         </Text>
         {user.displayName && (
-          <Text style={styles.peopleUsername} numberOfLines={1} maxFontSizeMultiplier={2}>
+          <Text style={styles.peopleUsername} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             @{user.username}
           </Text>
         )}

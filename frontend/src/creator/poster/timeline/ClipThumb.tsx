@@ -775,8 +775,9 @@ const clipStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    fontFamily: FontFamily.semibold,
-    fontSize: Typography.size.micro,
-    lineHeight: 12,
+    // Timeline duration/count badges are quantities on media — the
+    // numericMeta rung (13/16 semibold) is exactly that role; 11/12 sat
+    // under the scale.
+    ...TypographyV2.numericMeta,
   },
 });

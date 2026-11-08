@@ -544,7 +544,6 @@
       "newMessages": "Nouveaux messages",
       "undo": "Annuler",
       "message": "Message",
-      "mediaPress": "Appui sur le média",
       "messageSent": "Message envoyé",
       "sending": "Envoi…",
       "draft": "Brouillon",
@@ -950,6 +949,15 @@
       "unsettledSaleProceeds": "Produits de vente non réglés",
       "withdrawable": "Retirable",
       "sellerEarnings": "Revenus du vendeur",
+      "sendMoney": "Envoyer de l'argent",
+      "sendMoneySubtitle": "Destinataires, virements cotés et historique des virements",
+      "sendMoneyA11y": "Envoyer de l'argent et gérer les destinataires",
+      "sellerSegments": {
+        "available": "{{amount}} disponible",
+        "pending": "{{amount}} en attente",
+        "inReserve": "{{amount}} en réserve",
+        "exceptionHeld": "{{amount}} bloqué — anomalie de livraison"
+      },
       "earnings": {
         "awaitingDelivery": "En attente de livraison",
         "heldUntil": "Bloqué jusqu'au {{date}}",
@@ -990,7 +998,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "Comptabilisée"
+          "posted": "Comptabilisée",
+          "reserved": "Réservée",
+          "settled": "Réglée",
+          "reversed": "Annulée"
         },
         "date": "Date",
         "type": "Type",
@@ -2110,8 +2121,8 @@
         "body": "Un instant pendant le chargement."
       },
       "empty": {
-        "headline": "Rien pour l’instant",
-        "body": "Le contenu s’affichera ici dès qu’il sera disponible."
+        "headline": "Rien à montrer pour l’instant",
+        "body": "Revenez bientôt — il y a toujours du nouveau au coin."
       },
       "error": {
         "headline": "Impossible de charger",
@@ -2594,6 +2605,9 @@
         "publicationSuccess": "Post programmé publié",
         "publicationBlocked": "Post programmé bloqué",
         "publicationFailed": "Échec du post programmé",
+        "listingActivated": "Le post programmé est en ligne",
+        "listingHeld": "Post programmé suspendu",
+        "listingBlocked": "Post programmé bloqué",
         "operatorReply": "L'assistance a répondu",
         "infoRequested": "L'assistance demande des informations",
         "caseResolved": "Dossier résolu",

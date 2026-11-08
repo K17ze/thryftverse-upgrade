@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
-import { View, Text, Pressable, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { LinearGradient } from 'expo-linear-gradient';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { Control, FeedLayout } from '../../theme/designTokens';
@@ -414,7 +414,7 @@ export function DiscoveryFeedView({
       isLoadingMore={isLoadingMore}
       onEndReached={onEndReached}
       refreshControl={
-        <RefreshControl
+        <AppRefreshControl
           refreshing={isRefreshing}
           onRefresh={onRefresh}
           tintColor={colors.brand}

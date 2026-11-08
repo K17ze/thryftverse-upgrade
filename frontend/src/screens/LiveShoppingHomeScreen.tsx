@@ -22,13 +22,13 @@
  * the backend contract carries no categories the strip is hidden rather
  * than rendered as a dead control.
  */
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  RefreshControl } from 'react-native';
+   } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -691,7 +691,7 @@ export default function LiveShoppingHomeScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl
+            <AppRefreshControl
               refreshing={refreshing}
               onRefresh={() => void load(true)}
               tintColor={colors.brand}

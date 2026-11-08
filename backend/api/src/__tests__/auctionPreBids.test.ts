@@ -49,9 +49,12 @@ function preBid(partial: Partial<PreBidRecord> & { id: number; bidderId: string;
 // ── Opening floor ────────────────────────────────────────────────────
 
 test('preBidOpeningFloorGbp: opening price plus the resolved increment', () => {
-  assert.equal(preBidOpeningFloorGbp(10, 1), 11);
-  assert.equal(preBidOpeningFloorGbp(10, 0), 10.01);
-  assert.equal(preBidOpeningFloorGbp(0, 0.01), 0.01);
+  assert.equal(preBidOpeningFloorGbp(10, 1), 12);
+  assert.equal(preBidOpeningFloorGbp(10, 0), 12);
+  assert.equal(preBidOpeningFloorGbp(0, 0.01), 2);
+  assert.equal(preBidOpeningFloorGbp(49, 1), 51);
+  assert.equal(preBidOpeningFloorGbp(50, 1), 55);
+  assert.equal(preBidOpeningFloorGbp(10, 25), 35);
 });
 
 // ── Fold planner ─────────────────────────────────────────────────────
@@ -69,7 +72,7 @@ test('planPreBidFold: a lone pre-bid leads at its committed amount', () => {
   assert.equal(plan.leadingBidderId, 'alice');
 });
 
-test('planPreBidFold: second-price resolution across the stack', () => {
+test('planPreBidFold: a lower later commitment cannot reduce the standing price', () => {
   // A committed 100; B committed 50 later. Folding in time order: A
   // leads and pays one increment over B's ceiling — second price.
   const plan = planPreBidFold(
@@ -80,14 +83,14 @@ test('planPreBidFold: second-price resolution across the stack', () => {
     1,
   );
   assert.equal(plan.leadingBidderId, 'alice');
-  assert.equal(plan.currentBidGbp, 51); // min(100, 50 + 1)
+  assert.equal(plan.currentBidGbp, 100);
   // B's honest losing row lands in the ledger, then A's auto defence.
   assert.deepEqual(
     plan.rows.map((r) => [r.bidderId, r.amountGbp, r.isAuto, r.preBidId]),
     [
       ['alice', 100, false, 1],
       ['bob', 50, false, 2],
-      ['alice', 51, true, 2],
+      ['alice', 55, true, 2],
     ],
   );
 });
@@ -119,6 +122,35 @@ test('planPreBidFold: a higher FLAT commitment takes over at its posted amount',
   assert.equal(plan.currentBidGbp, 150);
 });
 
+test('planPreBidFold: each challenge resolves the tier from the current standing price', () => {
+  const plan = planPreBidFold(
+    [
+      preBid({ id: 1, bidderId: 'alice', amountGbp: 49 }),
+      preBid({ id: 2, bidderId: 'bob', amountGbp: 50, maxBidGbp: 200 }),
+      preBid({ id: 3, bidderId: 'carol', amountGbp: 52, maxBidGbp: 500 }),
+      preBid({ id: 4, bidderId: 'dave', amountGbp: 206, maxBidGbp: 1_000 }),
+      preBid({ id: 5, bidderId: 'erin', amountGbp: 511, maxBidGbp: 3_000 }),
+    ],
+    0.01,
+  );
+
+  // The fold moves across the £50, £200, and £500 tiers. The winning
+  // advances are 51 (+2), 205 (+5), 510 (+10), then 1,025 (+25).
+  assert.deepEqual(
+    plan.rows.filter((row) => row.isAuto).map((row) => row.amountGbp),
+    [51, 57, 205, 216, 510, 536, 1_025],
+  );
+  assert.equal(plan.currentBidGbp, 1_025);
+  assert.equal(plan.leadingBidderId, 'erin');
+
+  // The plan's final leader and price must match the ledger query's ordering.
+  const topLedgerRow = plan.rows.reduce((top, row) =>
+    row.amountGbp >= top.amountGbp ? row : top,
+  );
+  assert.equal(plan.leadingBidderId, topLedgerRow.bidderId);
+  assert.equal(plan.currentBidGbp, topLedgerRow.amountGbp);
+});
+
 test('planPreBidFold: an armed ceiling takes over at one increment over the beaten ceiling', () => {
   // Bob commits £51 with a £150 max — his proxy pays only what it takes
   // to beat Alice's £100 ceiling: £101. This is the absentee-bid path
@@ -131,14 +163,14 @@ test('planPreBidFold: an armed ceiling takes over at one increment over the beat
     1,
   );
   assert.equal(plan.leadingBidderId, 'bob');
-  assert.equal(plan.currentBidGbp, 101); // min(150, 100 + 1)
+  assert.equal(plan.currentBidGbp, 105); // min(150, 100 + 5)
   assert.deepEqual(
     plan.rows.map((r) => [r.bidderId, r.amountGbp, r.isAuto]),
     [
       ['alice', 100, false],
       ['bob', 51, false],
-      ['alice', 52, true], // Alice's ceiling defends past Bob's posted amount
-      ['bob', 101, true], // Bob's proxy advances to the winning increment
+      ['alice', 56, true], // Alice's ceiling defends past Bob's posted amount
+      ['bob', 105, true], // Bob's proxy advances to the winning increment
     ],
   );
 });
@@ -153,18 +185,18 @@ test('planPreBidFold: armed ceilings fight — defence then advance', () => {
     1,
   );
   assert.equal(plan.leadingBidderId, 'alice');
-  assert.equal(plan.currentBidGbp, 81); // min(200, 80 + 1)
+  assert.equal(plan.currentBidGbp, 85); // min(200, 80 + 5)
   assert.deepEqual(
     plan.rows.map((r) => [r.bidderId, r.amountGbp, r.isAuto]),
     [
       ['alice', 60, false],
       ['bob', 80, false],
-      ['alice', 81, true],
+      ['alice', 85, true],
     ],
   );
 });
 
-test('planPreBidFold: three-way stack converges to the true second price', () => {
+test('planPreBidFold: three-way stack preserves the highest standing price', () => {
   const plan = planPreBidFold(
     [
       preBid({ id: 1, bidderId: 'alice', amountGbp: 100 }),
@@ -174,7 +206,7 @@ test('planPreBidFold: three-way stack converges to the true second price', () =>
     1,
   );
   assert.equal(plan.leadingBidderId, 'alice');
-  assert.equal(plan.currentBidGbp, 81); // min(100, 80 + 1)
+  assert.equal(plan.currentBidGbp, 100);
 });
 
 test('planPreBidFold: bidder row keeps the commitment instant; auto rows take NOW', () => {
@@ -219,14 +251,35 @@ test('evaluatePreBidPlacement: only scheduled lots accept pre-bids', () => {
   }
 });
 
+test('evaluatePreBidPlacement: rejects non-finite money before floor comparisons', () => {
+  for (const amountGbp of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const decision = evaluatePreBidPlacement({ ...UPCOMING, amountGbp });
+    assert.equal(decision.ok, false);
+    if (!decision.ok) {
+      assert.equal(decision.status, 400);
+      assert.equal(decision.code, 'PREBID_INVALID_AMOUNT');
+    }
+  }
+});
+
+test('evaluatePreBidPlacement: rejects a non-finite proxy ceiling', () => {
+  const decision = evaluatePreBidPlacement({ ...UPCOMING, maxBidGbp: Number.NaN });
+  assert.equal(decision.ok, false);
+  if (!decision.ok) {
+    assert.equal(decision.status, 400);
+    assert.equal(decision.code, 'PREBID_INVALID_AMOUNT');
+  }
+});
+
 test('evaluatePreBidPlacement: commitment must clear the opening floor', () => {
   const d = evaluatePreBidPlacement({ ...UPCOMING, amountGbp: 10.5 });
   assert.equal(d.ok, false);
   if (!d.ok) {
     assert.equal(d.code, 'PREBID_BELOW_MINIMUM');
-    assert.equal(d.minimumPreBidGbp, 11);
+    assert.equal(d.minimumPreBidGbp, 12);
+    assert.match(d.error, /minimum increment 2\.00 GBP/);
   }
-  const at = evaluatePreBidPlacement({ ...UPCOMING, amountGbp: 11 });
+  const at = evaluatePreBidPlacement({ ...UPCOMING, amountGbp: 12 });
   assert.equal(at.ok, true);
 });
 
@@ -319,7 +372,7 @@ function stubFoldClient(pending: PreBidRecord[]) {
 
 test('foldDueAuctionPreBids: nothing pending folds nothing', async () => {
   const { client, inserted } = stubFoldClient([]);
-  const out = await foldDueAuctionPreBids(client, { auctionId: 'a1', minIncrementGbp: 1 });
+  const out = await foldDueAuctionPreBids(client, { auctionId: 'a1', sellerMinIncrementGbp: 1 });
   assert.equal(out.foldedPreBids, 0);
   assert.equal(inserted.length, 0);
 });
@@ -330,13 +383,14 @@ test('foldDueAuctionPreBids: folds in commitment order and marks folded_bid_id',
     preBid({ id: 9, bidderId: 'bob', amountGbp: 50 }),
   ];
   const { client, inserted, marked } = stubFoldClient(preBids);
-  const out = await foldDueAuctionPreBids(client, { auctionId: 'a1', minIncrementGbp: 1 });
+  const out = await foldDueAuctionPreBids(client, { auctionId: 'a1', sellerMinIncrementGbp: 1 });
 
-  // Ledger: alice's bid, bob's bid, alice's auto defence at 51.
+  // Ledger: alice's bid, bob's bid, alice's auto defence at 55. The lower
+  // defense row does not pull the already-standing price down from 100.
   assert.equal(inserted.length, 3);
   assert.deepEqual(
     inserted.map((r) => [r.bidder_id, r.amount_gbp, r.is_auto]),
-    [['alice', 100, false], ['bob', 50, false], ['alice', 51, true]],
+    [['alice', 100, false], ['bob', 50, false], ['alice', 55, true]],
   );
   // The bidder's own row keeps the pre-bid's created_at; auto rows go NOW().
   assert.equal(inserted[0].created_at, preBids[0].createdAt);
@@ -347,6 +401,6 @@ test('foldDueAuctionPreBids: folds in commitment order and marks folded_bid_id',
   assert.deepEqual(marked.bidIds, [inserted[0].id, inserted[1].id]);
   assert.equal(out.foldedPreBids, 2);
   assert.equal(out.rowsWritten, 3);
-  assert.equal(out.currentBidGbp, 51);
+  assert.equal(out.currentBidGbp, 100);
   assert.equal(out.leadingBidderId, 'alice');
 });

@@ -8,7 +8,6 @@
  *
  * @see docs/flagship-elevation/IMPLEMENTATION-LOG.md
  */
-
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
@@ -64,7 +63,6 @@ vi.mock('react-native-reanimated', () => {
     FadeOut: { duration: () => ({}) },
   };
 });
-
 import { FlagshipState } from '../components/flagship/FlagshipState';
 import { setI18nLocale } from '../i18n/i18n';
 
@@ -100,8 +98,8 @@ describe('a state surface with no wording of its own reads the catalogues', () =
   it('renders Japanese for a Japanese user on the empty and offline variants', async () => {
     await setI18nLocale('ja');
     const empty = render(<FlagshipState variant="empty" />);
-    expect(empty).toContain('まだ何もありません');
-    expect(empty).toContain('コンテンツは利用可能になるとここに表示されます。');
+    expect(empty).toContain('表示するものはまだありません');
+    expect(empty).toContain('また後で確認してください。いつも新しいものがあります。');
 
     const offline = render(<FlagshipState variant="offline" />);
     expect(offline).toContain('オフラインです');

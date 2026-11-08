@@ -1,28 +1,22 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View, StyleSheet, ViewStyle, StyleProp, DimensionValue } from 'react-native';
-import Reanimated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withRepeat,
-  withSequence,
-  withTiming,
-  withDelay,
-  Easing,
-  interpolate,
-} from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
-
 import {  Space, Radius, Stroke } from '../theme/designTokens';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Motion } from '../theme/motionTokens';
+import { ShimmerSweepOverlay } from './flagship/skeleton/shimmerSweep';
 
-// Multi-layer shimmer: white sweep + subtle brand glow
-const SHIMMER_WAVE_LIGHT = ['rgba(255,255,255,0)', 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0)'];
-const SHIMMER_WAVE_DARK = ['rgba(255,255,255,0)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)'];
-
-const BRAND_TINT_LIGHT = ['rgba(201,162,39,0)', 'rgba(201,162,39,0.08)', 'rgba(201,162,39,0)'];
-const BRAND_TINT_DARK = ['rgba(212,168,83,0)', 'rgba(212,168,83,0.06)', 'rgba(212,168,83,0)'];
+// ── Shimmer grammar (UX-polish audit P1-2 convergence) ────────────────────────
+// SkeletonLoader historically ran the heaviest shimmer in the app: a primary
+// white sweep + a delayed brand-tinted sweep + a whole-block breathing pulse,
+// with hand-typed travel constants (-400→500). It now delegates the highlight
+// to `ShimmerSweepOverlay` — the ONE directional sweep grammar shared by
+// FlagshipState, SkeletonBlock and every flagship layout (see
+// `flagship/skeleton/shimmerSweep.tsx` for the documented decision and the
+// EBAY-011/Vinted evidence trail). This wrapper keeps its legacy base color
+// (`colors.surface`) and its public props/geometry so no consumer regresses;
+// only the sweep animation is unified. Reduced motion still parks the band
+// off-block — both via the `reducedMotion` prop and the overlay's own
+// system-level guard.
 
 interface SkeletonProps {
   width: number | `${number}%`;
@@ -37,105 +31,24 @@ export function SkeletonLoader({ width, height, borderRadius = Radius.md, style,
   // OR the prop with the system/in-app setting so all consumers automatically
   // get reduced-motion compliance even when they don't pass the prop (§2.5).
   const systemReducedMotion = useReducedMotion();
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const reducedMotion = reducedMotionProp || systemReducedMotion;
-  const baseBg = colors.surface;
-  const shimmerWave = isDark ? SHIMMER_WAVE_DARK : SHIMMER_WAVE_LIGHT;
-  const brandTint = isDark ? BRAND_TINT_DARK : BRAND_TINT_LIGHT;
-  const translateX = useSharedValue(-400);
-  const breathe = useSharedValue(1);
-  const brandTranslate = useSharedValue(-400);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      // Static placeholder — no animation cycles.
-      translateX.value = 0;
-      breathe.value = 1;
-      brandTranslate.value = 0;
-      return;
-    }
-
-    // Primary wave sweep — Motion.transitions.shimmer (600ms) per audit M6 cap.
-    translateX.value = withRepeat(
-      withSequence(
-        withTiming(500, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.ease) }),
-        withTiming(-400, { duration: Motion.duration.instant })
-      ),
-      -1,
-      false,
-    );
-
-    // Subtle breathing pulse on the base
-    breathe.value = withRepeat(
-      withSequence(
-        withTiming(1.02, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.98, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      true,
-    );
-
-    // Secondary brand-tinted wave uses a slight delay for depth
-    brandTranslate.value = withRepeat(
-      withSequence(
-        withDelay(200, withTiming(500, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.ease) })),
-        withTiming(-400, { duration: Motion.duration.instant })
-      ),
-      -1,
-      false,
-    );
-  }, [translateX, breathe, brandTranslate, reducedMotion]);
-
-  const waveStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
-  }));
-
-  const brandWaveStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: brandTranslate.value }],
-  }));
-
-  const breatheStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(breathe.value, [0.98, 1.02], [0.92, 1]),
-  }));
 
   return (
-    <Reanimated.View
+    <View
       style={[
         {
           width: width as DimensionValue,
           height,
           borderRadius,
-          backgroundColor: baseBg,
+          backgroundColor: colors.surface,
           overflow: 'hidden',
         },
-        breatheStyle,
         style,
       ]}
     >
-      {/* Primary white shimmer wave — hidden when reduced motion is on */}
-      {reducedMotion ? null : (
-        <Reanimated.View style={[StyleSheet.absoluteFill, waveStyle]}>
-          <LinearGradient
-            colors={shimmerWave as [string, string, string]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={{ width: 280, height: '100%' }}
-          />
-        </Reanimated.View>
-      )}
-
-      {/* Secondary brand-tinted wave (slightly delayed for depth) */}
-      {reducedMotion ? null : (
-        <Reanimated.View style={[StyleSheet.absoluteFill, brandWaveStyle]}>
-          <LinearGradient
-            colors={brandTint as [string, string, string]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={{ width: 200, height: '100%' }}
-          />
-        </Reanimated.View>
-      )}
-    </Reanimated.View>
+      {reducedMotion ? null : <ShimmerSweepOverlay />}
+    </View>
   );
 }
 

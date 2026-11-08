@@ -2,7 +2,9 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   ScrollView,
-  RefreshControl } from 'react-native';
+  StyleSheet,
+   } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -10,7 +12,9 @@ import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { t } from '../i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
+import { FlagshipScreen, FlagshipHeader, FlagshipState, SkeletonBlock, SkeletonTextLine } from '../components/flagship';
+import { Control, Radius, Space } from '../theme/designTokens';
+import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { EmptyState } from '../components/EmptyState';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
@@ -164,7 +168,10 @@ export default function InventoryManagementScreen({ navigation }: Props) {
   if (isLoading) {
     return (
       <FlagshipScreen header={<FlagshipHeader title={t('inventory.title')} onBack={() => navigation.goBack()} />}>
-        <FlagshipState variant="loading" title={t('inventory.loading')} />
+        {/* EBAY-011: same-slot skeleton reserving the list's final geometry
+            (search bar, summary strip, filter rail, sort row, item rows)
+            instead of a generic centred shimmer. */}
+        <InventoryLoadingSkeleton />
       </FlagshipScreen>
     );
   }
@@ -262,7 +269,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
         {listings.length === 0 ? (
           <ScrollView
             contentContainerStyle={styles.emptyScroll}
-            refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.textMuted} />}
+            refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.textMuted} />}
           >
             <EmptyState
               icon="bag-handle-outline"
@@ -414,3 +421,92 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     </FlagshipScreen>
   );
 }
+
+// ── Inventory loading skeleton (EBAY-011 same-slot loading) ──
+// Reserves the management list's final geometry rung for rung: the search
+// bar, the three-cell summary strip, the filter tab rail, the sort row and
+// Control.row-height item rows with the shared 52pt thumbnail box
+// (Control.hit + Space.sm, the same expression InventoryRow declares).
+function InventoryLoadingSkeleton() {
+  const thumb = Control.hit + Space.sm;
+  return (
+    <View style={invSkeletonStyles.root}>
+      <View style={invSkeletonStyles.searchBar}>
+        <SkeletonBlock width="100%" height={Control.row} radius={Radius.md} />
+      </View>
+      <View style={invSkeletonStyles.summaryRow}>
+        {[0, 1, 2].map((cell) => (
+          <View key={cell} style={invSkeletonStyles.summaryCell}>
+            <SkeletonTextLine width="52%" height={TypographyV2.body.size} />
+            <SkeletonTextLine width="68%" height={TypographyV2.meta.size} />
+          </View>
+        ))}
+      </View>
+      <View style={invSkeletonStyles.filterRail}>
+        {[56, 64, 48, 72, 52].map((w, i) => (
+          <SkeletonTextLine key={i} width={w} height={TypographyV2.body.size} />
+        ))}
+      </View>
+      <View style={invSkeletonStyles.sortRow}>
+        <SkeletonTextLine width={72} height={TypographyV2.meta.lineHeight} />
+      </View>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <View key={i} style={invSkeletonStyles.row}>
+          <SkeletonBlock width={thumb} height={thumb} radius={Radius.md} />
+          <View style={invSkeletonStyles.rowBody}>
+            <SkeletonTextLine width="62%" height={TypographyV2.body.lineHeight} />
+            <View style={invSkeletonStyles.rowPriceRow}>
+              <SkeletonTextLine width="34%" height={TypographyV2.bodyStrong.lineHeight} />
+              <SkeletonTextLine width="22%" height={TypographyV2.meta.lineHeight} />
+            </View>
+            <SkeletonTextLine width="48%" height={TypographyV2.meta.lineHeight} />
+          </View>
+          <SkeletonBlock width={Control.icon} height={Control.icon} radius={Radius.sm} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const invSkeletonStyles = StyleSheet.create({
+  root: { flex: 1 },
+  searchBar: {
+    marginHorizontal: Space.md,
+    marginTop: Space.sm,
+    marginBottom: Space.sm },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    paddingVertical: Space.sm,
+    paddingHorizontal: Space.md },
+  summaryCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: Space.xxs,
+    paddingHorizontal: Space.xs },
+  filterRail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Space.md,
+    gap: Space.md,
+    paddingVertical: Space.sm },
+  sortRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.xs },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.smPlus },
+  rowBody: {
+    flex: 1,
+    gap: Space.xxsXs,
+    minWidth: 0 },
+  rowPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs },
+});

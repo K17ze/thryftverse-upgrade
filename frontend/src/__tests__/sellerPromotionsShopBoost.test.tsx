@@ -163,7 +163,6 @@ vi.mock('@shopify/flash-list', () => {
       ),
   };
 });
-
 import { SellerPromotionsPanel } from '../components/promotions/SellerPromotionsPanel';
 import { ApiRequestError } from '../lib/apiClient';
 import type { SellerPromotionsController } from '../hooks/inventory';

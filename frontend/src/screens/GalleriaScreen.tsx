@@ -1,11 +1,12 @@
 import React, { useCallback, useMemo } from 'react';
 import {
   View,
-  RefreshControl } from 'react-native';
+   } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Space } from '../theme/designTokens';
+import { ChromeGeometry, Space } from '../theme/designTokens';
 import { RootStackParamList } from '../navigation/types';
 import { OfflineBanner } from '../components/OfflineBanner';
 import {
@@ -276,10 +277,12 @@ export default function GalleriaScreen() {
         contentContainerStyle={{
           paddingHorizontal: Math.max(MASONRY_PADDING - MASONRY_GAP / 2, 0),
           paddingTop: Space.sm,
-          paddingBottom: Space.xxl }}
+          // Masonry must end clear of the home-indicator band (root-screen
+          // clearance, ChromeGeometry.screenBottomInset).
+          paddingBottom: ChromeGeometry.screenBottomInset }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor="transparent"

@@ -19,6 +19,33 @@ export interface ListingSeller {
   reviewCount?: number | null;
   location?: string | null;
   verified?: boolean | null;
+  /** Trimmed trust projection embedded by GET /listings/:id — the same
+   *  aggregates GET /sellers/:id computes, so the PDP seller card renders
+   *  real facts on first paint instead of waiting for the second fetch.
+   *  Absent on feed/search payloads that only carry identity fields. */
+  completedSales?: number | null;
+  responseRate?: number | null;
+  memberSince?: string | null;
+}
+
+/** One priced delivery service inside `shippingOptions.options`
+ *  (migration-395 listings.shipping_options JSONB — the GAP wire shape
+ *  mirrored by backend/api/src/lib/listingCommerceFields.ts). */
+export interface ListingShippingOptionPayload {
+  key: string;
+  label: string;
+  priceGbp: number;
+  estimatedDays: string;
+}
+
+/** Structured shipping model emitted on the PDP detail payload —
+ *  `mode` drives the summary grammar; `options` carries the seller's
+ *  declared services; `dispatchDays`/`localPickup` are optional facts. */
+export interface ListingShippingOptionsPayload {
+  mode: 'flat' | 'calculated' | 'free';
+  options: ListingShippingOptionPayload[];
+  dispatchDays?: number;
+  localPickup?: boolean;
 }
 
 export interface ListingEngagementSummaryApi {
@@ -774,6 +801,10 @@ export interface ListingCommerceServerContext {
   currency: SupportedCurrencyCode;
   shippingMethod: string | null;
   shippingPayer: string | null;
+  /** Structured shipping model (listings.shipping_options JSONB) — the
+   *  authoritative shipping facts when present; the legacy
+   *  shippingMethod/shippingPayer columns remain the fallback. */
+  shippingOptions?: ListingShippingOptionsPayload | null;
   protectionPolicy: {
     available: boolean;
     label: string;
@@ -783,15 +814,23 @@ export interface ListingCommerceServerContext {
     /**
      * Tri-state from the PDP endpoint: `true` = accepted, `false` =
      * explicitly not accepted, `null` = not yet determined (confirmed at
-     * checkout). The server always emits `accepted: null` today alongside
-     * a human-readable `summary` — null must never render as "not
-     * accepted".
+     * checkout). Current emitters resolve a real policy
+     * (resolvePdpReturnPolicy) so `accepted` is normally boolean; the
+     * null branch stays for older payloads and must never render as
+     * "not accepted".
      */
     accepted: boolean | null;
     windowDays?: number | null;
     conditions?: string | null;
     /** Server-authored explanation shown when `accepted` is null. */
     summary?: string | null;
+    /** Seller-policy mechanics emitted by resolvePdpReturnPolicy —
+     *  refund form and who pays return postage. Null on the statutory
+     *  fallback only for refundType/payer (the fallback fixes them). */
+    refundType?: 'money_back' | 'money_back_or_replacement' | null;
+    returnShippingPayer?: 'buyer' | 'seller' | null;
+    /** 'seller' = per-listing policy; 'platform_statutory' = 14-day default. */
+    source?: 'seller' | 'platform_statutory' | null;
   } | null;
   authenticity: {
     /**

@@ -198,12 +198,27 @@ describe('fail-closed unknown event types', () => {
 });
 
 describe('filter ↔ card coherence', () => {
-  it('every bucketed event type maps to a non-generic card type', () => {
-    const cardTypeFor = { order: 'order', new_item: 'new_item', review: 'review', price: 'price', auction: 'auction' } as const;
+  it('every bucketed event type maps to a card type the bucket allows', () => {
+    // Buckets are filter taxonomies, not card types: the order bucket also
+    // holds 'resolution'-styled cards (return/dispute lifecycle), and the
+    // messages bucket mixes 'generic' chat rows with 'resolution' support
+    // rows. Each bucket lists the card types it is allowed to surface.
+    const cardTypesFor: Record<string, readonly string[]> = {
+      order: ['order', 'resolution'],
+      new_item: ['new_item'],
+      review: ['review'],
+      price: ['price'],
+      auction: ['auction'],
+      messages: ['generic', 'resolution'],
+      social: ['generic'],
+      system: ['generic'],
+    };
     for (const [bucket, types] of Object.entries(FILTER_EVENT_TYPES)) {
+      const allowed = cardTypesFor[bucket];
+      expect(allowed, `no card-type contract for bucket '${bucket}'`).toBeDefined();
       for (const type of types) {
         const card = mapEventToCard(makeEvent(type));
-        expect(card.type, `${type} in bucket '${bucket}' mapped to '${card.type}'`).toBe(cardTypeFor[bucket as keyof typeof cardTypeFor]);
+        expect(allowed, `${type} in bucket '${bucket}' mapped to '${card.type}'`).toContain(card.type);
       }
     }
   });
@@ -287,5 +302,118 @@ describe('a case opened against an order reaches the seller as an order action',
     expect(first.aggregationKey).toEqual(expect.any(String));
     expect(second.aggregationKey).toBe(first.aggregationKey);
     expect(otherOrder.aggregationKey).not.toBe(first.aggregationKey);
+  });
+});
+
+describe('third-wave emitted types and expanded filter taxonomy', () => {
+  /**
+   * The auction and co-own outbox drains emit thirteen types the frontend
+   * union did not know (they degraded to 'generic'), and the feed filter
+   * set had no messages/social/system buckets even though the push layer
+   * already gates those families under dedicated preference categories.
+   * These tests pin the mirror: union membership, registry semantics,
+   * card grouping, and bucket reachability.
+   */
+  const AUCTION_TYPES = ['auction_started', 'auction_lost'] as const;
+  const COOWN_TYPES = [
+    'coown_order_filled',
+    'coown_order_partially_filled',
+    'coown_order_cancelled',
+    'coown_order_expired',
+    'coown_order_rejected',
+    'coown_syndicate_funded',
+    'coown_syndicate_executed',
+    'coown_syndicate_dissolved',
+    'coown_buyout_opened',
+    'coown_buyout_expired',
+    'coown_buyout_settled',
+  ] as const;
+
+  it.each([...AUCTION_TYPES, ...COOWN_TYPES] as const)(
+    '%s is a first-class registry entry, not generic',
+    (eventType) => {
+      expect(eventType in NotificationEventRegistry).toBe(true);
+      const v2 = upgradeToV2(
+        makeEvent(eventType as NotificationEventType, { auctionId: 'auc_1', assetId: 'ast_1', syndicateId: 'syn_1' }),
+      );
+      expect(v2.semanticRole).not.toBe('system');
+    },
+  );
+
+  it('auction_started is the action-gated "lot is live" event', () => {
+    const v2 = upgradeToV2(makeEvent('auction_started', { auctionId: 'auc_9' }));
+    expect(v2.semanticRole).toBe('auction');
+    expect(v2.attention).toBe('action');
+    expect(v2.requiresAction).toBe(true);
+  });
+
+  it('coown_buyout_opened is the only action-gated co-own lifecycle event', () => {
+    const v2 = upgradeToV2(makeEvent('coown_buyout_opened', { assetId: 'ast_3' }));
+    expect(v2.semanticRole).toBe('financial');
+    expect(v2.requiresAction).toBe(true);
+    // Local derivation namespaces by event type on top of the backend
+    // `coown:<assetId>` template — same contract as every sibling entry.
+    expect(v2.aggregationKey).toBe('coown_buyout_opened:coown:ast_3');
+  });
+
+  it.each(AUCTION_TYPES)('%s is reachable from the auction filter bucket', (eventType) => {
+    expect(FILTER_EVENT_TYPES.auction).toContain(eventType);
+    expect(mapEventToCard(makeEvent(eventType)).type).toBe('auction');
+  });
+
+  it.each(COOWN_TYPES)('%s is reachable from the order filter bucket', (eventType) => {
+    expect(FILTER_EVENT_TYPES.order).toContain(eventType);
+    expect(mapEventToCard(makeEvent(eventType)).type).toBe('order');
+  });
+
+  it('messages bucket covers chat and the support thread family', () => {
+    expect(FILTER_EVENT_TYPES.messages).toEqual(
+      expect.arrayContaining([
+        'chat_message',
+        'support.operator_reply',
+        'support.information_requested',
+        'support.case_resolved',
+        'support.appeal_requested',
+        'support.resolution_accepted',
+      ]),
+    );
+  });
+
+  it('social bucket covers follower events', () => {
+    expect(FILTER_EVENT_TYPES.social).toContain('new_follower');
+  });
+
+  it('system bucket covers publication lifecycle, ops, safety and generic', () => {
+    expect(FILTER_EVENT_TYPES.system).toEqual(
+      expect.arrayContaining([
+        'scheduled_publication_success',
+        'scheduled_publication_blocked',
+        'scheduled_publication_failed',
+        'ops_alert',
+        'safety_outcome',
+        'generic',
+      ]),
+    );
+  });
+
+  it('return/dispute resolution lifecycle rides the order bucket', () => {
+    expect(FILTER_EVENT_TYPES.order).toEqual(
+      expect.arrayContaining(['resolution_opened', 'resolution_status_changed']),
+    );
+  });
+
+  it('every emitted registry type is reachable from exactly one bucket', () => {
+    // follow_received is a union alias that is never emitted; everything
+    // else in the union must sit in exactly one filter bucket so no event
+    // is unreachable from the filter UI and none is double-counted.
+    const bucketed = new Set<string>();
+    for (const types of Object.values(FILTER_EVENT_TYPES)) {
+      for (const t of types) bucketed.add(t);
+    }
+    const unionTypes = Object.keys(NotificationEventRegistry) as NotificationEventType[];
+    for (const t of unionTypes) {
+      if (t === 'follow_received') continue;
+      expect(bucketed.has(t), `${t} is not reachable from any filter bucket`).toBe(true);
+    }
   });
 });

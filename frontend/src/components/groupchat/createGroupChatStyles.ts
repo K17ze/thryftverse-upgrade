@@ -42,7 +42,7 @@ export function createGroupChatStyles(colors: ThemeColors) {
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.full,
     paddingHorizontal: Space.xsSm,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
   selectedChipAvatar: {
@@ -136,7 +136,7 @@ export function createGroupChatStyles(colors: ThemeColors) {
     flex: 1,
     gap: Space.xsSm },
   skeletonLine: {
-    height: Space.xs + 4,
+    height: Space.sm,
     borderRadius: Radius.sm,
     backgroundColor: colors.surfaceAlt },
   skeletonLineShort: {

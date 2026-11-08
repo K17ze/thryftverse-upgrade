@@ -459,7 +459,7 @@ function QuickAction({
       style={styles.quickAction}
       onPress={onPress}
       activeOpacity={0.68}
-      scaleValue={0.96}
+      scaleValue={0.97}
       hapticFeedback="light"
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    marginTop: Space.xxs + 1 },
+    marginTop: Space.xxsXs },
   trustRating: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
   handle: {
     fontFamily: TypographyV2.body.fontFamily,
     fontSize: TypographyV2.meta.size,
-    marginTop: Space.xxs + 1 },
+    marginTop: Space.xxsXs },
   quickActions: {
     minHeight: Space.xxl + Space.xxl + Space.lg,
     flexDirection: 'row',
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
     minHeight: Space.xxl + Space.xxl + Space.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.xxs + 1 },
+    gap: Space.xxsXs },
   quickActionLabel: {
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     fontSize: TypographyV2.meta.size } });

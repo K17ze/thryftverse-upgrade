@@ -20,6 +20,15 @@
  * live surface (which rung the row reserves, which text lines it stands in
  * for) before it can be named — guessing a skeleton's counterpart is how
  * the next drift starts.
+ *
+ * UX-polish pass (P1-2, 2026-11): the shimmer grammar converged on the
+ * shared directional sweep (`flagship/skeleton/shimmerSweep.tsx`) while the
+ * geometry contract stayed untouched — every skeleton added in that pass
+ * (BalanceHistory ledger, InventoryManagement list, BundleBag rows,
+ * ResolutionCentre tickets, ProfileLooksGrid tiles, CoOwn issuance/recurring
+ * cards) names the same rungs its live surface declares (Control.row,
+ * TypographyV2 line heights, Space/ButtonGeometry boxes), so no ceiling
+ * movement was needed.
  */
 import { readFileSync, readdirSync, type Dirent } from 'node:fs';
 import path from 'node:path';

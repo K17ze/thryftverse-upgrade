@@ -9,7 +9,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { TabParamList, RootStackParamList } from './types';
 import { Space, Radius, Typography, Stroke, Elevation, IconSize, Control, HitSlop, ChromeGeometry } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
@@ -139,7 +139,7 @@ const TabIcon = ({ name, color, focused, badgeCount }: TabIconProps) => {
             style={[tabStyles.badge, { backgroundColor: colors.danger, borderColor: colors.surface }]}
             accessibilityLabel={`${badgeLabel} unread`}
           >
-            <Text style={[tabStyles.badgeText, { color: colors.surface }]} maxFontSizeMultiplier={1.3}>{badgeLabel}</Text>
+            <Text style={[tabStyles.badgeText, { color: colors.surface }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{badgeLabel}</Text>
           </View>
         )}
       </View>
@@ -223,7 +223,7 @@ const ProfileTabIcon = ({ color, focused }: ProfileTabIconProps) => {
           />
         ) : (
           <View style={[tabStyles.avatarFallback, { backgroundColor: colors.borderSubtle }]}>
-            <Text style={[tabStyles.avatarFallbackText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>{initials}</Text>
+            <Text style={[tabStyles.avatarFallbackText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{initials}</Text>
           </View>
         )}
       </View>

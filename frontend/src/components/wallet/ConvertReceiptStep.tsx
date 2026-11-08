@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { formatFeeRateFromBasisPoints, formatIzeAmount, izeToUsd, formatUsd } from '../../utils/currency';

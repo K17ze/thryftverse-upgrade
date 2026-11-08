@@ -325,17 +325,26 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
           Keep editing
         </Button>
         <Button variant="primary" size="lg" onClick={onPublish} disabled={publishing}>
+          {/* Labels mirror the mobile ListingPublishFooter grammar
+              (Publish / Start auction / Continue to Co-Own, Saving… while
+              in flight) so the same commit reads identically on both
+              clients; `Keep editing` already matches mobile's
+              listing.edit.keepEditing. */}
           {publishing
             ? editing
-              ? 'Saving changes'
-              : 'Listing your item'
-            : editing
-              ? 'Save changes'
+              ? 'Saving…'
               : draft.listingMode === 'auction'
-                ? 'List item & set up auction'
+                ? 'Starting…'
                 : draft.listingMode === 'co_own'
-                  ? 'List item & issue Co-Own'
-                  : 'List item'}
+                  ? 'Sending…'
+                  : 'Publishing…'
+            : editing
+              ? 'Save'
+              : draft.listingMode === 'auction'
+                ? 'Start auction'
+                : draft.listingMode === 'co_own'
+                  ? 'Continue to Co-Own'
+                  : 'Publish'}
         </Button>
       </div>
     </div>

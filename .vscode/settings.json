@@ -1,4 +1,0 @@
-{
-    "js/ts.tsserver.maxMemory": 24576,
-    "css.lint.unknownAtRules": "ignore"
-}

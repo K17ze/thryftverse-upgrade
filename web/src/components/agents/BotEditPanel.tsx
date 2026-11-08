@@ -109,7 +109,7 @@ export function BotEditPanel({
           onChange={(e) => setName(e.target.value)}
           maxLength={TITLE_MAX}
           disabled={busy}
-          className="mt-1 h-10 w-full rounded-md bg-input px-3 text-body text-input-text outline-none"
+          className="mt-1 h-10 w-full rounded-md bg-input px-3 text-body text-input-text outline-none focus-visible:ring-2 focus-visible:ring-brand"
         />
       </div>
 
@@ -140,7 +140,7 @@ export function BotEditPanel({
           value={category}
           onChange={(e) => setCategory(e.target.value as AgentBot['category'])}
           disabled={busy}
-          className="mt-1 h-10 w-full rounded-md bg-input px-3 text-body text-input-text outline-none"
+          className="mt-1 h-10 w-full rounded-md bg-input px-3 text-body text-input-text outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           {CATEGORY_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>

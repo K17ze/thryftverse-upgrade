@@ -5,6 +5,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { Control } from '../../theme/designTokens';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AppInput } from '../ui/AppInput';
 import { AppButton } from '../ui/AppButton';
 import { createLoginScreenStyles } from './loginScreenStyles';
@@ -20,7 +21,7 @@ function TwoFactorHeader() {
       <View style={[styles.twoFactorIcon, { backgroundColor: colors.commerceTrustSubtle }]}>
         <AppIcon name="shieldCheck" size={IconSize.sm} color="commerceTrust" accessible={false} />
       </View>
-      <Text style={styles.twoFactorTitle} maxFontSizeMultiplier={1.3}>{t('twoFactor.panelTitle')}</Text>
+      <Text style={styles.twoFactorTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('twoFactor.panelTitle')}</Text>
     </View>
   );
 }
@@ -60,7 +61,7 @@ export const LoginTwoFactorFields: React.FC<LoginTwoFactorFieldsProps> = ({
         onChangeText={onTwoFactorCodeChange}
       />
 
-      <Text style={styles.twoFactorHint} maxFontSizeMultiplier={1.3}>{t('twoFactor.lostAccessHint')}</Text>
+      <Text style={styles.twoFactorHint} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('twoFactor.lostAccessHint')}</Text>
 
       <AppInput
         label={t('twoFactor.recoveryLabelOptional')}
@@ -109,7 +110,7 @@ export const LoginOtpTwoFactorFields: React.FC<LoginOtpTwoFactorFieldsProps> = (
   return (
     <View style={styles.otpTwoFactorGroup}>
       <TwoFactorHeader />
-      <Text style={styles.otpTwoFactorBody} maxFontSizeMultiplier={1.3}>{t('twoFactor.body')}</Text>
+      <Text style={styles.otpTwoFactorBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('twoFactor.body')}</Text>
 
       {otpUseRecovery ? (
         <AppInput
@@ -142,7 +143,7 @@ export const LoginOtpTwoFactorFields: React.FC<LoginOtpTwoFactorFieldsProps> = (
         accessibilityHint={otpUseRecovery ? t('twoFactor.useAuthenticatorHint') : t('twoFactor.useRecoveryHint')}
         style={styles.otpTwoFactorToggle}
       >
-        <Text style={styles.otpTwoFactorToggleText} maxFontSizeMultiplier={1.3}>
+        <Text style={styles.otpTwoFactorToggleText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {otpUseRecovery ? t('twoFactor.useAuthenticator') : t('twoFactor.useRecovery')}
         </Text>
       </Pressable>
@@ -167,7 +168,7 @@ export const LoginOtpTwoFactorFields: React.FC<LoginOtpTwoFactorFieldsProps> = (
         accessibilityHint={t('twoFactor.cancelToOtpHint')}
         style={styles.otpTwoFactorCancel}
       >
-        <Text style={styles.otpTwoFactorCancelText} maxFontSizeMultiplier={1.3}>
+        <Text style={styles.otpTwoFactorCancelText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {t('common:buttons.cancel')}
         </Text>
       </Pressable>

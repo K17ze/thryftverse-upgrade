@@ -7,7 +7,6 @@
  *
  * @module PageMenu
  */
-
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
@@ -180,7 +179,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,
     textTransform: 'uppercase',
-    letterSpacing: 0.5 },
+    letterSpacing: TypographyV2.label.letterSpacing },
   pageSheetDurationRow: {
     flexDirection: 'row',
     gap: Space.xs,

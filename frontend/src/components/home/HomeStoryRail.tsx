@@ -6,7 +6,7 @@ import { PremiumSkeletonTile } from '../discover/PremiumSkeletonTile';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, FontFamily, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useNavigation } from '@react-navigation/native';
@@ -74,7 +74,7 @@ export function HomeStoryRail({ postersLoading, posters }: HomeStoryRailProps) {
             <>
               <PosterStoryArtwork story={story} />
               <View style={styles.posterCreatorOverlay}>
-                <Text style={styles.posterCreatorName} numberOfLines={1} maxFontSizeMultiplier={1.5}>
+                <Text style={styles.posterCreatorName} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
                   @{story.creator.username ?? story.creatorId}
                 </Text>
                 <View

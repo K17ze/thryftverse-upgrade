@@ -29,7 +29,7 @@ import React from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius, Control, PressScale, Stroke, HitSlop } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -161,7 +161,7 @@ export function SellerInfoCard({
                       not a selected one — and decorative, since the badge text
                       already states the fact. */}
                   <AppIcon name="pause-circle-outline" size={IconSize.xs} color="textMuted" decorative />
-                  <Text style={[styles.awayBadgeText, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={2}>
+                  <Text style={[styles.awayBadgeText, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {seller.holidayModeUntil
                       ? tt('detail.sellerAwayBack', { date: formatShortDate(seller.holidayModeUntil) })
                       : tt('detail.sellerAway')}
@@ -235,7 +235,7 @@ export function SellerInfoCard({
                 { color: isFollowing ? colors.textSecondary : colors.textPrimary },
               ]}
               numberOfLines={1}
-              maxFontSizeMultiplier={2}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}
             >
               {isFollowPending
                 ? tt('detail.followPending')
@@ -257,7 +257,7 @@ export function SellerInfoCard({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + Space.xs,
+    paddingVertical: Space.smMd,
     gap: Space.sm },
   // The strip — one row: identity press region + trailing actions.
   stripRow: {
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
   followPill: {
     borderWidth: Stroke.standard,
     borderRadius: Radius.sm,
-    paddingHorizontal: Space.sm + Space.xs,
+    paddingHorizontal: Space.smMd,
     paddingVertical: Space.xs + 1,
     minHeight: Control.chromeCompact,
     justifyContent: 'center',

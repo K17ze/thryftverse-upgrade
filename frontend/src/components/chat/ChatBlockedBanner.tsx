@@ -1,11 +1,10 @@
 import React, { useMemo } from "react";
-
 import { View, Text, StyleSheet } from "react-native";
-
 import { useAppTheme } from "../../theme/ThemeContext";
 import { AppIcon } from "../common/AppIcon";
 import { Space } from "../../theme/designTokens";
 import { TypographyV2 } from "../../theme/typography.v2";
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 export interface ChatBlockedBannerProps {
   onUnblock: () => void;
@@ -52,12 +51,12 @@ export function ChatBlockedBanner({ onUnblock }: ChatBlockedBannerProps) {
       <Text
         style={[styles.blockBannerText, { color: colors.textSecondary }]}
         numberOfLines={2}
-       maxFontSizeMultiplier={2}>
+       maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         You blocked this user.{" "}
         <Text
           style={[styles.blockBannerAction, { color: colors.textPrimary }]}
           onPress={onUnblock}
-         maxFontSizeMultiplier={2}>
+         maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           Unblock to continue.
         </Text>
       </Text>

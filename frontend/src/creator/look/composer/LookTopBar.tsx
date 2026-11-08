@@ -19,7 +19,6 @@
  */
 import React from 'react';
 import type { useAnimatedStyle } from 'react-native-reanimated';
-
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';

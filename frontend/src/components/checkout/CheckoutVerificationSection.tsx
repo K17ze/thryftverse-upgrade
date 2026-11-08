@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 
 interface Props {
@@ -43,10 +43,10 @@ function CheckoutVerificationSectionBase({ visible, enabled, onToggle }: Props) 
         </View>
         <View style={styles.textCol}>
           <View style={styles.labelRow}>
-            <Text style={styles.label} maxFontSizeMultiplier={2}>Item verification</Text>
-            <Text style={styles.freeTag} maxFontSizeMultiplier={2}>Free</Text>
+            <Text style={styles.label} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Item verification</Text>
+            <Text style={styles.freeTag} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Free</Text>
           </View>
-          <Text style={styles.subtitle} maxFontSizeMultiplier={2}>
+          <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             Thryft checks this item's photos and details for signs of inauthenticity
           </Text>
         </View>
@@ -55,7 +55,7 @@ function CheckoutVerificationSectionBase({ visible, enabled, onToggle }: Props) 
       {enabled ? (
         <View style={styles.enabledBadge}>
           <AppIcon name="shield-checkmark-outline" size="micro" color="successText" decorative />
-          <Text style={styles.enabledText} maxFontSizeMultiplier={2}>
+          <Text style={styles.enabledText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             Verification requested — a record is added to your order
           </Text>
         </View>
@@ -86,7 +86,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     opacity: 0.7,
   },
   switchTrack: {
-    width: Space.xxl - Space.sm,
+    width: Space.xlXxl,
     height: Space.lg,
     borderRadius: RadiusRoleValue.pillAvatar,
     borderWidth: Stroke.standard,

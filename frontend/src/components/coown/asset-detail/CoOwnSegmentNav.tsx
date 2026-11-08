@@ -9,7 +9,7 @@ import Reanimated, {
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Control, Space, Radius, Stroke } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { haptics } from '../../../utils/haptics';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { Motion } from '../../../theme/motionTokens';
@@ -205,7 +205,7 @@ export function CoOwnSegmentNav({
                     fontFamily: isActive ? FontFamily.semibold : FontFamily.regular,
                   },
                 ]}
-                maxFontSizeMultiplier={2}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
               >
                 {tab.label}
               </Text>

@@ -217,6 +217,21 @@ describe('layer panel editing transactions', () => {
       .not.toEqual(expect.arrayContaining(['moveUp', 'moveDown']));
     editor.unmount();
   });
+
+  it('does not expose selection activation while reordering layers', () => {
+    const editor = mount();
+    const firstRow = editor.row('c').findByType(SwipeableRow);
+    act(() => firstRow.props.onLongPress());
+    expect(context.current.selectedLayerId).toBe('c');
+    const otherRow = editor.row('a').findByType(SwipeableRow);
+    expect(otherRow.props.onPress).toBeUndefined();
+    expect(otherRow.props.accessibilityHint).toBe('Use actions to move this layer.');
+    const accessible = otherRow.findAll(node => typeof node.type === 'string' && !!node.props.onAccessibilityAction)[0];
+    expect(accessible.props.accessibilityActions.map((action: { name: string }) => action.name)).not.toContain('activate');
+    act(() => accessible.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }));
+    expect(context.current.selectedLayerId).toBe('c');
+    editor.unmount();
+  });
 });
 
 describe('Floating layer actions', () => {

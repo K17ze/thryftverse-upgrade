@@ -10,7 +10,6 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BodyEmphasis, Caption, Meta } from '../components/ui/Text';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
-
 import { Typography, Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 type Props = NativeStackScreenProps<RootStackParamList, 'RuntimeSmokeTest'>;
@@ -228,7 +227,7 @@ export default function RuntimeSmokeTestScreen({ navigation }: Props) {
           style={styles.resetTile}
           onPress={handleResetLocalState}
           activeOpacity={0.8}
-          scaleValue={0.96}
+          scaleValue={0.97}
           hapticFeedback="heavy"
           accessibilityRole="button"
           accessibilityLabel="Reset local app state"
@@ -250,7 +249,7 @@ export default function RuntimeSmokeTestScreen({ navigation }: Props) {
                 ]}
                 onPress={() => handlePress(btn)}
                 activeOpacity={0.8}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${btn.label}`}

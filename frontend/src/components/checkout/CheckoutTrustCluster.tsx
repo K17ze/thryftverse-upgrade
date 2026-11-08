@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { IconSize } from '../../theme/iconTokens';
 
 // Secure payment trust signal — placed inline near the payment method
@@ -17,19 +17,19 @@ function CheckoutTrustClusterBase() {
     <View style={styles.trustCluster}>
       <View style={styles.trustRow}>
         <AppIcon name="shield-checkmark-outline" size={IconSize.xs} color="successText" decorative />
-        <Text style={[styles.trustText, { color: colors.successText }]} maxFontSizeMultiplier={2}>
+        <Text style={[styles.trustText, { color: colors.successText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           Buyer protection included
         </Text>
       </View>
       <View style={styles.trustRow}>
         <AppIcon concept="lock" variant="filled" size={IconSize.xs} color="textMuted" decorative />
-        <Text style={[styles.trustText, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
+        <Text style={[styles.trustText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           Secure payment · encrypted
         </Text>
       </View>
       <View style={styles.trustRow}>
         <AppIcon name="return-down-back-outline" size={IconSize.xs} color="textMuted" decorative />
-        <Text style={[styles.trustText, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
+        <Text style={[styles.trustText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           14-day returns
         </Text>
       </View>
@@ -44,7 +44,7 @@ export { CheckoutTrustCluster };
 const styles = StyleSheet.create({
   trustCluster: {
     flexDirection: 'column',
-    gap: Space.xs - 1,
+    gap: Space.xxsXs,
     paddingVertical: Space.xs,
     paddingHorizontal: Space.xs,
   },

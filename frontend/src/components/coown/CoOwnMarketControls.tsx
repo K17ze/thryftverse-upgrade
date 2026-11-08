@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: Space.mdLg },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: Space.smMd, paddingBottom: Space.sm },
   heading: { fontSize: TypographyV2.sectionTitle.size, fontFamily: TypographyV2.sectionTitle.fontFamily },
-  option: { minHeight: 68, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: Space.smMd, borderTopWidth: StyleSheet.hairlineWidth },
+  option: { minHeight: 68, paddingVertical: Space.md, flexDirection: 'row', alignItems: 'center', gap: Space.smMd, borderTopWidth: StyleSheet.hairlineWidth },
   optionCopy: { flex: 1, gap: Space.xs },
   optionLabel: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.bodyStrong.fontFamily },
   description: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },

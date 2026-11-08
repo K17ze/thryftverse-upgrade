@@ -21,7 +21,7 @@ const createStyles = (colors: ThemeColors) =>
       right: 0,
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
-      paddingBottom: Space.md + 8,
+      paddingBottom: Space.lg,
       backgroundColor: colors.background,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,

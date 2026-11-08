@@ -6,6 +6,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Elevation, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
+import { withAlpha } from '../poster/shared/colorUtils';
 
 export interface CoOwnFeaturedHeroProps {
   imageUri?: string | null;
@@ -44,6 +45,12 @@ export function CoOwnFeaturedHero({
     status === 'open' ? 'Available' : status === 'paused' ? 'Paused' : 'Fully allocated';
   const statusColor =
     status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
+  // Over-media status badge — the StatusIconChip grammar: disc = status ink
+  // at ~13%, hairline at ~25%, built with the shared withAlpha util (0x22/0x40
+  // hex-alpha, byte-identical output) instead of string concat. No *Subtle /
+  // *Border token exists for the neutral textSecondary/textMuted inks.
+  const statusBadgeBg = withAlpha(statusColor, 0x22 / 255);
+  const statusBadgeBorder = withAlpha(statusColor, 0x40 / 255);
 
   return (
     <View>
@@ -62,7 +69,7 @@ export function CoOwnFeaturedHero({
             </View>
           )}
           <View style={styles.imageOverlay}>
-            <View style={[styles.statusBadge, { backgroundColor: statusColor + '22', borderColor: statusColor + '40' }]}>
+            <View style={[styles.statusBadge, { backgroundColor: statusBadgeBg, borderColor: statusBadgeBorder }]}>
               <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
               <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
             </View>

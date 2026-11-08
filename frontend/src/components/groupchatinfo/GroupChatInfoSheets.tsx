@@ -8,7 +8,6 @@
  * navigation wiring so the copy/authority rules stay in the orchestrator.
  * Extracted verbatim from GroupChatInfoScreen.
  */
-
 import React from 'react';
 import { ConfirmationSheet } from '../ConfirmationSheet';
 import {
@@ -23,6 +22,7 @@ import {
 } from '../groupchat/GroupMemberActionsSheet';
 import { GroupMemberActivitySheet } from '../groupchat/GroupMemberActivitySheet';
 import { getAestheticPresets } from '../../constants/groupAesthetics';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ChatTheme } from '../../services/chatPreferencesApi';
 import type { GroupInfoConfirmSheetState } from '../../hooks/groupchatinfo/types';
 
@@ -106,6 +106,7 @@ export function GroupChatInfoSheets({
   activityTitle,
   activitySubtitle,
 }: GroupChatInfoSheetsProps) {
+  const { t } = useAppTranslation('groups');
   return (
     <>
       <ConfirmationSheet
@@ -113,8 +114,8 @@ export function GroupChatInfoSheets({
         onDismiss={onDismissConfirmSheet}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
-        cancelLabel={confirmSheet.cancelLabel ?? 'Cancel'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
+        cancelLabel={confirmSheet.cancelLabel ?? t('common:buttons.cancel')}
         variant={confirmSheet.variant ?? 'danger'}
         onConfirm={confirmSheet.onConfirm}
       />
@@ -123,7 +124,7 @@ export function GroupChatInfoSheets({
         visible={mediaSheet.visible}
         onClose={onCloseMediaSheet}
         onSelect={onSelectMediaSource}
-        title={mediaSheet.target === 'avatar' ? 'Group profile photo' : 'Cover banner'}
+        title={mediaSheet.target === 'avatar' ? t('infoScreen.profilePhoto') : t('infoScreen.coverBanner')}
         presets={getAestheticPresets(mediaSheet.target)}
         onSelectPreset={onSelectPreset}
         canRemove={canRemoveMedia}

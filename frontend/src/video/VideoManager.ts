@@ -107,7 +107,13 @@ export interface VideoQoESession {
   pauseCount: number;
   seekCount: number;
   loopCount: number;
-  cacheHit: boolean;
+  /** True/false only when the platform actually reported a cache outcome.
+   *  expo-video's sourceLoad event carries no cache indicator on either
+   *  platform (AVPlayer exposes none; ExoPlayer's load metrics are not
+   *  surfaced through the module), so an unmeasured session reports null —
+   *  "unknown" — rather than a fabricated false that would read as a
+   *  measured cache miss in every QoE aggregate. */
+  cacheHit: boolean | null;
   networkType: string;
   deviceTier: string;
   platform: string;
@@ -316,7 +322,10 @@ class QoECollector {
       pauseCount: this.pauseCount,
       seekCount: this.seekCount,
       loopCount: this.loopCount,
-      cacheHit: false, // TODO: detect from sourceLoad event
+      // Not measured: expo-video gives no cache signal to wire from
+      // sourceLoad (see the field doc above). null = unknown, never a
+      // fabricated miss.
+      cacheHit: null,
       networkType: 'unknown',
       deviceTier: 'unknown',
       platform: Platform.OS,

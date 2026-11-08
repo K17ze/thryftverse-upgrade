@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space, FontFamily } from '../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { CommerceDetailTransactionSurface } from '../commerce/detail';
 import { ReserveStatusBadge } from '../auction/ReserveStatusBadge';
 import type { AuctionViewerState } from '../../services/marketApi';
@@ -83,7 +83,7 @@ export function AuctionBidPanel({
               styles.primaryStateSentence,
               { color: primaryState.color },
             ]}
-            maxFontSizeMultiplier={2}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.content}
           >
             {primaryState.text}
           </Text>
@@ -101,7 +101,7 @@ export function AuctionBidPanel({
       {subordinateStateText ? (
         <Text
           style={[styles.subordinateMetadata, { color: colors.textSecondary }]}
-          maxFontSizeMultiplier={2}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.content}
         >
           {subordinateStateText}
         </Text>

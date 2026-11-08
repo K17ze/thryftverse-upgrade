@@ -20,6 +20,9 @@ vi.mock('../components/closet/SaveToCollectionModal', () => ({ SaveToCollectionM
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../components/MediaPreview', () => ({ MediaPreview: (props: Record<string, unknown>) => React.createElement('media-preview', props) }));
+// HomeDiscoveryCard paints its DEP-008 bottom scrim with expo-linear-gradient;
+// the native gradient view has no test-renderer host, so stub it.
+vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 const listing: Listing = { id: 'listing', sellerId: 'seller', title: 'Jacket', price: 40, brand: null, size: null, condition: 'Good', category: 'Outerwear', images: [], likes: 0, description: '' };
 const options = { isSaved: false, currency: 'GBP' };
 const record = (uri: string, overrides: Partial<ListingMediaRecord> = {}): ListingMediaRecord => ({ id: uri, uri, url: uri, kind: 'image', sortOrder: 0, width: 1000, height: 1400, focalPoint: null, poster: null, posterVerifiedAt: null, blurhash: null, lqip: null, derivatives: [], ...overrides });

@@ -77,21 +77,35 @@ describe('direct-listing-detail flagship closure (spec 04_DIRECT)', () => {
     });
   });
 
-  // ── §3 Collapse Q&A ──
-  describe('Q&A collapse', () => {
-    it('uses a disclosure row, not inline ListingQA', () => {
-      // The Q&A section should use CommerceDetailDisclosureRow, not
-      // inline ListingQA in the section body.
-      const qaSection = src.match(/CommerceDetailSection label="Questions"[\s\S]*?<\/CommerceDetailSection>/);
+  // ── §3 Inline public Q&A (web parity) ──
+  describe('Q&A inline parity', () => {
+    it('mounts the real ListingQA composer inline, capped with a sheet escape', () => {
+      // Parity-v3: the ask composer posts to the PUBLIC Q&A archive
+      // (/listings/:id/questions) — the old DM-only disclosure row is
+      // gone. The inline block renders the newest threads (maxItems)
+      // with "View all" opening the Q&A sheet archive.
+      const qaSection = src.match(/<CommerceDetailSection[^>]*>[\s\S]*?<ListingQA[\s\S]*?<\/CommerceDetailSection>/);
       expect(qaSection).toBeTruthy();
-      expect(qaSection![0]).toContain('CommerceDetailDisclosureRow');
-      expect(qaSection![0]).toContain('View all questions');
+      expect(qaSection![0]).toContain('<ListingQA');
+      expect(qaSection![0]).toContain('flat');
+      expect(qaSection![0]).toContain('maxItems={3}');
+      expect(qaSection![0]).toContain('onViewAll');
+      expect(qaSection![0]).toContain('overlay.open.qa()');
     });
 
-    it('does not render ListingQA inline in the section', () => {
-      const qaSection = src.match(/CommerceDetailSection label="Questions"[\s\S]*?<\/CommerceDetailSection>/);
+    it('no longer routes "ask" through a DM disclosure row', () => {
+      // The public composer replaced the message-seller shortcut inside
+      // the Questions section — DM remains available via the seller card.
+      const qaSection = src.match(/<CommerceDetailSection[^>]*>[\s\S]*?<ListingQA[\s\S]*?<\/CommerceDetailSection>/);
       expect(qaSection).toBeTruthy();
-      expect(qaSection![0]).not.toContain('<ListingQA');
+      expect(qaSection![0]).not.toContain('CommerceDetailDisclosureRow');
+      expect(qaSection![0]).not.toContain('handleMessageSeller');
+    });
+
+    it('keeps the honesty gate — section only mounts when askable or questions exist', () => {
+      expect(src).toContain("qaSummary?.questionCount ?? listingEngagement?.questionCount");
+      expect(src).toContain("seller?.reachState !== 'suspended'");
+      expect(src).toContain('isSellerBlocked');
     });
 
     it('has qaSheetVisible state', () => {
@@ -100,10 +114,9 @@ describe('direct-listing-detail flagship closure (spec 04_DIRECT)', () => {
       expect(overlays).toContain('setQaSheetVisible');
     });
 
-    it('opens Q&A in a canonical BottomSheet', () => {
-      // Owner layer: the sheet set lives in ItemDetailSheets (BottomSheet
-      // + ListingQA wired to visibility.qa); the visibility state lives in
-      // useItemDetailOverlays.
+    it('keeps the full archive in a canonical BottomSheet', () => {
+      // The sheet remains the unbounded archive + seller answer surface;
+      // the inline block is the bounded preview.
       expect(sheets).toContain('BottomSheet');
       expect(sheets).toContain('visibility.qa');
       expect(sheets).toContain('ListingQA');
@@ -111,14 +124,35 @@ describe('direct-listing-detail flagship closure (spec 04_DIRECT)', () => {
     });
   });
 
-  // ── §4 Three discovery modules max ──
+  // ── §4 Discovery modules — every computed section mounts once ──
   describe('discovery density', () => {
-    it('does not render generic duplicate recommendation rails', () => {
-      expect(src).not.toContain('railSections.map');
+    it('mounts remaining backend sections as honest RecommendationRails', () => {
+      // Parity-v3: sections the dedicated surfaces do not own
+      // (same_size_condition, better_price, complete_the_look,
+      // inspired_by_saves, continue_exploring, …) render via
+      // RecommendationRail, which self-omits on empty item lists.
+      expect(src).toContain('pdpRecommendationRails');
+      expect(src).toContain('<RecommendationRail');
+      expect(src).toContain('dedicatedSectionKeys');
+    });
+
+    it('dedups sections already owned by richer surfaces', () => {
+      // more_from_seller → BundleUpsellRow, seen_in_looks →
+      // SeenInLooksRail, similar_style/same_brand → ItemDetailSimilarGrid
+      // (only while the grid's >=3-item gate passes, else the section
+      // flows into the generic rails).
+      expect(src).toContain("'more_from_seller'");
+      expect(src).toContain("'seen_in_looks'");
+      expect(src).toContain("'similar_style'");
+      expect(src).toContain("'same_brand'");
+    });
+
+    it('has no hardcoded empty recommendation rail', () => {
+      expect(src).not.toContain('railItems={[]}');
     });
 
     it('does not render DiscoveryGrid', () => {
-      // DiscoveryGrid was removed to stay within the three-module budget.
+      // DiscoveryGrid was removed to stay within the module budget.
       // The JSX reference is removed from the screen body.
       const scrollEnd = src.indexOf('</Reanimated.ScrollView>');
       const scrollBody = src.substring(0, scrollEnd);
@@ -135,6 +169,13 @@ describe('direct-listing-detail flagship closure (spec 04_DIRECT)', () => {
 
     it('contains Seen in Looks rail when looks are available', () => {
       expect(src).toContain('SeenInLooksRail');
+    });
+
+    it('mounts the recently-viewed continue-browsing rail', () => {
+      // Parity-v3: Vinted/eBay "Recently viewed" module fed by the
+      // shared visit-history store the PDP records into.
+      expect(src).toContain('ItemDetailRecentlyViewed');
+      expect(src).toContain('recentlyViewed.entries');
     });
   });
 

@@ -31,8 +31,8 @@ export const closetStyles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm },
   shareBtn: {
-    width: Space.xl + Space.sm,
-    height: Space.xl + Space.sm,
+    width: Space.xlXxl,
+    height: Space.xlXxl,
     borderRadius: Radius.md,
     borderWidth: 0,
     alignItems: 'center',
@@ -127,7 +127,7 @@ export const closetStyles = StyleSheet.create({
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     paddingHorizontal: Space.smMd,
     paddingVertical: Space.xs,
     borderRadius: Radius.md,
@@ -170,7 +170,7 @@ export const closetStyles = StyleSheet.create({
   savingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     marginTop: Space.sm,
     paddingTop: Space.sm,
     borderTopWidth: Stroke.hairline },

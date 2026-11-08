@@ -32,6 +32,7 @@ import { useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import * as agentApi from '@/lib/api/services/agents';
 import { parseApiError } from '@/lib/api/http';
+import { ConfirmSheet } from '@/components/orders/ConfirmSheet';
 
 function DetailSkeleton() {
   return (
@@ -76,6 +77,9 @@ export function BotDetail({ botId }: { botId: string }) {
   const [playgroundResult, setPlaygroundResult] = useState<agentApi.AgentPlaygroundResult | null>(null);
   const [trace, setTrace] = useState<agentApi.AgentRunTrace | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  // Version restore arms a ConfirmSheet instead of window.confirm — the
+  // same destructive-confirm grammar every other agents surface uses.
+  const [restoreVersion, setRestoreVersion] = useState<{ id: string; versionNumber: number } | null>(null);
   const versionsQuery = useQuery({ queryKey: ['agent-versions', botId], queryFn: ({ signal }) => agentApi.fetchAgentVersions(botId, signal), enabled: Boolean(botId) });
   const access = useAgentsAccess(error);
 
@@ -136,6 +140,22 @@ export function BotDetail({ botId }: { botId: string }) {
       : null;
 
   const recentRuns = (runs ?? []).slice(0, 6);
+
+  const handleRestoreVersion = async (version: { id: string; versionNumber: number }) => {
+    setActionBusy(true);
+    try {
+      await agentApi.rollbackAgentBot(bot.id, version.id);
+      setRestoreVersion(null);
+      show(`Restored version ${version.versionNumber}`, 'success');
+      await qc.invalidateQueries({ queryKey: ['agent-bot', botId] });
+      await qc.invalidateQueries({ queryKey: ['agent-bots'] });
+      await versionsQuery.refetch();
+    } catch (err) {
+      show(parseApiError(err, 'Couldn’t restore version').message, 'error');
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
   return (
     <div className="pb-16 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-12">
@@ -215,13 +235,7 @@ export function BotDetail({ botId }: { botId: string }) {
               } catch (err) { show(parseApiError(err, 'Couldn’t publish agent').message, 'error'); }
               finally { setActionBusy(false); }
             })()}>{actionBusy ? 'Checking…' : 'Validate and publish'}</button> : null}
-            {versionsQuery.data?.map((version) => <button key={version.id} type="button" disabled={actionBusy} className="rounded-md border border-border px-3 py-2 text-caption disabled:opacity-50" onClick={() => void (async () => {
-              if (!window.confirm(`Restore version ${version.versionNumber}? This changes the agent configuration.`)) return;
-              setActionBusy(true);
-              try { await agentApi.rollbackAgentBot(bot.id, version.id); show(`Restored version ${version.versionNumber}`, 'success'); await qc.invalidateQueries({ queryKey: ['agent-bot', botId] }); await qc.invalidateQueries({ queryKey: ['agent-bots'] }); await versionsQuery.refetch(); }
-              catch (err) { show(parseApiError(err, 'Couldn’t restore version').message, 'error'); }
-              finally { setActionBusy(false); }
-            })()}>Restore v{version.versionNumber}</button>)}
+            {versionsQuery.data?.map((version) => <button key={version.id} type="button" disabled={actionBusy} className="rounded-md border border-border px-3 py-2 text-caption disabled:opacity-50" onClick={() => setRestoreVersion({ id: version.id, versionNumber: version.versionNumber })}>Restore v{version.versionNumber}</button>)}
           </div>
           {versionsQuery.isError ? <p role="alert" className="mt-2 text-caption text-danger-text">Version history could not be loaded.</p> : null}
           <h3 className="mt-6 text-body font-semibold text-text-primary">Playground</h3>
@@ -266,6 +280,20 @@ export function BotDetail({ botId }: { botId: string }) {
           </p>
         )}
       </section>
+
+      {/* Version-restore confirmation — replaces the native window.confirm
+          with the shared confirm-sheet grammar (Sheet primitive, busy
+          state, cancel keeps the current configuration). */}
+      <ConfirmSheet
+        sheet={restoreVersion ? {
+          title: `Restore version ${restoreVersion.versionNumber}?`,
+          message: 'This changes the agent configuration.',
+          confirmLabel: 'Restore',
+          onConfirm: () => void handleRestoreVersion(restoreVersion),
+        } : null}
+        busy={actionBusy}
+        onDismiss={() => setRestoreVersion(null)}
+      />
     </div>
   );
 }

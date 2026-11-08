@@ -21,11 +21,9 @@
  * components/discovery/*. Masonry geometry, aspect ratios and media sizing
  * are owned by PinterestMasonryGrid and are not touched here.
  */
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
@@ -56,6 +54,7 @@ import { Control, FontFamily, HitSlop, Radius, Space } from '../theme/designToke
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { FeedExplanationSheet } from '../components/algorithm/FeedExplanationSheet';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { useToast } from '../context/ToastContext';
 import {
   markItemNotInterested,
   showFewerLikeThis,
@@ -152,6 +151,8 @@ const NOTICE_FAILED_DISMISS_MS = 8000;
 export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('discovery');
+  const { t: ts } = useAppTranslation('search');
+  const { show: showToast } = useToast();
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
@@ -219,7 +220,12 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
         openToOffers: filters.openToOffers || undefined,
         minSellerRating: filters.minSellerRating ?? undefined },
       alertsEnabled: true });
-  }, [search.query, isSearchSaved, addSavedSearch, haptic]);
+    // Confirmation toast — the save is server-persisted with match alerts
+    // on (G-19: the write used to be silent). Depop's dedicated
+    // save-search sheet/undo affordance remains a documented gap; this is
+    // the honest minimum: the user sees the save land.
+    showToast(ts('saveSearch.saved'), 'success');
+  }, [search.query, isSearchSaved, addSavedSearch, haptic, showToast, ts]);
   const feed = useDiscoveryFeed({
     activeCategory: categories.activeCategory,
     activeSignalChip: categories.activeSignalChip,
@@ -574,7 +580,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const handleRefresh = useCallback(() => {
     if (isRefreshing) return;
-    haptic.selection();
+    // Pull haptic owned by AppRefreshControl — fires once per gesture.
     setIsRefreshing(true);
     void Promise.allSettled([
       Promise.resolve(content.loadDiscoveryContent()),

@@ -13,7 +13,6 @@
  */
 import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-
 import { SheetContainer } from '../shared/CreatorAnimations';
 
 // ── Types ─────────────────────────────────────────────────────────────

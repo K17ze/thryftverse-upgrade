@@ -8,6 +8,7 @@ import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
+import { withAlpha } from '../poster/shared/colorUtils';
 
 export type CoOwnAssetStatus = 'open' | 'closed' | 'paused';
 
@@ -67,10 +68,16 @@ export function CoOwnFeaturedAsset({
 
           {/* Gradient overlay for text legibility on any image. The
               Gradients export carries no scrim ramp, so the stops are alpha
-              suffixes on colors.shadow — the theme's scrim base, which stays
-              dark-on-image in both themes the way mediaOverlayScrim does. */}
+              channels on colors.shadow — the theme's scrim base, which stays
+              dark-on-image in both themes the way mediaOverlayScrim does.
+              withAlpha keeps the exact '00'/'73'/'C7' stops without the
+              hex-alpha string concat. */}
           <LinearGradient
-            colors={[`${colors.shadow}00`, `${colors.shadow}73`, `${colors.shadow}C7`]}
+            colors={[
+              withAlpha(colors.shadow, 0),
+              withAlpha(colors.shadow, 0.45),
+              withAlpha(colors.shadow, 0.78),
+            ]}
             locations={[0, 0.55, 1]}
             style={styles.gradientOverlay}
             pointerEvents="none"
@@ -151,7 +158,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xsSm,
     paddingHorizontal: Space.smPlus,
-    paddingVertical: 5,
+    paddingVertical: Space.xs,
     borderRadius: Radius.full,
     backgroundColor: colors.overlay,
   },

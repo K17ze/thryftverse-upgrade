@@ -1,6 +1,6 @@
-import { StyleSheet, Platform } from 'react-native';
+import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Control, LetterSpacing, Space, Typography } from '../../theme/designTokens';
+import { Control, Elevation, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /** Screen-level styles for SellerAuctionCentreScreen — extracted to keep the
@@ -53,12 +53,8 @@ export function createSellerAuctionCentreScreenStyles(colors: ThemeColors) {
       position: 'absolute',
       left: Space.md,
       right: Space.md,
-      ...Platform.select({
-        ios: {
-          shadowColor: colors.shadow,
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.12,
-          shadowRadius: 12 },
-        android: {
-          elevation: 4 } }) } });
+      // A bar pinned to the bottom of the screen casts upward — the rung
+      // exists for exactly this shape (VNT-012 closed enum; same fix as
+      // CreateAuctionScreen's hand-rolled dock).
+      ...Elevation.dock } });
 }

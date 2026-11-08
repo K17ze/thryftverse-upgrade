@@ -17,7 +17,7 @@ import {
   type CreatorOperation,
 } from '../../services/creatorPublicationsApi';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { IconHitTarget, Space } from '../../theme/designTokens';
+import { IconHitTarget, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { CreatorDocument } from '../core/projectStore/composition';
 import { searchUsers, type UserSearchResult } from '../../services/profileApi';
@@ -195,7 +195,9 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
             minHeight: IconHitTarget.preferred,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 10,
+            /* Outline action chip: plate is the named 10-radius plate rung
+               these bordered control plates round at. */
+            borderRadius: Radius.plate,
             paddingHorizontal: Space.smMd,
             color: colors.textPrimary,
           }}

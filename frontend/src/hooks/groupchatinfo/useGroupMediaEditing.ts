@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useGroupMediaUpload } from '../useGroupMediaUpload';
 import { updateConversationOnApi } from '../../services/chatApi';
 import { parseApiError } from '../../lib/apiClient';
@@ -23,6 +24,7 @@ export function useGroupMediaEditing(
   conversationId: string
 ) {
   const { show } = useToast();
+  const { t } = useAppTranslation('groups');
   const upsertConversation = useStore((state) => state.upsertConversation);
 
   const [mediaSheet, setMediaSheet] = useState<GroupChatInfoMediaSheetState>({
@@ -123,14 +125,14 @@ export function useGroupMediaEditing(
           upsertConversation({ ...conversation, avatar: undefined });
         }
         await updateConversationOnApi(conversationId, { avatar: null });
-        show('Group photo removed', 'info');
+        show(t('toasts.photoRemoved'), 'info');
       } else {
         mediaUpload.removeCover();
         if (conversation) {
           upsertConversation({ ...conversation, coverPhoto: undefined });
         }
         await updateConversationOnApi(conversationId, { coverPhoto: null });
-        show('Cover banner removed', 'info');
+        show(t('toasts.coverRemoved'), 'info');
       }
     } catch (err) {
       if (conversation) {
@@ -162,7 +164,7 @@ export function useGroupMediaEditing(
           if (fresh) {
             useStore.getState().upsertConversation({ ...fresh, avatar: confirmedRemote });
           }
-          show('Group photo updated', 'success');
+          show(t('toasts.photoUpdated'), 'success');
         })
         .catch((err) => {
           mediaUpload.removeAvatar();
@@ -189,7 +191,7 @@ export function useGroupMediaEditing(
           if (fresh) {
             useStore.getState().upsertConversation({ ...fresh, coverPhoto: confirmedRemote });
           }
-          show('Cover banner updated', 'success');
+          show(t('toasts.coverUpdated'), 'success');
         })
         .catch((err) => {
           mediaUpload.removeCover();

@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-
 import { Space, Control, Typography, PressScale } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 export type ScreenHeaderVariant = 'standard' | 'large' | 'minimal' | 'modal';

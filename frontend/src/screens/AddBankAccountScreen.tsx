@@ -6,6 +6,7 @@ import { isPaymentMethodAllowed } from '../utils/capabilityPolicy';
 import { getUserCountryCapabilities, UserCountryCapabilities } from '../services/capabilitiesApi';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 /**
  * AddBankAccountScreen — reachable only via the `wallet/bank-account` deep
@@ -25,6 +26,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AddBankAccount'>;
 
 export default function AddBankAccountScreen({ navigation }: Props) {
   useScreenCaptureProtection();
+  const { t } = useAppTranslation('addBank');
   const [isLoadingCapabilities, setIsLoadingCapabilities] = useState(true);
   const [capabilitiesLoadFailed, setCapabilitiesLoadFailed] = useState(false);
   const [countryCapabilities, setCountryCapabilities] = useState<UserCountryCapabilities | null>(null);
@@ -79,8 +81,8 @@ export default function AddBankAccountScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Bank payouts"
-          subtitle="For withdrawals"
+          title={t('title')}
+          subtitle={t('subtitle')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -92,27 +94,27 @@ export default function AddBankAccountScreen({ navigation }: Props) {
       ) : capabilitiesLoadFailed ? (
         <FlagshipState
           variant="error"
-          title="Couldn't check availability"
-          subtitle="Check your connection and try again."
-          actionLabel="Try again"
+          title={t('errorTitle')}
+          subtitle={t('errorSubtitle')}
+          actionLabel={t('tryAgain')}
           onAction={() => setRetryNonce((n) => n + 1)}
         />
       ) : !bankAllowed ? (
         <FlagshipState
           variant="empty"
           icon="ban-outline"
-          title="Bank payouts unavailable"
-          subtitle="Bank withdrawals unavailable in your region."
+          title={t('unavailableTitle')}
+          subtitle={t('unavailableSubtitle')}
         />
       ) : (
         <FlagshipState
           variant="unavailable"
           icon="lock-closed-outline"
-          title="Bank details are never entered here"
-          subtitle="For your security, payout accounts are connected through our payment provider's secure onboarding — Thryftverse never sees your account number or sort code."
-          actionLabel="Set up payouts"
+          title={t('gateTitle')}
+          subtitle={t('gateSubtitle')}
+          actionLabel={t('gateAction')}
           onAction={() => navigation.navigate('Withdraw')}
-          secondaryActionLabel="Go back"
+          secondaryActionLabel={t('gateBack')}
           onSecondaryAction={() => navigation.goBack()}
         />
       )}

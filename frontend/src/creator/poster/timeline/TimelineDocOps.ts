@@ -23,27 +23,14 @@
 
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
 import { updateLayerInPage } from '../../core/projectStore/composition';
+import { projectedPageSpanMs } from '../../core/playback/TimelineProjector';
+import { createStableId } from '../../../utils/createStableId';
 import type { SpeedCurve, SpeedPoint } from '../speedcurves/SpeedCurveTypes';
 import { averageSpeed, sampleSpeedAtPosition, clampSpeed } from '../speedcurves/SpeedCurveTypes';
 import { effectiveBoundaryWindowMs } from '../transitions/engine/transitionTiming';
 
 type MediaLayer = Extract<CreatorLayer, { type: 'media' }>;
 type MediaPayload = MediaLayer['payload'];
-
-/** Generate a unique id — same strategy as TimelineOperations. */
-function generateId(prefix: string): string {
-  let uuid: string;
-  try {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      uuid = crypto.randomUUID();
-    } else {
-      uuid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    }
-  } catch {
-    uuid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  }
-  return `${prefix}_${uuid}`;
-}
 
 /** Wall-clock speed of a media payload: curve average or constant speed. */
 function effectiveSpeed(payload: MediaPayload): number {
@@ -145,7 +132,7 @@ export function splitPageClip(
   const firstCurve = curve ? sliceSpeedCurve(curve, 0, splitNorm) : undefined;
   const secondCurve = curve ? sliceSpeedCurve(curve, splitNorm, 1) : undefined;
 
-  const secondClipLayerId = generateId('clip');
+  const secondClipLayerId = createStableId('clip');
   const secondLayer: CreatorLayer = {
     ...layer,
     id: secondClipLayerId,
@@ -174,7 +161,7 @@ export function splitPageClip(
     },
   };
 
-  const newPageId = generateId('page');
+  const newPageId = createStableId('page');
   const newPage: CreatorPage = {
     id: newPageId,
     layers: [secondLayer],
@@ -276,22 +263,23 @@ export function duplicateClipPage(
   const layer = findMediaLayer(page, clipLayerId);
   if (!page || !layer) return null;
 
-  const duplicateClipLayerId = generateId('clip');
+  const duplicateClipLayerId = createStableId('clip');
   // The clone lands immediately after the source page, so its absolute
   // overlay timeRanges shift by the source page's wall-clock span, and
   // clipId anchors re-point at the duplicated clip (not the original).
-  const pageSpanMs = page.durationMs
-    ?? ((layer.payload.trimEndMs ?? layer.payload.videoDurationMs ?? 0) - (layer.payload.trimStartMs ?? 0))
-      / effectiveSpeed(layer.payload);
+  // The span MUST be the projected one — page.durationMs is a
+  // denormalized field that trim/speed ops leave stale, so preferring
+  // it here would shift the clone's overlays by the wrong amount.
+  const sourceSpanMs = pageSpanMs(page);
   const clonedLayers = page.layers.map((l) => ({
     ...l,
     id: l.id === clipLayerId ? duplicateClipLayerId : `${l.id}_dup_${idSuffix}`,
     clipId: l.clipId === clipLayerId ? duplicateClipLayerId : l.clipId,
     timeRange: l.timeRange
-      ? { startMs: l.timeRange.startMs + pageSpanMs, endMs: l.timeRange.endMs + pageSpanMs }
+      ? { startMs: l.timeRange.startMs + sourceSpanMs, endMs: l.timeRange.endMs + sourceSpanMs }
       : l.timeRange,
   }));
-  const newPageId = generateId('page');
+  const newPageId = createStableId('page');
   const newPage: CreatorPage = {
     ...page,
     id: newPageId,
@@ -329,20 +317,16 @@ export function deleteClipPage(
 }
 
 /**
- * A page's timeline span — the projected clip duration for media pages
- * ((trimEnd − trimStart) / effectiveSpeed), else the page's stored
- * durationMs. This is the same span the projector assigns the clip, so
- * overlay windows computed against it match what actually plays.
+ * A page's timeline span — delegated to `projectedPageSpanMs`, the
+ * projector's own span computation. This is the same span the
+ * projector assigns the clip, so overlay windows computed against it
+ * match what actually plays. (The previous local re-implementation
+ * diverged: it ignored `hidden` on the media layer, treated image
+ * pages as video trims, and dropped the projector's duration fallbacks,
+ * so reflow math could disagree with playback.)
  */
 export function pageSpanMs(page: CreatorPage): number {
-  const media = page.layers.find((l) => l.type === 'media');
-  if (media && media.type === 'media') {
-    const trimEnd = media.payload.trimEndMs ?? media.payload.videoDurationMs ?? 0;
-    const trimStart = media.payload.trimStartMs ?? 0;
-    const dur = (trimEnd - trimStart) / effectiveSpeed(media.payload);
-    if (dur > 0) return dur;
-  }
-  return page.durationMs ?? 0;
+  return projectedPageSpanMs(page);
 }
 
 /** Absolute timeline start of each page, keyed by page id — the same

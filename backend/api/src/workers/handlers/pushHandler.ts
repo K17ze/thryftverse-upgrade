@@ -175,6 +175,9 @@ export async function processPushQueueJob(job: PushJobData): Promise<void> {
             route: job.route ?? null,
           },
         }),
+        // Expo push API — bound the request so a hung provider does not
+        // stall the notification worker.
+        signal: AbortSignal.timeout(10_000),
       });
 
       if (!response.ok) {

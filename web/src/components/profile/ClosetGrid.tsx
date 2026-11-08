@@ -132,7 +132,8 @@ function SavedTile({
       // letting focus drop to <body>.
       document.getElementById('main-content')?.focus({ preventScroll: true });
     }
-    const label = kind === 'saved' ? 'saved' : 'favourites';
+    // Taxonomy matches the mobile closet tabs (Saved / Wishlist).
+    const label = kind === 'saved' ? 'saved' : 'wishlist';
     const write = kind === 'saved' ? toggleSaved : toggleWishlist;
     // Remove stays optimistic (the tile unmounts); if the write fails the
     // item returns to the list and the toast says the sync didn't land.
@@ -164,7 +165,7 @@ function SavedTile({
       <button
         type="button"
         onClick={remove}
-        aria-label={`Remove ${item.title} from ${kind === 'saved' ? 'saved items' : 'favourites'}`}
+        aria-label={`Remove ${item.title} from ${kind === 'saved' ? 'saved' : 'wishlist'}`}
         className={`${cornerAction} right-0 top-0`}
       >
         <Icon

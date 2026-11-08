@@ -6,7 +6,6 @@ import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { resolveSizeGuide, resolveListedGuideSize, type FootwearChartChoice } from '../../domain/sizeGuide';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-
 import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 import { BottomSheet } from '../BottomSheet';
 import { IconSize } from '../../theme/iconTokens';

@@ -41,6 +41,8 @@ const EXPECTED: Record<string, { icon: string; accentKey: string }> = {
   auction_sold_awaiting_payment: { icon: 'hourglass-outline', accentKey: 'warningText' },
   auction_payment_expired: { icon: 'timer-outline', accentKey: 'dangerText' },
   auction_sold: { icon: 'bag-check-outline', accentKey: 'successText' },
+  auction_started: { icon: 'radio-outline', accentKey: 'warningText' },
+  auction_lost: { icon: 'sad-outline', accentKey: 'dangerText' },
 };
 
 const VALID_ACCENT_KEYS = new Set(['dangerText', 'successText', 'warningText', 'brand', 'textSecondary']);

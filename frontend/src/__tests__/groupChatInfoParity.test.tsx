@@ -7,6 +7,16 @@ function readSrc(filePath: string): string {
   return readFileSync(resolve(__dirname, '..', filePath), 'utf-8');
 }
 
+// English copy now lives in the groups namespace — source-string parity
+// assertions check the i18n key in the component and the resolved English
+// value in en.json so the feature/copy contract stays pinned.
+const enJson = JSON.parse(readSrc('i18n/locales/en.json')) as {
+  groups: Record<string, Record<string, string>>;
+};
+function enGroupInfo(key: string): string {
+  return enJson.groups.infoScreen[key];
+}
+
 describe('GROUP-CHAT-INFO — iOS Group Details Parity & Single-Scroll Architecture', () => {
   const groupInfoSrc = readSrc('screens/GroupChatInfoScreen.tsx');
   const groupChatSrc = readSrc('screens/GroupChatScreen.tsx');
@@ -68,7 +78,8 @@ describe('GROUP-CHAT-INFO — iOS Group Details Parity & Single-Scroll Architect
 
   describe('3. Media, Links & Docs Hub Card', () => {
     it('exposes a prominent Media, links and docs row with live count', () => {
-      expect(groupInfoSrc).toContain('Media, links and docs');
+      expect(groupInfoSrc).toContain("t('infoScreen.mediaLinkDocs')");
+      expect(enGroupInfo('mediaLinkDocs')).toBe('Media, links and docs');
       expect(groupInfoSrc).toContain('SharedConversationMedia');
     });
 
@@ -93,7 +104,8 @@ describe('GROUP-CHAT-INFO — iOS Group Details Parity & Single-Scroll Architect
     // assertion removed.
 
     it('contains Notifications row', () => {
-      expect(groupInfoSrc).toContain('Notifications');
+      expect(groupInfoSrc).toContain("t('infoScreen.notifications')");
+      expect(enGroupInfo('notifications')).toBe('Notifications');
       expect(groupInfoSrc).toContain('toggleMute');
     });
   });
@@ -115,7 +127,8 @@ describe('GROUP-CHAT-INFO — iOS Group Details Parity & Single-Scroll Architect
 
   describe('6. Smart Group Workflows & Member Directory', () => {
     it('features "Create a similar group" workflow prefilling members', () => {
-      expect(groupInfoSrc).toContain('Create a similar group');
+      expect(groupInfoSrc).toContain("t('infoScreen.createSimilar')");
+      expect(enGroupInfo('createSimilar')).toBe('Create a similar group');
       expect(groupInfoSrc).toMatch(/navigation\.navigate\(['"]CreateGroupChat['"],\s*\{[^}]*prefillMemberIds/);
       expect(createGroupHookSrc).toContain('prefillMemberIds');
       expect(createGroupHookSrc).toContain('prefillTitle');
@@ -136,12 +149,15 @@ describe('GROUP-CHAT-INFO — iOS Group Details Parity & Single-Scroll Architect
     it('provides member inspection action sheet with profile and messaging', () => {
       expect(groupInfoSrc).toContain('selectedMember');
       expect(groupInfoSrc).toContain('UserProfile');
-      expect(groupInfoSrc).toContain('Make group admin');
-      expect(groupInfoSrc).toContain('Remove from group');
+      expect(groupInfoSrc).toContain("t('infoScreen.makeAdmin')");
+      expect(enGroupInfo('makeAdmin')).toBe('Make group admin');
+      expect(groupInfoSrc).toContain("t('infoScreen.removeFromGroup')");
+      expect(enGroupInfo('removeFromGroup')).toBe('Remove from group');
     });
 
     it('provides "View member changes" log sheet', () => {
-      expect(groupInfoSrc).toContain('Member Activity');
+      expect(groupInfoSrc).toContain("t('infoScreen.memberActivity')");
+      expect(enGroupInfo('memberActivity')).toBe('Member Activity');
       expect(infoSheetsSrc).toContain('GroupMemberActivitySheet');
       expect(activitySheetSrc.length).toBeGreaterThan(500);
     });
@@ -152,18 +168,22 @@ describe('GROUP-CHAT-INFO — iOS Group Details Parity & Single-Scroll Architect
     // assertion removed.
 
     it('features Clear chat action with confirmation', () => {
-      expect(groupInfoSrc).toContain('Clear chat');
+      expect(groupInfoSrc).toContain("t('confirm.clearLabel')");
+      expect(enJson.groups.confirm.clearLabel).toBe('Clear chat');
       expect(groupInfoSrc).toContain('clearChat');
     });
 
     it('features Exit group action protected by ownership transfer guard', () => {
-      expect(groupInfoSrc).toContain('Exit group');
+      expect(groupInfoSrc).toContain("t('infoScreen.exitGroup')");
+      expect(enGroupInfo('exitGroup')).toBe('Exit group');
       expect(groupInfoSrc).toContain('leaveGroup');
-      expect(dangerActionsSrc).toContain('Transfer ownership before leaving this group');
+      expect(dangerActionsSrc).toContain("t('toasts.transferFirst')");
+      expect(enJson.groups.toasts.transferFirst).toContain('Transfer ownership before leaving this group');
     });
 
     it('features Report group action', () => {
-      expect(groupInfoSrc).toContain('Report group');
+      expect(groupInfoSrc).toContain("t('infoScreen.reportGroup')");
+      expect(enGroupInfo('reportGroup')).toBe('Report group');
       expect(groupInfoSrc).toMatch(/navigation\.navigate\(['"]Report['"],\s*\{\s*type:\s*['"]group['"]/);
     });
 

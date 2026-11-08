@@ -26,6 +26,7 @@ import {
   type ShopBoostEnrolment,
   type ShopBoostStatus,
 } from '../../services/promotionsApi';
+import { groupedNumber } from '../../utils/currency';
 
 export interface ShopBoostSectionProps {
   /**
@@ -48,7 +49,7 @@ export interface ShopBoostSectionProps {
 /** Integer counters from the payload — a malformed/partial value renders
  *  nothing rather than "NaN". */
 function formatCount(n: number | null | undefined): string | null {
-  return typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString() : null;
+  return typeof n === 'number' && Number.isFinite(n) ? groupedNumber(n, 0) : null;
 }
 
 /** The rollup is a glance, not the manage list — top enrolments by spend;

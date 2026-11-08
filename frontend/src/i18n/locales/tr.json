@@ -544,7 +544,6 @@
       "newMessages": "Yeni mesajlar",
       "undo": "Geri al",
       "message": "Mesaj",
-      "mediaPress": "Medya basışı",
       "messageSent": "Mesaj gönderildi",
       "sending": "Gönderiliyor…",
       "draft": "Taslak",
@@ -950,6 +949,15 @@
       "unsettledSaleProceeds": "Hesaplanmamış satış gelirleri",
       "withdrawable": "Çekilebilir",
       "sellerEarnings": "Satıcı kazançları",
+      "sendMoney": "Para gönder",
+      "sendMoneySubtitle": "Alıcılar, fiyatlandırılmış transferler ve transfer geçmişi",
+      "sendMoneyA11y": "Para gönder ve alıcıları yönet",
+      "sellerSegments": {
+        "available": "{{amount}} kullanılabilir",
+        "pending": "{{amount}} bekliyor",
+        "inReserve": "{{amount}} rezervde",
+        "exceptionHeld": "{{amount}} bekletiliyor — teslimat istisnası"
+      },
       "earnings": {
         "awaitingDelivery": "Teslimat bekleniyor",
         "heldUntil": "{{date}} tarihine kadar bekletiliyor",
@@ -990,7 +998,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "İşlendi"
+          "posted": "İşlendi",
+          "reserved": "Ayrılmış",
+          "settled": "Tamamlandı",
+          "reversed": "Geri alındı"
         },
         "date": "Tarih",
         "type": "Tür",
@@ -2110,8 +2121,8 @@
         "body": "Bu yüklenirken lütfen bekleyin."
       },
       "empty": {
-        "headline": "Henüz bir şey yok",
-        "body": "İçerik kullanılabilir olduğunda burada görünecek."
+        "headline": "Henüz gösterilecek bir şey yok",
+        "body": "Yakında tekrar bakın — her zaman yeni bir şeyler var."
       },
       "error": {
         "headline": "Bu yüklenemedi",
@@ -2588,6 +2599,9 @@
         "publicationSuccess": "Zamanlanmış gönderi yayınlandı",
         "publicationBlocked": "Zamanlanmış gönderi engellendi",
         "publicationFailed": "Zamanlanmış gönderi başarısız",
+        "listingActivated": "Zamanlanmış gönderi artık yayında",
+        "listingHeld": "Zamanlanmış gönderi bekletiliyor",
+        "listingBlocked": "Zamanlanmış gönderi engellendi",
         "operatorReply": "Destek yanıtladı",
         "infoRequested": "Destek bilgi istiyor",
         "caseResolved": "Talep çözüldü",

@@ -251,6 +251,175 @@ function registerRoutesWithDb(fakeDb: { query: unknown; connect: unknown }) {
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
+test('co-own order reservations require the authenticated account owner', async () => {
+  let queryCalls = 0;
+  let connectCalls = 0;
+  const fakeDb = {
+    async query() { queryCalls += 1; throw new Error('unauthorized request reached the database'); },
+    async connect() { connectCalls += 1; throw new Error('unauthorized request opened a transaction'); },
+  };
+  const handler = registerRoutesWithDb(fakeDb).get('POST /co-own/assets/:assetId/orders/reserve');
+  assert.ok(handler, 'reserve handler not registered');
+
+  const body = {
+    userId: 'victim_1',
+    side: 'buy',
+    units: 1,
+    orderType: 'protected_market',
+    maxPriceGbp: 500,
+  };
+  const unauthenticatedReply = createReply();
+  const unauthenticated = await handler(
+    {
+      params: { assetId: 'asset_1' },
+      body,
+      headers: {},
+      id: 'req_unauth',
+      ip: '127.0.0.1',
+      log: { error() {} },
+    },
+    unauthenticatedReply,
+  ) as { ok: boolean };
+  assert.equal(unauthenticatedReply.statusCode, 401);
+  assert.equal(unauthenticated.ok, false);
+
+  const mismatchedReply = createReply();
+  const mismatched = await handler(
+    {
+      params: { assetId: 'asset_1' },
+      body,
+      authUser: { userId: 'attacker_1' },
+      headers: {},
+      id: 'req_mismatch',
+      ip: '127.0.0.1',
+      log: { error() {} },
+    },
+    mismatchedReply,
+  ) as { ok: boolean };
+  assert.equal(mismatchedReply.statusCode, 403);
+  assert.equal(mismatched.ok, false);
+  assert.equal(queryCalls, 0, 'owner checks must run before market or reservation reads');
+  assert.equal(connectCalls, 0, 'owner checks must run before opening a transaction');
+});
+
+test('co-own order placement requires the authenticated account owner', async () => {
+  let queryCalls = 0;
+  let connectCalls = 0;
+  const fakeDb = {
+    async query() { queryCalls += 1; throw new Error('unauthorized request reached the database'); },
+    async connect() { connectCalls += 1; throw new Error('unauthorized request opened a transaction'); },
+  };
+  const handler = registerRoutesWithDb(fakeDb).get('POST /co-own/assets/:assetId/orders');
+  assert.ok(handler, 'order placement handler not registered');
+
+  const body = {
+    userId: 'victim_1',
+    side: 'buy',
+    units: 1,
+    orderType: 'protected_market',
+    maxPriceGbp: 500,
+    reservationId: 'reservation_1',
+  };
+  const unauthenticatedReply = createReply();
+  const unauthenticated = await handler(
+    {
+      params: { assetId: 'asset_1' },
+      body,
+      headers: {},
+      id: 'req_unauth_place',
+      ip: '127.0.0.1',
+      log: { error() {} },
+    },
+    unauthenticatedReply,
+  ) as { ok: boolean };
+  assert.equal(unauthenticatedReply.statusCode, 401);
+  assert.equal(unauthenticated.ok, false);
+
+  const mismatchedReply = createReply();
+  const mismatched = await handler(
+    {
+      params: { assetId: 'asset_1' },
+      body,
+      authUser: { userId: 'attacker_1' },
+      headers: {},
+      id: 'req_mismatch_place',
+      ip: '127.0.0.1',
+      log: { error() {} },
+    },
+    mismatchedReply,
+  ) as { ok: boolean };
+  assert.equal(mismatchedReply.statusCode, 403);
+  assert.equal(mismatched.ok, false);
+  assert.equal(queryCalls, 0, 'owner checks must run before idempotency or market reads');
+  assert.equal(connectCalls, 0, 'owner checks must run before opening a settlement transaction');
+});
+
+test('co-own order idempotency rejects a concurrent reuse with a different payload', async () => {
+  const client = {
+    async query<T = Record<string, unknown>>(text: string) {
+      const sql = text.replace(/\s+/g, ' ').trim();
+      if (sql === 'BEGIN' || sql === 'ROLLBACK' || sql === 'COMMIT') {
+        return { rows: [] as T[], rowCount: 0 };
+      }
+      if (sql.startsWith('INSERT INTO coown_order_commands')) {
+        return { rows: [] as T[], rowCount: 0 };
+      }
+      if (sql.includes('FROM coown_order_commands')) {
+        return {
+          rows: [{
+            request_hash: 'hash-for-a-different-payload',
+            status: 'acknowledged',
+            order_id: 'order_existing',
+            response_status: 201,
+            response_body: { order: { id: 'order_existing' } },
+          }] as T[],
+          rowCount: 1,
+        };
+      }
+      throw new Error(`Unexpected transaction query: ${sql.slice(0, 120)}`);
+    },
+    release() {},
+  };
+  const fakeDb = {
+    async query<T = Record<string, unknown>>(text: string) {
+      const sql = text.replace(/\s+/g, ' ').trim();
+      if (sql.includes('FROM coown_order_idempotency')) {
+        return { rows: [] as T[], rowCount: 0 };
+      }
+      throw new Error(`Unexpected pool query: ${sql.slice(0, 120)}`);
+    },
+    async connect() { return client; },
+  };
+  const handler = registerRoutesWithDb(fakeDb).get('POST /co-own/assets/:assetId/orders');
+  assert.ok(handler, 'order placement handler not registered');
+
+  const reply = createReply();
+  const result = await handler(
+    {
+      params: { assetId: 'asset_1' },
+      body: {
+        userId: 'user_1',
+        side: 'buy',
+        units: 1,
+        orderType: 'protected_market',
+        maxPriceGbp: 500,
+        reservationId: 'reservation_1',
+        idempotencyKey: 'reused-key-123',
+      },
+      authUser: { userId: 'user_1' },
+      headers: {},
+      id: 'req_idempotency_conflict',
+      ip: '127.0.0.1',
+      log: { error() {} },
+    },
+    reply,
+  ) as { ok: boolean; code?: string };
+
+  assert.equal(reply.statusCode, 409);
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'IDEMPOTENCY_KEY_REUSED');
+});
+
 test('SEP20-FIN-12/11: re-armed alert emits a SECOND distinct trigger event', async () => {
   const state: FakeAlertState = {
     alerts: [{

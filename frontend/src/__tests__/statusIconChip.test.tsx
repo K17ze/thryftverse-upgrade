@@ -14,7 +14,6 @@ vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_CO
 vi.mock('../components/CachedImage', () => ({
   CachedImage: (props: Record<string, unknown>) => React.createElement('cached-image', props),
 }));
-
 import {
   StatusIconChip,
   STATUS_ICON_CHIP_ALPHA } from '../components/common/StatusIconChip';

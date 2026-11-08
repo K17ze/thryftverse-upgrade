@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, RefreshControl, useWindowDimensions } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -194,7 +195,7 @@ function VisualSearchResultsBase({
       isItemSaved={isItemSaved}
       horizontalPadding={DISCOVERY_GRID_PADDING}
       refreshControl={
-        <RefreshControl
+        <AppRefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
           tintColor={colors.brand}

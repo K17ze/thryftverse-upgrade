@@ -5,7 +5,6 @@ import { Space, Control, FontFamily, PressScale } from '../../theme/designTokens
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { PremiumToggle } from '../PremiumToggle';
-
 import { AppIcon } from '../common/AppIcon';
 import { AppGlyph, type AppGlyphName } from '../common/AppGlyph';
 import { IconSize } from '../../theme/iconTokens';
@@ -112,8 +111,9 @@ export function SettingsRow({
           <View style={styles.iconTarget}>
             <AppGlyph
               name={glyph}
-              size={20}
+              size={IconSize.md}
               color={iconColor ?? colors.textSecondary}
+              decorative
             />
           </View>
         ) : icon ? (
@@ -192,9 +192,9 @@ const styles = StyleSheet.create({
   root: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Space.sm + Space.xs,
+    paddingVertical: Space.smMd,
     paddingHorizontal: Space.md,
-    minHeight: 56,
+    minHeight: Control.row,
     gap: Space.sm },
   // Compact decorative slot for the leading glyph — optical centering only.
   iconTarget: {

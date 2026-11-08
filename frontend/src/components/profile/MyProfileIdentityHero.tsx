@@ -225,7 +225,7 @@ export function MyProfileIdentityHero({
                 style={styles.editHit}
                 onPress={onEditProfile}
                 activeOpacity={0.7}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityLabel="Edit profile and storefront"
                 accessibilityRole="button"

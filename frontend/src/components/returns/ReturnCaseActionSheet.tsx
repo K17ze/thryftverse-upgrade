@@ -47,7 +47,6 @@
  * re-derives state locally — the case shown after a transition is the case the server
  * described afterwards.
  */
-
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../BottomSheet';

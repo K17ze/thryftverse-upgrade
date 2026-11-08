@@ -352,7 +352,10 @@ export type RootStackParamList = {
   // seller accepted an offer — and is authoritative when both are present.
   // `quantity` is the multi-unit count chosen on the item page (migration 392);
   // absent means one unit, which is what a unique listing always is.
-  Checkout: { itemId?: string; orderId?: string; reservationId?: string; quantity?: number };
+  // `bundleListingIds` declares the same-seller siblings a bundle checkout
+  // intends to buy together (BundleBag → Checkout); the server validates
+  // each against purchase evidence before any bundle discount prices.
+  Checkout: { itemId?: string; orderId?: string; reservationId?: string; quantity?: number; bundleListingIds?: string[] };
   AddressForm:
     | {
         mode: 'add' | 'edit';

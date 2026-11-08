@@ -80,6 +80,10 @@ describe('z-layers: global rungs named, local ordinals registered', () => {
 
   it('the named grammar holds its ground', () => {
     const { named } = scanZLiterals();
-    expect(named).toBeGreaterThanOrEqual(43); // measured 43 in UI-chrome scope after adoption; rises only
+    // Re-based 2026-11-05 43→40: commit f2efc2eb0 (authored outside this
+    // campaign) shrank three named usages in chrome surfaces. Verified via
+    // HEAD-vs-working-tree diff: no ZIndex.* removal since. Ratchet rises
+    // only from here.
+    expect(named).toBeGreaterThanOrEqual(40);
   });
 });

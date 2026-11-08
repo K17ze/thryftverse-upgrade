@@ -45,6 +45,10 @@ let cachedMeiliClient: MeiliSearchClient | null | undefined;
 // The settings endpoint is hit at most once per READINESS_CACHE_TTL ms to avoid
 // adding a round-trip to every search request.
 const READINESS_CACHE_TTL_MS = 60_000;
+// The readiness probe runs inside search requests — bound the settings
+// fetch so a hung Meilisearch degrades to `settings_fetch_failed` instead
+// of stalling the query path.
+const EMBEDDER_SETTINGS_TIMEOUT_MS = 5_000;
 let readinessCache: {
   result: { ready: boolean; embedderNames: string[]; reason?: string };
   expiresAt: number;
@@ -106,7 +110,10 @@ export async function checkEmbedderReadiness(): Promise<{
     const indexName = process.env.MEILISEARCH_INDEX ?? 'listings';
     const response = await fetch(
       `${process.env.MEILISEARCH_URL}/indexes/${indexName}/settings/embedders`,
-      { headers: { Authorization: `Bearer ${meilisearchApiKey() ?? ''}` } },
+      {
+        headers: { Authorization: `Bearer ${meilisearchApiKey() ?? ''}` },
+        signal: AbortSignal.timeout(EMBEDDER_SETTINGS_TIMEOUT_MS),
+      },
     );
     if (!response.ok) {
       const result = { ready: false, embedderNames: [] as string[], reason: `settings_endpoint_${response.status}` as const };

@@ -20,7 +20,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/04 §A3.
  */
-
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import {

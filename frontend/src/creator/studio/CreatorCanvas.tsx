@@ -44,7 +44,7 @@ const EDIT_TIME_QUANTUM_MS = 100;
 // A media layer that fills the canvas IS the canvas surface (posters put
 // one full-bleed media behind everything). It must not intercept layer
 // grammar — its tap is a canvas tap, its hold is compare-to-original.
-const isFullBleedMediaLayer = (layer: CreatorLayer): boolean =>
+export const isFullBleedMediaLayer = (layer: CreatorLayer): boolean =>
   layer.type === 'media' && layer.width >= 1 && layer.height >= 1;
 
 // ── Layer type accent colors ───────────────────────────────────────
@@ -141,6 +141,19 @@ export interface CreatorCanvasProps {
   /** Fires when the dragged layer's center enters the trash zone (with the
    *  layer id). Used by the parent to trigger a medium haptic. */
   onTrashZoneEnter?: (layerId: string) => void;
+  /** Object pinning — the layer id whose next pan drag is a pin attempt
+   *  (armed via the floating menu's "Pin to object"). While armed, the
+   *  drag hit-tests sibling layers on the UI thread; releasing over one
+   *  calls onPinCommit. Canvas background press clears the armed state. */
+  pinArmedLayerId?: string | null;
+  /** Fired when an armed pin drag releases over a target layer:
+   *  (pinnedLayerId, targetLayerId, dropX, dropY) with drop coords
+   *  normalized to canvas size (0–1). The parent resolves the anchor
+   *  and writes the pin + transform in one commit. */
+  onPinCommit?: (layerId: string, targetLayerId: string, dropX: number, dropY: number) => void;
+  /** Clears the armed pin state — the canvas calls this on background
+   *  press so a stray tap disarms instead of surprising the next drag. */
+  onPinDisarm?: () => void;
 }
 
 export function CreatorCanvas({
@@ -177,7 +190,10 @@ export function CreatorCanvas({
   manipulationActiveSV,
   onManipulationChange,
   isInTrashZoneSV,
-  onTrashZoneEnter }: CreatorCanvasProps) {
+  onTrashZoneEnter,
+  pinArmedLayerId,
+  onPinCommit,
+  onPinDisarm }: CreatorCanvasProps) {
   const { canvas } = document;
   // Memoize the visible+sorted layer list so its reference is stable across
   // renders when `page` hasn't changed. Without this, getVisibleLayersSorted
@@ -225,6 +241,10 @@ export function CreatorCanvas({
   const multiDragOwner = useSharedValue('');
   const multiDragEpoch = useSharedValue(0);
   const multiDragRegistry = useSharedValue<LayerPositionRegistry>({});
+  // Canvas-level pin-hover shared value: the armed layer's pan gesture
+  // writes the hovered target id on the UI thread; every LayerRenderer's
+  // pinHoverStyle reads it to outline the candidate — zero JS traffic.
+  const pinHoverSV = useSharedValue('');
   const multiDrag = useMemo<MultiDragChannel>(
     () => ({
       dx: multiDragDX,
@@ -401,7 +421,12 @@ export function CreatorCanvas({
       {mode === 'edit' && interactionEnabled && (
         <Pressable
           style={styles.backgroundPressLayer}
-          onPress={onCanvasPress}
+          onPress={() => {
+            // A stray canvas tap cancels a pending pin arm before the
+            // deselect runs — pinning is opt-in per drag, never sticky.
+            onPinDisarm?.();
+            onCanvasPress?.();
+          }}
           onLongPress={() => {
             if (onCanvasLongPress) {
               comparingRef.current = true;
@@ -480,9 +505,25 @@ export function CreatorCanvas({
           isInTrashZoneSV={isInTrashZoneSV}
           onTrashZoneEnter={onTrashZoneEnter}
           compareOriginal={compareOriginal}
+          pinTargetLayers={page.layers}
+          pinHoverSV={pinHoverSV}
+          pinArmed={pinArmedLayerId === layer.id}
+          onPinCommit={onPinCommit}
         />
         );
       })}
+
+      {/* Pin-mode hint — a transient pill while a layer's pin drag is
+          armed. pointerEvents none: it must never eat the drag's touches. */}
+      {mode === 'edit' && pinArmedLayerId && (
+        <View style={styles.pinHintWrap} pointerEvents="none">
+          <View style={[styles.pinHint, { backgroundColor: colors.mediaOverlayScrim }]}>
+            <Text style={[styles.pinHintText, { color: colors.mediaOverlayText }]}>
+              Drag onto an object to pin it
+            </Text>
+          </View>
+        </View>
+      )}
 
       {/* Empty canvas state — guides the user to start creating */}
       {mode === 'edit' && isEmpty && (
@@ -550,4 +591,20 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.sectionTitle.size,
     lineHeight: TypographyV2.sectionTitle.lineHeight,
     letterSpacing: TypographyV2.sectionTitle.letterSpacing,
+    textAlign: 'center' },
+  pinHintWrap: {
+    position: 'absolute',
+    top: Space.md,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 50 },
+  pinHint: {
+    paddingHorizontal: Space.lg,
+    paddingVertical: Space.sm,
+    borderRadius: Radius.full,
+    maxWidth: '90%' },
+  pinHintText: {
+    fontFamily: FontFamily.medium,
+    fontSize: TypographyV2.caption.size,
     textAlign: 'center' } });

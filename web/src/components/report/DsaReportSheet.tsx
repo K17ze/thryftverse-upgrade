@@ -245,6 +245,7 @@ export function DsaReportSheet({ open, onClose }: DsaReportSheetProps) {
               <input
                 id="dsa-email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 onBlur={() => setEmailTouched(true)}

@@ -12,7 +12,6 @@
  *  - Loading skeleton matching final row layout.
  *  - Complete state coverage: loading, empty, error+retry, populated.
  */
-
 import React from 'react';
 import {
   View,
@@ -20,8 +19,8 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
-  RefreshControl,
 } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -41,6 +40,8 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import type { AgentRunInfo, ApprovalRequestInfo, RunTraceStep, RunTraceApproval } from '../services/botsApi';
 import { fetchRunTraceFromApi } from '../services/botsApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { formatShortDate } from '../utils/dateFormat';
+import { groupedNumber } from '../utils/currency';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AgentLedger'>;
 
@@ -342,7 +343,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
       if (diffMin < 60) return t('time.minutesAgo', { count: diffMin });
       if (diffHr < 24) return t('time.hoursAgo', { count: diffHr });
       if (diffDay < 7) return t('time.daysAgo', { count: diffDay });
-      return d.toLocaleDateString();
+      return formatShortDate(d);
     } catch {
       return iso;
     }
@@ -574,7 +575,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollViewContent}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={() => load(true)}
             tintColor={colors.brand}
@@ -743,7 +744,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
 
                   {(run.inputTokens > 0 || run.outputTokens > 0) ? (
                     <Text style={[styles.tokenText, { color: colors.textMuted }]}>
-                      {t('tokens.usage', { input: run.inputTokens.toLocaleString(), output: run.outputTokens.toLocaleString() })}
+                      {t('tokens.usage', { input: groupedNumber(run.inputTokens, 0), output: groupedNumber(run.outputTokens, 0) })}
                     </Text>
                   ) : null}
 

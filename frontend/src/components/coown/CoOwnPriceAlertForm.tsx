@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Stroke, Control, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { haptics } from '../../utils/haptics';
 import { AppButton } from '../ui/AppButton';
@@ -106,7 +106,7 @@ export function CoOwnPriceAlertForm({
               <AppIcon concept="bell" variant="filled" size="md" color="textInverse" decorative />
             </View>
             <View style={priceAlertStyles.headerText}>
-              <Text style={[priceAlertStyles.sheetTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>Create price alert</Text>
+              <Text style={[priceAlertStyles.sheetTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Create price alert</Text>
               <Text style={[priceAlertStyles.sheetSubtitle, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.4}>
                 Get notified when the price {alertDirectionPhrase(alertCondition)} your target.
               </Text>

@@ -66,8 +66,10 @@ export class RecoveryWriteQueue {
   private pending: JournalEntry | null = null;
   private timer: unknown = null;
   private retryAttempts = 0;
-  /** In-flight flush so concurrent callers dedupe onto one write. */
-  private inFlight: Promise<boolean> | null = null;
+  /** Serialize every target operation, including initial writes and clears. */
+  private tail: Promise<void> = Promise.resolve();
+  private generation = 0;
+  private timerGeneration = 0;
 
   constructor(target: RecoveryWriteTarget, options: RecoveryWriteQueueOptions = {}) {
     this.target = target;
@@ -94,8 +96,8 @@ export class RecoveryWriteQueue {
 
   /**
    * Persist a recovery model. Returns 'persisted' when the write landed
-   * synchronously, 'deferred' when the store rejected it and the entry
-   * was queued for `scheduleWriteRetry`. Never throws for a target
+   * before completion, 'deferred' when the store rejected it or a newer
+   * operation superseded it. Never throws for a target
    * failure — recovery bookkeeping must not fail the operation it
    * protects.
    */
@@ -103,16 +105,20 @@ export class RecoveryWriteQueue {
     // Last-write-wins: a newer model replaces the queued revision and
     // earns a fresh retry budget.
     this.pending = entry;
+    const generation = ++this.generation;
     this.retryAttempts = 0;
     this.cancelScheduled();
-    try {
-      await this.target.writeRecoveryModel(entry);
-      if (this.pending === entry) this.pending = null;
-      return 'persisted';
-    } catch (error) {
-      this.scheduleRetry(error);
-      return 'deferred';
-    }
+    return this.enqueue(async () => {
+      if (this.generation !== generation) return 'deferred';
+      try {
+        await this.target.writeRecoveryModel(entry);
+        if (this.generation === generation) this.pending = null;
+        return 'persisted';
+      } catch (error) {
+        if (this.generation === generation) this.scheduleRetry(error);
+        return 'deferred';
+      }
+    });
   }
 
   /**
@@ -121,44 +127,38 @@ export class RecoveryWriteQueue {
    * Resolves `true` when nothing remains queued.
    */
   async flushPending(): Promise<boolean> {
-    if (this.inFlight) return this.inFlight;
-    const entry = this.pending;
-    if (!entry) return true;
-    this.inFlight = (async () => {
+    return this.enqueue(async () => {
+      const entry = this.pending;
+      if (!entry) return true;
+      const generation = this.generation;
       try {
         await this.target.writeRecoveryModel(entry);
-        if (this.pending === entry) this.pending = null;
-        this.retryAttempts = 0;
-        this.cancelScheduled();
-        return true;
+        if (this.generation === generation) {
+          this.pending = null;
+          this.retryAttempts = 0;
+          this.cancelScheduled();
+        }
+        return this.pending === null;
       } catch (error) {
         // A newer model may have superseded this entry while the write
         // was in flight — only re-arm when this entry is still pending.
-        if (this.pending === entry) this.scheduleRetry(error);
+        if (this.generation === generation) this.scheduleRetry(error);
         return false;
       }
-    })();
-    try {
-      return await this.inFlight;
-    } finally {
-      this.inFlight = null;
-    }
+    });
   }
 
   /**
    * Checkpoint — drop any queued write and clear the persisted model.
-   * Awaits an in-flight retry first so its write lands *before* the
-   * clear rather than after it (a write landing post-checkpoint would
+   * Orders all earlier writes before the clear (a write landing after it would
    * leave a stale marker that reads as a crashed session).
    */
   async clearRecoveryModel(): Promise<void> {
     this.pending = null;
+    this.generation += 1;
     this.retryAttempts = 0;
     this.cancelScheduled();
-    if (this.inFlight) {
-      await this.inFlight.catch(() => false);
-    }
-    await this.target.clearRecoveryModel();
+    await this.enqueue(() => this.target.clearRecoveryModel());
   }
 
   /**
@@ -167,13 +167,16 @@ export class RecoveryWriteQueue {
    * only a pending write for that project is discarded; a queued model
    * for a different session is left alone.
    */
-  discardPending(projectId?: string): void {
-    if (projectId !== undefined && this.pending?.projectId !== projectId) {
-      return;
+  async discardPending(projectId?: string): Promise<void> {
+    if (projectId === undefined || this.pending?.projectId === projectId) {
+      this.pending = null;
+      this.generation += 1;
+      this.retryAttempts = 0;
+      this.cancelScheduled();
     }
-    this.pending = null;
-    this.retryAttempts = 0;
-    this.cancelScheduled();
+    // The target cannot cancel an already-started write. Wait for it before
+    // the caller checks or clears the durable journal for the deleted draft.
+    await this.enqueue(async () => {});
   }
 
   private scheduleRetry(error: unknown): void {
@@ -186,15 +189,24 @@ export class RecoveryWriteQueue {
     this.retryAttempts += 1;
     const delayMs = this.baseDelayMs * 2 ** (this.retryAttempts - 1);
     this.onWriteRetried?.(entry, this.retryAttempts, delayMs);
+    const timerGeneration = ++this.timerGeneration;
     this.timer = this.schedule(() => {
+      if (timerGeneration !== this.timerGeneration) return;
       this.timer = null;
       void this.flushPending();
     }, delayMs);
   }
 
   private cancelScheduled(): void {
+    this.timerGeneration += 1;
     if (this.timer === null) return;
     this.unschedule(this.timer);
     this.timer = null;
+  }
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.tail.then(task);
+    this.tail = result.then(() => undefined, () => undefined);
+    return result;
   }
 }

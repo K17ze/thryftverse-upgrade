@@ -158,6 +158,11 @@ describe('shape roles: one number per shape, each with a stated purpose', () => 
    */
   const REGISTERED_STROKE_EXCEPTIONS = [
     { file: 'components/VisualSearchCamera.tsx', width: 5, reason: 'shutter ring drawn around on-media chrome sized by SHUTTER_SIZE' },
+    // DEP-053 savedSearchHighlight affordance: the 8px brand alert dot on the
+    // saved-searches entry. Its ring is drawn in colors.background to carve the dot
+    // out of the header surface it overlaps; the width is chosen against the 8px dot,
+    // not against any content edge, so it is chrome, not a published separator stroke.
+    { file: 'components/browse/BrowseHeader.tsx', width: 1.5, reason: 'background-colored ring carved around an 8px saved-search alert dot (DEP-053), sized to the dot' },
   ];
 
   it('every stroke width the app draws is a published one, apart from the registered exceptions', () => {

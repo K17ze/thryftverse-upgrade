@@ -10,7 +10,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   normaliseOrderStatus,
   humaniseStatus,
-  getStatusColor,
+  getStatusBadgeColors,
   isTerminalStatus,
   isCancelledStatus,
   needsAction,
@@ -88,7 +88,11 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   const statusLabel = humaniseStatus(order.status);
-  const statusColor = getStatusColor(order.status, colors);
+  // Badge tint + ink come as one semantic pair — the *Subtle background and
+  // the *Text foreground the theme publishes for the status tone. No alpha
+  // suffix is concatenated onto a resolved colour here.
+  const statusBadge = getStatusBadgeColors(order.status, colors);
+  const statusColor = statusBadge.foreground;
   const cancelled = isCancelledStatus(order.status);
   const terminal = isTerminalStatus(order.status);
   const dateLabel = formatShortDate(order.createdAt);
@@ -181,7 +185,7 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
       <View style={styles.content}>
         {/* Top row: status badge + order number */}
         <View style={styles.topRow}>
-          <View style={[styles.statusBadge, { backgroundColor: `${statusColor}15` /* TODO: replace with subtle token once statusColor is resolved */ }]}>
+          <View style={[styles.statusBadge, { backgroundColor: statusBadge.background }]}>
             <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
             <Text style={[styles.statusText, { color: statusColor }]} numberOfLines={1}>
               {statusLabel}
@@ -368,7 +372,7 @@ function HoldDeadlineLine({
 
 export const OrderLedgerRow = memo(OrderLedgerRowImpl);
 
-const THUMB_SIZE = 80;
+export const THUMB_SIZE = 80;
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   row: {
@@ -400,7 +404,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   content: {
     flex: 1,
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
   },
   // Top row: status badge (left) + order number (right)
   topRow: {
@@ -415,7 +419,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: 3,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.full,
   },
   statusDot: {
@@ -524,7 +528,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     marginTop: Space.xs,

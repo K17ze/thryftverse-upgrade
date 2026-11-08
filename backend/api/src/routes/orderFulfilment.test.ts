@@ -147,6 +147,18 @@ function fakeDb(state: FakeState) {
       return rows([{ occurred_at: row.occurred_at, received_at: row.received_at, payload: row.payload }]) as QueryResult<T>;
     }
 
+    // Handoff replay lookup binds historical carrier-provider rows to the
+    // order/event identity before attempting a new provider-scoped insert.
+    if (text.includes("FROM order_parcel_events") && text.includes("WHERE order_id = $1")) {
+      const [orderId, providerEventId] = params as [string, string];
+      const found = state.parcelEvents.find(
+        (event) => event.order_id === orderId
+          && event.event_type === "handoff_asserted"
+          && event.provider_event_id === providerEventId,
+      );
+      return (found ? rows([{ occurred_at: found.occurred_at }]) : empty()) as QueryResult<T>;
+    }
+
     // carrier-exception status fold: shipped → delivery_failed
     if (text.includes("UPDATE orders") && text.includes("SET status = 'delivery_failed'")) {
       const order = state.orders.get((params as string[])[0]);
@@ -455,6 +467,7 @@ test("handoff-assertion: records the event without mutating order status", async
   // evidence row persisted
   assert.equal(state.parcelEvents.length, 1);
   assert.equal(state.parcelEvents[0].event_type, "handoff_asserted");
+  assert.equal(state.parcelEvents[0].provider, "evri");
   assert.equal(state.parcelEvents[0].tracking_id, "EVR0001TEST");
   // canonical order status untouched — no status write issued at all
   assert.equal(state.orders.get("ord_1")?.status, "paid");
@@ -464,23 +477,52 @@ test("handoff-assertion: records the event without mutating order status", async
   );
 });
 
-test("handoff-assertion: idempotent replay returns the original claim", async () => {
+test("handoff-assertion: changed carrier hints replay the original claim", async () => {
   const state = seedState();
   const { app } = await buildApp(state);
   const first = await app.inject({
     method: "POST",
     url: "/orders/ord_1/fulfilment/handoff-assertion",
-    payload: {},
+    payload: { shippingProvider: "evri", trackingNumber: "EVR0001TEST" },
   });
   const second = await app.inject({
     method: "POST",
     url: "/orders/ord_1/fulfilment/handoff-assertion",
-    payload: {},
+    payload: { shippingProvider: "dhl", trackingNumber: "DHL-CHANGED" },
   });
   assert.equal(first.statusCode, 200);
   assert.equal(second.statusCode, 200);
   assert.equal(state.parcelEvents.length, 1);
+  assert.equal(state.parcelEvents[0].provider, "evri");
+  assert.equal(state.parcelEvents[0].tracking_id, "EVR0001TEST");
   assert.equal(second.json().handoffClaimedAt, first.json().handoffClaimedAt);
+});
+
+test("handoff-assertion: replays a legacy carrier-provider claim after upgrade", async () => {
+  const state = seedState();
+  state.orders.set("ord_1", seedOrder({ status: "shipped", shipping_provider: "evri" }));
+  state.parcelEvents.push({
+    order_id: "ord_1",
+    provider: "evri",
+    event_type: "handoff_asserted",
+    provider_event_id: "handoff_asserted:ord_1",
+    tracking_id: "EVR-LEGACY",
+    occurred_at: "2026-02-27T10:15:00.000Z",
+    received_at: "2026-02-27T10:15:00.000Z",
+    payload: { shippingProvider: "evri" },
+  });
+  const { app } = await buildApp(state);
+  const replay = await app.inject({
+    method: "POST",
+    url: "/orders/ord_1/fulfilment/handoff-assertion",
+    payload: { shippingProvider: "dhl", trackingNumber: "DHL-NEW" },
+  });
+
+  assert.equal(replay.statusCode, 200);
+  assert.equal(replay.json().handoffClaimedAt, "2026-02-27T10:15:00.000Z");
+  assert.equal(state.parcelEvents.length, 1);
+  assert.equal(state.parcelEvents[0].provider, "evri");
+  assert.equal(state.parcelEvents[0].tracking_id, "EVR-LEGACY");
 });
 
 // ── POST /orders/:orderId/fulfilment/carrier-exception ────────────────────

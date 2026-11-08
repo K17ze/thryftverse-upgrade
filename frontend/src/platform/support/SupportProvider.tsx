@@ -20,7 +20,6 @@
  * When Intercom credentials are absent, the provider is a no-op and the
  * app's built-in HelpSupportScreen is used instead.
  */
-
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';

@@ -285,7 +285,9 @@ export default function DeleteAccountScreen({ navigation }: Props) {
         await logoutFromSession();
         clearUserScopedQueryCache();
         logout();
-        haptic.heavy();
+        // 'delete' compound pattern — destructive commit confirmed by the
+        // backend (heavy impact → error notification).
+        haptic.patterns.delete();
         // The backend erases synchronously inside one transaction — report
         // the completed outcome, not a "submitted" queue position.
         show(`Account deleted. Request ID: ${result.requestId}`, 'success');

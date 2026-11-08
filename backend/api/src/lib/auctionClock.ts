@@ -180,10 +180,6 @@ export function isPostAuctionLifecycle(lifecycle: CanonicalLifecycle): boolean {
 export function resolveCanonicalLifecycle(
   input: CanonicalLifecycleInput,
 ): CanonicalLifecycleResult {
-  const now = input.now.getTime();
-  const startsAt = new Date(input.startsAt).getTime();
-  const endsAt = new Date(input.endsAt).getTime();
-
   // 1. Cancelled — highest precedence, overrides everything
   if (input.cancelledAt) {
     return { lifecycle: 'cancelled', terminalReason: 'cancelled' };
@@ -207,6 +203,24 @@ export function resolveCanonicalLifecycle(
   // 4. Winner set (Buy Now terminal) — auction is ended regardless of dates
   if (input.winnerBidderId) {
     return { lifecycle: 'ended', terminalReason: 'buy_now' };
+  }
+
+  // The remaining lifecycle branches depend on all three instants. Invalid
+  // timestamps previously made each comparison false and fell through to
+  // 'live', which could admit bids on a corrupt schedule. Creation validates
+  // endsAt > startsAt; defend the same invariant here for persisted rows.
+  const now = input.now.getTime();
+  const startsAt = new Date(input.startsAt).getTime();
+  const endsAt = new Date(input.endsAt).getTime();
+  if (
+    !Number.isFinite(now)
+    || !Number.isFinite(startsAt)
+    || !Number.isFinite(endsAt)
+    || endsAt <= startsAt
+  ) {
+    throw new Error(
+      'AUCTION_SCHEDULE_INVALID — lifecycle requires a valid clock and ends_at later than starts_at.',
+    );
   }
 
   // 5. Scheduled end time passed

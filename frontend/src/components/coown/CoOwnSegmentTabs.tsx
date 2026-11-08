@@ -6,7 +6,6 @@
  * the screen — the primary navigation for the marketplace surface.
  * Underline-tab grammar matches the rest of the Co-Own design system.
  */
-
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -15,14 +14,15 @@ import { haptics } from '../../utils/haptics';
 import { Control, LetterSpacing, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
-export type CoOwnHubSegment = 'offerings' | 'trading' | 'watchlist';
+export type CoOwnHubSegment = 'offerings' | 'trading' | 'watchlist' | 'pools';
 
-export const COOWN_HUB_SEGMENTS: CoOwnHubSegment[] = ['offerings', 'trading', 'watchlist'];
+export const COOWN_HUB_SEGMENTS: CoOwnHubSegment[] = ['offerings', 'trading', 'watchlist', 'pools'];
 
 const SEGMENT_LABELS: Record<CoOwnHubSegment, string> = {
   offerings: 'Offerings',
   trading: 'Trading',
   watchlist: 'Watchlist',
+  pools: 'Pools',
 };
 
 export interface CoOwnSegmentTabsProps {

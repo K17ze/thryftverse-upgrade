@@ -5,7 +5,7 @@ import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily, IconGrammar } from '../../theme/designTokens';
+import { Control, Space, FontFamily, IconGrammar } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface Props {
@@ -18,6 +18,11 @@ interface Props {
   onViewOrder?: () => void;
   onCancel?: () => void;
   cancelPending: boolean;
+  /** G-07: end a live auction early — sells to the high bidder. Only
+   *  offered when the auction is live with bids; with no bids cancel is
+   *  the honest end (the route refuses NO_BIDS anyway). */
+  onEndEarly?: () => void;
+  endEarlyPending?: boolean;
 }
 
 /** Management stays scoped to the auction the seller is viewing. */
@@ -33,6 +38,13 @@ export function AuctionSellerActions(props: Props) {
     { label: `Bid history · ${props.bidCount}`, icon: 'list-outline', run: props.onViewBids },
     ...(props.onViewOrder ? [{ label: 'Manage sale order', icon: 'receipt-outline' as const, run: props.onViewOrder }] : []),
     ...(props.onViewListing ? [{ label: 'View item listing', icon: 'shirt-outline' as const, run: props.onViewListing }] : []),
+    ...(props.onEndEarly ? [{
+      label: props.endEarlyPending ? 'Ending…' : 'End early — sell to highest bid',
+      icon: 'flag-outline' as const,
+      run: props.onEndEarly,
+      destructive: true,
+      disabled: props.endEarlyPending,
+    }] : []),
     ...(props.onCancel ? [{ label: props.cancelPending ? 'Cancelling…' : 'Cancel auction', icon: 'close-circle-outline' as const, run: props.onCancel, destructive: true, disabled: props.cancelPending }] : []),
   ];
   return (
@@ -61,6 +73,6 @@ export function AuctionSellerActions(props: Props) {
 const styles = StyleSheet.create({
   title: { fontFamily: FontFamily.semibold, fontSize: TypographyV2.sectionTitle.size, lineHeight: TypographyV2.sectionTitle.lineHeight },
   subtitle: { fontFamily: FontFamily.regular, fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight, marginTop: Space.xs, marginBottom: Space.lg },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: Space.md, gap: Space.md, borderTopWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: Control.row, paddingVertical: Space.md, gap: Space.md, borderTopWidth: StyleSheet.hairlineWidth },
   label: { flex: 1, fontFamily: FontFamily.medium, fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight },
 });

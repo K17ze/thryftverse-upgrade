@@ -2,7 +2,6 @@
  * LiveStreamTopChrome — restrained chrome over the video stage: leave +
  * seller identity (left), live badge + viewer count + share (right).
  */
-
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

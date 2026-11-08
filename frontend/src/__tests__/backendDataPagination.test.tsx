@@ -33,7 +33,6 @@ vi.mock('../data/mockData', () => ({
 vi.mock('../dev/BackendDiagnosticsOverlay', () => ({
   BackendDiagnosticsOverlay: () => null,
 }));
-
 import { fetchHomeFeed } from '../services/feedApi';
 import { BackendDataProvider, useBackendData } from '../context/BackendDataContext';
 

@@ -18,7 +18,6 @@ vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: (namespace: str
   t: (key: string) => translations[`${namespace}:${key}`] ?? key,
 }) }));
 vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
-
 import { CheckoutSellerPolicies, type CheckoutSellerPoliciesProps } from '../components/checkout/CheckoutSellerPolicies';
 
 const snapshot = {

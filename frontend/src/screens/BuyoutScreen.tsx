@@ -26,6 +26,7 @@ import { makeStableId } from '../utils/createStableId';
 import {
   CoOwnStateCanvas,
   CoOwnStickyActionDock } from '../components/coown';
+import { groupedNumber } from '../utils/currency';
 
 type RouteT = RouteProp<RootStackParamList, 'Buyout'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -194,8 +195,8 @@ export default function BuyoutScreen() {
       day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
     });
     const breakdown = [
-      `£${priceNum.toFixed(2)} per unit × ${effectiveUnits.toLocaleString()} units = £${totalGbp.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} total commitment`,
-      `Target: ${effectiveUnits.toLocaleString()} units`,
+      `£${groupedNumber(priceNum, 2)} per unit × ${groupedNumber(effectiveUnits, 0)} units = £${groupedNumber(totalGbp, 2)} total commitment`,
+      `Target: ${groupedNumber(effectiveUnits, 0)} units`,
       `Expires: ${expiryLabel}`,
       `Settlement: GBP`,
     ].join('\n');
@@ -316,7 +317,7 @@ export default function BuyoutScreen() {
       }
       scrollEnabled={false}
     >
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]} showsVerticalScrollIndicator={false}>
         {/* Item image */}
         {asset.imageUrl ? (
           <CachedImage uri={asset.imageUrl} style={[styles.image, { height: imageHeight }]} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
@@ -412,11 +413,11 @@ export default function BuyoutScreen() {
               return (
                 <View style={[styles.breakdown, { borderTopColor: colors.borderSubtle }]}>
                   <Text style={[styles.breakdownLine, { color: colors.textPrimary }]}>
-                    £{priceNum.toFixed(2)} per unit × {unitsNum.toLocaleString()} units = £{totalGbp.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} commitment
+                    £{groupedNumber(priceNum, 2)} per unit × {groupedNumber(unitsNum, 0)} units = £{groupedNumber(totalGbp, 2)} commitment
                   </Text>
                   <View style={[styles.breakdownRow, { borderBottomColor: colors.borderSubtle }]}>
                     <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>Target</Text>
-                    <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>{unitsNum.toLocaleString()} units</Text>
+                    <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>{groupedNumber(unitsNum, 0)} units</Text>
                   </View>
                   <View style={[styles.breakdownRow, { borderBottomColor: colors.borderSubtle }]}>
                     <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>Expires</Text>
@@ -488,7 +489,7 @@ export default function BuyoutScreen() {
                     <View style={[styles.offerHeader, { borderBottomColor: colors.borderSubtle }]}>
                       <View style={styles.offerHeaderLeft}>
                         <Text style={[styles.offerPrice, { color: colors.textPrimary }]}>
-                          £{offer.offerPriceGbp.toFixed(2)} per unit
+                          £{groupedNumber(offer.offerPriceGbp, 2)} per unit
                         </Text>
                         {offerPremiumPct != null && (
                           <Text style={[styles.offerPremium, { color: offerPremiumPct >= 0 ? colors.successText : colors.dangerText }]}>
@@ -503,19 +504,19 @@ export default function BuyoutScreen() {
                     <View style={[styles.offerRow, { borderBottomColor: colors.borderSubtle }]}>
                       <Text style={[styles.offerLabel, { color: colors.textMuted }]}>Target</Text>
                       <Text style={[styles.offerValue, { color: colors.textPrimary }]}>
-                        {offer.targetUnits.toLocaleString()} units
+                        {groupedNumber(offer.targetUnits, 0)} units
                       </Text>
                     </View>
                     <View style={[styles.offerRow, { borderBottomColor: colors.borderSubtle }]}>
                       <Text style={[styles.offerLabel, { color: colors.textMuted }]}>Accepted</Text>
                       <Text style={[styles.offerValue, { color: colors.textPrimary }]}>
-                        {offer.acceptedUnits.toLocaleString()} / {offer.targetUnits.toLocaleString()} units
+                        {groupedNumber(offer.acceptedUnits, 0)} / {groupedNumber(offer.targetUnits, 0)} units
                       </Text>
                     </View>
                     <View style={[styles.offerRow, { borderBottomColor: colors.borderSubtle }]}>
                       <Text style={[styles.offerLabel, { color: colors.textMuted }]}>Remaining</Text>
                       <Text style={[styles.offerValue, { color: colors.textPrimary }]}>
-                        {remainingTarget.toLocaleString()} units
+                        {groupedNumber(remainingTarget, 0)} units
                       </Text>
                     </View>
                     <View style={styles.offerRowLast}>
@@ -534,7 +535,7 @@ export default function BuyoutScreen() {
                     ) : canAccept && !offerExpired ? (
                       <View style={styles.offerAccept}>
                         <Text style={[styles.formLabel, { color: colors.textSecondary }]}>
-                          Units to accept (max {maxAccept.toLocaleString()})
+                          Units to accept (max {groupedNumber(maxAccept, 0)})
                         </Text>
                         <TextInput
                           style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary }]}
@@ -546,7 +547,7 @@ export default function BuyoutScreen() {
                           accessibilityLabel={`Units to accept for offer ${offer.id}`}
                         />
                         <Text style={[styles.formHint, { color: colors.textMuted }]}>
-                          You receive £{acceptTotalGbp.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} for {unitsNum.toLocaleString()} units.
+                          You receive £{groupedNumber(acceptTotalGbp, 2)} for {groupedNumber(unitsNum, 0)} units.
                         </Text>
                         <AppButton
                           title={acceptingOfferId === offer.id ? 'Accepting…' : 'Accept offer'}
@@ -566,7 +567,7 @@ export default function BuyoutScreen() {
                                   units: commit,
                                 });
                                 haptics.success();
-                                show(`Accepted ${commit} units at £${offer.offerPriceGbp.toFixed(2)} per unit`, 'success');
+                                show(`Accepted ${commit} units at £${groupedNumber(offer.offerPriceGbp, 2)} per unit`, 'success');
                                 // Refresh offers to reflect updated accepted_units,
                                 // AND the holder's own units — a stale sharesOwned
                                 // would leave maxAccept overstated and let the UI

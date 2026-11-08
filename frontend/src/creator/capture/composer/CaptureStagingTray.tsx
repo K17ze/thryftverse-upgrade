@@ -3,7 +3,7 @@ import { View, Text, Pressable, Image, ScrollView, StyleSheet } from 'react-nati
 import { AppIcon } from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { HitSlop, Space } from '../../../theme/designTokens';
+import { HitSlop, Radius, Space } from '../../../theme/designTokens';
 import type { CreatorInitialMedia } from '../../../navigation/types';
 import { styles } from '../CreatorCameraStyles';
 import { IconSize } from '../../../theme/iconTokens';
@@ -157,7 +157,9 @@ const localStyles = StyleSheet.create({
     right: -Space.xsSm,
     width: 16,
     height: 16,
-    borderRadius: 8,
+    // 16px circle — the named full-runge idiom the whole app uses for
+    // fixed-size round chips (a half-width magic number is how circles drift).
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },
 });

@@ -6,7 +6,6 @@
  * the avatar overlaps it; without one the avatar stands alone. Edit badges
  * only render for members with the edit-group-info capability.
  */
-
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -14,6 +13,7 @@ import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { GroupAvatarMosaic } from '../chat/GroupAvatarMosaic';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {  FontFamily, Radius, Space, HitSlop, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconSize } from '../../theme/iconTokens';
@@ -54,6 +54,7 @@ export function GroupInfoHero({
   onEditDescription,
 }: GroupInfoHeroProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -72,10 +73,10 @@ export function GroupInfoHero({
                 style={styles.coverEditBadge}
                 onPress={onEditCover}
                 activeOpacity={0.7}
-                scaleValue={0.94}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel="Change cover photo"
+                accessibilityLabel={t('hero.changeCover')}
               >
                 <AppIcon name="camera" size="sm" color="scrimTextPrimary" accessible={false} />
               </AnimatedPressable>
@@ -95,10 +96,10 @@ export function GroupInfoHero({
                   style={styles.avatarEditBadge}
                   onPress={onEditAvatar}
                   activeOpacity={0.7}
-                  scaleValue={0.94}
+                  scaleValue={0.97}
                   hapticFeedback="light"
                   accessibilityRole="button"
-                  accessibilityLabel="Change group photo"
+                  accessibilityLabel={t('hero.changePhoto')}
                 >
                   <AppIcon name="camera" variant="filled" size="sm" color="textInverse" accessible={false} />
                 </AnimatedPressable>
@@ -121,10 +122,10 @@ export function GroupInfoHero({
                 style={styles.avatarEditBadge}
                 onPress={onEditAvatar}
                 activeOpacity={0.7}
-                scaleValue={0.94}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel="Add group photo"
+                accessibilityLabel={t('hero.addPhoto')}
               >
                 <AppIcon name="camera" variant="filled" size="sm" color="textInverse" accessible={false} />
               </AnimatedPressable>
@@ -135,12 +136,12 @@ export function GroupInfoHero({
 
       <View style={styles.identity}>
         <Text style={styles.groupName} numberOfLines={1}>
-          {title || 'Group chat'}
+          {title || t('info.untitled')}
         </Text>
 
         <Text style={styles.identityMeta}>
-          Group · {memberCount} {memberCount === 1 ? 'member' : 'members'}
-          {agentCount > 0 ? ` · ${agentCount} agent${agentCount === 1 ? '' : 's'} connected` : ''}
+          {t('hero.members', { count: memberCount })}
+          {agentCount > 0 ? ` · ${t('hero.agentsConnected', { count: agentCount })}` : ''}
         </Text>
 
         {description ? (
@@ -150,7 +151,7 @@ export function GroupInfoHero({
             }}
             style={styles.descriptionWrap}
             accessibilityRole="button"
-            accessibilityLabel="Group description"
+            accessibilityLabel={t('a11y.description')}
             hitSlop={HitSlop.around(IconSize.xs)}
           >
             <Text style={styles.descriptionText} numberOfLines={3}>
@@ -165,11 +166,11 @@ export function GroupInfoHero({
             onPress={onEditDescription}
             style={styles.addDescriptionPill}
             accessibilityRole="button"
-            accessibilityLabel="Add group description"
+            accessibilityLabel={t('hero.addDescription')}
             hitSlop={HitSlop.around(IconSize.xs)}
           >
             <AppIcon name="plus" size="xs" color="brand" accessible={false} />
-            <Text style={styles.addDescriptionText}>Add group description</Text>
+            <Text style={styles.addDescriptionText}>{t('hero.addDescription')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -193,7 +194,7 @@ function createStyles(colors: ThemeColors) {
     },
     heroAvatarOverlap: {
       alignItems: 'center',
-      marginTop: -48,
+      marginTop: -Space.xxl,
       marginBottom: Space.xs,
     },
     heroAvatarContainer: {

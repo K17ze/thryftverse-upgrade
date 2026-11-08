@@ -25,8 +25,8 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  RefreshControl,
   Pressable } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppIcon } from '../components/common/AppIcon';
@@ -34,7 +34,6 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
-
 import { useToast } from '../context/ToastContext';
 import { Space, Radius, DockConstants } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -185,7 +184,7 @@ export default function SellerEarningsScreen({ navigation }: Props) {
           contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />
+            <AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />
           }
         >
           {/* ── Hero: available balance — flat, no card ──

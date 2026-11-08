@@ -5,7 +5,6 @@
  *
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
-
 import React from 'react';
 import { Pressable, type ImageStyle } from 'react-native';
 import { Image } from 'expo-image';

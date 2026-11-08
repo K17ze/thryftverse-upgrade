@@ -71,7 +71,7 @@ function DetailSkeleton() {
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-3 w-full" />
           <Skeleton className="h-3 w-full" />
-          <Skeleton className="mt-6 h-13 w-full rounded-md" />
+          <Skeleton className="mt-6 h-12 w-full rounded-md" />
         </div>
       </div>
     </div>
@@ -193,7 +193,7 @@ export function CorporateActionDetailView({
           <div className="flex items-baseline justify-between gap-4 py-2.5">
             <dt className="text-body text-text-secondary">Quorum</dt>
             <dd className="tnum text-body text-text-primary">
-              {action.quorumUnits.toLocaleString()} units must vote
+              {action.quorumUnits.toLocaleString('en-GB')} units must vote
             </dd>
           </div>
         ) : null}

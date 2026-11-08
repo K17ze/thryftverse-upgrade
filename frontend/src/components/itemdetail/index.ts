@@ -14,6 +14,8 @@ export { ItemDetailSimilarGrid } from './ItemDetailSimilarGrid';
 export type { ItemDetailSimilarGridProps } from './ItemDetailSimilarGrid';
 export { ItemDetailFooterNotices } from './ItemDetailFooterNotices';
 export type { ItemDetailFooterNoticesProps } from './ItemDetailFooterNotices';
+export { ItemDetailRecentlyViewed } from './ItemDetailRecentlyViewed';
+export type { ItemDetailRecentlyViewedProps } from './ItemDetailRecentlyViewed';
 export { ItemDetailTrustBlock } from './ItemDetailTrustBlock';
 export type { ItemDetailTrustBlockProps } from './ItemDetailTrustBlock';
 export { ItemDetailSheets } from './ItemDetailSheets';

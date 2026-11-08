@@ -276,7 +276,6 @@ vi.mock('../components/commerce/detail', () => {
 });
 
 // ── Imports under test (after mocks) ────────────────────────────────────────
-
 import { useDiscoveryContent } from '../hooks/discovery/useDiscoveryContent';
 import { BackendDataProvider, useBackendData } from '../context/BackendDataContext';
 import { useVisualSearchFilters } from '../hooks/visualsearch/useVisualSearchFilters';

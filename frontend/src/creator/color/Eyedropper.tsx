@@ -58,7 +58,6 @@
  *    - expo-pixel-sampler (community lib) provides synchronous pixel
  *      sampling if Skia readback is unavailable.
  */
-
 import React, { useState, useCallback } from 'react';
 import {
   StyleSheet,

@@ -8,6 +8,7 @@ import Reanimated, {
   withTiming,
   Easing } from 'react-native-reanimated';
 import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -121,7 +122,7 @@ export function UploadProgressRing({
           <View style={[styles.scrim, { backgroundColor: colors.mediaOverlayScrim }]}>
             <AppIcon
               name={status === 'cancelled' ? 'close' : 'refresh'}
-              size={20}
+              size={IconSize.md}
               color="mediaOverlayText"
               accessible={false} />
           </View>

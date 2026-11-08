@@ -5,7 +5,6 @@
  *
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
-
 import React from 'react';
 import { Text, Pressable, ScrollView } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';

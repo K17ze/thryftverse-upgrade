@@ -124,6 +124,9 @@ export async function processPushReceiptReconciliation(): Promise<{
           Accept: 'application/json',
         },
         body: toJsonString({ ids: batch }),
+        // Expo receipt API — bound each batch so a hung provider cannot
+        // stall the reconciliation sweep.
+        signal: AbortSignal.timeout(10_000),
       });
 
       if (!response.ok) {

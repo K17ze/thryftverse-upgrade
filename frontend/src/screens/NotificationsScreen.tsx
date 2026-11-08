@@ -64,6 +64,7 @@ export default function NotificationsScreen() {
     handleSwipeDismiss,
     handleMarkAllAsRead,
     handleOpenNotification,
+    handleNotificationAction,
   } = useNotificationActions({
     notifications,
     setNotifications,
@@ -93,6 +94,7 @@ export default function NotificationsScreen() {
           onOpen={handleOpenNotification}
           onSwipeMarkRead={handleSwipeMarkRead}
           onSwipeDismiss={handleSwipeDismiss}
+          onAction={handleNotificationAction}
         />
       );
     },
@@ -102,6 +104,7 @@ export default function NotificationsScreen() {
       handleOpenNotification,
       handleSwipeMarkRead,
       handleSwipeDismiss,
+      handleNotificationAction,
     ]
   );
 

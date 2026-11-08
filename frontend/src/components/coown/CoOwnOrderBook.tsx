@@ -10,7 +10,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/04 §A3 + 05 §3.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { AppIcon } from '../common/AppIcon';

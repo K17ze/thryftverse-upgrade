@@ -336,7 +336,7 @@ export function CreatorTemplateBrowser({
       </View>
 
       {/* Category filter tabs */}
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.categoryScroll}

@@ -13,6 +13,7 @@ import type { PublicProfileViewer, ReportReason } from '../../services/profileAp
 import { useHaptic } from '../useHaptic';
 import { useSignupWall } from '../useSignupWall';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { RootStackParamList } from '../../navigation/types';
 import { openProfile } from '../../navigation/openProfile';
 import { respondToReview } from '../../services/reviewApi';
@@ -58,6 +59,7 @@ export function useUserProfileActions({
   refetchReviews,
 }: UseUserProfileActionsParams) {
   const { show: showToast } = useToast();
+  const { t } = useAppTranslation('report');
   const { requireAuth } = useSignupWall();
   const haptic = useHaptic();
 
@@ -87,11 +89,11 @@ export function useUserProfileActions({
     try {
       await Clipboard.setStringAsync(profileDeepLink);
       setMoreSheetVisible(false);
-      showToast('Profile link copied', 'success');
+      showToast(t('userSheet.actions.linkCopied'), 'success');
     } catch {
-      showToast('Could not copy link', 'error');
+      showToast(t('userSheet.actions.copyLinkFailed'), 'error');
     }
-  }, [profileDeepLink, showToast]);
+  }, [profileDeepLink, showToast, t]);
 
   const handleMessageProfile = useCallback(() => {
     haptic.light();
@@ -109,12 +111,12 @@ export function useUserProfileActions({
         // Unfollow is destructive — a stray tap shouldn't silently drop a
         // follow the viewer may have had for months.
         Alert.alert(
-          `Unfollow @${displayUsername}?`,
+          t('userSheet.actions.unfollowTitle', { handle: displayUsername }),
           undefined,
           [
-            { text: 'Cancel', style: 'cancel' },
+            { text: t('userSheet.actions.cancel'), style: 'cancel' },
             {
-              text: 'Unfollow',
+              text: t('userSheet.actions.unfollow'),
               style: 'destructive',
               onPress: () => {
                 followMutation.mutate(false);
@@ -128,7 +130,7 @@ export function useUserProfileActions({
       followMutation.mutate(true);
       track('follow_toggled', { user_id: targetUserId, action: 'follow' });
     }
-  }, [requireAuth, targetUserId, viewer, displayUsername, followMutation, haptic]);
+  }, [requireAuth, targetUserId, viewer, displayUsername, followMutation, haptic, t]);
   const handleMore = useCallback(() => setMoreSheetVisible(true), []);
   const handleReport = useCallback(() => { setMoreSheetVisible(false); setReportSheetVisible(true); }, []);
   const handleBlock = useCallback(() => { setMoreSheetVisible(false); setBlockConfirmVisible(true); }, []);
@@ -144,40 +146,40 @@ export function useUserProfileActions({
   }, []);
   const confirmBlock = useCallback(() => {
     setBlockConfirmVisible(false);
-    blockMutation.mutate(true, { onSuccess: () => showToast('User blocked', 'success'), onError: () => showToast('Could not block user', 'error') });
-  }, [blockMutation, showToast]);
+    blockMutation.mutate(true, { onSuccess: () => showToast(t('toast.accountBlocked'), 'success'), onError: () => showToast(t('toast.blockFailed'), 'error') });
+  }, [blockMutation, showToast, t]);
   const handleUnblock = useCallback(() => {
     setMoreSheetVisible(false);
-    blockMutation.mutate(false, { onSuccess: () => showToast('User unblocked', 'success'), onError: () => showToast('Could not unblock user', 'error') });
-  }, [blockMutation, showToast]);
+    blockMutation.mutate(false, { onSuccess: () => showToast(t('userSheet.actions.unblocked'), 'success'), onError: () => showToast(t('userSheet.actions.unblockFailed'), 'error') });
+  }, [blockMutation, showToast, t]);
   // Mute toggles directly — it's silent and reversible, no confirm needed.
   const handleMute = useCallback(() => {
     setMoreSheetVisible(false);
-    muteMutation.mutate(true, { onSuccess: () => showToast('User muted', 'success'), onError: () => showToast('Could not mute user', 'error') });
-  }, [muteMutation, showToast]);
+    muteMutation.mutate(true, { onSuccess: () => showToast(t('userSheet.actions.muted'), 'success'), onError: () => showToast(t('userSheet.actions.muteFailed'), 'error') });
+  }, [muteMutation, showToast, t]);
   const handleUnmute = useCallback(() => {
     setMoreSheetVisible(false);
-    muteMutation.mutate(false, { onSuccess: () => showToast('User unmuted', 'success'), onError: () => showToast('Could not unmute user', 'error') });
-  }, [muteMutation, showToast]);
+    muteMutation.mutate(false, { onSuccess: () => showToast(t('userSheet.actions.unmuted'), 'success'), onError: () => showToast(t('userSheet.actions.unmuteFailed'), 'error') });
+  }, [muteMutation, showToast, t]);
   const confirmRestrict = useCallback(() => {
     setRestrictConfirmVisible(false);
-    restrictMutation.mutate(true, { onSuccess: () => showToast('User restricted', 'success'), onError: () => showToast('Could not restrict user', 'error') });
-  }, [restrictMutation, showToast]);
+    restrictMutation.mutate(true, { onSuccess: () => showToast(t('userSheet.actions.restricted'), 'success'), onError: () => showToast(t('userSheet.actions.restrictFailed'), 'error') });
+  }, [restrictMutation, showToast, t]);
   const handleUnrestrict = useCallback(() => {
     setMoreSheetVisible(false);
-    restrictMutation.mutate(false, { onSuccess: () => showToast('User unrestricted', 'success'), onError: () => showToast('Could not unrestrict user', 'error') });
-  }, [restrictMutation, showToast]);
+    restrictMutation.mutate(false, { onSuccess: () => showToast(t('userSheet.actions.unrestricted'), 'success'), onError: () => showToast(t('userSheet.actions.unrestrictFailed'), 'error') });
+  }, [restrictMutation, showToast, t]);
   const openConnections = useCallback((segment: UserProfileConnectionsSegment) => setConnectionsSheet({ visible: true, segment }), []);
 
   const handleReportSubmit = useCallback((reason: ReportReason, details?: string) => {
     reportMutation.mutate(
       { reason, details },
       {
-        onSuccess: () => { setReportSheetVisible(false); showToast('Report submitted', 'success'); },
-        onError: () => showToast('Could not submit report', 'error'),
+        onSuccess: () => { setReportSheetVisible(false); showToast(t('userSheet.actions.reportSubmitted'), 'success'); },
+        onError: () => showToast(t('toast.reportFailed'), 'error'),
       }
     );
-  }, [reportMutation, showToast]);
+  }, [reportMutation, showToast, t]);
 
   const handleOpenProfile = useCallback((userId: string) => {
     openProfile(navigation, userId, currentUserId);
@@ -197,7 +199,7 @@ export function useUserProfileActions({
   const dismissConnections = useCallback(() => setConnectionsSheet(s => ({ ...s, visible: false })), []);
   const closePassportModal = useCallback(() => setShowPassportModal(false), []);
   const dismissReviewReport = useCallback(() => setReportSheet({ visible: false, reviewId: '' }), []);
-  const handleReviewReportSubmitted = useCallback(() => showToast('Report submitted', 'success'), [showToast]);
+  const handleReviewReportSubmitted = useCallback(() => showToast(t('userSheet.actions.reportSubmitted'), 'success'), [showToast, t]);
   const handleReviewReportError = useCallback((message: string) => showToast(message, 'error'), [showToast]);
 
   return {

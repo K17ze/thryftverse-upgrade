@@ -7,13 +7,13 @@
  * renders nothing when the strip is empty — the section row above it still
  * navigates to the full media screen.
  */
-
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -32,10 +32,11 @@ export interface GroupMediaStripProps {
 
 export function GroupMediaStrip({ state, items, onRetry, onPressItem }: GroupMediaStripProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
 
   if (state === 'loading') {
     return (
-      <View style={styles.stateRow} accessibilityLabel="Loading shared media">
+      <View style={styles.stateRow} accessibilityLabel={t('sharedMedia.loading')}>
         <ActivityIndicator size="small" color={colors.brand} />
       </View>
     );
@@ -50,11 +51,11 @@ export function GroupMediaStrip({ state, items, onRetry, onPressItem }: GroupMed
         scaleValue={0.98}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel="Retry loading shared media"
+        accessibilityLabel={t('sharedMedia.retryLoading')}
       >
         <AppIcon name="refresh" size="xs" color="textMuted" accessible={false} />
         <Text style={[styles.stateText, { color: colors.textMuted }]}>
-          Could not load media. Tap to retry.
+          {t('sharedMedia.loadFailedRetry')}
         </Text>
       </AnimatedPressable>
     );
@@ -76,10 +77,10 @@ export function GroupMediaStrip({ state, items, onRetry, onPressItem }: GroupMed
             onPress={() => onPressItem(item)}
             style={[styles.thumbnail, { backgroundColor: colors.surfaceAlt }]}
             activeOpacity={0.8}
-            scaleValue={0.95}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel={isVideo ? 'Video preview' : 'Photo preview'}
+            accessibilityLabel={isVideo ? t('sharedMedia.viewSharedVideo') : t('sharedMedia.viewSharedPhoto')}
           >
             <CachedImage uri={item.uri} style={styles.thumbnailImg} contentFit="cover" />
             {isVideo ? (

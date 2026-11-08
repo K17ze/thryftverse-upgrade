@@ -28,7 +28,6 @@ import type {
   CreatorPage,
   EffectNode,
 } from '../core/projectStore/composition';
-import { evaluateAllKeyframes } from '../core/playback/KeyframeEvaluator';
 import {
   evaluateSegmentedEffectStack,
 } from '../core/playback/EffectEvaluator';
@@ -46,8 +45,6 @@ import type { RenderProfile } from './renderProfiles';
 import { isCapabilityActive } from './renderProfiles';
 import { resolveAssetUri } from '../../../modules/thryft-media-export/src/imageResources';
 import {
-  evaluateMotionEffect,
-  motionClipDurationMs,
   normalizeMotionEffect,
 } from '../../../modules/thryft-media-export/src/motionEffects';
 import {
@@ -56,6 +53,7 @@ import {
   gridZoomPatternScale,
   normalizeGridLayout,
 } from '../../../modules/thryft-media-export/src/gridLayout';
+import { resolveAnimatedTransform } from './pinResolver';
 
 // ── Viewport ────────────────────────────────────────────────────────
 
@@ -200,68 +198,43 @@ function isLayerTemporallyVisible(
 
 /**
  * Resolve a layer's transform at a given time, applying keyframe
- * interpolation when present and scaling normalized coordinates to the
- * viewport.
+ * interpolation, motion effects, and object-pin placement when present,
+ * then scaling normalized coordinates to the viewport. All animated
+ * transform math lives in pinResolver.resolveAnimatedTransform — the
+ * single source shared by the canvas, the gestures, and the exporters.
  */
 function resolveTransform(
   layer: CreatorLayer,
   timeMs: number | undefined,
   viewport: Viewport,
-  motionDurationMs?: number,
+  pageDurationMs: number | undefined,
+  layersById: ReadonlyMap<string, CreatorLayer>,
 ): ResolvedTransform {
-  // Keyframe interpolation — only when a playback time is provided.
-  const keyframed =
-    timeMs !== undefined && layer.keyframes && layer.keyframes.length > 0
-      ? evaluateAllKeyframes(layer.keyframes, timeMs)
-      : null;
+  const animated = resolveAnimatedTransform(layer, {
+    clipTimeMs: timeMs,
+    pageDurationMs,
+    viewport,
+    layersById,
+  });
 
-  let scale = keyframed?.scale ?? layer.scale;
-  let rotationDeg = keyframed?.rotation ?? layer.rotation;
-  // Same grammar as the canvas renderer (useLayerTemporalPlayback /
-  // LayerRenderer): `positionX` wins over the legacy X-only `position`
-  // track when both are authored, and `positionY` drives the vertical
-  // axis so keyframed motion travels in both directions on export too.
-  let xNorm = keyframed?.positionX ?? keyframed?.position ?? layer.x;
-  let yNorm = keyframed?.positionY ?? layer.y;
-
-  // Motion effect — the animated transform overlay for media layers
-  // (payload.motionEffect). Evaluated on the same clip-relative clock as
-  // keyframes and composed ON TOP of the authored/keyframed transform:
-  // a handheld clip keeps its authored scale while wobbling around it.
-  // The overlay is seeded by layer.id, so every renderer performs the
-  // identical curve — the backend samples this evaluator per output
-  // frame for its FFmpeg staircase expressions.
-  if (layer.type === 'media' && timeMs !== undefined) {
-    const motion = evaluateMotionEffect(
-      layer.payload.motionEffect,
-      timeMs,
-      motionDurationMs ?? 1,
-      layer.id,
-    );
-    xNorm += motion.dx;
-    yNorm += motion.dy;
-    scale *= motion.scale;
-    rotationDeg += motion.rotationDeg;
-  }
-
-  // Opacity: layer opacity × keyframe opacity.
+  // Opacity: layer opacity × keyframe opacity (pin does not affect it).
   let opacity = layer.opacity;
-  if (keyframed?.opacity !== undefined) {
-    opacity *= keyframed.opacity;
+  if (animated.opacityFactor !== undefined) {
+    opacity *= animated.opacityFactor;
   }
   // Clamp to [0, 1].
   opacity = Math.max(0, Math.min(1, opacity));
 
-  const width = layer.width * viewport.width * scale;
-  const height = layer.height * viewport.height * scale;
+  const width = layer.width * viewport.width * animated.scale;
+  const height = layer.height * viewport.height * animated.scale;
 
   return {
-    x: xNorm * viewport.width,
-    y: yNorm * viewport.height,
+    x: animated.x * viewport.width,
+    y: animated.y * viewport.height,
     width,
     height,
-    scale,
-    rotationDeg,
+    scale: animated.scale,
+    rotationDeg: animated.rotationDeg,
     opacity,
     zIndex: layer.zIndex,
   };
@@ -413,19 +386,34 @@ export function evaluateScene(options: EvaluateSceneOptions): ResolvedScene {
   }
 
   const allLayers = page.layers;
+  // Pin resolution needs the full layer set (a hidden or temporally
+  // invisible target still resolves its transform for the visibility
+  // check below) — visibleLayers is the render set, layersById is the
+  // lookup set.
+  const layersById = new Map(allLayers.map((l) => [l.id, l]));
   const visibleLayers = allLayers
     .filter((l) => isLayerTemporallyVisible(l, timeMs))
     .sort((a, b) => a.zIndex - b.zIndex);
+  const visibleIds = new Set(visibleLayers.map((l) => l.id));
 
-  const resolved: ResolvedLayer[] = visibleLayers.map((layer) => {
-    // Progress-keyed motion effects span the clip's output window: the
-    // trimmed/speed-adjusted video duration, else the page's authored
-    // duration (image media and the 5s default share the grammar the
-    // keyframe editor uses).
-    const motionDurationMs = layer.type === 'media'
-      ? motionClipDurationMs(layer.payload, page.durationMs ?? 5000)
-      : undefined;
-    const transform = resolveTransform(layer, clipTimeMs ?? timeMs, viewport, motionDurationMs);
+  const resolved: ResolvedLayer[] = visibleLayers.map((layer): ResolvedLayer | null => {
+    // Object pin: a layer glued to another layer hides with its target.
+    // A target that exists on the page but is not in the visible set
+    // (hidden, or outside its timeRange) drops the pinned layer too —
+    // it cannot honestly float where its anchor went. A target that is
+    // entirely absent (deleted) falls back to the layer's own transform
+    // inside resolveAnimatedTransform.
+    if (layer.pin) {
+      const pinTarget = layersById.get(layer.pin.layerId);
+      if (pinTarget && !visibleIds.has(pinTarget.id)) return null;
+    }
+    const transform = resolveTransform(
+      layer,
+      clipTimeMs ?? timeMs,
+      viewport,
+      page.durationMs,
+      layersById,
+    );
     const interaction = resolveInteraction(layer, profile);
 
     // Effect graph is only meaningful for media layers.
@@ -480,7 +468,7 @@ export function evaluateScene(options: EvaluateSceneOptions): ResolvedScene {
     }
 
     return { layer, transform, effectGraph, interaction, useSkiaVideoFrames, gridLayout };
-  });
+  }).filter((rl): rl is ResolvedLayer => rl !== null);
 
   return {
     layers: resolved,

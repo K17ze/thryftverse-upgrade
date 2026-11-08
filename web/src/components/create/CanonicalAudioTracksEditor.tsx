@@ -297,7 +297,7 @@ export function CanonicalAudioTracksEditor({
                 {typeof payload.artworkUrl === "string" ? (
                   <Image src={payload.artworkUrl} alt="Music card cover art" width={64} height={64} unoptimized className="h-16 w-16 rounded object-cover" />
                 ) : (
-                  <div className="flex h-16 w-16 items-center justify-center rounded bg-brand-subtle text-xl" aria-hidden="true">♫</div>
+                  <div className="flex h-16 w-16 items-center justify-center rounded bg-brand-subtle text-[24px]" aria-hidden="true">♫</div>
                 )}
                 <div className="space-y-2">
                   <label className="block text-meta">Track title

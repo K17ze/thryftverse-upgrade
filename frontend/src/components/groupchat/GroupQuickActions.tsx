@@ -6,7 +6,6 @@
  * each action is a plain 44pt+ transparent target whose only state signal is
  * colour and a spinner while a mutation is in flight.
  */
-
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -44,7 +43,7 @@ export function GroupQuickActions({ actions }: { actions: GroupQuickAction[] }) 
             onPress={action.onPress}
             disabled={disabled}
             activeOpacity={0.68}
-            scaleValue={0.95}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
             accessibilityLabel={action.accessibilityLabel ?? action.label}

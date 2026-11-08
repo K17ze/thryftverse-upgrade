@@ -12,7 +12,6 @@ import { HitSlop, Space } from '../../../theme/designTokens';
 import React from 'react';
 import { View, Pressable, type ViewStyle } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
-
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';

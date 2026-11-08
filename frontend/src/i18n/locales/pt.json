@@ -544,7 +544,6 @@
       "newMessages": "Novas mensagens",
       "undo": "Desfazer",
       "message": "Mensagem",
-      "mediaPress": "Pressionar mídia",
       "messageSent": "Mensagem enviada",
       "sending": "Enviando…",
       "draft": "Rascunho",
@@ -950,6 +949,15 @@
       "unsettledSaleProceeds": "Receitas de venda não liquidadas",
       "withdrawable": "Sacável",
       "sellerEarnings": "Ganhos do vendedor",
+      "sendMoney": "Enviar dinheiro",
+      "sendMoneySubtitle": "Destinatários, transferências cotadas e histórico de transferências",
+      "sendMoneyA11y": "Enviar dinheiro e gerir destinatários",
+      "sellerSegments": {
+        "available": "{{amount}} disponível",
+        "pending": "{{amount}} pendente",
+        "inReserve": "{{amount}} em reserva",
+        "exceptionHeld": "{{amount}} retido — exceção de entrega"
+      },
       "earnings": {
         "awaitingDelivery": "Aguardando entrega",
         "heldUntil": "Retido até {{date}}",
@@ -990,7 +998,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "Lançada"
+          "posted": "Lançada",
+          "reserved": "Reservada",
+          "settled": "Liquidada",
+          "reversed": "Revertida"
         },
         "date": "Data",
         "type": "Tipo",
@@ -2110,8 +2121,8 @@
         "body": "Um momento enquanto isso carrega."
       },
       "empty": {
-        "headline": "Nada por aqui ainda",
-        "body": "O conteúdo aparecerá aqui quando estiver disponível."
+        "headline": "Nada para mostrar ainda",
+        "body": "Volte em breve — há sempre algo de novo por perto."
       },
       "error": {
         "headline": "Não foi possível carregar",
@@ -2588,6 +2599,9 @@
         "publicationSuccess": "Post agendado publicado",
         "publicationBlocked": "Post agendado bloqueado",
         "publicationFailed": "Falha no post agendado",
+        "listingActivated": "O post agendado está no ar",
+        "listingHeld": "Post agendado retido",
+        "listingBlocked": "Post agendado bloqueado",
         "operatorReply": "Suporte respondeu",
         "infoRequested": "Suporte precisa de informações",
         "caseResolved": "Caso resolvido",

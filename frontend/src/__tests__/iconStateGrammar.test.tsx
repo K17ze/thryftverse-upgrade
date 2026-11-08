@@ -147,8 +147,12 @@ describe('resolveIconName — pair table integrity', () => {
   });
 
   it('unpaired names resolve unchanged when active — no invented variants', () => {
-    expect(resolveIconName('cloud-offline-outline', { active: true })).toBe('cloud-offline-outline');
-    expect(resolveIconName('cloud-offline-outline', { active: false })).toBe('cloud-offline-outline');
+    // 'alert-sharp' is a real glyphmap key with no outline/filled partner —
+    // the same unpaired example resolveIconName's doc cites. ('cloud-offline-
+    // outline' used to fill this slot; it joined the pair table when the
+    // `offline` semantic name was registered — see iconTokens.ts.)
+    expect(resolveIconName('alert-sharp', { active: true })).toBe('alert-sharp');
+    expect(resolveIconName('alert-sharp', { active: false })).toBe('alert-sharp');
     expect(resolveIconName('some-future-glyph', { active: true })).toBe('some-future-glyph');
   });
 
@@ -183,8 +187,12 @@ describe('AppIcon — state grammar wiring', () => {
   });
 
   it('unpaired raw names never invent a filled variant', () => {
-    expect(glyphOf(<AppIcon name="cloud-offline-outline" focused />)).toBe('cloud-offline-outline');
-    expect(glyphOf(<AppIcon name="cloud-offline-outline" variant="filled" />)).toBe('cloud-offline-outline');
+    // 'alert-sharp' ships in the glyphmap but has no pair partner — state
+    // props must pass it through rather than inventing a variant. (Was
+    // 'cloud-offline-outline' until the `offline` semantic registration gave
+    // it a real pair — iconTokens.ts EXTRA/registry note.)
+    expect(glyphOf(<AppIcon name="alert-sharp" focused />)).toBe('alert-sharp');
+    expect(glyphOf(<AppIcon name="alert-sharp" variant="filled" />)).toBe('alert-sharp');
   });
 
   it('filled-at-rest glyphs are untouched when no state is declared', () => {

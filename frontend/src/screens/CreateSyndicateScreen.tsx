@@ -23,6 +23,7 @@ import { AppButton } from '../components/ui/AppButton';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize, type IoniconsGlyphName } from '../theme/iconTokens';
 import { AppInput } from '../components/ui/AppInput';
+import { PriceInput } from '../components/price/PriceInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { Space, Radius, DockConstants, Control, Stroke, LetterSpacing } from '../theme/designTokens';
 import { Motion } from '../theme/motionTokens';
@@ -629,7 +630,7 @@ export default function CreateCoOwnScreen() {
                       onPress={() => { haptic.selection(); setTotalUnitsInput(String(preset)); }}
                       accessibilityRole="button"
                       accessibilityLabel={`Set units to ${preset}`}
-                      scaleValue={0.96}
+                      scaleValue={0.97}
                       hapticFeedback="light"
                     >
                       <Text style={[styles.unitPresetText, { color: colors.textSecondary }]}>{preset}</Text>
@@ -638,15 +639,16 @@ export default function CreateCoOwnScreen() {
                 </View>
               </View>
 
-              {/* Unit price */}
+              {/* Unit price — display-denominated; converts display→GBP at
+                  issuance (fromDisplayToGbp). The shared money field carries
+                  the reader's currency glyph inside (DEP-048). */}
               <View style={styles.formCard}>
                 <Text style={[styles.formLabel, { color: colors.textMuted }]}>Unit price ({currencyCode})</Text>
-                <AppInput
+                <PriceInput
+                  variant="field"
                   value={unitPriceInput}
                   onChangeText={(value) => setUnitPriceInput(sanitizeDecimalInput(value))}
-                  keyboardType="decimal-pad"
                   placeholder="0.00"
-                  prefix={currencyCode}
                   accessibilityLabel="Unit price"
                 />
               </View>
@@ -676,7 +678,7 @@ export default function CreateCoOwnScreen() {
                       onPress={() => { haptic.selection(); setLegalVehicleType(vt); }}
                       accessibilityRole="button"
                       accessibilityLabel={`Legal vehicle: ${vt}`}
-                      scaleValue={0.96}
+                      scaleValue={0.97}
                       hapticFeedback="light"
                     >
                       <Text style={[styles.vehicleTypeText, { color: legalVehicleType === vt ? colors.textPrimary : colors.textSecondary }]}>
@@ -724,12 +726,12 @@ export default function CreateCoOwnScreen() {
                     accessibilityRole="switch"
                     accessibilityLabel="Toggle custody insurance"
                     accessibilityState={{ checked: custodyInsured }}
-                    scaleValue={0.96}
+                    scaleValue={0.97}
                     hapticFeedback="light"
                   >
                     <AppIcon
                       name={custodyInsured ? 'checkmark-circle' : 'ellipse-outline'}
-                      size={18}
+                      size={IconSize.compact}
                       color={custodyInsured ? 'brand' : 'textMuted'}
                       accessible={false}
                     />
@@ -742,7 +744,9 @@ export default function CreateCoOwnScreen() {
                   <>
                     <AppInput value={custodyInsurer} onChangeText={setCustodyInsurer} placeholder="Insurer name" accessibilityLabel="Custody insurer name" />
                     <AppInput value={custodyPolicyRef} onChangeText={setCustodyPolicyRef} placeholder="Policy reference" accessibilityLabel="Custody policy reference" />
-                    <AppInput value={custodyCoverageInput} onChangeText={setCustodyCoverageInput} placeholder="Coverage amount (GBP)" keyboardType="decimal-pad" accessibilityLabel="Custody coverage amount in GBP" />
+                    {/* GBP-denominated legal disclosure — persists as
+                        `custodyCoverageGbp` verbatim. */}
+                    <PriceInput variant="field" currencyCode="GBP" value={custodyCoverageInput} onChangeText={setCustodyCoverageInput} placeholder="Coverage amount (GBP)" accessibilityLabel="Custody coverage amount in GBP" />
                   </>
                 )}
               </View>
@@ -758,7 +762,8 @@ export default function CreateCoOwnScreen() {
                 <AppInput value={provenance} onChangeText={setProvenance} placeholder="Provenance and ownership history" accessibilityLabel="Asset provenance" multiline />
                   <AppInput value={issuerJurisdiction} onChangeText={setIssuerJurisdiction} placeholder="Issuer jurisdiction (e.g. England and Wales)" accessibilityLabel="Issuer jurisdiction" />
                 <AppInput value={conditionGrade} onChangeText={setConditionGrade} placeholder="Condition grade" accessibilityLabel="Condition grade" />
-                <AppInput value={appraisalValueInput} onChangeText={setAppraisalValueInput} placeholder="Appraisal value (GBP)" keyboardType="decimal-pad" accessibilityLabel="Appraisal value in GBP" />
+                {/* GBP-denominated — persists as `appraisalValueGbp` verbatim. */}
+                <PriceInput variant="field" currencyCode="GBP" value={appraisalValueInput} onChangeText={setAppraisalValueInput} placeholder="Appraisal value (GBP)" accessibilityLabel="Appraisal value in GBP" />
                 <AppInput value={appraisalValuedAt} onChangeText={setAppraisalValuedAt} placeholder="Appraisal date (YYYY-MM-DD)" accessibilityLabel="Appraisal date" />
                 <AppInput value={appraisalValuer} onChangeText={setAppraisalValuer} placeholder="Appraiser / valuer" accessibilityLabel="Appraisal valuer" />
                 <AnimatedPressable style={[styles.insuranceToggle, { borderColor: buyerProtection ? colors.brand : colors.border }]} onPress={() => setBuyerProtection((v) => !v)} accessibilityRole="switch" accessibilityLabel="Toggle buyer protection" accessibilityState={{ checked: buyerProtection }}>
@@ -1051,8 +1056,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: Space.xs,
     right: Space.xs,
-    width: Space.md + Space.xs,
-    height: Space.md + Space.xs,
+    width: Space.mdLg,
+    height: Space.mdLg,
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',

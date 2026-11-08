@@ -96,7 +96,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     lineHeight: TypographyV2.meta.lineHeight },
   multilineShort: { minHeight: Control.row * 2, alignItems: 'flex-start' },
   instructionsInput: { minHeight: 156, alignItems: 'flex-start' },
-  multilineInput: { textAlignVertical: 'top', paddingTop: Space.sm + Space.xs },
+  multilineInput: { textAlignVertical: 'top', paddingTop: Space.smMd },
   fieldLabel: {
     color: colors.textSecondary,
     fontFamily: Typography.family.semibold,
@@ -138,7 +138,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'center' },
   radioActive: { borderColor: colors.textPrimary },
-  radioDot: { width: Space.sm + Space.xs, height: Space.sm + Space.xs, borderRadius: Radius.md, backgroundColor: colors.textPrimary },
+  radioDot: { width: Space.smMd, height: Space.smMd, borderRadius: Radius.md, backgroundColor: colors.textPrimary },
   invocationPreview: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
   invocationText: {
     flex: 1,

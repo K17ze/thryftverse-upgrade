@@ -43,7 +43,7 @@ export function UserProfileBoardsTab({
   const TEXT = colors.textPrimary;
 
   if (isLoading) {
-    const cardW = (width - Space.xl - Space.sm) / 2;
+    const cardW = (width - Space.lg) / 2;
     return (
       <View
         style={styles.loadingGrid}

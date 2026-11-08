@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { IconSize, type IoniconsGlyphName } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -11,6 +11,7 @@ import { CachedImage } from '../CachedImage';
 import { CommerceStateCard, CommerceStateType } from './CommerceStateCard';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { describeSellerStanding } from '../../utils/sellerStanding';
+import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -107,8 +108,8 @@ export interface MarketplaceChatCardProps {
 
 // ── Helper Functions ─────────────────────────────────────────────────────────
 
-function formatCountdown(msRemaining: number): string {
-  if (msRemaining <= 0) return 'expired';
+function formatCountdown(msRemaining: number, expiredLabel: string): string {
+  if (msRemaining <= 0) return expiredLabel;
   const totalSeconds = Math.floor(msRemaining / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -118,11 +119,13 @@ function formatCountdown(msRemaining: number): string {
   return `${seconds}s`;
 }
 
-function getExpiryTone(msRemaining: number, colors: ThemeColors): { color: string; icon: IoniconsGlyphName } {
-  if (msRemaining <= 0) return { color: colors.textMuted, icon: 'time-outline' };
-  if (msRemaining <= 60 * 60 * 1000) return { color: colors.dangerText, icon: 'timer-outline' };
-  if (msRemaining <= 12 * 60 * 60 * 1000) return { color: colors.warningText, icon: 'timer-outline' };
-  return { color: colors.textSecondary, icon: 'time-outline' };
+function getExpiryTone(msRemaining: number, colors: ThemeColors): { color: string; subtle: string; icon: IoniconsGlyphName } {
+  // `subtle` is the chip's tinted fill — the *Subtle status family, never an
+  // alpha concat on the foreground token.
+  if (msRemaining <= 0) return { color: colors.textMuted, subtle: colors.surfaceAlt, icon: 'time-outline' };
+  if (msRemaining <= 60 * 60 * 1000) return { color: colors.dangerText, subtle: colors.dangerSubtle, icon: 'timer-outline' };
+  if (msRemaining <= 12 * 60 * 60 * 1000) return { color: colors.warningText, subtle: colors.warningSubtle, icon: 'timer-outline' };
+  return { color: colors.textSecondary, subtle: colors.surfaceAlt, icon: 'time-outline' };
 }
 
 function useOfferCountdown(expiresAt: string | undefined, onExpire?: () => void): number {
@@ -186,7 +189,7 @@ export function MarketplaceChatCard({
     rating: listing?.sellerRating,
     reviewCount: listing?.sellerReviewCount,
   });
-  const { currencySymbol } = useFormattedPrice();
+  const { formatFromFiat } = useFormattedPrice();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const handleExpire = useCallback(() => {
@@ -200,8 +203,12 @@ export function MarketplaceChatCard({
   // ── 1. IN-CHAT OFFER CARD (Grailed & Instagram Direct 2026 standard) ───────
   if (type === 'offer' && offer) {
     const status = effectiveStatus;
-    const priceLabel = formattedPrice ?? `${currencySymbol}${offer.price.toFixed(2)}`;
-    const origLabel = formattedOriginalPrice ?? `${currencySymbol}${offer.originalPrice.toFixed(2)}`;
+    // Fallback mirrors the caller's own formatting (ChatCommerceCard passes
+    // formatFromFiat(price, 'GBP', fiat)) — never a bare toFixed, which both
+    // ignores locale grouping and silently labels a GBP amount with the
+    // viewer's display-currency symbol.
+    const priceLabel = formattedPrice ?? formatFromFiat(offer.price, DEFAULT_CURRENCY_CODE, { displayMode: "fiat" });
+    const origLabel = formattedOriginalPrice ?? formatFromFiat(offer.originalPrice, DEFAULT_CURRENCY_CODE, { displayMode: "fiat" });
     const showCountdown = offer.expiresAt && (status === 'pending' || status === 'countered');
     const tone = getExpiryTone(msRemaining, colors);
     const counterRoundLabel =
@@ -230,10 +237,10 @@ export function MarketplaceChatCard({
             onPress={onViewListing}
             disabled={!onViewListing}
             activeOpacity={0.85}
-            scaleValue={0.99}
+            scaleValue={0.985}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel={offer.itemTitle ?? 'View listing'}
+            accessibilityLabel={offer.itemTitle ?? t('listingShare.viewListing')}
           >
             {offer.itemImage ? (
               <CachedImage uri={offer.itemImage} style={styles.offerItemThumb} contentFit="cover" />
@@ -249,7 +256,7 @@ export function MarketplaceChatCard({
                 </Text>
               )}
               <Text style={styles.offerItemTitle} numberOfLines={1}>
-                {offer.itemTitle ?? 'Listing negotiation'}
+                {offer.itemTitle ?? t('attachments.product')}
               </Text>
               {(offer.itemSize || offer.itemCondition) && (
                 <View style={styles.offerTagRow}>
@@ -280,13 +287,13 @@ export function MarketplaceChatCard({
         <View style={styles.offerHeroBody}>
           <View style={styles.offerHeroTop}>
             <Text style={styles.offerHeroEyebrow}>
-              {counterRoundLabel ? counterRoundLabel.toUpperCase() : 'OFFER AMOUNT'}
+              {counterRoundLabel ?? t('commerce:offer.offerAmount')}
             </Text>
             {showCountdown && (
-              <View style={[styles.offerUrgencyChip, { backgroundColor: `${tone.color}14` }]}>
+              <View style={[styles.offerUrgencyChip, { backgroundColor: tone.subtle }]}>
                 <AppIcon name={tone.icon} size={IconSize.micro} color={tone.color} />
                 <Text style={[styles.offerUrgencyText, { color: tone.color }]}>
-                  {formatCountdown(msRemaining)}
+                  {formatCountdown(msRemaining, t('offers.expired'))}
                 </Text>
               </View>
             )}
@@ -318,7 +325,7 @@ export function MarketplaceChatCard({
                 {t('offers.accepted')}
               </Text>
               <Text style={styles.offerStatusSubtitle}>
-                Agreed at {priceLabel}
+                {t('offers.agreedAt', { price: priceLabel })}
               </Text>
             </View>
             {onViewOrder && (
@@ -326,13 +333,13 @@ export function MarketplaceChatCard({
                 style={styles.offerStatusActionBtn}
                 onPress={onViewOrder}
                 activeOpacity={0.8}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
                 accessibilityLabel={t('orders.viewOrder')}
-                accessibilityHint="Opens the order details"
+                accessibilityHint={t('orders.viewOrderHint')}
               >
-                <Text style={styles.offerStatusActionText}>View Order</Text>
+                <Text style={styles.offerStatusActionText}>{t('orders.viewOrder')}</Text>
               </AnimatedPressable>
             )}
           </View>
@@ -346,7 +353,7 @@ export function MarketplaceChatCard({
                 {t('offers.declined')}
               </Text>
               <Text style={styles.offerStatusSubtitle}>
-                Offer was not accepted
+                {t('offers.notAccepted')}
               </Text>
             </View>
             {onCounter && !isMe && (
@@ -354,13 +361,13 @@ export function MarketplaceChatCard({
                 style={styles.offerStatusActionBtn}
                 onPress={onCounter}
                 activeOpacity={0.8}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel="Make new offer"
-                accessibilityHint="Opens the offer composer"
+                accessibilityLabel={t('offers.makeNewOffer')}
+                accessibilityHint={t('offers.composerHint')}
               >
-                <Text style={styles.offerStatusActionText}>New Offer</Text>
+                <Text style={styles.offerStatusActionText}>{t('offers.newOffer')}</Text>
               </AnimatedPressable>
             )}
           </View>
@@ -374,7 +381,7 @@ export function MarketplaceChatCard({
                 {t('offers.expired')}
               </Text>
               <Text style={styles.offerStatusSubtitle}>
-                Expired without a response
+                {t('offers.expiredBody')}
               </Text>
             </View>
             {onCounter && (
@@ -382,13 +389,13 @@ export function MarketplaceChatCard({
                 style={styles.offerStatusActionBtn}
                 onPress={onCounter}
                 activeOpacity={0.8}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel="Retry offer"
-                accessibilityHint="Opens the offer composer"
+                accessibilityLabel={t('offers.retryOffer')}
+                accessibilityHint={t('offers.composerHint')}
               >
-                <Text style={styles.offerStatusActionText}>Retry</Text>
+                <Text style={styles.offerStatusActionText}>{t('common.retry')}</Text>
               </AnimatedPressable>
             )}
           </View>
@@ -401,18 +408,18 @@ export function MarketplaceChatCard({
           <View style={styles.offerWaitingRow}>
             <AppIcon name="paper-plane-outline" size={IconSize.xs} color={colors.textSecondary} />
             <Text style={styles.offerWaitingText}>
-              {waitingLabel ?? 'Offer sent · Waiting for response'}
+              {waitingLabel ?? t('offers.sentWaiting')}
             </Text>
             {onWithdraw && (
               <AnimatedPressable
                 onPress={onWithdraw}
                 activeOpacity={0.8}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel={withdrawLabel ?? 'Withdraw offer'}
+                accessibilityLabel={withdrawLabel ?? t('offers.withdrawA11y')}
               >
-                <Text style={styles.offerWithdrawText}>{withdrawLabel ?? 'Withdraw'}</Text>
+                <Text style={styles.offerWithdrawText}>{withdrawLabel ?? t('offers.withdraw')}</Text>
               </AnimatedPressable>
             )}
           </View>
@@ -426,7 +433,7 @@ export function MarketplaceChatCard({
               style={styles.offerPass}
               onPress={onDecline}
               activeOpacity={0.8}
-              scaleValue={0.96}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
               accessibilityLabel={declineLabel ?? t('offers.declineOffer')}
@@ -439,7 +446,7 @@ export function MarketplaceChatCard({
                 style={styles.offerCounter}
                 onPress={onCounter}
                 activeOpacity={0.85}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
                 accessibilityLabel={t('offers.counterOffer')}
@@ -452,7 +459,7 @@ export function MarketplaceChatCard({
               style={styles.offerAccept}
               onPress={onAccept}
               activeOpacity={0.85}
-              scaleValue={0.96}
+              scaleValue={0.97}
               hapticFeedback="medium"
               accessibilityRole="button"
               accessibilityLabel={t('offers.acceptOffer')}
@@ -467,7 +474,7 @@ export function MarketplaceChatCard({
 
   // ── 2. PRODUCT SHARE CARD (Pinterest & Instagram Direct 2026 standard) ─────
   if (type === 'listing_share' && listing) {
-    const displayPrice = formattedPrice ?? `${currencySymbol}${listing.price.toFixed(2)}`;
+    const displayPrice = formattedPrice ?? formatFromFiat(listing.price, DEFAULT_CURRENCY_CODE, { displayMode: "fiat" });
     return (
       <View style={[styles.shareCard, isMe ? styles.shareCardMe : styles.shareCardThem]}>
         {/* Editorial Product Image with floating price badge */}
@@ -484,7 +491,7 @@ export function MarketplaceChatCard({
           </View>
           {listing.isSold && (
             <View style={styles.shareSoldOverlay}>
-              <Text style={styles.shareSoldText}>SOLD</Text>
+              <Text style={styles.shareSoldText}>{t('listingShare.sold')}</Text>
             </View>
           )}
         </View>
@@ -511,7 +518,7 @@ export function MarketplaceChatCard({
                   <Text
                     style={styles.shareRatingText}
                     numberOfLines={1}
-                    maxFontSizeMultiplier={2}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE.content}
                     accessibilityLabel={sellerStanding.spoken}
                   >
                     {sellerStanding.phrase}
@@ -530,9 +537,9 @@ export function MarketplaceChatCard({
               scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel={`View ${listing.title}`}
+              accessibilityLabel={t('listingShare.viewItemA11y', { title: listing.title })}
             >
-              <Text style={styles.sharePrimaryText}>View item</Text>
+              <Text style={styles.sharePrimaryText}>{t('listingShare.viewItem')}</Text>
               <AppIcon name="arrow-forward" size={IconSize.xs} color={colors.textInverse} />
             </AnimatedPressable>
 
@@ -546,7 +553,7 @@ export function MarketplaceChatCard({
                 accessibilityRole="button"
                 accessibilityLabel={t('commerce:offer.makeOffer')}
               >
-                <Text style={styles.shareSecondaryText}>Make offer</Text>
+                <Text style={styles.shareSecondaryText}>{t('commerce:offer.makeOffer')}</Text>
               </AnimatedPressable>
             )}
           </View>
@@ -558,12 +565,12 @@ export function MarketplaceChatCard({
   // ── 3. PURCHASE & ORDER CONFIRMATION ─────────────────────────────────────────
   if (type === 'purchase_status') {
     const lines = (text || '').split('\n');
-    const headerTitle = lines[0] || 'Order Confirmed';
+    const headerTitle = lines[0] || t('orders.placed');
     const bodyCopy = lines.slice(1).join('\n');
     return (
       <View style={styles.purchaseReceiptCard}>
         <View style={styles.purchaseReceiptHeader}>
-          <View style={[styles.receiptIconCircle, { backgroundColor: `${colors.success}18` }]}>
+          <View style={[styles.receiptIconCircle, { backgroundColor: colors.successSubtle }]}>
             <AppIcon name="checkmark" size={IconSize.sm} color={colors.successText} />
           </View>
           <View style={styles.receiptTitleWrap}>
@@ -579,10 +586,10 @@ export function MarketplaceChatCard({
             scaleValue={0.98}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="View order receipt"
-            accessibilityHint="Opens the order receipt"
+            accessibilityLabel={t('orders.viewReceipt')}
+            accessibilityHint={t('orders.viewReceiptHint')}
           >
-            <Text style={styles.receiptActionText}>View order receipt</Text>
+            <Text style={styles.receiptActionText}>{t('orders.viewReceipt')}</Text>
             <AppIcon concept="chevron-right" size={IconSize.xs} color={colors.brand} />
           </AnimatedPressable>
         )}
@@ -598,7 +605,7 @@ export function MarketplaceChatCard({
           <AppIcon name="shield-checkmark" size={IconSize.sm} color={colors.brand} />
         </View>
         <View style={styles.safetyContent}>
-          <Text style={styles.safetyHeadline}>Thryftverse Buyer Protection</Text>
+          <Text style={styles.safetyHeadline}>{t('safety.protectionTitle')}</Text>
           <Text style={styles.safetyBody}>{text}</Text>
         </View>
       </View>
@@ -733,6 +740,9 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,
       color: colors.textMuted,
+      // Eyebrow caps come from the style, not String.toUpperCase() — casing is
+      // a locale concern, not a string transform (i18n).
+      textTransform: 'uppercase',
     },
     offerUrgencyChip: {
       flexDirection: 'row',
@@ -806,10 +816,10 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: Space.xxs,
     },
     offerStatusAccepted: {
-      backgroundColor: `${colors.success}14`,
+      backgroundColor: colors.successSubtle,
     },
     offerStatusDeclined: {
-      backgroundColor: `${colors.danger}12`,
+      backgroundColor: colors.dangerSubtle,
     },
     offerStatusExpired: {
       backgroundColor: colors.surfaceAlt,
@@ -1095,7 +1105,7 @@ const createStyles = (colors: ThemeColors) =>
       alignSelf: 'center',
       width: '90%',
       maxWidth: 340,
-      backgroundColor: `${colors.brandSubtle ?? colors.surfaceAlt}`,
+      backgroundColor: colors.brandSubtle,
       borderRadius: Radius.md,
       padding: Space.smPlus,
       borderWidth: StyleSheet.hairlineWidth,

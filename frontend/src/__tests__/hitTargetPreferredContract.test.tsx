@@ -51,7 +51,7 @@ vi.mock('react-native-reanimated', () => {
     __esModule: true,
     default: Reanimated,
     ...Reanimated,
-    useSharedValue: (initial: unknown) => ({ value: initial }),
+    useSharedValue: (initial: unknown) => React.useRef({ value: initial }).current,
     useAnimatedStyle: (fn: unknown) => (typeof fn === 'function' ? (fn as () => unknown)() : {}),
     withSpring: (to: unknown) => to,
     withTiming: (to: unknown) => to,
@@ -83,6 +83,26 @@ const resolveStyle = (styleProp: unknown): Record<string, unknown> =>
   flatten(typeof styleProp === 'function' ? (styleProp as (s: { pressed: boolean }) => unknown)({ pressed: false }) : styleProp);
 
 describe('touch-target floor', () => {
+  it('restores the icon button scale if it becomes disabled while pressed', () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(<AppIconButton name="heart" accessibilityLabel="Save" />);
+    });
+    const pressableType = 'Pressable' as unknown as React.ElementType;
+    act(() => renderer.root.findByType(pressableType).props.onPressIn());
+    act(() => {
+      renderer.update(<AppIconButton name="heart" accessibilityLabel="Save" testID="pressed" />);
+    });
+    expect(resolveStyle(renderer.root.findByType(pressableType).props.style).transform).toEqual([{ scale: 0.97 }]);
+    act(() => {
+      renderer.update(<AppIconButton name="heart" accessibilityLabel="Save" disabled />);
+    });
+    // Render once more to read the mocked animated style after the effect.
+    act(() => {
+      renderer.update(<AppIconButton name="heart" accessibilityLabel="Save" disabled testID="disabled" />);
+    });
+    expect(resolveStyle(renderer.root.findByType(pressableType).props.style).transform).toEqual([{ scale: 1 }]);
+  });
   it('keeps 44 as the floor and 48 as the value default controls actually use', () => {
     expect(IconHitTarget.min).toBe(44);
     expect(IconHitTarget.preferred).toBe(48);

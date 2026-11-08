@@ -4,7 +4,10 @@ import test from 'node:test';
 // Real second-price proxy resolver the POST /auctions/:auctionId/bids route
 // delegates to inside its locked transaction — imported directly (it lives
 // in lib/ precisely so it is unit-testable without booting index.ts).
-import { resolveProxyBidPlan } from '../lib/auctionProxyBidding.js';
+import {
+  resolveMinimumNextBidGbp,
+  resolveProxyBidPlan,
+} from '../lib/auctionProxyBidding.js';
 
 // ── Canonical lifecycle resolver (mirrors resolveCanonicalLifecycle from index.ts) ──
 // Kept local to avoid importing index.ts which pulls in config.ts (requires env vars)
@@ -1136,6 +1139,29 @@ test('proxy: the defender increment honours max(min_increment, 0.01)', () => {
   });
   assert.equal(plan.rows[1].amountGbp, 70.01);
   assert.equal(plan.currentBidGbp, 70.01);
+});
+
+test('proxy: next-bid notification floor uses the post-resolution price tier', () => {
+  // At £49 the next bid step is £2. This takeover resolves at £51, where
+  // the next step is £5; carrying the pre-bid increment would tell the
+  // displaced bidder £53 even though the live route requires £56.
+  const plan = resolveProxyBidPlan({
+    bidderId: 'challenger',
+    amountGbp: 51,
+    maxBidGbp: null,
+    incrementGbp: 2,
+    topBidderId: 'incumbent',
+    topCeilingGbp: 49,
+  });
+
+  assert.equal(plan.currentBidGbp, 51);
+  assert.equal(
+    resolveMinimumNextBidGbp({
+      currentBidGbp: plan.currentBidGbp,
+      sellerMinIncrementGbp: 1,
+    }),
+    56,
+  );
 });
 
 test('proxy: minimum-bid validation still gates the entered amount (mirror)', () => {

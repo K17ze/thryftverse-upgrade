@@ -16,7 +16,6 @@
  * (`GET /streaming/sessions`, ended rows) and pushes another replay onto
  * the stack, keeping the deep-linkable /sessions/:id contract intact.
  */
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,

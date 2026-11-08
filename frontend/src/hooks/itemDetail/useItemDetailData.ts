@@ -24,6 +24,7 @@ import {
   ProductAnalytics,
 } from '../../platform/product';
 import { trackListingView } from '../../services/listingsApi';
+import { recordRecentlyViewed } from '../useRecentlyViewed';
 import { trackTelemetryEvent } from '../../lib/telemetry';
 import { track } from '../../analytics/track';
 
@@ -137,6 +138,20 @@ export function useItemDetailData(
         price: item.price,
       });
       trackListingView(item.id, { qualified: true }).catch(() => {});
+      // Feed the shared recently-viewed store so the PDP "Recently
+      // viewed" rail (and Home's module) reflect real visits. Best-effort
+      // — storage failures never break the screen. A listing without a
+      // real price is not recorded: the rail tile would have to invent
+      // or blank a price fact.
+      if (typeof item.price === 'number' && Number.isFinite(item.price) && item.price > 0) {
+        void recordRecentlyViewed({
+          id: item.id,
+          sellerId: item.sellerId ?? item.seller?.id ?? '',
+          title: item.title ?? 'Listing',
+          priceGbp: item.price,
+          imageUrl: item.images[0] ?? null,
+        });
+      }
     }
   }, [item?.id, sectionKey, position, reasonCode, personalised]);
 

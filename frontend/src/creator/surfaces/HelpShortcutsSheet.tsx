@@ -16,7 +16,7 @@ import { AppIcon } from '../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../controls/CreatorGlyph';
 import { IconSize } from '../../theme/iconTokens';
 import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
-import { Control, Space, Radius, FontFamily } from '../../theme/designTokens';
+import { Control, Space, Radius, FontFamily, LetterSpacing } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -225,4 +225,4 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
-    letterSpacing: 0.12 } });
+    letterSpacing: LetterSpacing.wide } });

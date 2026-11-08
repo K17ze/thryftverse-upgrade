@@ -218,7 +218,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   indicator: {
     position: 'absolute',
-    bottom: -Space.xs - 2,
+    bottom: -Space.xxs,
     left: Space.xs,
     height: 2.5,
     borderRadius: Radius.full,

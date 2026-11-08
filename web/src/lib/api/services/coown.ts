@@ -277,10 +277,15 @@ export interface CoOwnTaxDocument {
   endDate: string;
   timezone:'Europe/London';
   currency: 'GBP';
-  summary: { totalPurchasesGbpMinor: number; totalSalesGbpMinor: number; totalDistributionsGbpMinor: number; realizedPnlGbpMinor: number };
-  purchases: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number }>;
-  sales: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number }>;
-  distributions: Array<{ assetId: string; totalGbpMinor: number; count: number }>;
+  // C9: fee transparency + reinvest_failed visibility — optional so a
+  // pre-migration backend payload still parses; absent reads as zero.
+  summary: {
+    totalPurchasesGbpMinor: number; totalSalesGbpMinor: number; totalDistributionsGbpMinor: number; realizedPnlGbpMinor: number;
+    totalPurchaseFeesGbpMinor?: number; totalSaleFeesGbpMinor?: number; totalReinvestFailedGbpMinor?: number;
+  };
+  purchases: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number; feesGbpMinor?: number }>;
+  sales: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number; feesGbpMinor?: number }>;
+  distributions: Array<{ assetId: string; totalGbpMinor: number; count: number; reinvestFailedGbpMinor?: number; reinvestFailedCount?: number }>;
   generatedAt: string;
 }
 

@@ -2,7 +2,6 @@
  * GroupMembersRoleBadge — compact role chip rendered beside a member name.
  * Extracted verbatim from GroupMembersScreen's `roleBadge` render helper.
  */
-
 import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

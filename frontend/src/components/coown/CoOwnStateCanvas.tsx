@@ -8,6 +8,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { IconSize } from '../../theme/iconTokens';
+import { SkeletonBlock, SkeletonCircle } from '../flagship/skeleton/SkeletonPrimitives';
 
 export type CoOwnStateVariant =
   | 'loading'
@@ -129,9 +130,12 @@ export function CoOwnStateCanvas({
   if (variant === 'loading') {
     return (
       <View style={styles.center}>
-        <View style={styles.skeletonGraphic} />
-        <View style={styles.skeletonTitle} />
-        <View style={styles.skeletonSubtitle} />
+        {/* Geometry-matched placeholders on the shared SkeletonBlock grammar
+            (UX-polish audit P1-2): same 80/140×18/200×14 boxes as before,
+            now carrying the canonical shimmer sweep. */}
+        <SkeletonCircle size={80} />
+        <SkeletonBlock width={140} height={18} radius={Radius.sm} style={{ marginTop: Space.md }} />
+        <SkeletonBlock width={200} height={14} radius={Radius.sm} style={{ marginTop: Space.xs }} />
         <Text style={[styles.loadingText, { color: colors.textMuted }]}>
           {resolvedTitle}
         </Text>
@@ -200,27 +204,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     letterSpacing: TypographyV2.body.letterSpacing,
-  },
-  // Skeleton placeholders (match final layout geometry)
-  skeletonGraphic: {
-    width: 80,
-    height: 80,
-    borderRadius: Radius.full,
-    backgroundColor: colors.surfaceAlt,
-  },
-  skeletonTitle: {
-    width: 140,
-    height: 18,
-    borderRadius: Radius.sm,
-    marginTop: Space.md,
-    backgroundColor: colors.surfaceAlt,
-  },
-  skeletonSubtitle: {
-    width: 200,
-    height: 14,
-    borderRadius: Radius.sm,
-    marginTop: Space.xs,
-    backgroundColor: colors.surfaceAlt,
   },
   title: {
     fontSize: TypographyV2.sectionTitle.size,

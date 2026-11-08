@@ -9,7 +9,6 @@ vi.mock('../components/CachedImage', () => ({ CachedImage: () => null }));
 vi.mock('../components/ui/CoOwnNumericText', () => ({
   CoOwnNumericText: ({ value }: { value: number }) => React.createElement('Text', null, String(value)),
 }));
-
 import { CoOwnPositionCard } from '../components/coown/CoOwnPositionCard';
 import { CoOwnPortfolioPerformanceChart } from '../components/coown/CoOwnPortfolioPerformanceChart';
 import { PortfolioSummaryCard } from '../components/portfolio/PortfolioSummaryCard';

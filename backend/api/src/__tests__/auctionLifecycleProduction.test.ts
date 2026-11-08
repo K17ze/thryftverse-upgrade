@@ -23,15 +23,17 @@ import {
 } from '../lib/auctionClock.js';
 
 const PAST = new Date('2026-11-01T10:00:00.000Z');
+const BEFORE_PAST = new Date('2026-11-01T09:00:00.000Z');
 const NOW = new Date('2026-11-01T12:00:00.000Z');
 const FUTURE = new Date('2026-11-01T14:00:00.000Z');
+const AFTER_FUTURE = new Date('2026-11-01T15:00:00.000Z');
 
 function resolve(overrides: Partial<CanonicalLifecycleInput> = {}) {
   return resolveCanonicalLifecycle({
     cancelledAt: null,
     settledAt: null,
     winnerBidderId: null,
-    startsAt: PAST,
+    startsAt: BEFORE_PAST,
     endsAt: PAST,
     now: NOW,
     ...overrides,
@@ -81,12 +83,31 @@ test('absent or non-post-end statuses keep the original clock behaviour', () => 
   assert.equal(resolve({ status: 'live', winnerBidderId: null, endsAt: PAST }).lifecycle, 'ended');
   assert.equal(resolve({ status: 'live', winnerBidderId: 'u' }).terminalReason, 'buy_now');
   assert.equal(resolve({ status: 'cancelled_elsewhere', endsAt: PAST }).lifecycle, 'ended');
-  assert.equal(resolve({ status: undefined, endsAt: FUTURE, startsAt: FUTURE }).lifecycle, 'upcoming');
+  assert.equal(resolve({ status: undefined, endsAt: AFTER_FUTURE, startsAt: FUTURE }).lifecycle, 'upcoming');
   assert.equal(resolve({ status: 'Live', endsAt: FUTURE, startsAt: PAST }).lifecycle, 'live');
 });
 
 test('status matching is case- and whitespace-insensitive', () => {
   assert.equal(resolve({ status: '  Awaiting_Payment ' }).lifecycle, 'awaiting_payment');
+});
+
+test('invalid schedules fail closed instead of falling through to live', () => {
+  assert.throws(
+    () => resolve({ startsAt: 'not-a-timestamp' }),
+    /AUCTION_SCHEDULE_INVALID/,
+  );
+  assert.throws(
+    () => resolve({ endsAt: 'not-a-timestamp' }),
+    /AUCTION_SCHEDULE_INVALID/,
+  );
+  assert.throws(
+    () => resolve({ startsAt: FUTURE, endsAt: FUTURE }),
+    /AUCTION_SCHEDULE_INVALID/,
+  );
+  assert.throws(
+    () => resolve({ now: new Date(Number.NaN) }),
+    /AUCTION_SCHEDULE_INVALID/,
+  );
 });
 
 test('isPostAuctionLifecycle covers every closed state and nothing open', () => {

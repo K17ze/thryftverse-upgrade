@@ -9,6 +9,7 @@ import test from 'node:test';
 // correct.
 
 import crypto from 'node:crypto';
+import { isLocalCreatorMediaUri as isLocalUri } from '../services/creatorMediaUri.js';
 
 // ── Payload hash determinism ──────────────────────────────────────────
 // The orchestrator derives a SHA-256 payload hash from the canonical JSON
@@ -141,17 +142,14 @@ test('same key + different hash → conflict (fails closed)', () => {
 // uploaded and finalised before publish. This mirrors the poster-stories
 // standard and the old validateForPublish check.
 
-const LOCAL_URI_PREFIXES = ['file://', 'ph://', 'asset://', 'data:', 'content://', 'assets-library://'];
-
-function isLocalUri(uri: string): boolean {
-  return LOCAL_URI_PREFIXES.some((prefix) => uri.startsWith(prefix));
-}
-
 test('isLocalUri rejects all local URI schemes', () => {
   assert.ok(isLocalUri('file:///path/to/img.jpg'));
   assert.ok(isLocalUri('ph://asset/abc'));
   assert.ok(isLocalUri('asset://local/img.png'));
   assert.ok(isLocalUri('data:image/png;base64,...'));
+  assert.ok(isLocalUri('blob:https://app.example/0a12b3'));
+  assert.ok(isLocalUri('BLOB:https://app.example/0a12b3'));
+  assert.ok(isLocalUri('DaTa:image/png;base64,...'));
   assert.ok(isLocalUri('content://media/external/images/1'));
   assert.ok(isLocalUri('assets-library://id'));
 });

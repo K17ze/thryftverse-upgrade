@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, Pressable, RefreshControl, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { useNavigation } from '@react-navigation/native';
 import type { SharedValue } from 'react-native-reanimated';
-
 import { EmptyState } from '../EmptyState';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
@@ -21,12 +21,14 @@ import type { BrowseStyles } from './browseStyles';
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
 
 // Grid grammar (FeedLayout — the published source, wave-34 item 4): one 8pt
-// gutter and a 16pt page edge at every column count. The grid's container
-// inset derives from the same pair (edge − gap/2), and the skeleton mirrors
-// them so the loading → populated transition has no geometry shift.
+// gutter and a page edge that defaults to the 16pt keyline. The grid's
+// container inset derives from the same pair (edge − gap/2), and the
+// skeleton mirrors them so the loading → populated transition has no
+// geometry shift. The edge is window-size aware (eBay EBAY-003): the caller
+// passes the resolved window gutter so medium/expanded windows widen the
+// rail instead of staying pinned at the phone value.
 const GRID_CELL_GAP = FeedLayout.gridGap;
 const GRID_PAGE_EDGE = FeedLayout.gridEdgeMargin;
-const GRID_INSET = Math.max(GRID_PAGE_EDGE - GRID_CELL_GAP / 2, 0);
 
 interface BrowseResultsProps {
   styles: BrowseStyles;
@@ -51,6 +53,10 @@ interface BrowseResultsProps {
    *  computed against. The retired density switch is gone; column count is
    *  the token ladder's decision (VNT-024/059). */
   columns: number;
+  /** Page edge → tile visual edge. Defaults to the 16pt keyline; callers on
+   *  medium/expanded windows pass the window gutter (eBay EBAY-003) so the
+   *  rail widens with the window. The bleed inset derives from it. */
+  pageEdge?: number;
   onClearFilters: () => void;
   onRetryListings: () => void;
   /** Re-issues the failed backend-filtered request unchanged — the primary
@@ -89,6 +95,7 @@ export function BrowseResults({
   hasAnyFiltering,
   categoryId,
   columns,
+  pageEdge = GRID_PAGE_EDGE,
   onClearFilters,
   onRetryListings,
   onRetryBackend,
@@ -102,6 +109,9 @@ export function BrowseResults({
   onRetryPage }: BrowseResultsProps) {
   const navigation = useNavigation<any>();
   const { t } = useAppTranslation('browse');
+  // Container inset derives from the live page edge — header bleed and the
+  // skeleton must track whatever gutter the window class resolved.
+  const gridInset = Math.max(pageEdge - GRID_CELL_GAP / 2, 0);
 
   const renderBrowseLoadingState = () => (
     // Plain flex wrapper — MasonrySkeleton owns its own edge padding, so a
@@ -112,7 +122,7 @@ export function BrowseResults({
       <MasonrySkeleton
         numColumns={columns}
         itemCount={columns * 3}
-        horizontalPadding={GRID_PAGE_EDGE}
+        horizontalPadding={pageEdge}
         gap={GRID_CELL_GAP}
       />
     </View>
@@ -184,7 +194,7 @@ export function BrowseResults({
     <View style={{ flex: 1 }}>
       <RefreshIndicator scrollY={scrollY} isRefreshing={refreshing} topInset={40} />
         <PinterestMasonryGrid
-          listHeaderComponent={listHeaderComponent ? <View style={{ marginHorizontal: -GRID_INSET }}>{listHeaderComponent}</View> : undefined}
+          listHeaderComponent={listHeaderComponent ? <View style={{ marginHorizontal: -gridInset }}>{listHeaderComponent}</View> : undefined}
           listEmptyComponent={hasGrid ? undefined : content}
           scrollRef={scrollRef}
           onScroll={(event) => { scrollY.value = event.nativeEvent.contentOffset.y; }}
@@ -195,7 +205,7 @@ export function BrowseResults({
           onItemSaveLongPress={onItemSaveLongPress}
           isItemSaved={isItemSaved}
           gap={GRID_CELL_GAP}
-          horizontalPadding={GRID_PAGE_EDGE}
+          horizontalPadding={pageEdge}
           testIDPrefix="golden-browse-product-card"
           firstItemTestID="golden-browse-first-product"
           enableImagePrefetch
@@ -203,7 +213,7 @@ export function BrowseResults({
           isLoadingMore={isLoadingMore}
           hasMore={hasMore}
           refreshControl={
-            <RefreshControl
+            <AppRefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
               tintColor={colors.brand}

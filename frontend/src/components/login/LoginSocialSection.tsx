@@ -6,6 +6,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { createLoginScreenStyles } from './loginScreenStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 export interface LoginSocialSectionProps {
   socialLoading: 'google' | 'apple' | null;
@@ -42,7 +43,7 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
           alternative. Full-width labeled buttons, not icon circles. */}
       <View style={styles.socialDivider}>
         <View style={styles.socialDividerLine} />
-        <Text style={styles.socialDividerText} maxFontSizeMultiplier={1.3}>{t('signIn.orContinueWith')}</Text>
+        <Text style={styles.socialDividerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('signIn.orContinueWith')}</Text>
         <View style={styles.socialDividerLine} />
       </View>
 

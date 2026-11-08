@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Control } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import type { OrderAuthentication } from '../../services/commerceApi';
 import {
   orderAuthenticationPresentation,
@@ -57,10 +57,10 @@ function OrderAuthenticationSectionBase({
           decorative
         />
         <View style={styles.info}>
-          <Text style={[styles.label, themed.label]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.label, themed.label]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {presentation.label}
           </Text>
-          <Text style={[styles.detail, themed.detail]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.detail, themed.detail]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {presentation.detail}
           </Text>
         </View>

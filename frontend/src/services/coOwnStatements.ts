@@ -8,10 +8,15 @@ export interface CoOwnTaxDocument {
   endDate: string;
   timezone: 'Europe/London';
   currency: 'GBP';
-  summary: { totalPurchasesGbpMinor: number; totalSalesGbpMinor: number; totalDistributionsGbpMinor: number; realizedPnlGbpMinor: number };
-  purchases: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number }>;
-  sales: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number }>;
-  distributions: Array<{ assetId: string; totalGbpMinor: number; count: number }>;
+  // C9: fee transparency + reinvest_failed visibility. Optional so a
+  // pre-migration backend payload still parses — absent reads as zero.
+  summary: {
+    totalPurchasesGbpMinor: number; totalSalesGbpMinor: number; totalDistributionsGbpMinor: number; realizedPnlGbpMinor: number;
+    totalPurchaseFeesGbpMinor?: number; totalSaleFeesGbpMinor?: number; totalReinvestFailedGbpMinor?: number;
+  };
+  purchases: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number; feesGbpMinor?: number }>;
+  sales: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number; feesGbpMinor?: number }>;
+  distributions: Array<{ assetId: string; totalGbpMinor: number; count: number; reinvestFailedGbpMinor?: number; reinvestFailedCount?: number }>;
   generatedAt: string;
 }
 
@@ -32,13 +37,16 @@ export function coOwnTaxDocumentCsv(document: CoOwnTaxDocument): string {
   const rows: Array<Array<string | number>> = [
     ['Co-Own annual statement', document.taxYear], ['Timezone',document.timezone], ['Period starts', document.startDate], ['Period ends (exclusive)', document.endDate],
     ['Purchases GBP', (document.summary.totalPurchasesGbpMinor / 100).toFixed(2)],
+    ['Purchase fees GBP', ((document.summary.totalPurchaseFeesGbpMinor ?? 0) / 100).toFixed(2)],
     ['Sales GBP', (document.summary.totalSalesGbpMinor / 100).toFixed(2)],
+    ['Sale fees GBP', ((document.summary.totalSaleFeesGbpMinor ?? 0) / 100).toFixed(2)],
     ['Distributions GBP', (document.summary.totalDistributionsGbpMinor / 100).toFixed(2)],
+    ['Reinvest failed GBP', ((document.summary.totalReinvestFailedGbpMinor ?? 0) / 100).toFixed(2)],
     ['Realised P&L GBP', (document.summary.realizedPnlGbpMinor / 100).toFixed(2)],
-    [], ['Type', 'Asset ID', 'Amount GBP', 'Units', 'Count'],
-    ...document.purchases.map((row) => ['purchase', row.assetId, (row.totalGbpMinor / 100).toFixed(2), row.units, row.executionCount]),
-    ...document.sales.map((row) => ['sale', row.assetId, (row.totalGbpMinor / 100).toFixed(2), row.units, row.executionCount]),
-    ...document.distributions.map((row) => ['distribution', row.assetId, (row.totalGbpMinor / 100).toFixed(2), '', row.count]),
+    [], ['Type', 'Asset ID', 'Amount GBP', 'Fees GBP', 'Units', 'Count'],
+    ...document.purchases.map((row) => ['purchase', row.assetId, (row.totalGbpMinor / 100).toFixed(2), ((row.feesGbpMinor ?? 0) / 100).toFixed(2), row.units, row.executionCount]),
+    ...document.sales.map((row) => ['sale', row.assetId, (row.totalGbpMinor / 100).toFixed(2), ((row.feesGbpMinor ?? 0) / 100).toFixed(2), row.units, row.executionCount]),
+    ...document.distributions.map((row) => ['distribution', row.assetId, (row.totalGbpMinor / 100).toFixed(2), ((row.reinvestFailedGbpMinor ?? 0) / 100).toFixed(2), '', row.count]),
   ];
   return '\uFEFF' + rows.map((row) => row.map(cell).join(',')).join('\r\n');
 }

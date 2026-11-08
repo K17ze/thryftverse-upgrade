@@ -28,9 +28,9 @@ export function createSettingsScreenStyles() {
     healthPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xxs + 1,
+      gap: Space.xxsXs,
       paddingHorizontal: Space.sm,
-      paddingVertical: Space.xxs + 1,
+      paddingVertical: Space.xxsXs,
       borderRadius: Radius.full },
     healthPillText: {
       fontSize: TypographyV2.meta.size,

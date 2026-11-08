@@ -127,7 +127,7 @@ function createStyles(colors: ThemeColors) {
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: Space.xxsXs,
     marginTop: Space.xxs },
   metaText: {
     fontSize: TypographyV2.meta.size,
@@ -135,7 +135,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted },
   messageBtn: {
     minHeight: 34,
-    paddingHorizontal: 14,
+    paddingHorizontal: Space.md,
     borderRadius: Radius.xxl,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,

@@ -8,7 +8,7 @@ import { openProductDetail } from '../../../platform/product/openProductDetail';
 import { adjustListingPrice } from '../../../services/commerceApi';
 import { ConfirmationSheet } from '../../ConfirmationSheet';
 import { haptics } from '../../../utils/haptics';
-import { formatDateRange } from '../../../utils/dateFormat';
+import { formatDateRange, formatShortDate } from '../../../utils/dateFormat';
 import { t, getI18nLocale } from '../../../i18n';
 import type { SellerAnalyticsModel } from './useSellerAnalytics';
 
@@ -457,7 +457,7 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                           {formatFromFiat(event.previousPrice, 'GBP', { displayMode: 'fiat' })} → {formatFromFiat(event.newPrice, 'GBP', { displayMode: 'fiat' })}
                         </Text>
                         <Text style={[styles.priceHistoryDate, { color: colors.textMuted }]}>
-                          {new Date(event.changedAt).toLocaleDateString()}
+                          {formatShortDate(event.changedAt)}
                         </Text>
                       </View>
                     );

@@ -3,8 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { LetterSpacing, Radius, Space } from '../../theme/designTokens'
-import { TypographyV2 } from '../../theme/typography.v2';
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { formatRatePercent, percentNumberToRatio } from '../../utils/currency';
@@ -91,7 +91,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
           />
         </View>
         <View style={styles.identity}>
-          <Text style={[styles.category, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{categoryLabel}</Text>
+          <Text style={[styles.category, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{categoryLabel}</Text>
           <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2} maxFontSizeMultiplier={1.25}>{title}</Text>
           <View style={styles.unitPriceRow}>
             <Text style={[styles.unitPrice, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} maxFontSizeMultiplier={1.25}>{unitPriceLabel}</Text>
@@ -102,15 +102,15 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
 
       <View style={[styles.metricsRow, { borderTopColor: colors.border }]}>
         <View style={styles.metric}>
-          <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Units</Text>
+          <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Units</Text>
           <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{unitsOwned}</Text>
         </View>
         {ownershipPct != null ? <View style={styles.metric}>
-          <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Ownership</Text>
+          <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Ownership</Text>
           <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{formatRatePercent(percentNumberToRatio(ownershipPct), 2)}</Text>
         </View> : null}
         <View style={[styles.metric, styles.valueMetric]}>
-          <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Value</Text>
+          <Text style={[styles.metricLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Value</Text>
           <Text style={[styles.positionValue, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.25}>{positionValueLabel}</Text>
         </View>
       </View>
@@ -118,7 +118,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
       {attentionLabel ? (
         <View style={styles.attentionRow}>
           <AppIcon concept="error" size={IconSize.xs} color="warningText" decorative />
-          <Text style={[styles.attentionText, { color: colors.warningText }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{attentionLabel}</Text>
+          <Text style={[styles.attentionText, { color: colors.warningText }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{attentionLabel}</Text>
         </View>
       ) : null}
 
@@ -138,7 +138,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
               </Text>
             </View>
           ) : (
-            <Text style={[styles.performanceText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>Performance unavailable</Text>
+            <Text style={[styles.performanceText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Performance unavailable</Text>
           )}
           {progress != null ? <View style={[styles.progressTrack, { backgroundColor: colors.surfaceAlt }]}>
             <View style={[styles.progressFill, { width: `${progress}%`, backgroundColor: colors.textSecondary }]} />
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   identity: {
     flex: 1,
     minWidth: 0,
-    gap: 1,
+    gap: Space.xxs,
   },
   category: {
     fontSize: TypographyV2.meta.size,
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   performanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: Space.xxsXs,
   },
   performanceText: {
     fontSize: TypographyV2.meta.size,

@@ -8,7 +8,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/04 §A8 + 01 §4.
  */
-
 import React, { useState } from 'react';
 import {
   View,

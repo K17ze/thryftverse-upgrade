@@ -723,7 +723,7 @@ export async function performAutoRelist(
 
   await recordPublishExecution(db, gate.decision, result.listingId);
 
-  const notify =
+  const emitListingNotice =
     opts?.notify ??
     (async ({ sellerId, sourceListingId, listingId: newId, status }) => {
       const { queueUserNotification } = await import('./workerRuntime.js');
@@ -741,7 +741,7 @@ export async function performAutoRelist(
       });
     });
   try {
-    await notify({
+    await emitListingNotice({
       sellerId: preflight.seller_id,
       sourceListingId: listingId,
       listingId: result.listingId,
@@ -931,7 +931,7 @@ export async function activateScheduledListings(
     }
   }
 
-  const notify =
+  const emitListingNotice =
     opts?.notify ??
     (async ({ sellerId, listingId, kind }) => {
       const { queueUserNotification } = await import('./workerRuntime.js');
@@ -940,28 +940,31 @@ export async function activateScheduledListings(
           ? {
               title: 'Scheduled listing is live',
               body: 'Your scheduled listing has been published.',
-              eventType: 'listing_scheduled_activated',
             }
           : kind === 'held'
             ? {
                 title: 'Scheduled listing held for review',
                 body: 'Your scheduled listing was due to go live but is held for review.',
-                eventType: 'listing_scheduled_held',
               }
             : {
                 title: 'Scheduled listing could not be published',
                 body: 'Your scheduled listing was returned to drafts — it could not be published.',
-                eventType: 'listing_scheduled_blocked',
               };
-      await queueUserNotification({
+      const base = {
         userId: sellerId,
         title: copy.title,
         body: copy.body,
-        eventType: copy.eventType,
         payload: { listingId, kind },
         route: { screen: 'ManageListing', params: { listingId } },
         idempotencyKey: `listing-scheduled-${kind}-${listingId}`,
-      });
+      };
+      if (kind === 'activated') {
+        await queueUserNotification({ ...base, eventType: 'listing_scheduled_activated' });
+      } else if (kind === 'held') {
+        await queueUserNotification({ ...base, eventType: 'listing_scheduled_held' });
+      } else {
+        await queueUserNotification({ ...base, eventType: 'listing_scheduled_blocked' });
+      }
     });
 
   const sellerById = new Map<string, string>();
@@ -983,7 +986,7 @@ export async function activateScheduledListings(
       const sellerId = sellerById.get(listingId);
       if (!sellerId) continue;
       try {
-        await notify({ sellerId, listingId, kind });
+        await emitListingNotice({ sellerId, listingId, kind });
       } catch (notifyError) {
         logger.warn(
           { err: notifyError, listingId, kind },

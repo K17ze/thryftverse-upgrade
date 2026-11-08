@@ -1419,7 +1419,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.xs,
     backgroundColor: colors.overlay,
     paddingHorizontal: Space.smPlus,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.md },
   videoBadgeText: {
     color: colors.scrimTextPrimary,
@@ -1436,7 +1436,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.xs,
     backgroundColor: colors.overlay,
     paddingHorizontal: Space.smPlus,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.md },
   zoomHintIcon: {
     textShadowColor: colors.overlay,

@@ -354,6 +354,26 @@ export function applyQuickIncrement(
   return nextValue.toFixed(2);
 }
 
+/**
+ * G-14: absolute increment chips — eBay's "+£5 / +£10" grammar instead of
+ * percentage chips. `stepDisplayAmount` is the step already converted to
+ * the display currency; `fallbackMinimumDisplayAmount` is the server's
+ * minimumNextBid converted the same way. With a valid amount the chip
+ * ADDS the step; with an empty/invalid field it lands on the floor (a
+ * valid next bid), never below it.
+ */
+export function applyIncrementStep(
+  currentInput: string,
+  stepDisplayAmount: number,
+  fallbackMinimumDisplayAmount: number,
+): string {
+  const base = Number(currentInput);
+  if (Number.isFinite(base) && base > 0) {
+    return (base + stepDisplayAmount).toFixed(2);
+  }
+  return fallbackMinimumDisplayAmount.toFixed(2);
+}
+
 // ── Error mapping from API — PASS 7: correct auth copy, ambiguous classification ──
 
 export interface AuctionErrorDetails {

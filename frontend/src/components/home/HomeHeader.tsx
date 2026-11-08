@@ -11,7 +11,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Space, FontFamily, Control, Elevation, Stroke, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -92,7 +92,7 @@ export function HomeHeader({
 
       <View style={[styles.headerForeground, { paddingTop: insets.top + Space.xxs, paddingBottom: Space.sm }]}>
         <Reanimated.View style={[headerTitleStyle, styles.headerTitleWrap]}>
-          <Text style={styles.brandTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.3} accessibilityRole="header">Thryftverse</Text>
+          <Text style={styles.brandTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityRole="header">Thryftverse</Text>
           {isGuest ? (
             <Pressable
               onPress={() => navigation.navigate('AuthLanding')}
@@ -152,7 +152,7 @@ export function HomeHeader({
             <AppIcon concept="notification" size="lg" color="textPrimary" />
             {notificationCount > 0 && (
               <View style={styles.notificationBadge} pointerEvents="none" accessible={false}>
-                <Text style={styles.notificationBadgeText} maxFontSizeMultiplier={1.5}>
+                <Text style={styles.notificationBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
                   {notificationCount > 99 ? '99+' : notificationCount}
                 </Text>
               </View>

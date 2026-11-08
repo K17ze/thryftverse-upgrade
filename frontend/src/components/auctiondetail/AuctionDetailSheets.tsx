@@ -18,6 +18,7 @@ import { AuctionBidHistorySheet } from '../auction/AuctionBidHistorySheet';
 import { AuctionRetractBidSheet } from '../auction/AuctionRetractBidSheet';
 import { AuctionRulesSheet } from '../auction/AuctionRulesSheet';
 import { AuctionSellerActions } from '../auction/AuctionSellerActions';
+import { useAuctionBidTerms } from '../auction/AuctionBidTermsContext';
 import type { AuctionConfirmationRequest } from '../../hooks/useAuctionDetail';
 import type { ProductSocialState } from '../../platform/product';
 import type { AuctionEffectiveState } from '../../hooks/useServerClock';
@@ -79,11 +80,16 @@ interface Props {
   onViewBids: () => void;
   onCancelAuction: () => void;
   isCancelLoading: boolean;
+  /** G-07 end-early — sells a live auction to its high bidder. */
+  onEndEarlyAuction: () => void;
+  isEndEarlyLoading: boolean;
   onDismissRules: () => void;
   onMediaIndexChange: (index: number) => void;
   onCloseMediaViewer: () => void;
   cancelAuctionConfirmation: AuctionConfirmationRequest | null;
+  endEarlyAuctionConfirmation: AuctionConfirmationRequest | null;
   onDismissConfirmation: () => void;
+  onDismissEndEarlyConfirmation: () => void;
   // Bidder retract — reason-sheet state owned by useAuctionDetail.
   onRetractBid: (bid: AuctionBidActivity) => void;
   retractTarget: AuctionBidActivity | null;
@@ -138,11 +144,15 @@ export function AuctionDetailSheets({
   onViewBids,
   onCancelAuction,
   isCancelLoading,
+  onEndEarlyAuction,
+  isEndEarlyLoading,
   onDismissRules,
   onMediaIndexChange,
   onCloseMediaViewer,
   cancelAuctionConfirmation,
+  endEarlyAuctionConfirmation,
   onDismissConfirmation,
+  onDismissEndEarlyConfirmation,
   onRetractBid,
   retractTarget,
   retractError,
@@ -153,6 +163,11 @@ export function AuctionDetailSheets({
   const navigation = useNavigation<NavT>();
   const { formatFromFiat } = useFormattedPrice();
   const { currencyCode, fxRates } = useCurrencyContext();
+  // Server-projected effective bid step — the bid sheet's increment
+  // chips multiply THIS so they can never promise a step the route
+  // refuses (G-14/G-25).
+  const bidTerms = useAuctionBidTerms();
+  const minIncrementGbp = bidTerms?.auction.minIncrementGbp;
 
   const {
     isSeller,
@@ -192,6 +207,7 @@ export function AuctionDetailSheets({
           imageUrl: auction.imageUrl,
           currentBidGbp: auction.currentBidGbp,
           minimumNextBidGbp: auction.minimumNextBidGbp,
+          minIncrementGbp,
           endsAt: auction.endsAt,
           sellerName: auction.seller.displayName ?? auction.seller.username,
           effectiveState: effectiveState ?? 'upcoming',
@@ -300,6 +316,11 @@ export function AuctionDetailSheets({
 
         onCancel={isLive || isUpcoming ? onCancelAuction : undefined}
         cancelPending={isCancelLoading}
+        // G-07: end-early sells to the high bidder — only meaningful on a
+        // live lot that already has bids; a bidless lot's honest end is
+        // cancel (the route refuses NO_BIDS regardless).
+        onEndEarly={isLive && auction.bidCount > 0 ? onEndEarlyAuction : undefined}
+        endEarlyPending={isEndEarlyLoading}
       />
 
       {/* ── How bidding works bottom sheet ── */}
@@ -345,6 +366,21 @@ export function AuctionDetailSheets({
           if (req) void req.onConfirm();
         }}
         variant={cancelAuctionConfirmation?.variant ?? 'danger'}
+      />
+
+      <ConfirmationSheet
+        visible={!!endEarlyAuctionConfirmation}
+        onDismiss={onDismissEndEarlyConfirmation}
+        title={endEarlyAuctionConfirmation?.title ?? ''}
+        message={endEarlyAuctionConfirmation?.message}
+        confirmLabel={endEarlyAuctionConfirmation?.confirmLabel}
+        cancelLabel={endEarlyAuctionConfirmation?.cancelLabel}
+        onConfirm={() => {
+          const req = endEarlyAuctionConfirmation;
+          onDismissEndEarlyConfirmation();
+          if (req) void req.onConfirm();
+        }}
+        variant={endEarlyAuctionConfirmation?.variant ?? 'danger'}
       />
     </>
   );

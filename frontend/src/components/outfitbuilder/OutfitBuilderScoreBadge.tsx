@@ -51,8 +51,8 @@ export const OutfitBuilderScoreBadge = React.memo(OutfitBuilderScoreBadgeImpl);
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   badge: {
-    width: Space.xl + Space.sm,
-    height: Space.xl + Space.sm,
+    width: Space.xlXxl,
+    height: Space.xlXxl,
     borderRadius: Radius.xxl,
     borderWidth: Stroke.emphasis,
     justifyContent: 'center',

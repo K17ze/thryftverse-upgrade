@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useBucketedServerClock } from '../useServerClock';
+import { useDebouncedValue } from '../useDebouncedValue';
+import { useRealtimeSafe } from '../../platform/realtime/RealtimeProvider';
 import {
   getAuctionHome,
   getAuctionFacets,
@@ -47,13 +49,26 @@ export function useAuctionHomeData({
 
   const [browseRefreshTick, setBrowseRefreshTick] = useState(0);
 
+  // Debounce arm ticks — the shared useDebouncedValue consumes a value, not
+  // an action, so each trigger bumps a counter and an effect on the debounced
+  // counter performs the trailing-edge work (same 2500ms/300ms windows the
+  // hand-rolled setTimeouts kept).
+  const [realtimeTick, setRealtimeTick] = useState(0);
+  const [facetsTick, setFacetsTick] = useState(0);
+
   const { secondClock, minuteClock, resync, needsResync, markResyncFailed, clearResyncFailed } = useBucketedServerClock(homeData.serverNow);
 
   const requestIdRef = useRef(0);
 
-  const fetchHome = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchHome = useCallback(async (opts?: { silent?: boolean }) => {
+    // Silent refreshes (realtime-triggered) update the rails in place —
+    // a market tick must never flash the full-screen loader over cards
+    // the user is already reading.
+    const silent = opts?.silent === true;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     const reqId = ++requestIdRef.current;
     try {
       const response = await getAuctionHome();
@@ -81,7 +96,9 @@ export function useAuctionHomeData({
       }
     } catch (err) {
       if (reqId === requestIdRef.current) {
-        setError('Unable to load auctions');
+        if (!silent) {
+          setError('Unable to load auctions');
+        }
         markResyncFailed();
       }
     } finally {
@@ -105,6 +122,56 @@ export function useAuctionHomeData({
       void fetchHome();
     }
   }, [needsResync, fetchHome]);
+
+  // ── G-10: realtime auction home ──
+  // `auctions.market` is the public market-wide topic — every bid, fold,
+  // going-live and settlement transition already publishes there. Until
+  // now home only refreshed on focus, pull, or clock resync, so a bid
+  // placed while the screen sat open left stale prices on the rails.
+  // Subscribe and trailing-debounce a SILENT refetch: the rails converge
+  // to server truth within ~2.5s of activity without a loading flash.
+  const realtimeClient = useRealtimeSafe()?.client;
+  useEffect(() => {
+    if (!realtimeClient) return;
+    realtimeClient.subscribe(['auctions.market']);
+    // Events that can change what the home rails render. Lifecycle
+    // transitions (going_live/awaiting_payment/reserve_not_met/cancelled)
+    // move lots between rails; bid/prebid events change prices and counts.
+    const MARKET_HOME_EVENTS = new Set([
+      'auction.created',
+      'auction.bid.created',
+      'auction.bid.retracted',
+      'auction.prebid.updated',
+      'auction.prebid.folded',
+      'auction.going_live',
+      'auction.awaiting_payment',
+      'auction.reserve_not_met',
+      'auction.cancelled',
+      'auction.sold',
+      'auction.settled',
+      'auction.payment_expired',
+      'auction.second_chance_offered',
+    ]);
+    const unsubscribe = realtimeClient.on('auctions.market', (event) => {
+      const type = (event as { type?: unknown } | null)?.type;
+      if (typeof type !== 'string' || !MARKET_HOME_EVENTS.has(type)) return;
+      // Each qualifying event re-arms the 2500ms trailing debounce below.
+      setRealtimeTick((tick) => tick + 1);
+    });
+    return () => {
+      unsubscribe();
+      realtimeClient.unsubscribe(['auctions.market']);
+    };
+  }, [realtimeClient]);
+
+  // Silent refetch 2500ms after the last qualifying market event — the same
+  // trailing edge the hand-rolled per-event setTimeout kept. Tick 0 means no
+  // event has arrived yet, so the mount commit never fetches.
+  const debouncedRealtimeTick = useDebouncedValue(realtimeTick, 2500);
+  useEffect(() => {
+    if (debouncedRealtimeTick === 0) return;
+    void fetchHome({ silent: true });
+  }, [debouncedRealtimeTick, fetchHome]);
 
   // ── Fetch server-driven facets when the filter sheet opens ──
   // Provides canonical category list + price range + status counts
@@ -142,6 +209,12 @@ export function useAuctionHomeData({
   // object a dependency.
   const draftRef = useRef(draftBrowse);
   draftRef.current = draftBrowse;
+  // Latest sheet visibility for the debounced fetch below — the hand-rolled
+  // version cancelled its timer on close via effect cleanup; the shared
+  // debounce has no per-subscriber cancel, so the fetch effect re-checks
+  // visibility at fire time instead.
+  const facetsVisibleRef = useRef(filterSheetVisible);
+  facetsVisibleRef.current = filterSheetVisible;
   const facetsKey = `${draftBrowse.scope}|${draftBrowse.query ?? ''}|${draftBrowse.categories.join(',')}|${draftBrowse.priceMin ?? ''}|${draftBrowse.priceMax ?? ''}`;
   useEffect(() => {
     // Invalidate immediately, including the debounce window and dismissal.
@@ -150,14 +223,27 @@ export function useAuctionHomeData({
     // Keep category labels stable while refreshing; consumers suppress counts
     // while facetsLoading is true. Failed requests clear facets in the catch.
     setFacetsLoading(filterSheetVisible);
-    if (!filterSheetVisible) return;
-    // Debounce — 300ms collapses a tap burst into one request.
-    const handle = setTimeout(() => void fetchFacets(draftRef.current), 300);
+    // Every signature/visibility change re-arms the 300ms trailing debounce —
+    // bumping unconditionally (open or closed) keeps a settle-back to a
+    // previously-fetched signature from stranding facetsLoading on true.
+    setFacetsTick((tick) => tick + 1);
     return () => {
-      clearTimeout(handle);
+      // Same invalidation the hand-rolled cleanup ran on dep change/unmount:
+      // a response for a superseded selection must never publish.
       facetsReqIdRef.current += 1;
     };
-  }, [filterSheetVisible, facetsKey, fetchFacets]);
+  }, [filterSheetVisible, facetsKey]);
+
+  // Debounce — 300ms collapses a tap burst into one request, fired from an
+  // effect on the debounced tick exactly like the hand-rolled setTimeout did.
+  // The tick (not the key string) is debounced so a signature that changes
+  // and settles back within the window still issues its fetch.
+  const debouncedFacetsTick = useDebouncedValue(facetsTick, 300);
+  useEffect(() => {
+    if (debouncedFacetsTick === 0) return;
+    if (!facetsVisibleRef.current) return;
+    void fetchFacets(draftRef.current);
+  }, [debouncedFacetsTick, fetchFacets]);
 
   return {
     homeData,

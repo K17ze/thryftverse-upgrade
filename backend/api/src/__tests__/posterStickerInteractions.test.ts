@@ -11,7 +11,8 @@
  *  4. POST /notifications/preferences — method alias for the existing PUT,
  *     because native clients POST preference writes.
  *
- * index.ts is a megafile with no injectable app factory, so these are
+ * poster-stories/stickers/frames/highlights routes now live in
+ * routes/posterStories.ts (extracted from index.ts), so these are
  * source-slice contract assertions in the wave4ContractClosure style; the
  * notifications alias additionally gets an inject test in
  * routes/notifications.test.ts where registerNotificationRoutes is
@@ -29,27 +30,27 @@ const srcRoot = path.resolve(here, "..");
 const repoSrc = (rel: string) =>
   readFileSync(path.join(srcRoot, rel), "utf8").replace(/\s+/g, " ");
 
-const index = repoSrc("index.ts");
+const posterStories = repoSrc("routes/posterStories.ts");
 const notifications = repoSrc("routes/notifications.ts");
 
 /** POST /poster-stickers/:stickerId/poll-vote handler body. */
-const pollSection = index.slice(
-  index.indexOf("app.post('/poster-stickers/:stickerId/poll-vote'"),
-  index.indexOf("app.post('/poster-stickers/:stickerId/quiz-vote'"),
+const pollSection = posterStories.slice(
+  posterStories.indexOf("app.post('/poster-stickers/:stickerId/poll-vote'"),
+  posterStories.indexOf("app.post('/poster-stickers/:stickerId/quiz-vote'"),
 );
 assert.ok(pollSection.length > 0, "poll-vote section must be locatable");
 
 /** POST /poster-stickers/:stickerId/quiz-vote handler body. */
-const quizSection = index.slice(
-  index.indexOf("app.post('/poster-stickers/:stickerId/quiz-vote'"),
-  index.indexOf("app.post('/poster-stickers/:stickerId/answer'"),
+const quizSection = posterStories.slice(
+  posterStories.indexOf("app.post('/poster-stickers/:stickerId/quiz-vote'"),
+  posterStories.indexOf("app.post('/poster-stickers/:stickerId/answer'"),
 );
 assert.ok(quizSection.length > 0, "quiz-vote section must be locatable");
 
 /** POST /poster-stickers/:stickerId/answer handler body. */
-const answerSection = index.slice(
-  index.indexOf("app.post('/poster-stickers/:stickerId/answer'"),
-  index.indexOf("app.get('/poster-stories/:storyId/activity'"),
+const answerSection = posterStories.slice(
+  posterStories.indexOf("app.post('/poster-stickers/:stickerId/answer'"),
+  posterStories.indexOf("app.get('/poster-stories/:storyId/activity'"),
 );
 assert.ok(answerSection.length > 0, "answer section must be locatable");
 

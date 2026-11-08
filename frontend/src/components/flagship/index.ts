@@ -58,4 +58,4 @@ export {
   CheckoutSkeleton,
   ProfileSkeleton as FlagshipProfileSkeleton,
 } from './skeleton/SkeletonLayouts';
-export { useSkeletonShimmer } from './skeleton/useSkeletonShimmer';
+export { SHIMMER_SWEEP, useShimmerSweep, ShimmerSweepOverlay } from './skeleton/shimmerSweep';

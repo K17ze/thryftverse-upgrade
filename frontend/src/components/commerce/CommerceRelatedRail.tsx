@@ -142,7 +142,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
  },
   scrollContent: {
     paddingHorizontal: Space.md,
-    gap: Space.sm + Space.xs },
+    gap: Space.smMd },
   card: {
     width: CommerceLayout.relatedCardWidth },
   cardPressed: {

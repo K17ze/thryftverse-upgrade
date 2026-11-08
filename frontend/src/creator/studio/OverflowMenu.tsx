@@ -8,16 +8,14 @@
  *
  * @module OverflowMenu
  */
-
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Space, Radius, Typography, Elevation, Control } from '../../theme/designTokens';
+import { Space, Radius, Typography, Elevation, Control, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { PressScale } from '../shared/CreatorAnimations';
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from '../controls/CreatorGlyph';
-
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 
@@ -253,7 +251,7 @@ export default OverflowMenu;
 const styles = StyleSheet.create({
   overflowBackdrop: {
     ...StyleSheet.absoluteFill,
-    zIndex: 200 },
+    zIndex: ZIndex.dropdown }, // menu stratum: above sticky chrome, below modal sheets
   overflowMenu: {
     position: 'absolute',
     minWidth: 220,

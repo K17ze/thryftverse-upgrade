@@ -175,11 +175,15 @@ export function auctionDraftFingerprint(fields: AuctionDraftFields, extra: {
   listingId: string;
   startInMinutes: number;
   durationHours: number;
+  /** G-13: the anti-sniping preset is part of the draft — toggling it
+   *  must mint a fresh idempotency key like any other field edit. */
+  antiSnipingMode?: string;
 }): string {
   return [
     extra.listingId,
     extra.startInMinutes,
     extra.durationHours,
+    extra.antiSnipingMode ?? '',
     fields.startingBidInput.trim(),
     fields.reservePriceInput.trim(),
     fields.buyNowEnabled ? '1' : '0',

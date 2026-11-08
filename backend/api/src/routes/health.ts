@@ -211,7 +211,9 @@ export const registerHealthRoutes = ({
     }
 
     try {
-      const decisionResponse = await fetch(`${config.decisionServiceUrl}/health`);
+      const decisionResponse = await fetch(`${config.decisionServiceUrl}/health`, {
+        signal: AbortSignal.timeout(config.decisionServiceTimeoutMs),
+      });
       if (!decisionResponse.ok) {
         throw new Error(`Decision service responded ${decisionResponse.status}`);
       }

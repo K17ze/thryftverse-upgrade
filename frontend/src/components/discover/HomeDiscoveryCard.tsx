@@ -1,6 +1,6 @@
 /** Media-led commerce tile. Likes and collection saves are separate actions. */
-
 import React from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { DiscoveryMediaPager } from './DiscoveryMediaPager';
 import {
   View,
@@ -20,7 +20,8 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { useProductSave } from '../../hooks/useProductSave';
 import { SaveToCollectionModal } from '../closet/SaveToCollectionModal';
 import { recordPromotionClick } from '../../services/promotionsApi';
-import { Space, FontFamily, Control, GlyphShadow, Radius } from '../../theme/designTokens';
+import { Space, FontFamily, GlyphShadow, Radius } from '../../theme/designTokens';
+import { IconHitTarget } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
 
@@ -67,7 +68,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
     if (item.routeId && !isWishlisted) {
       // Double-tap adds a like; the bookmark owns collection saves.
       toggleWishlist(item.routeId);
-      haptic.success();
+      haptic.patterns.like();
     }
   }, [item.routeId, isWishlisted, toggleWishlist, haptic]);
 
@@ -171,7 +172,42 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
             </SharedTransitionView>
           </DoubleTapHeart>
 
-          {/* Save glyph — 44pt transparent hit area, 22pt visible icon */}
+          {/* Bottom scrim + on-image price — DEP-008/011/014: the references
+              reserve no permanent text height for money; the price rides the
+              media on a bottom gradient (8dp side inset, 10dp off the bottom
+              edge — both published Space rungs), with the discount encoded as
+              the fixed 12dp price-tag glyph beside the struck-through original
+              (DEP-010 `discountPriceTagSmall`). Same grammar the discovery
+              tile and the closet mosaic paint. */}
+          <LinearGradient
+            colors={['transparent', colors.mediaOverlayScrim]}
+            locations={[0.5, 1]}
+            style={styles.bottomScrim}
+            pointerEvents="none"
+          />
+          <View style={[styles.priceOverlay, hasGallery && styles.priceOverlayClearPager]} pointerEvents="none">
+            <View style={styles.priceRowOnMedia}>
+              {formattedOriginalPrice ? (
+                // The reference's small sale tag — a fixed micro price-tag
+                // glyph inline in the price row, beside the struck-through
+                // original (DEP-010 `discountPriceTagSmall` / DEP-014
+                // `saleIcon` 12×12). Never a corner badge, never a
+                // fabricated percentage.
+                <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
+              ) : null}
+              <Text style={styles.priceOnMedia} numberOfLines={1}>
+                {formattedPrice}
+              </Text>
+              {formattedOriginalPrice && (
+                <Text style={styles.priceWasOnMedia} numberOfLines={1}>
+                  {formattedOriginalPrice}
+                </Text>
+              )}
+            </View>
+          </View>
+
+          {/* Save glyph — 48pt transparent hit area (DEP-012/DEP-063), 24pt
+              visible icon, no resting plate */}
           <Pressable
             onPress={handleSavePress}
             onLongPress={(event) => { event.stopPropagation(); organize(); }}
@@ -186,7 +222,9 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
             <AppIcon
               concept="save"
               focused={saved}
-              size="standard"
+              // DEP-012's measured card glyph is 24dp — `lg` is the scale's
+              // 24pt stop; the 48dp pad stays on the wrapping Pressable.
+              size="lg"
               color="scrimTextPrimary"
               glyphStyle={styles.saveGlyph}
               decorative
@@ -196,7 +234,9 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
 
         </View>
 
-        {/* ── Identity + payable price below media for every media type ── */}
+        {/* ── Identity below media — the price now rides the media itself
+            (DEP-008/011/014), so this block keeps disclosure + identity +
+            context only. ── */}
         <View style={styles.meta} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
             accessibilityLabel={hasGallery ? accessibilityLabel : undefined} onAccessibilityTap={() => handleTilePress()}>
             {/* Paid-placement disclosure — server-stamped verbatim. Quiet
@@ -206,26 +246,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                 {item.disclosure}
               </Text>
             ) : null}
-            {/* Card text stack — price first (the deal signal), then the
-                title, then secondary meta. Depop/eBay rhythm. */}
             <View style={styles.metaInfoRow}>
-              <View style={styles.priceRow}>
-                {formattedOriginalPrice ? (
-                  // The reference's small sale tag — a fixed micro price-tag
-                  // glyph inline in the price row, beside the struck-through
-                  // original (DEP-010 `discountPriceTagSmall` / DEP-014
-                  // `saleIcon` 12×12). Same grammar the browse card ships.
-                  <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
-                ) : null}
-                <Text style={styles.price}>
-                  {formattedPrice}
-                </Text>
-                {formattedOriginalPrice && (
-                  <Text style={styles.priceOriginal}>
-                    {formattedOriginalPrice}
-                  </Text>
-                )}
-              </View>
               {likesLabel && (
                 <View style={styles.likesRow} pointerEvents="none">
                   <AppIcon concept="heart" variant="filled" size="micro" color="textMuted" decorative />
@@ -293,13 +314,15 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FontFamily.medium,
       color: colors.textMuted,
       letterSpacing: TypographyV2.meta.letterSpacing } as TextStyle,
-    // Save glyph: 44pt transparent hit area, 22pt visible icon, top-right
+    // Save glyph: 48pt transparent hit area (DEP-012/DEP-063 — the
+    // references' card favourite sits under a 48dp pad while the glyph
+    // stays small), 24pt visible icon, top-right. No resting plate.
     saveButton: {
       position: 'absolute',
       top: Space.xs,
       right: Space.xs,
-      width: Control.hit,
-      height: Control.hit,
+      width: IconHitTarget.preferred,
+      height: IconHitTarget.preferred,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: 'transparent',
@@ -307,6 +330,60 @@ const createStyles = (colors: ThemeColors) =>
     saveGlyph: {
       ...GlyphShadow.glyph,
       textShadowColor: colors.shadow },
+    // ── On-media price strip — DEP-008/011/014 grammar shared with
+    //    ProductDiscoveryTile: the scrim exists solely to make the on-image
+    //    price legible; the below-media block keeps identity only. ──
+    // Bottom scrim — DEP-008's bottom-band gradient, interpolated between
+    // the legacy card's 60%-of-media band and the modular tile's fixed 40dp
+    // band; the stagger's sibling tiles paint the same bottom-half ramp.
+    bottomScrim: {
+      ...StyleSheet.absoluteFill },
+    // On-image price strip — DEP-011's measured inset: 8dp from the media's
+    // side edges (Space.sm) and 10dp off the bottom edge (Space.smPlus);
+    // both are published Space rungs, so the measured geometry lands on
+    // the scale exactly.
+    priceOverlay: {
+      position: 'absolute',
+      left: Space.sm,
+      right: Space.sm,
+      bottom: Space.smPlus },
+    // Gallery tiles reserve the pager counter's corner — the "NN / NN" chip
+    // sits bottom-right (~56pt incl. its own insets); the price row wraps
+    // inside the narrower measure instead of colliding with it.
+    priceOverlayClearPager: {
+      right: Space.xxl + Space.sm },
+    priceRowOnMedia: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xxs,
+      flexWrap: 'wrap' },
+    // Price: the named grid-money role — priceGrid (15/21/600, tabular) —
+    // now rendered in fixed on-scrim white over the bottom gradient.
+    // DEP-067 notes Depop's price emphasis comes through weight and a
+    // pinned row rather than a larger type rung.
+    priceOnMedia: {
+      fontSize: TypographyV2.priceGrid.size,
+      lineHeight: TypographyV2.priceGrid.lineHeight,
+      fontFamily: FontFamily.semibold,
+      color: colors.scrimTextPrimary,
+      fontVariant: ['tabular-nums'],
+      letterSpacing: TypographyV2.priceGrid.letterSpacing,
+      textShadowColor: colors.overlay,
+      textShadowOffset: { width: 0, height: 1 },
+      textShadowRadius: 3 } as TextStyle,
+    // Struck original — meta rung, secondary on-scrim ink, line-through.
+    // The discount itself is encoded by the 12dp price-tag glyph beside it
+    // (DEP-010), never as a fabricated percentage badge.
+    priceWasOnMedia: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: FontFamily.regular,
+      color: colors.scrimTextSecondary,
+      textDecorationLine: 'line-through',
+      fontVariant: ['tabular-nums'],
+      textShadowColor: colors.overlay,
+      textShadowOffset: { width: 0, height: 1 },
+      textShadowRadius: 3 } as TextStyle,
     // ── Below-media metadata ──
     meta: {
       paddingTop: Space.xsSm,
@@ -320,8 +397,8 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       letterSpacing: TypographyV2.meta.letterSpacing } as TextStyle,
-    // Identity: 14sp, medium weight, max 2 lines — sits one hairline beat
-    // under the price row (price → title → meta rhythm).
+    // Identity: 14sp, medium weight, max 2 lines — the first text element
+    // under the media now that the price rides the scrim.
     identity: {
       fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight,
@@ -329,34 +406,12 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
       letterSpacing: TypographyV2.body.letterSpacing,
       marginTop: Space.xxs } as TextStyle,
-    // Price row: current price + optional strikethrough original
-    priceRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'baseline',
-      gap: Space.xs,
-      flexShrink: 1 },
     metaInfoRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'baseline',
       columnGap: Space.sm,
       rowGap: Space.xxs },
-    // Price: the named grid-money role — priceGrid (15/21/600, tabular).
-    price: {
-      fontSize: TypographyV2.priceGrid.size,
-      lineHeight: TypographyV2.priceGrid.lineHeight,
-      fontFamily: FontFamily.semibold,
-      color: colors.textPrimary,
-      fontVariant: ['tabular-nums'],
-      letterSpacing: TypographyV2.priceGrid.letterSpacing } as TextStyle,
-    priceOriginal: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: FontFamily.regular,
-      color: colors.textMuted,
-      textDecorationLine: 'line-through',
-      fontVariant: ['tabular-nums'] } as TextStyle,
     // Context: 12sp, secondary color, max one fact
     contextText: {
       fontSize: TypographyV2.meta.size,

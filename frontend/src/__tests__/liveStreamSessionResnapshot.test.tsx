@@ -101,7 +101,6 @@ vi.mock('../platform/realtime', () => ({
   useRealtimeSafe: () => ({ client: fakeRealtimeClient, connectionState: 'connected' }),
   getRealtimeClient: () => fakeRealtimeClient,
 }));
-
 import { useLiveStreamSession } from '../hooks/livestream/useLiveStreamSession';
 import type { LiveLot, LiveStream } from '../services/liveShoppingApi';
 

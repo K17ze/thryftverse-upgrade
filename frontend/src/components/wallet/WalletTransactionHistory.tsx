@@ -5,7 +5,8 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  RefreshControl } from 'react-native';
+   } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -13,6 +14,7 @@ import { Control, Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi';
 import { formatRelativeTime, formatDayLabel } from '../../utils/dateFormat';
+import { formatCoOwnIze } from '../../utils/currency';
 import { getLedgerKindMeta, isSupportedLedgerCurrency } from './ledgerViewModels';
 import { useStore } from '../../store/useStore';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -158,8 +160,11 @@ export function WalletTransactionHistory({
     // and must never reach a major-unit formatter. Sign is explicit: debits
     // render "−£x" — the previous Math.abs() made debits look like credits.
     const sign = isPositive ? '+' : '\u2212';
+    // 1ZE amounts go through the shared currency formatter — reader-locale
+    // grouping at the ledger's 3-decimal precision — not a bare toFixed,
+    // which writes dot-decimal ungrouped for every reader.
     const amountText = item.asset === '1ZE'
-      ? `${sign}${Math.abs(item.amountDisplay).toFixed(3)} 1ZE`
+      ? `${sign}${formatCoOwnIze(Math.abs(item.amountDisplay), 3)}`
       : `${sign}${formatFromFiat(Math.abs(item.amountDisplay), isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' })}`;
 
     // Direction-aware icon color: inflows use success, outflows use textPrimary,
@@ -278,7 +283,7 @@ export function WalletTransactionHistory({
         getItemType={getItemType}
         drawDistance={2000}
         overrideProps={{ initialDrawBatchSize: 6 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />}
+        refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -321,7 +326,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       paddingVertical: Space.smPlus,
       gap: Space.smPlus,
-      minHeight: 56 },
+      minHeight: Control.row },
     txContent: {
       flex: 1,
       gap: Space.xxs },

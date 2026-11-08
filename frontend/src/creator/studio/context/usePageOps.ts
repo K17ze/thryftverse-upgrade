@@ -4,7 +4,8 @@ import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/proj
 import { updateLayerInPage } from '../../core/projectStore/composition';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 import { reflowOverlayTimeRanges } from '../../poster/timeline/TimelineDocOps';
-import { createStableId, makeStableId } from '../../../utils/createStableId';
+import { makeStableId } from '../../../utils/createStableId';
+import { duplicatePageGraph } from '../../core/projectStore/composition/duplicatePage';
 import { MAX_PAGES } from './constants';
 import { layerEditHistoryKey, type HistoryCoalescing } from '../../core/projectStore/history';
 
@@ -39,36 +40,39 @@ export function usePageOps({
   setSelectedLayerId,
 }: UsePageOpsOptions): UsePageOps {
   const addPage = useCallback(() => {
+    // Guard the follow-up writes, not just the updater: when the add is
+    // rejected at MAX_PAGES, the index bump must not run — an out-of-range
+    // activePageIndex crashes page-indexed readers (copyLayer's
+    // `pages[i].layers`, the composer's `document.pages[activePageIndex]`).
+    if (document.pages.length >= MAX_PAGES) return;
     setDocumentState((prev) => {
       if (prev.pages.length >= MAX_PAGES) return prev;
       const doc = {
         ...prev,
-        pages: [...prev.pages, { id: `page_${Date.now()}`, layers: [] }],
+        pages: [...prev.pages, { id: makeStableId('page'), layers: [] }],
         updatedAt: new Date().toISOString(),
       };
       pushHistory(doc, 'Add page', false);
       setIsDirty(true);
       return doc;
     });
-    setActivePageIndex((prev) => prev + 1);
+    // The new page is appended at the end — land on it. `prev + 1` pointed
+    // at the wrong page whenever the active page wasn't the last one.
+    setActivePageIndex(document.pages.length);
     setSelectedLayerId(null);
     CreatorAnalytics.pageAdd(document.type, document.pages.length + 1);
   }, [pushHistory, document.type, document.pages.length, setDocumentState, setIsDirty, setActivePageIndex, setSelectedLayerId]);
 
   const duplicatePage = useCallback((index: number) => {
+    // Keep the follow-up selection in lockstep with the guarded document
+    // mutation. At the page cap (or for a stale index) there is no inserted
+    // page to select, and index + 1 could point past the document's end.
+    if (document.pages.length >= MAX_PAGES || !document.pages[index]) return;
     setDocumentState((prev) => {
       if (prev.pages.length >= MAX_PAGES) return prev;
       const sourcePage = prev.pages[index];
       if (!sourcePage) return prev;
-      const clonedLayers = sourcePage.layers.map((l) => ({
-        ...l,
-        id: `${l.id}_clone_${createStableId()}`,
-      }));
-      const newPage: CreatorPage = {
-        id: makeStableId('page'),
-        layers: clonedLayers,
-        durationMs: sourcePage.durationMs,
-      };
+      const newPage: CreatorPage = duplicatePageGraph(sourcePage);
       const newPages = [...prev.pages];
       newPages.splice(index + 1, 0, newPage);
       const doc = { ...prev, pages: newPages, updatedAt: new Date().toISOString() };
@@ -78,7 +82,7 @@ export function usePageOps({
     });
     setActivePageIndex(index + 1);
     setSelectedLayerId(null);
-  }, [pushHistory, setDocumentState, setIsDirty, setActivePageIndex, setSelectedLayerId]);
+  }, [document.pages, pushHistory, setDocumentState, setIsDirty, setActivePageIndex, setSelectedLayerId]);
 
   const reorderPages = useCallback((fromIndex: number, toIndex: number) => {
     setDocumentState((prev) => {

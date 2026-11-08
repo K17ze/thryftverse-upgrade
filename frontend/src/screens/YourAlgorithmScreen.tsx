@@ -17,7 +17,6 @@
  * Per AGENTS.md §4: flat canvas, hairline separators, one radius
  * grammar, three type sizes per viewport. AppIcon + IconSize only.
  */
-
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
@@ -38,7 +37,6 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { AppInput } from '../components/ui/AppInput';
-
 import {
   AlgorithmTopic,
   AlgorithmTransparencyProfile,
@@ -48,7 +46,6 @@ import {
   removeTopic,
   addTopic } from '../services/algorithmTransparencyApi';
 import { formatSignalLabel } from '../services/algorithmicSignalsService';
-
 import { Space, Radius, FontFamily, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -520,7 +517,7 @@ function Chip({
   return (
     <AnimatedPressable
       onPress={onPress}
-      scaleValue={0.96}
+      scaleValue={0.97}
       hapticFeedback="light"
       style={[styles.chip, { backgroundColor: chipBg }, chipBorder]}
       accessibilityRole="button"

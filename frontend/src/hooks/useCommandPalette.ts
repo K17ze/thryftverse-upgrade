@@ -11,6 +11,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadRecentSearchStrings } from '../services/searchHistory';
+import { useStore } from '../store/useStore';
 
 // ---------------------------------------------------------------------------
 // Store — palette visibility
@@ -140,9 +141,14 @@ export async function clearRecentCommands(): Promise<void> {
 // Recent-search read helper (delegates to the unified search history service)
 // ---------------------------------------------------------------------------
 
-/** Read the persisted recent-search query list (newest first). */
-export async function loadRecentSearches(): Promise<string[]> {
-  return loadRecentSearchStrings();
+/**
+ * Read the persisted recent-search query list (newest first).
+ * Pass the signed-in user's id so the palette reads the same scoped history
+ * UnifiedDiscoveryScreen writes — omitting it falls back to the 'guest'
+ * bucket and would show a signed-in user someone else's (or no) recents.
+ */
+export async function loadRecentSearches(userId?: string): Promise<string[]> {
+  return loadRecentSearchStrings(userId);
 }
 
 // ---------------------------------------------------------------------------
@@ -162,6 +168,9 @@ export function useCommandPalette() {
   const [recentScreens, setRecentScreens] = useState<RecentScreenEntry[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [recentCommands, setRecentCommands] = useState<string[]>([]);
+  // Recent searches are stored per account scope — read the same scope the
+  // discovery search bar writes to, not the shared 'guest' bucket.
+  const currentUserId = useStore((s) => s.currentUser?.id ?? null);
 
   // Refresh recent data whenever the palette becomes visible so the list is
   // always current without re-reading AsyncStorage on every render.
@@ -171,7 +180,7 @@ export function useCommandPalette() {
     void (async () => {
       const [screens, searches, commands] = await Promise.all([
         loadRecentScreens(),
-        loadRecentSearches(),
+        loadRecentSearches(currentUserId ?? undefined),
         loadRecentCommands(),
       ]);
       if (mounted) {
@@ -181,20 +190,20 @@ export function useCommandPalette() {
       }
     })();
     return () => { mounted = false; };
-  }, [visible]);
+  }, [visible, currentUserId]);
 
   const refresh = useCallback(() => {
     void (async () => {
       const [screens, searches, commands] = await Promise.all([
         loadRecentScreens(),
-        loadRecentSearches(),
+        loadRecentSearches(currentUserId ?? undefined),
         loadRecentCommands(),
       ]);
       setRecentScreens(screens);
       setRecentSearches(searches);
       setRecentCommands(commands);
     })();
-  }, []);
+  }, [currentUserId]);
 
   /**
    * Record a command execution. Persists to AsyncStorage (keeping the last

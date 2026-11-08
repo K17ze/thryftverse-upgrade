@@ -86,7 +86,7 @@ export function WithdrawPayoutSection({
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  addBankBtn: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingHorizontal: Space.md, paddingVertical: Space.sm + Space.xs },
+  addBankBtn: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingHorizontal: Space.md, paddingVertical: Space.smMd },
   addBankText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -100,5 +100,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
     color: colors.textMuted,
     paddingHorizontal: Space.md,
-    paddingVertical: Space.sm + Space.xs },
+    paddingVertical: Space.smMd },
 });

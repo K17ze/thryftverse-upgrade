@@ -17,7 +17,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, FlatList, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-
 import { Space, Radius, Stroke, FontFamily, FontSize, Control, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';

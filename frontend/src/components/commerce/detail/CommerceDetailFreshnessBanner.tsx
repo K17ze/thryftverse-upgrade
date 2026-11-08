@@ -14,7 +14,6 @@
  *
  * When all states are false, renders nothing.
  */
-
 import React from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';

@@ -7,7 +7,6 @@
  * checkboxes gate the primary action. The upload flow is presign → PUT →
  * finalize. Nothing goes live until the seller approves it later.
  */
-
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,

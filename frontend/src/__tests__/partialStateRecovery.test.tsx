@@ -141,12 +141,12 @@ vi.mock('../services/chatApi', () => ({
 }));
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: harness.show }) }));
 vi.mock('../hooks/useHaptic', () => ({ useHaptic: () => harness.haptic }));
-
 import { Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { PortfolioPartialBanner } from '../components/portfolio/PortfolioPartialBanner';
 import { usePortfolioData } from '../hooks/portfolio/usePortfolioData';
 import PortfolioScreen from '../screens/PortfolioScreen';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import GroupPermissionsScreen from '../screens/GroupPermissionsScreen';
 import '../i18n/i18n';
 
@@ -288,7 +288,11 @@ describe('PortfolioScreen partial state — finding 23', () => {
     expect(harness.handleRefresh).toHaveBeenCalledTimes(1);
 
     // Pull-to-refresh is still wired to the same handler.
-    const refreshControl = tree.root.findAll((node) => isHost(node, 'RefreshControl'))[0];
+    // Pull-to-refresh is routed through the canonical AppRefreshControl, which wraps
+    // the handler in its own internal refresh guard before rendering the RN
+    // RefreshControl. The invariant is that Portfolio wires its handler into that
+    // control — assert the wiring, not the (intentionally wrapped) inner node.
+    const refreshControl = tree.root.findAll((node) => node.type === AppRefreshControl)[0];
     expect(refreshControl?.props.onRefresh).toBe(harness.handleRefresh);
     act(() => { tree.unmount(); });
   });

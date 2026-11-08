@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
@@ -8,7 +9,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RootStackParamList } from '../navigation/types';
-import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
+import { FlagshipScreen, FlagshipHeader, SkeletonBlock, SkeletonTextLine } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppButton } from '../components/ui/AppButton';
 import { CachedImage } from '../components/CachedImage';
@@ -16,10 +17,27 @@ import { EmptyState } from '../components/EmptyState';
 import { useBackendData } from '../context/BackendDataContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useHaptic } from '../hooks/useHaptic';
-import { useToast } from '../context/ToastContext';
+import { useSellerTrust, type SellerTrustSummary } from '../platform/product';
+import {
+  BUNDLE_DISCOUNT_MIN_ITEMS,
+  BUNDLE_LISTING_IDS_MAX,
+  projectBundleSaving,
+} from '../utils/bundleBagPricing';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type RouteT = RouteProp<RootStackParamList, 'BundleBag'>;
+
+/**
+ * GET /sellers/:id publishes the seller's bundle offer inside the trust
+ * payload (W26-B). SellerTrustSummary doesn't declare the fields yet, so
+ * the bag reads them through this local extension — absent/0 means no
+ * offer, never a fabricated discount. The projection itself lives in
+ * utils/bundleBagPricing (unit-tested against the server anchor rule).
+ */
+type BundleSellerTrust = SellerTrustSummary & {
+  bundleDiscountPct?: number | null;
+  bundleDiscountMinItems?: number | null;
+};
 
 export default function BundleBagScreen() {
   const { colors } = useAppTheme();
@@ -30,7 +48,10 @@ export default function BundleBagScreen() {
   const { listings, isSyncing, refreshListings } = useBackendData();
   const { formatFromFiat } = useFormattedPrice();
   const haptic = useHaptic();
-  const { show } = useToast();
+  // The seller's published bundle offer — same GET /sellers/:id payload
+  // the item page's trust dossier reads (shared react-query cache).
+  const { data: sellerTrust } = useSellerTrust(sellerId || undefined);
+  const bundleTrust = sellerTrust as BundleSellerTrust | null | undefined;
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
@@ -47,10 +68,34 @@ export default function BundleBagScreen() {
     return selectedItems.reduce((sum, l) => sum + l.price, 0);
   }, [selectedItems]);
 
+  // The seller's authoritative bundle offer — the server emits 0 when the
+  // switch is off, so a pct the seller didn't publish can never project a
+  // saving. minItems defaults to the server constant when unpublished.
+  const bundlePct = useMemo(() => {
+    const pct = bundleTrust?.bundleDiscountPct;
+    return typeof pct === 'number' && Number.isFinite(pct)
+      ? Math.min(50, Math.max(0, Math.round(pct)))
+      : 0;
+  }, [bundleTrust?.bundleDiscountPct]);
+  const bundleMinItems = useMemo(() => {
+    const min = bundleTrust?.bundleDiscountMinItems;
+    return typeof min === 'number' && Number.isFinite(min) && min > 0
+      ? Math.round(min)
+      : BUNDLE_DISCOUNT_MIN_ITEMS;
+  }, [bundleTrust?.bundleDiscountMinItems]);
+
+  // Projected bundle saving — the same anchor rule the server applies at
+  // order-write (first minItems−1 checkouts price at list). Displayed in
+  // the order the bag will check items out (list order).
+  const bundleSaving = useMemo(
+    () => projectBundleSaving(selectedItems, bundlePct, bundleMinItems),
+    [selectedItems, bundlePct, bundleMinItems],
+  );
+  const bundleOfferActive = bundlePct > 0;
+
   // Shipping is not available from the backend for bundle orders — do not
   // fabricate a number. Show "Calculated at checkout" in the summary instead.
-  // Bundle discounts are not supported by the backend — do not fabricate tiers.
-  const total = subtotal;
+  const total = Math.max(0, subtotal - bundleSaving);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -73,13 +118,23 @@ export default function BundleBagScreen() {
 
   const handleCheckout = () => {
     if (selectedItems.length < 2) {
-      show('Select at least 2 items to create a bundle.', 'info');
       return;
     }
-    // Bundle checkout (multi-item) is not supported by the backend. Be honest
-    // with the user instead of silently checking out only the first item.
-    show('Checkout each item individually. Starting with the first selected item.', 'info');
-    navigation.navigate('Checkout', { itemId: selectedItems[0].id });
+    // Mobile checkout is per-item: each selected listing becomes its own
+    // order and payment. Declaring the full same-seller selection as
+    // bundleListingIds lets POST /orders price the seller's bundle
+    // discount against real purchase evidence — sibling orders created
+    // or settled earlier in the session are what qualify it, so the
+    // discount lands on the later checkouts exactly like web's bag
+    // anchors. The server stays the price authority; the checkout screen
+    // adopts its repriced total before any charge.
+    const bundleIds = selectedItems.map((l) => l.id);
+    navigation.navigate('Checkout', {
+      itemId: selectedItems[0].id,
+      bundleListingIds: bundleIds.length > 1
+        ? bundleIds.slice(0, BUNDLE_LISTING_IDS_MAX)
+        : undefined,
+    });
   };
 
   const renderItem = ({ item }: { item: typeof sellerListings[0] }) => {
@@ -115,7 +170,9 @@ export default function BundleBagScreen() {
   if (isSyncing && sellerListings.length === 0) {
     return (
       <FlagshipScreen header={<FlagshipHeader title="Bundle Bag" onBack={() => navigation.goBack()} />}>
-        <FlagshipState variant="loading" />
+        {/* EBAY-011: same-slot skeleton reserving the bag's final geometry —
+            hero summary + selectable item rows — instead of a centred shimmer. */}
+        <BagItemsSkeleton />
       </FlagshipScreen>
     );
   }
@@ -158,7 +215,7 @@ export default function BundleBagScreen() {
             renderItem={renderItem}
             ItemSeparatorComponent={() => <View style={styles.itemSeparator} />}
             contentContainerStyle={styles.list}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             // Performance: bundle bags can list many seller items; FlashList
             // v2 handles recycling automatically.
           />
@@ -170,6 +227,19 @@ export default function BundleBagScreen() {
                 <Text style={styles.summaryLabel}>Subtotal ({selectedItems.length} items)</Text>
                 <Text style={styles.summaryValue}>{formatFromFiat(subtotal, 'GBP', { displayMode: 'fiat' })}</Text>
               </View>
+              {bundleOfferActive && selectedItems.length >= bundleMinItems && bundleSaving > 0 && (
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Bundle saving ({bundlePct}% off)</Text>
+                  <Text style={[styles.summaryValue, styles.bundleSaveValue]}>
+                    −{formatFromFiat(bundleSaving, 'GBP', { displayMode: 'fiat' })}
+                  </Text>
+                </View>
+              )}
+              {bundleOfferActive && selectedItems.length > 0 && selectedItems.length < bundleMinItems && (
+                <Text style={styles.bundleHint}>
+                  Add {bundleMinItems - selectedItems.length} more {bundleMinItems - selectedItems.length === 1 ? 'item' : 'items'} for {bundlePct}% off
+                </Text>
+              )}
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Shipping</Text>
                 <Text style={styles.summaryValue}>Calculated at checkout</Text>
@@ -185,9 +255,14 @@ export default function BundleBagScreen() {
                 style={styles.checkoutBtn}
                 onPress={handleCheckout}
                 disabled={selectedItems.length < 2}
-                accessibilityLabel="Checkout bundle"
+                accessibilityLabel="Checkout bundle items one at a time"
                 hapticFeedback="light"
               />
+              {selectedItems.length >= 2 && (
+                <Text style={styles.bundleNote}>
+                  Items are paid for one at a time — any bundle discount is applied automatically at checkout.
+                </Text>
+              )}
             </View>
           )}
         </View>
@@ -309,5 +384,64 @@ function createStyles(colors: ThemeColors) {
     color: colors.textPrimary },
   checkoutBtn: {
     marginTop: Space.sm,
-    width: '100%' } });
+    width: '100%' },
+  bundleSaveValue: {
+    color: colors.successText },
+  bundleHint: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textSecondary,
+    paddingVertical: Space.xxs },
+  bundleNote: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted,
+    textAlign: 'center',
+    paddingTop: Space.xxs } });
 }
+// ── Bundle bag loading skeleton (EBAY-011 same-slot loading) ──
+// Reserves the bag's final geometry: the hero summary (selected count +
+// seller line) and selectable item rows — Space.lg checkbox, the shared
+// Space.xxl + Space.sm image box, and the title/price/meta text stack the
+// live itemInfo declares. Rendered inside FlagshipScreen's default scroll
+// padding, matching where the live hero and list land.
+function BagItemsSkeleton() {
+  const imageBox = Space.xxl + Space.sm;
+  return (
+    <View>
+      <View style={bagSkeletonStyles.hero}>
+        <SkeletonTextLine width="38%" height={TypographyV2.bodyStrong.lineHeight} />
+        <SkeletonTextLine
+          width="56%"
+          height={TypographyV2.meta.lineHeight}
+          style={{ marginTop: Space.xxs }}
+        />
+      </View>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <View key={i} style={bagSkeletonStyles.row}>
+          <SkeletonBlock width={Space.lg} height={Space.lg} radius={Radius.lg} />
+          <SkeletonBlock width={imageBox} height={imageBox} radius={Radius.md} />
+          <View style={bagSkeletonStyles.itemInfo}>
+            <SkeletonTextLine width="72%" height={TypographyV2.body.lineHeight} />
+            <SkeletonTextLine width="40%" height={TypographyV2.sectionTitle.lineHeight} />
+            <SkeletonTextLine width="30%" height={TypographyV2.meta.lineHeight} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const bagSkeletonStyles = StyleSheet.create({
+  hero: {
+    paddingBottom: Space.sm },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.smPlus },
+  itemInfo: {
+    flex: 1,
+    gap: Space.xxs },
+});

@@ -3,11 +3,12 @@
 /**
  * PoolActions — the lifecycle rail of a pool detail. What shows is
  * phase-driven and limited to what the contract exposes: members of an
- * open pool can withdraw their commitment, and the organizer of a
- * funded pool can execute the pooled buy
+ * open pool can withdraw their commitment, the organizer of a funded
+ * pool can execute the pooled buy
  * (POST /co-own/syndicates/:id/execute — live mode only; fixture pools
- * settle narratively). 'dissolved' is a backend-set status, so it is
- * never offered here.
+ * have no order book), and the organizer of any still-open pool —
+ * funded included — can dissolve it so escrowed commitments refund
+ * (POST /co-own/syndicates/:id/dissolve, live mode only).
  */
 
 import { useState } from 'react';
@@ -31,10 +32,11 @@ export function PoolActions({
   asset: CoOwnAsset;
 }) {
   const { user } = useSession();
-  const { withdraw, execute } = usePoolLifecycle();
+  const { withdraw, execute, dissolve } = usePoolLifecycle();
   const { show } = useToast();
   const [confirming, setConfirming] = useState(false);
   const [confirmingExecute, setConfirmingExecute] = useState(false);
+  const [confirmingDissolve, setConfirmingDissolve] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const phase = syndicatePhase(syndicate, asset);
@@ -57,14 +59,27 @@ export function PoolActions({
     setConfirmingExecute(false);
   };
 
+  const doDissolve = async () => {
+    setBusy(true);
+    const r = await dissolve(syndicate);
+    setBusy(false);
+    if (!r.ok) show(r.reason, 'error');
+    else show('Pool dissolved — commitments refunded', 'success');
+    setConfirmingDissolve(false);
+  };
+
   // Withdrawal is open to every member of an open pool — the wire
   // contract draws no organizer/member distinction for it. Execution is
-  // organizer-only and only once the target is covered.
+  // organizer-only and only once the target is covered. Dissolve is the
+  // organizer's recourse on any still-open pool (funded included): it
+  // refunds every member's escrowed commitment — the way funds are never
+  // hostage to organizer inaction (C1).
+  const isOrganizer = user?.id === syndicate.organizerId;
   const canWithdraw = phase === 'open' && member != null;
-  const canExecute =
-    DATA_MODE === 'live' && phase === 'funded' && user?.id === syndicate.organizerId;
+  const canExecute = DATA_MODE === 'live' && phase === 'funded' && isOrganizer;
+  const canDissolve = DATA_MODE === 'live' && (phase === 'open' || phase === 'funded') && isOrganizer;
 
-  if (!canWithdraw && !canExecute) return null;
+  if (!canWithdraw && !canExecute && !canDissolve) return null;
 
   return (
     <div className="mt-3 space-y-2.5">
@@ -87,6 +102,18 @@ export function PoolActions({
           onClick={() => setConfirming(true)}
         >
           Withdraw {gbp(member!.contributionGbp)}
+        </Button>
+      ) : null}
+
+      {canDissolve ? (
+        <Button
+          variant="outline"
+          size="md"
+          fullWidth
+          className="border-danger-border text-danger-text hover:bg-danger-subtle"
+          onClick={() => setConfirmingDissolve(true)}
+        >
+          Dissolve pool — refund all
         </Button>
       ) : null}
 
@@ -137,6 +164,39 @@ export function PoolActions({
             </Button>
             <Button variant="primary" fullWidth disabled={busy} onClick={() => void doExecute()}>
               {busy ? 'Executing…' : 'Execute buy'}
+            </Button>
+          </div>
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={confirmingDissolve}
+        onClose={() => (busy ? undefined : setConfirmingDissolve(false))}
+        title="Dissolve this pool?"
+        maxWidth={400}
+      >
+        <div className="p-5">
+          <p className="flex items-start gap-2 text-body text-text-secondary">
+            <Icon name="warning" size={16} className="mt-0.5 shrink-0 text-danger-text" />
+            Every member&rsquo;s commitment is refunded to their balance and the pool
+            closes. This can&rsquo;t be undone.
+          </p>
+          <div className="mt-5 flex gap-2">
+            <Button
+              variant="outline"
+              fullWidth
+              disabled={busy}
+              onClick={() => setConfirmingDissolve(false)}
+            >
+              Keep pool
+            </Button>
+            <Button
+              variant="primary"
+              fullWidth
+              disabled={busy}
+              onClick={() => void doDissolve()}
+            >
+              {busy ? 'Dissolving…' : 'Dissolve pool'}
             </Button>
           </div>
         </div>

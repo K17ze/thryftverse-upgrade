@@ -10,7 +10,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
-
 import { LookOverflowMenu, type GlobalOverflowGroup } from '../LookOverflowMenu';
 import { AccessibilityPreferencesProvider } from '../../../../context/AccessibilityPreferencesContext';
 import { buildLookGlobalOverflow } from '../lookGlobalOverflow';

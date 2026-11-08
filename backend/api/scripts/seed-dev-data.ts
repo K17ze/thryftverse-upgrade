@@ -1375,9 +1375,7 @@ async function seed() {
       await client.query(
         `INSERT INTO user_follows (id, follower_id, following_id, created_at)
          VALUES ($1, $2, $3, NOW() - (FLOOR(RANDOM() * 30)::TEXT || ' days')::INTERVAL)
-         ON CONFLICT (id) DO UPDATE SET
-           follower_id = EXCLUDED.follower_id,
-           following_id = EXCLUDED.following_id`,
+         ON CONFLICT (follower_id, following_id) DO NOTHING`,
         [f.id, f.followerId, f.followingId]
       );
     }

@@ -64,13 +64,18 @@ export interface AuctionBidTerms {
     startsAt: string;
     endsAt: string;
     currentBidGbp: number;
+    /** The effective enforced bid step at the standing price — the larger
+     *  of the seller's floor and the price-scaled tier. Render increment
+     *  chips from this; the write route resolves the same function. */
+    minIncrementGbp: number;
     minimumNextBidGbp: number;
     bidCount: number;
   };
   reserve: {
-    /** The configured reserve — present in the payload for any viewer but
-     *  surfaced only to the seller; eBay never reveals the figure to
-     *  bidders, only the met/not-met state. */
+    /** The configured reserve — emitted ONLY to the auction's seller at
+     *  the wire (G-01 server-side gating); null for every other viewer.
+     *  Bidders get the met/not-met state without the figure, matching
+     *  eBay's reserve confidentiality. */
     priceGbp: number | null;
     met: boolean;
     status: AuctionReserveStatus;

@@ -3,7 +3,6 @@
  * chevron, with a trailing Leave / Remove action. Extracted verbatim from
  * GroupMembersScreen's member list rendering.
  */
-
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';

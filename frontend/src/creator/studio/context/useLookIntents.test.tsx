@@ -56,9 +56,6 @@ async function mount(initial: CreatorDocument): Promise<Harness> {
     intents = useLookIntents({
       document,
       documentRef,
-      setDocumentState,
-      pushHistory: vi.fn(),
-      setIsDirty: vi.fn(),
       addLayer,
       updateLayer,
     });

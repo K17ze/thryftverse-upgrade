@@ -16,16 +16,24 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const SIZES: Record<Size, string> = {
   /* A corner that does not grow with the control is why a button reads drawn to
-   * a default rather than designed: one 8px radius on a 36px chip and a 52px buy
+   * a default rather than designed: one 8px radius on a 36px chip and a 48px buy
    * button makes the large one look square, because a corner is judged against
    * the edge it belongs to, not in pixels. The radius therefore travels with the
-   * height — 8 on 36, 12 on 44, 16 on 52, using the theme's own radius tokens —
+   * height — 8 on 36, 12 on 44, 16 on 48, using the theme's own radius tokens —
    * which is the proportion rule the reference marketplaces apply to their
    * transaction controls, and why a small quiet action and the Buy Now button
-   * can share one grammar and still look intentional at their own sizes. */
+   * can share one grammar and still look intentional at their own sizes.
+   *
+   * The heights are the same named ladder the native app publishes
+   * (Control.chrome 36 / Control.hit 44 / Control.row 48): every reference
+   * marketplace names its action height — eBay draws `ui_ebaybutton_height`,
+   * `m3expressive_btn_min_height` and the pay-button floor all at 48dp, and
+   * Vinted's published default control sits at 44. The lg rung was 52 for as
+   * long as native's undecided 52s existed; when those closed onto 48 the
+   * web ladder followed the same evidence. */
   sm: 'h-9 rounded-md px-3.5 text-caption gap-1.5',
   md: 'h-11 rounded-lg px-5 text-body gap-2',
-  lg: 'h-13 rounded-xl px-6 text-body gap-2',
+  lg: 'h-12 rounded-xl px-6 text-body gap-2',
 };
 
 const VARIANTS: Record<Variant, string> = {

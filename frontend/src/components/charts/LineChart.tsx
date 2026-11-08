@@ -17,7 +17,6 @@
  *  - Responsive via onLayout
  *  - All interactions on the UI thread via Reanimated SharedValues
  */
-
 import React, { useMemo, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, LayoutChangeEvent } from 'react-native';
 import { useFont, Line as SkiaLine, Circle, LinearGradient, vec } from '@shopify/react-native-skia';

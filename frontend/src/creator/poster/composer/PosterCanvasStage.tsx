@@ -28,11 +28,11 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import type { RouteProp } from '@react-navigation/native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
-
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { ScrimChrome } from '../../shared/scrimChrome';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { CreatorCanvas, type VideoPlayerRef } from '../../studio/CreatorCanvas';
+import { CreatorCanvas, isFullBleedMediaLayer, type VideoPlayerRef } from '../../studio/CreatorCanvas';
+import { useLayerPinning } from '../../studio/useLayerPinning';
 import { InlineTextEditor } from '../../tools/text/InlineTextEditor';
 import { buildPosterTextLayer } from './buildPosterTextLayer';
 import { commitTextEdit, type TextLayer } from '../../studio/layers/textLayerFit';
@@ -258,6 +258,29 @@ export function PosterCanvasStage({
   const transitionToPage = transitionForPage
     ? document.pages[transitionForPage.toPageIndex]
     : undefined;
+
+  // ── Object pinning (Snap press-and-hold grammar) ──────────────────
+  // "Pin to object" in the floating menu arms the selected layer; its
+  // next drag hit-tests siblings on the UI thread and commits
+  // layer.pin + the resolved transform in one update. The clip-relative
+  // clock mirrors CreatorCanvas's clipTimeMs so the anchor resolves
+  // against the same animated pose the user sees.
+  const pinClipTimeMs = canvasActiveClip
+    ? Math.max(0, Math.min(playbackState.currentTimeMs - canvasActiveClip.timelineStartMs, canvasActiveClip.durationMs))
+    : playbackState.currentTimeMs;
+  const pinning = useLayerPinning({
+    page,
+    canvasWidth,
+    canvasHeight,
+    clipTimeMs: pinClipTimeMs,
+    pageDurationMs: page?.durationMs,
+    updateLayer,
+    haptic,
+  });
+  // The full-bleed base media is the canvas surface — it is never a pin
+  // source (its gestures are canvas chrome, not layer manipulation).
+  const pinMenuLayer = selectedLayer && !isFullBleedMediaLayer(selectedLayer) ? selectedLayer : null;
+  const pinMenuActions = pinning.pinMenuActions(pinMenuLayer);
   return (
     <GestureDetector gesture={frameSwipeGesture}>
       <View style={styles.canvasStage}>
@@ -336,6 +359,9 @@ export function PosterCanvasStage({
               }
             }}
             onCanvasLongPressEnd={() => setCompareOriginal(false)}
+            pinArmedLayerId={pinning.pinArmedLayerId}
+            onPinCommit={pinning.handlePinCommit}
+            onPinDisarm={pinning.disarmPin}
           />
           </View>
           {/* ── Incoming-page composite — the transition window's B side.
@@ -386,7 +412,7 @@ export function PosterCanvasStage({
             active manipulation so it doesn't float over a live drag. */}
         <LayerFloatingMenu
           visible={floatingMenuVisible && !isManipulating}
-          actions={floatingMenuActions}
+          actions={[...floatingMenuActions, ...pinMenuActions]}
           x={floatingMenuPos.x}
           y={floatingMenuPos.y}
           bounds={{ width: screenWidth, height: canvasVerticalOffset + canvasHeight }}

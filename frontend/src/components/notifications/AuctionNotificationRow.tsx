@@ -7,7 +7,8 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import {
   NotificationRowBase,
   NotificationThumbnail,
-  NotificationStatusIcon } from './NotificationRowBase';
+  NotificationStatusIcon,
+  type NotificationInlineAction } from './NotificationRowBase';
 import {
   Space,
   FontFamily } from '../../theme/designTokens';
@@ -38,6 +39,10 @@ export interface AuctionNotificationRowProps {
   inAttentionSection?: boolean;
   onPress: () => void;
   onAction?: () => void;
+  /** Structured inline verbs (route-contract actions[]) — e.g. "Place bid"
+   *  opening the bid sheet directly. Replaces the single action affordance
+   *  when present. */
+  inlineActions?: NotificationInlineAction[];
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
@@ -120,6 +125,15 @@ export function resolveAuctionVisual(
     case 'auction_sold':
       // Terminal sale state — payment confirmed / Buy Now completed.
       return { icon: 'bag-check-outline', accentKey: 'successText', urgencyLabel: urgency('sold'), actionLabel: action('viewAuction') };
+    case 'auction_started':
+      // The lot just went live — a time-boxed bidding opportunity, so the
+      // accent carries urgency (warning) rather than failure or success.
+      // 'radio-outline' is the on-air mark: the auction is broadcasting now.
+      return { icon: 'radio-outline', accentKey: 'warningText', urgencyLabel: urgency('started'), actionLabel: action('placeBid') };
+    case 'auction_lost':
+      // The auction ended and this bidder did not win — the one genuine
+      // loss outcome in the lifecycle, so the accent is the failure colour.
+      return { icon: 'sad-outline', accentKey: 'dangerText', urgencyLabel: urgency('lost'), actionLabel: action('viewAuction') };
     default:
       // An event type outside the current vocabulary — persisted legacy rows
       // predate the expanded auction names. The old behaviour painted these
@@ -138,6 +152,7 @@ export function AuctionNotificationRow({
   inAttentionSection = false,
   onPress,
   onAction,
+  inlineActions,
   accessibilityActions,
   onAccessibilityAction }: AuctionNotificationRowProps) {
   const { colors } = useAppTheme();
@@ -214,6 +229,7 @@ export function AuctionNotificationRow({
       onPress={onPress}
       actionLabel={event.requiresAction ? visual.actionLabel : undefined}
       onActionPress={event.requiresAction ? (onAction ?? onPress) : undefined}
+      inlineActions={inlineActions}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}

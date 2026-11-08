@@ -138,8 +138,10 @@ function SavedContent() {
         : undefined;
 
   const tabs: { key: Segment; label: string; count?: number }[] = [
-    { key: 'favourites', label: 'Favourites', count: mounted ? wishlist.length : undefined },
-    { key: 'saved', label: 'Saved items', count: mounted ? saved.length : undefined },
+    // Segment keys stay stable for URLs; labels match the mobile closet
+    // tab names (domain/closet.ts closetTabLabel: Saved / Wishlist).
+    { key: 'favourites', label: 'Wishlist', count: mounted ? wishlist.length : undefined },
+    { key: 'saved', label: 'Saved', count: mounted ? saved.length : undefined },
     { key: 'boards', label: 'Boards', count: boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore ? undefined : boardCount },
     { key: 'searches', label: 'Searches', count: mounted && (DATA_MODE !== 'live' || searchesReadStatus === 'ready') ? searches.length : undefined },
     { key: 'members', label: 'Members', count: memberCount },
@@ -191,8 +193,8 @@ function SavedContent() {
                 items={favouriteListings}
                 unsave="favourites"
                 emptyIcon="heart"
-                emptyTitle="No favourites yet"
-                emptySubtitle="Tap the heart on any item and it'll wait for you here."
+                emptyTitle="Your wishlist is empty"
+                emptySubtitle="Keep the pieces you want to come back to."
                 actionLabel="Explore"
                 onAction={() => router.push('/explore')}
               />
@@ -214,8 +216,8 @@ function SavedContent() {
                   isGuest ? undefined : (item) => setFiling({ id: item.id, title: item.title })
                 }
                 emptyIcon="bookmark"
-                emptyTitle="No saved items"
-                emptySubtitle="Bookmark items to compare them here later."
+                emptyTitle="Nothing saved yet"
+                emptySubtitle="Tap the bookmark on a listing to save it here. Only you can see your saved items."
                 actionLabel="Explore"
                 onAction={() => router.push('/explore')}
               />

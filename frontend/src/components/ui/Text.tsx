@@ -3,11 +3,10 @@
  * Replace ALL inline fontSize with these components
  * Based on Instagram/Depop typography patterns
  */
-
 import React from 'react';
 import { Text as RNText, TextProps as RNTextProps, StyleSheet, StyleProp, TextStyle } from 'react-native';
-import { LetterSpacing } from '../../theme/designTokens'
-import { TypographyV2 } from '../../theme/typography.v2';
+import { LetterSpacing } from '../../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAccessibilityPreferences } from '../../context/AccessibilityPreferencesContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -114,7 +113,7 @@ export const Body: React.FC<TextComponentProps> = ({
   const scale = useTextSizeMultiplier();
   return (
     <RNText
-      maxFontSizeMultiplier={2}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       style={[
         styles.body,
         { color: color ?? colors.textPrimary },
@@ -138,7 +137,7 @@ export const BodyEmphasis: React.FC<TextComponentProps> = ({
   const scale = useTextSizeMultiplier();
   return (
     <RNText
-      maxFontSizeMultiplier={2}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       style={[
         styles.bodyEmphasis,
         { color: color ?? colors.textPrimary },
@@ -166,7 +165,7 @@ export const Headline: React.FC<TextComponentProps> = ({
   const scale = useTextSizeMultiplier();
   return (
     <RNText
-      maxFontSizeMultiplier={1.5}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
       style={[
         styles.headline,
         { color: color ?? colors.textPrimary },
@@ -194,7 +193,7 @@ export const Title3: React.FC<TextComponentProps> = ({
   const scale = useTextSizeMultiplier();
   return (
     <RNText
-      maxFontSizeMultiplier={1.5}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
       style={[
         styles.title3,
         { color: color ?? colors.textPrimary },
@@ -218,7 +217,7 @@ export const Title2: React.FC<TextComponentProps> = ({
   const scale = useTextSizeMultiplier();
   return (
     <RNText
-      maxFontSizeMultiplier={1.5}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
       style={[
         styles.title2,
         { color: color ?? colors.textPrimary },
@@ -242,7 +241,7 @@ export const Title1: React.FC<TextComponentProps> = ({
   const scale = useTextSizeMultiplier();
   return (
     <RNText
-      maxFontSizeMultiplier={1.5}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
       style={[
         styles.title1,
         { color: color ?? colors.textPrimary },
@@ -277,7 +276,7 @@ export const Price: React.FC<PriceProps> = ({
   const scale = useTextSizeMultiplier();
   return (
     <RNText
-      maxFontSizeMultiplier={1.5}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
       style={[
         styles.price,
         { color: color ?? colors.textPrimary },
@@ -303,7 +302,7 @@ export const PriceCompact: React.FC<PriceProps> = ({
   const scale = useTextSizeMultiplier();
   return (
     <RNText
-      maxFontSizeMultiplier={1.5}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
       style={[
         styles.priceCompact,
         { color: color ?? colors.textPrimary },
@@ -329,7 +328,7 @@ export const PriceLarge: React.FC<PriceProps> = ({
   const scale = useTextSizeMultiplier();
   return (
     <RNText
-      maxFontSizeMultiplier={1.5}
+      maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
       style={[
         styles.priceLarge,
         { color: color ?? colors.textPrimary },

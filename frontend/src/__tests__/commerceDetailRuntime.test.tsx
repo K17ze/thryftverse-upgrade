@@ -54,7 +54,6 @@ vi.mock('../hooks/useReducedMotion', () => ({
 vi.mock('../hooks/useHaptic', () => ({
   useHaptic: () => ({ light: () => {}, medium: () => {}, heavy: () => {} }),
 }));
-
 import { CommerceDetailSection } from '../components/commerce/detail/CommerceDetailSection';
 import { CommerceDetailDisclosureRow } from '../components/commerce/detail/CommerceDetailDisclosureRow';
 import { AuctionDescription } from '../components/auctiondetail/AuctionDescription';

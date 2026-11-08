@@ -58,7 +58,7 @@ const baseProps = {
   title: 'Vintage denim jacket',
   imageUrl: 'https://example.test/a.jpg',
   izeText: '24.60 1ZE',
-  localText: 'Â£18.00',
+  localText: '£18.00',
   bidCount: 3,
   countdownText: '2h left',
   state: 'live' as const,

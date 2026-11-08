@@ -4,7 +4,7 @@ import { FlagshipScreen, FlagshipHeader, FlagshipMetricLine, FlagshipFormSection
 import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { ChromeGeometry, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface Props {
@@ -77,7 +77,7 @@ export function WithdrawConfirmStep({
     >
       <ScrollView
         style={styles.content}
-        contentContainerStyle={{ paddingTop: Space.lg, paddingBottom: 120 }}
+        contentContainerStyle={{ paddingTop: Space.lg, paddingBottom: ChromeGeometry.scrollBottomInset }}
         showsVerticalScrollIndicator={false}
       >
         <View>
@@ -125,7 +125,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   primaryBtnDisabled: { opacity: 0.45 },
   primaryText: { color: colors.background, fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, fontVariant: ['tabular-nums'] },
   secondaryBtn: {
-    height: Space.xl + 8,
+    height: Space.xlXxl,
     borderRadius: Space.lg + 4,
     alignItems: 'center',
     justifyContent: 'center' },

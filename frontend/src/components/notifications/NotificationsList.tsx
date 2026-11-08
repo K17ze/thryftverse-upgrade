@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
-import { StyleSheet, RefreshControl } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { FlashList, ListRenderItem } from '@shopify/flash-list';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
@@ -72,7 +73,7 @@ export function NotificationsList({
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.listContent}
       refreshControl={
-        <RefreshControl
+        <AppRefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
           tintColor={colors.brand}

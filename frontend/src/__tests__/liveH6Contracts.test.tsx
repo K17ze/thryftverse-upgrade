@@ -173,7 +173,6 @@ vi.mock('../components/CachedImage', () => {
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-
 import { LiveChatList } from '../components/livestream/LiveChatList';
 import { LiveLotDock } from '../components/livestream/LiveLotDock';
 import type { LiveLot, LiveStreamChatMessage } from '../services/liveShoppingApi';

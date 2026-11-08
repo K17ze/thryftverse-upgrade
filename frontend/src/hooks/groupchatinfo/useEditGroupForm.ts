@@ -11,6 +11,7 @@ import { useCallback, useState } from 'react';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useHaptic } from '../useHaptic';
 import {
   fetchConversationFromApi,
@@ -38,6 +39,7 @@ export function useEditGroupForm({
   navigation: NativeStackNavigationProp<RootStackParamList>;
 }) {
   const { show } = useToast();
+  const { t } = useAppTranslation('groups');
   const haptic = useHaptic();
   const upsertConversation = useStore((state) => state.upsertConversation);
 
@@ -170,7 +172,7 @@ export function useEditGroupForm({
       });
       pendingSaveKeyRef.current = null;
       haptic.success();
-      show('Group details updated.', 'success');
+      show(t('toasts.detailsUpdated'), 'success');
       navigation.goBack();
     } catch (error) {
       const parsed = parseApiError(error, 'Could not update the group.');
@@ -250,7 +252,7 @@ export function useEditGroupForm({
         pendingSaveKeyRef.current = null;
         setOutcomeUnknown(false);
         haptic.success();
-        show('The group update was completed.', 'success');
+        show(t('toasts.updateCompleted'), 'success');
         navigation.goBack();
       } else {
         setOutcomeUnknown(false);

@@ -173,7 +173,6 @@ vi.mock('../lib/offlineQueue', () => ({
   useOfflineQueue: vi.fn(() => ({ enqueue: vi.fn() })),
   OFFLINE_WRITE_QUEUED_CODE: 499,
 }));
-
 import { AssetDetailModals } from '../components/coown/asset-detail/AssetDetailModals';
 import { AssetOwnershipSection } from '../components/coown/asset-detail/AssetOwnershipSection';
 import { AssetMarketSection } from '../components/coown/asset-detail/AssetMarketSection';

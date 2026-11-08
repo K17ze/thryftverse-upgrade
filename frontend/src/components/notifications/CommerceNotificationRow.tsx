@@ -6,7 +6,8 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   NotificationRowBase,
   NotificationThumbnail,
-  NotificationStatusIcon } from './NotificationRowBase';
+  NotificationStatusIcon,
+  type NotificationInlineAction } from './NotificationRowBase';
 import { FontFamily, LetterSpacing, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -39,6 +40,9 @@ export interface CommerceNotificationRowProps {
    *  requires action and a route resolved (e.g. "Dispatch now"). */
   actionLabel?: string;
   onActionPress?: () => void;
+  /** Structured inline verbs (route-contract actions[]) — replaces the
+   *  single actionLabel affordance when present. */
+  inlineActions?: NotificationInlineAction[];
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
@@ -106,8 +110,10 @@ export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'
     case 'offer_cancelled':
       return { icon: 'ban-outline', accentKey: 'warningText', statusLabel: label('offerCancelled') };
     case 'smart_sell_decision':
-      // Automation acted for the seller — spark, not a manual-offer tag.
-      return { icon: 'sparkles-outline', accentKey: 'brand', statusLabel: label('smartSell') };
+      // Automation acted for the seller — the bulb (auto/suggest), the
+      // sanctioned replacement for the banned sparkles/AI metaphor
+      // (AGENTS icon grammar §38.2), not a manual-offer tag.
+      return { icon: 'bulb-outline', accentKey: 'brand', statusLabel: label('smartSell') };
     case 'support_case_opened':
       // A buyer opened an INR case on the order — life-ring, action owed.
       return { icon: 'help-buoy-outline', accentKey: 'warningText', statusLabel: label('caseOpened') };
@@ -115,6 +121,10 @@ export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'
       return { icon: 'timer-outline', accentKey: 'warningText', statusLabel: label('extensionRequested') };
     case 'dispatch_extension_responded':
       return { icon: 'calendar-clear-outline', accentKey: 'brand', statusLabel: label('extensionUpdate') };
+    case 'listing_auto_relisted':
+      // The unsold item cycled back onto the shelf — the restart loop,
+      // distinct from every terminal-state check/cross this family uses.
+      return { icon: 'repeat-outline', accentKey: 'brand', statusLabel: label('autoRelisted') };
     case 'order_verification_verdict':
       return { icon: 'shield-checkmark-outline', accentKey: 'brand', statusLabel: label('verificationResult') };
     case 'order_verification_decision_required':
@@ -205,6 +215,7 @@ export function CommerceNotificationRow({
   onPress,
   actionLabel,
   onActionPress,
+  inlineActions,
   accessibilityActions,
   onAccessibilityAction }: CommerceNotificationRowProps) {
   const { colors } = useAppTheme();
@@ -266,6 +277,7 @@ export function CommerceNotificationRow({
       onPress={onPress}
       actionLabel={actionLabel}
       onActionPress={onActionPress}
+      inlineActions={inlineActions}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}

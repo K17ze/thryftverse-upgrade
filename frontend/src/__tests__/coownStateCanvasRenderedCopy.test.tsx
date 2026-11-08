@@ -11,7 +11,6 @@
  *
  * @see docs/flagship-elevation/IMPLEMENTATION-LOG.md
  */
-
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
@@ -62,7 +61,6 @@ vi.mock('react-native-reanimated', () => {
     FadeOut: { duration: () => ({}) },
   };
 });
-
 import { CoOwnStateCanvas } from '../components/coown/CoOwnStateCanvas';
 import { setI18nLocale } from '../i18n/i18n';
 

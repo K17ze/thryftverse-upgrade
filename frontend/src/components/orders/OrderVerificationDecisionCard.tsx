@@ -10,7 +10,7 @@ import {
 } from '../../services/commerceApi';
 import { Radius, Space, Control } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { orderVerificationDecisionAvailability } from './orderVerificationDecision';
 
@@ -104,11 +104,11 @@ function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props
 
   return (
     <View style={styles.section}>
-      <Text style={[styles.title, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>
+      <Text style={[styles.title, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {availability.title}
       </Text>
       {availability.detail ? (
-        <Text style={[styles.detail, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
+        <Text style={[styles.detail, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {availability.detail}
         </Text>
       ) : null}
@@ -122,7 +122,7 @@ function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props
             accessibilityLabel="Request a refund for this item"
             style={[styles.secondaryButton, { borderColor: colors.border }]}
           >
-            <Text style={[styles.secondaryLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>
+            <Text style={[styles.secondaryLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {pending === 'refund' ? 'Requesting…' : 'Request refund'}
             </Text>
           </AnimatedPressable>
@@ -133,7 +133,7 @@ function OrderVerificationDecisionCardBase({ orderId, record, onChanged }: Props
             accessibilityLabel="Accept this item and release dispatch"
             style={[styles.primaryButton, { backgroundColor: colors.brand }]}
           >
-            <Text style={[styles.primaryLabel, { color: colors.background }]} maxFontSizeMultiplier={2}>
+            <Text style={[styles.primaryLabel, { color: colors.background }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {pending === 'accept' ? 'Accepting…' : 'Accept item'}
             </Text>
           </AnimatedPressable>

@@ -4,9 +4,9 @@ import {
   Text,
   TextInput,
   StyleSheet,
-  RefreshControl,
   ScrollView,
   Alert } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -25,6 +25,7 @@ import {
   verifyRecoveryChallenge,
   restoreAccess,
   type CompromiseIncidentDetail } from '../services/accountSecurityApi';
+import { formatShortDate } from '../utils/dateFormat';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AccountSecurityRecovery'>;
 
@@ -198,10 +199,10 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
         />
       }
     >
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: Space.xl }}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.textMuted}
@@ -336,7 +337,7 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
             number={3}
             title="Monitoring period"
             description={incident.cooldownUntil
-              ? `Some actions remain limited until ${new Date(incident.cooldownUntil).toLocaleDateString()}.`
+              ? `Some actions remain limited until ${formatShortDate(incident.cooldownUntil)}.`
               : 'Some actions remain limited for a short period after recovery.'}
             done={isClosed}
             colors={colors}

@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, useWindowDimensions, Platform, Pressable } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { AspectRatio, Control, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { AspectRatio, Control, LetterSpacing, PressScale, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -21,6 +21,9 @@ interface Props {
   /** Value state controls prefix */
   valueState?: 'current' | 'starting' | 'final';
   bidCount: number;
+  /** Total watchers — rendered as "N watching" only when the payload
+   *  carries the fact (G-15); absent means unknown, never zero. */
+  watcherCount?: number;
   countdownText: string;
   urgent?: boolean;
   state: 'live' | 'upcoming' | 'ended';
@@ -58,6 +61,7 @@ function AuctionGridCardBase({
   localText,
   valueState = 'current',
   bidCount,
+  watcherCount,
   countdownText,
   urgent,
   state,
@@ -72,7 +76,7 @@ function AuctionGridCardBase({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
-  const w = cardWidth ?? (width - Space.xl - Space.sm) / 2;
+  const w = cardWidth ?? (width - Space.lg) / 2;
 
   // Single personal marker — not both chip and state badge
   const personalLabel = viewerState === 'outbid' ? 'Outbid'
@@ -88,6 +92,7 @@ function AuctionGridCardBase({
   ];
   if (personalLabel) a11yParts.splice(1, 0, personalLabel);
   if (bidCount > 0) a11yParts.push(`${bidCount} ${bidCount === 1 ? 'bid' : 'bids'}`);
+  if (watcherCount != null && watcherCount > 0) a11yParts.push(`${watcherCount} watching`);
 
   return (
     <AnimatedPressable
@@ -114,14 +119,20 @@ function AuctionGridCardBase({
             The outer card is a Pressable, so this is a nested one: tapping the
             heart toggles watch and never opens the lot. */}
         {onToggleWatch && (
-          <Pressable
-            style={({ pressed }) => [
+          // Canonical press feedback: PressScale.icon spring + 0.6 opacity
+          // dim replaces the old ({pressed}) style function. watchBusy maps
+          // to `disabled` — canonical State.disabledOpacity (0.48) dim and
+          // blocked activation, matching the previous contract.
+          <AnimatedPressable
+            style={[
               styles.watchButton,
               isWatched && styles.watchButtonActive,
-              (pressed || watchBusy) && styles.watchButtonPressed,
             ]}
             onPress={onToggleWatch}
             disabled={watchBusy}
+            scaleValue={PressScale.icon}
+            activeOpacity={0.6}
+            hapticFeedback="none"
             accessibilityRole="switch"
             accessibilityState={{ checked: !!isWatched, disabled: !!watchBusy }}
             accessibilityLabel={isWatched ? 'Remove from watchlist' : 'Add to watchlist'}
@@ -135,7 +146,7 @@ function AuctionGridCardBase({
               color={isWatched ? 'brand' : 'scrimTextPrimary'}
               accessible={false}
             />
-          </Pressable>
+          </AnimatedPressable>
         )}
         {/* Personal state — one compact marker, not a full chip */}
         {personalLabel && (
@@ -162,6 +173,9 @@ function AuctionGridCardBase({
           <AuctionCountdown text={countdownText} urgent={urgent} compact />
           {bidCount > 0 && (
             <Text style={styles.bidCount}>{bidCount} {bidCount === 1 ? 'bid' : 'bids'}</Text>
+          )}
+          {watcherCount != null && watcherCount > 0 && (
+            <Text style={styles.watcherCount}>{watcherCount} watching</Text>
           )}
         </View>
       </View>
@@ -191,8 +205,6 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     backgroundColor: colors.overlay },
   watchButtonActive: {
     backgroundColor: colors.surface },
-  watchButtonPressed: {
-    opacity: 0.6 },
   imageWrap: {
     position: 'relative',
     aspectRatio: AspectRatio.portrait,
@@ -252,6 +264,11 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     justifyContent: 'space-between',
     marginTop: Space.xxs },
   bidCount: {
+    fontFamily: Typography.family.medium,
+    fontSize: TypographyV2.meta.size,
+    color: colors.textMuted,
+    fontVariant: ['tabular-nums'] },
+  watcherCount: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
     color: colors.textMuted,

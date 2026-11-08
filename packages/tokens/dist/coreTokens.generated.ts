@@ -2,7 +2,7 @@
  * GENERATED FILE — DO NOT EDIT.
  * Compiled by packages/tokens/bin/compile.mjs from tokens/tokens.json (@thryft/tokens@0.1.0).
  * Regenerate: npm run tokens:compile (node packages/tokens/bin/compile.mjs) · drift gate: npm run tokens:check (CI: token-drift job).
- * source-content-sha256: ce978c81415db38a
+ * source-content-sha256: 3959b76c44bccb77
  *
  * This is the machine-checkable mobile mirror of the compiled token source.
  * src/__tests__/tokenSourceParity.test.ts asserts the hand-authored mobile
@@ -10,7 +10,7 @@
  * density.ts) equal these values — edit the JSON source, not the mirrors.
  */
 
-export const TOKEN_CONTENT_HASH = 'ce978c81415db38a';
+export const TOKEN_CONTENT_HASH = '3959b76c44bccb77';
 
 export const CORE_TOKENS = {
   color: {
@@ -137,6 +137,7 @@ export const CORE_TOKENS = {
   },
   space: {
     xxs: 2,
+    xxsXs: 3,
     xs: 4,
     xsSm: 6,
     sm: 8,

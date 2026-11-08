@@ -34,6 +34,9 @@ final class VideoExportSession {
   var outputURL: URL?
 
   private let lock = NSLock()
+  private var cancelTask: (() -> Void)?
+  private var taskFinished = false
+  private var successCommitted = false
 
   init(sessionId: String) {
     self.sessionId = sessionId
@@ -60,14 +63,48 @@ final class VideoExportSession {
     lock.unlock()
   }
 
+  /// Register the asynchronous export task. If cancellation arrived before
+  /// the task was available, forward it as soon as it is attached.
+  func attachTaskCancellation(_ action: @escaping () -> Void) {
+    lock.lock()
+    let alreadyCancelled = cancelled
+    let finished = taskFinished
+    if !alreadyCancelled && !finished { cancelTask = action }
+    lock.unlock()
+    if alreadyCancelled && !finished { action() }
+  }
+
+  func clearTaskCancellation() {
+    lock.lock()
+    taskFinished = true
+    cancelTask = nil
+    lock.unlock()
+  }
+
+  /// Decide cancellation versus delivery atomically. After delivery wins,
+  /// a late cancel must not revoke the output handed to the caller.
+  func commitSuccess() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    guard !cancelled else { return false }
+    successCommitted = true
+    return true
+  }
+
   func cancel() {
     lock.lock()
+    if successCommitted {
+      lock.unlock()
+      return
+    }
     cancelled = true
     let session = exportSession
+    let cancelTask = self.cancelTask
+    self.cancelTask = nil
     lock.unlock()
-    // `cancel()` is safe to call before or during export — it aborts the
-    // in-flight write and the exportAsynchronously completion fires with
-    // status == .cancelled.
+    // Task cancellation is the supported path for the async export API;
+    // cancelExport also handles the legacy callback-based export.
+    cancelTask?()
     session?.cancelExport()
   }
 }
@@ -76,10 +113,14 @@ final class VideoExportSessionRegistry {
   private var sessions: [String: VideoExportSession] = [:]
   private let lock = NSLock()
 
-  func register(_ session: VideoExportSession) {
+  func register(_ session: VideoExportSession) -> Bool {
     lock.lock()
+    defer { lock.unlock() }
+    // The compositor's overlay slot is process-wide. Until overlays are
+    // carried by each composition, overlapping exports would mix projects.
+    guard sessions.isEmpty else { return false }
     sessions[session.sessionId] = session
-    lock.unlock()
+    return true
   }
 
   func session(for sessionId: String) -> VideoExportSession? {
@@ -88,9 +129,11 @@ final class VideoExportSessionRegistry {
     return sessions[sessionId]
   }
 
-  func unregister(_ sessionId: String) {
+  func unregister(_ session: VideoExportSession) {
     lock.lock()
-    sessions.removeValue(forKey: sessionId)
+    if sessions[session.sessionId] === session {
+      sessions.removeValue(forKey: session.sessionId)
+    }
     lock.unlock()
   }
 }

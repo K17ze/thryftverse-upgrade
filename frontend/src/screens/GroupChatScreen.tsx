@@ -21,7 +21,6 @@ import {
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-
 import { RootStackParamList } from '../navigation/types';
 import type { ChatHeaderSignal } from '../domain/chatHeaderSignal';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -38,7 +37,6 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { KeyboardStickyView } from '../platform/keyboard/KeyboardProvider';
 import { Space, Control, Radius, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-
 
 import { ChatTopBar } from '../components/chat/ChatTopBar';
 import { GroupDescriptionBar } from '../components/chat/GroupDescriptionBar';
@@ -63,7 +61,6 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { ChatReportReasonSheet } from '../components/report/ChatReportReasonSheet';
 import type { ChatReportReason } from '../utils/reportLogic';
 import * as Clipboard from 'expo-clipboard';
-
 import { fetchGroupSettingsFromApi, pinMessageOnApi, reportConversationOnApi, unpinMessageOnApi } from '../services/chatApi';
 import { forwardMessageToConversation, isForwardableMessage } from '../components/chat/forwardMessage';
 import {
@@ -72,7 +69,6 @@ import {
   useChatGroupSettingsEvent,
   useChatGroupMembershipEvent,
 } from '../services/realtimeClient';
-
 import {
   useConversationMessages,
   useConversationComposer,
@@ -941,16 +937,15 @@ export default function GroupChatScreen({ navigation, route }: Props) {
                     color={colors.textSecondary}
                     accessibilityLiveRegion="polite"
                   >
-                    {recentlyDeleted.length} message
-                    {recentlyDeleted.length === 1 ? '' : 's'} deleted
+                    {t('messaging:conversation.messagesDeleted', { count: recentlyDeleted.length })}
                   </Caption>
                   <Pressable
                     onPress={handleUndoDelete}
                     hitSlop={HitSlop.around(IconSize.md)}
                     accessibilityRole="button"
-                    accessibilityLabel="Undo message deletion"
+                    accessibilityLabel={t('messaging:conversation.undoMessageDeletion')}
                   >
-                    <Text style={styles.undoBannerAction}>Undo</Text>
+                    <Text style={styles.undoBannerAction}>{t('messaging:conversation.undo')}</Text>
                   </Pressable>
                 </View>
               )}
@@ -1054,7 +1049,7 @@ export default function GroupChatScreen({ navigation, route }: Props) {
           onClose={() => setAttachmentPickerVisible(false)}
           hideDocument
           onSelect={(action) => {
-            if (action === "gallery" || action === "camera" || action === "location") {
+            if (action === "gallery" || action === "camera") {
               handleAttachmentSelect(action);
             }
           }}
@@ -1242,9 +1237,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: Space.xs,
       paddingHorizontal: Space.md,
       paddingVertical: Space.xs },
-    typingText: {
-      letterSpacing: 0.1,
-    },
+    typingText: {},
     permissionNotice: {
       flexDirection: 'row',
       alignItems: 'center',

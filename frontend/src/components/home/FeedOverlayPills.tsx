@@ -10,7 +10,6 @@
  * pill is the control; the 44pt target is completed with hitSlop rather
  * than inflating the chrome (AGENTS.md §4 hit-area/visible-shape split).
  */
-
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Reanimated, {
@@ -25,7 +24,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AppIcon } from '../common/AppIcon';
 import { Space, Radius, Elevation, FontFamily, Control } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 /** Scroll depth (pt) beyond which the refresh pill offers itself. */
@@ -104,7 +103,7 @@ export function FeedOverlayPills({
       accessibilityHint={hint}
     >
       <AppIcon name={icon} size="sm" color="textSecondary" />
-      <Text style={styles.pillText} maxFontSizeMultiplier={1.5}>
+      <Text style={styles.pillText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {label}
       </Text>
     </Pressable>

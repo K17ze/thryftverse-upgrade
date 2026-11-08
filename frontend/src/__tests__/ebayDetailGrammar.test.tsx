@@ -40,7 +40,6 @@ vi.mock('../components/commerce/detail', async () => {
   return { CommerceDetailTransactionSurface: surface.CommerceDetailTransactionSurface };
 });
 vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
-
 import { CommerceSpecRow, CommerceSpecTable } from '../components/commerce/detail/CommerceSpecTable';
 import { ShippingReturnsInfo } from '../components/commerce/detail/ShippingReturnsInfo';
 import { CommerceTrustDossier } from '../components/commerce/detail/CommerceTrustDossier';

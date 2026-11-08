@@ -57,7 +57,7 @@ export function AssetDetailSkeleton() {
               <Skeleton key={i} className="h-4 w-full" />
             ))}
           </div>
-          <Skeleton className="mt-6 h-13 w-full rounded-md" />
+          <Skeleton className="mt-6 h-12 w-full rounded-md" />
         </div>
       </div>
     </div>

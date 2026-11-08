@@ -40,13 +40,16 @@ export default function CoOwnStatementsPage() {
       ['Co-Own annual statement', statement.taxYear],
       ['Timezone',statement.timezone], ['Period starts', statement.startDate], ['Period ends (exclusive)', statement.endDate],
       ['Purchases GBP', (statement.summary.totalPurchasesGbpMinor / 100).toFixed(2)],
+      ['Purchase fees GBP', ((statement.summary.totalPurchaseFeesGbpMinor ?? 0) / 100).toFixed(2)],
       ['Sales GBP', (statement.summary.totalSalesGbpMinor / 100).toFixed(2)],
+      ['Sale fees GBP', ((statement.summary.totalSaleFeesGbpMinor ?? 0) / 100).toFixed(2)],
       ['Distributions GBP', (statement.summary.totalDistributionsGbpMinor / 100).toFixed(2)],
+      ['Reinvest failed GBP', ((statement.summary.totalReinvestFailedGbpMinor ?? 0) / 100).toFixed(2)],
       ['Realised P&L GBP', (statement.summary.realizedPnlGbpMinor / 100).toFixed(2)],
-      [], ['Type', 'Asset ID', 'Amount GBP', 'Units', 'Count'],
-      ...statement.purchases.map((row) => ['purchase', row.assetId, (row.totalGbpMinor / 100).toFixed(2), row.units, row.executionCount]),
-      ...statement.sales.map((row) => ['sale', row.assetId, (row.totalGbpMinor / 100).toFixed(2), row.units, row.executionCount]),
-      ...statement.distributions.map((row) => ['distribution', row.assetId, (row.totalGbpMinor / 100).toFixed(2), '', row.count]),
+      [], ['Type', 'Asset ID', 'Amount GBP', 'Fees GBP', 'Units', 'Count'],
+      ...statement.purchases.map((row) => ['purchase', row.assetId, (row.totalGbpMinor / 100).toFixed(2), ((row.feesGbpMinor ?? 0) / 100).toFixed(2), row.units, row.executionCount]),
+      ...statement.sales.map((row) => ['sale', row.assetId, (row.totalGbpMinor / 100).toFixed(2), ((row.feesGbpMinor ?? 0) / 100).toFixed(2), row.units, row.executionCount]),
+      ...statement.distributions.map((row) => ['distribution', row.assetId, (row.totalGbpMinor / 100).toFixed(2), ((row.reinvestFailedGbpMinor ?? 0) / 100).toFixed(2), '', row.count]),
     ];
     const blob = new Blob(['\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -61,10 +64,10 @@ export default function CoOwnStatementsPage() {
   const realizedPnlClass = realizedPnl > 0 ? 'text-coown-up' : realizedPnl < 0 ? 'text-coown-down' : 'text-text-primary';
 
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10">
+    <main className="mx-auto max-w-page px-5 py-10">
       <p className="text-meta uppercase tracking-wide text-text-muted">Co-Own</p>
-      <h1 className="mt-1 text-3xl font-semibold text-text-primary">Co-Own statements</h1>
-      <p className="mt-2 text-sm text-text-secondary">Annual GBP activity for the UK tax year, 6 April through 5 April.</p>
+      <h1 className="mt-1 text-screen-title font-semibold text-text-primary">Co-Own statements</h1>
+      <p className="mt-2 text-caption text-text-secondary">Annual GBP activity for the UK tax year, 6 April through 5 April.</p>
       <div className="mt-6 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-meta text-text-secondary">Tax year (optional, e.g. 2025-2026)
           <input className={`${INPUT_CLASS} w-56`} value={taxYear} onChange={(event) => setTaxYear(event.target.value)} placeholder="Current tax year" />
@@ -74,7 +77,7 @@ export default function CoOwnStatementsPage() {
       {error && <p role="alert" className="mt-4 text-meta text-danger-text">{error}</p>}
       {statement && <section className="mt-8 space-y-5">
         <div className="flex items-start justify-between gap-3">
-          <div><h2 className="text-xl font-medium text-text-primary">{statement.taxYear}</h2><p className="text-sm text-text-secondary">{statement.startDate} to {statement.endDate} (end exclusive, {statement.timezone})</p></div>
+          <div><h2 className="text-section-title font-medium text-text-primary">{statement.taxYear}</h2><p className="text-caption text-text-secondary">{statement.startDate} to {statement.endDate} (end exclusive, {statement.timezone})</p></div>
           <button className={SECONDARY_BUTTON_CLASS} onClick={download}>Download CSV</button>
         </div>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -83,7 +86,17 @@ export default function CoOwnStatementsPage() {
           <div className="rounded-md border border-border-subtle p-3"><dt className="text-meta text-text-muted">Distributions</dt><dd className="mt-1 tnum font-medium text-text-primary">{gbp(statement.summary.totalDistributionsGbpMinor / 100)}</dd></div>
           <div className="rounded-md border border-border-subtle p-3"><dt className="text-meta text-text-muted">Realised P&L</dt><dd className={`mt-1 tnum font-medium ${realizedPnlClass}`}>{signedGbp(statement.summary.realizedPnlGbpMinor / 100)}</dd></div>
         </dl>
-        <p className="text-meta text-text-muted">Generated {new Date(statement.generatedAt).toLocaleString()}</p>
+        {(statement.summary.totalPurchaseFeesGbpMinor ?? 0) + (statement.summary.totalSaleFeesGbpMinor ?? 0) > 0 ? (
+          <p className="text-meta text-text-secondary tnum">
+            Trading fees — purchases {gbp((statement.summary.totalPurchaseFeesGbpMinor ?? 0) / 100)}, sales {gbp((statement.summary.totalSaleFeesGbpMinor ?? 0) / 100)} (already reflected in the totals above).
+          </p>
+        ) : null}
+        {(statement.summary.totalReinvestFailedGbpMinor ?? 0) > 0 ? (
+          <p className="text-meta text-danger-text tnum">
+            Reinvest failed — {gbp((statement.summary.totalReinvestFailedGbpMinor ?? 0) / 100)} of distributions could not be reinvested and was retained as cash, not credited to a new position.
+          </p>
+        ) : null}
+        <p className="text-meta text-text-muted">Generated {new Date(statement.generatedAt).toLocaleString('en-GB')}</p>
       </section>}
     </main>
   );

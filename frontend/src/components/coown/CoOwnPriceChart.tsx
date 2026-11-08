@@ -386,7 +386,7 @@ export function CoOwnPriceChart({
                 ]}
                 onPress={handleVolumeToggle}
                 activeOpacity={0.8}
-                scaleValue={0.95}
+                scaleValue={0.97}
                 accessibilityRole="button"
                 accessibilityLabel={showVolume ? 'Hide volume bars' : 'Show volume bars'}
                 accessibilityState={{ selected: showVolume }}
@@ -404,7 +404,7 @@ export function CoOwnPriceChart({
                 ]}
                 onPress={handleModeToggle}
                 activeOpacity={0.8}
-                scaleValue={0.95}
+                scaleValue={0.97}
                 accessibilityRole="button"
                 accessibilityLabel={chartMode === 'candle' ? 'Switch to line chart' : 'Switch to candle chart'}
                 accessibilityState={{ selected: chartMode === 'candle' }}
@@ -570,8 +570,8 @@ const styles = StyleSheet.create({
     gap: Space.xsSm,
   },
   // Period chips keep a compact visible box; the 44pt touch target is
-  // supplied by hitSlop on the AnimatedPressable (hitSlop={8} → ~46pt
-  // effective). Separate hit area from visible shape (AGENTS.md §4).
+  // supplied by the derived chrome-compact slop on the AnimatedPressable
+  // (≈46pt effective). Separate hit area from visible shape (AGENTS.md §4).
   periodChip: {
     paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
@@ -658,8 +658,8 @@ const styles = StyleSheet.create({
   lastAgeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 5,
+    gap: Space.xxsXs,
+    paddingHorizontal: Space.xs,
     paddingVertical: Space.xxs,
     borderRadius: Radius.sm,
     marginLeft: Space.xs,

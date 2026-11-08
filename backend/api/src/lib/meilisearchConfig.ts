@@ -24,6 +24,11 @@ export function meilisearchApiKey(): string | undefined {
   );
 }
 
+// Per-request ceiling for each task-status poll — the overall deadline in
+// pollMeilisearchTask only bounds the loop, so a single hung fetch must
+// abort on its own or the poll never reaches the deadline check.
+const MEILI_TASK_POLL_REQUEST_TIMEOUT_MS = 10_000;
+
 /**
  * Poll the Meilisearch task endpoint until a task succeeds or fails.
  * Throws if the task ends in the `failed` state or does not settle before
@@ -40,7 +45,10 @@ export async function pollMeilisearchTask(
   const deadline = Date.now() + timeoutMs;
   const headers = { Authorization: `Bearer ${apiKey ?? ''}` };
   while (Date.now() < deadline) {
-    const response = await fetch(`${url}/tasks/${taskUid}`, { headers });
+    const response = await fetch(`${url}/tasks/${taskUid}`, {
+      headers,
+      signal: AbortSignal.timeout(MEILI_TASK_POLL_REQUEST_TIMEOUT_MS),
+    });
     if (!response.ok) {
       throw new Error(`Task poll failed: ${response.status} ${await response.text()}`);
     }

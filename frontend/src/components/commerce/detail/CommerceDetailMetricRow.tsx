@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Typography } from '../../../theme/designTokens';
+import { Control, Space, Typography } from '../../../theme/designTokens';
 import {
   TypographyV2,
   numericNumericMetaStyle,
@@ -154,13 +154,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Space.sm,
     paddingVertical: Space.sm,
-    minHeight: 52 },
+    minHeight: Control.row },
   // Hairline detaching a summary total from the line items above it.
   // Per Design.md stroke grammar: separators are hairline.
   rowSeparated: {
     borderTopWidth: StyleSheet.hairlineWidth,
     marginTop: Space.xs,
-    paddingTop: Space.sm + Space.xs },
+    paddingTop: Space.smMd },
   label: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,

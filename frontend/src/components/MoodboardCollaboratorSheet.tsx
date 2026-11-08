@@ -19,6 +19,7 @@ import {
   fetchMoodboardMembers, fetchMoodboardInvites, createMoodboardInvite,
   revokeMoodboardInvite, updateMoodboardMemberRole, removeMoodboardMember,
   type MoodboardMember, type MoodboardInvite, type MoodboardInviteRole } from '../services/moodboardApi';
+import { formatShortDate } from '../utils/dateFormat';
 
 interface Props {
   visible: boolean;
@@ -179,7 +180,7 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
                   <View style={styles.inviteBody}>
                     <Text style={styles.name}>{ROLE_LABEL[inv.role]} invite</Text>
                     <Text style={styles.caption}>
-                      Expires {new Date(inv.expiresAt).toLocaleDateString()}
+                      Expires {formatShortDate(inv.expiresAt)}
                     </Text>
                   </View>
                   {isOwner && (

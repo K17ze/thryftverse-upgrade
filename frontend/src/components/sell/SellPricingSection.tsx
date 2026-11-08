@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TextInput, type LayoutChangeEvent } from 'react-native';
+import { View, Text, type LayoutChangeEvent } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -10,9 +10,12 @@ import AuctionFieldsSection from './AuctionFieldsSection';
 import { SellCoOwnFieldsSection } from './SellCoOwnFieldsSection';
 import { SellPickerRow, SellHairline } from './SellFieldChrome';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';
+import { PriceInput } from '../price/PriceInput';
+import { CURRENCIES } from '../../constants/currencies';
 import { calculatePlatformChargeGbp } from '../../utils/currencyAuthoringFlows';
 import type { PriceVsMarket } from '../../utils/sellScreenLogic';
 import type { SoldCompsResult } from '../../hooks/useSoldComps';
+import { groupedNumber } from '../../utils/currency';
 
 interface SellPricingSectionProps {
   listingMode: ListingMode;
@@ -26,7 +29,6 @@ interface SellPricingSectionProps {
   /* sell_now deal terms */
   price: string;
   onChangePrice: (text: string) => void;
-  currencySymbol: string;
   currencyCode: string;
   hasValidPrice: boolean;
   numericPrice: number;
@@ -74,7 +76,6 @@ export function SellPricingSection({
   onOpenConditionPicker,
   price,
   onChangePrice,
-  currencySymbol,
   currencyCode,
   hasValidPrice,
   numericPrice,
@@ -100,6 +101,13 @@ export function SellPricingSection({
 }: SellPricingSectionProps) {
   const { colors } = useAppTheme();
   const themed = useSellFormThemedStyles();
+  // Currency truth for this block: the sell-now `price` persists verbatim
+  // into `priceGbp`/`originalPriceGbp`, and sold comps + the proceeds
+  // estimate are GBP-denominated — so the glyphs here name GBP, not the
+  // reader's display currency (which the auction/co-own children below
+  // still use for their display-denominated fields).
+  const gbpSymbol = CURRENCIES.GBP.symbol;
+  const compsSymbol = CURRENCIES[soldComps.currency].symbol;
   return (
     <View style={styles.sectionGroup} onLayout={onSectionLayout}>
       <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.priceAndCondition')}</Text>
@@ -124,19 +132,18 @@ export function SellPricingSection({
       {listingMode === 'sell_now' ? (
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.price')}</Text>
-          <View style={styles.priceInputRow}>
-            <Text style={[styles.currencySymbol, themed.currencySymbol]}>{currencySymbol}</Text>
-            <TextInput
-              style={[styles.priceInput, themed.priceInput]}
-              placeholder="0"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-              value={price}
-              onChangeText={onChangePrice}
-              maxLength={8}
-              accessibilityLabel={t('listing.create.price')}
-            />
-          </View>
+          {/* Shared money entry (VNT-043/044): currency glyph inside the
+              field, tabular figures, declared 44pt box. `currencyCode="GBP"`
+              because the value persists verbatim as `priceGbp`. */}
+          <PriceInput
+            variant="field"
+            currencyCode="GBP"
+            value={price}
+            onChangeText={onChangePrice}
+            placeholder="0"
+            maxLength={8}
+            accessibilityLabel={t('listing.create.price')}
+          />
           {errors.price ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.price}</Text> : null}
 
           {/* Sold comparables hint -- truthful pricing guidance from real data */}
@@ -146,8 +153,8 @@ export function SellPricingSection({
                 <AppIcon name="bag-handle-outline" size={IconSize.micro} color="textMuted" opticalCenter accessible={false} />
                 <Text style={[styles.soldCompsText, themed.soldCompsText]}>
                   {soldCompsWindow
-                    ? t('comps.soldRangeWindow', { min: `${currencySymbol}${soldComps.minPrice.toFixed(0)}`, max: `${currencySymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize, window: soldCompsWindow })
-                    : t('listing.create.soldCompsRange', { min: `${currencySymbol}${soldComps.minPrice.toFixed(0)}`, max: `${currencySymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize })}
+                    ? t('comps.soldRangeWindow', { min: `${compsSymbol}${groupedNumber(soldComps.minPrice, 0)}`, max: `${compsSymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize, window: soldCompsWindow })
+                    : t('listing.create.soldCompsRange', { min: `${compsSymbol}${groupedNumber(soldComps.minPrice, 0)}`, max: `${compsSymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize })}
                 </Text>
               </View>
               {soldComps.medianPrice != null ? (
@@ -161,11 +168,11 @@ export function SellPricingSection({
                     }
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel={`Suggested price ${currencySymbol}${soldComps.medianPrice.toFixed(0)}. Tap to set suggested price.`}
+                  accessibilityLabel={`Suggested price ${compsSymbol}${groupedNumber(soldComps.medianPrice, 0)}. Tap to set suggested price.`}
                 >
                   <AppIcon concept="sparkle" size={IconSize.micro} color="brand" opticalCenter accessible={false} />
                   <Text style={[styles.soldCompsText, themed.priceSuggestion]}>
-                    {t('listing.create.suggestedPrice', { amount: `${currencySymbol}${soldComps.medianPrice.toFixed(0)}` })}
+                    {t('listing.create.suggestedPrice', { amount: `${compsSymbol}${groupedNumber(soldComps.medianPrice, 0)}` })}
                   </Text>
                   {!price ? (
                     <Text style={[styles.soldCompsAction, themed.soldCompsAction]}>{t('listing.create.tapToSet')}</Text>
@@ -221,10 +228,10 @@ export function SellPricingSection({
               </View>
               <View style={styles.proceedsRight}>
                 <Text style={[styles.proceedsAmount, { color: colors.successText }]}>
-                  {currencySymbol}{(numericPrice - calculatePlatformChargeGbp(numericPrice)).toFixed(2)}
+                  {gbpSymbol}{(numericPrice - calculatePlatformChargeGbp(numericPrice)).toFixed(2)}
                 </Text>
                 <Text style={[styles.proceedsFeeHint, themed.fieldHelper]}>
-                  {t('listing.create.afterFee', { amount: `${currencySymbol}${calculatePlatformChargeGbp(numericPrice).toFixed(2)}` })}
+                  {t('listing.create.afterFee', { amount: `${gbpSymbol}${calculatePlatformChargeGbp(numericPrice).toFixed(2)}` })}
                 </Text>
               </View>
             </View>
@@ -235,7 +242,6 @@ export function SellPricingSection({
 
       {listingMode === 'auction' ? (
         <AuctionFieldsSection
-          currencySymbol={currencySymbol}
           startingBid={startingBid}
           onStartingBidChange={onStartingBidChange}
           reservePrice={reservePrice}
@@ -252,7 +258,6 @@ export function SellPricingSection({
         <SellCoOwnFieldsSection
           price={price}
           onChangePrice={onChangePrice}
-          currencySymbol={currencySymbol}
           currencyCode={currencyCode}
           shareCountInput={shareCountInput}
           onShareCountChange={onShareCountChange}

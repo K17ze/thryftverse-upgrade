@@ -12,6 +12,7 @@ import {
   computeCoOwnSettlementUnits,
   resolveCoOwnSettlementRateContext,
 } from '../lib/pricingEngine.js';
+import { appendDomainEvent } from '../lib/domainOutbox.js';
 
 // ── Co-Own syndicates (pooled group buys) ─────────────────────────────
 // Wire contract (identical on both clients):
@@ -22,6 +23,8 @@ import {
 //     GET    /co-own/syndicates/:id                  → { ok, syndicate }
 //     POST   /co-own/syndicates/:id/contributions    → { ok, syndicate, funded }
 //     POST   /co-own/syndicates/:id/withdrawals      → { ok, syndicate }
+//     POST   /co-own/syndicates/:id/execute          → { ok, syndicate } (organizer)
+//     POST   /co-own/syndicates/:id/dissolve         → { ok, syndicate } (organizer)
 //     GET    /co-own/syndicates/:id/executions       → { ok, items }
 //   web/src/lib/contracts/syndicate.ts — same shapes (its session store is
 //   the reference for the join/top-up/withdraw semantics enforced here).
@@ -80,6 +83,14 @@ const SYNDICATE_TERMS_MAX_LENGTH = 240;
 // same rounding slack the client allows.
 const GBP_EPSILON = 0.005;
 
+// C1 lifecycle windows: an unfunded pool auto-dissolves (full escrow
+// refund) once its funding deadline passes; a funded pool gives the
+// organizer a bounded window to run the pooled buy before the same
+// dissolve+refund path releases every commitment. Members' money is never
+// hostage to organizer inaction.
+const SYNDICATE_FUNDING_WINDOW_DAYS = 14;
+const SYNDICATE_EXECUTION_WINDOW_DAYS = 7;
+
 // Same trade fee the direct order path charges (coOwn.ts keeps its own
 // file-local copy — mirrored here so pooled buys price identically).
 const CO_OWN_TRADE_FEE_RATE = 0.01;
@@ -107,6 +118,17 @@ interface SyndicateRow {
   created_at: string;
   organizer_username: string;
   unit_price_gbp: string | number | null;
+  // C1 lifecycle columns (migration 396). funded_at is stamped the moment
+  // the pool crosses target — 'funded' stays derived, these record WHEN
+  // and AT WHAT PRICE it happened.
+  funding_deadline: string | null;
+  funded_at: string | null;
+  execution_deadline: string | null;
+  funded_price_gbp: string | number | null;
+  // C4 asset-gating fields joined from coOwn_assets.
+  asset_is_open: boolean | null;
+  asset_listing_tier: string | null;
+  asset_available_units: number | null;
 }
 
 interface SyndicateMemberRow {
@@ -238,6 +260,17 @@ function serializeSyndicate(
     members: members.map(serializeMemberRow),
     executions: executions.map(serializeExecutionRow),
     createdAt: toIso(row.created_at),
+    // C1: lifecycle deadlines — null on pools created before migration 396
+    // only if the backfill missed them (it can't: the migration stamps
+    // funding_deadline on every open row). Clients render "auto-refund
+    // after <date>" copy from these.
+    fundingDeadline: row.funding_deadline ? toIso(row.funding_deadline) : null,
+    fundedAt: row.funded_at ? toIso(row.funded_at) : null,
+    executionDeadline: row.execution_deadline ? toIso(row.execution_deadline) : null,
+    // C4: the unit price the funding target was measured against — lets
+    // clients disclose drift between "X units at £Y when funded" and the
+    // price the pooled buy actually fills at.
+    fundedPriceGbp: row.funded_price_gbp == null ? null : round2(Number(row.funded_price_gbp)),
   };
 }
 
@@ -262,8 +295,15 @@ async function loadSyndicateRow(
         s.terms_note,
         s.status,
         s.created_at,
+        s.funding_deadline,
+        s.funded_at,
+        s.execution_deadline,
+        s.funded_price_gbp::text,
         u.username AS organizer_username,
-        a.unit_price_gbp::text AS unit_price_gbp
+        a.unit_price_gbp::text AS unit_price_gbp,
+        a.is_open AS asset_is_open,
+        a.listing_tier AS asset_listing_tier,
+        a.available_units AS asset_available_units
       FROM coown_syndicates s
       JOIN users u ON u.id = s.creator_user_id
       LEFT JOIN coOwn_assets a ON a.id = s.asset_id
@@ -658,8 +698,15 @@ app.get('/co-own/syndicates', async (request) => {
         s.terms_note,
         s.status,
         s.created_at,
+        s.funding_deadline,
+        s.funded_at,
+        s.execution_deadline,
+        s.funded_price_gbp::text,
         u.username AS organizer_username,
-        a.unit_price_gbp::text AS unit_price_gbp
+        a.unit_price_gbp::text AS unit_price_gbp,
+        a.is_open AS asset_is_open,
+        a.listing_tier AS asset_listing_tier,
+        a.available_units AS asset_available_units
       FROM coown_syndicates s
       JOIN users u ON u.id = s.creator_user_id
       LEFT JOIN coOwn_assets a ON a.id = s.asset_id
@@ -750,8 +797,10 @@ app.post('/co-own/syndicates', async (request, reply) => {
       `
         INSERT INTO coown_syndicates (
           id, name, creator_user_id, asset_id, member_cap, units_target,
-          min_contribution_gbp, max_contribution_gbp, terms_note, status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open')
+          min_contribution_gbp, max_contribution_gbp, terms_note, status,
+          funding_deadline
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open',
+          NOW() + INTERVAL '${SYNDICATE_FUNDING_WINDOW_DAYS} days')
       `,
       [
         syndicateId,
@@ -889,6 +938,27 @@ app.post('/co-own/syndicates/:syndicateId/contributions', async (request, reply)
         issue: 'pool_closed',
       };
     }
+
+    // C4: never take money for a pool whose asset can no longer deliver
+    // the pooled buy — a closed/delisted asset or an empty primary
+    // allocation would strand every commitment until the deadline sweep.
+    // The check runs inside the pool lock so it can't race a delisting.
+    if (
+      syndicate.asset_is_open === false ||
+      (syndicate.asset_listing_tier != null &&
+        syndicate.asset_listing_tier !== 'listed' &&
+        syndicate.asset_listing_tier !== 'badged') ||
+      (syndicate.asset_available_units != null && syndicate.asset_available_units <= 0)
+    ) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This pool\u2019s asset is not currently available for the pooled buy',
+        code: 'SYNDICATE_ASSET_UNAVAILABLE',
+      };
+    }
+
     if (!member && members.length >= syndicate.member_cap) {
       await client.query('ROLLBACK');
       reply.code(409);
@@ -1035,11 +1105,55 @@ app.post('/co-own/syndicates/:syndicateId/contributions', async (request, reply)
     }
     const funded = isFunded(syndicate, membersAfter);
     if (funded) {
-      // The target-closed milestone both clients render on a funded pool.
+      // C1: the first crossing stamps the funded clock — execution_deadline
+      // bounds how long escrow can sit waiting on the organizer, and
+      // funded_price_gbp records the price the target was measured against
+      // (C4 drift disclosure). The funded_at IS NULL guard makes the stamp
+      // exactly-once; later contributions are already rejected above.
+      const fundedStamp = await client.query<{
+        funded_at: string;
+        execution_deadline: string;
+      }>(
+        `
+          UPDATE coown_syndicates
+          SET funded_at = NOW(),
+              execution_deadline = NOW() + INTERVAL '${SYNDICATE_EXECUTION_WINDOW_DAYS} days',
+              funded_price_gbp = $2,
+              updated_at = NOW()
+          WHERE id = $1 AND funded_at IS NULL
+          RETURNING funded_at::text, execution_deadline::text
+        `,
+        [syndicateId, Number(syndicate.unit_price_gbp ?? 0)]
+      );
+      const fundedRow = fundedStamp.rows[0];
+
+      // The target-closed milestone both clients render on a funded pool —
+      // names the organizer action honestly (the buy does NOT auto-run).
       await insertExecutionLine(client, {
         syndicateId,
         kind: 'note',
-        note: 'Pool target reached — the pooled buy is queued.',
+        note: 'Pool target reached — the organizer can now execute the pooled buy.',
+      });
+
+      // C11: durable lifecycle event → the outbox drain notifies every
+      // member that the pool is funded and the buy is theirs to watch.
+      await appendDomainEvent(client, {
+        aggregateType: 'coown_syndicate',
+        aggregateId: `coown_syndicate:${syndicateId}`,
+        eventType: 'coown.syndicate.funded',
+        payload: {
+          syndicateId,
+          assetId: syndicate.asset_id,
+          name: syndicate.name,
+          organizerId: syndicate.creator_user_id,
+          memberCount: membersAfter.length,
+          executionDeadline: fundedRow?.execution_deadline
+            ? new Date(fundedRow.execution_deadline).toISOString()
+            : null,
+        },
+        actorId: userId,
+        idempotencyKey: `coown_syndicate_funded_${syndicateId}`,
+        deduplicationKey: `coown_syndicate_funded_${syndicateId}`,
       });
     }
 
@@ -1630,6 +1744,30 @@ app.post('/co-own/syndicates/:syndicateId/execute', async (request, reply) => {
       [syndicateId]
     );
 
+    // C11: durable lifecycle event → the outbox drain notifies every
+    // member with their pro-rata unit allocation. allocations is bounded
+    // by member_cap (≤ 20) so the payload stays small.
+    await appendDomainEvent(client, {
+      aggregateType: 'coown_syndicate',
+      aggregateId: `coown_syndicate:${syndicateId}`,
+      eventType: 'coown.syndicate.executed',
+      payload: {
+        syndicateId,
+        assetId: asset.id,
+        name: syndicate.name,
+        organizerId: syndicate.creator_user_id,
+        units: buyUnits,
+        notionalGbp,
+        priceGbp,
+        allocations: [...allocByMember.entries()]
+          .filter(([, units]) => units > 0)
+          .map(([memberUserId, units]) => ({ userId: memberUserId, units })),
+      },
+      actorId: userId,
+      idempotencyKey: `coown_syndicate_executed_${syndicateId}`,
+      deduplicationKey: `coown_syndicate_executed_${syndicateId}`,
+    });
+
     const serialized = await serializeSyndicateById(client, syndicateId);
     await client.query('COMMIT');
     reply.code(200);
@@ -1644,6 +1782,66 @@ app.post('/co-own/syndicates/:syndicateId/execute', async (request, reply) => {
     request.log.error({ err: error }, 'POST /co-own/syndicates/:id/execute failed');
     reply.code(500);
     return { ok: false, error: 'Unable to execute the pooled buy' };
+  } finally {
+    client.release();
+  }
+});
+
+// POST /co-own/syndicates/:syndicateId/dissolve — organizer releases the
+// pool early (C1). Every member's remaining commitment refunds to their
+// wallet in the same segments it was debited from, inside this
+// transaction; the pool closes 'dissolved'. Allowed on funded pools too —
+// an organizer who can't or won't run the pooled buy must always have a
+// recourse path that returns the money rather than locking it.
+app.post('/co-own/syndicates/:syndicateId/dissolve', async (request, reply) => {
+  const paramsSchema = z.object({ syndicateId: z.string().min(2).max(128) });
+  const { syndicateId } = paramsSchema.parse(request.params);
+  const userId = resolveAuthenticatedUserId(request, undefined);
+  await ensureUserExists(userId);
+
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+
+    const syndicate = await loadSyndicateRow(client, syndicateId, { forUpdate: true });
+    if (!syndicate) {
+      await client.query('ROLLBACK');
+      reply.code(404);
+      return { ok: false, error: 'Syndicate not found', code: 'SYNDICATE_NOT_FOUND' };
+    }
+    if (syndicate.creator_user_id !== userId) {
+      await client.query('ROLLBACK');
+      reply.code(403);
+      return { ok: false, error: 'Only the pool organizer can dissolve the pool', code: 'SYNDICATE_NOT_ORGANIZER' };
+    }
+    if (syndicate.status !== 'open') {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return { ok: false, error: `Pool is ${syndicate.status} — it cannot be dissolved`, code: 'SYNDICATE_NOT_OPEN' };
+    }
+
+    const members = (await loadMembers(client, [syndicateId])).get(syndicateId) ?? [];
+    await dissolveSyndicatePool(client, {
+      syndicate,
+      members,
+      reason: 'organizer',
+      actorUserId: userId,
+    });
+
+    const serialized = await serializeSyndicateById(client, syndicateId);
+    await client.query('COMMIT');
+    reply.code(200);
+    return { ok: true, syndicate: serialized };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    const apiError = getApiError(error);
+    if (apiError) {
+      reply.code(apiError.statusCode ?? 500);
+      return { ok: false, error: apiError.message, code: apiError.code, details: apiError.details };
+    }
+    request.log.error({ err: error }, 'POST /co-own/syndicates/:id/dissolve failed');
+    reply.code(500);
+    return { ok: false, error: 'Unable to dissolve the pool' };
   } finally {
     client.release();
   }
@@ -1691,5 +1889,255 @@ app.get('/co-own/syndicates/:syndicateId/executions', async (request, reply) => 
     items: result.rows.map(serializeExecutionRow),
   };
 });
+
+// ── C1: dissolve + deadline sweep ──────────────────────────────────────
+// dissolveSyndicatePool is the single refund path — the organizer's
+// /dissolve route and the deadline sweep both run it inside their own
+// transaction while holding the syndicate row lock. For every member it
+// credits the escrowed 1ZE back into the SAME wallet segments the
+// contributions were debited from (loadMemberEscrowSegmentSplit +
+// splitEscrowRefundUnits — the same laundering guard the withdrawal path
+// uses), records a settled withdrawal row so the derived commitment drops
+// to zero, writes per-member refund history lines, flips the pool to
+// 'dissolved', and appends the durable lifecycle event the outbox drain
+// turns into member notifications.
+
+interface DissolveRefund {
+  userId: string;
+  amountGbp: number;
+  units: number;
+}
+
+async function dissolveSyndicatePool(
+  client: PoolClient,
+  input: {
+    syndicate: SyndicateRow;
+    members: SyndicateMemberRow[];
+    reason: 'organizer' | 'deadline';
+    actorUserId: string | null;
+  }
+): Promise<{ refundedMembers: number; refundedUnits: number; refunds: DissolveRefund[] }> {
+  const { syndicate, members, reason, actorUserId } = input;
+  const refunds: DissolveRefund[] = [];
+
+  for (const member of members) {
+    const committed = Number(member.contribution_gbp);
+    const escrow = await loadMemberEscrowState(client, syndicate.id, member.user_id);
+    // Nothing owed — no commitment and no escrowed units.
+    if (committed <= GBP_EPSILON && escrow.units <= 0) continue;
+
+    const refundUnits = Math.max(0, escrow.units);
+    const withdrawalId = createRuntimeId('syw');
+    if (refundUnits > 0) {
+      const split = splitEscrowRefundUnits(
+        refundUnits,
+        await loadMemberEscrowSegmentSplit(client, syndicate.id, member.user_id)
+      );
+      const legMetadata = {
+        escrow: 'coown_syndicate',
+        syndicateId: syndicate.id,
+        leg: 'dissolution',
+        reason,
+        withdrawalId,
+      };
+      if (split.earnedUnits > 0) {
+        await creditCoOwnOnezeUnits(client, {
+          userId: member.user_id,
+          txId: `${withdrawalId}:earned`,
+          amountUnits: split.earnedUnits,
+          kind: 'CO_OWN_SYNDICATE',
+          refType: 'coown_syndicate_dissolution',
+          refId: syndicate.id,
+          segment: 'earned',
+          metadata: legMetadata,
+        });
+      }
+      if (split.purchasedUnits > 0) {
+        await creditCoOwnOnezeUnits(client, {
+          userId: member.user_id,
+          txId: `${withdrawalId}:purchased`,
+          amountUnits: split.purchasedUnits,
+          kind: 'CO_OWN_SYNDICATE',
+          refType: 'coown_syndicate_dissolution',
+          refId: syndicate.id,
+          segment: 'purchased',
+          metadata: legMetadata,
+        });
+      }
+    }
+
+    // The release row zeroes the member's derived commitment. Its
+    // idempotency key is deterministic per (pool, member) — a pool can
+    // only dissolve once, so the key can never collide with a real
+    // withdrawal, and a retried transaction replays cleanly.
+    await client.query(
+      `
+        INSERT INTO coown_syndicate_withdrawals (
+          id, syndicate_id, user_id, amount_gbp, status, idempotency_key,
+          settled_1ze_units, settled_at
+        ) VALUES ($1, $2, $3, $4, 'settled', $5, $6, NOW())
+      `,
+      [
+        withdrawalId,
+        syndicate.id,
+        member.user_id,
+        roundTo(committed, 4),
+        `dissolve_${syndicate.id}_${member.user_id}`,
+        refundUnits,
+      ]
+    );
+
+    refunds.push({ userId: member.user_id, amountGbp: round2(committed), units: refundUnits });
+    await insertExecutionLine(client, {
+      syndicateId: syndicate.id,
+      kind: 'refund',
+      actorUserId: member.user_id,
+      amountGbp: round2(committed),
+      note: `@${member.username} received their commitment back — the pool dissolved.`,
+    });
+  }
+
+  const updated = await client.query<{ id: string }>(
+    `UPDATE coown_syndicates SET status = 'dissolved', updated_at = NOW()
+     WHERE id = $1 AND status = 'open' RETURNING id`,
+    [syndicate.id]
+  );
+  if (updated.rows.length === 0) {
+    // Caller held the row lock and checked status — unreachable in
+    // practice; throwing rolls the whole refund back rather than
+    // committing a half-dissolved pool.
+    throw createApiError('SYNDICATE_STATE_CHANGED', 'Pool state changed during dissolve', { statusCode: 409 });
+  }
+
+  await insertExecutionLine(client, {
+    syndicateId: syndicate.id,
+    kind: 'note',
+    note:
+      reason === 'organizer'
+        ? 'Pool dissolved by the organizer — all commitments returned.'
+        : 'Pool dissolved at its deadline — all commitments returned.',
+  });
+
+  await appendDomainEvent(client, {
+    aggregateType: 'coown_syndicate',
+    aggregateId: `coown_syndicate:${syndicate.id}`,
+    eventType: 'coown.syndicate.dissolved',
+    payload: {
+      syndicateId: syndicate.id,
+      assetId: syndicate.asset_id,
+      name: syndicate.name,
+      reason,
+      refunds,
+    },
+    actorId: actorUserId,
+    idempotencyKey: `coown_syndicate_dissolved_${syndicate.id}`,
+    deduplicationKey: `coown_syndicate_dissolved_${syndicate.id}`,
+  });
+
+  return {
+    refundedMembers: refunds.length,
+    refundedUnits: refunds.reduce((sum, r) => sum + r.units, 0),
+    refunds,
+  };
+}
+
+// Pools whose deadline passed get dissolved+refunded — the C1 guarantee
+// that escrowed commitments can never be locked by organizer inaction.
+// Each pool dissolves in its own transaction so one bad pool can't roll
+// back the batch; the row lock + status re-check inside the tx keeps it
+// idempotent against a concurrent organizer /dissolve or /execute.
+async function runCoOwnSyndicateDeadlineSweep(): Promise<number> {
+  const candidates = await db.query<{ id: string }>(
+    `
+      SELECT id
+      FROM coown_syndicates
+      WHERE status = 'open'
+        AND (
+          (funded_at IS NULL AND funding_deadline IS NOT NULL AND funding_deadline <= NOW())
+          OR (funded_at IS NOT NULL AND execution_deadline IS NOT NULL AND execution_deadline <= NOW())
+        )
+      ORDER BY COALESCE(execution_deadline, funding_deadline) ASC
+      LIMIT 50
+    `
+  );
+
+  let dissolved = 0;
+  for (const candidate of candidates.rows) {
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      const syndicate = await loadSyndicateRow(client, candidate.id, { forUpdate: true });
+      if (!syndicate || syndicate.status !== 'open') {
+        await client.query('ROLLBACK');
+        continue;
+      }
+      // Re-verify expiry in DB time — the candidate list was read outside
+      // this transaction and a concurrent execute/dissolve may have moved
+      // the pool since.
+      const stillExpired = await client.query<{ id: string }>(
+        `
+          SELECT id FROM coown_syndicates
+          WHERE id = $1 AND status = 'open'
+            AND (
+              (funded_at IS NULL AND funding_deadline IS NOT NULL AND funding_deadline <= NOW())
+              OR (funded_at IS NOT NULL AND execution_deadline IS NOT NULL AND execution_deadline <= NOW())
+            )
+        `,
+        [candidate.id]
+      );
+      if (stillExpired.rows.length === 0) {
+        await client.query('ROLLBACK');
+        continue;
+      }
+      const members = (await loadMembers(client, [candidate.id])).get(candidate.id) ?? [];
+      const result = await dissolveSyndicatePool(client, {
+        syndicate,
+        members,
+        reason: 'deadline',
+        actorUserId: null,
+      });
+      await client.query('COMMIT');
+      dissolved += 1;
+      app.log.info(
+        { syndicateId: candidate.id, refundedMembers: result.refundedMembers, refundedUnits: result.refundedUnits },
+        'Co-Own syndicate dissolved at deadline — commitments refunded'
+      );
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      app.log.error({ err: error, syndicateId: candidate.id }, 'Co-Own syndicate deadline dissolve failed');
+    } finally {
+      client.release();
+    }
+  }
+  return dissolved;
+}
+
+// Same in-process scheduler posture as the recurring-order sweep in
+// coOwn.ts: a 60s interval + one startup tick, unref'd so it never holds
+// the process open. Runs wherever the routes register (the API process).
+function startCoOwnSyndicateDeadlineScheduler(): () => void {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await runCoOwnSyndicateDeadlineSweep();
+    } catch (error) {
+      app.log.error({ err: error }, 'Co-Own syndicate deadline sweep failed');
+    } finally {
+      running = false;
+    }
+  };
+  const timer = setInterval(() => void tick(), 60_000);
+  timer.unref?.();
+  const startup = setTimeout(() => void tick(), 15_000);
+  startup.unref?.();
+  return () => {
+    clearInterval(timer);
+    clearTimeout(startup);
+  };
+}
+
+startCoOwnSyndicateDeadlineScheduler();
 
 };

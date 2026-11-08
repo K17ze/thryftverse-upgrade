@@ -93,6 +93,19 @@ export const DARK_COLORS = {
   onDanger: '#FFFFFF',
   onSuccess: '#FFFFFF',
   onWarning: '#000000',
+  // On-brand ink alphas — the reduced-alpha siblings of `textInverse` for
+  // content sitting ON the `brand` fill (outgoing chat bubbles, primary CTAs).
+  // `textInverse` is the solid on-brand ink; these cover the meta text
+  // (timestamps, tick glyphs), the faint control/chrome washes (play button,
+  // speed pill, skeleton shimmer) and the hairline rules (reply quote,
+  // document row) that live inside those bubbles. Mobile-local derived
+  // tokens pending promotion into packages/tokens/tokens.json — the compiler
+  // writes web/ output, which this palette mirror does not own. Alphas match
+  // the call sites they replaced: muted ≈0.72 ink, subtle ≈0.15 ink,
+  // border ≈0.5 ink.
+  onBrandMuted: 'rgba(0,0,0,0.72)',
+  onBrandSubtle: 'rgba(0,0,0,0.15)',
+  onBrandBorder: 'rgba(0,0,0,0.5)',
   brandBorder: 'rgba(244,240,232,0.20)',
   warningBorder: 'rgba(212,148,84,0.25)',
   dangerBorder: 'rgba(155,2,2,0.20)',
@@ -269,6 +282,12 @@ export const LIGHT_COLORS = {
   onDanger: '#FFFFFF',
   onSuccess: '#FFFFFF',
   onWarning: '#000000',
+  // On-brand ink alphas — see the dark table. `textInverse` here is white,
+  // so the washes lighten the near-black `brand` bubble instead of darkening
+  // the near-white one.
+  onBrandMuted: 'rgba(255,255,255,0.72)',
+  onBrandSubtle: 'rgba(255,255,255,0.15)',
+  onBrandBorder: 'rgba(255,255,255,0.5)',
   brandBorder: 'rgba(17,17,17,0.16)',
   warningBorder: 'rgba(196,122,46,0.20)',
   dangerBorder: 'rgba(155,2,2,0.16)',

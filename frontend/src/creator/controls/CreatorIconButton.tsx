@@ -4,8 +4,8 @@
  * Features:
  *   - 48pt hit target preferred (44pt minimum)
  *   - Visible glyph 22–24pt
- *   - Press scale 0.97 via Reanimated spring (tap config: damping 18,
- *     stiffness 280, mass 0.8 — AGENTS.md §27.3)
+ *   - Press feedback via the canonical AnimatedPressable (asymmetric
+ *     spring.tap press-down / spring.press release, PressScale.tap = 0.97)
  *   - Selected state: subtle filled backplate (32pt rounded square with
  *     theme accent at 12% opacity) — NOT color alone (AGENTS.md §13)
  *   - Disabled state: 0.4 opacity
@@ -24,20 +24,18 @@
  *   - AGENTS.md §27.3 (Flagship spring configs)
  */
 import React, { useCallback } from 'react';
-import { StyleSheet, ActivityIndicator, Pressable, View } from 'react-native';
+import { StyleSheet, ActivityIndicator, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Reanimated, {
-  useSharedValue,
   useAnimatedStyle,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-
 import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
 import { AppIcon } from '../../components/common/AppIcon';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { Control, HitSlop, PressScale, Radius } from '../../theme/designTokens';
-import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
+import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 
@@ -51,10 +49,8 @@ const HIT_MIN = Control.hit;
 const BACKPLATE_SIZE = Control.chromeCompact;
 /** Visible glyph size (22–24pt per spec). */
 const GLYPH_SIZE = 23;
-/** Press scale per spec and AGENTS.md §27.9. */
+/** Press scale per spec and AGENTS.md §27.9 — canonical PressScale.tap. */
 const PRESS_SCALE = PressScale.tap;
-/** Disabled opacity per spec. */
-const DISABLED_OPACITY = 0.4;
 /** Selected backplate opacity (accent at 12%). */
 const SELECTED_BACKPLATE_ALPHA = 0.12;
 
@@ -118,43 +114,18 @@ export function CreatorIconButton({
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
 
-  const pressedSV = useSharedValue(0);
-
   // Resolve glyph color: explicit > selected accent > theme secondary
   const resolvedColor = color ?? (selected ? colors.brand : colors.textSecondary);
   const resolvedColorRole = color ? undefined : selected ? 'brand' : 'subtle';
 
-  // Spring config for press feedback (tap config per AGENTS.md §27.3)
-  const springConfig = reduceMotion ? REDUCED_SPRING : Motion.spring.tap;
-
-  const handlePressIn = useCallback(() => {
-    if (disabled || loading) return;
-    pressedSV.value = withSpring(1, springConfig);
-  }, [disabled, loading, pressedSV, springConfig]);
-
-  const handlePressOut = useCallback(() => {
-    if (disabled || loading) return;
-    pressedSV.value = withSpring(0, springConfig);
-  }, [disabled, loading, pressedSV, springConfig]);
-
   const handlePress = useCallback(() => {
-    if (disabled || loading) return;
+    // Loading keeps the button inert: disableAnimation suppresses the
+    // press spring and this guard suppresses the haptic + callback —
+    // matching the previous Pressable disabled={isDisabled} contract.
+    if (loading) return;
     haptic.selection();
     onPress?.();
-  }, [disabled, loading, haptic, onPress]);
-
-  // Animated scale style — runs on UI thread for 60fps
-  const animatedStyle = useAnimatedStyle(() => {
-    if (reduceMotion) {
-      return {
-        transform: [{ scale: 1 }],
-        opacity: 1 - 0.3 * pressedSV.value,
-      };
-    }
-    return {
-      transform: [{ scale: 1 - (1 - PRESS_SCALE) * pressedSV.value }],
-    };
-  });
+  }, [loading, haptic, onPress]);
 
   // Selected backplate — single animated view, opacity 0→0.12
   const backplateStyle = useAnimatedStyle(() => {
@@ -174,11 +145,16 @@ export function CreatorIconButton({
   const targetSize = Math.max(hitTarget, HIT_MIN);
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      disabled={isDisabled}
+      // `disabled` covers the real disabled state (canonical 0.48 dim via
+      // animStyle); `loading` uses disableAnimation + the onPress guard so
+      // the spinner stays full-opacity and inert, exactly as before.
+      disabled={disabled}
+      disableAnimation={loading}
+      scaleValue={PRESS_SCALE}
+      activeOpacity={1}
+      hapticFeedback="none"
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
@@ -191,7 +167,7 @@ export function CreatorIconButton({
       // The declared box is the target: derive the remainder rather than
       // hand-writing 2pt (48 + 2 + 2 overstated the shared target).
       hitSlop={HitSlop.around(targetSize)}
-      style={{ width: targetSize, height: targetSize, opacity: disabled ? DISABLED_OPACITY : 1 }}
+      style={{ width: targetSize, height: targetSize }}
     >
       {/* Selected backplate — 32pt, 10pt radius (2026 flagship plate) */}
       <Reanimated.View
@@ -236,8 +212,9 @@ export function CreatorIconButton({
         </View>
       )}
 
-      {/* Pressable content with animated scale */}
-      <Reanimated.View style={[styles.content, animatedStyle]}>
+      {/* Glyph — the pressable itself carries the canonical scale/opacity
+          feedback now, so the content layer is a plain centered view. */}
+      <View style={styles.content}>
         {loading ? (
           <ActivityIndicator size="small" color={resolvedColor} />
         ) : glyph ? (
@@ -258,8 +235,8 @@ export function CreatorIconButton({
             decorative
           />
         ) : null}
-      </Reanimated.View>
-    </Pressable>
+      </View>
+    </AnimatedPressable>
   );
 }
 

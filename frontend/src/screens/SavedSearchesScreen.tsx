@@ -26,15 +26,17 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SavedSearches'>;
 
 type FilterTab = 'all' | 'new';
 
-function relativeTime(isoTs?: string): string | null {
+type TranslateFn = ReturnType<typeof useAppTranslation>['t'];
+
+function relativeTime(isoTs: string | undefined, t: TranslateFn): string | null {
   if (!isoTs) return null;
   const diffMs = Date.now() - new Date(isoTs).getTime();
   if (Number.isNaN(diffMs)) return null;
   const mins = Math.max(1, Math.floor(diffMs / (60 * 1000)));
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return t('searches.timeMinutesAgo', { count: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
+  if (hours < 24) return t('searches.timeHoursAgo', { count: hours });
+  return t('searches.timeDaysAgo', { count: Math.floor(hours / 24) });
 }
 
 export default function SavedSearchesScreen({ navigation }: Props) {
@@ -45,15 +47,25 @@ export default function SavedSearchesScreen({ navigation }: Props) {
   const removeSavedSearch = useStore((s) => s.removeSavedSearch);
   const toggleSavedSearchAlerts = useStore((s) => s.toggleSavedSearchAlerts);
   const markAllSavedSearchesSeen = useStore((s) => s.markAllSavedSearchesSeen);
+  const updateSavedSearchMeta = useStore((s) => s.updateSavedSearchMeta);
   const updateBrowseFiltersForContext = useStore((s) => s.updateBrowseFiltersForContext);
   const hydrateSavedSearches = useStore((s) => s.hydrateSavedSearches);
   const alertResults = useSavedSearchAlerts();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [hydrating, setHydrating] = useState(false);
 
   // Reconcile the local cache with the server table on mount — saved
   // searches are persisted server-side so the matcher can push alerts.
+  // Gate the empty state on the first reconciliation: without this the
+  // "No saved searches yet" empty state flashes for every cold start before
+  // the server list lands (§14 — loading is its own state, not absent data).
   React.useEffect(() => {
-    hydrateSavedSearches().catch(() => undefined);
+    let mounted = true;
+    if (useStore.getState().savedSearches.length === 0) setHydrating(true);
+    hydrateSavedSearches()
+      .catch(() => undefined)
+      .finally(() => { if (mounted) setHydrating(false); });
+    return () => { mounted = false; };
   }, [hydrateSavedSearches]);
 
   // Build a map of searchId → newMatches count
@@ -89,6 +101,14 @@ export default function SavedSearchesScreen({ navigation }: Props) {
   // Fields absent from the saved search are reset so stale browse filters
   // from another surface can't contaminate the replay.
   const handleSearchPress = (search: (typeof savedSearches)[number]) => {
+    // Opening the search IS checking it (Depop DEP-053: the highlight dot on
+    // the saved-search affordance clears once the search is viewed). Stamp
+    // lastCheckedAt so its "N new" badge drops — the count was evaluated
+    // against the old baseline and is now stale by definition.
+    updateSavedSearchMeta(search.id, {
+      lastCheckedAt: new Date().toISOString(),
+      lastMatchCount: 0,
+    });
     const categoryId = search.filters.category ?? 'search';
     // Write the destination context's bucket directly — the pushed Browse
     // screen activates `browse:<category>` on mount and replays this set.
@@ -123,7 +143,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
   // failure — surface that so the toggle doesn't silently snap back.
   const handleToggleAlerts = (id: string) => {
     toggleSavedSearchAlerts(id).catch(() =>
-      Alert.alert('Couldn’t update alerts', 'Check your connection and try again.')
+      Alert.alert(t('searches.updateFailedTitle'), t('searches.updateFailedBody'))
     );
   };
 
@@ -145,7 +165,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
             removeSavedSearch(id)
               .then(() => showToast(t('searches.deleted'), 'success'))
               .catch(() =>
-                Alert.alert('Couldn’t remove saved search', 'Check your connection and try again.')
+                Alert.alert(t('searches.removeFailedTitle'), t('searches.removeFailedBody'))
               );
           },
         },
@@ -215,7 +235,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       opacity: 0.6 },
     searchTextWrap: {
       flex: 1,
-      gap: Space.xxs + 1 },
+      gap: Space.xxsXs },
     searchQuery: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -263,7 +283,21 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       height: Space.xl + Space.xs + 4,
       borderRadius: Radius.full,
       alignItems: 'center',
-      justifyContent: 'center' } }), [colors]);
+      justifyContent: 'center' },
+    skeletonIcon: {
+      width: Space.lg,
+      height: Space.lg,
+      borderRadius: Radius.full,
+      backgroundColor: colors.surfaceAlt,
+      marginTop: Space.xxs },
+    skeletonLine: {
+      height: TypographyV2.bodyStrong.size,
+      width: '52%',
+      borderRadius: Radius.sm,
+      backgroundColor: colors.surfaceAlt },
+    skeletonLineShort: {
+      height: TypographyV2.meta.size,
+      width: '34%' } }), [colors]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -274,14 +308,14 @@ export default function SavedSearchesScreen({ navigation }: Props) {
 
       {/* Header */}
       <ScreenHeader
-        title="Saved Searches"
+        title={t('searches.title')}
         backIcon="arrow-back"
         onBack={() => navigation.goBack()}
         rightAction={
           totalNewMatches > 0 ? (
             <AnimatedPressable
               onPress={handleMarkAllSeen}
-              accessibilityLabel="Mark all saved searches as seen"
+              accessibilityLabel={t('searches.markAllSeenA11y')}
               accessibilityRole="button"
             >
               <AppIcon name="checkmark-done" size="md" color="brand" decorative />
@@ -294,12 +328,28 @@ export default function SavedSearchesScreen({ navigation }: Props) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: Space.xlXxl, flexGrow: 1 }}
       >
-        {savedSearches.length === 0 ? (
+        {savedSearches.length === 0 && hydrating ? (
+          <View
+            style={styles.listWrap}
+            accessibilityLabel={t('searches.loadingA11y')}
+            accessibilityRole="progressbar"
+          >
+            {Array.from({ length: 4 }).map((_, i) => (
+              <View key={`saved-search-skel-${i}`} style={styles.searchCard}>
+                <View style={styles.skeletonIcon} />
+                <View style={styles.searchTextWrap}>
+                  <View style={styles.skeletonLine} />
+                  <View style={[styles.skeletonLine, styles.skeletonLineShort]} />
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : savedSearches.length === 0 ? (
           <EmptyState
             icon="bookmark-outline"
-            title="No saved searches yet"
-            subtitle="Save a search and we'll notify you when new items match."
-            ctaLabel="Start searching"
+            title={t('searches.emptyTitle')}
+            subtitle={t('searches.emptySubtitle')}
+            ctaLabel={t('searches.emptyCta')}
             onCtaPress={handleDiscoverSellers}
           />
         ) : (
@@ -309,36 +359,36 @@ export default function SavedSearchesScreen({ navigation }: Props) {
               <AnimatedPressable
                 style={[styles.tab, activeTab === 'all' && styles.tabActive]}
                 onPress={() => setActiveTab('all')}
-                accessibilityLabel="Show all saved searches"
+                accessibilityLabel={t('searches.tabAllA11y')}
                 accessibilityRole="button"
               >
                 <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActive]}>
-                  All ({savedSearches.length})
+                  {t('searches.tabAll', { count: savedSearches.length })}
                 </Text>
               </AnimatedPressable>
               <AnimatedPressable
                 style={[styles.tab, activeTab === 'new' && styles.tabActive]}
                 onPress={() => setActiveTab('new')}
-                accessibilityLabel="Show only saved searches with new matches"
+                accessibilityLabel={t('searches.tabNewA11y')}
                 accessibilityRole="button"
               >
                 <Text style={[styles.tabText, activeTab === 'new' && styles.tabTextActive]}>
-                  New ({totalNewMatches})
+                  {t('searches.tabNew', { count: totalNewMatches })}
                 </Text>
               </AnimatedPressable>
             </View>
 
             <Text style={styles.sectionHint}>
-              {filteredSearches.length} {filteredSearches.length === 1 ? 'search' : 'searches'}
-              {' · '}
-              {savedSearches.filter((s) => s.alertsEnabled).length} with alerts on
+              {t('searches.countHint', {
+                count: filteredSearches.length,
+                alerts: savedSearches.filter((s) => s.alertsEnabled).length })}
             </Text>
 
             {totalNewMatches > 0 && (
               <View style={styles.newMatchesBanner}>
                 <AppIcon concept="flag" variant="filled" size="sm" color="brand" decorative />
                 <Text style={styles.newMatchesText}>
-                  {totalNewMatches} new {totalNewMatches === 1 ? 'match' : 'matches'} across your saved searches
+                  {t('searches.newMatchesBanner', { count: totalNewMatches })}
                 </Text>
               </View>
             )}
@@ -346,18 +396,22 @@ export default function SavedSearchesScreen({ navigation }: Props) {
             {filteredSearches.length === 0 ? (
               <View style={styles.noNewWrap}>
                 <AppIcon name="shieldCheck" size="xl" color="textMuted" decorative />
-                <Text style={styles.noNewText}>All caught up — no new matches right now</Text>
+                <Text style={styles.noNewText}>{t('searches.allCaughtUp')}</Text>
               </View>
             ) : filteredSearches.map((search) => {
               const newCount = newMatchesMap.get(search.id) ?? 0;
-              const checkedLabel = relativeTime(search.lastCheckedAt);
+              const checkedLabel = relativeTime(search.lastCheckedAt, t);
               return (
                 <View key={search.id} style={styles.searchCard}>
                   <Pressable
                     style={styles.searchMain}
                     onPress={() => handleSearchPress(search)}
                     hitSlop={HitSlop.around(Control.chrome)}
-                    accessibilityLabel={`Search for ${search.query}${newCount > 0 ? `, ${newCount} new matches` : ''}`}
+                    accessibilityLabel={
+                      newCount > 0
+                        ? t('searches.openSearchNewA11y', { query: search.query, count: newCount })
+                        : t('searches.openSearchA11y', { query: search.query })
+                    }
                     accessibilityRole="button"
                   >
                     <AppIcon
@@ -372,16 +426,16 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                         <Text style={styles.searchQuery} numberOfLines={1}>{search.query}</Text>
                         {newCount > 0 && (
                           <View style={styles.newBadge}>
-                            <Text style={styles.newBadgeText}>{newCount} new</Text>
+                            <Text style={styles.newBadgeText}>{t('searches.newBadge', { count: newCount })}</Text>
                           </View>
                         )}
                       </View>
                       <Text style={styles.searchMeta}>
-                        {search.alertsEnabled ? 'Alerts on' : 'Alerts off'}
+                        {search.alertsEnabled ? t('searches.alertsOn') : t('searches.alertsOff')}
                         {search.filters.brands.length > 0 && ` · ${search.filters.brands.join(', ')}`}
                         {search.filters.sizes.length > 0 && ` · ${search.filters.sizes.join(', ')}`}
                         {search.filters.condition !== 'Any' && ` · ${search.filters.condition}`}
-                        {checkedLabel && ` · checked ${checkedLabel}`}
+                        {checkedLabel && ` · ${t('searches.checked', { time: checkedLabel })}`}
                       </Text>
                     </View>
                   </Pressable>
@@ -390,7 +444,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                     <AnimatedPressable
                       style={styles.actionBtn}
                       onPress={() => handleToggleAlerts(search.id)}
-                      accessibilityLabel={search.alertsEnabled ? 'Turn off match alerts' : 'Turn on match alerts'}
+                      accessibilityLabel={search.alertsEnabled ? t('searches.turnOffAlertsA11y') : t('searches.turnOnAlertsA11y')}
                       accessibilityRole="button"
                     >
                       <AppIcon
@@ -404,7 +458,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                     <AnimatedPressable
                       style={styles.actionBtn}
                       onPress={() => handleRemoveSearch(search.id)}
-                      accessibilityLabel="Remove saved search"
+                      accessibilityLabel={t('searches.removeA11y')}
                       accessibilityRole="button"
                     >
                       <AppIcon concept="delete" size="compact" color="dangerText" decorative />

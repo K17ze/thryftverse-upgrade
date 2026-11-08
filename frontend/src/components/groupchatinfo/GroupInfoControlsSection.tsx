@@ -3,10 +3,10 @@
  * group details screen (permissions + automations entries). Presentation
  * only; navigation wiring stays in the screen.
  */
-
 import React from 'react';
 import { FlagshipFormSection } from '../flagship';
 import { GroupInfoRow } from '../groupchat/GroupInfoRow';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface GroupInfoControlsSectionProps {
   connectedAgentCount: number;
@@ -19,21 +19,22 @@ export function GroupInfoControlsSection({
   onPermissionsPress,
   onAgentsPress,
 }: GroupInfoControlsSectionProps) {
+  const { t } = useAppTranslation('groups');
   return (
-    <FlagshipFormSection title="Group controls" variant="flat">
+    <FlagshipFormSection title={t('infoScreen.sectionControls')} variant="flat">
       <GroupInfoRow
         icon="settings"
-        label="Group permissions"
-        subtitle="Who can edit info, send messages and add members"
+        label={t('permissions.title')}
+        subtitle={t('infoScreen.controlsPermissionsSub')}
         onPress={onPermissionsPress}
       />
       <GroupInfoRow
         icon="sparkles"
-        label="Automations & AI agents"
+        label={t('infoScreen.controlsAgents')}
         subtitle={
           connectedAgentCount > 0
-            ? `${connectedAgentCount} agent connected`
-            : 'Shopping, styling & moderation assistants'
+            ? t('infoScreen.agentsConnected', { count: connectedAgentCount })
+            : t('infoScreen.agentsSubtitle')
         }
         onPress={onAgentsPress}
         isLast

@@ -14,9 +14,9 @@
  *
  * Per AGENTS.md §11: no fabricated data. Missing fields are omitted.
  */
-
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '../components/common/AppIcon';
 import { RouteProp, useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
@@ -25,7 +25,7 @@ import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { Space, Radius, Control, DockConstants } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { haptics } from '../utils/haptics';
 import {
   CoOwnStickyActionDock,
@@ -44,6 +44,7 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useSafeOpenURL } from '../hooks/useSafeOpenURL';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
+import { groupedNumber } from '../utils/currency';
 
 type RouteT = RouteProp<RootStackParamList, 'CorporateActionDetail'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -386,8 +387,8 @@ export default function CorporateActionDetailScreen() {
 
   const renderRow = (label: string, value: string, opts?: { danger?: boolean }) => (
     <View style={styles.row} key={label}>
-      <Text maxFontSizeMultiplier={1.5} style={[styles.rowLabel, { color: colors.textMuted }]}>{label}</Text>
-      <Text maxFontSizeMultiplier={1.5} style={[styles.rowValue, { color: opts?.danger ? colors.dangerText : colors.textPrimary }]}>
+      <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>{label}</Text>
+      <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: opts?.danger ? colors.dangerText : colors.textPrimary }]}>
         {value}
       </Text>
     </View>
@@ -401,7 +402,7 @@ export default function CorporateActionDetailScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           actionId ? (
-            <RefreshControl
+            <AppRefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
               tintColor={colors.textSecondary}
@@ -417,7 +418,7 @@ export default function CorporateActionDetailScreen() {
               {ACTION_TYPE_LABELS[displayActionType] ?? displayActionType}
             </Text>
           )}
-          <Text maxFontSizeMultiplier={1.3} style={[styles.eventTitle, { color: colors.textPrimary }]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.utility} style={[styles.eventTitle, { color: colors.textPrimary }]}>
             {displayTitle}
           </Text>
         </View>
@@ -426,7 +427,7 @@ export default function CorporateActionDetailScreen() {
             explainer fills in when the record carries none. */}
         {(fetchedAction?.description ?? effectLabel ?? ACTION_DESCRIPTIONS[displayActionType]) && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]}>About this event</Text>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>About this event</Text>
             <Text maxFontSizeMultiplier={1.6} style={[styles.body, { color: colors.textSecondary }]}>
               {fetchedAction?.description ?? effectLabel ?? ACTION_DESCRIPTIONS[displayActionType]}
             </Text>
@@ -435,7 +436,7 @@ export default function CorporateActionDetailScreen() {
 
         {/* Key facts — only rows backed by real data render */}
         <View style={styles.section}>
-          <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]}>Details</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>Details</Text>
           {renderRow('Event date', displayDateLabel)}
           {perUnitMajor != null && renderRow('Per-unit value', formatFromFiat(perUnitMajor))}
           {totalMajor != null && renderRow('Total value', formatFromFiat(totalMajor))}
@@ -452,12 +453,12 @@ export default function CorporateActionDetailScreen() {
             only when both the contract value and the position are known. */}
         {(estimatedEffect != null || (myUnits != null && perUnitMajor != null)) && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]}>Effect on your holding</Text>
-            {renderRow('Your units', `${(myUnits ?? 0).toLocaleString()} units`)}
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>Effect on your holding</Text>
+            {renderRow('Your units', `${groupedNumber(myUnits ?? 0, 0)} units`)}
             {perUnitMajor != null && renderRow('Per-unit value', formatFromFiat(perUnitMajor))}
             {estimatedEffect != null && renderRow('Estimated effect', `≈ ${formatFromFiat(estimatedEffect)}`)}
             {estimatedEffect != null && (
-              <Text maxFontSizeMultiplier={1.5} style={[styles.explainerNote, { color: colors.textMuted }]}>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.explainerNote, { color: colors.textMuted }]}>
                 Per-unit value × your units at the record date.
               </Text>
             )}
@@ -467,7 +468,7 @@ export default function CorporateActionDetailScreen() {
         {/* Proposal documents — attachments / rationale docs from metadata */}
         {proposalDocuments.length > 0 && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]}>Proposal documents</Text>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>Proposal documents</Text>
             {proposalDocuments.map((doc, index) => (
               <Pressable
                 key={`${doc.title}-${index}`}
@@ -480,7 +481,7 @@ export default function CorporateActionDetailScreen() {
                 accessibilityLabel={`Open document: ${doc.title}`}
               >
                 <AppIcon name="document-text-outline" size="md" color="textSecondary" />
-                <Text maxFontSizeMultiplier={1.5} style={[styles.docTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.docTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                   {doc.title}
                 </Text>
                 <AppIcon name="chevron-forward" size="sm" color="textMuted" />
@@ -493,7 +494,7 @@ export default function CorporateActionDetailScreen() {
             Casting happens on the dedicated CorporateActionVote screen. */}
         {isGovernanceAction && actionId && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               Voting
             </Text>
 
@@ -503,7 +504,7 @@ export default function CorporateActionDetailScreen() {
               <>
                 {renderRow(
                   'Quorum',
-                  `${totalVotingPower.toLocaleString()} of ${quorumUnits.toLocaleString()} units voted${quorumPct != null ? ` (${quorumPct.toFixed(1)}%)` : ''}`,
+                  `${groupedNumber(totalVotingPower, 0)} of ${groupedNumber(quorumUnits, 0)} units voted${quorumPct != null ? ` (${quorumPct.toFixed(1)}%)` : ''}`,
                 )}
                 <View
                   style={[styles.meterTrack, { backgroundColor: colors.surfaceAlt }]}
@@ -516,7 +517,7 @@ export default function CorporateActionDetailScreen() {
               </>
             )}
             {passThresholdPct != null && renderRow('Pass threshold', `${passThresholdPct.toFixed(0)}% of votes cast`)}
-            {eligibility && renderRow('Your voting power', `${eligibility.votingPowerUnits.toLocaleString()} units`)}
+            {eligibility && renderRow('Your voting power', `${groupedNumber(eligibility.votingPowerUnits, 0)} units`)}
 
             {/* Current tally — live region so updates announce. */}
             {votes && votes.summary.length > 0 && totalVotingPower > 0 && (
@@ -528,20 +529,20 @@ export default function CorporateActionDetailScreen() {
                   const color = v === 'for' ? colors.successText : v === 'against' ? colors.dangerText : colors.textMuted;
                   return (
                     <View key={v} style={styles.tallyRow}>
-                      <Text maxFontSizeMultiplier={1.5} style={[styles.tallyLabel, { color: colors.textSecondary }]}>
+                      <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.tallyLabel, { color: colors.textSecondary }]}>
                         {voteLabel(v)}
                       </Text>
                       <View style={[styles.tallyBar, { backgroundColor: colors.surfaceAlt }]}>
                         <View style={[styles.tallyFill, { width: `${pct}%`, backgroundColor: color }]} />
                       </View>
-                      <Text maxFontSizeMultiplier={1.5} style={[styles.tallyPct, { color }]}>
+                      <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.tallyPct, { color }]}>
                         {pct.toFixed(1)}%
                       </Text>
                     </View>
                   );
                 })}
-                <Text maxFontSizeMultiplier={1.5} style={[styles.tallyTotal, { color: colors.textMuted }]}>
-                  {totalVotingPower.toLocaleString()} units voted
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.tallyTotal, { color: colors.textMuted }]}>
+                  {groupedNumber(totalVotingPower, 0)} units voted
                 </Text>
               </View>
             )}
@@ -550,15 +551,15 @@ export default function CorporateActionDetailScreen() {
             {myVote && (
               <View style={[styles.note, { backgroundColor: colors.successSubtle }]} accessibilityLiveRegion="polite">
                 <AppIcon name="checkmark-circle" size="sm" color="successText" accessible={false} />
-                <Text maxFontSizeMultiplier={1.5} style={[styles.noteText, { color: colors.textPrimary }]}>
-                  {`You voted ${voteLabel(myVote)}${eligibility ? ` · ${eligibility.votingPowerUnits.toLocaleString()} units voting power` : ''}`}
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.noteText, { color: colors.textPrimary }]}>
+                  {`You voted ${voteLabel(myVote)}${eligibility ? ` · ${groupedNumber(eligibility.votingPowerUnits, 0)} units voting power` : ''}`}
                 </Text>
               </View>
             )}
             {!voteOpen && (
               <View style={[styles.note, { backgroundColor: colors.surfaceAlt }]}>
                 <AppIcon name="lock-closed-outline" size="sm" color="textMuted" accessible={false} />
-                <Text maxFontSizeMultiplier={1.5} style={[styles.noteText, { color: colors.textPrimary }]}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.noteText, { color: colors.textPrimary }]}>
                   Voting closed
                 </Text>
               </View>
@@ -566,7 +567,7 @@ export default function CorporateActionDetailScreen() {
             {voteOpen && eligibility && !eligibility.eligible && (
               <View style={[styles.note, { backgroundColor: colors.warningSubtle }]}>
                 <AppIcon name="lock-closed-outline" size="sm" color="warningText" accessible={false} />
-                <Text maxFontSizeMultiplier={1.5} style={[styles.noteText, { color: colors.textPrimary }]}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.noteText, { color: colors.textPrimary }]}>
                   {eligibility.reason || 'You are not eligible to vote on this action'}
                 </Text>
               </View>
@@ -575,7 +576,7 @@ export default function CorporateActionDetailScreen() {
             {/* Vote fetch error — surfaced with retry, not swallowed. */}
             {voteError && (
               <View style={styles.voteError}>
-                <Text maxFontSizeMultiplier={1.5} style={[styles.errorText, { color: colors.dangerText }]}>{voteError}</Text>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.errorText, { color: colors.dangerText }]}>{voteError}</Text>
                 <AppButton
                   title="Retry"
                   onPress={() => { haptics.tap(); void loadVotes(); }}

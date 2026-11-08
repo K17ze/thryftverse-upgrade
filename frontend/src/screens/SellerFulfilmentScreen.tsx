@@ -5,6 +5,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { ChromeGeometry } from '../theme/designTokens';
 import {
   FulfilmentItemHeader,
   IntegratedDispatchSection,
@@ -177,7 +178,7 @@ export default function SellerFulfilmentScreen() {
     >
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + insets.bottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: ChromeGeometry.scrollBottomInset + insets.bottom }]}
       >
         {/* ─── A. Item-dominant header ─── */}
         <FulfilmentItemHeader

@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import {
   ScrollView,
-  RefreshControl } from 'react-native';
+   } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -68,6 +69,7 @@ export default function WalletScreen({ navigation }: Props) {
   const {
     balance,
     availableFiatBalance,
+    fiatPocketCurrency,
     sellerBalances,
     sellerBalancesError,
     isLoading,
@@ -138,6 +140,7 @@ export default function WalletScreen({ navigation }: Props) {
       visible={addMoneyVisible}
       onDismiss={() => setAddMoneyVisible(false)}
       availableFiatBalance={availableFiatBalance}
+      fiatPocketCurrency={fiatPocketCurrency}
       isWalletOperational={isWalletOperational}
       // Silent reload — the sheet already confirmed success; a non-silent
       // load would unmount the ScrollView and flash the skeleton.
@@ -182,15 +185,41 @@ export default function WalletScreen({ navigation }: Props) {
     );
   }
 
+  // ── Seller-earnings row copy ──
+  // One segment per non-zero bucket so reserve and delivery-exception money
+  // are never silently dropped — each state keeps its own amount and label.
+  const sellerSegmentParts = sellerBalances
+    ? ([
+        sellerBalances.availableGbp > 0
+          ? t('wallet.sellerSegments.available', { amount: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }) })
+          : null,
+        sellerBalances.pendingGbp > 0
+          ? t('wallet.sellerSegments.pending', { amount: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })
+          : null,
+        sellerBalances.heldInReserveGbp > 0
+          ? t('wallet.sellerSegments.inReserve', { amount: formatFromFiat(sellerBalances.heldInReserveGbp, 'GBP', { displayMode: 'fiat' }) })
+          : null,
+        sellerBalances.exceptionHeldGbp > 0
+          ? t('wallet.sellerSegments.exceptionHeld', { amount: formatFromFiat(sellerBalances.exceptionHeldGbp, 'GBP', { displayMode: 'fiat' }) })
+          : null,
+      ] as (string | null)[]).filter((s): s is string => s !== null)
+    : [];
+  const sellerSubtitle = sellerSegmentParts.join(' · ');
+  const sellerA11yLabel = `${t('commerce:wallet.sellerEarnings')}: ${sellerSegmentParts.join(', ')}`;
+
   // ── Empty state ──
   // "Empty" must mean *no money anywhere*: a seller whose 1ZE is zero but who
-  // has fiat earnings available/pending/reserved must still see the wallet —
-  // the seller-earnings row and activity sections live below this gate.
+  // has fiat earnings available/pending/reserved — or money held by a
+  // delivery exception — must still see the wallet. exceptionHeldGbp is a
+  // separate ledger state (failed-delivery proceeds are neither available
+  // nor on the pending release schedule); dropping it here showed a funded
+  // seller an empty wallet (RW P0-3).
   const hasSellerFunds =
     sellerBalances !== null &&
     (sellerBalances.availableGbp > 0 ||
       sellerBalances.pendingGbp > 0 ||
-      sellerBalances.heldInReserveGbp > 0);
+      sellerBalances.heldInReserveGbp > 0 ||
+      sellerBalances.exceptionHeldGbp > 0);
   if (balance.available === 0 && balance.reservedForOrders === 0 && !hasSellerFunds) {
     // Seller-balance fetch failed — a real-balance seller must not land on
     // the empty state and read their funds as gone. Offer error + retry.
@@ -216,7 +245,7 @@ export default function WalletScreen({ navigation }: Props) {
           rightAction={
             <AnimatedPressable
               onPress={handleViewActivity}
-              scaleValue={0.9}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
               accessibilityLabel={t('commerce:wallet.activity')}
@@ -242,7 +271,7 @@ export default function WalletScreen({ navigation }: Props) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefreshAll}
             tintColor={colors.textSecondary}
@@ -279,15 +308,18 @@ export default function WalletScreen({ navigation }: Props) {
           />
         )}
 
-        {/* ── Seller earnings summary (spec 17: "Seller earnings · {currencySymbol}X available · {currencySymbol}Y pending") ── */}
-        {sellerBalances !== null && (sellerBalances.pendingGbp > 0 || sellerBalances.availableGbp > 0 || sellerBalances.heldInReserveGbp > 0) && (
+        {/* ── Seller earnings summary (spec 17: "Seller earnings · {currencySymbol}X available · {currencySymbol}Y pending") ──
+            The subtitle is composed from one segment per non-zero bucket so
+            reserve and delivery-exception money are never silently dropped —
+            each state keeps its own amount and its own label. ── */}
+        {sellerBalances !== null && (sellerBalances.pendingGbp > 0 || sellerBalances.availableGbp > 0 || sellerBalances.heldInReserveGbp > 0 || sellerBalances.exceptionHeldGbp > 0) && (
           <FlagshipNavigationRow
             icon="cash-outline"
             iconColor={colors.brand}
             title={t('commerce:wallet.sellerEarnings')}
-            subtitle={legacyT('commerce.wallet.sellerEarningsSubtitle', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
+            subtitle={sellerSubtitle}
             onPress={handleViewEarnings}
-            accessibilityLabel={t('commerce:wallet.a11y.sellerEarnings', { available: formatFromFiat(sellerBalances.availableGbp, 'GBP', { displayMode: 'fiat' }), pending: formatFromFiat(sellerBalances.pendingGbp, 'GBP', { displayMode: 'fiat' }) })}
+            accessibilityLabel={sellerA11yLabel}
             accessibilityHint={t('commerce:wallet.a11y.viewSellerEarnings')}
           />
         )}
@@ -317,7 +349,7 @@ export default function WalletScreen({ navigation }: Props) {
         {/* ── Multi-currency pockets + Exchange affordance (hidden when only
                the default fiat pocket exists) ── */}
         <WalletCurrencyBalances userId={currentUser?.id} reloadToken={currencyBalancesToken} />
-        <FlagshipNavigationRow icon="send-outline" iconColor={colors.brand} title="Send money" subtitle="Recipients, quoted transfers and transfer history" onPress={()=>navigation.navigate('WalletSend')} accessibilityLabel="Send money and manage recipients"/>
+        <FlagshipNavigationRow icon="send-outline" iconColor={colors.brand} title={t('wallet.sendMoney')} subtitle={t('wallet.sendMoneySubtitle')} onPress={()=>navigation.navigate('WalletSend')} accessibilityLabel={t('wallet.sendMoneyA11y')}/>
 
         {/* ── Transaction history (spec 17 viewport 2: latest activity) ── */}
         <WalletActivitySection onViewActivity={handleViewActivity} />

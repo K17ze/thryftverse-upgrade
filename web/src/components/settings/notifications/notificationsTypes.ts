@@ -50,7 +50,9 @@ export const GROUPS: PrefGroupDef[] = [
   {
     title: 'Marketplace',
     rows: [
-      { key: 'likes', label: 'Likes', sub: 'When someone favourites your item', push: true },
+      // Matches the mobile notification row ("Wishlist activity" /
+      // "When someone likes your item") — same category, same words.
+      { key: 'likes', label: 'Wishlist activity', sub: 'When someone likes your item', push: true },
       {
         key: 'offers',
         label: 'Offers',

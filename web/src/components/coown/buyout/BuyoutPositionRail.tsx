@@ -27,7 +27,7 @@ export function BuyoutPositionRail({
         <div className="min-w-0 flex-1">
           <p className="truncate text-body font-semibold text-text-primary">{asset.title}</p>
           <p className="mt-0.5 text-meta text-text-muted tnum">
-            {gbp(coOwnMarkGbp(asset))} / unit · {asset.totalUnits.toLocaleString()} units
+            {gbp(coOwnMarkGbp(asset))} / unit · {asset.totalUnits.toLocaleString('en-GB')} units
           </p>
         </div>
       </div>
@@ -36,10 +36,10 @@ export function BuyoutPositionRail({
       <section aria-label="Your position" className="mt-4">
         <Row
           label="Your units"
-          value={`${viewerUnits.toLocaleString()} / ${asset.totalUnits.toLocaleString()}`}
+          value={`${viewerUnits.toLocaleString('en-GB')} / ${asset.totalUnits.toLocaleString('en-GB')}`}
         />
         <Row label="Ownership" value={ownershipPct != null ? `${ownershipPct.toFixed(1)}%` : '—'} />
-        <Row label="Remaining" value={`${remainingUnits.toLocaleString()} units`} last />
+        <Row label="Remaining" value={`${remainingUnits.toLocaleString('en-GB')} units`} last />
       </section>
     </aside>
   );

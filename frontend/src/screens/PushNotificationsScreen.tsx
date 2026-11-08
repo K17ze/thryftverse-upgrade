@@ -138,7 +138,7 @@ export default function PushNotificationsScreen({ navigation }: Props) {
           <AnimatedPressable
             onPress={() => Linking.openSettings()}
             activeOpacity={0.7}
-            scaleValue={0.95}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityLabel={t('prefs.openSettingsA11y')}
             hitSlop={HitSlop.around(IconSize.md)}

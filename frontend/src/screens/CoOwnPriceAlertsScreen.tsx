@@ -21,21 +21,20 @@
  * notification instead of colliding with the previous activation's deduplication keys. The API the
  * screen already imports performs that. The row now offers it.
  */
-
 import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  RefreshControl,
   Pressable,
   ActivityIndicator,
 } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control, Stroke, HitSlop } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Control, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
@@ -409,7 +408,7 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
       <CoOwnOfflineBanner isOffline={isOffline} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => { setIsRefreshing(true); void load(); }} tintColor={colors.textSecondary} />}
+        refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={() => { setIsRefreshing(true); void load(); }} tintColor={colors.textSecondary} />}
         showsVerticalScrollIndicator={false}
       >
         {error ? (
@@ -469,7 +468,7 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    scrollContent: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
+    scrollContent: { paddingHorizontal: Space.md, paddingBottom: ChromeGeometry.screenBottomInset },
 
     // What the alert is measured against — the evaluator's precedence, not one half of it.
     alertBasis: {
@@ -568,11 +567,11 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.xl,
       borderWidth: Stroke.standard,
       justifyContent: 'center',
-      paddingHorizontal: Space.xs - 1,
+      paddingHorizontal: Space.xxsXs,
     },
     toggleThumb: {
-      width: Space.lg - Space.xs,
-      height: Space.lg - Space.xs,
+      width: Space.mdLg,
+      height: Space.mdLg,
       borderRadius: Radius.lg,
     },
 
@@ -592,8 +591,8 @@ function createStyles(colors: ThemeColors) {
 
     // Delete
     deleteBtn: {
-      width: Space.xl + Space.sm,
-      height: Space.xl + Space.sm,
+      width: Space.xlXxl,
+      height: Space.xlXxl,
       justifyContent: 'center',
       alignItems: 'center',
     },

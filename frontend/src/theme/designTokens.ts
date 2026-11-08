@@ -31,6 +31,13 @@ import { IconHitTarget, IconSize } from './iconTokens';
 export const Space = {
   /** 2px - Hairline gaps, sub-token adjustments */
   xxs: 2,
+  /** 3px - Midpoint of xxs(2) and xs(4), so it takes the compound name per
+   *  the naming rule above. Depop names `space_3dp` outright in its dimens
+   *  (nov03 dump, its space_N series runs 1,2,3,4,5,6,7,8,9,10,11,12), and
+   *  11 call sites here already wrote gap: 3 for dense meta stacks (chat
+   *  bubble meta rows, coown card internals). Registered in
+   *  spacingGridContract like the 6 and 10 stops. */
+  xxsXs: 3,
   /** 4px - Micro adjustments, icon gaps */
   xs: 4,
   /** 6px - Midpoint of xs(4) and sm(8). Off the 4px base on purpose: the
@@ -741,7 +748,23 @@ export const ButtonGeometry = {
 export const ChromeGeometry = {
   tabBar: 56,
   sheetHeader: 64,
-  searchField: 48 } as const;
+  searchField: 48,
+  /** Bottom scroll inset — the layout contract the shop grid spells out in
+   *  UserProfileList (SHOP_GRID_BOTTOM_INSET) and nine screens already wrote
+   *  identically: the bar floats over content at ChromeGeometry.tabBar (56)
+   *  and the device safe-area adds more above it. eBay insets its storefront
+   *  river by 48dp for exactly this reason (ebayPadding6x, com.ebay.mobile
+   *  6.277 decode); our bar is taller and floats, so the same rule lands on
+   *  120. A layout contract with the bar — not a taste value. */
+  scrollBottomInset: 120,
+  /** Bottom clearance for full-bleed screens OUTSIDE the tab shell — a root
+   *  Stack push renders opaque over MainTabs, so no tab bar floats over it;
+   *  what the list must clear is the device home-indicator band plus the
+   *  comfort margin the purchase-history screen already documents at 80
+   *  (PURCHASE_HISTORY_LIST_BOTTOM_INSET; eBay ui_base_padding 8dp×10,
+   *  com.ebay.mobile 6.277 decode). Half the bar contract, different
+   *  physics: no bar above these surfaces. */
+  screenBottomInset: 80 } as const;
 
 export const Stroke = {
   /** Subtle separators and grouped-list hairlines. */
@@ -972,9 +995,13 @@ export const FeedLayout = {
    * Visible tile width for `columns` columns on `containerWidth`: the edge
    * rails twice and one gutter between neighbours. Byte-for-byte the formula
    * the shared masonry renderer already applies — the app now states it once.
+   * `edgeMargin` defaults to the compact 16pt keyline; window-aware callers
+   * (eBay EBAY-003 window-size gutters) pass the resolved window gutter so
+   * tile width tracks the widened rail on medium/expanded windows.
    */
-  tileWidth(containerWidth: number, columns: number): number {
-    const gutters = FeedLayout.gridEdgeMargin * 2 + FeedLayout.gridGap * (columns - 1);
+  tileWidth(containerWidth: number, columns: number, edgeMargin?: number): number {
+    const edge = edgeMargin ?? FeedLayout.gridEdgeMargin;
+    const gutters = edge * 2 + FeedLayout.gridGap * (columns - 1);
     return Math.max(1, Math.floor((containerWidth - gutters) / columns));
   },
   /** Poster rail card width */

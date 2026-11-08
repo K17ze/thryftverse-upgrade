@@ -81,15 +81,33 @@ export interface StorefrontUpdateInput {
   sections?: StorefrontSectionInput[];
 }
 
+export interface StorefrontOwnerResponse extends StorefrontResponse {
+  /** Persisted featured/pinned listing ids, in pin order. GET
+   *  /storefronts/me emits this on every owner read (drafts and paused
+   *  included); `null` means the server omitted it — callers must treat
+   *  that as "unknown", never as "empty". */
+  featuredListingIds: string[] | null;
+}
+
 // ── API functions ─────────────────────────────────────────────────────
 
 /** Get the owner's own storefront (any status). */
-export async function fetchMyStorefront(): Promise<StorefrontResponse> {
-  const response = await fetchJson<{ ok: true; storefront: StorefrontResponse }>(
+export async function fetchMyStorefront(): Promise<StorefrontOwnerResponse> {
+  const response = await fetchJson<{
+    ok: true;
+    storefront: StorefrontResponse;
+    featuredListingIds?: unknown;
+  }>(
     '/storefronts/me',
     { method: 'GET' }
   );
-  return response.storefront;
+  const raw = response.featuredListingIds;
+  return {
+    ...response.storefront,
+    featuredListingIds: Array.isArray(raw)
+      ? raw.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : null,
+  };
 }
 
 /** Get a seller's public storefront (published only). */

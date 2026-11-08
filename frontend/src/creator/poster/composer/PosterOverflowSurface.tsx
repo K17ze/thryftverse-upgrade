@@ -16,7 +16,6 @@
 import React from 'react';
 import { View, Text, Pressable, ScrollView, type ViewStyle, type TextStyle } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
-
 import { Control } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';

@@ -42,7 +42,13 @@ import {
 import { getUserSafeInterventionState } from '../lib/riskDecision.js';
 import { sendAuthEmail } from '../lib/authEmail.js';
 import { sendSms } from '../lib/sms/smsProvider.js';
-import { verifyTotp } from '../lib/totp.js';
+import { matchTotpCounter } from '../lib/totp.js';
+import {
+  clearTotpFailures,
+  consumeTotpCounter,
+  isTotpLockedOut,
+  recordTotpFailure,
+} from '../lib/totpGuard.js';
 import { decryptJsonPayload } from '../lib/keyService.js';
 import { verifyPasskeyStepUp } from '../lib/passkeyService.js';
 
@@ -443,10 +449,18 @@ export const registerAccountSecurityRoutes = ({
               text: `Your account recovery code is ${challengeCode}. It expires in 5 minutes.`,
             });
           } else {
-            await sendSms({
+            // sendSms returns a result rather than throwing — a
+            // non-throwing failure (unconfigured provider, provider
+            // error, log-provider-in-production) must take the same
+            // honest-failure path as a thrown delivery error, or the
+            // stored challenge becomes an undeliverable lockout trap.
+            const smsResult = await sendSms({
               to: target,
               body: `Your Thryftverse account recovery code is ${challengeCode}. It expires in 5 minutes.`,
             });
+            if (!smsResult.success) {
+              throw new Error(smsResult.error ?? 'SMS delivery failed');
+            }
           }
         } catch (deliveryErr) {
           // A challenge nobody can answer is a lockout trap — fail the request
@@ -548,9 +562,28 @@ export const registerAccountSecurityRoutes = ({
             proofError = { status: 409, error: 'Two-factor authentication is not configured', code: 'TWO_FACTOR_NOT_CONFIGURED' };
           } else {
             const decrypted = await decryptJsonPayload<{ secret: string }>(ciphertext, `totp-factor:${challenge.userId}`);
-            proofValid = typeof payload.proof === 'string'
-              && !!decrypted?.secret
-              && verifyTotp(decrypted.secret, payload.proof.trim(), { stepSeconds: 30, digits: 6, window: 1 });
+            const proof = typeof payload.proof === 'string' ? payload.proof.trim() : '';
+            if (!decrypted?.secret || proof.length === 0) {
+              proofValid = false;
+            } else if (await isTotpLockedOut(redis, challenge.userId)) {
+              // Shared TOTP lockout (lib/totpGuard.ts) — the same budget
+              // that guards interactive 2FA also bounds recovery proofs.
+              proofError = { status: 429, error: 'Too many failed two-factor attempts — try again later', code: 'TWO_FACTOR_LOCKED' };
+            } else {
+              const matchedCounter = matchTotpCounter(decrypted.secret, proof, { stepSeconds: 30, digits: 6, window: 1 });
+              if (matchedCounter === null) {
+                await recordTotpFailure(redis, challenge.userId);
+                proofValid = false;
+              } else if (!(await consumeTotpCounter(redis, challenge.userId, matchedCounter))) {
+                // A code already consumed on any TOTP path cannot be
+                // replayed here either — same Redis replay key.
+                await recordTotpFailure(redis, challenge.userId);
+                proofValid = false;
+              } else {
+                await clearTotpFailures(redis, challenge.userId);
+                proofValid = true;
+              }
+            }
           }
         } else if (challenge.factor === 'passkey') {
           proofValid = typeof payload.proof === 'object'

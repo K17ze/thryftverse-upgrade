@@ -4,10 +4,10 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ActivityIndicator,
   Switch } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
+import { FlagshipState } from '../flagship/FlagshipState';
 import { IconSize } from '../../theme/iconTokens';
 import { AppButton } from './AppButton';
 import { AppInput } from './AppInput';
@@ -23,6 +23,7 @@ import {
 import { toIze, formatIzeAmount } from '../../utils/currency';
 import { createStableId } from '../../utils/createStableId';
 import { haptics } from '../../utils/haptics';
+import { HapticPatterns } from '../../utils/hapticPatterns';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type { FxRates } from '../../utils/currency';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -406,7 +407,8 @@ export function PreBidSheet({
       );
       setReplaced(placed.replaced === true);
       setStage('success');
-      haptics.success();
+      // Bid-placed compound haptic — committed pre-bid only.
+      HapticPatterns.bidPlaced();
     } catch (err) {
       const parsed = parseApiError(err, 'Unable to place pre-bid');
       const txError = mapApiErrorToTransactionError(
@@ -445,7 +447,7 @@ export function PreBidSheet({
           },
           onAcknowledged: () => {
             setStage('success');
-            haptics.success();
+            HapticPatterns.bidPlaced();
             void onRefreshDetail();
           },
           onSafeToRetry: () => {
@@ -842,29 +844,31 @@ export function PreBidSheet({
         )}
 
         {/* ── Submitting stage ── */}
+        {/* Submitting fills the sheet stage — an area load, not a
+            control-local spinner. Same grammar as the reconciling
+            stage below: the shared loading surface owns the shimmer
+            and the live region. */}
         {stage === 'submitting' && (
           <View style={styles.centerStage}>
-            <View style={styles.submittingSpinnerWrap}>
-              <AppIcon name="hourglass-outline" size={IconSize.hero} color={themed.brand} />
-            </View>
-            <Text style={styles.submittingText}>
-              {pendingAction === 'withdraw' ? 'Withdrawing your pre-bid...' : 'Submitting your pre-bid...'}
-            </Text>
-            <Text style={styles.submittingDetail}>This may take a moment.</Text>
+            <FlagshipState
+              variant="loading"
+              title={pendingAction === 'withdraw' ? 'Withdrawing your pre-bid...' : 'Submitting your pre-bid...'}
+              subtitle="This may take a moment."
+            />
           </View>
         )}
 
         {/* ── Unknown outcome stage ── */}
+        {/* Reconciling the pre-bid is an area load, not a control-local
+            spinner — the shared loading surface owns the grammar
+            (shimmer + live region). */}
         {stage === 'unknown_outcome' && (
           <View style={styles.centerStage}>
-            <View style={styles.submittingSpinnerWrap}>
-              <ActivityIndicator size="large" color={themed.brand} />
-            </View>
-            <Text style={styles.submittingText}>Checking your pre-bid...</Text>
-            <Text style={styles.submittingDetail}>
-              We lost connection while placing your pre-bid. We are checking
-              whether it went through. Please do not submit another.
-            </Text>
+            <FlagshipState
+              variant="loading"
+              title="Checking your pre-bid..."
+              subtitle="We lost connection while placing your pre-bid. We are checking whether it went through. Please do not submit another."
+            />
           </View>
         )}
 
@@ -1196,16 +1200,6 @@ const createStyles = (themed: {
     alignItems: 'center',
     paddingVertical: Space.xl,
     gap: Space.md },
-  submittingText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: themed.textPrimary },
-  submittingSpinnerWrap: {
-    marginBottom: Space.xs },
-  submittingDetail: {
-    fontSize: TypographyV2.meta.size,
-    color: themed.textMuted,
-    fontFamily: TypographyV2.meta.fontFamily },
   successIcon: {
     marginBottom: Space.xs },
   successTitle: {

@@ -350,7 +350,6 @@ vi.mock('../lib/offlineQueue', () => ({
   useOfflineQueue: vi.fn(() => ({ enqueue: vi.fn() })),
   OFFLINE_WRITE_QUEUED_CODE: 499,
 }));
-
 import { CoOwnDistributionCalendar, type CoOwnDistributionCalendarEntry } from '../components/coown/CoOwnDistributionCalendar';
 import DistributionHistoryScreen from '../screens/DistributionHistoryScreen';
 import { CoOwnPortfolioAllocation } from '../components/coown/CoOwnPortfolioAllocation';
@@ -661,7 +660,8 @@ describe('token compliance — media scrims', () => {
     expect(stops).toEqual([
       `${SCRIM_BASE}00`,
       `${SCRIM_BASE}73`,
-      `${SCRIM_BASE}C7`,
+      // withAlpha emits lowercase hex — '#000000c7' === '#000000C7' to RN.
+      `${SCRIM_BASE}c7`,
     ]);
     // No hardcoded rgba(0,0,0,…) literals survive.
     for (const stop of stops) {
@@ -692,7 +692,7 @@ describe('token compliance — media scrims', () => {
     expect(stops).toEqual([
       `${SCRIM_BASE}00`,
       `${SCRIM_BASE}33`,
-      `${SCRIM_BASE}C7`,
+      `${SCRIM_BASE}c7`,
     ]);
     for (const stop of stops) {
       expect(stop).not.toMatch(/^rgba\(/);

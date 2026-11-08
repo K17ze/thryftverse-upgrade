@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
-
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Stroke, Control, LetterSpacing, FontFamily, HitSlop } from '../theme/designTokens';
@@ -68,6 +67,7 @@ import {
   type ListingField } from '../services/aiListingApi';
 import { useTaxonomy } from '../context/TaxonomyContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
+import { PriceInput } from '../components/price/PriceInput';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import type { ListingMode } from '../components/listing/ListingModeSelector';
 
@@ -877,13 +877,16 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
 
               <View style={{ flex: 1 }}>
                 <FieldLabel label={t('fields.price')} required colors={colors} styles={styles} />
-                <TextInput
-                  style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
+                {/* Publishes as `priceGbp` verbatim — GBP-denominated entry
+                    through the shared money component (the field previously
+                    showed no currency glyph at all). */}
+                <PriceInput
+                  variant="field"
+                  currencyCode="GBP"
                   value={price}
                   onChangeText={handlePriceChange}
                   placeholder="0.00"
-                  placeholderTextColor={colors.textMuted}
-                  keyboardType="decimal-pad"
+                  accessibilityLabel={t('fields.price')}
                 />
                 {priceSuggestion && (
                   <SuggestionRow

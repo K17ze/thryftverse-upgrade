@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
-import { SELLER_COVERED_POSTAGE_LABEL } from '../utils/checkoutFlow';
+import { sellerCoveredPostageLabel } from '../utils/checkoutFlow';
 
 // Mock ThemeContext before importing components
 vi.mock('../theme/ThemeContext', () => {
@@ -99,7 +99,6 @@ vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (ke
   'sellerPolicies.returns': 'Returns', 'sellerPolicies.additional': 'Additional',
   'sellerPolicies.show': 'Show policies', 'sellerPolicies.hide': 'Hide policies',
 }[key] ?? key) }) }));
-
 import { ItemDetailBuyingSection } from '../components/itemdetail/ItemDetailBuyingSection';
 import type { ListingCommerceContext } from '../platform/product/listingDetailContract';
 
@@ -179,7 +178,7 @@ describe('purchase-information ownership (audit finding 04)', () => {
       });
       const shipping = shippingRow(renderer)!;
       expect(shipping.props.accessibilityLabel).toBe(
-        `Shipping and returns. ${SELLER_COVERED_POSTAGE_LABEL} · No returns`);
+        `Shipping and returns. ${sellerCoveredPostageLabel()} · No returns`);
       expect(shipping.props.accessibilityState.expanded).toBe(false);
       act(() => renderer.unmount());
     });

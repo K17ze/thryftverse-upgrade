@@ -36,12 +36,16 @@ const LOCAL_URI_PREFIXES = [
   'ph://',
   'asset://',
   'data:',
+  // Browser file pickers expose session-scoped object URLs. They are valid
+  // upload sources while the page is alive, but must be uploaded before
+  // publication (and cannot be treated as remote media).
+  'blob:',
   'content://',
   'assets-library://',
 ];
 
 export function isLocalUri(uri: string): boolean {
-  return LOCAL_URI_PREFIXES.some((prefix) => uri.startsWith(prefix));
+  return LOCAL_URI_PREFIXES.some((prefix) => uri.slice(0, prefix.length).toLowerCase() === prefix);
 }
 
 /**

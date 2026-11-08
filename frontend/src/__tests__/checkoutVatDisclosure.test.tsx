@@ -5,7 +5,6 @@
  * integer-pence decomposition and prove the disclosure row sits directly
  * after shipping, before any discount/total row, without changing a charge.
  */
-
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
@@ -61,7 +60,6 @@ vi.mock('../components/BottomSheet', () => {
       visible ? React.createElement('View', null, children) : null,
   };
 });
-
 import { CheckoutFooter } from '../components/checkout/CheckoutFooter';
 import { CheckoutBreakdownSheet } from '../components/checkout/CheckoutBreakdownSheet';
 import {

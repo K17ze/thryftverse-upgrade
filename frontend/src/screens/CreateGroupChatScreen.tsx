@@ -4,7 +4,6 @@
  * selection, media and submit logic lives in useCreateGroupChat; the
  * stage UIs live in components/groupchat.
  */
-
 import React from 'react';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';

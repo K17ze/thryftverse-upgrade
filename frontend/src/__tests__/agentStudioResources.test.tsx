@@ -111,7 +111,6 @@ vi.mock('../components/flagship', () => {
 });
 
 // ── Imports under test (after mocks) ────────────────────────────────────────
-
 import { useAgentStudioResources } from '../hooks/useAgentStudioResources';
 import type { AgentStudioResources } from '../hooks/useAgentStudioResources';
 import { AgentStudioStatusOverview } from '../components/agents/AgentStudioStatusOverview';

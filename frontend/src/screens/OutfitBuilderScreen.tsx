@@ -4,7 +4,6 @@
  * season, and style-tag matching rules — not ML) and rule-based
  * completion suggestions.
  */
-
 import React, { useCallback, useMemo } from 'react';
 import {
   View,
@@ -42,7 +41,7 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 export default function OutfitBuilderScreen() {
   const navigation = useNavigation<NavT>();
   const { width: SCREEN_W } = useWindowDimensions();
-  const SLOT_SIZE = (SCREEN_W - Space.xl - Space.sm * 4) / 5;
+  const SLOT_SIZE = (SCREEN_W - Space.lg * 4) / 5;
   const { colors, isDark } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 

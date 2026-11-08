@@ -86,6 +86,16 @@ export interface ThemeColors {
   onDanger: string;
   onSuccess: string;
   onWarning: string;
+  /** Reduced-alpha `textInverse` ink for content ON the `brand` fill —
+   *  outgoing-bubble meta text (timestamps, delivery ticks). Mobile-local
+   *  derived token; see constants/colors.ts for the alpha contract. */
+  onBrandMuted: string;
+  /** Faint ink wash on the `brand` fill — control/chrome fills inside
+   *  outgoing bubbles (voice play button, speed pill, skeleton shimmer). */
+  onBrandSubtle: string;
+  /** Hairline ink on the `brand` fill — quote/document rules inside
+   *  outgoing bubbles. */
+  onBrandBorder: string;
   /** Border-tint variants for status-colored borders. Replaces hex-alpha border concatenation. */
   brandBorder: string;
   warningBorder: string;

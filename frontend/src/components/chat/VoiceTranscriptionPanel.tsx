@@ -11,6 +11,7 @@ import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   requestVoiceTranscriptionOnApi,
   fetchVoiceTranscriptionOnApi,
@@ -52,6 +53,7 @@ export function VoiceTranscriptionPanel({
   messageId,
   defaultExpanded = false }: VoiceTranscriptionPanelProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   const haptic = useHaptic();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
@@ -78,10 +80,10 @@ export function VoiceTranscriptionPanel({
             setState('processing');
           } else if (existing.state === 'failed_retryable') {
             setState('failed_retryable');
-            setError(existing.failureReason ?? 'Transcription is temporarily unavailable');
+            setError(existing.failureReason ?? t('transcription.temporarilyUnavailable'));
           } else if (existing.state === 'failed_final') {
             setState('failed_final');
-            setError(existing.failureReason ?? 'Transcription failed');
+            setError(existing.failureReason ?? t('transcription.failed'));
           } else if (existing.state === 'unsupported') {
             setState('unsupported');
           }
@@ -97,21 +99,21 @@ export function VoiceTranscriptionPanel({
           setState('processing');
         } else if (receipt.state === 'failed_retryable') {
           setState('failed_retryable');
-          setError(receipt.failureReason ?? 'Transcription is temporarily unavailable');
+          setError(receipt.failureReason ?? t('transcription.temporarilyUnavailable'));
         } else if (receipt.state === 'failed_final') {
           setState('failed_final');
-          setError(receipt.failureReason ?? 'Transcription failed');
+          setError(receipt.failureReason ?? t('transcription.failed'));
         } else if (receipt.state === 'unsupported') {
           setState('unsupported');
         }
       } catch (e: unknown) {
         if (cancelled) return;
-        setError(e instanceof Error ? e.message : 'Could not load transcript');
+        setError(e instanceof Error ? e.message : t('transcription.loadError'));
         setState('failed_retryable');
       }
     })();
     return () => { cancelled = true; };
-  }, [state, conversationId, messageId]);
+  }, [state, conversationId, messageId, t]);
 
   // Poll while processing.
   useEffect(() => {
@@ -127,10 +129,10 @@ export function VoiceTranscriptionPanel({
           haptic.light();
         } else if (latest.state === 'failed_retryable') {
           setState('failed_retryable');
-          setError(latest.failureReason ?? 'Transcription is temporarily unavailable');
+          setError(latest.failureReason ?? t('transcription.temporarilyUnavailable'));
         } else if (latest.state === 'failed_final') {
           setState('failed_final');
-          setError(latest.failureReason ?? 'Transcription failed');
+          setError(latest.failureReason ?? t('transcription.failed'));
         } else if (latest.state === 'unsupported') {
           setState('unsupported');
         }
@@ -142,7 +144,7 @@ export function VoiceTranscriptionPanel({
       cancelled = true;
       clearInterval(interval);
     };
-  }, [state, conversationId, messageId, haptic]);
+  }, [state, conversationId, messageId, haptic, t]);
 
   const handleExpand = useCallback(() => {
     setState('requesting');
@@ -182,11 +184,11 @@ export function VoiceTranscriptionPanel({
         style={styles.trigger}
         hitSlop={HitSlop.around(IconSize.md)}
         accessibilityRole="button"
-        accessibilityLabel="Show transcript for this voice message"
-        accessibilityHint="Requests an automatic transcription. The text is derived, not the sender's own words."
+        accessibilityLabel={t('transcription.show')}
+        accessibilityHint={t('transcription.showHint')}
       >
         <AppIcon name="document" size={IconSize.xs} color={colors.textMuted} />
-        <Text style={styles.triggerText}>Transcript</Text>
+        <Text style={styles.triggerText}>{t('transcription.title')}</Text>
       </Pressable>
     );
   }
@@ -196,9 +198,9 @@ export function VoiceTranscriptionPanel({
       <View style={styles.container}>
         <View style={styles.row}>
           <AppIcon name="info" size={IconSize.xs} color={colors.textMuted} />
-          <Text style={styles.mutedText}>Transcription not available for this audio format</Text>
+          <Text style={styles.mutedText}>{t('transcription.notAvailable')}</Text>
         </View>
-        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
+        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -210,9 +212,9 @@ export function VoiceTranscriptionPanel({
       <View style={styles.container}>
         <View style={styles.row}>
           <AppIcon name="alert" size={IconSize.xs} color={colors.dangerText} />
-          <Text style={styles.errorText} numberOfLines={2}>{error ?? 'Transcription failed'}</Text>
+          <Text style={styles.errorText} numberOfLines={2}>{error ?? t('transcription.failed')}</Text>
         </View>
-        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
+        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -224,13 +226,13 @@ export function VoiceTranscriptionPanel({
       <View style={styles.container}>
         <View style={styles.row}>
           <AppIcon name="alert" size={IconSize.xs} color={colors.warningText} />
-          <Text style={styles.warningText} numberOfLines={2}>{error ?? 'Temporarily unavailable'}</Text>
+          <Text style={styles.warningText} numberOfLines={2}>{error ?? t('transcription.temporarilyUnavailable')}</Text>
         </View>
         <View style={styles.actions}>
-          <Pressable onPress={handleRetry} style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry transcription">
-            <Text style={styles.retryText}>Retry</Text>
+          <Pressable onPress={handleRetry} style={styles.retryBtn} accessibilityRole="button" accessibilityLabel={t('transcription.retryTranscription')}>
+            <Text style={styles.retryText}>{t('common.retry')}</Text>
           </Pressable>
-          <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
+          <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
             <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
           </Pressable>
         </View>
@@ -244,10 +246,10 @@ export function VoiceTranscriptionPanel({
         <View style={styles.row}>
           <ActivityIndicator size="small" color={colors.textMuted} />
           <Text style={styles.mutedText}>
-            {state === 'requesting' ? 'Requesting transcript…' : 'Transcribing audio…'}
+            {state === 'requesting' ? t('transcription.requesting') : t('transcription.transcribing')}
           </Text>
         </View>
-        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
+        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -259,8 +261,8 @@ export function VoiceTranscriptionPanel({
   return (
     <View style={styles.container}>
       <View style={styles.textWrap}>
-        <Text style={styles.transcriptText}>{text || '(empty transcript)'}</Text>
-        <Text style={styles.derivedLabel}>Automatically transcribed</Text>
+        <Text style={styles.transcriptText}>{text || t('transcription.empty')}</Text>
+        <Text style={styles.derivedLabel}>{t('transcription.derivedLabel')}</Text>
       </View>
       <View style={styles.actions}>
         <Pressable
@@ -268,7 +270,7 @@ export function VoiceTranscriptionPanel({
           style={[styles.rateBtn, userRating === 'good' && styles.rateBtnActive]}
           hitSlop={HitSlop.around(IconSize.xl)}
           accessibilityRole="button"
-          accessibilityLabel="Mark transcription as accurate"
+          accessibilityLabel={t('transcription.accurate')}
         >
           <AppIcon
             name="thumbs-up-outline"
@@ -281,7 +283,7 @@ export function VoiceTranscriptionPanel({
           style={[styles.rateBtn, userRating === 'bad' && styles.rateBtnActive]}
           hitSlop={HitSlop.around(IconSize.xl)}
           accessibilityRole="button"
-          accessibilityLabel="Mark transcription as inaccurate"
+          accessibilityLabel={t('transcription.inaccurate')}
         >
           <AppIcon
             name="thumbs-down-outline"
@@ -289,7 +291,7 @@ export function VoiceTranscriptionPanel({
             color={userRating === 'bad' ? colors.dangerText : colors.textMuted}
           />
         </Pressable>
-        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
+        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel={t('transcription.close')}>
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       </View>

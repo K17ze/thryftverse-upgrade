@@ -19,7 +19,6 @@ import { View, Text, StyleSheet, type ViewStyle, type TextStyle } from 'react-na
 import { AppIcon } from '../../../components/common/AppIcon';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-
 import { Control, HitSlop, Scrim } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';

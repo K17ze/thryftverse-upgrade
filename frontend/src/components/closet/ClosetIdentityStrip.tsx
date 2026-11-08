@@ -5,6 +5,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { ClosetStats } from '../../domain/closet';
 import { closetStyles, useClosetThemedStyles } from './closetStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 interface ClosetIdentityStripProps {
   stats: ClosetStats;
@@ -42,7 +43,7 @@ export function ClosetIdentityStrip({ stats }: ClosetIdentityStripProps) {
       {stats.totalSavings > 0 ? (
         <View style={[closetStyles.savingsRow, t.savingsRow]}>
           <AppIcon name="trending-down" size="micro" color="successText" decorative />
-          <Text style={[closetStyles.savingsText, t.savingsText]} maxFontSizeMultiplier={2}>
+          <Text style={[closetStyles.savingsText, t.savingsText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {formatFromFiat(stats.totalSavings, 'GBP')} in price drops tracked
           </Text>
         </View>

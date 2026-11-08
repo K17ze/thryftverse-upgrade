@@ -6,8 +6,8 @@ import {
   StyleSheet,
   Pressable,
   ActivityIndicator,
-  RefreshControl,
   TextInput } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
@@ -20,6 +20,7 @@ import { CachedImage } from '../components/CachedImage';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useStore } from '../store/useStore';
 import {
@@ -28,8 +29,7 @@ import {
   useFollowMutation } from '../platform/server';
 import { haptics } from '../utils/haptics';
 import type { FollowListUser } from '../services/profileApi';
-
-import { Radius, Space, Stroke, Control, HitSlop } from '../theme/designTokens';
+import { ChromeGeometry, Radius, Space, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { IconSize } from '../theme/iconTokens';
 
@@ -50,6 +50,7 @@ export default function ConnectionListScreen() {
   const route = useRoute<ConnectionListRouteProp>();
   const { userId, mode } = route.params;
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { isOffline } = useConnectivity();
   const currentUser = useStore((state) => state.currentUser);
@@ -107,7 +108,7 @@ export default function ConnectionListScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: FollowListUser }) => {
-      const name = item.displayName || item.username || 'Thryft user';
+      const name = item.displayName || item.username || t('connections.fallbackName');
       const initials = getInitials(name);
       const isSelf = item.id === currentUser?.id;
 
@@ -116,7 +117,7 @@ export default function ConnectionListScreen() {
           style={styles.row}
           onPress={() => handleOpenProfile(item.id)}
           accessibilityRole="button"
-          accessibilityLabel={`Open ${name}'s profile`}
+          accessibilityLabel={t('connections.openProfileA11y', { name })}
         >
           <View style={styles.avatarWrap}>
             {item.avatar ? (
@@ -142,7 +143,7 @@ export default function ConnectionListScreen() {
         </AnimatedPressable>
       );
     },
-    [handleOpenProfile, currentUser?.id, colors, styles]
+    [handleOpenProfile, currentUser?.id, colors, styles, t]
   );
 
   const renderSkeletonRow = useCallback(
@@ -158,8 +159,9 @@ export default function ConnectionListScreen() {
     [styles]
   );
 
-  const title = isFollowers ? 'Followers' : 'Following';
-  const searchPlaceholder = isFollowers ? 'Search followers' : 'Search following';
+  const title = isFollowers ? t('connections.titleFollowers') : t('connections.titleFollowing');
+  const titleLower = title.toLowerCase();
+  const searchPlaceholder = isFollowers ? t('connections.searchFollowersPlaceholder') : t('connections.searchFollowingPlaceholder');
 
   return (
     <FlagshipScreen
@@ -190,7 +192,7 @@ export default function ConnectionListScreen() {
             <Pressable
               onPress={() => setSearchQuery('')}
               accessibilityRole="button"
-              accessibilityLabel="Clear search"
+              accessibilityLabel={t('connections.clearSearchA11y')}
               hitSlop={HitSlop.around(IconSize.sm)}
             >
               <AppIcon concept="close" variant="filled" size="sm" color="textMuted" decorative />
@@ -214,7 +216,7 @@ export default function ConnectionListScreen() {
         drawDistance={400}
         ItemSeparatorComponent={() => <View style={styles.rowDivider} />}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
             tintColor={colors.brand}
@@ -223,41 +225,41 @@ export default function ConnectionListScreen() {
         }
         ListEmptyComponent={
           isLoading ? (
-            <View accessibilityLabel={`Loading ${title.toLowerCase()}`}>
+            <View accessibilityLabel={t('connections.loadingA11y', { title: titleLower })}>
               {Array.from({ length: 8 }).map((_, i) => renderSkeletonRow({ index: i }))}
             </View>
           ) : hasError ? (
             <EmptyState
               density="compact"
               icon="cloud-offline-outline"
-              title={`Couldn't load ${title.toLowerCase()}`}
-              subtitle="Pull down to refresh and try again."
+              title={t('connections.loadErrorTitle', { title: titleLower })}
+              subtitle={t('connections.loadErrorSubtitle')}
               iconColor={colors.textMuted}
-              ctaLabel="Retry"
+              ctaLabel={t('common:buttons.retry')}
               onCtaPress={() => void query.refetch()}
             />
           ) : searchQuery.length > 0 ? (
             <EmptyState
               density="compact"
               icon="search-outline"
-              title="No matches"
-              subtitle={`No ${title.toLowerCase()} match "${searchQuery}".`}
+              title={t('connections.noMatchesTitle')}
+              subtitle={t('connections.noMatchesSubtitle', { title: titleLower, query: searchQuery })}
               iconColor={colors.textMuted}
             />
           ) : isFollowers ? (
             <EmptyState
               density="compact"
               icon="people-outline"
-              title="No followers yet"
-              subtitle="When people follow this account, they will appear here."
+              title={t('connections.emptyFollowersTitle')}
+              subtitle={t('connections.emptyFollowersSub')}
               iconColor={colors.textMuted}
             />
           ) : (
             <EmptyState
               density="compact"
               icon="person-add-outline"
-              title="Not following anyone yet"
-              subtitle="Accounts this user follows will appear here."
+              title={t('connections.emptyFollowingTitle')}
+              subtitle={t('connections.emptyFollowingSub')}
               iconColor={colors.textMuted}
             />
           )
@@ -286,6 +288,7 @@ function FollowButton({
   styles: ReturnType<typeof createStyles>;
 }) {
   const followMutation = useFollowMutation(userId);
+  const { t } = useAppTranslation('profile');
   const isFollowing = followMutation.variables ?? serverIsFollowing ?? false;
 
   const handlePress = useCallback(() => {
@@ -302,14 +305,14 @@ function FollowButton({
       onPress={handlePress}
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityLabel={isFollowing ? 'Unfollow' : 'Follow'}
+      accessibilityLabel={isFollowing ? t('common:buttons.unfollow') : t('common:buttons.follow')}
       disabled={followMutation.isPending}
     >
       {followMutation.isPending ? (
         <ActivityIndicator size="small" color={isFollowing ? colors.textPrimary : colors.background} />
       ) : (
         <Text style={[styles.followBtnText, isFollowing ? styles.followingBtnText : styles.notFollowingBtnText]}>
-          {isFollowing ? 'Following' : 'Follow'}
+          {isFollowing ? t('connections.following') : t('common:buttons.follow')}
         </Text>
       )}
     </AnimatedPressable>
@@ -341,7 +344,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textPrimary,
       paddingVertical: 0 },
-    listContent: { paddingBottom: Space.xxl + Space.xl },
+    listContent: { paddingBottom: ChromeGeometry.screenBottomInset },
     row: {
       flexDirection: 'row',
       alignItems: 'center',

@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import {
   publishCreatorDocumentRecoverably,
   recoverCreatorDocumentPublication,
+  recoverCreatorDocumentSchedule,
+  scheduleCreatorDocumentRecoverably,
+  assertNoPendingCreatorSchedule,
+  assertNoPendingCreatorPublication,
   type CreatorDocument,
 } from "../lib/api/services/creator";
 import { attemptStorageKey } from "../../../packages/domain/attempts.js";
@@ -29,6 +33,36 @@ class DurableStorage implements Storage {
 }
 
 describe("creator publication recovery", () => {
+  it("blocks other document mutations until a lost schedule response is reconciled", async () => {
+    const storage = new DurableStorage();
+    const document: CreatorDocument = {
+      id: "doc-schedule-recovery", type: "look", version: 1, serverVersion: 2,
+      documentHash: "hash-2", status: "draft", collaboratorRole: "owner",
+      pages: [], metadata: { title: "Scheduled" },
+    };
+    let key: string | null = null;
+    let posts = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === "POST") {
+        posts += 1;
+        key = new Headers(init.headers).get("Idempotency-Key");
+        throw new Error("connection lost after commit");
+      }
+      if (key && url.endsWith(encodeURIComponent(key))) {
+        return new Response(JSON.stringify({ ok: true, scheduleId: "schedule-1" }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { "Content-Type": "application/json" } });
+    }));
+
+    await expect(scheduleCreatorDocumentRecoverably(storage, "owner", document, "2026-12-01T12:00:00.000Z")).rejects.toThrow();
+    expect(() => assertNoPendingCreatorSchedule(storage, "owner", document.id)).toThrow(/needs recovery/);
+    expect(() => assertNoPendingCreatorSchedule(storage, "other-owner", document.id)).not.toThrow();
+    await expect(recoverCreatorDocumentSchedule(storage, "owner", document.id)).resolves.toMatchObject({ scheduleId: "schedule-1" });
+    expect(() => assertNoPendingCreatorSchedule(storage, "owner", document.id)).not.toThrow();
+    expect(posts).toBe(1);
+    vi.unstubAllGlobals();
+  });
   it("recovers a committed publish after a lost response and remount without publishing twice", async () => {
     const owner = "creator-owner-1";
     const document: CreatorDocument = {
@@ -109,6 +143,8 @@ describe("creator publication recovery", () => {
       `creator-publication:${document.id}`,
     );
     expect(storage.getItem(attemptKey)).not.toBeNull();
+    expect(() => assertNoPendingCreatorPublication(storage, owner, document.id)).toThrow(/needs recovery/);
+    expect(() => assertNoPendingCreatorPublication(storage, "other-owner", document.id)).not.toThrow();
     expect(publishRequests).toBe(1);
     expect(submittedBody).toMatchObject({
       revision: 8,
@@ -127,6 +163,7 @@ describe("creator publication recovery", () => {
     );
     expect(recovered).toEqual(publication);
     expect(storage.getItem(attemptKey)).toBeNull();
+    expect(() => assertNoPendingCreatorPublication(storage, owner, document.id)).not.toThrow();
     expect(publishRequests).toBe(1);
   }, 20000);
 });

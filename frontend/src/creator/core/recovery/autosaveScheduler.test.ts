@@ -105,6 +105,35 @@ describe('AutosaveScheduler', () => {
     scheduler.dispose();
   });
 
+  it('parks a deferred save without retrying and resumes on an explicit wake-up', async () => {
+    const clock = makeClock();
+    let outcome: void | 'deferred' = 'deferred';
+    const onSave = vi.fn(() => outcome);
+    const onRetry = vi.fn();
+    const scheduler = new AutosaveScheduler({ onSave, idleMs: 100, schedule: clock.schedule, unschedule: clock.unschedule, onRetry });
+    scheduler.noteEdit();
+    clock.advance(100);
+    await flush();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(scheduler.hasPendingEdits).toBe(true);
+    expect(onRetry).not.toHaveBeenCalled();
+    expect(clock.pending()).toBe(0);
+
+    // Further edits and lifecycle flushes cannot retry a save whose blocker
+    // may have become a permanent deletion after the undo window.
+    scheduler.noteEdit();
+    scheduler.requestSaveNow();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(clock.pending()).toBe(0);
+
+    outcome = undefined;
+    scheduler.wakeDeferred();
+    await flush();
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(scheduler.hasPendingEdits).toBe(false);
+    scheduler.dispose();
+  });
+
   it('never overlaps saves — an edit mid-save re-arms a trailing save', async () => {
     const clock = makeClock();
     let release!: () => void;

@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginBottom: Space.xs * 0.5,
+    marginBottom: Space.xxs,
     marginTop: Space.lg,
     paddingHorizontal: Space.md,
     letterSpacing: TypographyV2.label.letterSpacing,
@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   description: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginBottom: Space.sm + Space.xs,
+    marginBottom: Space.smMd,
     paddingHorizontal: Space.md,
     lineHeight: TypographyV2.meta.lineHeight,
     letterSpacing: TypographyV2.meta.letterSpacing },

@@ -49,6 +49,20 @@ function resolveTimestampColor(createdAt: string | null | undefined, colors: The
   return colors.textMuted;                       // 1–7 days and 7+ days
 }
 
+/**
+ * A bound inline action verb for a notification row (RN-report G2). The
+ * descriptor is resolved from the route contract (`route.actions[]`) or
+ * derived client-side for backend-supported verbs; `onPress` is already
+ * wired to the executor by the row presenter — the base only renders.
+ */
+export interface NotificationInlineAction {
+  id: string;
+  label: string;
+  onPress: () => void;
+  /** Destructive styling for decline-type verbs. */
+  destructive?: boolean;
+}
+
 export interface NotificationRowBaseProps {
   /** The V2 notification event. */
   event: NotificationEventV2;
@@ -68,6 +82,14 @@ export interface NotificationRowBaseProps {
    */
   actionLabel?: string;
   onActionPress?: () => void;
+  /**
+   * Structured inline action verbs (route-contract `actions[]`). When
+   * present they replace the single quiet actionLabel affordance — up to
+   * two verbs render side by side ("Accept" / "Decline"). Presenters pass
+   * these only for verbs backed by a real endpoint or declared route
+   * param; the base never invents actions.
+   */
+  inlineActions?: NotificationInlineAction[];
   /** Screen-reader actions for the row (mark read / delete) — forwarded to
    *  the row pressable so swipe gestures have non-gesture equivalents. */
   accessibilityActions?: AccessibilityActionInfo[];
@@ -91,6 +113,7 @@ export function NotificationRowBase({
   onPress,
   actionLabel,
   onActionPress,
+  inlineActions,
   accessibilityActions,
   onAccessibilityAction,
   leading,
@@ -140,7 +163,30 @@ export function NotificationRowBase({
             {time}
           </Text>
         </View>
-        {actionLabel && onActionPress ? (
+        {inlineActions && inlineActions.length > 0 ? (
+          <View style={styles.inlineActionsRow}>
+            {inlineActions.slice(0, 2).map((action) => (
+              <AnimatedPressable
+                key={action.id}
+                style={[styles.actionButton, styles.inlineActionButton]}
+                onPress={action.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={action.label}
+                hapticFeedback="light"
+              >
+                <Text
+                  style={[
+                    styles.actionLabel,
+                    action.destructive ? styles.actionLabelDestructive : null,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {action.label}
+                </Text>
+              </AnimatedPressable>
+            ))}
+          </View>
+        ) : actionLabel && onActionPress ? (
           <AnimatedPressable
             style={styles.actionButton}
             onPress={onActionPress}
@@ -344,6 +390,19 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.semibold,
       color: colors.brand,
  },
+    // Inline action verbs — same quiet text affordance as actionLabel, two
+    // max side by side. No pill chrome (AGENTS.md anti-pattern); destructive
+    // verbs take the danger ink so Decline never reads as a peer of Accept.
+    inlineActionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.md,
+      marginTop: Space.xxs },
+    inlineActionButton: {
+      marginTop: 0,
+      paddingHorizontal: Space.md },
+    actionLabelDestructive: {
+      color: colors.dangerText },
     trailing: {
       alignItems: 'center',
       justifyContent: 'center',

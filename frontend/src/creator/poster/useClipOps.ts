@@ -68,6 +68,11 @@ type DuplicateOp = Extract<TimelineOperation, { type: 'duplicate' }>;
 type DeleteOp = Extract<TimelineOperation, { type: 'delete' }>;
 type ReplaceOp = Extract<TimelineOperation, { type: 'replace' }>;
 
+/** Minimum source-media length kept on each side of a split point —
+ *  a split closer than this to either trim edge would produce a
+ *  sub-perceptual sliver clip, so the gesture is rejected instead. */
+const MIN_SPLIT_EDGE_MS = 100;
+
 export interface UseClipOpsInput {
   /** The composition document (pages array + layer lookup). */
   document: CreatorDocument;
@@ -347,8 +352,8 @@ export function useClipOps({
     const splitPoint = clip.trimStartMs + offsetInClip * clip.speed;
 
     // Clamp the split point to be safely within the trim range
-    const minSplit = clip.trimStartMs + 100; // min 100ms on each side
-    const maxSplit = clip.trimEndMs - 100;
+    const minSplit = clip.trimStartMs + MIN_SPLIT_EDGE_MS;
+    const maxSplit = clip.trimEndMs - MIN_SPLIT_EDGE_MS;
     if (splitPoint <= minSplit || splitPoint >= maxSplit) {
       haptic.error();
       show("Can't split here", 'info');

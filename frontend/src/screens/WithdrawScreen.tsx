@@ -39,6 +39,7 @@ import {
   getWithdrawBankCopy,
   getWithdrawDestinationLabel } from '../components/withdraw/withdrawViewModels';
 import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 // WithdrawScreen — thin orchestrator for the withdraw surface.
 // Data hydration lives in hooks/withdraw/useWithdrawData, the Stripe
@@ -54,6 +55,7 @@ export default function WithdrawScreen() {
   const navigation = useNavigation<any>();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('withdraw');
   const [amount, setAmount] = useState('');
   const { currencySymbol, formatFromFiat } = useFormattedPrice();
   const { currencyCode, fxRates, rateUpdatedAt } = useCurrencyContext();
@@ -147,9 +149,9 @@ export default function WithdrawScreen() {
   // Auto-prompt biometric once availability is confirmed.
   useEffect(() => {
     if (biometricGate.status === 'locked' && !biometricGate.isAuthenticating) {
-      void biometricGate.authenticate('Authenticate to withdraw funds');
+      void biometricGate.authenticate(t('a11y.authenticateToWithdraw'));
     }
-  }, [biometricGate.status, biometricGate.isAuthenticating, biometricGate.authenticate]);
+  }, [biometricGate.status, biometricGate.isAuthenticating, biometricGate.authenticate, t]);
 
   // ── Biometric gate: block the withdrawal form until authenticated ──
   if (biometricGate.status === 'pending' || biometricGate.status === 'locked') {
@@ -157,7 +159,7 @@ export default function WithdrawScreen() {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Withdraw Balance"
+            title={t('title')}
             onBack={() => navigation.goBack()}
             backIcon="arrow-back"
           />
@@ -166,7 +168,7 @@ export default function WithdrawScreen() {
       >
         <BiometricGatePrompt
           gate={biometricGate}
-          reason="Authenticate to withdraw funds"
+          reason={t('a11y.authenticateToWithdraw')}
           onBack={() => navigation.goBack()}
         />
       </FlagshipScreen>
@@ -185,7 +187,7 @@ export default function WithdrawScreen() {
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Withdraw Balance"
+            title={t('title')}
             onBack={() => navigation.goBack()}
           />
         }
@@ -201,9 +203,9 @@ export default function WithdrawScreen() {
             onPress={reloadBalance}
             hitSlop={HitSlop.around(IconSize.md)}
             accessibilityRole="button"
-            accessibilityLabel="Retry loading balance"
+            accessibilityLabel={t('a11y.retryLoadingBalance')}
           >
-            <Text style={[styles.balanceErrorRetry, { color: colors.brand }]}>Try again</Text>
+            <Text style={[styles.balanceErrorRetry, { color: colors.brand }]}>{t('error.tryAgain')}</Text>
           </Pressable>
         </View>
       </FlagshipScreen>
@@ -233,7 +235,8 @@ export default function WithdrawScreen() {
     const amountLabel = formatFromFiat(numericAmount, 'GBP', { displayMode: 'fiat' });
     const rateTimestampLabel =
       rateUpdatedAt && currencyCode !== 'GBP'
-        ? `Reference rate as of ${new Date(rateUpdatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+        ? t('confirm.referenceRate', {
+            timestamp: new Date(rateUpdatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })
         : null;
     return (
       <WithdrawConfirmStep
@@ -253,7 +256,7 @@ export default function WithdrawScreen() {
       ref={a11yRef}
       header={
         <FlagshipHeader
-          title="Withdraw Balance"
+          title={t('title')}
           onBack={() => navigation.goBack()}
           backIcon="arrow-back"
         />

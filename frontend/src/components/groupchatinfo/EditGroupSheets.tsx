@@ -5,7 +5,6 @@
  * state and wiring. Mirrors GroupChatInfoSheets; extracted verbatim from
  * EditGroupScreen.
  */
-
 import React from 'react';
 import { ConfirmationSheet } from '../ConfirmationSheet';
 import {

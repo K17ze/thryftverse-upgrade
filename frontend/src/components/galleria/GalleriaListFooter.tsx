@@ -1,6 +1,5 @@
 import React from 'react';
 import { View } from 'react-native';
-
 import { FlagshipNavigationRow } from '../flagship';
 import { useGalleriaStyles } from '../../hooks/galleria';
 import { useAppTranslation } from '../../i18n/useAppTranslation';

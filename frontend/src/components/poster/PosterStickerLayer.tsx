@@ -977,7 +977,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     ...Elevation.modal },
   textWrap: {
     alignItems: 'center',
-    paddingHorizontal: Space.sm + Space.xs,
+    paddingHorizontal: Space.smMd,
     paddingVertical: Space.xs,
     borderRadius: Radius.sm },
   textSticker: {

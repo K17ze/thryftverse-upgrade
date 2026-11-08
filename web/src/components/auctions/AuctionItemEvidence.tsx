@@ -8,7 +8,7 @@ export function AuctionItemEvidence({ listing }: { listing: Listing }) {
       <h2 className="text-section-title font-semibold text-text-primary">
         About this item
       </h2>
-      <p className="mt-2 max-w-prose text-body text-text-secondary">
+      <p className="mt-2 max-w-copy text-body text-text-secondary">
         {listing.description}
       </p>
       <dl className="mt-5 divide-y divide-border-subtle border-y border-border-subtle text-body">

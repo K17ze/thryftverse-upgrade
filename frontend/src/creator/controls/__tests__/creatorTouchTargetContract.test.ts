@@ -41,7 +41,10 @@ describe('creator touch-target contract', () => {
   it('gives segmented controls authored pressed and focus feedback', () => {
     const source = read('creator/controls/CreatorSegmentControl.tsx');
 
-    expect(source).toContain('Motion.spring.tap');
+    // Press spring is owned by the canonical AnimatedPressable
+    // (spring.tap press-down / spring.press release, reduced-motion aware)
+    // — the segment delegates instead of re-implementing Motion.spring.tap.
+    expect(source).toContain('AnimatedPressable');
     expect(source).toContain('PressScale.tap');
     expect(source).toContain('onFocus={() => setFocused(true)}');
     expect(source).toContain('onBlur={() => setFocused(false)}');

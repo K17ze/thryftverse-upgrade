@@ -1,26 +1,20 @@
 import React, { useMemo } from "react";
-
 import {
   View,
   StyleSheet,
   Dimensions,
   type NativeSyntheticEvent,
   type NativeScrollEvent } from "react-native";
-
 import {
   FlashList,
   type FlashListRef,
   type ListRenderItem } from "@shopify/flash-list";
-
 import { useAppTheme } from "../../theme/ThemeContext";
 import { Space } from "../../theme/designTokens";
-
 import { MESSAGE_LIST_MIN_HEIGHT_RATIO } from "../../utils/chatContextualStack";
-
 import { SkeletonChatLoader } from "./SkeletonChatLoader";
 import { RetryState } from "../RetryState";
 import { EmptyState } from "../EmptyState";
-
 import { type Message } from "../../hooks/chat";
 
 export interface ChatMessageListProps {

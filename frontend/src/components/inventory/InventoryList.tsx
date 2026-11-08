@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
-import { ActivityIndicator, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -89,7 +90,7 @@ export function InventoryList({
       showsVerticalScrollIndicator={false}
       onEndReached={onEndReached}
       onEndReachedThreshold={ListPrefetch.feed}
-      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.textMuted} />}
+      refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.textMuted} />}
       ListFooterComponent={
         <View style={{ minHeight: selectionBarHeight || Space.xl, alignItems: 'center', justifyContent: 'center' }}>
           {isLoadingMore ? (

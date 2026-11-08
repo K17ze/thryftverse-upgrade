@@ -13,7 +13,6 @@
  * Per Design.md + AGENTS.md anti-AI policy: no spinners (skeleton rows while
  * loading), no decorative chrome, tabular figures on every number.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

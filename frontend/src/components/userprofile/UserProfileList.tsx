@@ -7,9 +7,9 @@ import {
   Pressable,
   Text,
   Platform,
-  RefreshControl,
   ScrollView,
 } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -114,7 +114,7 @@ export function UserProfileList({
         showsVerticalScrollIndicator={false}
         onScroll={scrollHandler as any}
         scrollEventThrottle={16}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={MUTED} colors={[MUTED]} />}
+        refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={MUTED} colors={[MUTED]} />}
         onContentSizeChange={onContentSizeChange}
       >
         {header}
@@ -174,7 +174,7 @@ export function UserProfileList({
       scrollEventThrottle={16}
       onEndReached={onLoadMore}
       onEndReachedThreshold={ListPrefetch.feed}
-      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={MUTED} colors={[MUTED]} />}
+      refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={MUTED} colors={[MUTED]} />}
       key={`list-${currentDestination}`}
       onContentSizeChange={onContentSizeChange}
     />

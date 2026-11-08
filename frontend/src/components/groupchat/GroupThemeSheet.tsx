@@ -5,12 +5,12 @@
  * contract) and the selection is driven by the persisted preference, never
  * by local-only state, so the checkmark always reflects server truth.
  */
-
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { ChatTheme } from '../../services/chatPreferencesApi';
@@ -33,13 +33,14 @@ export function GroupThemeSheet({
   onSelect,
 }: GroupThemeSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
 
   return (
     <BottomSheet visible={visible} onDismiss={onDismiss} variant="system">
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>Chat Theme</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{t('themeSheet.title')}</Text>
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-          Customize the accent tones of this conversation on this device. Not synced to other devices.
+          {t('themeSheet.subtitle')}
         </Text>
         {error ? (
           <Text style={[styles.subtitle, { color: colors.dangerText, marginTop: Space.xs }]}>{error}</Text>
@@ -52,7 +53,7 @@ export function GroupThemeSheet({
               onPress={() => onSelect(theme)}
               style={styles.optionRow}
               accessibilityRole="button"
-              accessibilityLabel={`Chat theme ${theme}`}
+              accessibilityLabel={t('themeSheet.optionA11y', { theme })}
               accessibilityState={{ selected: isSelected }}
             >
               <Text

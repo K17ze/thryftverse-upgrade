@@ -6,6 +6,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { createFilterStyles } from './filterStyles';
+import { groupedNumber } from '../../utils/currency';
 
 interface Props {
   label: string;
@@ -83,7 +84,7 @@ function FilterOptionRowBase({
       </Text>
       {count != null && count > 0 ? (
         <Text style={styles.optionCount} accessibilityElementsHidden maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-          ({count.toLocaleString()})
+          ({groupedNumber(count, 0)})
         </Text>
       ) : null}
       {role === 'radio' ? (

@@ -63,7 +63,6 @@ vi.mock('../hooks/useReducedMotion', () => ({
 vi.mock('../hooks/useHaptic', () => ({
   useHaptic: () => ({ light: () => {}, medium: () => {}, heavy: () => {}, patterns: { save: () => {} }, selection: () => {} }),
 }));
-
 import { CommerceActionDock } from '../components/commerce/detail/CommerceActionDock';
 import { CommerceTrustDossier } from '../components/commerce/detail/CommerceTrustDossier';
 import type { Listing } from '../services/listingsApi';

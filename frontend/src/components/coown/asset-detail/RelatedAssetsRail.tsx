@@ -8,7 +8,6 @@
  * State coverage: loading (heading + spinner), empty (hidden — caller
  * omits the rail), error (hidden — discovery enhancement), populated.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';

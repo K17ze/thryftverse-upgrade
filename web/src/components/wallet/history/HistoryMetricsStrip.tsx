@@ -93,7 +93,7 @@ export function HistoryMetricsStrip({
 
       <StatCell label="Transactions">
         <p className="tnum mt-1 text-section-title font-bold text-text-primary">
-          {transactionCount.toLocaleString()}
+          {transactionCount.toLocaleString('en-GB')}
         </p>
       </StatCell>
     </div>

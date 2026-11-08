@@ -1,7 +1,5 @@
 import React, { useCallback, useRef } from "react";
-
 import { ChatMessageItem, type ChatMessageItemProps } from "./ChatMessageItem";
-
 import { type Message, useUnreadDividerAnchor } from "../../hooks/chat";
 
 /** Row-level inputs shared by every message cell — everything

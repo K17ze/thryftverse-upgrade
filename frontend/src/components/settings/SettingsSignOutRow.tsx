@@ -6,7 +6,6 @@ import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { ConfirmationSheet } from '../ConfirmationSheet';
-
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 
@@ -20,7 +19,7 @@ const createStyles = (colors: ThemeColors) =>
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Space.sm + Space.xs,
+      paddingVertical: Space.smMd,
       paddingHorizontal: Space.md,
       minHeight: 50,
       gap: Space.sm,

@@ -113,6 +113,20 @@ async function deliverStagedNotification(
     case 'auction_payment_expired':
       await queueUserNotification({ ...base, eventType: 'auction_payment_expired' });
       return;
+    // G-03: scheduled-lot reminders emitted by the sweep's ending-soon
+    // pass. Declared in NOTIFICATION_EVENT_TYPES + the V2 registry —
+    // push maps through the auction_* prefix to auctionAlerts.
+    case 'auction_ending_soon':
+      await queueUserNotification({ ...base, eventType: 'auction_ending_soon' });
+      return;
+    // G-05: "Notify me" watchers are told when a scheduled lot opens.
+    case 'auction_started':
+      await queueUserNotification({ ...base, eventType: 'auction_started' });
+      return;
+    // G-04: losing bidders are told the result when the lot sells.
+    case 'auction_lost':
+      await queueUserNotification({ ...base, eventType: 'auction_lost' });
+      return;
     default:
       throw new Error(
         `Unsupported auction outbox notification eventType: ${notification.eventType}`,

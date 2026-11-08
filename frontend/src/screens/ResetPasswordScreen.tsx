@@ -12,9 +12,11 @@ import { AppButton } from '../components/ui/AppButton';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useConnectivity } from '../hooks/useConnectivity';
-import { Space } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { ChromeGeometry, Space, HitSlop } from '../theme/designTokens';
+import { AnimatedPressable } from '../components/AnimatedPressable';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { confirmPasswordReset, type PasswordResetError } from '../services/authApi';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ResetPassword'>;
 
@@ -23,12 +25,17 @@ const MIN_PASSWORD_LENGTH = 8;
 export default function ResetPasswordScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
   const { isOffline } = useConnectivity();
+  const { t } = useAppTranslation('auth');
   const token = route.params?.token;
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [newPasswordError, setNewPasswordError] = useState('');
   const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [submitError, setSubmitError] = useState('');
+  // The "request a new link" recovery button is gated on the failure class,
+  // not on the translated message text — a locale must not hide the way out.
+  const [showResendLink, setShowResendLink] = useState(false);
+  const [isSecure, setIsSecure] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [passkeysEnrolled, setPasskeysEnrolled] = useState(false);
@@ -53,31 +60,48 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
   const validate = useCallback((): boolean => {
     let valid = true;
     if (!newPassword) {
-      setNewPasswordError('Enter a new password.');
+      setNewPasswordError(t('resetPassword.errorRequired'));
       valid = false;
     } else if (newPassword.length < MIN_PASSWORD_LENGTH) {
-      setNewPasswordError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+      setNewPasswordError(t('validation.passwordMin', { count: MIN_PASSWORD_LENGTH }));
       valid = false;
     } else {
       setNewPasswordError('');
     }
 
     if (!confirmPassword) {
-      setConfirmPasswordError('Confirm your new password.');
+      setConfirmPasswordError(t('resetPassword.errorConfirmRequired'));
       valid = false;
     } else if (confirmPassword !== newPassword) {
-      setConfirmPasswordError('Passwords do not match.');
+      setConfirmPasswordError(t('resetPassword.errorMismatch'));
       valid = false;
     } else {
       setConfirmPasswordError('');
     }
 
     return valid;
-  }, [newPassword, confirmPassword]);
+  }, [newPassword, confirmPassword, t]);
+
+  const eyeIcon = (
+    <AnimatedPressable
+      onPress={() => setIsSecure(!isSecure)}
+      hitSlop={HitSlop.around(IconSize.md)}
+      accessibilityRole="button"
+      accessibilityLabel={isSecure ? t('changePassword.showPasswords') : t('changePassword.hidePasswords')}
+    >
+      <AppIcon
+        name={isSecure ? 'eyeOff' : 'eye'}
+        size="md"
+        color="textSecondary"
+        decorative
+      />
+    </AnimatedPressable>
+  );
 
   const handleSubmit = useCallback(async () => {
     if (isSubmitting || !token) return;
     setSubmitError('');
+    setShowResendLink(false);
     if (!validate()) return;
 
     setIsSubmitting(true);
@@ -99,27 +123,28 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
         resetError.code === 'RATE_LIMITED' ||
         resetError.status === 429
       ) {
-        setSubmitError('Too many attempts. Wait a moment and try again.');
+        setSubmitError(t('resetPassword.errorRateLimited'));
       } else if (
         resetError.code === 'NETWORK_UNREACHABLE' ||
         resetError.code === 'OFFLINE_UNREACHABLE' ||
         resetError.code === 'OFFLINE_WRITE_QUEUED'
       ) {
-        setSubmitError("You're offline. Connect to the internet and try again.");
+        setSubmitError(t('resetPassword.errorOffline'));
       } else if (
         resetError.status === 400 ||
         lower.includes('invalid') ||
         lower.includes('expired') ||
         lower.includes('token')
       ) {
-        setSubmitError('This link is invalid or has expired. Request a new reset link.');
+        setSubmitError(t('resetPassword.errorInvalidLink'));
+        setShowResendLink(true);
       } else {
-        setSubmitError(message || 'Unable to reset your password right now.');
+        setSubmitError(message || t('resetPassword.errorFailed'));
       }
     } finally {
       setIsSubmitting(false);
     }
-  }, [isSubmitting, token, newPassword, validate]);
+  }, [isSubmitting, token, newPassword, validate, t]);
 
   // ── Missing / incomplete token — honest error, no form ──
   if (!token) {
@@ -132,18 +157,18 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
       >
         <View style={styles.stateContainer}>
           <AppIcon name="link" size={IconSize.display} color="textMuted" accessible={false} />
-          <Text style={styles.stateTitle}>Incomplete link</Text>
-          <Text style={styles.stateBody} maxFontSizeMultiplier={1.3}>
-            This reset link is incomplete. Request a new reset link.
+          <Text style={styles.stateTitle}>{t('resetPassword.incompleteTitle')}</Text>
+          <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('resetPassword.incompleteBody')}
           </Text>
           <AppButton
-            title="Request a new reset link"
+            title={t('resetPassword.requestNew')}
             onPress={goToForgotPassword}
             variant="primary"
             size="lg"
             style={{ marginTop: Space.lg }}
-            accessibilityLabel="Request a new reset link"
-            accessibilityHint="Opens the forgot password screen to request a new reset email"
+            accessibilityLabel={t('resetPassword.requestNewA11y')}
+            accessibilityHint={t('resetPassword.requestNewHint')}
           />
         </View>
       </FlagshipScreen>
@@ -161,20 +186,20 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
       >
         <View style={styles.stateContainer}>
           <AppIcon name="shieldCheck" size={IconSize.display} color="successText" accessible={false} />
-          <Text style={styles.stateTitle}>Password reset</Text>
-          <Text style={styles.stateBody} maxFontSizeMultiplier={1.3}>
+          <Text style={styles.stateTitle}>{t('resetPassword.successTitle')}</Text>
+          <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {passkeysEnrolled
-              ? 'Your password has been reset. Your passkeys are unaffected and still work.'
-              : 'Your password has been reset. You can now log in.'}
+              ? t('resetPassword.successBodyPasskeys')
+              : t('resetPassword.successBody')}
           </Text>
           <AppButton
-            title="Back to login"
+            title={t('resetPassword.backToLogin')}
             onPress={goToLogin}
             variant="primary"
             size="lg"
             style={{ marginTop: Space.lg }}
-            accessibilityLabel="Back to login"
-            accessibilityHint="Returns to the login screen"
+            accessibilityLabel={t('resetPassword.backToLoginA11y')}
+            accessibilityHint={t('resetPassword.backToLoginHint')}
           />
         </View>
       </FlagshipScreen>
@@ -199,51 +224,58 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
         showsVerticalScrollIndicator={false}
       >
         <View>
-          <Text style={styles.title}>New{'\n'}Password</Text>
+          <Text style={styles.title}>{t('resetPassword.formTitle')}</Text>
         </View>
 
         <View style={styles.form}>
-          <Text style={styles.subtitle}>Choose a new password for your account.</Text>
+          <Text style={styles.subtitle}>{t('resetPassword.subtitle')}</Text>
 
           <AppInput
-            label="New password"
-            placeholder="Enter new password"
-            secureTextEntry
+            label={t('resetPassword.newLabel')}
+            placeholder={t('resetPassword.newPlaceholder')}
+            secureTextEntry={isSecure}
+            rightAction={eyeIcon}
             autoCapitalize="none"
             autoCorrect={false}
             value={newPassword}
             onChangeText={(value) => {
               setNewPassword(value);
               if (newPasswordError) setNewPasswordError('');
-              if (submitError) setSubmitError('');
+              if (submitError) {
+                setSubmitError('');
+                setShowResendLink(false);
+              }
             }}
             errorText={newPasswordError}
             containerStyle={styles.inputGroup}
-            accessibilityLabel="New password"
-            accessibilityHint="Enter your new password, at least 8 characters"
+            accessibilityLabel={t('resetPassword.newA11y')}
+            accessibilityHint={t('resetPassword.newHint')}
           />
 
           <AppInput
-            label="Confirm password"
-            placeholder="Re-enter new password"
-            secureTextEntry
+            label={t('resetPassword.confirmLabel')}
+            placeholder={t('resetPassword.confirmPlaceholder')}
+            secureTextEntry={isSecure}
             autoCapitalize="none"
             autoCorrect={false}
             value={confirmPassword}
             onChangeText={(value) => {
               setConfirmPassword(value);
               if (confirmPasswordError) setConfirmPasswordError('');
-              if (submitError) setSubmitError('');
+              if (submitError) {
+                setSubmitError('');
+                setShowResendLink(false);
+              }
             }}
             errorText={confirmPasswordError}
             containerStyle={styles.inputGroup}
-            accessibilityLabel="Confirm password"
-            accessibilityHint="Re-enter your new password to confirm it matches"
+            accessibilityLabel={t('resetPassword.confirmA11y')}
+            accessibilityHint={t('resetPassword.confirmHint')}
           />
 
           {isOffline && (
-            <Text style={styles.offlineText} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite">
-              You're offline. Connect to the internet to continue.
+            <Text style={styles.offlineText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityLiveRegion="polite">
+              {t('resetPassword.offline')}
             </Text>
           )}
 
@@ -255,25 +287,25 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
 
           <View style={styles.footer}>
             <AppButton
-              title="Reset password"
+              title={t('resetPassword.submit')}
               onPress={handleSubmit}
               disabled={!canSubmit}
               loading={isSubmitting}
               variant="primary"
               size="lg"
               style={{ marginTop: Space.lg }}
-              accessibilityLabel="Reset password"
-              accessibilityHint="Submits your new password to complete the reset"
+              accessibilityLabel={t('resetPassword.submitA11y')}
+              accessibilityHint={t('resetPassword.submitHint')}
             />
-            {submitError.includes('invalid or has expired') && (
+            {showResendLink && (
               <AppButton
-                title="Request a new reset link"
+                title={t('resetPassword.requestNew')}
                 onPress={goToForgotPassword}
                 variant="secondary"
                 size="md"
                 style={{ marginTop: Space.md }}
-                accessibilityLabel="Request a new reset link"
-                accessibilityHint="Opens the forgot password screen to request a new reset email"
+                accessibilityLabel={t('resetPassword.requestNewA11y')}
+                accessibilityHint={t('resetPassword.requestNewHint')}
               />
             )}
           </View>
@@ -286,7 +318,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     content: { flex: 1, paddingHorizontal: Space.lg },
-    contentContainer: { justifyContent: 'center', flexGrow: 1, paddingBottom: Space.xl },
+    contentContainer: { justifyContent: 'center', flexGrow: 1, paddingBottom: ChromeGeometry.screenBottomInset },
     title: {
       fontSize: TypographyV2.display.size,
       fontFamily: TypographyV2.display.fontFamily,

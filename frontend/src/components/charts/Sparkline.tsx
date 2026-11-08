@@ -1,7 +1,6 @@
 /**
  * Sparkline — minimal Skia line chart for inline metric trends.
  */
-
 import React, { useMemo } from 'react';
 import {
   Canvas,

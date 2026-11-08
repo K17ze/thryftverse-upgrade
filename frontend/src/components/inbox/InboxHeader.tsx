@@ -47,7 +47,7 @@ export function InboxHeader({ username }: InboxHeaderProps) {
           style={[styles.iconBtn, t.iconBtn]}
           onPress={() => navigation.navigate('Offers')}
           activeOpacity={0.7}
-          scaleValue={0.95}
+          scaleValue={0.97}
           hapticFeedback="light"
           hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
           accessibilityLabel={tr('inbox.offers')}
@@ -60,7 +60,7 @@ export function InboxHeader({ username }: InboxHeaderProps) {
           style={[styles.iconBtn, t.iconBtn]}
           onPress={() => navigation.navigate('ChatSettings')}
           activeOpacity={0.7}
-          scaleValue={0.95}
+          scaleValue={0.97}
           hapticFeedback="light"
           hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
           accessibilityLabel={tr('inbox.settings')}
@@ -73,7 +73,7 @@ export function InboxHeader({ username }: InboxHeaderProps) {
           style={[styles.iconBtn, t.iconBtn]}
           onPress={() => navigation.navigate('NewMessage')}
           activeOpacity={0.7}
-          scaleValue={0.95}
+          scaleValue={0.97}
           hapticFeedback="light"
           hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           accessibilityLabel={tr('newMessage.title')}

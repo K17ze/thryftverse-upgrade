@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Typography } from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 
 type ValueState = 'current' | 'starting' | 'final';
 type ValueScale = 'featured' | 'supporting' | 'compact';
@@ -32,7 +33,7 @@ export function AuctionValueLockup({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const prefix = STATE_PREFIX[state];
-  const sizes = SCALE_SIZES[scale];
+  const roles = SCALE_ROLES[scale];
 
   return (
     <View
@@ -43,12 +44,45 @@ export function AuctionValueLockup({
     >
       {/* Monetary figures never clamp — at 200% text scale an exact value
           wraps to a second line rather than silently truncating. */}
-      <Text style={[styles.izeValue, { fontSize: sizes.ize, lineHeight: sizes.izeLineHeight }]}>
-        {prefix && <Text style={[styles.prefix, { fontSize: sizes.prefix }]}>{prefix}</Text>}
+      <Text
+        style={[
+          styles.izeValue,
+          {
+            fontSize: roles.ize.size,
+            lineHeight: roles.ize.lineHeight,
+            letterSpacing: roles.ize.letterSpacing,
+            fontFamily: roles.ize.fontFamily,
+          },
+        ]}
+      >
+        {prefix && (
+          <Text
+            style={{
+              color: colors.textSecondary,
+              fontSize: roles.prefix.size,
+              lineHeight: roles.prefix.lineHeight,
+              letterSpacing: roles.prefix.letterSpacing,
+              fontFamily: roles.prefix.fontFamily,
+            }}
+          >
+            {prefix}
+          </Text>
+        )}
         {izeText}
       </Text>
       {localText && (
-        <Text style={[styles.localValue, { fontSize: sizes.local }]}>
+        <Text
+          style={[
+            styles.localValue,
+            {
+              color: colors.textMuted,
+              fontSize: roles.local.size,
+              lineHeight: roles.local.lineHeight,
+              letterSpacing: roles.local.letterSpacing,
+              fontFamily: roles.local.fontFamily,
+            },
+          ]}
+        >
           {localText}
         </Text>
       )}
@@ -56,10 +90,25 @@ export function AuctionValueLockup({
   );
 }
 
-const SCALE_SIZES: Record<ValueScale, { ize: number; izeLineHeight: number; local: number; prefix: number }> = {
-  featured: { ize: 28, izeLineHeight: 34, local: 14, prefix: 13 },
-  supporting: { ize: 17, izeLineHeight: 22, local: 11, prefix: 10 },
-  compact: { ize: 15, izeLineHeight: 19, local: 11, prefix: 10 },
+/* Roles, not sizes (2026-11-05 adoption). This lockup used to hand-paint its
+ * own ladder (28/17/15 with a 10–11px prefix and per-px negative tracking) —
+ * off-rung sizes the published scale has named roles for, and the exact
+ * "tracking as a px guess" pattern the letter-spacing census closed. Each
+ * scale now spells the money in the roles the scale documents:
+ *   featured → priceHero (28, display-tight leading) with a numericMeta fiat
+ *     equivalent, exactly the money/secondary pairing the PDP identity uses;
+ *   supporting/compact → priceGrid (15) — the Depop Body5 grammar the scale
+ *     registers for two-column tiles ("price = bold, one step up — not a
+ *     display") — with meta (12, the published floor) for the prefix and a
+ *     numericMeta figure for the fiat line. The old 10/11px text sat under
+ *     the floor; tracking comes from the em curve each role carries. */
+const SCALE_ROLES: Record<
+  ValueScale,
+  { ize: typeof TypographyV2.priceHero; local: typeof TypographyV2.numericMeta; prefix: typeof TypographyV2.meta }
+> = {
+  featured: { ize: TypographyV2.priceHero, local: TypographyV2.numericMeta, prefix: TypographyV2.meta },
+  supporting: { ize: TypographyV2.priceGrid, local: TypographyV2.numericMeta, prefix: TypographyV2.meta },
+  compact: { ize: TypographyV2.priceGrid, local: TypographyV2.numericMeta, prefix: TypographyV2.meta },
 };
 
 const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
@@ -67,21 +116,11 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     gap: Space.xxs,
   },
   izeValue: {
-    fontFamily: Typography.family.bold,
-    color: colors.textPrimary,
+    // Tabular figures are the money invariant; type size/leading/tracking come
+    // from the role spread above, not from static styles.
     fontVariant: ['tabular-nums'],
-    letterSpacing: -0.5,
-  },
-  prefix: {
-    fontFamily: Typography.family.medium,
-    color: colors.textSecondary,
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.2,
   },
   localValue: {
-    fontFamily: Typography.family.medium,
-    color: colors.textMuted,
     fontVariant: ['tabular-nums'],
-    letterSpacing: -0.1,
   },
 });

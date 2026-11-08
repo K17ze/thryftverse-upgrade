@@ -13,7 +13,6 @@
  * are retired separately. The Co-Own / commerce variants become thin wrappers
  * passing `lastSyncedLabel` for one release.
  */
-
 import React from 'react';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useDebouncedValue } from '../useDebouncedValue';
 import { useStore } from '../../store/useStore';
 import type { DraftListing } from '../../store/useStore';
 import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
@@ -242,8 +243,23 @@ export function useSellDraftPersistence(
 
   /* -- persist draft on change (debounced, trailing edge) -- */
   const isInitialMountRef = useRef(true);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef<{ patch: DraftListing; values: SellDraftPersistenceValues } | null>(null);
+
+  // The debounce consumes a value, not an action: a memoized snapshot of
+  // the field bag whose identity changes exactly when a persisted field
+  // does. `values` itself is a fresh bag every render and cannot be a dep —
+  // the field list below is the same contract the persist effect uses.
+  // The snapshot is only a commit trigger; the patch always comes from the
+  // freshest pendingRef so an unmount flush never writes stale fields.
+  const persistSnapshot = useMemo(
+    () => values,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist],
+  );
+  const debouncedPersistSnapshot = useDebouncedValue(
+    persistSnapshot,
+    SELL_DRAFT_PERSIST_DEBOUNCE_MS,
+  );
 
   const commitPersist = useCallback(
     (flashSaved: boolean) => {
@@ -272,20 +288,28 @@ export function useSellDraftPersistence(
     if (isInitialMountRef.current) {
       isInitialMountRef.current = false;
       commitPersist(false);
+    }
+  }, [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist, commitPersist]);
+
+  // Debounced commit trigger: fires SELL_DRAFT_PERSIST_DEBOUNCE_MS after the
+  // last field change — the same trailing edge the hand-rolled timer kept.
+  // commitPersist reads pendingRef, which the effect above refreshes on
+  // every change, so the committed patch is always the latest one. On mount
+  // this is a no-op: the persist effect above has already committed and
+  // cleared pendingRef before this effect first runs.
+  const didMountPersistRef = useRef(false);
+  useEffect(() => {
+    if (!didMountPersistRef.current) {
+      didMountPersistRef.current = true;
       return;
     }
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = setTimeout(
-      () => commitPersist(true),
-      SELL_DRAFT_PERSIST_DEBOUNCE_MS,
-    );
-  }, [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist, commitPersist]);
+    commitPersist(true);
+  }, [debouncedPersistSnapshot, commitPersist]);
 
   // Unmount: cancel the indicator timer and flush any pending write so the
   // tail of a fast edit is never lost inside the debounce window.
   useEffect(() => {
     return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       if (draftSavedTimerRef.current) clearTimeout(draftSavedTimerRef.current);
       commitPersist(false);
     };

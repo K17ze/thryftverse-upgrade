@@ -136,8 +136,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.xs,
     width: Space.xxl + Space.xl },
   stageIconWrap: {
-    width: Space.xl + Space.sm,
-    height: Space.xl + Space.sm,
+    width: Space.xlXxl,
+    height: Space.xlXxl,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -158,7 +158,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: Space.xs / 4 },
   connectorWrap: {
     flex: 1,
-    height: Space.xl + Space.sm,
+    height: Space.xlXxl,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Space.xxs },
@@ -166,7 +166,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: '100%',
     height: Stroke.emphasis,
     borderRadius: Radius.sm,
-    marginTop: -Space.sm - 2 },
+    marginTop: -Space.xsSm },
   failureContainer: {
     flexDirection: 'row',
     alignItems: 'center',

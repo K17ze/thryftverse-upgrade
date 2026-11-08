@@ -196,6 +196,10 @@ export function buildItemDetailDerived(
 
   // Engagement is evidence, not inventory. No quantity/stock field exists
   // in this contract, so zero engagement cannot become a scarcity claim.
+  // Every segment reads a real payload counter: activeOfferCount +
+  // collectionSaveCount come from the detail emit's `engagement` object;
+  // views/likes arrive on the listing itself (the mapper folds the
+  // engagement payload's likes/views onto those fields).
   const signalLine = (() => {
     if (capabilities.isOwner || !capabilities.isAvailable) return undefined;
     const demand: string[] = [];
@@ -209,7 +213,11 @@ export function buildItemDetailDerived(
     if (Number.isSafeInteger(item.likes) && item.likes > 0) {
       demand.push(item.likes === 1 ? '1 person likes this' : `${item.likes} people like this`);
     }
-    return demand.slice(0, 2).join(' · ') || undefined;
+    const collectionSaves = listingEngagement?.collectionSaveCount;
+    if (collectionSaves != null && Number.isSafeInteger(collectionSaves) && collectionSaves > 0) {
+      demand.push(`${collectionSaves} collection save${collectionSaves > 1 ? 's' : ''}`);
+    }
+    return demand.slice(0, 3).join(' · ') || undefined;
   })();
 
   // Condition is deliberately absent here — the condition chip in the

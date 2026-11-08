@@ -85,7 +85,7 @@ export function LevelRow({
             bid ? 'text-coown-up' : 'text-coown-down'
           }`}
         >
-          {gbp(level.unitPriceGbp)}{isYours ? <span className="ml-1 rounded bg-text-primary px-1 text-[9px] text-surface">YOU</span> : null}
+          {gbp(level.unitPriceGbp)}{isYours ? <span className="ml-1 rounded bg-text-primary px-1 text-label text-surface">YOU</span> : null}
         </span>
         <span className="relative text-right text-body text-text-primary tnum">
           {level.units}

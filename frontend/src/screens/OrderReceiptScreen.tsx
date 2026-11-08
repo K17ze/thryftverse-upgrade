@@ -6,24 +6,24 @@ import {
   StatusBar,
   ScrollView,
   Pressable,
-  RefreshControl,
   Share,
   Clipboard,
   Platform } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Space, Radius, Control, LetterSpacing, IconGrammar, HitSlop } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { getOrder, type CommerceOrder } from '../services/commerceApi';
 import { CachedImage } from '../components/CachedImage';
 import { SkeletonLoader } from '../components/SkeletonLoader';
-import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, getStatusColor } from '../components/orders/orderCapabilities';
+import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, getStatusBadgeColors } from '../components/orders/orderCapabilities';
 import { resolveOrderHoldNotice, resolveReceiptNextSteps, type ReceiptNextStep } from '../utils/orderDetailLogic';
 import { getReservationNoticeState } from '../components/checkout/checkoutViewModels';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -225,10 +225,10 @@ export default function OrderReceiptScreen() {
         />
         <View style={styles.errorContainer}>
           <AppIcon name={isOffline ? 'cloud-offline-outline' : 'alert-circle-outline'} size={IconSize.hero} color="textMuted" />
-          <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={2}>{isOffline ? 'You are offline' : 'Receipt could not be loaded'}</Text>
-          {!isOffline && <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={2}>Check your connection and try again.</Text>}
+          <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{isOffline ? 'You are offline' : 'Receipt could not be loaded'}</Text>
+          {!isOffline && <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Check your connection and try again.</Text>}
           <Pressable style={({ pressed }) => [styles.retryBtn, themed.retryBtn, pressed && styles.retryBtnPressed]} onPress={() => { setLoadError(null); setIsLoading(true); void fetchOrder(); }} accessibilityRole="button" accessibilityLabel="Retry">
-            <Text style={[styles.retryBtnText, themed.retryBtnText]} maxFontSizeMultiplier={2}>Retry</Text>
+            <Text style={[styles.retryBtnText, themed.retryBtnText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Retry</Text>
           </Pressable>
         </View>
       </View>
@@ -246,8 +246,8 @@ export default function OrderReceiptScreen() {
         />
         <View style={styles.errorContainer}>
           <AppIcon name="document-text-outline" size={IconSize.hero} color="textMuted" />
-          <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={2}>Order not found</Text>
-          <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={2}>This order may have been removed or is no longer available.</Text>
+          <Text style={[styles.errorTitle, themed.errorTitle]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Order not found</Text>
+          <Text style={[themed.pendingText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>This order may have been removed or is no longer available.</Text>
         </View>
       </View>
     );
@@ -275,8 +275,10 @@ export default function OrderReceiptScreen() {
   const normalisedStatus = normaliseOrderStatus(order.status);
   const isReceiptFinal = isTerminalStatus(normalisedStatus);
   // Status stamp — the document's headline fact, rendered in the canonical
-  // order-status tone (same getStatusColor grammar as the orders ledger).
-  const statusColor = getStatusColor(order.status, colors);
+  // order-status tone (same badge grammar as the orders ledger). Tint and
+  // ink arrive as one semantic pair; no alpha is concatenated onto a hex.
+  const statusBadge = getStatusBadgeColors(order.status, colors);
+  const statusColor = statusBadge.foreground;
   const fulfilment = order.fulfilmentSnapshot ?? null;
   const hasDeliveryFacts = Boolean(
     order.trackingNumber
@@ -362,7 +364,7 @@ export default function OrderReceiptScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: Space.xlXxl + insets.bottom }]}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={() => void handleRefresh()}
             tintColor={colors.textMuted}
@@ -422,7 +424,7 @@ export default function OrderReceiptScreen() {
                 <AppIcon name="copy-outline" size={IconSize.xs} color="textMuted" />
               </View>
             </Pressable>
-            <View style={[styles.statusStamp, { backgroundColor: `${statusColor}15` }]}>
+            <View style={[styles.statusStamp, { backgroundColor: statusBadge.background }]}>
               <View style={[styles.statusStampDot, { backgroundColor: statusColor }]} />
               <Text style={[styles.statusStampText, { color: statusColor }]} numberOfLines={1}>
                 {statusLabel}
@@ -879,7 +881,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Space.xs,
     paddingVertical: Space.md - 2,
-    minHeight: Space.xxl - Space.sm },
+    minHeight: Space.xlXxl },
   saveBtnPressed: {
     opacity: 0.6 },
   saveBtnText: {

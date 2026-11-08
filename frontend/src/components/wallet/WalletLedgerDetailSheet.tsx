@@ -11,6 +11,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useHaptic } from '../../hooks/useHaptic';
 import { formatDayLabel } from '../../utils/dateFormat';
+import { formatCoOwnIze } from '../../utils/currency';
 import type { WalletLedgerItem } from '../../services/walletApi';
 import { getLedgerKindMeta, isSupportedLedgerCurrency } from './ledgerViewModels';
 import { buildLedgerDetail } from './ledgerDetailViewModels';
@@ -36,10 +37,15 @@ export function WalletLedgerDetailSheet({ item, onClose }: Props) {
 
   const detail = useMemo(() => {
     if (!item) return null;
+    // 1ZE amounts go through the shared currency formatter — reader-locale
+    // grouping at the ledger's 3-decimal precision — not a bare toFixed,
+    // which writes dot-decimal ungrouped for every reader. The sign is kept
+    // on the value itself: formatCoOwnIze writes its own minus for a negative
+    // balance, and the fiat branch below must not Math.abs() one away.
     const formatAmount = (n: number, asset: string) =>
       asset === '1ZE'
-        ? `${n.toFixed(3)} 1ZE`
-        : formatFromFiat(Math.abs(n), isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' });
+        ? formatCoOwnIze(n, 3)
+        : formatFromFiat(n, isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' });
     const formatDate = (iso: string) => formatDayLabel(iso);
     return buildLedgerDetail(item, formatAmount, formatDate);
   }, [item, formatFromFiat]);
@@ -85,7 +91,7 @@ export function WalletLedgerDetailSheet({ item, onClose }: Props) {
               {detail.signedAmountDisplay}
             </Text>
             <View style={styles.statusChip}>
-              <Text style={styles.statusChipText}>{t('wallet.txDetail.status.posted')}</Text>
+              <Text style={styles.statusChipText}>{t(`wallet.txDetail.status.${detail.status}`)}</Text>
             </View>
           </View>
 

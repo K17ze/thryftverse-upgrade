@@ -43,7 +43,6 @@
  * separators. The meaning of a category is shown once, for the option that was
  * chosen, instead of repeating six explanations nobody has asked for yet.
  */
-
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '../common/AppIcon';

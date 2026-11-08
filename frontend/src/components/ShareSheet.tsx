@@ -10,7 +10,6 @@
  *     title="Check out this listing"
  *   />
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, Share, Pressable, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';

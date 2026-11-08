@@ -13,7 +13,6 @@ import Reanimated, {
   withSpring,
   withTiming,
   runOnJS } from 'react-native-reanimated';
-
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';

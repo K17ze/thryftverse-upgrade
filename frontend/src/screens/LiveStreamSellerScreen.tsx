@@ -20,7 +20,6 @@
  * - Viewer count, chat and bid events come from realtime subscriptions.
  *   Metrics that are not reported (likes, earnings mid-stream) are omitted.
  */
-
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';

@@ -4,7 +4,8 @@ import {
   Text,
   StyleSheet,
   useWindowDimensions,
-  RefreshControl } from 'react-native';
+   } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -233,7 +234,7 @@ export default function ExploreCollectionScreen() {
         horizontalPadding={GRID_EDGE}
         listHeaderComponent={listHeader}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={onRefresh}
             tintColor={colors.brand}

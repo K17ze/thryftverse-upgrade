@@ -154,7 +154,7 @@ export function RecommendationsView() {
             }
           />
         ) : (
-          <Skeleton className="h-13 w-full rounded-none" />
+          <Skeleton className="h-12 w-full rounded-none" />
         )}
       </SettingsSection>
 
@@ -180,7 +180,7 @@ export function RecommendationsView() {
         ) : (
           <div role="status" aria-busy aria-label="Loading feature preferences">
             {FEATURE_ROWS.map((row) => (
-              <Skeleton key={row.key} className="h-13 w-full rounded-none" />
+              <Skeleton key={row.key} className="h-12 w-full rounded-none" />
             ))}
           </div>
         )}

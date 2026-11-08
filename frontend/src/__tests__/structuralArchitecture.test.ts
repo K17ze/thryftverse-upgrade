@@ -315,7 +315,11 @@ describe('structural architecture checks', () => {
     });
 
     it('item dock has accessibility labels', () => {
-      expect(itemScreen).toMatch(/accessibilityLabel|accessibilityRole/);
+      // ItemDetailScreen delegates its dock to CommerceActionDock →
+      // CommerceDetailStateDock; same owner-layer doctrine as the asset dock
+      // above. The a11y semantics live in the renderer.
+      const dock = readComponent('commerce/detail/CommerceDetailStateDock.tsx');
+      expect(dock).toMatch(/accessibilityLabel|accessibilityRole/);
     });
 
     it('commerce detail dock has pressed feedback', () => {

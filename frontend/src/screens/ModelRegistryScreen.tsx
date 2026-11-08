@@ -10,7 +10,6 @@
  *
  * Backend: GET/PATCH /admin/model-artifacts (admin-gated; migration 144).
  */
-
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ListPrefetch } from '../constants/listPrefetch';
 import {

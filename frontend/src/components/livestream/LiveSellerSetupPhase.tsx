@@ -3,7 +3,6 @@
  * framing preview, stream title field, and the ordered lot selection over
  * the seller's real active listings, with the go-live footer.
  */
-
 import React, { useMemo, useState } from 'react';
 import {
   View,
@@ -125,7 +124,7 @@ function ScheduleChoiceRow({
       onPress={onPress}
       style={[styles.lotSelectRow, { borderBottomColor: colors.border }]}
       hapticFeedback="selection"
-      scaleValue={0.99}
+      scaleValue={0.985}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       accessibilityLabel={`${label}${meta ? `, ${meta}` : ''}`}
@@ -262,7 +261,7 @@ export function LiveSellerSetupPhase({
       }
     >
       <OfflineBanner onRetry={onRetryListings} />
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.setupScroll}
       >
@@ -375,7 +374,7 @@ export function LiveSellerSetupPhase({
                     onPress={() => onToggleListing(listing.id)}
                     style={[styles.lotSelectRow, { borderBottomColor: colors.border }]}
                     hapticFeedback="selection"
-                    scaleValue={0.99}
+                    scaleValue={0.985}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: selected }}
                     accessibilityLabel={t('setup.listingA11y', { title: listing.title, price: `${currencySymbol}${listing.priceGbp}` })}

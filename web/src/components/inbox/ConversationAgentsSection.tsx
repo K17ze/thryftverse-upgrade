@@ -142,7 +142,7 @@ export function ConversationAgentsSection({
     const pending = pendingBotId === bot.id;
     return (
       <div key={bot.id}>
-        <div className="flex min-h-13 items-center gap-3 px-4 py-2.5">
+        <div className="flex min-h-12 items-center gap-3 px-4 py-2.5">
           <span
             aria-hidden
             className="flex w-8 shrink-0 items-center justify-center text-text-secondary"

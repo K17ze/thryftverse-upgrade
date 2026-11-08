@@ -26,7 +26,6 @@
  */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-
 import type { CreatorDocument } from '../../creator/core/projectStore/composition';
 import {
   TransitionStage,

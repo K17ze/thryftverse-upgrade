@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ShippingReturnsInfo } from '../components/commerce/detail/ShippingReturnsInfo';
-import { SELLER_COVERED_POSTAGE_LABEL, SELLER_COVERED_POSTAGE_VALUE } from '../utils/checkoutFlow';
+import { sellerCoveredPostageLabel, sellerCoveredPostageValue } from '../utils/checkoutFlow';
 import type { ListingCommerceContext } from '../platform/product/listingDetailContract';
 
 vi.mock('../theme/ThemeContext', () => ({
@@ -38,7 +38,7 @@ describe('shipping and returns disclosure', () => {
       // Asserted against the exported copy, not a copy of the copy: the
       // disclosure and the checkout/receipt surfaces share one term.
       expect(action().props.accessibilityLabel).toBe(
-        `Shipping and returns. ${SELLER_COVERED_POSTAGE_LABEL} · ${expected}`);
+        `Shipping and returns. ${sellerCoveredPostageLabel()} · ${expected}`);
       expect(action().props.accessibilityState.expanded).toBe(false);
       expect(renderer.root.findAll((node) => node.props.value === 'No restocking fee')).toHaveLength(0);
       act(() => action().props.onPress());
@@ -48,7 +48,7 @@ describe('shipping and returns disclosure', () => {
       // summary sentence leaks into a label/value row, nor does the row
       // invent a second term for the same postage fact.
       const costCell = renderer.root.findAll((node) => node.props.label === 'Shipping cost')[0];
-      expect(costCell?.props.value).toBe(SELLER_COVERED_POSTAGE_VALUE);
+      expect(costCell?.props.value).toBe(sellerCoveredPostageValue());
       // An unknown fee must remain absent even after opening the details.
       expect(renderer.root.findAll((node) => node.props.value === 'No restocking fee')).toHaveLength(0);
       act(() => action().props.onPress());

@@ -37,7 +37,7 @@ import { AppInput } from '../components/ui/AppInput';
 import { AppSegmentControl } from '../components/ui/AppSegmentControl';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { Control, DockConstants, FontFamily, LetterSpacing, Numeric, Radius, Space, Stroke } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { useHaptic } from '../hooks/useHaptic';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
@@ -642,9 +642,9 @@ export default function TradeScreen() {
             <View style={[styles.alertCard, { backgroundColor: colors.dangerSubtle, borderColor: colors.dangerBorder }]}>
               <View style={styles.alertRow}>
                 <AppIcon concept="warning" size="sm" color="dangerText" decorative />
-                <Text style={[styles.alertTitle, { color: colors.dangerText }]} maxFontSizeMultiplier={2}>Trading restricted</Text>
+                <Text style={[styles.alertTitle, { color: colors.dangerText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Trading restricted</Text>
               </View>
-              <Text style={[styles.alertText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>{eligibility.message}</Text>
+              <Text style={[styles.alertText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{eligibility.message}</Text>
             </View>
           </View>
         )}
@@ -655,23 +655,23 @@ export default function TradeScreen() {
             <View style={[styles.alertCard, { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }]}>
               <View style={styles.alertRow}>
                 <AppIcon name="document" size="sm" color="warningText" decorative />
-                <Text style={[styles.alertTitle, { color: colors.warningText }]} maxFontSizeMultiplier={2}>Rights incomplete</Text>
+                <Text style={[styles.alertTitle, { color: colors.warningText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Rights incomplete</Text>
               </View>
-              <Text style={[styles.alertText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+              <Text style={[styles.alertText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 This instrument has rights rows marked "To be confirmed". Trading is blocked until all rights are confirmed.
               </Text>
               {/* WS5: surface TBC reason and ETA when the backend provides them. */}
               {asset?.rights?.tbcReason ? (
-                <Text style={[styles.alertText, { color: colors.textSecondary, marginTop: Space.xs }]} maxFontSizeMultiplier={2}>
+                <Text style={[styles.alertText, { color: colors.textSecondary, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   Reason: {asset.rights.tbcReason}
                 </Text>
               ) : null}
               {asset?.rights?.tbcEtaDate ? (
-                <Text style={[styles.alertText, { color: colors.textSecondary, marginTop: Space.xs }]} maxFontSizeMultiplier={2}>
+                <Text style={[styles.alertText, { color: colors.textSecondary, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   Expected by {new Date(asset.rights.tbcEtaDate).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
                 </Text>
               ) : (
-                <Text style={[styles.alertText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={2}>
+                <Text style={[styles.alertText, { color: colors.textMuted, marginTop: Space.xs }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   No confirmation date available.
                 </Text>
               )}
@@ -682,7 +682,7 @@ export default function TradeScreen() {
         {featureFlags.isPaperMode && (
           <View style={[styles.paperBanner, { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder }]}>
             <AppIcon name="school-outline" size="xs" color="brand" decorative />
-            <Text style={[styles.paperBannerText, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={2}>
+            <Text style={[styles.paperBannerText, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               Paper trading — no real money is at risk. Orders simulate the full flow.
             </Text>
           </View>
@@ -700,7 +700,7 @@ export default function TradeScreen() {
             color={canUseMarketSource ? 'successText' : 'warningText'}
             decorative
           />
-          <Text style={[styles.illustrativeBannerText, { color: colors.textSecondary }]} numberOfLines={3} maxFontSizeMultiplier={2}>
+          <Text style={[styles.illustrativeBannerText, { color: colors.textSecondary }]} numberOfLines={3} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {isPrimaryOfferingBuy
               ? 'Primary allocation price · executable units available'
               : marketIsAuthoritative
@@ -809,7 +809,7 @@ export default function TradeScreen() {
                       ]}
                       accessibilityRole="button"
                       accessibilityLabel={`Set ${preset} units`}
-                      scaleValue={0.95}
+                      scaleValue={0.97}
                     >
                       <Text
                         style={[
@@ -836,7 +836,7 @@ export default function TradeScreen() {
                       ]}
                       accessibilityRole="button"
                       accessibilityLabel={`Set maximum ${maxUnits} units`}
-                      scaleValue={0.95}
+                      scaleValue={0.97}
                     >
                       <Text
                         style={[
@@ -922,7 +922,7 @@ export default function TradeScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Good for day"
                     accessibilityState={{ selected: ticketDuration === 'GFD' }}
-                    scaleValue={0.96}
+                    scaleValue={0.97}
                     hapticFeedback="light"
                   >
                     <Text style={[styles.durationText, { color: ticketDuration === 'GFD' ? colors.background : colors.textSecondary }]}>
@@ -940,7 +940,7 @@ export default function TradeScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Good till cancelled, 90 days"
                     accessibilityState={{ selected: ticketDuration === 'GTC90' }}
-                    scaleValue={0.96}
+                    scaleValue={0.97}
                     hapticFeedback="light"
                   >
                     <Text style={[styles.durationText, { color: ticketDuration === 'GTC90' ? colors.background : colors.textSecondary }]}>

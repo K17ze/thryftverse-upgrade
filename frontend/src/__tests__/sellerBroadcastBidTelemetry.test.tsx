@@ -218,7 +218,6 @@ vi.mock('../i18n/useAppTranslation', () => ({
     },
   }),
 }));
-
 import { useSellerBroadcast } from '../hooks/livestream/useSellerBroadcast';
 import { useSellerLotControls } from '../hooks/livestream/useSellerLotControls';
 import { LiveSellerLotPanel } from '../components/livestream/LiveSellerLotPanel';

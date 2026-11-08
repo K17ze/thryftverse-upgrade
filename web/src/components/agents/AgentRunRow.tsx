@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import * as agentApi from '@/lib/api/services/agents';
 import { parseApiError } from '@/lib/api/http';
+import { ConfirmSheet, type ConfirmSheetState } from '@/components/orders/ConfirmSheet';
 
 const OUTCOME_CLASS: Record<AgentRunEntry['outcome'], string> = {
   queued: 'text-text-muted',
@@ -40,6 +41,7 @@ interface AgentRunRowProps {
 export function AgentRunRow({ run, botName, botCategory, showBot }: AgentRunRowProps) {
   const [busy, setBusy] = useState(false);
   const [trace, setTrace] = useState<agentApi.AgentRunTrace | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState<ConfirmSheetState | null>(null);
   const { show } = useToast();
   const outcome = OUTCOME_META[run.outcome];
   // The wire's target is the conversation the run happened in; fixture
@@ -80,10 +82,25 @@ export function AgentRunRow({ run, botName, botCategory, showBot }: AgentRunRowP
         ) : null}
         <div className="mt-1 flex gap-3 lg:col-span-3 lg:col-start-2 lg:row-start-3">
           <button type="button" disabled={busy} className="text-meta text-text-muted underline" onClick={() => { setBusy(true); void agentApi.fetchAgentRunTrace(run.id).then(setTrace).catch((err: unknown) => show(parseApiError(err, 'Couldn’t load run trace').message, 'error')).finally(() => setBusy(false)); }}>{busy ? 'Loading…' : 'Inspect trace'}</button>
-          {run.outcome === 'queued' || run.outcome === 'running' || run.outcome === 'awaiting_approval' || run.outcome === 'waiting_for_input' ? <button type="button" disabled={busy} className="text-meta text-danger-text underline" onClick={() => { if (!window.confirm('Cancel this agent run?')) return; setBusy(true); void agentApi.cancelAgentRun(run.id).then(() => show('Run cancelled', 'info')).catch((err: unknown) => show(parseApiError(err, 'Couldn’t cancel run').message, 'error')).finally(() => setBusy(false)); }}>{busy ? 'Working…' : 'Cancel run'}</button> : null}
+          {run.outcome === 'queued' || run.outcome === 'running' || run.outcome === 'awaiting_approval' || run.outcome === 'waiting_for_input' ? <button type="button" disabled={busy} className="text-meta text-danger-text underline" onClick={() => setConfirmCancel({
+            title: 'Cancel this agent run?',
+            message: 'The run stops where it is — anything it already did stays done.',
+            confirmLabel: 'Cancel run',
+            variant: 'destructive',
+            onConfirm: () => {
+              setBusy(true);
+              void agentApi.cancelAgentRun(run.id)
+                .then(() => { setConfirmCancel(null); show('Run cancelled', 'info'); })
+                .catch((err: unknown) => show(parseApiError(err, 'Couldn’t cancel run').message, 'error'))
+                .finally(() => setBusy(false));
+            },
+          })}>{busy ? 'Working…' : 'Cancel run'}</button> : null}
         </div>
         {trace ? <ol className="mt-2 space-y-1 border-l border-border pl-3 lg:col-span-3 lg:col-start-2 lg:row-start-4">{trace.steps.map((step) => <li key={step.id} className="text-meta"><strong>{step.stepNumber}. {step.stepType}</strong> · {step.status}{step.outputSummary ? ` — ${step.outputSummary}` : ''}{step.errorMessage ? ` — ${step.errorMessage}` : ''}</li>)}</ol> : null}
       </div>
+      {/* Cancel-run confirmation — the shared confirm-sheet grammar, not a
+          native window.confirm. */}
+      <ConfirmSheet sheet={confirmCancel} busy={busy} onDismiss={() => setConfirmCancel(null)} />
     </li>
   );
 }

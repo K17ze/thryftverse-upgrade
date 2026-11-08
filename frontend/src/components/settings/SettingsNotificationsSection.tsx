@@ -25,7 +25,6 @@ export function SettingsNotificationsSection({
   const navigation = useNavigation<NavT>();
   const { t: ts } = useAppTranslation('settings');
   const {
-    emailNotificationsEnabled,
     pushEnabledCount,
     pushTotalCount } = useSettingsPreferences();
 
@@ -60,7 +59,10 @@ export function SettingsNotificationsSection({
       <SettingsRow
         icon="mail"
         title={ts('rows.emailPreferences')}
-        subtitle={emailNotificationsEnabled ? ts('rows.emailOn') : ts('rows.emailOff')}
+        // G1: no notification email sender exists — the per-category store is
+        // persisted but nothing reads it. Say so instead of implying the
+        // channel is live (the flag behind emailOn/emailOff is local-only).
+        subtitle={ts('rows.emailUnavailable')}
         onPress={() => navigation.navigate('EmailNotifications')}
         isLast
       />

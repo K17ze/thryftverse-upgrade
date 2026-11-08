@@ -112,16 +112,17 @@ export function CheckoutAside({
     postagePendingFor(items, effectiveDelivery, liveQuotes, combinedBySeller);
 
   // One commit label shared by the aside CTA and the small-screen commit
-  // bar — "Place order" leads so the review step never reads as a
-  // confirmation page (Baymard review-step rule).
+  // bar — "Pay {total}" matches the mobile checkout CTA grammar
+  // (CheckoutFooter getCheckoutPayLabel: `Pay £X` / `Pay N 1ZE` /
+  // `Pay with card`), so the same flow reads the same on both clients.
   const ctaContent = paying ? (
     (payStage ? CHECKOUT_STAGE_LABELS[payStage] : 'Processing…')
   ) : postagePending ? (
-    'Place order'
+    'Pay'
   ) : useOneze ? (
-    <>Place order · <span className="tnum">{formatIze(onezeRequired)} 1ZE</span></>
+    <>Pay <span className="tnum">{formatIze(onezeRequired)} 1ZE</span></>
   ) : (
-    <>Place order · <span className="tnum">{formatPrice(payableTotal)}</span></>
+    <>Pay <span className="tnum">{formatPrice(payableTotal)}</span></>
   );
 
   return (
@@ -265,7 +266,7 @@ export function CheckoutAside({
       </p>
 
       {/* Sticky commit bar — below lg the summary falls under the rail,
-          so Place order would sit below the fold at review (Baymard).
+          so Pay would sit below the fold at review (Baymard).
           Checkout is enclosed (AppShell drops the tab bar), so the bar
           pins to the viewport edge, clearing only the safe-area inset;
           a hairline-topped flat strip, same grammar as the tab bar. */}

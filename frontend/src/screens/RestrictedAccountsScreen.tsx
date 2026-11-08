@@ -126,7 +126,7 @@ export default function RestrictedAccountsScreen({ navigation }: Props) {
         <AnimatedPressable
           style={[styles.unblockTarget, { backgroundColor: colors.surfaceAlt }]}
           onPress={() => handleUnrestrict(userId)}
-          scaleValue={0.96}
+          scaleValue={0.97}
           hapticFeedback="light"
           disabled={pendingId !== null}
           accessibilityLabel={t('restricted.unrestrictA11y', { name: displayName })}
@@ -184,7 +184,7 @@ export default function RestrictedAccountsScreen({ navigation }: Props) {
           {showSearch && (
             <View style={styles.searchRow}>
               <AppIcon name="search" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
-              <TextInput
+              <TextInput autoCorrect={false} autoCapitalize="none"
                 style={styles.searchInput}
                 value={query}
                 onChangeText={setQuery}
@@ -195,7 +195,7 @@ export default function RestrictedAccountsScreen({ navigation }: Props) {
               {query.length > 0 && (
                 <AnimatedPressable
                   onPress={() => setQuery('')}
-                  scaleValue={0.9}
+                  scaleValue={0.97}
                   hapticFeedback="light"
                   accessibilityLabel={t('restricted.clearSearch')}
                   accessibilityRole="button"
@@ -296,7 +296,7 @@ function createStyles(colors: ThemeColors) {
       marginLeft: Space.md,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.sm + Space.xs },
+      gap: Space.smMd },
     avatar: {
       width: Space.xxl - 2,
       height: Space.xxl - 2,
@@ -316,11 +316,11 @@ function createStyles(colors: ThemeColors) {
     userMeta: {
       fontFamily: Typography.family.regular,
       fontSize: TypographyV2.meta.size,
-      marginTop: Space.xs - 1 },
+      marginTop: Space.xxsXs },
     unblockTarget: {
       minWidth: 76,
       minHeight: Control.chrome,
-      paddingHorizontal: Space.sm + Space.xs,
+      paddingHorizontal: Space.smMd,
       marginRight: Space.md,
       borderRadius: Radius.full,
       alignItems: 'center',

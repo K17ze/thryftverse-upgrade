@@ -68,7 +68,7 @@ export function RecoveryCodesView() {
   if (!isLive && !hydrated) {
     return (
       <div role="status" aria-busy aria-label="Loading recovery codes">
-        <Skeleton className="h-13 w-full rounded-none" />
+        <Skeleton className="h-12 w-full rounded-none" />
         <Skeleton className="mt-px h-40 w-full rounded-none" />
       </div>
     );

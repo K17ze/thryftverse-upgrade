@@ -23,7 +23,6 @@ import {
   StyleSheet,
   ActivityIndicator } from 'react-native';
 import type { ImageContentFit } from 'expo-image';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
   Space,
@@ -200,7 +199,7 @@ function LookTile({
       onPress={onPress}
       disabled={pending}
       activeOpacity={0.85}
-      scaleValue={0.96}
+      scaleValue={0.97}
       accessibilityRole="button"
       accessibilityLabel={t('source.addLookA11y', { title: look.title || t('import.media') })}
       accessibilityHint={t('source.addLook')}
@@ -349,7 +348,7 @@ function PhotosPane({
         style={styles.importTile}
         onPress={onOpenBrowser}
         activeOpacity={0.85}
-        scaleValue={0.96}
+        scaleValue={0.97}
         accessibilityRole="button"
         accessibilityLabel={t('source.importMedia')}
         accessibilityHint={t('source.importMediaHint')}

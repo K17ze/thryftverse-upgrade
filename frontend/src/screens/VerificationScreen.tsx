@@ -10,12 +10,14 @@ import {
   Dac7Section,
   VerificationFooter } from '../components/verification';
 import { useVerificationStatus, useKycFlow, useDac7Flow } from '../hooks/verification';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Verification'>;
 
 export default function VerificationScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { t } = useAppTranslation('verification');
 
   // Backend-authoritative compliance status (KYC + DAC7) — §11 truthfulness.
   const status = useVerificationStatus();
@@ -28,7 +30,7 @@ export default function VerificationScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Verification"
+          title={t('title')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -56,9 +58,9 @@ export default function VerificationScreen({ navigation }: Props) {
         ) : status.statusError ? (
           <FlagshipState
             variant="error"
-            title="Couldn't load verification status"
-            subtitle="We couldn't reach the verification service. Your actual status is unchanged."
-            actionLabel="Try again"
+            title={t('status.loadErrorTitle')}
+            subtitle={t('status.loadErrorBody')}
+            actionLabel={t('status.retry')}
             onAction={() => void status.retryStatus()}
           />
         ) : (

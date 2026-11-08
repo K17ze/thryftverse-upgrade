@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, RefreshControl, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { ChromeGeometry, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AppIcon } from '../common/AppIcon';
@@ -157,7 +158,7 @@ export function ScopeComposition({
   ), [secondClock, formatValueLockup, onPressItem, onToggleWatch, watchBusyId]);
 
   const refreshControl = (
-    <RefreshControl
+    <AppRefreshControl
       refreshing={refreshing}
       onRefresh={onRefresh}
       tintColor={colors.brand}
@@ -457,7 +458,10 @@ export function ScopeComposition({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     contentContainer: {
-      paddingBottom: Space.xxl + 24 },
+      // Auction Home owns the whole page in this one full-bleed list; pushed
+      // over the tabs, no bar floats here, but it must clear the home-
+      // indicator band (root-screen clearance, ChromeGeometry.screenBottomInset).
+      paddingBottom: ChromeGeometry.screenBottomInset },
     compositionWrap: {
       paddingHorizontal: Space.md,
       marginTop: Space.xl },

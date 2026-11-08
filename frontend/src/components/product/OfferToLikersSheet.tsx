@@ -185,7 +185,7 @@ export function OfferToLikersSheet({
             </Pressable>
           </View>
 
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps="handled"
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
@@ -524,7 +524,7 @@ const createStyles = (themed: {
     borderRadius: Radius.md,
     paddingHorizontal: Space.md,
     paddingVertical: Space.smPlus,
-    minHeight: 56,
+    minHeight: Control.row,
     marginBottom: Space.lg },
   toggleLeft: {
     flexDirection: 'row',

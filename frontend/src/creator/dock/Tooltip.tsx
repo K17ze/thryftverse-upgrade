@@ -7,7 +7,6 @@ import Reanimated, {
   withSpring,
   withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-
 import { Space, Radius, Elevation } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';

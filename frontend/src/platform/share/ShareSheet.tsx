@@ -13,7 +13,6 @@
  * The icon grid uses transparent containment (per AGENTS.md surface budget)
  * with one icon family (Ionicons) at a stable optical size band.
  */
-
 import React, { useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

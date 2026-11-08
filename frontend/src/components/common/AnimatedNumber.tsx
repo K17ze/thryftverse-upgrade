@@ -2,7 +2,6 @@
  * AnimatedNumber — counts between numeric values on the UI thread,
  * committing at most ~40 text updates per transition.
  */
-
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';

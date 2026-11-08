@@ -31,7 +31,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     periodRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.sm + Space.xs,
+      gap: Space.smMd,
       marginTop: Space.sm,
     },
     periodTab: {
@@ -91,7 +91,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xxs,
       paddingHorizontal: Space.xs + 1,
-      paddingVertical: Space.xs - 1,
+      paddingVertical: Space.xxsXs,
       borderRadius: Radius.sm,
     },
     heroDeltaText: {

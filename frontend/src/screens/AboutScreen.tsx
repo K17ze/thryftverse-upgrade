@@ -17,9 +17,8 @@ import { SettingsRow } from '../components/settings/SettingsRow';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import * as StoreReview from 'expo-store-review';
 import Constants from 'expo-constants';
-
 import { Space, Radius } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { DRAWING_EMOJI_ATTRIBUTION, DRAWING_EMOJI_CREDIT_TITLE, DRAWING_EMOJI_LICENSE_URL, DRAWING_EMOJI_SOURCE_URL } from '../../modules/thryft-media-export/src/drawingEmojiArtwork';
@@ -120,7 +119,7 @@ export default function AboutScreen({ navigation }: Props) {
               <AppIcon name="storefront" size={IconSize.hero} color="brand" opticalCenter accessible={false} />
             </View>
             <View style={styles.heroText}>
-              <Text maxFontSizeMultiplier={1.3} style={styles.brandName}>Thryftverse</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.utility} style={styles.brandName}>Thryftverse</Text>
               <AnimatedPressable
                 scaleValue={0.98}
                 hapticFeedback="light"
@@ -129,7 +128,7 @@ export default function AboutScreen({ navigation }: Props) {
                 accessibilityLabel="Thryftverse version"
                 hitSlop={16}
               >
-                <Text maxFontSizeMultiplier={1.5} style={styles.brandVersion}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={styles.brandVersion}>
                   {`Version ${Constants.expoConfig?.version ?? '1.0.0'} (Build ${Constants.expoConfig?.ios?.buildNumber ?? Constants.expoConfig?.android?.versionCode ?? 'dev'})`}
                   {developerMode ? ' · Developer' : ''}
                 </Text>

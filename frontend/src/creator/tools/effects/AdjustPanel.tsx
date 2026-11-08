@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   },
   row: {
     paddingHorizontal: Space.md,
-    paddingVertical: Space.smMd / 2,
+    paddingVertical: Space.xsSm,
   },
   rowHeader: {
     flexDirection: 'row',

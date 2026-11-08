@@ -135,7 +135,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     backgroundColor: colors.border,
     marginVertical: Space.xs,
-    minHeight: Space.xl + Space.sm,
+    minHeight: Space.xlXxl,
     borderRadius: Radius.sm },
   contentCol: {
     flex: 1,

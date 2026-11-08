@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -16,6 +16,7 @@ import { formatFiatAmount } from '../utils/currency';
 import { formatFullCount } from '../utils/numberFormat';
 import { readerLocale } from '../utils/readerLocale';
 import { Control, Radius, Space, Stroke } from '../theme/designTokens';
+import { CoOwnRecurringOrderSkeleton } from '../components/coown/CoOwnSkeletons';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -126,7 +127,7 @@ export default function CoOwnRecurringScreen() {
         {order.active && <AppButton title="Cancel schedule" variant="secondary" onPress={() => void cancel(order.id)} disabled={busy} />}
       </View>)}
       {!busy && orders.length === 0 && <Text style={{ color: colors.textMuted }}>No recurring orders yet.</Text>}
-      {busy && orders.length === 0 && <ActivityIndicator color={colors.brand} style={{ marginTop: Space.md }} />}
+      {busy && orders.length === 0 && <CoOwnRecurringOrderSkeleton />}
     </ScrollView>
 
     <BottomSheet visible={pickerOpen} onDismiss={() => setPickerOpen(false)} snapPoint={0.7} scrollable={false}>

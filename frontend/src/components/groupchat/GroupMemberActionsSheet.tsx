@@ -3,13 +3,13 @@
  * screen. Presentation only: the screen owns the role mutations and passes
  * resolved labels so copy stays where the group's authority rules live.
  */
-
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { IoniconsGlyphName, SemanticIconName } from '../../theme/iconTokens';
@@ -78,6 +78,7 @@ export function GroupMemberActionsSheet({
   onRemove,
 }: GroupMemberActionsSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
 
   return (
     <BottomSheet visible={member !== null} onDismiss={onDismiss} variant="system">
@@ -104,9 +105,9 @@ export function GroupMemberActionsSheet({
           <View>
             <SheetAction
               icon="profile"
-              label="View profile"
+              label={t('members.viewProfile')}
               onPress={() => onViewProfile(member.id)}
-              accessibilityLabel="View profile"
+              accessibilityLabel={t('members.viewProfileA11y', { name: member.displayName ?? member.username })}
             />
             <SheetAction
               icon="chat"

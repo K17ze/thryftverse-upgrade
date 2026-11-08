@@ -6,8 +6,9 @@
  *  - each category is its own header + rows section, and an empty group never
  *    renders;
  *  - every per-channel toggle keeps firing its persisted handler;
- *  - the master switch is a pause gate: pausing leaves stored values untouched
- *    and makes the per-channel rows inert, so nothing can persist while paused;
+ *  - the master switch is a server-persisted pause gate: pausing writes only
+ *    masterEnabled (per-channel values stay untouched) and makes the
+ *    per-channel rows inert, so nothing else can persist while paused;
  *  - a toggle row is one accessibility stop: the row carries the switch
  *    semantics and the visual switch is hidden from the accessibility tree.
  */
@@ -354,8 +355,16 @@ describe('NotificationPreferencesScreen — toggle wiring', () => {
     await press(switchByLabel(renderer, 'Push notifications'));
 
     expect(switchByLabel(renderer, 'Push notifications').props.accessibilityLabel).toContain('off');
+    // The master is a real server-persisted pause (G5): it writes ONLY the
+    // masterEnabled flag plus an echo of the stored per-channel values —
+    // never a bulk toggle rewrite.
     expect(state.setAllPushNotificationToggles).not.toHaveBeenCalled();
-    expect(state.updatePreferences).not.toHaveBeenCalled();
+    expect(state.setPushNotificationToggle).not.toHaveBeenCalled();
+    expect(state.updatePreferences).toHaveBeenCalledTimes(1);
+    expect(state.updatePreferences).toHaveBeenCalledWith({
+      preferences: { ...state.toggles },
+      masterEnabled: false,
+    });
   });
 });
 
@@ -366,10 +375,17 @@ describe('NotificationPreferencesScreen — master pause gate', () => {
 
     await press(switchByLabel(renderer, 'Push notifications'));
 
-    // The master is a presentation gate: no bulk write, no stored value flips.
+    // The master persists as a server-side pause flag: exactly one write,
+    // carrying masterEnabled:false and an echo of the untouched per-channel
+    // values — no stored value flips, no bulk write.
     expect(state.setAllPushNotificationToggles).not.toHaveBeenCalled();
-    expect(state.updatePreferences).not.toHaveBeenCalled();
+    expect(state.setPushNotificationToggle).not.toHaveBeenCalled();
     expect(state.toggles).toEqual(before);
+    expect(state.updatePreferences).toHaveBeenCalledTimes(1);
+    expect(state.updatePreferences).toHaveBeenCalledWith({
+      preferences: { ...before },
+      masterEnabled: false,
+    });
 
     for (const label of [
       'Order updates',
@@ -397,7 +413,8 @@ describe('NotificationPreferencesScreen — master pause gate', () => {
       });
     }
 
-    expect(state.updatePreferences).not.toHaveBeenCalled();
+    // Still exactly the one master-pause write — the inert rows added none.
+    expect(state.updatePreferences).toHaveBeenCalledTimes(1);
     expect(state.setPushNotificationToggle).not.toHaveBeenCalled();
   });
 

@@ -42,6 +42,7 @@ import {
 import { presentStripePaymentSheet } from '../../services/paymentSheetFlow';
 import { track, trackFunnelStep } from '../../analytics';
 import { haptics } from '../../utils/haptics';
+import { HapticPatterns } from '../../utils/hapticPatterns';
 import type { Listing } from '../../domain';
 
 const safeMark = (name: string) => {
@@ -128,6 +129,14 @@ export interface UseCheckoutPaymentFlowOptions {
    * Omitted → the server defaults to 1.
    */
   quantity?: number;
+  /**
+   * Declared same-seller bundle siblings (BundleBag → Checkout). Forwarded
+   * to POST /orders as `bundleListingIds`; the server prices the seller's
+   * bundle discount only against durable purchase evidence, so this is a
+   * declaration of intent, never a price claim. Part of the order
+   * signature — a changed set re-keys the order.
+   */
+  bundleListingIds?: readonly string[];
   /** Order-bound checkout: resume this existing order instead of creating
    *  one. The order is the target — never cancelled as "stale". */
   boundOrderId?: string;
@@ -177,6 +186,7 @@ export function useCheckoutPaymentFlow({
   itemId,
   item,
   quantity,
+  bundleListingIds,
   boundOrderId,
   boundReservationId,
   boundOrder,
@@ -377,6 +387,11 @@ export function useCheckoutPaymentFlow({
       void refreshListings();
 
       if (result === 'succeeded') {
+        // Purchase-complete compound haptic — the money moment (medium
+        // impact → success notification). Single funnel: every settlement
+        // path (intent poll, bound-order resume, wallet, 1ZE) lands here,
+        // and navigationHandledRef dedupes repeat calls.
+        HapticPatterns.purchaseComplete();
         navigation.replace('Success', { orderId });
       } else {
         navigation.replace('OrderDetail', { orderId });
@@ -588,6 +603,7 @@ export function useCheckoutPaymentFlow({
       walletDebit: !isPlatformPayTender && useBalance && !boundOrderId ? Math.min(walletBalance, itemPriceGbp + PLATFORM_CHARGE + POSTAGE_FEE) : undefined,
       paymentGatewayId: useOnezePayment ? 'oneze_internal' : isPlatformPayTender ? 'stripe_platform_pay' : undefined,
       verificationRequested,
+      bundleListingIds,
     });
 
     const attemptId = ++paymentAttemptRef.current;
@@ -746,6 +762,13 @@ export function useCheckoutPaymentFlow({
           // off, but the dead path must not survive a future flag flip.
           // Item verification add-on flag (orders.verification_requested)
           verificationRequested,
+          // W26-B: declared same-seller bundle siblings — the server
+          // validates each against purchase evidence before pricing the
+          // seller's bundle discount; undeclared/unevidenced ids simply
+          // don't count.
+          bundleListingIds: bundleListingIds && bundleListingIds.length > 0
+            ? [...bundleListingIds]
+            : undefined,
         });
 
         if (

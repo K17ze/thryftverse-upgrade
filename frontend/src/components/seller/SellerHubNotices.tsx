@@ -9,7 +9,6 @@
  * Both render nothing when their condition is false — the host composes
  * them unconditionally.
  */
-
 import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

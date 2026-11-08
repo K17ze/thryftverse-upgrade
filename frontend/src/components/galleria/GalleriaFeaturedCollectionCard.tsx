@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useGalleriaStyles } from '../../hooks/galleria';
@@ -25,7 +24,7 @@ export const GalleriaFeaturedCollectionCard = React.memo(function GalleriaFeatur
       style={styles.featuredCollectionContainer}
       onPress={onPress}
       activeOpacity={0.94}
-      scaleValue={0.99}
+      scaleValue={0.985}
       accessibilityRole="button"
       accessibilityLabel={t('accessibility.featuredCollection', { title: collection.title })}
       accessibilityHint={t('accessibility.collectionHint')}

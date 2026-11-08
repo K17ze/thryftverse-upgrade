@@ -49,7 +49,7 @@ export function NotificationFilterTabs({
             ]}
             onPress={() => { haptics.tap(); onSelect(filter.key); }}
             activeOpacity={0.7}
-            scaleValue={0.96}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}

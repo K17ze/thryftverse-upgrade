@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { AppIcon } from '../../components/common/AppIcon';
 import { AppIconButton } from '../../components/common/AppIconButton';

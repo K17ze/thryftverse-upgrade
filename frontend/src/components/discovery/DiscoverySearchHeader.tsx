@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppSearchBar } from '../ui/AppSearchBar';

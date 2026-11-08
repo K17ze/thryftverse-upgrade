@@ -89,7 +89,7 @@ export function InfoRow({
   const chevron = showChevron ?? Boolean(href || onPress);
 
   const body = (
-    <div className="flex min-h-13 items-center gap-3 px-4 py-2.5">
+    <div className="flex min-h-12 items-center gap-3 px-4 py-2.5">
       <span className={`flex w-8 shrink-0 items-center justify-center ${iconTint}`} aria-hidden>
         <Icon name={icon} size={20} />
       </span>

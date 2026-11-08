@@ -72,7 +72,6 @@ export function RefreshIndicator({ scrollY, isRefreshing, topInset = 60 }: Props
     </View>
   );
 }
-
 import { Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 

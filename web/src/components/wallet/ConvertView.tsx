@@ -46,7 +46,7 @@ function ConvertSkeleton() {
       <div className="mt-8 px-4 sm:px-6">
         <Skeleton className="h-12 w-full rounded-lg" />
         <Skeleton className="mt-6 h-24 w-full rounded-lg" />
-        <Skeleton className="mt-6 h-13 w-full rounded-md" />
+        <Skeleton className="mt-6 h-12 w-full rounded-md" />
       </div>
     </div>
   );

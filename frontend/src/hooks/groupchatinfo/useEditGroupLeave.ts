@@ -11,6 +11,7 @@ import { useState } from 'react';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useHaptic } from '../useHaptic';
 import { leaveGroupOnApi } from '../../services/chatApi';
 import { parseApiError } from '../../lib/apiClient';
@@ -29,6 +30,7 @@ export function useEditGroupLeave({
   navigation: NativeStackNavigationProp<RootStackParamList>;
 }) {
   const { show } = useToast();
+  const { t } = useAppTranslation('groups');
   const haptic = useHaptic();
   const deleteConversation = useStore((state) => state.deleteConversation);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -36,7 +38,7 @@ export function useEditGroupLeave({
   const leaveGroup = () => {
     setConfirmSheet({
       visible: true,
-      title: 'Leave group?',
+      title: t('members.leaveTitle'),
       message:
         'You will be removed from this group on all devices. Other members will keep the conversation.',
       confirmLabel: 'Leave group',
@@ -48,7 +50,7 @@ export function useEditGroupLeave({
         try {
           await leaveGroupOnApi(conversationId, currentUserId ?? '');
           deleteConversation(conversationId);
-          show('You left the group.', 'info');
+          show(t('members.left'), 'info');
           navigation.navigate('MainTabs', { screen: 'Inbox' });
         } catch (error) {
           show(parseApiError(error, 'Could not leave the group.').message, 'error');

@@ -32,7 +32,6 @@
  * from each other by hairlines, the same grammar the returns ledger and the Seller
  * Hub queue use for the same object.
  */
-
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

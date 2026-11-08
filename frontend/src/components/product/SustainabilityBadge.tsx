@@ -10,7 +10,6 @@
  *  - `compact`  — a single grade chip (A/B/C/D) for cards and inline rows.
  *  - `detailed` — a full breakdown card with factors, CO2 and water saved.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';

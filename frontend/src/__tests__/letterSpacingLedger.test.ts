@@ -59,10 +59,20 @@ function scan(): { numeric: string[]; capsConsumers: number } {
 describe('letter-spacing: closed to the published tracking system', () => {
   it('the registered numeric remainder may only fall', () => {
     const { numeric } = scan();
+    // Drop-only ceiling. Re-based 2026-11-05 (16 → 3 → 1): the auction money
+    // components adopted their published roles — AuctionValueLockup now
+    // spells its scales in priceHero/priceGrid/numericMeta (the Depop Body5
+    // grid grammar the scale documents) and both state badges take the
+    // role/caps tracking those roles already carry; dead AuctionPriceBlock
+    // was deleted; the ProductCard SOLD/condition badges adopted
+    // LetterSpacing.caps (uppercase gets the measured band, nothing else).
+    // The 1 remaining site (GroupAvatarMosaic) sits in a file owned by
+    // concurrent group-chat work and must be resolved there, not
+    // re-registered here.
     expect(
       numeric.length,
-      `hand-typed letterSpacing grew past the 2026-11-04 registered remainder (16): ${numeric.join('; ')}`,
-    ).toBeLessThanOrEqual(16);
+      `hand-typed letterSpacing grew past the 2026-11-05 re-based remainder (1): ${numeric.join('; ')}`,
+    ).toBeLessThanOrEqual(1);
   });
 
   it('the caps band keeps its consumers', () => {

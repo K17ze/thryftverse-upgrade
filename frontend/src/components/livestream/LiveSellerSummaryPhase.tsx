@@ -4,7 +4,6 @@
  * metric is nullable — a null stat means the backend never reported it
  * and the row is omitted rather than rendered as a fabricated zero.
  */
-
 import React from 'react';
 import { View, Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

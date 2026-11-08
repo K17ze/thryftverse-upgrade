@@ -32,7 +32,7 @@ export function ReviewSkeleton() {
       </div>
       <Skeleton className="mt-6 h-28 rounded-md" />
       <Skeleton className="mt-6 h-11 rounded-md" />
-      <Skeleton className="mt-4 h-13 rounded-md" />
+      <Skeleton className="mt-4 h-12 rounded-md" />
     </div>
   );
 }

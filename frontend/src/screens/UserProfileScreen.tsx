@@ -197,7 +197,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   // looks alike; tiles carry the same Radius.xl media corner as the feed.
   const cardWidth = useMemo(() => (screenWidth - Space.sm * (SHOP_COLS - 1)) / SHOP_COLS, [screenWidth]);
   const cardHeight = cardWidth * CARD_ASPECT;
-  const lookTileWidth = useMemo(() => (screenWidth - Space.xl - Space.sm * (LOOK_COLS - 1)) / LOOK_COLS, [screenWidth]);
+  const lookTileWidth = useMemo(() => (screenWidth - Space.lg * (LOOK_COLS - 1)) / LOOK_COLS, [screenWidth]);
   const lookTileHeight = lookTileWidth * (4 / 3);
 
   // Render item

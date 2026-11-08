@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Typography } from '../../theme/designTokens';
 import { createConvertStyles } from './convertStyles';

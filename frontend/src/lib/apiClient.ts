@@ -456,8 +456,11 @@ async function fetchWithTimeout(
  * Retries are NOT applied for:
  *   - HTTP 4xx client errors (deterministic rejections)
  *   - Caller-initiated cancellation (signal already aborted)
+ *
+ * Exported for focused transport tests; production callers go through
+ * fetchJson / fetchWithAuth.
  */
-async function fetchWithRetry(
+export async function fetchWithRetry(
   url: string,
   options: RequestInit = {},
   maxRetries: number = DEFAULT_MAX_RETRIES,

@@ -6,7 +6,7 @@
  *   const styles = useMemo(() => createStyles(colors), [colors]);
  */
 import { StyleSheet } from 'react-native';
-import { Space, FontFamily, FontSize, Radius, Stroke, Control, EditorCanvas } from '../../theme/designTokens';
+import { Space, FontFamily, FontSize, Radius, Stroke, Control, EditorCanvas, ZIndex } from '../../theme/designTokens';
 import { TypographyV2, UPPERCASE_TRACKING_EM } from '../../theme/typography.v2';
 import { SheetChrome } from '../../theme/sheetChrome';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -45,7 +45,7 @@ function createRecoveryStyles(colors: ThemeColors) {
       paddingHorizontal: Space.md,
       paddingVertical: Space.smMd,
       paddingTop: Space.xxl,
-      zIndex: 100,
+      zIndex: ZIndex.sticky,
       backgroundColor: colors.surfaceAlt,
       opacity: 0.8,
       borderLeftWidth: 2,
@@ -91,8 +91,12 @@ function createStageStyles(colors: ThemeColors) {
     },
     filterHudText: {
       fontFamily: FontFamily.bold,
-      fontSize: 13,
-      letterSpacing: 1.6,
+      // Filter names render uppercased (usePosterEffects .toUpperCase()) —
+      // the caps band is the one tracking all-caps gets, spelled from the
+      // role exactly as this file's other uppercase label does.
+      fontSize: TypographyV2.captionElevated.size,
+      lineHeight: TypographyV2.captionElevated.lineHeight,
+      letterSpacing: TypographyV2.captionElevated.size * UPPERCASE_TRACKING_EM,
       color: colors.scrimTextPrimary,
       textAlign: 'center',
     },
@@ -293,7 +297,7 @@ function createBottomRailStyles(colors: ThemeColors) {
       bottom: 0,
       left: 0,
       right: 0,
-      zIndex: 100,
+      zIndex: ZIndex.sticky,
     },
     bottomRailContent: {
       flexDirection: 'row',

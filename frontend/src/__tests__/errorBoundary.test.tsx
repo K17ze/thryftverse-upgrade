@@ -95,7 +95,6 @@ vi.mock('expo-linking', () => ({
 vi.mock('expo-updates', () => ({
   reloadAsync: vi.fn(),
 }));
-
 import { AppErrorBoundary } from '../platform/monitoring/AppErrorBoundary';
 import { trackTelemetryEvent } from '../lib/telemetry';
 

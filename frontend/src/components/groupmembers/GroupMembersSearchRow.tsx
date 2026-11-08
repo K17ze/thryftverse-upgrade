@@ -2,7 +2,6 @@
  * GroupMembersSearchRow — the member-list search field. Thin themed wrapper
  * over AppSearchBar, extracted verbatim from GroupMembersScreen.
  */
-
 import React, { useMemo } from 'react';
 import { AppSearchBar } from '../ui/AppSearchBar';
 import { useAppTheme } from '../../theme/ThemeContext';

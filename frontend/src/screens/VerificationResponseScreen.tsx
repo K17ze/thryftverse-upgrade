@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control, LetterSpacing, HitSlop } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Control, LetterSpacing, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { CachedImage } from '../components/CachedImage';
@@ -496,7 +496,7 @@ function createStyles(colors: ThemeColors) {
     scrollContent: {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
-      paddingBottom: Space.xl },
+      paddingBottom: ChromeGeometry.screenBottomInset },
     respondedContainer: {
       alignItems: 'center',
       justifyContent: 'center',

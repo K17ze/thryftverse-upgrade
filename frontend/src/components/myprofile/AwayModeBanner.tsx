@@ -6,7 +6,7 @@ import {
   Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -61,7 +61,7 @@ export function AwayModeBanner({ onPress, returnDate, ended = false }: AwayModeB
         <Text style={styles.awayBannerTitle}>
           {ended ? tt('holiday.endedTitle') : tt('holiday.title')}
         </Text>
-        <Text style={styles.awayBannerSub} maxFontSizeMultiplier={2}>
+        <Text style={styles.awayBannerSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {subtitle}
         </Text>
       </View>

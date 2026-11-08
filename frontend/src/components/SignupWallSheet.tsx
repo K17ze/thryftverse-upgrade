@@ -5,8 +5,8 @@ import { AppIcon } from './common/AppIcon';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
-import { FontFamily, LetterSpacing, Radius, Space } from '../theme/designTokens'
-import { TypographyV2 } from '../theme/typography.v2';
+import { FontFamily, LetterSpacing, Radius, Space } from '../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import type { SignupAction } from '../hooks/useSignupWall';
 
 /**
@@ -93,7 +93,7 @@ export function SignupWallSheet({
             {copy.title}
           </Text>
 
-          <Text style={styles.body} maxFontSizeMultiplier={1.3}>
+          <Text style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {copy.body}
           </Text>
 
@@ -118,7 +118,7 @@ export function SignupWallSheet({
             accessibilityLabel="Maybe later"
             accessibilityHint="Dismisses this prompt and continues browsing"
           >
-            <Text style={styles.laterText} maxFontSizeMultiplier={1.3}>
+            <Text style={styles.laterText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               Maybe later
             </Text>
           </AnimatedPressable>

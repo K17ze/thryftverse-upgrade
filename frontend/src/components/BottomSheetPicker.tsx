@@ -141,7 +141,7 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
           {searchable && (
             <View style={styles.searchContainer}>
               <AppIcon concept="search" size="md" color="textMuted" decorative />
-              <TextInput
+              <TextInput autoCorrect={false} autoCapitalize="none"
                 style={styles.searchInput}
                 placeholder={t('searchPlaceholder')}
                 placeholderTextColor={colors.textMuted}
@@ -152,7 +152,7 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
             </View>
           )}
 
-          <ScrollView style={styles.scrollList} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollList} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {filteredOptions.length === 0 ? (
               <Text style={styles.noResultsText}>{t('noResults')}</Text>
             ) : (

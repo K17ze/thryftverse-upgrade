@@ -62,7 +62,6 @@ vi.mock('../context/BackendDataContext', () => ({
 vi.mock('../context/TaxonomyContext', () => ({
   useTaxonomy: () => ({ brands: [], conditions: [] }),
 }));
-
 import { DEFAULT_BROWSE_FILTERS } from '../store/browseFilterContexts';
 import {
   SELLER_RATING_ANY,

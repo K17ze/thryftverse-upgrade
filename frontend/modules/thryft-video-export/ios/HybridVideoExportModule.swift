@@ -13,7 +13,7 @@
 //    compose   → AVMutableComposition + AVMutableVideoComposition +
 //                VideoOverlayCompositor + AVAssetExportSession
 //
-//  Serialisation: `exportVideo` calls are serialised on `exportQueue`.
+//  Serialisation: the process-wide registry admits one export at a time.
 //  The overlay compositor stages its overlays on a class-level slot
 //  (AVFoundation instantiates the compositor class itself — there is no
 //  per-request injection point), so concurrent exports would race on
@@ -28,7 +28,8 @@ import NitroModules
 
 class HybridVideoExportModule: HybridVideoExportModuleSpec {
 
-  private let registry = VideoExportSessionRegistry()
+  private static let sharedRegistry = VideoExportSessionRegistry()
+  private var registry: VideoExportSessionRegistry { Self.sharedRegistry }
 
   /// Serial queue — one export at a time. See the file header for why.
   private let exportQueue = DispatchQueue(
@@ -44,20 +45,29 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
   }
 
   func exportVideo(request: VideoExportRequest) throws -> Promise<VideoExportResult> {
+    let session = VideoExportSession(sessionId: request.sessionId)
+    guard registry.register(session) else {
+      throw VideoExportFailure.invalidInput("Another video export is already running. Try again when it finishes.")
+    }
     return Promise.async {
-      // Serialise the pipeline phase-to-phase; the heavy encode itself is
-      // async inside AVAssetExportSession, but composition building and
-      // overlay staging must not interleave with another export.
+      // The registry guards the complete async lifetime; a serial dispatch
+      // queue alone does not serialize Tasks after their first suspension.
       try await withCheckedThrowingContinuation { continuation in
         self.exportQueue.async {
-          Task {
+          let task = Task {
+            defer { session.clearTaskCancellation() }
             do {
-              let result = try await self.performExport(request)
+              let result = try await self.performExport(request, session: session)
               continuation.resume(returning: result)
             } catch {
-              continuation.resume(throwing: error)
+              if session.isCancelled {
+                continuation.resume(throwing: VideoExportFailure.cancelled)
+              } else {
+                continuation.resume(throwing: error)
+              }
             }
           }
+          session.attachTaskCancellation { task.cancel() }
         }
       }
     }
@@ -73,17 +83,15 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
 
   // MARK: - Pipeline
 
-  private func performExport(_ request: VideoExportRequest) async throws -> VideoExportResult {
-    let analysed = try VideoExportRequestAnalysis.analyse(request)
-
-    let session = VideoExportSession(sessionId: request.sessionId)
-    registry.register(session)
+  private func performExport(_ request: VideoExportRequest, session: VideoExportSession) async throws -> VideoExportResult {
     defer {
-      registry.unregister(request.sessionId)
       // The compositor slot is class-level — clear it so no overlay set
-      // outlives its export.
+      // outlives its export. Keep the registry occupied until clearing is
+      // complete so a new export cannot stage overlays between these steps.
       VideoOverlayCompositor.stage([])
+      registry.unregister(session)
     }
+    let analysed = try VideoExportRequestAnalysis.analyse(request)
 
     guard let sourceURL = resolvedFileURL(request.sourceUri) else {
       throw VideoExportFailure.invalidInput(
@@ -118,9 +126,12 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
 
     // Output URL — a fresh temp file per session; deleted on cancel/fail.
     let outputURL = FileManager.default.temporaryDirectory
-      .appendingPathComponent("thryft-export-\(request.sessionId).mp4")
-    try? FileManager.default.removeItem(at: outputURL)
+      .appendingPathComponent("thryft-export-\(UUID().uuidString).mp4")
     session.outputURL = outputURL
+    var outputDelivered = false
+    defer {
+      if !outputDelivered { cleanup(outputURL) }
+    }
 
     let segments = VideoCompositionBuilder.buildSegments(
       request: analysed,
@@ -192,6 +203,8 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
       exportSession.videoComposition = videoComposition
     }
     session.attach(exportSession)
+
+    if session.isCancelled { throw VideoExportFailure.cancelled }
 
     try await run(exportSession, session: session, outputURL: outputURL)
     if session.isCancelled { throw VideoExportFailure.cancelled }
@@ -272,6 +285,8 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
             exportSession.presetName)
     }
 
+    guard session.commitSuccess() else { throw VideoExportFailure.cancelled }
+    outputDelivered = true
     return VideoExportResult(
       uri: outputURL.absoluteString,
       width: width,

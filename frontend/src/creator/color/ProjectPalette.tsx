@@ -8,7 +8,6 @@
  * This component is purely presentational. The parent derives the palette
  * from the composition document and passes it in.
  */
-
 import React from 'react';
 import { StyleSheet, ScrollView, Pressable, ViewStyle } from 'react-native';
 import { Control, Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';

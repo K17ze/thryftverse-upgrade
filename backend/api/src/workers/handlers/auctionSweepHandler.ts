@@ -5,7 +5,7 @@
  * listing-sold + ledger on payment confirmation, and handles payment
  * deadline expiry with second-chance offers to the next-highest bidder.
  *
- * Four sweep passes per invocation:
+ * Six sweep passes per invocation:
  *   0. Fold pending pre-bids on lots whose starts_at has passed —
  *      absentee commitments enter the live ledger in commitment order
  *   1. End expired auctions (ends_at <= NOW, status in live/upcoming)
@@ -17,6 +17,14 @@
  *      → second_chance to the next eligible bidder | relist
  *      Without pass 3 an ignored or declined offer stranded the listing in
  *      'paused' forever — pass 2 never looked at payment_expired rows.
+ *   4. Going-live notifications (G-05): lots whose starts_at passed inside
+ *      a bounded lookback → watchers + participants are told the lot is
+ *      open for bidding, and the going-live event fans out on the
+ *      auction + auctions.market realtime topics.
+ *   5. Ending-soon notifications (G-03): live lots ending inside the
+ *      reminder window → watchers + bidders get the 'day'/'hour' tiers.
+ *      Both passes run AFTER settlement passes so a lot that opened and
+ *      closed inside one sweep gap is settled, never announced live.
  *
  * T2/R3 transport boundary: NOTHING inside the multi-pass transaction
  * publishes realtime or queues notifications directly. Every emit is an
@@ -314,6 +322,12 @@ export async function sweepExpiredAuctions(reason: 'interval' | 'manual'): Promi
     // ── Pass 3: Expire unanswered second-chance offers ──
     processed += await sweepExpiredSecondChanceOffers(client, reason);
 
+    // ── Pass 4: Going-live notifications for watchers/participants ──
+    processed += await sweepGoingLiveNotifications(client, reason);
+
+    // ── Pass 5: Ending-soon reminders for watchers/bidders ──
+    processed += await sweepEndingSoonNotifications(client, reason);
+
     await client.query('COMMIT');
 
     if (processed === 0) {
@@ -343,9 +357,15 @@ export async function sweepExpiredAuctions(reason: 'interval' | 'manual'): Promi
 // ── Pass 0: Fold pending pre-bids on lots whose starts_at has passed ──
 
 async function sweepPreBidFolds(client: SweepClient): Promise<number> {
-  const due = await client.query<{ id: string; min_increment_gbp: string | null }>(
+  const due = await client.query<{
+    id: string;
+    min_increment_gbp: string | null;
+    current_bid_gbp: string | null;
+    starting_bid_gbp: string | null;
+  }>(
     `
-      SELECT a.id, a.min_increment_gbp::text
+      SELECT a.id, a.min_increment_gbp::text, a.current_bid_gbp::text,
+             a.starting_bid_gbp::text
       FROM auctions a
       WHERE a.starts_at <= NOW()
         AND a.cancelled_at IS NULL
@@ -368,7 +388,9 @@ async function sweepPreBidFolds(client: SweepClient): Promise<number> {
   for (const auction of due.rows) {
     const folded = await foldDueAuctionPreBids(client, {
       auctionId: auction.id,
-      minIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+      // The fold resolves each challenge from the evolving standing price;
+      // pass the seller floor, not a one-time tier resolved at opening.
+      sellerMinIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
     });
     if (folded.rowsWritten === 0) continue;
     count += folded.foldedPreBids;
@@ -659,6 +681,44 @@ async function sweepEndedAuctions(
       },
     });
 
+    // G-04: tell every other live bidder the result. eBay notifies each
+    // participant when the lot sells; a bidder whose proxy ceiling died
+    // early must not have to revisit the page to learn they lost. The
+    // winner is excluded (they got auction_won above); the final price
+    // is public post-end so naming it is honest, not a leak.
+    const losingBidders = await client.query<{ bidder_id: string }>(
+      `SELECT DISTINCT bidder_id FROM auction_bids
+       WHERE auction_id = $1
+         AND retracted_at IS NULL
+         AND bidder_id <> $2`,
+      [auction.id, top!.bidder_id],
+    );
+    for (const row of losingBidders.rows) {
+      await appendAuctionOutboxEvent(client, {
+        aggregateId: auction.id,
+        eventType: 'auction_lost',
+        deduplicationKey: `nt:auction-lost-${auction.id}-${row.bidder_id}`,
+        delivery: {
+          delivery: 'notification',
+          notification: {
+            userId: row.bidder_id,
+            title: 'Auction ended',
+            body: `${auction.title} ended — sold to another bidder at £${topBidGbp.toFixed(2)}.`,
+            eventType: 'auction_lost',
+            payload: {
+              auctionId: auction.id,
+              listingId: auction.listing_id,
+              event: 'auction_lost_bidder',
+              finalBidGbp: topBidGbp,
+            },
+            route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+            idempotencyKey: `auction-lost-${auction.id}-${row.bidder_id}`,
+            metadata: { reason },
+          },
+        },
+      });
+    }
+
     count += 1;
   }
 
@@ -754,6 +814,232 @@ async function sweepExpiredSecondChanceOffers(
       excludeBidderId: auction.second_chance_offered_to,
       reason,
     });
+    count += 1;
+  }
+
+  return count;
+}
+
+// ── Pass 4: Going-live notifications (G-05) ──
+//
+// A scheduled lot's starts_at passing is the moment the "Notify me" CTA
+// promised. The sweep detects lots that went live inside a bounded
+// lookback — the worker cadence is far tighter than this window, so it
+// tolerates many missed ticks without re-announcing history on every
+// restart. The outbox dedup keys make each emission once-per-auction-
+// per-recipient, so the window bounds the SCAN, never the delivery.
+//
+// Recipients are the union of watchers (auction_watchlist — the people
+// who pressed "Notify me"), live bidders, and still-pending pre-bid
+// commitments, minus the seller who obviously knows their own lot
+// opened. Watchers get the notification; everyone also gets one
+// `auction.going_live` realtime event per topic so subscribed clients
+// can move the card upcoming → live without a refetch.
+
+/** How far back pass 4 looks for lots whose starts_at just passed. */
+const GOING_LIVE_LOOKBACK = "interval '30 minutes'";
+/** Ending-soon reminder horizon — the 'day' tier boundary. */
+const ENDING_SOON_WINDOW = "interval '24 hours'";
+/** Ending-soon 'hour' tier boundary. */
+const ENDING_SOON_HOUR_WINDOW = "interval '1 hour'";
+
+/**
+ * Everyone with a stake in the lot's opening: watchers, live bidders,
+ * pending pre-bidders — minus the seller. Shared by passes 4 and 5 so
+ * the reminder audiences can never drift apart.
+ */
+async function auctionStakeholderIds(
+  client: SweepClient,
+  auctionId: string,
+  sellerId: string,
+): Promise<string[]> {
+  const rows = await client.query<{ user_id: string }>(
+    `SELECT DISTINCT user_id FROM (
+       SELECT user_id FROM auction_watchlist WHERE auction_id = $1
+       UNION
+       SELECT bidder_id AS user_id FROM auction_bids
+         WHERE auction_id = $1 AND retracted_at IS NULL
+       UNION
+       SELECT bidder_id AS user_id FROM auction_prebids
+         WHERE auction_id = $1 AND cancelled_at IS NULL
+     ) stakeholders
+     WHERE user_id <> $2`,
+    [auctionId, sellerId],
+  );
+  return rows.rows.map((row) => row.user_id);
+}
+
+async function sweepGoingLiveNotifications(
+  client: SweepClient,
+  reason: 'interval' | 'manual',
+): Promise<number> {
+  const due = await client.query<{
+    id: string;
+    listing_id: string;
+    seller_id: string;
+    title: string;
+    starts_at: string;
+  }>(
+    `
+      SELECT a.id, a.listing_id, a.seller_id, l.title, a.starts_at::text
+      FROM auctions a
+      INNER JOIN listings l ON l.id = a.listing_id
+      WHERE a.starts_at <= NOW()
+        AND a.starts_at > NOW() - ${GOING_LIVE_LOOKBACK}
+        AND a.ends_at > NOW()
+        AND a.status IN ('live', 'upcoming')
+        AND a.cancelled_at IS NULL
+        AND a.settled_at IS NULL
+        AND a.winner_bidder_id IS NULL
+      ORDER BY a.starts_at ASC
+      FOR UPDATE OF a SKIP LOCKED
+    `,
+  );
+
+  if (!due.rowCount) return 0;
+
+  let count = 0;
+  for (const auction of due.rows) {
+    const goingLiveEvent = {
+      auctionId: auction.id,
+      listingId: auction.listing_id,
+      startsAt: auction.starts_at,
+      reason,
+    };
+    // One realtime fan-out per topic — the per-auction dedup key makes a
+    // replayed pass collapse instead of double-publishing.
+    for (const topic of [`auction:${auction.id}`, 'auctions.market']) {
+      await appendAuctionOutboxEvent(client, {
+        aggregateId: auction.id,
+        eventType: 'auction.going_live',
+        deduplicationKey: `rt:auction.going_live:${auction.id}:${topic}`,
+        delivery: {
+          delivery: 'realtime',
+          topic,
+          type: 'auction.going_live',
+          event: goingLiveEvent,
+          seq: true,
+          version: 1,
+        },
+      });
+    }
+
+    const stakeholders = await auctionStakeholderIds(
+      client,
+      auction.id,
+      auction.seller_id,
+    );
+    for (const userId of stakeholders) {
+      await appendAuctionOutboxEvent(client, {
+        aggregateId: auction.id,
+        eventType: 'auction_started',
+        deduplicationKey: `nt:auction-started-${auction.id}-${userId}`,
+        delivery: {
+          delivery: 'notification',
+          notification: {
+            userId,
+            title: 'Auction is live',
+            body: `${auction.title} is now open for bidding.`,
+            eventType: 'auction_started',
+            payload: {
+              auctionId: auction.id,
+              listingId: auction.listing_id,
+              event: 'auction_started',
+              startsAt: auction.starts_at,
+            },
+            route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+            idempotencyKey: `auction-started-${auction.id}-${userId}`,
+            metadata: { reason },
+          },
+        },
+      });
+    }
+    count += 1;
+  }
+
+  return count;
+}
+
+// ── Pass 5: Ending-soon reminders (G-03) ──
+//
+// eBay mails watchers and bidders at the day and hour marks; the
+// notification registry, push-category mapping (auction_* →
+// auctionAlerts) and email plumbing already existed — only the emitters
+// were missing. Two tiers, deduped per (auction, recipient, tier) so a
+// lot emits 'day' once and 'hour' once, never twice for either.
+// Watchers are included explicitly: this pass IS the watcher-notification
+// mechanism G-05's "Notify me" CTA promises.
+
+async function sweepEndingSoonNotifications(
+  client: SweepClient,
+  reason: 'interval' | 'manual',
+): Promise<number> {
+  const due = await client.query<{
+    id: string;
+    listing_id: string;
+    seller_id: string;
+    title: string;
+    ends_at: string;
+    tier: 'day' | 'hour';
+  }>(
+    `
+      SELECT a.id, a.listing_id, a.seller_id, l.title, a.ends_at::text,
+        CASE
+          WHEN a.ends_at <= NOW() + ${ENDING_SOON_HOUR_WINDOW} THEN 'hour'
+          ELSE 'day'
+        END AS tier
+      FROM auctions a
+      INNER JOIN listings l ON l.id = a.listing_id
+      WHERE a.starts_at <= NOW()
+        AND a.ends_at > NOW()
+        AND a.ends_at <= NOW() + ${ENDING_SOON_WINDOW}
+        AND a.status IN ('live', 'upcoming')
+        AND a.cancelled_at IS NULL
+        AND a.settled_at IS NULL
+        AND a.winner_bidder_id IS NULL
+      ORDER BY a.ends_at ASC
+      FOR UPDATE OF a SKIP LOCKED
+    `,
+  );
+
+  if (!due.rowCount) return 0;
+
+  let count = 0;
+  for (const auction of due.rows) {
+    const stakeholders = await auctionStakeholderIds(
+      client,
+      auction.id,
+      auction.seller_id,
+    );
+    const isHourTier = auction.tier === 'hour';
+    for (const userId of stakeholders) {
+      await appendAuctionOutboxEvent(client, {
+        aggregateId: auction.id,
+        eventType: 'auction_ending_soon',
+        deduplicationKey: `nt:auction-ending-soon-${auction.id}-${userId}-${auction.tier}`,
+        delivery: {
+          delivery: 'notification',
+          notification: {
+            userId,
+            title: 'Auction ending soon',
+            body: isHourTier
+              ? `${auction.title} ends in under an hour — place your bid before it closes.`
+              : `${auction.title} ends within 24 hours — place your bid before it closes.`,
+            eventType: 'auction_ending_soon',
+            payload: {
+              auctionId: auction.id,
+              listingId: auction.listing_id,
+              event: 'auction_ending_soon',
+              tier: auction.tier,
+              endsAt: auction.ends_at,
+            },
+            route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+            idempotencyKey: `auction-ending-soon-${auction.id}-${userId}-${auction.tier}`,
+            metadata: { reason, tier: auction.tier },
+          },
+        },
+      });
+    }
     count += 1;
   }
 

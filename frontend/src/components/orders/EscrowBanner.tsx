@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatDeadlineDateTime } from '../../utils/dateFormat';
 import {
@@ -79,7 +79,7 @@ export function EscrowBanner({ order }: Props) {
             themed.escrowSub,
             windowDate !== null ? styles.escrowTabular : null,
           ]}
-          maxFontSizeMultiplier={2}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.content}
         >
           {message}
         </Text>

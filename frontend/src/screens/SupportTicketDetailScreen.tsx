@@ -8,7 +8,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../theme/designTokens';
+import { LetterSpacing, Space, Radius, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -355,7 +355,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.textPrimary },
   sectionLabel: {
     marginLeft: Space.sm,
-    letterSpacing: 1.2,
+    letterSpacing: LetterSpacing.caps,
     marginBottom: Space.sm },
   detailsCard: {
     padding: Space.lg },

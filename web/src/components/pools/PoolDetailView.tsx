@@ -16,6 +16,8 @@ import { LifecycleTag } from '@/components/coown/LifecycleTag';
 import { gbp } from '@/components/coown/format';
 import { DATA_MODE } from '@/lib/api/client';
 import {
+  activeDeadlineIso,
+  isDeadlinePassed,
   memberByUserId,
   poolProgressPct,
   pooledGbp,
@@ -37,7 +39,7 @@ import { PoolStatusTag } from './PoolStatusTag';
 
 const PHASE_LINE: Record<string, string | null> = {
   open: null,
-  funded: 'The pool is fully funded — the pooled buy is queued for settlement.',
+  funded: 'The pool is fully funded — the organizer executes the pooled buy manually.',
   executed: 'The pooled buy executed and units were allocated pro-rata.',
   dissolved: 'This pool was dissolved and contributions returned.',
 };
@@ -102,6 +104,24 @@ export function PoolDetailView({ id }: { id: string }) {
   const remaining = remainingGbp(syndicate, asset);
   const phaseLine = PHASE_LINE[phase];
   const sharePct = member ? sharePctOfPool(member.contributionGbp, syndicate, asset) : null;
+  // C1 lifecycle facts — the deadline that bounds the current phase and
+  // whether the sweep is about to refund, plus the price the funded
+  // target was measured against (the pooled buy fills at live price).
+  const deadlineIso = activeDeadlineIso(syndicate, asset);
+  const deadlinePassed = isDeadlinePassed(syndicate, asset);
+  const deadlineLabel = deadlineIso ? formatDate(deadlineIso) : null;
+  const lockLine =
+    syndicate.status === 'open' && deadlineLabel
+      ? phase === 'funded'
+        ? `Commitments are locked until the organizer executes the pooled buy — if it isn't executed by ${deadlineLabel}, every commitment is refunded automatically.`
+        : `If the pool isn't fully funded by ${deadlineLabel}, it dissolves and every commitment is refunded.`
+      : null;
+  const fundedPriceDrift =
+    phase === 'funded' &&
+    syndicate.fundedPriceGbp != null &&
+    Math.abs(syndicate.fundedPriceGbp - asset.unitPriceGbp) > 0.005
+      ? syndicate.fundedPriceGbp
+      : null;
 
   return (
     <div className="mx-auto w-full max-w-board px-4 pb-20 pt-8 sm:px-6 md:pt-10 lg:max-w-shell">
@@ -182,6 +202,24 @@ export function PoolDetailView({ id }: { id: string }) {
                     className={`mt-0.5 shrink-0 ${phase === 'funded' ? 'text-antique-gold' : 'text-coown-up'}`}
                   />
                   {phaseLine}
+                </p>
+              ) : null}
+              {fundedPriceDrift != null ? (
+                <p className="mt-2 flex items-start gap-2 text-meta text-text-secondary">
+                  <Icon name="info" size={14} className="mt-0.5 shrink-0 text-text-muted" />
+                  Funded at {gbp(fundedPriceDrift)}/unit — the pooled buy fills at the
+                  then-current price ({gbp(asset.unitPriceGbp)}/unit now), so unit counts can differ.
+                </p>
+              ) : null}
+              {lockLine ? (
+                <p className="mt-2 flex items-start gap-2 text-meta text-text-secondary">
+                  <Icon
+                    name={deadlinePassed ? 'clock' : 'info'}
+                    size={14}
+                    className="mt-0.5 shrink-0 text-text-muted"
+                  />
+                  {lockLine}
+                  {deadlinePassed ? ' The refund sweep runs shortly.' : ''}
                 </p>
               ) : null}
             </div>

@@ -12,6 +12,30 @@ vi.mock('../hooks/useFormattedPrice', () => ({
 }));
 
 describe('auction detail information actions', () => {
+  it('keeps retracted bids accessible without presenting one as the leader', () => {
+    const onViewAllBids = vi.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(<AuctionDetailInfoSections
+        auction={{ id: 'test-auction', description: null, category: null, brand: null, conditionLabel: null, bidCount: 0 }}
+        bidActivity={[{ id: 1, bidderId: 'bidder', bidderUsername: 'a***e', amountGbp: 25, createdAt: '2026-11-01T12:00:00Z', isAuto: false, isViewer: false, retractedAt: '2026-11-01T12:01:00Z' }]}
+        bidActivityError={false}
+        isLive
+        serverNow={null}
+        onViewAllBids={onViewAllBids}
+        onShowRules={vi.fn()}
+      />);
+    });
+    expect(JSON.stringify(renderer.toJSON())).not.toContain('Leading bid');
+    const history = renderer.root.findAll((node) =>
+      node.props.accessibilityLabel === 'View bid history' && typeof node.props.onPress === 'function'
+    )[0];
+    expect(history).toBeDefined();
+    act(() => history.props.onPress());
+    expect(onViewAllBids).toHaveBeenCalledTimes(1);
+    act(() => renderer.unmount());
+  });
+
   it.each([false, true])('opens bid history once when preview failure is %s', (bidActivityError) => {
     const onViewAllBids = vi.fn();
     const onShowRules = vi.fn();

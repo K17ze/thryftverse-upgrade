@@ -112,8 +112,11 @@ function VerificationRow({
           },
         ]}
       >
-        {verified && <AppIcon name="check" size="micro" color={colors.brand} />}
-        {pending && <AppIcon name="pending" size="micro" color={colors.brand} />}
+        {verified && <AppIcon concept="check" size="micro" color={colors.brand} decorative />}
+        {/* 'pending' is an IconConcept (→ 'clock' → time-outline), not a
+            SemanticIconName — passing it as `name` rendered a glyph the font
+            does not ship. */}
+        {pending && <AppIcon concept="pending" size="micro" color={colors.brand} decorative />}
         <Text
           style={[
             styles.valueText,

@@ -8,7 +8,7 @@
  * Offers surface and the chat thread for counter-offers.
  */
 
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { AppImage } from '@/components/ui/AppImage';
 import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
@@ -25,6 +25,8 @@ import {
   listingOfferFloor,
   minOfferAmount,
 } from '@/lib/commerce/offerRules';
+import { offerShippingNote } from '@/lib/commerce/postage';
+import { Notice } from '@/components/ui/Notice';
 import { protectionFeeFor } from '@/lib/data/fixtures-commerce';
 import { formatPrice } from '@/lib/utils/format';
 import { getListingCoverUri } from '@/lib/utils/media';
@@ -34,12 +36,39 @@ import { getListingCoverUri } from '@/lib/utils/media';
 const EXPIRY_OPTIONS = [24, 48, 72] as const;
 const DEFAULT_EXPIRY_HOURS = 48;
 
+/** Quick-select discounts of the ask — mobile MakeOfferSheet's
+ *  DISCOUNT_QUICK set (−10/−15/−20%). They express only their exact
+ *  relationship to asking price; they never predict acceptance. */
+const DISCOUNT_QUICK = [10, 15, 20] as const;
+
+/** Mobile seeds the composer at 80% of asking — inside the typical
+ *  negotiation band, one review step away from any send. */
+const DEFAULT_OFFER_RATIO = 0.8;
+
+/** Mobile OFFER_AMOUNT_MAX_CHARS — the entered amount caps at 14
+ *  characters (`best_offer_field_max_length`). */
+const OFFER_AMOUNT_MAX_CHARS = 14;
+
+/** The amount slider's domain floor — mobile minDisplay (£1). The ask is
+ *  the ceiling; below-floor amounts stay reachable (the floor notice is
+ *  the guidance, same as mobile). */
+const OFFER_SLIDER_MIN = 1;
+const OFFER_SLIDER_STEP = 0.5;
+
 interface OfferSheetProps {
   open: boolean;
   onClose: () => void;
   listing: Pick<
     Listing,
-    'id' | 'title' | 'price' | 'images' | 'priceWithProtection' | 'minOfferPct' | 'offerFloorGbp'
+    | 'id'
+    | 'title'
+    | 'price'
+    | 'images'
+    | 'priceWithProtection'
+    | 'minOfferPct'
+    | 'offerFloorGbp'
+    | 'shippingPayer'
+    | 'shippingMethod'
   >;
   /** Counter mode — the standing offer you're answering. */
   counterTo?: { amount: number; label?: string } | null;
@@ -81,15 +110,27 @@ export function OfferSheet({
    *  refreshes it while the buyer types; the listing payload's floor is
    *  the seed, and OFFER_BELOW_FLOOR on submit re-seeds it. */
   const [quotedFloorGbp, setQuotedFloorGbp] = useState<number | null>(null);
+  // The open-transition reset reads the listing through a ref so a mid-
+  // edit refetch (new object identity, same id) can't wipe a typed offer —
+  // only a genuine open or a different listing reseeds.
+  const listingRef = useRef(listing);
+  listingRef.current = listing;
 
   useEffect(() => {
     if (open) {
-      setValue('');
+      const current = listingRef.current;
+      // Mobile parity: a fresh offer seeds at 80% of asking; a counter
+      // opens blank — the buyer responds to their number, not the ask.
+      const seed = counterTo
+        ? ''
+        : String(Math.round(current.price * DEFAULT_OFFER_RATIO * 100) / 100);
+      setValue(seed);
       setError('');
       setExpiryHours(DEFAULT_EXPIRY_HOURS);
       setReviewing(false);
       setQuotedFloorGbp(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open-transition reset; listing read via ref
   }, [open]);
 
   const numeric = useMemo(() => {
@@ -139,16 +180,33 @@ export function OfferSheet({
   const offerFee = valid ? protectionFeeFor({ price: numeric }) : 0;
   const total = valid ? numeric + offerFee : 0;
 
+  /** Shipping fact under the amount field — mobile MakeOfferSheet's
+   *  offerShippingNote (DEP-035/038): seller-covered postage is the one
+   *  stated fact; buyer-paid defers to checkout; neither → no line. */
+  const shippingNote = offerShippingNote(listing.shippingPayer, listing.shippingMethod);
+  const shippingLine = shippingNote ? (
+    <p className="mt-1.5 flex items-center gap-1.5 text-meta text-text-muted">
+      <Icon name="box" size={14} className="shrink-0" />
+      {shippingNote}
+    </p>
+  ) : null;
+
+  /** Slider position — the thumb tracks the typed amount clamped into
+   *  the slider's [£1, ask] domain; an empty/over-ask field parks it at
+   *  the nearest bound rather than inventing a value. */
+  const sliderMax = Math.max(listing.price, OFFER_SLIDER_MIN + OFFER_SLIDER_STEP);
+  const sliderValue = valid
+    ? Math.min(Math.max(numeric, OFFER_SLIDER_MIN), sliderMax)
+    : OFFER_SLIDER_MIN;
+  const sliderFraction =
+    (sliderValue - OFFER_SLIDER_MIN) / (sliderMax - OFFER_SLIDER_MIN);
+
   const suggestions = useMemo(() => {
     const base = counterTo?.amount ?? listing.price;
-    const defs = [
-      { label: '-10%', pct: 0.1 },
-      { label: '-20%', pct: 0.2 },
-      { label: '-30%', pct: 0.3 },
-    ];
-    return defs
-      .map((d) => ({ label: d.label, amount: Math.round(base * (1 - d.pct)) }))
-      .filter((s) => s.amount > 0 && s.amount < base);
+    return DISCOUNT_QUICK.map((pct) => ({
+      label: `-${pct}%`,
+      amount: Math.round(base * (1 - pct / 100)),
+    })).filter((s) => s.amount > 0 && s.amount < base);
   }, [listing.price, counterTo]);
 
   /** Compose → review. Validation happens on the compose step; the review
@@ -247,6 +305,11 @@ export function OfferSheet({
             <p className="tnum mt-1 text-screen-title text-text-primary">
               {formatPrice(numeric)}
             </p>
+            {!counterTo && discountPct > 0 ? (
+              <p className="mt-1 text-caption text-text-secondary">
+                {discountPct}% below asking
+              </p>
+            ) : null}
             {counterTo ? (
               <p className="mt-2 flex items-center gap-2 border-t border-border-subtle pt-2 text-caption text-text-secondary">
                 <span className="tnum">{formatPrice(counterTo.amount)}</span>
@@ -260,6 +323,11 @@ export function OfferSheet({
               Valid for {expiryHours} hours — the seller must respond before it expires.
             </p>
           </div>
+
+          {/* The same shipping fact the compose step stated under the
+              field — restated at the commit step so the total-cost
+              implication is still on screen when the send is confirmed. */}
+          {shippingLine}
 
           <dl className="flex flex-col gap-1.5 border-b border-border-subtle pb-4">
             <div className="flex justify-between text-body text-text-secondary">
@@ -308,12 +376,7 @@ export function OfferSheet({
                 aria-busy={busy}
                 onClick={confirmSend}
               >
-                {busy ? 'Sending…' : (
-                  <>
-                    Confirm {counterTo ? 'counter' : 'offer'} ·{' '}
-                    <span className="tnum">{formatPrice(numeric)}</span>
-                  </>
-                )}
+                {busy ? 'Submitting…' : 'Submit offer'}
               </Button>
             </div>
           )}
@@ -332,18 +395,44 @@ export function OfferSheet({
             </p>
           ) : null}
 
-          {/* Price input */}
+          {/* Explainer — mobile MakeOfferExplainerCard parity (DEP-035/038):
+              the sheet explains before it asks for money. A stable row,
+              present whatever the amount will be; the declared floor
+              states only when the listing/quote carries a real one. */}
+          <div className="rounded-lg bg-surface-alt px-4 py-3">
+            <p className="flex items-start gap-2 text-caption text-text-secondary">
+              <Icon name="info" size={16} className="mt-px shrink-0 text-text-muted" />
+              <span>
+                Send an offer and the seller can accept, decline or counter.
+                Your offer stays valid for the time you choose below.
+              </span>
+            </p>
+            {sellerFloor != null ? (
+              <p className="mt-1.5 pl-6 text-caption text-text-secondary">
+                This listing has a minimum offer of{' '}
+                <span className="tnum font-semibold text-text-primary">
+                  {formatPrice(sellerFloor)}
+                </span>
+                .
+              </p>
+            ) : null}
+          </div>
+
+          {/* Price input — the amount is the dominant element (mobile
+              priceEntry grammar): a 28px tabular figure beside a smaller
+              fixed £ mark, capped at 14 characters like the reference. */}
           <div>
             <label htmlFor="offer-amount" className="text-label text-text-secondary">
               Your offer
             </label>
-            <div className="mt-2 flex h-12 items-center rounded-lg border border-border bg-input px-4 focus-within:border-text-muted focus-within:ring-2 focus-within:ring-brand">
+            <div className="mt-2 flex items-baseline rounded-lg border border-border bg-input px-4 py-3 focus-within:border-text-muted focus-within:ring-2 focus-within:ring-brand">
               <span className="tnum text-body font-semibold text-text-secondary">£</span>
               <input
                 id="offer-amount"
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
+                maxLength={OFFER_AMOUNT_MAX_CHARS}
                 value={value}
                 onChange={(e) => {
                   setValue(e.target.value.replace(/[^0-9.,]/g, ''));
@@ -357,7 +446,7 @@ export function OfferSheet({
                 }}
                 placeholder="0.00"
                 aria-invalid={!!error}
-                className="tnum ml-1.5 w-full bg-transparent text-body font-semibold text-input-text placeholder:text-text-muted focus:outline-none"
+                className="tnum ml-1.5 w-full bg-transparent text-price-hero font-bold text-input-text placeholder:text-text-muted focus:outline-none"
               />
               {valid && discountPct > 0 ? (
                 <span className="tnum shrink-0 text-caption font-medium text-success-text">
@@ -366,9 +455,11 @@ export function OfferSheet({
               ) : null}
             </div>
             {error ? (
-              <p className="tnum mt-1.5 text-caption text-danger-text" role="alert">
+              /* State messaging is a Notice banner, never coloured inline
+                 text — mobile OfferNotice grammar. */
+              <Notice tone="danger" icon="alert" role="alert" className="mt-2">
                 {error}
-              </p>
+              </Notice>
             ) : belowFloor ? (
               /* Live floor feedback as they type — the seller's own floor
                  wording when the wire/quote declares one, the marketplace
@@ -384,20 +475,74 @@ export function OfferSheet({
                 Offers can be up to {MAX_OFFER_DISCOUNT_PCT}% below asking.
               </p>
             ) : null}
-            {/* Quick-set amounts commit a value, not a selection —
-                thin-outline buttons at field stroke rather than chips. */}
-            <div className="mt-2.5 flex gap-1.5">
-              {suggestions.map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  onClick={() => { setValue(String(s.amount)); setError(''); }}
-                  className="pressable rounded-md border border-border px-2.5 py-1 text-caption font-medium text-text-secondary hover:border-text-muted hover:text-text-primary"
-                >
-                  {s.label} · <span className="tnum">{formatPrice(s.amount)}</span>
-                </button>
-              ))}
+            {/* Shipping delta under the field — the buyer sees the
+                total-cost implication before the CTA (mobile DEP-035/038);
+                restated on the review step. */}
+            {shippingLine}
+          </div>
+
+          {/* Amount slider — mobile MakeOfferSheet's scrub control: the
+              .range-slider grammar gives a 44px thumb over a [£1, ask]
+              domain; the exact-amount field stays the precision path.
+              Create mode only — a counter negotiates their number. */}
+          {!counterTo && sliderMax > OFFER_SLIDER_MIN + OFFER_SLIDER_STEP ? (
+            <div>
+              <div className="flex items-center gap-3">
+                <span className="tnum shrink-0 text-caption text-text-muted">
+                  {formatPrice(OFFER_SLIDER_MIN)}
+                </span>
+                {/* Track + fill ride the thumb's centre line — the
+                    .range-slider input is a 44px hit strip whose thumb
+                    travels exactly the wrapper's width. */}
+                <div className="relative min-w-0 flex-1">
+                  <div
+                    aria-hidden
+                    className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-surface-alt"
+                  >
+                    <div
+                      className="h-full rounded-full bg-brand"
+                      style={{ width: `${Math.round(sliderFraction * 1000) / 10}%` }}
+                    />
+                  </div>
+                  <div className="range-slider">
+                    <input
+                      type="range"
+                      min={OFFER_SLIDER_MIN}
+                      max={sliderMax}
+                      step={OFFER_SLIDER_STEP}
+                      value={sliderValue}
+                      onChange={(e) => {
+                        setValue(e.target.value);
+                        setError('');
+                      }}
+                      aria-label="Offer amount slider"
+                      aria-valuetext={formatPrice(sliderValue)}
+                    />
+                  </div>
+                </div>
+                <span className="tnum shrink-0 text-caption text-text-muted">
+                  {formatPrice(sliderMax)}
+                </span>
+              </div>
+              <p className="mt-1 text-meta text-text-muted">
+                Adjust the slider or enter an exact amount
+              </p>
             </div>
+          ) : null}
+
+          {/* Quick-set amounts commit a value, not a selection —
+              thin-outline buttons at field stroke rather than chips. */}
+          <div className="-mt-2 flex gap-1.5">
+            {suggestions.map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                onClick={() => { setValue(String(s.amount)); setError(''); }}
+                className="pressable rounded-md border border-border px-2.5 py-1 text-caption font-medium text-text-secondary hover:border-text-muted hover:text-text-primary"
+              >
+                {s.label} · <span className="tnum">{formatPrice(s.amount)}</span>
+              </button>
+            ))}
           </div>
 
           {/* Expiry — mobile MakeOfferExpirySection parity: 24/48/72h chips,

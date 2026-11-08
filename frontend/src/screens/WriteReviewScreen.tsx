@@ -32,10 +32,11 @@ import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
 import { uploadMedia } from '../services/mediaUpload';
 import { readerLocale } from '../utils/readerLocale';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type RouteT = RouteProp<RootStackParamList, 'WriteReview'>;
 
-const RATING_LABELS = ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
+const RATING_LABEL_KEYS = ['rating.poor', 'rating.fair', 'rating.good', 'rating.veryGood', 'rating.excellent'];
 
 export default function WriteReviewScreen() {
   const navigation = useNavigation<any>();
@@ -43,6 +44,7 @@ export default function WriteReviewScreen() {
   const { orderId, initialRating } = route.params ?? {};
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('reviews');
   const { show } = useToast();
   const { isOffline } = useConnectivity();
   const haptic = useHaptic();
@@ -102,14 +104,14 @@ export default function WriteReviewScreen() {
 
   const handlePickPhotos = useCallback(async () => {
     if (photoUris.length >= 4) {
-      show('Attach up to 4 photos.', 'info');
+      show(t('maxPhotosToast'), 'info');
       return;
     }
     haptic.light();
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        show('Allow gallery access to upload photos.', 'error');
+        show(t('photoPermissionError'), 'error');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -125,13 +127,13 @@ export default function WriteReviewScreen() {
         uploaded.push(uploadedMedia.publicUrl);
       }
       setPhotoUris((prev) => [...prev, ...uploaded]);
-      show(`${uploaded.length} photo${uploaded.length > 1 ? 's' : ''} attached.`, 'success');
+      show(t('photosAttachedToast', { count: uploaded.length }), 'success');
     } catch {
-      show('Unable to upload photo(s). Try again.', 'error');
+      show(t('photoUploadError'), 'error');
     } finally {
       setIsUploadingPhotos(false);
     }
-  }, [photoUris.length, haptic, show]);
+  }, [photoUris.length, haptic, show, t]);
 
   const handleRemovePhoto = useCallback((index: number) => {
     haptic.light();
@@ -158,10 +160,10 @@ export default function WriteReviewScreen() {
       const landed = await resolvePublishedReview();
       setIsSubmitting(false);
       if (landed) {
-        show('Your review was published.', 'success');
+        show(t('toastPublishedConfirm'), 'success');
       } else {
         setIsUnknownOutcome(false);
-        show('Not published — you can try again.', 'info');
+        show(t('toastNotPublished'), 'info');
       }
       return;
     }
@@ -192,7 +194,7 @@ export default function WriteReviewScreen() {
         void queryClient.invalidateQueries({ queryKey: ['seller', 'trust', reviewedSellerId] });
       }
       haptic.success();
-      show('Review published', 'success');
+      show(t('toastPublished'), 'success');
       navigation.goBack();
     } catch (err) {
       const parsed = parseApiError(err);
@@ -200,9 +202,9 @@ export default function WriteReviewScreen() {
       if (parsed.code === 'REVIEW_ALREADY_EXISTS') {
         const landed = await resolvePublishedReview();
         if (landed) {
-          show('Your review was already published.', 'success');
+          show(t('toastPublishedAlready'), 'success');
         } else {
-          show('This order already has a review.', 'info');
+          show(t('toastAlreadyExists'), 'info');
         }
       } else {
         const isNetworkError = isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
@@ -210,7 +212,7 @@ export default function WriteReviewScreen() {
           // Unknown outcome — the request may have reached the server. Show a
           // distinct state, not a success or a hard error (AGENTS.md §11).
           setIsUnknownOutcome(true);
-          show('Checking your review — connection was lost. Your review may have been published.', 'info');
+          show(t('toastUnknownOutcome'), 'info');
         } else {
           show(parsed.message, 'error');
         }
@@ -218,11 +220,11 @@ export default function WriteReviewScreen() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [canSubmit, isUnknownOutcome, haptic, orderId, rating, review, show, navigation, isOffline, photoUris, order?.sellerId, queryClient, resolvePublishedReview]);
+  }, [canSubmit, isUnknownOutcome, haptic, orderId, rating, review, show, navigation, isOffline, photoUris, order?.sellerId, queryClient, resolvePublishedReview, t]);
 
   if (isLoading) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Review" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}>
         <WriteReviewSkeleton />
       </FlagshipScreen>
     );
@@ -230,11 +232,11 @@ export default function WriteReviewScreen() {
 
   if (loadError) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Review" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}>
         <View style={styles.blockedState}>
           <AppIcon name="alert-circle-outline" size={IconSize.xl} color="textMuted" opticalCenter accessible={false} />
-          <Text style={styles.blockedTitle}>Couldn’t load this order</Text>
-          <Text style={styles.blockedSub}>Check your connection and try again.</Text>
+          <Text style={styles.blockedTitle}>{t('loadErrorTitle')}</Text>
+          <Text style={styles.blockedSub}>{t('loadErrorSub')}</Text>
         </View>
       </FlagshipScreen>
     );
@@ -242,12 +244,12 @@ export default function WriteReviewScreen() {
 
   if (!existingIsTerminal && order && !isOrderReviewable) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Review" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}>
         <View style={styles.blockedState}>
           <AppIcon name="time-outline" size={IconSize.xl} color="textMuted" opticalCenter={false} accessible={false} />
-          <Text style={styles.blockedTitle}>Not reviewable yet</Text>
+          <Text style={styles.blockedTitle}>{t('notReviewableTitle')}</Text>
           <Text style={styles.blockedSub}>
-            You can review this purchase once the order has been delivered.
+            {t('notReviewableSub')}
           </Text>
         </View>
       </FlagshipScreen>
@@ -256,7 +258,7 @@ export default function WriteReviewScreen() {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Review" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
@@ -288,9 +290,9 @@ export default function WriteReviewScreen() {
           {existingIsTerminal ? (
             <View style={styles.existingState}>
               <AppIcon name="checkmark-circle" focused size={IconSize.xl} color="successText" opticalCenter accessible={false} />
-              <Text style={styles.existingTitle}>Review published</Text>
+              <Text style={styles.existingTitle}>{t('existingTitle')}</Text>
               <Text style={styles.existingSub}>
-                {existingReview.rating} star{existingReview.rating > 1 ? 's' : ''} ·{' '}
+                {t('existingStars', { count: existingReview.rating })} ·{' '}
                 {new Date(existingReview.createdAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}
               </Text>
               {existingReview.comment ? (
@@ -316,23 +318,23 @@ export default function WriteReviewScreen() {
                 // Platform auto-feedback exists — the buyer's submission
                 // supersedes it in place (same review row, is_auto=false).
                 <Text style={styles.photoPrivacy}>
-                  Automatic feedback was recorded for this order. Your review replaces it.
+                  {t('autoFeedbackNote')}
                 </Text>
               ) : null}
               {/* Rating — the dominant interaction. Left-aligned, not centered.
                   The star row is the primary control; the label confirms the
                   selection without competing for visual weight. */}
               <View style={styles.ratingSection}>
-                <Text style={styles.ratingPrompt}>Rate this purchase</Text>
+                <Text style={styles.ratingPrompt}>{t('prompt')}</Text>
                 <View style={styles.starsRow}>
                   {[1, 2, 3, 4, 5].map((star) => (
                     <AnimatedPressable
                       key={star}
                       onPress={() => { haptic.light(); setRating(star); }}
                       activeOpacity={0.7}
-                      scaleValue={0.9}
+                      scaleValue={0.97}
                       accessibilityRole="button"
-                      accessibilityLabel={`${star} of 5${star > 1 ? 's' : ''}${rating === star ? ', selected' : ''}`}
+                      accessibilityLabel={t('a11y.starOption', { star }) + (rating === star ? t('a11y.starSelectedSuffix') : '')}
                       accessibilityState={{ selected: rating === star }}
                     >
                       <AppIcon
@@ -347,7 +349,7 @@ export default function WriteReviewScreen() {
                   ))}
                 </View>
                 {rating > 0 && (
-                  <Text style={styles.ratingLabel}>{RATING_LABELS[rating - 1]}</Text>
+                  <Text style={styles.ratingLabel}>{t(RATING_LABEL_KEYS[rating - 1])}</Text>
                 )}
               </View>
 
@@ -356,15 +358,15 @@ export default function WriteReviewScreen() {
               <View style={styles.textSection}>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="What should another buyer know?"
+                  placeholder={t('placeholder')}
                   placeholderTextColor={colors.textMuted}
                   multiline
                   textAlignVertical="top"
                   value={review}
                   onChangeText={setReview}
                   maxLength={2000}
-                  accessibilityLabel="Review text"
-                  accessibilityHint="Share your experience, up to 2000 characters"
+                  accessibilityLabel={t('textA11y')}
+                  accessibilityHint={t('textHint')}
                 />
                 <Text style={styles.charCount}>{review.length}/2000</Text>
               </View>
@@ -387,7 +389,7 @@ export default function WriteReviewScreen() {
                           onPress={() => handleRemovePhoto(index)}
                           hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Remove photo ${index + 1}`}
+                          accessibilityLabel={t('photoRemoveA11y', { index: index + 1 })}
                         >
                           <AppIcon name="close" size={IconSize.md} color="dangerText" opticalCenter accessible={false} />
                         </Pressable>
@@ -404,7 +406,7 @@ export default function WriteReviewScreen() {
                     scaleValue={0.97}
                     hapticFeedback="light"
                     accessibilityRole="button"
-                    accessibilityLabel="Add photos to your review"
+                    accessibilityLabel={t('photoAddA11y')}
                   >
                     {isUploadingPhotos ? (
                       <ActivityIndicator size="small" color={colors.brand} />
@@ -412,7 +414,7 @@ export default function WriteReviewScreen() {
                       <>
                         <AppIcon name="camera" size={IconSize.md} color="brand" opticalCenter accessible={false} />
                         <Text style={styles.photoAddText}>
-                          {photoUris.length > 0 ? 'Add more' : 'Add photos'}
+                          {photoUris.length > 0 ? t('addMore') : t('addPhotos')}
                         </Text>
                       </>
                     )}
@@ -421,7 +423,7 @@ export default function WriteReviewScreen() {
                 )}
 
                 <Text style={styles.photoPrivacy}>
-                  Remove labels, addresses and faces you don't want public.
+                  {t('photoPrivacy')}
                 </Text>
               </View>
             </>
@@ -431,16 +433,16 @@ export default function WriteReviewScreen() {
           <View style={styles.footer}>
             <AppButton
               title={
-                isUnknownOutcome ? 'Check status'
-                : isSubmitting ? 'Publishing...'
-                : 'Publish review'
+                isUnknownOutcome ? t('ctaCheckStatus')
+                : isSubmitting ? t('ctaPublishing')
+                : t('ctaPublish')
               }
               onPress={handleSubmit}
               disabled={!isUnknownOutcome && !canSubmit}
               variant="primary"
               size="lg"
               hapticFeedback="medium"
-              accessibilityLabel="Publish review"
+              accessibilityLabel={t('a11y.publish')}
             />
           </View>
         )}

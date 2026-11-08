@@ -6,7 +6,6 @@
  * hooks/groupchatinfo; the rendered blocks live in
  * components/groupchatinfo. Extracted verbatim — no behavior change.
  */
-
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +19,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Control, Space, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
@@ -50,6 +50,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EditGroup'>;
 export default function EditGroupScreen({ navigation, route }: Props) {
   const { conversationId } = route.params ?? {};
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
 
@@ -146,7 +147,7 @@ export default function EditGroupScreen({ navigation, route }: Props) {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Edit group" onBack={handleBack} />}
+      header={<FlagshipHeader title={t('edit.title')} onBack={handleBack} />}
       scrollEnabled={false}
       keyboardAvoiding
     >
@@ -189,7 +190,7 @@ export default function EditGroupScreen({ navigation, route }: Props) {
           ) : null}
 
           <AppButton
-            title={form.isSaving ? 'Saving…' : 'Save changes'}
+            title={form.isSaving ? t('edit.saving') : t('edit.saveChanges')}
             variant="primary"
             size="md"
             align="center"
@@ -201,7 +202,7 @@ export default function EditGroupScreen({ navigation, route }: Props) {
               !form.name.trim() ||
               !form.hasChanges
             }
-            accessibilityLabel={form.isSaving ? 'Saving group changes' : 'Save group changes'}
+            accessibilityLabel={form.isSaving ? t('edit.savingA11y') : t('edit.saveA11y')}
           />
 
           {/* ── Leave ── */}
@@ -209,11 +210,11 @@ export default function EditGroupScreen({ navigation, route }: Props) {
             style={[styles.leaveRow, isLeaving && styles.disabled]}
             onPress={leaveGroup}
             activeOpacity={0.68}
-            scaleValue={0.99}
+            scaleValue={0.985}
             disabled={isLeaving}
             accessibilityRole="button"
-            accessibilityLabel={isLeaving ? 'Leaving group' : 'Leave group'}
-            accessibilityHint="Removes you from this group on all devices"
+            accessibilityLabel={isLeaving ? t('edit.leavingA11y') : t('edit.leave')}
+            accessibilityHint={t('edit.leaveHint')}
             accessibilityState={{ busy: isLeaving, disabled: isLeaving }}
           >
             {isLeaving ? (
@@ -221,7 +222,7 @@ export default function EditGroupScreen({ navigation, route }: Props) {
             ) : (
               <AppIcon name="log-out-outline" size="md" color="dangerText" accessible={false} />
             )}
-            <Text style={styles.leaveText}>{isLeaving ? 'Leaving…' : 'Leave group'}</Text>
+            <Text style={styles.leaveText}>{isLeaving ? t('edit.leaving') : t('edit.leave')}</Text>
           </AnimatedPressable>
         </View>
       </ScrollView>

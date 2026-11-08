@@ -36,7 +36,6 @@ import { useAgentStudioResources } from '../hooks/useAgentStudioResources';
  *  - Empty: explanatory empty states, not just "No data".
  *  - Error: invalid format badge with truthful message.
  */
-
 import React from 'react';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';

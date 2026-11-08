@@ -16,7 +16,12 @@ import { CommerceNotificationRow } from './CommerceNotificationRow';
 import { AuctionNotificationRow } from './AuctionNotificationRow';
 import { FinancialNotificationRow } from './FinancialNotificationRow';
 import { SystemNotificationRow } from './SystemNotificationRow';
-import { resolveCardActionLabel, type NotificationCard } from './notificationViewModels';
+import {
+  resolveCardActionLabel,
+  resolveCardActions,
+  type NotificationCard } from './notificationViewModels';
+import type { NotificationInlineAction } from './NotificationRowBase';
+import type { NotificationRouteAction } from '../../services/notificationsApi';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -27,6 +32,13 @@ export interface SwipeableNotificationRowProps {
   onOpen: (card: NotificationCard) => void;
   onSwipeMarkRead: (card: NotificationCard) => void;
   onSwipeDismiss: (card: NotificationCard) => void;
+  /**
+   * Executes a route-contract inline action verb (RN-report G2) — real
+   * mutations (dispatch-extension respond) or declared deep links (bid
+   * sheet). When absent the row falls back to the quiet actionLabel →
+   * open-route affordance.
+   */
+  onAction?: (card: NotificationCard, action: NotificationRouteAction) => void;
 }
 
 /**
@@ -43,6 +55,7 @@ function SwipeableNotificationRowBase({
   onOpen,
   onSwipeMarkRead,
   onSwipeDismiss,
+  onAction,
 }: SwipeableNotificationRowProps) {
   const navigation = useNavigation<NavT>();
   const { colors } = useAppTheme();
@@ -130,9 +143,24 @@ function SwipeableNotificationRowBase({
       // only present when the event requires action and resolves a route.
       // The press delegates to open: mark read, then follow the route.
       const actionLabel = resolveCardActionLabel(item);
+      // Route-contract inline verbs — only for backend-supported actions;
+      // empty means the quiet actionLabel affordance stays. The const alias
+      // keeps the narrowing alive inside the per-action closures below.
+      const actionHandler = onAction;
+      const cardActions = actionHandler ? resolveCardActions(item) : [];
+      const inlineActions: NotificationInlineAction[] | undefined =
+        actionHandler && cardActions.length > 0
+          ? cardActions.map((action) => ({
+              id: action.id,
+              label: action.labelKey ? String(t(action.labelKey)) : (action.label ?? action.id),
+              destructive: action.destructive,
+              onPress: () => actionHandler(item, action),
+            }))
+          : undefined;
       const shared = {
         accessibilityActions: a11yActions,
         onAccessibilityAction: handleA11yAction,
+        inlineActions,
       };
 
       switch (v2Event.semanticRole) {
@@ -210,7 +238,7 @@ function SwipeableNotificationRowBase({
           );
       }
     },
-    [onOpen, navigation, currentUserId, a11yActions, handleA11yAction]
+    [onOpen, onAction, navigation, currentUserId, a11yActions, handleA11yAction, t]
   );
 
   return (

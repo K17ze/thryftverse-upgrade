@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-
 import { CachedImage } from '../CachedImage';
 import { useGalleriaStyles } from '../../hooks/galleria';
 import { useAppTranslation } from '../../i18n/useAppTranslation';

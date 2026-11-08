@@ -8,7 +8,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/04 §A1 + 03 §2.4.
  */
-
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';

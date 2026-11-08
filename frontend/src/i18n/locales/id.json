@@ -544,7 +544,6 @@
       "newMessages": "Pesan baru",
       "undo": "Urungkan",
       "message": "Pesan",
-      "mediaPress": "Tekan Media",
       "messageSent": "Pesan terkirim",
       "sending": "Mengirim…",
       "draft": "Draf",
@@ -947,6 +946,15 @@
       "unsettledSaleProceeds": "Hasil penjualan belum diselesaikan",
       "withdrawable": "Dapat ditarik",
       "sellerEarnings": "Pendapatan penjual",
+      "sendMoney": "Kirim uang",
+      "sendMoneySubtitle": "Penerima, transfer berkutip, dan riwayat transfer",
+      "sendMoneyA11y": "Kirim uang dan kelola penerima",
+      "sellerSegments": {
+        "available": "{{amount}} tersedia",
+        "pending": "{{amount}} tertunda",
+        "inReserve": "{{amount}} dalam cadangan",
+        "exceptionHeld": "{{amount}} ditahan — pengecualian pengiriman"
+      },
       "earnings": {
         "awaitingDelivery": "Menunggu pengiriman",
         "heldUntil": "Ditahan hingga {{date}}",
@@ -987,7 +995,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "Tercatat"
+          "posted": "Tercatat",
+          "reserved": "Dicadangkan",
+          "settled": "Diselesaikan",
+          "reversed": "Dibatalkan"
         },
         "date": "Tanggal",
         "type": "Jenis",
@@ -2106,8 +2117,8 @@
         "body": "Tunggu sebentar sambil ini dimuat."
       },
       "empty": {
-        "headline": "Belum ada apa pun",
-        "body": "Konten akan muncul di sini saat tersedia."
+        "headline": "Belum ada yang bisa ditampilkan",
+        "body": "Saksikan lagi nanti — selalu ada hal baru di sekitar sini."
       },
       "error": {
         "headline": "Tidak dapat memuat ini",
@@ -2581,6 +2592,9 @@
         "publicationSuccess": "Postingan terjadwal diterbitkan",
         "publicationBlocked": "Postingan terjadwal diblokir",
         "publicationFailed": "Postingan terjadwal gagal",
+        "listingActivated": "Postingan terjadwal telah terbit",
+        "listingHeld": "Postingan terjadwal ditahan",
+        "listingBlocked": "Postingan terjadwal diblokir",
         "operatorReply": "Bantuan membalas",
         "infoRequested": "Bantuan memerlukan informasi",
         "caseResolved": "Kasus selesai",

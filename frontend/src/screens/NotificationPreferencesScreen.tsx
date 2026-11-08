@@ -43,7 +43,6 @@
  * - Syncing: server preference sync in progress
  * - Error: server sync failed, rollback to last known state
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, Linking, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -104,9 +103,9 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
   const [editingQuietTime, setEditingQuietTime] = React.useState<'start' | 'end' | null>(null);
   const [syncingKeys, setSyncingKeys] = React.useState<Set<string>>(new Set());
   const [prefsLoading, setPrefsLoading] = React.useState(true);
-  // Master pause is a presentation gate, not a bulk edit: pausing keeps every
-  // per-channel value exactly as stored, so resuming restores the user's mix
-  // without writing anything they did not choose.
+  // Master pause is server-persisted (the 'master' sentinel preference row,
+  // enforced at push time). Pausing keeps every per-channel value exactly as
+  // stored, so resuming restores the user's mix without rewriting it.
   const [notificationsPaused, setNotificationsPaused] = React.useState(false);
   const [pushPermissionStatus, setPushPermissionStatus] = React.useState<Notifications.NotificationPermissionsStatus | null>(null);
 
@@ -136,6 +135,10 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
         if (serverPrefs.previewPolicy) {
           setPreviewPolicy(serverPrefs.previewPolicy);
           AsyncStorage.setItem(SHOW_PREVIEW_KEY, serverPrefs.previewPolicy).catch(() => {});
+        }
+        // Master pause is server-authoritative — absent means not paused.
+        if (serverPrefs.masterEnabled !== undefined) {
+          setNotificationsPaused(!serverPrefs.masterEnabled);
         }
       } catch {
         // best-effort — local state remains as cache
@@ -217,12 +220,21 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
   const masterOn = !notificationsPaused;
 
   // Master is a pause gate, not a bulk edit: turning it off leaves every
-  // stored per-channel value untouched. The rows render disabled and their
-  // toggles are inert until the master resumes, so pausing cannot rewrite the
-  // user's mix — it only stops the UI from persisting a change.
+  // stored per-channel value untouched — the server suppresses push for all
+  // categories (critical forced events excepted) until resumed. The rows
+  // render disabled and their toggles are inert while paused so a stray
+  // activation cannot persist a change the user did not choose.
   const handleMasterToggle = (v: boolean) => {
     haptic.selection();
-    setNotificationsPaused(!v);
+    const nextPaused = !v;
+    setNotificationsPaused(nextPaused);
+    updateNotificationPreferences({
+      preferences: { ...toggles },
+      masterEnabled: v,
+    }).catch(() => {
+      setNotificationsPaused(!nextPaused);
+      show(t('prefs.toasts.prefFailed'), 'error');
+    });
   };
 
   // Category sections come from the definitions' own group field, so a group
@@ -488,7 +500,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: Space.sm,
-      paddingVertical: Space.md + Space.sm },
+      paddingVertical: Space.lg },
     prefsLoadingText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily },

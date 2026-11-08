@@ -22,7 +22,7 @@ export function ExchangeSkeleton() {
           <Skeleton className="h-9 w-16 rounded-md" />
         </div>
         <Skeleton className="mt-6 h-24 w-full rounded-lg" />
-        <Skeleton className="mt-8 h-13 w-full rounded-md" />
+        <Skeleton className="mt-8 h-12 w-full rounded-md" />
       </div>
     </div>
   );

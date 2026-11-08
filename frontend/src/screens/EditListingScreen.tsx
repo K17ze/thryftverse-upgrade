@@ -3,7 +3,6 @@ import { View, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
 import { RootStackParamList } from '../navigation/types';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { Space, DockConstants } from '../theme/designTokens';
@@ -12,7 +11,6 @@ import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
 import { useTaxonomy } from '../context/TaxonomyContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { CONDITION_DESCRIPTION_I18N_KEYS } from '../contracts/taxonomy';
-
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { ListingMediaStudio } from '../components/listing/ListingMediaStudio';

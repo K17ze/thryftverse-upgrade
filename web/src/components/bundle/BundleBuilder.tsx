@@ -97,7 +97,7 @@ export function BundleBuilderSkeleton() {
               </div>
             ))}
           </div>
-          <Skeleton className="mt-4 h-13 rounded-md" />
+          <Skeleton className="mt-4 h-12 rounded-md" />
         </div>
       </div>
     </div>

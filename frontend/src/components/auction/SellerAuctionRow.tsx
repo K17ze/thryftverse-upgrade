@@ -87,7 +87,7 @@ export function SellerAuctionRow({
   return (
     <AnimatedPressable
       style={styles.row}
-      scaleValue={0.992}
+      scaleValue={0.985}
       activeOpacity={0.94}
       onPress={onPress}
       accessibilityRole="button"
@@ -214,7 +214,7 @@ function createStyles(colors: ThemeColors) {
     lineHeight: TypographyV2.label.lineHeight,
     fontFamily: TypographyV2.label.fontFamily,
     letterSpacing: TypographyV2.label.letterSpacing,
-    paddingTop: Space.xxs + 1 },
+    paddingTop: Space.xxsXs },
   rowCommercial: {
     flexDirection: 'row',
     alignItems: 'center',

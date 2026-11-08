@@ -8,6 +8,9 @@ export function ProductDetailSkeleton() {
   const { colors } = useAppTheme();
   const { width, height } = useWindowDimensions();
   const heroHeight = Math.min(height * (width < 390 ? 0.54 : 0.58), width / AspectRatio.portrait);
+  // Static placeholders by design (same choice as CoOwnSkeletons): the PDP
+  // skeleton reserves exact geometry and lets the shared sweep grammar stay
+  // opt-in per surface — see flagship/skeleton/shimmerSweep.tsx (P1-2).
   const block = { backgroundColor: colors.surfaceAlt };
 
   return (

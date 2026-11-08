@@ -20,9 +20,11 @@ import {
   isSheetStateStale,
   type TransactionError } from '../../utils/transactionSheetLogic';
 import { parseApiError } from '../../lib/apiClient';
+import { FlagshipState } from '../flagship/FlagshipState';
 import { createStableId } from '../../utils/createStableId';
 import { toIze, formatAuctionIze, type FxRates } from '../../utils/currency';
 import { haptics } from '../../utils/haptics';
+import { HapticPatterns } from '../../utils/hapticPatterns';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type { AuctionDetailResponse, BuyNowResult } from '../../services/marketApi';
 import type { AuctionEffectiveState } from '../../hooks/useServerClock';
@@ -180,7 +182,8 @@ export function BuyNowSheet({
         throw new Error('The response did not confirm the Buy Now winning bid. Try again.');
       }
       setStage('success');
-      haptics.success();
+      // Purchase-complete compound haptic — confirmed Buy Now win.
+      HapticPatterns.purchaseComplete();
     } catch (err) {
       const parsed = parseApiError(err, 'Unable to confirm Buy Now');
       const txError = mapApiErrorToTransactionError(
@@ -372,13 +375,17 @@ export function BuyNowSheet({
         )}
 
         {/* ── Submitting stage ── */}
+        {/* Submitting fills the sheet stage — an area load, not a
+            control-local spinner. Same grammar as BidSheet/PreBidSheet:
+            the shared loading surface owns the shimmer and the live
+            region. */}
         {stage === 'submitting' && (
           <View style={styles.centerStage}>
-            <View style={styles.submittingSpinnerWrap}>
-              <AppIcon name="hourglass-outline" size={IconSize.hero} color="brand" />
-            </View>
-            <Text style={styles.submittingText}>Confirming Buy Now...</Text>
-            <Text style={styles.submittingDetail}>This may take a moment.</Text>
+            <FlagshipState
+              variant="loading"
+              title="Confirming Buy Now..."
+              subtitle="This may take a moment."
+            />
           </View>
         )}
 
@@ -575,16 +582,6 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     alignItems: 'center',
     paddingVertical: Space.xl,
     gap: Space.md },
-  submittingText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textPrimary },
-  submittingSpinnerWrap: {
-    marginBottom: Space.xs },
-  submittingDetail: {
-    fontSize: TypographyV2.meta.size,
-    color: colors.textMuted,
-    fontFamily: TypographyV2.meta.fontFamily },
   successIcon: {
     marginBottom: Space.xs },
   successTitle: {

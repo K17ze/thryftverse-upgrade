@@ -20,6 +20,24 @@ const REMOVAL_PREFIX = 'creator_draft_removal_';
 export const DRAFT_UNDO_WINDOW_MS = 5000;
 interface DraftRemoval { token: string; expiresAt: number }
 const removalTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const removalUndoListeners = new Map<string, Set<() => void>>();
+
+/** Listen for a draft becoming writable again after the user undoes removal. */
+export function subscribeDraftRemovalUndo(id: string, listener: () => void): () => void {
+  const listeners = removalUndoListeners.get(id) ?? new Set<() => void>();
+  listeners.add(listener);
+  removalUndoListeners.set(id, listeners);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) removalUndoListeners.delete(id);
+  };
+}
+
+function notifyDraftRemovalUndone(id: string): void {
+  for (const listener of removalUndoListeners.get(id) ?? []) {
+    try { listener(); } catch { /* A subscriber cannot fail the undo operation. */ }
+  }
+}
 
 /**
  * Thrown by saveDraft when the draft sits inside the delete-undo window
@@ -50,27 +68,38 @@ function scheduleRemoval(id: string, removal: DraftRemoval) {
 // it. Lazily bound to the crash journal on first use; `null` on web
 // where there is no journal file.
 let recoveryWriteQueue: RecoveryWriteQueue | null = null;
+let recoveryWriteQueueInit: Promise<RecoveryWriteQueue> | null = null;
 async function getRecoveryWriteQueue(): Promise<RecoveryWriteQueue | null> {
   if (Platform.OS === 'web') return null;
-  if (!recoveryWriteQueue) {
-    const { ProjectStore } = await import('./ProjectStore');
-    const { CrashJournal } = await import('./CrashJournal');
-    const journal = new CrashJournal(new ProjectStore().getBaseDir());
-    recoveryWriteQueue = new RecoveryWriteQueue(
-      {
-        writeRecoveryModel: (entry) => journal.begin(entry),
-        clearRecoveryModel: () => journal.commit(),
-      },
-      {
-        onWriteExhausted: (entry, error) =>
-          console.warn(
-            `[CreatorDraftService] Recovery model write for ${entry.projectId} exhausted retries:`,
-            error,
-          ),
-      },
-    );
+  if (recoveryWriteQueue) return recoveryWriteQueue;
+  // Mount-time flush and a draft save can initialize concurrently. Share the
+  // same promise so they cannot create separate queues for one journal file.
+  if (!recoveryWriteQueueInit) {
+    recoveryWriteQueueInit = (async () => {
+      const { ProjectStore } = await import('./ProjectStore');
+      const { CrashJournal } = await import('./CrashJournal');
+      const journal = new CrashJournal(new ProjectStore().getBaseDir());
+      const queue = new RecoveryWriteQueue(
+        {
+          writeRecoveryModel: (entry) => journal.begin(entry),
+          clearRecoveryModel: () => journal.commit(),
+        },
+        {
+          onWriteExhausted: (entry, error) =>
+            console.warn(
+              `[CreatorDraftService] Recovery model write for ${entry.projectId} exhausted retries:`,
+              error,
+            ),
+        },
+      );
+      recoveryWriteQueue = queue;
+      return queue;
+    })().catch((error: unknown) => {
+      recoveryWriteQueueInit = null;
+      throw error;
+    });
   }
-  return recoveryWriteQueue;
+  return recoveryWriteQueueInit;
 }
 
 // Every save/delete shares an index. Serialize writes so simultaneous saves
@@ -432,6 +461,7 @@ export class CreatorDraftService {
       const timer = removalTimers.get(id);
       if (timer) clearTimeout(timer);
       removalTimers.delete(id);
+      notifyDraftRemovalUndone(id);
       return true;
     });
   }
@@ -463,11 +493,12 @@ export class CreatorDraftService {
         // A recovery-model write queued for retry must not resurrect a
         // draft the user just deleted.
         const queue = await getRecoveryWriteQueue();
-        queue?.discardPending(id);
+        await queue?.discardPending(id);
         const { ProjectStore } = await import('./ProjectStore');
         const { CrashJournal } = await import('./CrashJournal');
         const journal = new CrashJournal(new ProjectStore().getBaseDir());
-        if ((await journal.read())?.projectId === id) await journal.checkpoint();
+        const pending = await journal.read();
+        if (pending?.projectId === id) await journal.commitIfCurrent(pending);
       }
     });
   }

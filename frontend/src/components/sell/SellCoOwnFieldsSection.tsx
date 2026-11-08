@@ -1,15 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { t } from '../../i18n';
-import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { calculatePlatformChargeGbp } from '../../utils/currencyAuthoringFlows';
+import { PriceInput } from '../price/PriceInput';
+import { CURRENCIES } from '../../constants/currencies';
 import { SellHairline } from './SellFieldChrome';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';
-import FeeBreakdownSheet from './FeeBreakdownSheet';
 
 const OFFERING_WINDOWS = [24, 48, 72, 168] as const;
 
@@ -17,7 +16,6 @@ interface SellCoOwnFieldsSectionProps {
   /** Total valuation — same `price` slot as sell_now, relabeled. */
   price: string;
   onChangePrice: (text: string) => void;
-  currencySymbol: string;
   currencyCode: string;
   shareCountInput: string;
   onShareCountChange: (text: string) => void;
@@ -36,7 +34,6 @@ interface SellCoOwnFieldsSectionProps {
 export function SellCoOwnFieldsSection({
   price,
   onChangePrice,
-  currencySymbol,
   currencyCode,
   shareCountInput,
   onShareCountChange,
@@ -47,27 +44,25 @@ export function SellCoOwnFieldsSection({
   errors,
 }: SellCoOwnFieldsSectionProps) {
   const { colors } = useAppTheme();
-  const { t: tSell } = useAppTranslation('sell');
   const themed = useSellFormThemedStyles();
-  const [feesVisible, setFeesVisible] = useState(false);
-  const numericValuation = Number(price) || 0;
+  // The valuation slot shares sell-now's `price` semantics — GBP on the
+  // wire — while the per-share price prefills CreateCoOwn as a
+  // display-denominated amount (`unitPriceDisplay`). The per-share helper
+  // divides the GBP valuation, so it names GBP too.
+  const gbpSymbol = CURRENCIES.GBP.symbol;
   return (
     <>
       <View style={styles.fieldGroup}>
         <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.totalValuation')}</Text>
-        <View style={styles.priceInputRow}>
-          <Text style={[styles.currencySymbol, themed.currencySymbol]}>{currencySymbol}</Text>
-          <TextInput
-            style={[styles.priceInput, themed.priceInput]}
-            placeholder="0"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="decimal-pad"
-            value={price}
-            onChangeText={onChangePrice}
-            maxLength={8}
-            accessibilityLabel={t('listing.create.totalValuation')}
-          />
-        </View>
+        <PriceInput
+          variant="field"
+          currencyCode="GBP"
+          value={price}
+          onChangeText={onChangePrice}
+          placeholder="0"
+          maxLength={8}
+          accessibilityLabel={t('listing.create.totalValuation')}
+        />
         {errors.price ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.price}</Text> : null}
         <SellHairline />
       </View>
@@ -90,23 +85,20 @@ export function SellCoOwnFieldsSection({
 
       <View style={styles.fieldGroup}>
         <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.sharePrice', { code: currencyCode })}</Text>
-        <View style={styles.priceInputRow}>
-          <Text style={[styles.currencySymbol, themed.currencySymbol]}>{currencySymbol}</Text>
-          <TextInput
-            style={[styles.priceInput, themed.priceInput]}
-            placeholder="0.00"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="decimal-pad"
-            value={sharePriceInput}
-            onChangeText={onSharePriceChange}
-            maxLength={8}
-            accessibilityLabel={t('listing.create.sharePrice', { code: currencyCode })}
-          />
-        </View>
+        {/* Display-denominated — prefills CreateCoOwn's `unitPriceDisplay`,
+            which converts display→GBP at issuance. */}
+        <PriceInput
+          variant="field"
+          value={sharePriceInput}
+          onChangeText={onSharePriceChange}
+          placeholder="0.00"
+          maxLength={8}
+          accessibilityLabel={t('listing.create.sharePrice', { code: currencyCode })}
+        />
         {errors.sharePrice ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.sharePrice}</Text> : null}
         {Number(price) > 0 && Number(shareCountInput) > 0 ? (
           <Text style={[styles.fieldHelper, themed.fieldHelper]}>
-            {t('listing.create.perShare', { amount: `${currencySymbol}${(Number(price) / Number(shareCountInput)).toFixed(2)}` })}
+            {t('listing.create.perShare', { amount: `${gbpSymbol}${(Number(price) / Number(shareCountInput)).toFixed(2)}` })}
           </Text>
         ) : null}
         <SellHairline />

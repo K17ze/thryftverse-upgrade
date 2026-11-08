@@ -79,7 +79,6 @@ vi.mock('../services/profileApi', () => ({ fetchMyProfile: async () => ({ locale
 vi.mock('../services/accountApi', () => ({ updateLocalePreferences: vi.fn(async () => undefined) }));
 vi.mock('../utils/createStableId', () => ({ makeStableId: () => 'stable-id' }));
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: showMock }) }));
-
 import { SettingsPreferencesProvider, useSettingsPreferences } from '../context/SettingsPreferencesContext';
 import { setAccountScope } from '../lib/accountScope';
 import { DEFAULT_SETTINGS_PREFERENCES } from '../preferences/settingsPreferences';

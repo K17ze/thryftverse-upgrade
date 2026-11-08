@@ -8,18 +8,17 @@
  * Per Design.md: utility canvas mode. Flat settings rows, no decorative
  * icon chrome, one icon family (Ionicons).
  */
-
 import React from 'react';
 import {
   View,
   StyleSheet,
   ScrollView,
-  RefreshControl,
 } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space } from '../theme/designTokens';
+import { ChromeGeometry, Space } from '../theme/designTokens';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
@@ -147,7 +146,7 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => { setIsRefreshing(true); void load(); }} tintColor={colors.textSecondary} />}
+        refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={() => { setIsRefreshing(true); void load(); }} tintColor={colors.textSecondary} />}
         showsVerticalScrollIndicator={false}
       >
         {error ? (
@@ -234,6 +233,6 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    scrollContent: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
+    scrollContent: { paddingHorizontal: Space.md, paddingBottom: ChromeGeometry.screenBottomInset },
   });
 }

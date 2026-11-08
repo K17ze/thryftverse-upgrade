@@ -195,7 +195,6 @@ vi.mock('expo-network', () => ({
 vi.mock('expo-constants', () => ({
   default: { expoConfig: { extra: { apiUrl: 'http://localhost' } } },
 }));
-
 import CorporateActionVoteScreen from '../screens/CorporateActionVoteScreen';
 
 // ── Fixtures ──

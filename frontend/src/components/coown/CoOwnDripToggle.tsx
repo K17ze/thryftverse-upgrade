@@ -10,7 +10,6 @@
  * needed by the parent), one type scale, neutral palette with status
  * colour carrying meaning only. 44px hit target on the toggle row.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, Switch } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

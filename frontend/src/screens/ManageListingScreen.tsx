@@ -537,6 +537,16 @@ export default function ManageListingScreen() {
       : isDraft
         ? colors.textMuted
         : colors.successText;
+  // Pill fill is the `*Subtle` partner of the status ink — the token
+  // contract that replaced `${statusColor}1A` hex-alpha. The neutral draft
+  // ink takes `surfaceAlt`, the quiet-chip fill.
+  const statusPillColor = isSold
+    ? colors.brandSubtle
+    : isPaused || isRiskPending
+      ? colors.warningSubtle
+      : isDraft
+        ? colors.surfaceAlt
+        : colors.successSubtle;
 
   // ── Real engagement data (from backend engagement summary) ──
   // GET /listings/:id emits exactly: likes (wishlist adds), wishlistCount,
@@ -612,8 +622,7 @@ export default function ManageListingScreen() {
           <Text style={styles.identityPrice}>{formatFromFiat(item.priceGbp ?? 0, 'GBP', { displayMode: 'fiat' })}</Text>
 
           <View style={styles.statusRow}>
-            {/* TODO: replace `${statusColor}1A` with statusColorSubtle token when available */}
-            <View style={[styles.statusPillFlat, { backgroundColor: `${statusColor}1A` }]}>
+            <View style={[styles.statusPillFlat, { backgroundColor: statusPillColor }]}>
               <View style={[styles.statusDotFlat, { backgroundColor: statusColor }]} />
               <Text style={[styles.statusPillFlatText, { color: statusColor }]}>{statusLabel}</Text>
             </View>
@@ -1036,8 +1045,8 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       alignItems: 'center',
       gap: Space.xs,
       borderRadius: Radius.full,
-      paddingHorizontal: Space.sm + Space.xxs,
-      paddingVertical: Space.xxs + 1 },
+      paddingHorizontal: Space.smPlus,
+      paddingVertical: Space.xxsXs },
     statusDotFlat: {
       width: Space.xsSm,
       height: Space.xsSm,

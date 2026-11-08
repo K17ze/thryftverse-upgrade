@@ -36,8 +36,17 @@ describe('buildLedgerDetail', () => {
     expect(d.signedAmountDisplay).toBe('-£12.00');
   });
 
-  it('is always status posted', () => {
+  it('is posted for ordinary ledger kinds', () => {
     expect(buildLedgerDetail(baseItem, fmtAmount, fmtDate).status).toBe('posted');
+  });
+
+  it.each([
+    ['WITHDRAWAL_RESERVED', 'reserved'],
+    ['WITHDRAWAL_SETTLED', 'settled'],
+    ['WITHDRAWAL_REVERSED', 'reversed'],
+  ] as const)('states the %s withdrawal kind as %s rather than stamped posted', (kind, expected) => {
+    const d = buildLedgerDetail({ ...baseItem, kind }, fmtAmount, fmtDate);
+    expect(d.status).toBe(expected);
   });
 
   it('emits reference as a copyable row', () => {

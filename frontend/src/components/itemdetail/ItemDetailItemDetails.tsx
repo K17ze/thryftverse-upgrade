@@ -14,6 +14,7 @@ import { Space, FontFamily, Control, Radius, Stroke } from '../../theme/designTo
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import type { ItemDetailConditionMeta } from '../../hooks/itemDetail/itemDetailDerived';
 import { projectItemSpecifics } from './itemSpecifics';
+import { withAlpha } from '../poster/shared/colorUtils';
 import { SELLER_SUSTAINABILITY_TAGS } from '../../../../packages/contracts/sustainabilityTags';
 
 export interface ItemDetailItemDetailsProps {
@@ -151,8 +152,10 @@ export function ItemDetailItemDetails({
                 Visual signal that there's more content below. */}
             {!descriptionExpanded && descriptionOverflows && (
               <LinearGradient
-                // NOTE: hex-alpha required for gradient stops — token substitution not applicable
-                colors={[`${colors.background}00`, colors.background]}
+                // Fade must keep the background's own hue at 0 alpha —
+                // 'transparent' is black-transparent and would tint the
+                // mid-stops. withAlpha emits the identical #rrggbb00 stop.
+                colors={[withAlpha(colors.background, 0), colors.background]}
                 style={styles.descriptionFade}
                 pointerEvents="none"
                 accessible={false}

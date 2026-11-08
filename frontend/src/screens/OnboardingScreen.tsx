@@ -17,9 +17,10 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useStore } from '../store/useStore';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { track, trackFunnelStep } from '../analytics/track';
-import { Space, Radius, FontFamily, LetterSpacing } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { Space, Radius, FontFamily, LetterSpacing } from '../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { requestPushPermissionWithContextDetailed, getPushPermissionStatus } from '../lib/pushPermission';
@@ -59,6 +60,7 @@ export function markOnboardingComplete(): void {
 
 export default function OnboardingScreen() {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -155,14 +157,14 @@ export default function OnboardingScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <Text
         style={[styles.wordmark, { color: colors.textPrimary }]}
-        maxFontSizeMultiplier={1.3}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
       >
         Thryftverse
       </Text>
 
       {isOffline && (
         <View style={styles.bannerWrap}>
-          <OfflineBanner message="You're offline. Onboarding continues, but some features may be limited." />
+          <OfflineBanner message={t('onboarding.offlineBanner')} />
         </View>
       )}
 
@@ -174,16 +176,16 @@ export default function OnboardingScreen() {
           <Text
             style={[styles.headline, { color: colors.textPrimary }]}
             accessibilityRole="header"
-            maxFontSizeMultiplier={1.3}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
           >
-            Notifications off
+            {t('onboarding.deniedHeadline')}
           </Text>
 
           <Text
             style={[styles.sub, { color: colors.textSecondary }]}
-            maxFontSizeMultiplier={1.5}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
           >
-            You'll miss order updates and auction alerts. Enable them later in Settings.
+            {t('onboarding.deniedSub')}
           </Text>
 
           <AnimatedPressable
@@ -191,12 +193,12 @@ export default function OnboardingScreen() {
             style={[styles.cta, { backgroundColor: colors.brand }]}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Continue without notifications"
-            accessibilityHint="Finish onboarding without push notifications"
+            accessibilityLabel={t('onboarding.continueWithoutA11y')}
+            accessibilityHint={t('onboarding.continueWithoutHint')}
             accessibilityRole="button"
           >
-            <Text style={[styles.ctaText, { color: colors.background }]} maxFontSizeMultiplier={1.5}>
-              Continue without
+            <Text style={[styles.ctaText, { color: colors.background }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+              {t('onboarding.continueWithout')}
             </Text>
           </AnimatedPressable>
 
@@ -206,12 +208,12 @@ export default function OnboardingScreen() {
               style={styles.skipLink}
               scaleValue={0.98}
               hapticFeedback="light"
-              accessibilityLabel="Try enabling notifications again"
-              accessibilityHint="Retry the notifications permission request"
+              accessibilityLabel={t('onboarding.tryAgainA11y')}
+              accessibilityHint={t('onboarding.tryAgainHint')}
               accessibilityRole="button"
             >
-              <Text style={[styles.skipText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.5}>
-                Try again
+              <Text style={[styles.skipText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+                {t('onboarding.tryAgain')}
               </Text>
             </AnimatedPressable>
           ) : (
@@ -220,12 +222,12 @@ export default function OnboardingScreen() {
               style={styles.skipLink}
               scaleValue={0.98}
               hapticFeedback="light"
-              accessibilityLabel="Open Settings to enable notifications"
-              accessibilityHint="Opens the system settings where notifications can be enabled"
+              accessibilityLabel={t('onboarding.openSettingsA11y')}
+              accessibilityHint={t('onboarding.openSettingsHint')}
               accessibilityRole="button"
             >
-              <Text style={[styles.skipText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.5}>
-                Open Settings
+              <Text style={[styles.skipText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+                {t('onboarding.openSettings')}
               </Text>
             </AnimatedPressable>
           )}
@@ -238,16 +240,16 @@ export default function OnboardingScreen() {
           <Text
             style={[styles.headline, { color: colors.textPrimary }]}
             accessibilityRole="header"
-            maxFontSizeMultiplier={1.3}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
           >
-            Find pieces no one else has.
+            {t('onboarding.headline')}
           </Text>
 
           <Text
             style={[styles.sub, { color: colors.textSecondary }]}
-            maxFontSizeMultiplier={1.5}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
           >
-            Curated fashion from independent sellers. Co-own high-value pieces. Bid at live auctions.
+            {t('onboarding.subtitle')}
           </Text>
 
           <AnimatedPressable
@@ -256,15 +258,15 @@ export default function OnboardingScreen() {
             style={[styles.cta, { backgroundColor: colors.brand }]}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Get started"
-            accessibilityHint="Continue to personalisation and start using Thryftverse"
+            accessibilityLabel={t('onboarding.getStartedA11y')}
+            accessibilityHint={t('onboarding.getStartedHint')}
             accessibilityRole="button"
           >
             {isRequestingPermission ? (
               <ActivityIndicator size="small" color={colors.background} />
             ) : (
-              <Text style={[styles.ctaText, { color: colors.background }]} maxFontSizeMultiplier={1.5}>
-                Get started
+              <Text style={[styles.ctaText, { color: colors.background }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+                {t('onboarding.getStarted')}
               </Text>
             )}
           </AnimatedPressable>
@@ -274,12 +276,12 @@ export default function OnboardingScreen() {
             style={styles.skipLink}
             scaleValue={0.98}
             hapticFeedback="light"
-            accessibilityLabel="Skip"
-            accessibilityHint="Skip and continue to the app"
+            accessibilityLabel={t('onboarding.skipA11y')}
+            accessibilityHint={t('onboarding.skipHint')}
             accessibilityRole="button"
           >
-            <Text style={[styles.skipText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.5}>
-              Skip
+            <Text style={[styles.skipText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+              {t('onboarding.skip')}
             </Text>
           </AnimatedPressable>
         </Reanimated.View>

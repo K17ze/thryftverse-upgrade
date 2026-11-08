@@ -4,7 +4,10 @@
  * Mirrors CreatorGlyph's optical system so app surfaces and creator tools share
  * one icon grammar:
  *   - 24×24 viewBox
- *   - 1.9 stroke width (coolicons' 2.0 normalized into the 1.75–2.0 spec band)
+ *   - stroke weight resolved optically by `strokeFor(size)` — a constant 8.33%
+ *     of nominal (the same Instagram 2/24 rule the token layer declares),
+ *     which is 2.0 viewBox units at every unclamped render size; the 1.25pt
+ *     floor / 4.5pt ceiling only engage below ~15pt and above ~54pt
  *   - round caps and joins
  *   - currentColor semantics via the color prop
  *
@@ -19,15 +22,23 @@ import React from 'react';
 import { Svg, Path, G } from 'react-native-svg';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { IconColorRoleMap, type IconColorRole } from '../../theme/iconTokens';
+import {
+  IconColorRoleMap,
+  IconSize,
+  strokeFor,
+  type IconColorRole,
+  type IconSizeKey,
+} from '../../theme/iconTokens';
 
 // ── Types ────────────────────────────────────────────────────────────
 
 export interface AppGlyphProps {
   /** Which glyph to render. */
   name: AppGlyphName;
-  /** Glyph size in points (default 24). */
-  size?: number;
+  /** Glyph size — an IconSize rung ('sm' | 'md' | 'lg' | ...) or explicit
+   *  points, the same `size` contract `AppIcon` publishes. Defaults to 'lg'
+   *  (24pt), the viewBox these paths were drawn on. */
+  size?: IconSizeKey | number;
   /** Stroke color, applied as currentColor to every path. A theme color key
    *  ('textPrimary', 'brand', 'danger', ...) resolves through the theme; any
    *  other string is passed through as a raw color. Defaults to the theme's
@@ -41,12 +52,15 @@ export interface AppGlyphProps {
   style?: StyleProp<ViewStyle>;
   /**
    * The glyph carries no meaning of its own — the control it sits inside owns
-   * the label. Mirrors `AppIcon.decorative`: hides the drawing from
-   * accessibility services unless it also carries a label.
+   * the label. Mirrors `AppIcon.decorative`: declares that intent explicitly.
+   * Hiding is the default posture on every glyph layer (a glyph announces
+   * itself only when it carries a label or is explicitly `accessible`), so
+   * this prop documents intent rather than performing the hide.
    */
   decorative?: boolean;
   /** Standalone-accessible override — defaults to true when
-   *  `accessibilityLabel` is set. */
+   *  `accessibilityLabel` is set; `false` explicitly keeps the drawing out of
+   *  the accessibility tree (the same posture `decorative` declares). */
   accessible?: boolean;
   /** Optional accessibility label for screen readers. */
   accessibilityLabel?: string;
@@ -57,7 +71,6 @@ export interface AppGlyphProps {
 // ── Constants ────────────────────────────────────────────────────────
 
 const VIEWBOX = 24;
-const STROKE_WIDTH = 2;
 const STROKE_LINECAP = 'round';
 const STROKE_LINEJOIN = 'round';
 
@@ -132,17 +145,18 @@ export type AppGlyphName = keyof typeof APP_GLYPH_REGISTRY;
 /**
  * Renders an app-level coolicons glyph at the given size and color.
  *
- * All glyphs use a 24×24 viewBox with a uniform 1.9 stroke width, round caps
- * and joins, and matched optical weight. Color flows through currentColor, so
- * the glyph inherits whatever color is passed via the `color` prop.
+ * All glyphs use a 24×24 viewBox with round caps and joins and matched
+ * optical weight. Color flows through currentColor, so the glyph inherits
+ * whatever color is passed via the `color` prop.
  */
 export function AppGlyph({
   name,
-  size = 24,
+  size = 'lg',
   color: colorProp,
   colorRole,
   style,
-  decorative,
+  // `decorative` stays in the props contract as explicit intent; hiding is
+  // the default posture now, so it is not destructured here.
   accessible,
   accessibilityLabel,
   testID,
@@ -154,21 +168,32 @@ export function AppGlyph({
       ? (colors[colorProp as keyof ThemeColors] as string)
       : (colorProp ?? colors.textPrimary);
   const paths: ReadonlyArray<string> = APP_GLYPH_REGISTRY[name];
+  // Resolve the rung the same way AppIcon does, then hold the rendered line
+  // at the optical weight: `strokeFor(pt)` is measured in rendered points, so
+  // on the 24-unit viewBox it is scaled back into grid units. At every
+  // unclamped size this multiplies out to exactly 2.0 units — the weight the
+  // source paths were drawn at — and the floor/ceiling only move the ratio
+  // at the extremes where a constant unit width would vanish or go chunky.
+  const resolvedSize: number =
+    typeof size === 'number' ? size : (IconSize[size] ?? IconSize.lg);
+  const strokeWidth = (strokeFor(resolvedSize) * VIEWBOX) / resolvedSize;
 
   if (!paths || paths.length === 0) {
     if (__DEV__) {
       console.warn(`AppGlyph: unknown glyph name "${name}"`);
     }
-    return <Svg width={size} height={size} viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`} />;
+    return <Svg width={resolvedSize} height={resolvedSize} viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`} />;
   }
 
   const isAccessible = accessible ?? Boolean(accessibilityLabel);
-  const hidden = Boolean(decorative) && !isAccessible;
+  // Presentational by default, matching AppIcon: only a labelled or
+  // explicitly-accessible glyph enters the accessibility tree.
+  const hidden = !isAccessible;
 
   return (
     <Svg
-      width={size}
-      height={size}
+      width={resolvedSize}
+      height={resolvedSize}
       viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}
       fill="none"
       style={style}
@@ -185,7 +210,7 @@ export function AppGlyph({
             key={i}
             d={d}
             stroke="currentColor"
-            strokeWidth={STROKE_WIDTH}
+            strokeWidth={strokeWidth}
             strokeLinecap={STROKE_LINECAP}
             strokeLinejoin={STROKE_LINEJOIN}
             fill="none"

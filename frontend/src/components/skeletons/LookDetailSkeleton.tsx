@@ -36,8 +36,8 @@ export function LookDetailSkeleton() {
         {/* Creator row */}
         <View style={styles.creatorRow}>
           <SkeletonLoader
-            width={Space.xl + Space.sm}
-            height={Space.xl + Space.sm}
+            width={Space.xlXxl}
+            height={Space.xlXxl}
             borderRadius={Radius.xxl}
           />
           <View style={styles.creatorInfo}>

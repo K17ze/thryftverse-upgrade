@@ -71,6 +71,10 @@ export function CoOwnOwnershipPanel({
   const settlementLabel = '1ZE';
   const statusLabel = status === 'open' ? 'Available' : status === 'paused' ? 'Paused' : 'Fully allocated';
   const statusColor = status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
+  // Pill fill is the `*Subtle` partner of the status ink — the token
+  // contract that replaced `color + 'NN'` hex-alpha. Neutral inks
+  // (textSecondary/textMuted) take `surfaceAlt`, the quiet-chip fill.
+  const statusPillColor = status === 'open' ? colors.successSubtle : colors.surfaceAlt;
 
   // Use viewerPosition if available, fall back to legacy viewerUnits/viewerPct
   const hasViewerPosition = viewerPosition != null;
@@ -113,7 +117,7 @@ export function CoOwnOwnershipPanel({
               </Text>
             </View>
           )}
-          <View style={[styles.statusPill, { backgroundColor: statusColor + '22' }]}>
+          <View style={[styles.statusPill, { backgroundColor: statusPillColor }]}>
             <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
             <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
           </View>
@@ -320,7 +324,7 @@ const styles = StyleSheet.create({
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: Space.xs,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
     borderRadius: Radius.full,

@@ -11,7 +11,6 @@
  *     rejected delete shows the failure toast and never claims the
  *     history is gone.
  */
-
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -56,7 +55,6 @@ vi.mock('../i18n', async (importOriginal) => ({
 vi.mock('../services/authApi', () => ({
   logoutFromSession: vi.fn(() => Promise.resolve()),
 }));
-
 import { useSettingsActions, type UseSettingsActionsResult } from '../hooks/settings/useSettingsActions';
 import { recordRecentSearch, loadRecentSearchStrings } from '../services/searchHistory';
 import { useStore } from '../store/useStore';

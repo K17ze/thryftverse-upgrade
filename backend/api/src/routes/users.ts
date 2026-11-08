@@ -1444,14 +1444,20 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
   const {startDate,endDate}=period;
 
   // The settled Co-Own trade tape is the canonical transaction ledger.
+  // C9: UK CGT acquisition cost includes fees and disposal proceeds are
+  // net of fees — the buyer pays notional + fee, the seller receives
+  // notional − fee (same convention the order path's tradeNet math uses),
+  // so each leg folds fee_gbp into the right side of the document.
   const buysResult = await db.query<{
     asset_id: string;
     total_gbp_minor: string | number;
+    fees_gbp_minor: string | number;
     units: string | number;
     execution_count: string | number;
   }>(
     `SELECT asset_id,
-            SUM(notional_gbp * 100)::bigint AS total_gbp_minor,
+            SUM((notional_gbp + COALESCE(fee_gbp, 0)) * 100)::bigint AS total_gbp_minor,
+            SUM(COALESCE(fee_gbp, 0) * 100)::bigint AS fees_gbp_minor,
             SUM(units)::int AS units,
             COUNT(*)::int AS execution_count
      FROM coown_trades
@@ -1463,11 +1469,13 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
   const sellsResult = await db.query<{
     asset_id: string;
     total_gbp_minor: string | number;
+    fees_gbp_minor: string | number;
     units: string | number;
     execution_count: string | number;
   }>(
     `SELECT asset_id,
-            SUM(notional_gbp * 100)::bigint AS total_gbp_minor,
+            SUM((notional_gbp - COALESCE(fee_gbp, 0)) * 100)::bigint AS total_gbp_minor,
+            SUM(COALESCE(fee_gbp, 0) * 100)::bigint AS fees_gbp_minor,
             SUM(units)::int AS units,
             COUNT(*)::int AS execution_count
      FROM coown_trades
@@ -1476,31 +1484,68 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
     [request.authUser.userId, period.startInclusive, period.endExclusive]
   );
 
-  // Get distributions in the tax year
+  // Get distributions in the tax year. C9: 'reinvest_failed' rows are
+  // declared income whose reinvestment leg failed — they belong on the
+  // document (as retained-cash-equivalent) rather than vanishing. The
+  // per-status breakdown lets the summary surface the failed subset
+  // honestly instead of merging it invisibly into the total.
   const distributionsResult = await db.query<{
     asset_id: string;
+    status: string;
     total_gbp_minor: string | number;
     count: string | number;
   }>(
     `SELECT asset_id,
+            status,
             SUM(amount_gbp_minor)::bigint AS total_gbp_minor,
             COUNT(*)::int AS count
      FROM coown_distributions
-     WHERE recipient_user_id = $1 AND status IN ('settled', 'reinvested', 'retained_cash')
+     WHERE recipient_user_id = $1 AND status IN ('settled', 'reinvested', 'retained_cash', 'reinvest_failed')
        AND settled_at >= $2 AND settled_at < $3
-     GROUP BY asset_id`,
+     GROUP BY asset_id, status`,
     [request.authUser.userId, period.startInclusive, period.endExclusive]
   );
 
+  const distributionsByAsset = new Map<
+    string,
+    { totalGbpMinor: number; count: number; reinvestFailedGbpMinor: number; reinvestFailedCount: number }
+  >();
+  let totalReinvestFailedGbpMinor = 0;
+  for (const row of distributionsResult.rows) {
+    const entry = distributionsByAsset.get(row.asset_id) ?? {
+      totalGbpMinor: 0,
+      count: 0,
+      reinvestFailedGbpMinor: 0,
+      reinvestFailedCount: 0,
+    };
+    const amount = Number(row.total_gbp_minor);
+    const count = Number(row.count);
+    entry.totalGbpMinor += amount;
+    entry.count += count;
+    if (row.status === 'reinvest_failed') {
+      entry.reinvestFailedGbpMinor += amount;
+      entry.reinvestFailedCount += count;
+      totalReinvestFailedGbpMinor += amount;
+    }
+    distributionsByAsset.set(row.asset_id, entry);
+  }
+
   const totalBuys = buysResult.rows.reduce((sum, r) => sum + Number(r.total_gbp_minor), 0);
+  const totalPurchaseFees = buysResult.rows.reduce((sum, r) => sum + Number(r.fees_gbp_minor), 0);
   const totalSells = sellsResult.rows.reduce((sum, r) => sum + Number(r.total_gbp_minor), 0);
-  const totalDistributions = distributionsResult.rows.reduce((sum, r) => sum + Number(r.total_gbp_minor), 0);
+  const totalSaleFees = sellsResult.rows.reduce((sum, r) => sum + Number(r.fees_gbp_minor), 0);
+  const totalDistributions = [...distributionsByAsset.values()].reduce((sum, r) => sum + r.totalGbpMinor, 0);
   const realizedResult = await db.query<{ realized_pnl_gbp_minor: string | number }>(
     `WITH RECURSIVE movements AS (
-       SELECT asset_id, created_at, id, 'buy'::text AS side, units::numeric AS units, unit_price_gbp::numeric AS price
+       -- C9: fee rides each leg — buy cost basis is units×price + fee,
+       -- sell proceeds are units×price − fee (the same net the order
+       -- path's tradeNet math applies per side).
+       SELECT asset_id, created_at, id, 'buy'::text AS side, units::numeric AS units,
+              unit_price_gbp::numeric AS price, COALESCE(fee_gbp, 0)::numeric AS fee
        FROM coown_trades WHERE buyer_id = $1 AND settlement_status = 'settled'
        UNION ALL
-       SELECT asset_id, created_at, id, 'sell'::text AS side, units::numeric AS units, unit_price_gbp::numeric AS price
+       SELECT asset_id, created_at, id, 'sell'::text AS side, units::numeric AS units,
+              unit_price_gbp::numeric AS price, COALESCE(fee_gbp, 0)::numeric AS fee
        FROM coown_trades WHERE seller_id = $1 AND settlement_status = 'settled'
      ), ordered AS (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY asset_id ORDER BY created_at, id, side) AS seq
@@ -1508,17 +1553,17 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
      ), cost_walk AS (
        SELECT asset_id, seq, created_at, side, units,
               CASE WHEN side = 'buy' THEN units ELSE -units END AS units_after,
-              CASE WHEN side = 'buy' THEN units * price ELSE 0 END AS cost_after,
+              CASE WHEN side = 'buy' THEN units * price + fee ELSE 0 END AS cost_after,
               0::numeric AS realized_minor
        FROM ordered WHERE seq = 1
        UNION ALL
        SELECT o.asset_id, o.seq, o.created_at, o.side, o.units,
               w.units_after + CASE WHEN o.side = 'buy' THEN o.units ELSE -o.units END,
-              CASE WHEN o.side = 'buy' THEN w.cost_after + o.units * o.price
+              CASE WHEN o.side = 'buy' THEN w.cost_after + o.units * o.price + o.fee
                    WHEN w.units_after > 0 THEN w.cost_after - (w.cost_after / w.units_after) * o.units
                    ELSE w.cost_after END,
               CASE WHEN o.side = 'sell' AND w.units_after > 0
-                   THEN o.units * (o.price - w.cost_after / w.units_after) * 100 ELSE 0 END
+                   THEN (o.units * o.price - o.fee - (w.cost_after / w.units_after) * o.units) * 100 ELSE 0 END
        FROM cost_walk w JOIN ordered o ON o.asset_id = w.asset_id AND o.seq = w.seq + 1
      )
      SELECT COALESCE(SUM(realized_minor), 0)::bigint AS realized_pnl_gbp_minor
@@ -1540,23 +1585,33 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
         totalSalesGbpMinor: totalSells,
         totalDistributionsGbpMinor: totalDistributions,
         realizedPnlGbpMinor: realizedPnl,
+        // C9: fee transparency — purchases are grossed up by the fee the
+        // buyer paid, sales are netted by the fee the seller paid, and
+        // reinvest_failed distributions surface as their own subtotal.
+        totalPurchaseFeesGbpMinor: totalPurchaseFees,
+        totalSaleFeesGbpMinor: totalSaleFees,
+        totalReinvestFailedGbpMinor,
       },
       purchases: buysResult.rows.map((r) => ({
         assetId: r.asset_id,
         totalGbpMinor: Number(r.total_gbp_minor),
+        feesGbpMinor: Number(r.fees_gbp_minor),
         units: Number(r.units),
         executionCount: Number(r.execution_count),
       })),
       sales: sellsResult.rows.map((r) => ({
         assetId: r.asset_id,
         totalGbpMinor: Number(r.total_gbp_minor),
+        feesGbpMinor: Number(r.fees_gbp_minor),
         units: Number(r.units),
         executionCount: Number(r.execution_count),
       })),
-      distributions: distributionsResult.rows.map((r) => ({
-        assetId: r.asset_id,
-        totalGbpMinor: Number(r.total_gbp_minor),
-        count: Number(r.count),
+      distributions: [...distributionsByAsset.entries()].map(([assetId, r]) => ({
+        assetId,
+        totalGbpMinor: r.totalGbpMinor,
+        count: r.count,
+        reinvestFailedGbpMinor: r.reinvestFailedGbpMinor,
+        reinvestFailedCount: r.reinvestFailedCount,
       })),
       generatedAt: new Date().toISOString(),
     },

@@ -89,6 +89,10 @@ export const editListingStyles = StyleSheet.create({
     minHeight: Control.row + Space.sm },
   fieldInputDisabled: {
     opacity: 0.5 },
+  /* Disabled treatment for the shared PriceInput — its own chrome has no
+     disabled variant, so the restricted-edit dim wraps the whole field. */
+  priceInputDisabledWrap: {
+    opacity: 0.5 },
   /* Whole-block mute for a field group whose control is closed by a
      parent state (offer floor while offers are off). */
   fieldMuted: {

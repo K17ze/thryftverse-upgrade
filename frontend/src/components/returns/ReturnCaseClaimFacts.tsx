@@ -94,7 +94,6 @@
  * renders nothing, because claiming a category the record never stated is the kind of
  * lie §11 is about.
  */
-
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CachedImage } from '../CachedImage';

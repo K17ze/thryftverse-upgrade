@@ -10,6 +10,7 @@ import { formatGbp } from '../lib/moneyFormat.js';
 import { startCoOwnRecurringOrderScheduler } from '../lib/coOwnRecurringScheduler.js';
 import { loadCoOwnWindowMetricsPage } from '../lib/coOwnWindowMetrics.js';
 import { publishRealtimeEvent } from '../lib/realtime.js';
+import { appendDomainEvent } from '../lib/domainOutbox.js';
 import { evaluateRisk } from '../lib/riskDecision.js';
 import {
   createAmlAlert,
@@ -1808,6 +1809,30 @@ app.get('/co-own/recurring-orders', async (request, reply) => {
   };
 });
 
+// C3: first-run timestamp must be computed in UTC — the scheduler
+// advances cadence with setUTCDate/setUTCMonth, so a server-local
+// setDate/setMonth here would shift the first execution by the host TZ
+// offset. Monthly clamps to the target month's last day (Jan 31 → Feb
+// 28/29), matching addFrequency in coOwnRecurringScheduler.ts.
+function nextRecurringExecutionUtc(
+  from: Date,
+  frequency: 'weekly' | 'biweekly' | 'monthly'
+): Date {
+  const next = new Date(from);
+  if (frequency === 'weekly') {
+    next.setUTCDate(next.getUTCDate() + 7);
+  } else if (frequency === 'biweekly') {
+    next.setUTCDate(next.getUTCDate() + 14);
+  } else {
+    const day = next.getUTCDate();
+    next.setUTCDate(1);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+    next.setUTCDate(Math.min(day, lastDay));
+  }
+  return next;
+}
+
 // POST /co-own/recurring-orders — create a recurring order
 app.post('/co-own/recurring-orders', async (request, reply) => {
   if (!request.authUser) {
@@ -1840,22 +1865,47 @@ app.post('/co-own/recurring-orders', async (request, reply) => {
     return { ok: false, error: capabilityError };
   }
 
-  const nextExecutionDate = new Date();
-  if (frequency === 'weekly') nextExecutionDate.setDate(nextExecutionDate.getDate() + 7);
-  else if (frequency === 'biweekly') nextExecutionDate.setDate(nextExecutionDate.getDate() + 14);
-  else nextExecutionDate.setMonth(nextExecutionDate.getMonth() + 1);
-
-  const result = await db.query<{
-    id: string;
-    next_execution_at: string;
-    created_at: string;
-  }>(
-    `INSERT INTO coown_recurring_orders
-       (user_id, asset_id, side, units_per_execution, frequency, next_execution_at, max_price_gbp_minor)
-     VALUES ($1, $2, 'buy', $3, $4, $5, $6)
-     RETURNING id, next_execution_at, created_at`,
-    [request.authUser.userId, assetId, unitsPerExecution, frequency, nextExecutionDate, maxPriceGbpMinor ?? null]
+  // C3: one ACTIVE schedule per (user, asset) — duplicate schedules would
+  // fire N identical buys every period. The partial unique index
+  // (migration 396) is the hard backstop; this check gives the honest 409.
+  const duplicateCheck = await db.query<{ id: string }>(
+    `SELECT id FROM coown_recurring_orders
+     WHERE user_id = $1 AND asset_id = $2 AND active = TRUE
+     LIMIT 1`,
+    [request.authUser.userId, assetId]
   );
+  if (duplicateCheck.rows.length > 0) {
+    reply.code(409);
+    return {
+      ok: false,
+      error: 'An active recurring order already exists for this asset — cancel it before creating another',
+      code: 'RECURRING_ORDER_EXISTS',
+    };
+  }
+
+  const nextExecutionDate = nextRecurringExecutionUtc(new Date(), frequency);
+
+  let result: { rows: Array<{ id: string; next_execution_at: string; created_at: string }> };
+  try {
+    result = await db.query<{ id: string; next_execution_at: string; created_at: string }>(
+      `INSERT INTO coown_recurring_orders
+         (user_id, asset_id, side, units_per_execution, frequency, next_execution_at, max_price_gbp_minor)
+       VALUES ($1, $2, 'buy', $3, $4, $5, $6)
+       RETURNING id, next_execution_at, created_at`,
+      [request.authUser.userId, assetId, unitsPerExecution, frequency, nextExecutionDate, maxPriceGbpMinor ?? null]
+    );
+  } catch (error) {
+    // Unique-index race: a concurrent create won — same honest 409.
+    if ((error as { code?: string }).code === '23505') {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'An active recurring order already exists for this asset — cancel it before creating another',
+        code: 'RECURRING_ORDER_EXISTS',
+      };
+    }
+    throw error;
+  }
 
   reply.code(201);
   return {
@@ -1875,7 +1925,10 @@ app.post('/co-own/recurring-orders', async (request, reply) => {
   };
 });
 
-// DELETE /co-own/recurring-orders/:id — cancel a recurring order
+// DELETE /co-own/recurring-orders/:id — cancel a recurring order.
+// C3: soft-delete stays (active=FALSE preserves execution history), but
+// an unmatched id — wrong id or another user's schedule — now answers
+// 404 instead of a silent {ok:true} that implied the cancel landed.
 app.delete('/co-own/recurring-orders/:id', async (request, reply) => {
   if (!request.authUser) {
     reply.code(401);
@@ -1885,13 +1938,77 @@ app.delete('/co-own/recurring-orders/:id', async (request, reply) => {
   const paramsSchema = z.object({ id: z.string().min(1) });
   const { id } = paramsSchema.parse(request.params);
 
-  await db.query(
+  const result = await db.query(
     `UPDATE coown_recurring_orders SET active = FALSE, updated_at = NOW() WHERE id = $1 AND user_id = $2`,
     [id, request.authUser.userId]
   );
 
+  if ((result.rowCount ?? 0) === 0) {
+    reply.code(404);
+    return { ok: false, error: 'Recurring order not found', code: 'RECURRING_ORDER_NOT_FOUND' };
+  }
 
   return { ok: true };
+});
+
+// GET /co-own/recurring-orders/:id/executions — durable per-run history
+// (C3). The scheduler writes one row per scheduled fire with its outcome;
+// this exposes them so clients can show "last N runs" and the real
+// failure reason instead of only the last_execution_* scalars.
+app.get('/co-own/recurring-orders/:id/executions', async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const paramsSchema = z.object({ id: z.string().min(1) });
+  const querySchema = z.object({
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+  });
+  const { id } = paramsSchema.parse(request.params);
+  const { limit } = querySchema.parse(request.query);
+
+  const ownerCheck = await db.query<{ id: string }>(
+    `SELECT id FROM coown_recurring_orders WHERE id = $1 AND user_id = $2 LIMIT 1`,
+    [id, request.authUser.userId]
+  );
+  if (ownerCheck.rows.length === 0) {
+    reply.code(404);
+    return { ok: false, error: 'Recurring order not found', code: 'RECURRING_ORDER_NOT_FOUND' };
+  }
+
+  const result = await db.query<{
+    id: string;
+    scheduled_for: string;
+    status: string;
+    order_id: string | null;
+    error_code: string | null;
+    error_message: string | null;
+    attempted_at: string;
+    completed_at: string | null;
+  }>(
+    `SELECT id, scheduled_for::text, status, order_id, error_code, error_message,
+            attempted_at::text, completed_at::text
+     FROM coown_recurring_order_executions
+     WHERE recurring_order_id = $1
+     ORDER BY scheduled_for DESC, attempted_at DESC
+     LIMIT $2`,
+    [id, limit]
+  );
+
+  return {
+    ok: true,
+    items: result.rows.map((row) => ({
+      id: row.id,
+      scheduledFor: row.scheduled_for,
+      status: row.status,
+      orderId: row.order_id,
+      errorCode: row.error_code,
+      errorMessage: row.error_message,
+      attemptedAt: row.attempted_at,
+      completedAt: row.completed_at,
+    })),
+  };
 });
 
 app.get('/co-own/policy', async () => ({
@@ -3906,7 +4023,16 @@ app.post('/co-own/assets/:assetId/orders/reserve', async (request, reply) => {
 
   const { assetId } = paramsSchema.parse(request.params);
   const payload = bodySchema.parse(request.body);
-  await ensureUserExists(payload.userId);
+  const authenticatedUserId = request.authUser?.userId;
+  if (!authenticatedUserId) {
+    reply.code(401);
+    return { ok: false, error: 'Authentication required' };
+  }
+  if (payload.userId !== authenticatedUserId) {
+    reply.code(403);
+    return { ok: false, error: 'Only the authenticated user can reserve against their account' };
+  }
+  await ensureUserExists(authenticatedUserId);
 
   // B10: Apply the unified capability policy. The reserve endpoint must reject
   // with the same market-state check used by the preview and place endpoints.
@@ -4323,7 +4449,16 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
 
   const { assetId } = paramsSchema.parse(request.params);
   const payload = bodySchema.parse(request.body);
-  await ensureUserExists(payload.userId);
+  const authenticatedUserId = request.authUser?.userId;
+  if (!authenticatedUserId) {
+    reply.code(401);
+    return { ok: false, error: 'Authentication required' };
+  }
+  if (payload.userId !== authenticatedUserId) {
+    reply.code(403);
+    return { ok: false, error: 'Only the authenticated user can place orders against their account' };
+  }
+  await ensureUserExists(authenticatedUserId);
 
   const idempotencyRequestHash = payload.idempotencyKey
     ? hashCoOwnOrderPayload({
@@ -4378,21 +4513,29 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
 
       if (commandInsert.rows.length === 0) {
         const existingCommand = await client.query<{
+          request_hash: string;
           status: string;
           order_id: string | null;
           response_status: number | null;
           response_body: Record<string, unknown> | null;
         }>(
           `
-            SELECT status, order_id, response_status, response_body
+            SELECT request_hash, status, order_id, response_status, response_body
             FROM coown_order_commands
             WHERE asset_id = $1 AND actor_id = $2 AND idempotency_key = $3
             LIMIT 1
+            FOR UPDATE
           `,
           [assetId, payload.userId, payload.idempotencyKey]
         );
 
         const existing = existingCommand.rows[0];
+        if (existing && existing.request_hash !== idempotencyRequestHash) {
+          throw createApiError(
+            'IDEMPOTENCY_KEY_REUSED',
+            'Idempotency key was already used with a different order payload'
+          );
+        }
         if (existing && (existing.status === 'acknowledged' || existing.status === 'completed')) {
           await client.query('ROLLBACK');
           reply.code(existing.response_status ?? 200);
@@ -4850,19 +4993,40 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
     // Expire old resting orders inside the same transaction that reads the
     // book. This prevents a GFD/GTC90 order from matching after its deadline
     // and releases the exact reservation once, before liquidity is selected.
-    const expiredOrders = await client.query<{ id: number }>(
+    // C2: each expiry also appends a durable domain-outbox event (same shape
+    // the 30s sweep emits) so the drain pipeline can notify the order owner —
+    // before this, inline expiries were silent while sweep expiries dead-
+    // lettered.
+    const expiredOrderRows = await client.query<{
+      id: number;
+      user_id: string;
+      side: 'buy' | 'sell';
+      remaining_units: number;
+      unit_price_gbp: string;
+    }>(
       `
-        UPDATE coOwn_orders
-        SET remaining_units = 0, status = 'cancelled', cancel_reason = 'expired', updated_at = NOW()
+        SELECT id, user_id, side, remaining_units, unit_price_gbp::text
+        FROM coOwn_orders
         WHERE asset_id = $1
           AND status IN ('open', 'partially_filled')
           AND expires_at IS NOT NULL
           AND expires_at <= NOW()
-        RETURNING id
+        ORDER BY id ASC
+        FOR UPDATE
       `,
       [assetId],
     );
-    if (expiredOrders.rows.length > 0) {
+    if (expiredOrderRows.rows.length > 0) {
+      const expiredIds = expiredOrderRows.rows.map((row) => row.id);
+      await client.query(
+        `
+          UPDATE coOwn_orders
+          SET remaining_units = 0, status = 'cancelled', cancel_reason = 'expired', updated_at = NOW()
+          WHERE id = ANY($1::bigint[])
+            AND status IN ('open', 'partially_filled')
+        `,
+        [expiredIds],
+      );
       await client.query(
         `
           UPDATE coown_order_reservations
@@ -4870,8 +5034,30 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
           WHERE placed_order_id = ANY($1::bigint[])
             AND status = 'placed'
         `,
-        [expiredOrders.rows.map((row) => row.id)],
+        [expiredIds],
       );
+
+      const expiredAtIso = new Date().toISOString();
+      for (const expiredOrder of expiredOrderRows.rows) {
+        await appendDomainEvent(client, {
+          aggregateType: 'coown_order',
+          aggregateId: `coown_order:${assetId}:${expiredOrder.id}`,
+          eventType: 'coown.order.expired',
+          payload: {
+            assetId,
+            orderId: expiredOrder.id,
+            userId: expiredOrder.user_id,
+            side: expiredOrder.side,
+            expiredQuantity: expiredOrder.remaining_units,
+            unitPriceGbp: Number(expiredOrder.unit_price_gbp),
+            reason: 'expired',
+            timestamp: expiredAtIso,
+          },
+          actorId: expiredOrder.user_id,
+          idempotencyKey: `coown_order_expired_${expiredOrder.id}`,
+          deduplicationKey: `coown_order_expired_${expiredOrder.id}`,
+        });
+      }
     }
 
     // SEP21-FIN-E: when the secondary market is not open (offering phase or
@@ -4884,6 +5070,7 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
       id: number;
       user_id: string;
       side: 'buy' | 'sell';
+      status: CoOwnOrderStatus;
       units: number;
       remaining_units: number;
       filled_units: number;
@@ -4897,6 +5084,7 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
           id,
           user_id,
           side,
+          status,
           units,
           remaining_units,
           filled_units,
@@ -4940,6 +5128,20 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
       ]
     )
     : { rows: [] as never[], rowCount: 0 };
+
+    // C2: resting-order fill outcomes collected inside the match loop and
+    // flushed to the domain outbox after it — one event per resting order
+    // per incoming order, never one per sub-fill.
+    const restingOrderEvents: Array<{
+      orderId: number;
+      userId: string;
+      side: 'buy' | 'sell';
+      eventType: 'coown.order.filled' | 'coown.order.partially_filled';
+      filledUnits: number;
+      totalFilledUnits: number;
+      remainingUnits: number;
+      unitPriceGbp: number;
+    }> = [];
 
     for (const resting of restingOrders.rows) {
       if (remainingUnits <= 0) {
@@ -5052,6 +5254,57 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
         `,
         [resting.id, restingReserve1zeUnits, restingReserveUnits]
       );
+
+      // C2: 'filled' always notifies the resting owner; 'partially_filled'
+      // notifies only on the first partial (open → partially_filled) so a
+      // working order doesn't emit one notification per incremental fill.
+      if (
+        restingStatus === 'filled' ||
+        (restingStatus === 'partially_filled' && resting.status === 'open')
+      ) {
+        restingOrderEvents.push({
+          orderId: resting.id,
+          userId: resting.user_id,
+          side: resting.side,
+          eventType: restingStatus === 'filled' ? 'coown.order.filled' : 'coown.order.partially_filled',
+          filledUnits: fillUnits,
+          totalFilledUnits: restingFilledAfter,
+          remainingUnits: Math.max(0, restingRemainingAfter),
+          unitPriceGbp: tradePrice,
+        });
+      }
+    }
+
+    // Flush resting-order fill events to the durable outbox (same
+    // transaction — they commit or roll back with the fills themselves).
+    const restingEventAtIso = new Date().toISOString();
+    for (const evt of restingOrderEvents) {
+      await appendDomainEvent(client, {
+        aggregateType: 'coown_order',
+        aggregateId: `coown_order:${assetId}:${evt.orderId}`,
+        eventType: evt.eventType,
+        payload: {
+          assetId,
+          orderId: evt.orderId,
+          userId: evt.userId,
+          side: evt.side,
+          filledUnits: evt.filledUnits,
+          totalFilledUnits: evt.totalFilledUnits,
+          remainingUnits: evt.remainingUnits,
+          unitPriceGbp: evt.unitPriceGbp,
+          counterpartyUserId: payload.userId,
+          timestamp: restingEventAtIso,
+        },
+        actorId: payload.userId,
+        idempotencyKey:
+          evt.eventType === 'coown.order.filled'
+            ? `coown_order_filled_${evt.orderId}`
+            : `coown_order_partial_${evt.orderId}`,
+        deduplicationKey:
+          evt.eventType === 'coown.order.filled'
+            ? `coown_order_filled_${evt.orderId}`
+            : `coown_order_partial_${evt.orderId}`,
+      });
     }
 
     if (
@@ -5139,6 +5392,44 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
       `,
       [incomingOrderId, persistedRemainingUnits, filledUnits, tradedFeeGbp, orderTotalGbp, orderStatus]
     );
+
+    // C2: the incoming order's own outcome — filled / partially_filled /
+    // rejected notify the placer through the outbox drain. A resting
+    // 'open' order stays silent: the 201 response already confirms it.
+    const incomingFinalStatus = incomingOrder.rows[0].status;
+    if (
+      incomingFinalStatus === 'filled' ||
+      incomingFinalStatus === 'partially_filled' ||
+      incomingFinalStatus === 'rejected'
+    ) {
+      await appendDomainEvent(client, {
+        aggregateType: 'coown_order',
+        aggregateId: `coown_order:${assetId}:${incomingOrder.rows[0].id}`,
+        eventType:
+          incomingFinalStatus === 'filled'
+            ? 'coown.order.filled'
+            : incomingFinalStatus === 'partially_filled'
+              ? 'coown.order.partially_filled'
+              : 'coown.order.rejected',
+        payload: {
+          assetId,
+          orderId: incomingOrder.rows[0].id,
+          userId: payload.userId,
+          side: payload.side,
+          orderType: payload.orderType,
+          filledUnits: incomingOrder.rows[0].filled_units,
+          remainingUnits: incomingOrder.rows[0].remaining_units,
+          unitPriceGbp: orderPriceGbp,
+          lastFillPriceGbp: lastExecutionPriceGbp,
+          notionalGbp: tradedNotionalGbp,
+          reason: incomingFinalStatus === 'rejected' ? 'protection_not_met' : null,
+          timestamp: new Date().toISOString(),
+        },
+        actorId: payload.userId,
+        idempotencyKey: `coown_order_${incomingFinalStatus}_${incomingOrder.rows[0].id}`,
+        deduplicationKey: `coown_order_${incomingFinalStatus}_${incomingOrder.rows[0].id}`,
+      });
+    }
 
     // Same versioned quote as above — never GBP×1000.
     const incomingReserve1zeUnits = payload.side === 'buy'
@@ -5528,6 +5819,10 @@ app.post('/co-own/assets/:assetId/orders', async (request, reply) => {
         details: apiError.details,
       };
     }
+    if (apiError?.code === 'IDEMPOTENCY_KEY_REUSED') {
+      reply.code(409);
+      return { ok: false, error: apiError.message, code: apiError.code };
+    }
 
     reply.code(500);
     return {
@@ -5625,11 +5920,14 @@ app.post('/co-own/assets/:assetId/orders/:orderId/cancel', async (request, reply
     const orderResult = await client.query<{
       id: number;
       user_id: string;
+      side: 'buy' | 'sell';
       status: CoOwnOrderStatus;
       filled_units: number;
+      remaining_units: number;
+      unit_price_gbp: string;
     }>(
       `
-        SELECT id, user_id, status, filled_units
+        SELECT id, user_id, side, status, filled_units, remaining_units, unit_price_gbp::text
         FROM coOwn_orders
         WHERE id = $1 AND asset_id = $2
         FOR UPDATE
@@ -5678,6 +5976,29 @@ app.post('/co-own/assets/:assetId/orders/:orderId/cancel', async (request, reply
       `,
       [orderId]
     );
+
+    // C2: durable cancel event → the outbox drain notifies the owner that
+    // the remaining units were released (same tx as the cancel itself).
+    await appendDomainEvent(client, {
+      aggregateType: 'coown_order',
+      aggregateId: `coown_order:${assetId}:${orderId}`,
+      eventType: 'coown.order.cancelled',
+      payload: {
+        assetId,
+        orderId,
+        userId,
+        side: order.side,
+        cancelledUnits: order.remaining_units,
+        filledUnits: order.filled_units,
+        unitPriceGbp: Number(order.unit_price_gbp),
+        reason: 'user',
+        timestamp: new Date().toISOString(),
+      },
+      actorId: userId,
+      idempotencyKey: `coown_order_cancelled_${orderId}`,
+      deduplicationKey: `coown_order_cancelled_${orderId}`,
+    });
+
     await client.query('COMMIT');
 
     // Publish a book-updated event so realtime subscribers refetch the
@@ -6025,6 +6346,26 @@ app.post('/co-own/assets/:assetId/buyout-offers', {
       });
     }
 
+    // C6: durable offer-opened event — the outbox drain fans out to every
+    // current holder (excluding the bidder) so they learn a buyout exists
+    // without polling the asset page.
+    await appendDomainEvent(client, {
+      aggregateType: 'coown_buyout_offer',
+      aggregateId: `coown_buyout_offer:${offerId}`,
+      eventType: 'coown.buyout.opened',
+      payload: {
+        offerId,
+        assetId,
+        bidderUserId: payload.bidderUserId,
+        offerPriceGbp: roundTo(payload.offerPriceGbp, 4),
+        targetUnits,
+        expiresAt,
+      },
+      actorId: payload.bidderUserId,
+      idempotencyKey: `coown_buyout_opened_${offerId}`,
+      deduplicationKey: `coown_buyout_opened_${offerId}`,
+    });
+
     await client.query('COMMIT');
 
     publishRealtimeEvent({
@@ -6163,15 +6504,39 @@ app.post('/co-own/buyout-offers/:offerId/accept', async (request, reply) => {
 
     const offerExpired = new Date(offer.expires_at).getTime() <= Date.now();
     if (offer.status !== 'open' || offerExpired) {
-      await client.query(
-        `
-          UPDATE coOwn_buyout_offers
-          SET status = CASE WHEN expires_at <= NOW() THEN 'expired' ELSE status END,
-              updated_at = NOW()
-          WHERE id = $1
-        `,
-        [offerId]
-      );
+      if (offerExpired && offer.status === 'open') {
+        // C6: the expiry transition must COMMIT — previously this UPDATE
+        // ran and was then rolled back, so an expired offer stayed 'open'
+        // forever and every later accept hit the same dead end. The
+        // durable event lets the outbox drain notify the bidder.
+        await client.query(
+          `
+            UPDATE coOwn_buyout_offers
+            SET status = 'expired', updated_at = NOW()
+            WHERE id = $1 AND status = 'open'
+          `,
+          [offerId]
+        );
+        await appendDomainEvent(client, {
+          aggregateType: 'coown_buyout_offer',
+          aggregateId: `coown_buyout_offer:${offerId}`,
+          eventType: 'coown.buyout.expired',
+          payload: {
+            offerId,
+            assetId: offer.asset_id,
+            bidderUserId: offer.bidder_user_id,
+            acceptedUnits: offer.accepted_units,
+            targetUnits: offer.target_units,
+            offerPriceGbp: Number(offer.offer_price_gbp),
+          },
+          actorId: offer.bidder_user_id,
+          idempotencyKey: `coown_buyout_expired_${offerId}`,
+          deduplicationKey: `coown_buyout_expired_${offerId}`,
+        });
+        await client.query('COMMIT');
+        reply.code(409);
+        return { ok: false, error: 'Buyout offer has expired' };
+      }
       await client.query('ROLLBACK');
       reply.code(409);
       return {
@@ -6430,6 +6795,28 @@ app.post('/co-own/buyout-offers/:offerId/accept', async (request, reply) => {
           acceptedUnits,
         },
         assessment: amlAssessment,
+      });
+    }
+
+    // C6: the offer just went fully subscribed — tell the bidder through
+    // the durable outbox (the per-acceptance notification above already
+    // fired for this holder's units).
+    if (nextStatus === 'settled') {
+      await appendDomainEvent(client, {
+        aggregateType: 'coown_buyout_offer',
+        aggregateId: `coown_buyout_offer:${offerId}`,
+        eventType: 'coown.buyout.settled',
+        payload: {
+          offerId,
+          assetId: offer.asset_id,
+          bidderUserId: offer.bidder_user_id,
+          acceptedUnits: nextAcceptedUnits,
+          targetUnits: offer.target_units,
+          offerPriceGbp: Number(offer.offer_price_gbp),
+        },
+        actorId: payload.holderUserId,
+        idempotencyKey: `coown_buyout_settled_${offerId}`,
+        deduplicationKey: `coown_buyout_settled_${offerId}`,
       });
     }
 
@@ -8319,5 +8706,93 @@ app.get('/co-own/seller/:userId/verification-demands', async (request, reply) =>
   };
 });
 
+// ── C6: buyout-offer expiry sweep ──────────────────────────────────────
+// expires_at was stored but nothing transitioned offers to 'expired' —
+// the only enforcement was the (previously rolled-back) accept-path
+// check. This sweep flips lapsed 'open' offers and emits the durable
+// event the outbox drain turns into the bidder notification. The
+// status='open' predicate makes concurrent sweeps idempotent: a second
+// updater re-evaluates the predicate after the row lock and matches 0
+// rows.
+async function sweepExpiredCoOwnBuyoutOffers(): Promise<number> {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const expired = await client.query<{
+      id: string;
+      asset_id: string;
+      bidder_user_id: string;
+      accepted_units: number;
+      target_units: number;
+      offer_price_gbp: string;
+    }>(
+      `
+        UPDATE coOwn_buyout_offers
+        SET status = 'expired', updated_at = NOW()
+        WHERE status = 'open' AND expires_at <= NOW()
+        RETURNING id, asset_id, bidder_user_id, accepted_units, target_units, offer_price_gbp::text
+      `
+    );
+
+    const expiredAtIso = new Date().toISOString();
+    for (const offer of expired.rows) {
+      await appendDomainEvent(client, {
+        aggregateType: 'coown_buyout_offer',
+        aggregateId: `coown_buyout_offer:${offer.id}`,
+        eventType: 'coown.buyout.expired',
+        payload: {
+          offerId: offer.id,
+          assetId: offer.asset_id,
+          bidderUserId: offer.bidder_user_id,
+          acceptedUnits: offer.accepted_units,
+          targetUnits: offer.target_units,
+          offerPriceGbp: Number(offer.offer_price_gbp),
+          timestamp: expiredAtIso,
+        },
+        actorId: offer.bidder_user_id,
+        idempotencyKey: `coown_buyout_expired_${offer.id}`,
+        deduplicationKey: `coown_buyout_expired_${offer.id}`,
+      });
+    }
+
+    await client.query('COMMIT');
+    return expired.rows.length;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// Same in-process scheduler posture as the recurring-order sweep above:
+// 60s interval + one startup tick, unref'd.
+function startCoOwnBuyoutExpiryScheduler(): () => void {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const expired = await sweepExpiredCoOwnBuyoutOffers();
+      if (expired > 0) {
+        app.log.info({ expired }, 'Co-Own buyout offers expired by sweep');
+      }
+    } catch (error) {
+      app.log.error({ err: error }, 'Co-Own buyout expiry sweep failed');
+    } finally {
+      running = false;
+    }
+  };
+  const timer = setInterval(() => void tick(), 60_000);
+  timer.unref?.();
+  const startup = setTimeout(() => void tick(), 20_000);
+  startup.unref?.();
+  return () => {
+    clearInterval(timer);
+    clearTimeout(startup);
+  };
+}
+
 startCoOwnRecurringOrderScheduler(app, db as import('pg').Pool);
+startCoOwnBuyoutExpiryScheduler();
 };

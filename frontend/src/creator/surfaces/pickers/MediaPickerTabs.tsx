@@ -8,7 +8,6 @@
  *
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
-
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Reanimated, {

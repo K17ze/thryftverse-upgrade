@@ -1288,6 +1288,266 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
     return;
   }
 
+  // ── Co-Own order lifecycle (parity C2) ──────────────────────────────
+  // Emitted by the order place/cancel paths (coOwn.ts) and the expiry
+  // sweep (coOwnOrderExpiryHandler.ts). Every variant notifies the order
+  // owner — payload.userId, with actorId as the fallback for the sweep's
+  // original payload shape which predates the userId field.
+  if (event.eventType.startsWith('coown.order.')) {
+    const payload = z.object({
+      assetId: z.string().min(2),
+      orderId: z.union([z.string(), z.number()]),
+      userId: z.string().min(2).optional(),
+      side: z.enum(['buy', 'sell']).optional(),
+      filledUnits: z.number().int().nonnegative().optional(),
+      totalFilledUnits: z.number().int().nonnegative().optional(),
+      remainingUnits: z.number().int().nonnegative().optional(),
+      cancelledUnits: z.number().int().nonnegative().optional(),
+      expiredQuantity: z.number().int().nonnegative().optional(),
+      unitPriceGbp: z.number().nonnegative().optional(),
+      notionalGbp: z.number().nonnegative().optional(),
+      reason: z.string().nullable().optional(),
+    }).parse(event.payload);
+
+    const notifyUserId = payload.userId ?? event.actorId;
+    if (!notifyUserId) return; // No deliverable target — complete, don't retry.
+
+    const orderIdText = String(payload.orderId);
+    const sideWord = payload.side === 'sell' ? 'sell' : 'buy';
+    const unitWord = (n: number) => `${n} unit${n === 1 ? '' : 's'}`;
+
+    let title: string;
+    let body: string;
+    let idemSuffix: string;
+    switch (event.eventType) {
+      case 'coown.order.filled':
+        title = 'Order filled';
+        body = `Your ${sideWord} order filled ${unitWord(payload.filledUnits ?? payload.totalFilledUnits ?? 0)}` +
+          `${payload.notionalGbp ? ` for ${formatGbpAmount(payload.notionalGbp)}` : ''}.`;
+        idemSuffix = 'filled';
+        break;
+      case 'coown.order.partially_filled':
+        title = 'Order partially filled';
+        body = `Your ${sideWord} order partially filled — ${unitWord(payload.filledUnits ?? 0)} executed, ` +
+          `${unitWord(payload.remainingUnits ?? 0)} still resting.`;
+        idemSuffix = 'partial';
+        break;
+      case 'coown.order.cancelled':
+        title = 'Order cancelled';
+        body = `Your ${sideWord} order was cancelled — ${unitWord(payload.cancelledUnits ?? payload.remainingUnits ?? 0)} released back to your balance.`;
+        idemSuffix = 'cancelled';
+        break;
+      case 'coown.order.expired':
+        title = 'Order expired';
+        body = `Your ${sideWord} order expired — ${unitWord(payload.expiredQuantity ?? payload.remainingUnits ?? 0)} released back to your balance.`;
+        idemSuffix = 'expired';
+        break;
+      case 'coown.order.rejected':
+        title = 'Order rejected';
+        body = 'Your order was rejected — the market moved past your protection price, so nothing was filled.';
+        idemSuffix = 'rejected';
+        break;
+      default:
+        throw new Error(`Unsupported co-own order event: ${event.eventType}`);
+    }
+
+    const orderNotification = {
+      userId: notifyUserId,
+      title,
+      body,
+      payload: {
+        event: event.eventType,
+        assetId: payload.assetId,
+        orderId: payload.orderId,
+        side: payload.side ?? null,
+        filledUnits: payload.filledUnits ?? null,
+        remainingUnits: payload.remainingUnits ?? null,
+        reason: payload.reason ?? null,
+      },
+      route: { screen: 'AssetDetail', params: { assetId: payload.assetId } },
+      // One notification per terminal/first-partial state per order — the
+      // emitter dedup keys use the same strings, so outbox replays and
+      // drain retries can never double-deliver.
+      idempotencyKey: `coown_order_${idemSuffix}_${orderIdText}`,
+      metadata: { outboxEventId: event.id },
+    };
+    if (event.eventType === 'coown.order.filled') {
+      await queueUserNotification({ ...orderNotification, eventType: 'coown_order_filled' });
+    } else if (event.eventType === 'coown.order.partially_filled') {
+      await queueUserNotification({ ...orderNotification, eventType: 'coown_order_partially_filled' });
+    } else if (event.eventType === 'coown.order.cancelled') {
+      await queueUserNotification({ ...orderNotification, eventType: 'coown_order_cancelled' });
+    } else if (event.eventType === 'coown.order.expired') {
+      await queueUserNotification({ ...orderNotification, eventType: 'coown_order_expired' });
+    } else {
+      await queueUserNotification({ ...orderNotification, eventType: 'coown_order_rejected' });
+    }
+    return;
+  }
+
+  // ── Co-Own syndicate lifecycle (parity C1/C11) ──────────────────────
+  // funded / executed / dissolved fan out to every pool member; the
+  // per-member idempotency key makes the fan-out exactly-once per member.
+  if (
+    event.eventType === 'coown.syndicate.funded' ||
+    event.eventType === 'coown.syndicate.executed' ||
+    event.eventType === 'coown.syndicate.dissolved'
+  ) {
+    const payload = z.object({
+      syndicateId: z.string().min(2),
+      assetId: z.string().min(2),
+      name: z.string().optional(),
+      reason: z.string().optional(),
+      executionDeadline: z.string().nullable().optional(),
+      allocations: z.array(z.object({
+        userId: z.string().min(2),
+        units: z.number().int().nonnegative(),
+      })).optional(),
+      refunds: z.array(z.object({
+        userId: z.string().min(2),
+        amountGbp: z.number().nonnegative(),
+        units: z.number().int().nonnegative(),
+      })).optional(),
+    }).parse(event.payload);
+
+    const memberRows = await db.query<{ user_id: string }>(
+      `SELECT user_id FROM coown_syndicate_members WHERE syndicate_id = $1`,
+      [payload.syndicateId],
+    );
+    const allocationByUser = new Map(
+      (payload.allocations ?? []).map((a) => [a.userId, a.units] as const),
+    );
+    const refundByUser = new Map(
+      (payload.refunds ?? []).map((r) => [r.userId, r] as const),
+    );
+    const poolName = payload.name ? ` "${payload.name}"` : '';
+
+    for (const member of memberRows.rows) {
+      let title: string;
+      let body: string;
+      if (event.eventType === 'coown.syndicate.funded') {
+        title = 'Pool fully funded';
+        body = `The co-own pool${poolName} reached its funding target — the organizer can now execute the pooled buy.` +
+          (payload.executionDeadline
+            ? ` If it isn't executed by ${new Date(payload.executionDeadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, every commitment is refunded automatically.`
+            : '');
+      } else if (event.eventType === 'coown.syndicate.executed') {
+        const units = allocationByUser.get(member.user_id) ?? 0;
+        title = 'Pooled buy executed';
+        body = units > 0
+          ? `The co-own pool${poolName} executed its pooled buy — you received ${units} unit${units === 1 ? '' : 's'} of the asset.`
+          : `The co-own pool${poolName} executed its pooled buy — units were allocated pro-rata to members.`;
+      } else {
+        const refund = refundByUser.get(member.user_id);
+        title = 'Pool dissolved — commitment refunded';
+        body = refund && refund.amountGbp > 0
+          ? `The co-own pool${poolName} was dissolved (${payload.reason === 'deadline' ? 'deadline reached' : 'closed by the organizer'}) — your commitment of ${formatGbpAmount(refund.amountGbp)} was returned to your balance.`
+          : `The co-own pool${poolName} was dissolved — any commitment you held was returned to your balance.`;
+      }
+
+      const syndicateNotification = {
+        userId: member.user_id,
+        title,
+        body,
+        payload: {
+          event: event.eventType,
+          syndicateId: payload.syndicateId,
+          assetId: payload.assetId,
+          allocatedUnits: allocationByUser.get(member.user_id) ?? null,
+          refundedAmountGbp: refundByUser.get(member.user_id)?.amountGbp ?? null,
+        },
+        route: { screen: 'CoOwnHub' },
+        idempotencyKey: `coown_syn_${event.eventType === 'coown.syndicate.funded' ? 'funded' : event.eventType === 'coown.syndicate.executed' ? 'executed' : 'dissolved'}_${payload.syndicateId}_${member.user_id}`,
+        metadata: { outboxEventId: event.id },
+      };
+      if (event.eventType === 'coown.syndicate.funded') {
+        await queueUserNotification({ ...syndicateNotification, eventType: 'coown_syndicate_funded' });
+      } else if (event.eventType === 'coown.syndicate.executed') {
+        await queueUserNotification({ ...syndicateNotification, eventType: 'coown_syndicate_executed' });
+      } else {
+        await queueUserNotification({ ...syndicateNotification, eventType: 'coown_syndicate_dissolved' });
+      }
+    }
+    return;
+  }
+
+  // ── Co-Own buyout lifecycle (parity C6) ─────────────────────────────
+  // opened fans out to current holders (excluding the bidder); expired and
+  // settled notify the bidder.
+  if (
+    event.eventType === 'coown.buyout.opened' ||
+    event.eventType === 'coown.buyout.expired' ||
+    event.eventType === 'coown.buyout.settled'
+  ) {
+    const payload = z.object({
+      offerId: z.string().min(2),
+      assetId: z.string().min(2),
+      bidderUserId: z.string().min(2),
+      acceptedUnits: z.number().int().nonnegative().optional(),
+      targetUnits: z.number().int().nonnegative().optional(),
+      offerPriceGbp: z.number().nonnegative().optional(),
+    }).parse(event.payload);
+
+    const assetRow = await db.query<{ title: string }>(
+      `SELECT title FROM coOwn_assets WHERE id = $1 LIMIT 1`,
+      [payload.assetId],
+    );
+    const assetTitle = assetRow.rows[0]?.title ?? 'a co-own asset';
+
+    if (event.eventType === 'coown.buyout.opened') {
+      const holderRows = await db.query<{ user_id: string }>(
+        `SELECT user_id FROM coOwn_holdings
+         WHERE asset_id = $1 AND units_owned > 0 AND user_id <> $2`,
+        [payload.assetId, payload.bidderUserId],
+      );
+      for (const holder of holderRows.rows) {
+        await queueUserNotification({
+          userId: holder.user_id,
+          title: 'Buyout offer on your asset',
+          body: `Someone offered ${payload.offerPriceGbp ? `${formatGbpAmount(payload.offerPriceGbp)} per unit` : 'a buyout price'} for up to ${payload.targetUnits ?? '?'} units of ${assetTitle}. You can accept from the asset page before it expires.`,
+          eventType: 'coown_buyout_opened',
+          payload: {
+            event: 'coown.buyout.opened',
+            offerId: payload.offerId,
+            assetId: payload.assetId,
+            offerPriceGbp: payload.offerPriceGbp ?? null,
+            targetUnits: payload.targetUnits ?? null,
+          },
+          route: { screen: 'AssetDetail', params: { assetId: payload.assetId } },
+          idempotencyKey: `coown_buyout_opened_${payload.offerId}_${holder.user_id}`,
+          metadata: { outboxEventId: event.id },
+        });
+      }
+      return;
+    }
+
+    // expired / settled → notify the bidder.
+    const isSettled = event.eventType === 'coown.buyout.settled';
+    const buyoutNotification = {
+      userId: payload.bidderUserId,
+      title: isSettled ? 'Buyout offer fully accepted' : 'Buyout offer expired',
+      body: isSettled
+        ? `Your buyout offer on ${assetTitle} was fully accepted — the units are being transferred to you.`
+        : `Your buyout offer on ${assetTitle} expired${payload.acceptedUnits ? ` after ${payload.acceptedUnits} of ${payload.targetUnits ?? '?'} units were accepted` : ' with no acceptances'}.`,
+      payload: {
+        event: event.eventType,
+        offerId: payload.offerId,
+        assetId: payload.assetId,
+        acceptedUnits: payload.acceptedUnits ?? null,
+        targetUnits: payload.targetUnits ?? null,
+      },
+      route: { screen: 'AssetDetail', params: { assetId: payload.assetId } },
+      idempotencyKey: `coown_buyout_${isSettled ? 'settled' : 'expired'}_${payload.offerId}`,
+      metadata: { outboxEventId: event.id },
+    };
+    if (isSettled) {
+      await queueUserNotification({ ...buyoutNotification, eventType: 'coown_buyout_settled' });
+    } else {
+      await queueUserNotification({ ...buyoutNotification, eventType: 'coown_buyout_expired' });
+    }
+    return;
+  }
+
   throw new Error(`Unsupported domain outbox event: ${event.eventType}`);
 }
 

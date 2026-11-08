@@ -2,14 +2,15 @@
  * ProductCard — stable, image-first marketplace card.
  * Geometry is reserved before media loads to prevent masonry reflow.
  */
-
 import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, Text, Pressable, ActivityIndicator } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../theme/ThemeContext';
 import { AppIcon } from './common/AppIcon';
 import { Motion } from '../theme/motionTokens';
 import { AnimatedPressable } from './AnimatedPressable';
 import { CachedImage } from './CachedImage';
+import { SharedTransitionView } from './SharedTransitionView';
 import { AnimatedHeart } from './AnimatedHeart';
 import { ImageEmptyGraphic } from './ImageEmptyGraphic';
 import { useStore } from '../store/useStore';
@@ -27,14 +28,13 @@ import { recordMeasuredMediaRatio, useMeasuredMediaRatio } from '../utils/measur
 import { useRenderTrace } from '../performance/renderTrace';
 import { SustainabilityBadge } from './product/SustainabilityBadge';
 import type { DiscoveryListingSummary } from '../contracts/DiscoveryListingSummary';
-
 import { AvatarSize, Control, FontFamily, HitSlop, LetterSpacing, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { synthesizeListingIdentity } from '../services/listingMapper';
 import { recordPromotionClick } from '../services/promotionsApi';
 import { discoveryGallery } from '../presentation/discoveryGallery';
 import { DiscoveryMediaPager } from './discover/DiscoveryMediaPager';
-import { IconSize } from '../theme/iconTokens';
+import { IconHitTarget, IconSize } from '../theme/iconTokens';
 
 /** Shared text-shadow offset for glyph legibility on media surfaces.
  *  Extracted so all on-media glyphs use the same offset geometry. */
@@ -93,7 +93,6 @@ function ProductCardBase({
   const toggleFav = useStore((state) => state.toggleWishlist);
   const { saved: isSaved, pending: savePending, toggle: toggleSaved } = useProductSave(item.id);
   const { show } = useToast();
-  const haptic = useHaptic();
   const { requireAuth } = useSignupWall();
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const reducedMotionEnabled = useReducedMotion();
@@ -140,10 +139,10 @@ function ProductCardBase({
 
   const handleToggleFav = () => {
     if (!requireAuth('save_item')) return;
-    haptic.light();
+    // Haptic owned by AnimatedHeart — 'like' pattern on save, light on
+    // unsave. Card-level taps here would double-fire.
     toggleFav(item.id);
     if (!isFav) {
-      haptic.success();
       show('Added to wishlist', 'success');
     }
   };
@@ -278,7 +277,11 @@ function ProductCardBase({
             <AnimatedHeart
               isActive={isFav}
               onToggle={handleToggleFav}
-              size={IconSize.standard}
+              // DEP-012's measured card glyph is 24dp — IconSize.lg is the
+              // scale's 24pt stop; the wrapping actionHitTarget + the
+              // heart's own hitSlop keep the touch pad at the 48dp
+              // preferred target.
+              size={IconSize.lg}
               activeColor={colors.dangerText}
               inactiveColor={colors.scrimTextPrimary}
             />
@@ -289,8 +292,9 @@ function ProductCardBase({
       {/* Info — Product tile metadata budget (audit §02 / PRODUCT_TILE_METADATA_BUDGET):
             media + title/brand (one restrained line) + price + one state marker.
             No stacking of price + old price + discount + likes + size + seller +
-            badge + shipping + AI reason + availability. The -X% badge on the
-            media is the single deal signal; the original price, likes count,
+            badge + shipping + AI reason + availability. The fixed micro
+            price-tag glyph in the price row is the single deal signal
+            (DEP-010/014); the original price, likes count,
             and size are available on the PDP, not on every discovery tile.
             Identity synthesis (Phase 5 WP7): brand + title, or clean title,
             or category-based fallback. Never shows "Unknown brand/size". */}
@@ -430,7 +434,9 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     // Fixed white ink — the scrim is always dark, so a theme text token
     // (black in dark mode) would render invisible.
     color: colors.scrimTextPrimary,
-    letterSpacing: 1.2,
+    // Uppercase chrome gets the measured caps band — the one value this
+    // system permits all-caps text (2026-11-05 letter-spacing adoption).
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase' },
   // Video indicator — small dark circle with a white play glyph, upper-right.
   // Subtle (24pt) but discoverable; only cards whose media includes a
@@ -575,18 +581,20 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     // or saturated background, so a theme text token (black in dark mode)
     // would be invisible.
     color: colors.scrimTextPrimary,
-    letterSpacing: 0.3,
+    letterSpacing: LetterSpacing.caps,
     textTransform: 'uppercase',
     fontVariant: ['tabular-nums'] } });
 
 // ============================================================================
 // PRODUCT DISCOVERY TILE — lightweight masonry tile for FlashList v2
 // ============================================================================
-// A recycling-safe discovery tile: media + price + optional condition badge.
-// No seller row, no full badge cascade, no description, no shipping info.
-// Photo inspection shares Home's pager; listing/media identity keys isolate
-// page state when FlashList recycles a cell. Honours the product
-// tile metadata budget (audit §02): media + title + price + one state marker.
+// A recycling-safe discovery tile: media (with bottom scrim + on-image price,
+// DEP-008/011/014) + sold overlay (DEP-009) + optional save control + a quiet
+// title line. No seller row, no full badge cascade, no description, no
+// shipping info. Photo inspection shares Home's pager; listing/media identity
+// keys isolate page state when FlashList recycles a cell. Honours the product
+// tile metadata budget (audit §02): media + title + one state marker — the
+// price now lives on the media like every reference card.
 
 interface ProductDiscoveryTileProps {
   /** Accepts the mock-data `Listing` or the production `DiscoveryListingSummary`
@@ -662,6 +670,18 @@ function ProductDiscoveryTileBase({
     item.price != null && Number.isFinite(item.price)
       ? formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })
       : null;
+  // Price drop — same truth rule the full card uses: a genuine numeric
+  // originalPrice above the asking price. Encoded on-media as the fixed
+  // 12dp price-tag glyph beside the struck-through original (DEP-010/014),
+  // never as a corner badge and never as a fabricated percentage.
+  const hasPriceDrop =
+    item.price != null &&
+    typeof item.originalPrice === 'number' &&
+    item.originalPrice > item.price;
+  const originalPriceLabel =
+    hasPriceDrop && typeof item.originalPrice === 'number'
+      ? formatFromFiat(item.originalPrice, 'GBP', { displayMode: 'fiat' })
+      : null;
   // Use getListingCoverUri to always pick an image (not a video) — ExpoImage
   // cannot render video URIs, and the discovery tile is image-only.
   const primaryImage = getListingCoverUri(item.images ?? [], '');
@@ -676,15 +696,20 @@ function ProductDiscoveryTileBase({
   // "Do not rely on cover blindly"). Converted to ExpoImage's
   // `contentPosition` format — the same mechanism CachedImage uses.
   const focalPoint = getCategoryFocalPoint(item.category);
+  // Browse → PDP shared-element tag — mirrors HomeDiscoveryCard exactly:
+  // single-image, non-gallery tiles only (the pager's active page is
+  // ambiguous, so it stays untagged). The PDP media stage tags its first
+  // image `image-${objectId}-0`; `item.id` is the same listing id at both
+  // ends, and the tile's cover URI is the same first image
+  // `mediaFromListing` resolves on the detail side.
+  const sharedTag =
+    !hasGallery && primaryMedia?.kind === 'image' && primaryImage.length > 0
+      ? `image-${item.id}-0`
+      : undefined;
 
-  // Sold badge — the only state marker the tile keeps. Sits over the
-  // media on the semantic `overlay` scrim; label text is fixed white
-  // because the overlay is always dark and no semantic on-scrim text
-  // token exists. Condition (Very good / Good / …) is no longer shown
-  // on cards — it stays available in the item detail screens.
-  const conditionBadge = item.isSold
-    ? { label: 'Sold', bg: colors.overlay }
-    : null;
+  // Condition (Very good / Good / …) is not shown on cards — it stays
+  // available in the item detail screens. Sold is a full-bleed media
+  // overlay (DEP-009), rendered inside the media frame below.
 
   const handleSavePress = useCallback(
     (e: { stopPropagation?: () => void; preventDefault?: () => void }) => {
@@ -717,8 +742,9 @@ function ProductDiscoveryTileBase({
     else onPress(initialMediaUri);
   }, [item.promotionId, onPress]);
 
-  const itemLabel = [item.disclosure, item.title, priceLabel ?? 'price unavailable', item.condition,
-    item.isSold ? 'Sold' : null, isSaved ? 'Saved' : null].filter(Boolean).join(', ');
+  const itemLabel = [item.disclosure, item.title, priceLabel ?? 'price unavailable',
+    hasPriceDrop && originalPriceLabel ? `discounted from ${originalPriceLabel}` : null,
+    item.condition, item.isSold ? 'Sold' : null, isSaved ? 'Saved' : null].filter(Boolean).join(', ');
 
   return (
     <AnimatedPressable
@@ -739,6 +765,7 @@ function ProductDiscoveryTileBase({
             media={gallery} width={tileWidth} height={tileWidth / ratio} title={item.title}
             onOpen={handleTilePress} onLongPress={onLongPress} onCoverLoad={handleMediaLoad} />
         ) : primaryImage ? (
+          <SharedTransitionView style={StyleSheet.absoluteFill} sharedTransitionTag={sharedTag}>
           <CachedImage
             uri={primaryImage}
             style={StyleSheet.absoluteFill}
@@ -753,6 +780,7 @@ function ProductDiscoveryTileBase({
             priority="high"
             onLoad={handleMediaLoad}
           />
+          </SharedTransitionView>
         ) : (
           // Missing media — a quiet tonal block with a single muted glyph.
           // The full ImageEmptyGraphic treatment (gradient, stripes, icon
@@ -763,10 +791,41 @@ function ProductDiscoveryTileBase({
             <AppIcon name="shirt-outline" size="compact" color="textMuted" decorative />
           </View>
         )}
-        {conditionBadge ? (
-          <View style={[tileStyles.conditionBadge, { backgroundColor: conditionBadge.bg }]}>
-            <Text style={tileStyles.conditionText}>{conditionBadge.label}</Text>
+        {/* Sold — DEP-009: a full-bleed overlay with a centered label, not a
+            corner badge. The media stays recognisable under the scrim; the
+            same treatment the closet mosaic and the full card ship. */}
+        {item.isSold ? (
+          <View style={tileStyles.soldOverlay}>
+            <Text style={tileStyles.soldLabel}>Sold</Text>
           </View>
+        ) : null}
+        {/* Bottom scrim + on-image price — DEP-008/011/014: the references
+            reserve no permanent text height for money; the price rides the
+            media on a bottom gradient (8dp side inset, 10dp off the bottom
+            edge — both published Space rungs), with the discount encoded as
+            the fixed 12dp price-tag glyph beside the struck-through original
+            (DEP-010 `discountPriceTagSmall`). Same grammar the closet mosaic
+            and the look/poster/moodboard tiles already paint. */}
+        {!item.isSold && priceLabel ? (
+          <>
+            <LinearGradient
+              colors={['transparent', colors.mediaOverlayScrim]}
+              locations={[0.5, 1]}
+              style={tileStyles.bottomScrim}
+              pointerEvents="none"
+            />
+            <View style={[tileStyles.priceOverlay, hasGallery && tileStyles.priceOverlayClearPager]} pointerEvents="none">
+              <View style={tileStyles.priceRowOnMedia}>
+                {hasPriceDrop ? (
+                  <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
+                ) : null}
+                <Text style={tileStyles.priceOnMedia} numberOfLines={1}>{priceLabel}</Text>
+                {hasPriceDrop && originalPriceLabel ? (
+                  <Text style={tileStyles.priceWasOnMedia} numberOfLines={1}>{originalPriceLabel}</Text>
+                ) : null}
+              </View>
+            </View>
+          </>
         ) : null}
         {showSaveButton ? (
           <Pressable
@@ -783,7 +842,9 @@ function ProductDiscoveryTileBase({
             <AppIcon
               concept="bookmark"
               variant={isSaved ? 'filled' : 'outline'}
-              size="standard"
+              // DEP-012: the references' card favourite is a 24dp glyph —
+              // `lg` is the scale's 24pt stop.
+              size="lg"
               color={isSaved ? 'brand' : 'scrimTextPrimary'}
               glyphStyle={[tileStyles.saveGlyph, { textShadowColor: colors.shadow }]}
               decorative
@@ -791,10 +852,13 @@ function ProductDiscoveryTileBase({
           </Pressable>
         ) : null}
       </View>
-      {/* Metadata hangs off the media's bottom edge, Depop-style: the price
-          leads (it's the actionable signal on a marketplace tile), the title
-          follows as a quiet single-line label. No eyebrow stack, no seller
-          row, no badge cascade — media + price + name is the whole budget. */}
+      {/* Metadata hangs off the media's bottom edge. The price moved ONTO
+          the media (DEP-008/011/014 — the references reserve no permanent
+          text height for money), so what remains below is identity only:
+          the paid-placement disclosure when the server stamped one, then
+          the title as a quiet single-line label. No eyebrow stack, no
+          seller row, no badge cascade — media + on-image price + name is
+          the whole budget. */}
       <View style={tileStyles.info} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
         accessibilityLabel={hasGallery ? itemLabel : undefined}
         accessibilityHint={hasGallery ? 'Opens item details' : undefined}
@@ -804,9 +868,6 @@ function ProductDiscoveryTileBase({
             sponsorship from isBumped or any local state. */}
         {item.disclosure ? (
           <Text style={tileStyles.disclosureLabel}>{item.disclosure}</Text>
-        ) : null}
-        {priceLabel ? (
-          <Text style={tileStyles.price}>{priceLabel}</Text>
         ) : null}
         <Text style={tileStyles.title} numberOfLines={1}>{item.title}</Text>
       </View>
@@ -832,35 +893,84 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
   mediaEmpty: {
     alignItems: 'center',
     justifyContent: 'center' },
-  conditionBadge: {
+  // Bottom scrim — DEP-008's bottom-band gradient, interpolated between the
+  // legacy card's 60%-of-media band and the modular tile's fixed 40dp band;
+  // the stagger's sibling tiles already paint the same bottom-half ramp and
+  // the scrim exists solely to make the on-image price legible.
+  bottomScrim: {
+    ...StyleSheet.absoluteFill },
+  // On-image price strip — DEP-011's measured inset: 8dp from the media's
+  // side edges (Space.sm) and 10dp off the bottom edge (Space.smPlus); both
+  // are published Space rungs, so the measured geometry lands on the scale.
+  priceOverlay: {
     position: 'absolute',
-    bottom: Space.xs,
-    left: Space.xs,
-    height: 20,
-    paddingHorizontal: Space.xsSm,
-    borderRadius: Radius.md,
+    left: Space.sm,
+    right: Space.sm,
+    bottom: Space.smPlus },
+  // Gallery tiles reserve the pager counter's corner — the "NN / NN" chip
+  // sits bottom-right (~56pt incl. its own insets); the price row wraps
+  // inside the narrower measure instead of colliding with it.
+  priceOverlayClearPager: {
+    right: Space.xxl + Space.sm },
+  priceRowOnMedia: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+    flexWrap: 'wrap' },
+  // priceGrid (15/21/600, tabular) — the published dense-grid money role.
+  // DEP-067 notes Depop's price emphasis comes through weight and a pinned
+  // row rather than a larger type rung, and priceGrid is the role the
+  // marketplace already uses for this exact job.
+  priceOnMedia: {
+    fontSize: TypographyV2.priceGrid.size,
+    lineHeight: TypographyV2.priceGrid.lineHeight,
+    fontFamily: TypographyV2.priceGrid.fontFamily,
+    color: colors.scrimTextPrimary,
+    letterSpacing: TypographyV2.priceGrid.letterSpacing,
+    fontVariant: ['tabular-nums'],
+    textShadowColor: colors.overlay,
+    textShadowOffset: GLYPH_TEXT_SHADOW_OFFSET,
+    textShadowRadius: 3 },
+  // Struck original — meta rung, secondary on-scrim ink, line-through.
+  // The discount itself is encoded by the 12dp price-tag glyph beside it
+  // (DEP-010), never as a fabricated percentage badge.
+  priceWasOnMedia: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.scrimTextSecondary,
+    textDecorationLine: 'line-through',
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontVariant: ['tabular-nums'],
+    textShadowColor: colors.overlay,
+    textShadowOffset: GLYPH_TEXT_SHADOW_OFFSET,
+    textShadowRadius: 3 },
+  // Sold — DEP-009: a full-bleed overlay with a centered label, never a
+  // corner badge. `overlay` is the semantic media scrim; the label rides it
+  // in fixed on-scrim white.
+  soldOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center' },
-  // Fixed white ink — the badge always sits on the dark `overlay` scrim or
-  // the saturated `success` green, so a theme text token (black in dark
-  // mode) would render invisible. Mirrors the ProductCard convention.
-  conditionText: {
+  soldLabel: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.scrimTextPrimary,
     letterSpacing: LetterSpacing.caps,
-    textTransform: 'uppercase',
-    fontVariant: ['tabular-nums'] },
-  // Save button — transparent 44pt hit target (AGENTS.md §4: separate hit
-  // area from visible shape) with a glyph that legibility comes from the
-  // shadow, not from decorative circular chrome. Top-right over the media.
+    textTransform: 'uppercase' },
+  // Save button — transparent hit target (DEP-012/DEP-063: the references'
+  // card favourite sits under a 48dp pad — IconHitTarget.preferred — while
+  // the glyph stays small, DEP-010's per-card-density glyph ladder) with no
+  // resting background plate; legibility comes from the glyph shadow, not
+  // from decorative circular chrome. Top-right over the media.
   saveHitTarget: {
     position: 'absolute',
     top: Space.xs,
     right: Space.xs,
-    width: Control.hit,
-    height: Control.hit,
+    width: IconHitTarget.preferred,
+    height: IconHitTarget.preferred,
     alignItems: 'center',
     justifyContent: 'center' },
   savePressed: {
@@ -890,17 +1000,6 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
-    letterSpacing: TypographyV2.meta.letterSpacing },
-  // Price — bodyStrong (15/600, tabular). It leads the metadata block
-  // (Depop order: price then name) and is the one element allowed to
-  // carry real weight under the media. Same price grammar the home,
-  // browse, and flagship cards ship.
-  price: {
-    fontSize: TypographyV2.priceGrid.size,
-    lineHeight: TypographyV2.priceGrid.lineHeight,
-    fontFamily: TypographyV2.priceGrid.fontFamily,
-    color: colors.textPrimary,
-    letterSpacing: TypographyV2.priceGrid.letterSpacing,
-    fontVariant: ['tabular-nums'] } });
+    letterSpacing: TypographyV2.meta.letterSpacing } });
 
 export default ProductCard;

@@ -14,7 +14,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/07 §2.4.
  */
-
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Reanimated, {

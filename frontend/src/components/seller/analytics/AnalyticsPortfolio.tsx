@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { FlagshipMetricLine } from '../../flagship';
 import type { SellerAnalyticsModel } from './useSellerAnalytics';
+import { groupedNumber } from '../../../utils/currency';
 
 export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
   const {
@@ -49,8 +50,8 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
                     stage.value == null
                       ? 'Unavailable'
                       : stepConversion != null
-                        ? `${stage.value.toLocaleString()} · ${stepConversion}%`
-                        : stage.value.toLocaleString()
+                        ? `${groupedNumber(stage.value, 0)} · ${stepConversion}%`
+                        : groupedNumber(stage.value, 0)
                   }
                   separated={idx > 0}
                 />

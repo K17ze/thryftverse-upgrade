@@ -47,7 +47,6 @@ vi.mock('../components/AnimatedPressable', () => ({
   AnimatedPressable: (props: Record<string, unknown>) =>
     React.createElement('animated-pressable', props),
 }));
-
 import { DiscoverySectionHeader } from '../components/discover/DiscoverySectionHeader';
 
 // ── Fixtures ──

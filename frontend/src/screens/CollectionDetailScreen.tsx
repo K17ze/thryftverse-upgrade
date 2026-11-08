@@ -5,9 +5,9 @@ import {
   Pressable,
   StyleSheet,
   StatusBar,
-  RefreshControl,
   useWindowDimensions,
   ScrollView } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, {
@@ -28,7 +28,7 @@ import { openProductDetail } from '../platform/product/openProductDetail';
 import { useStore } from '../store/useStore';
 import { useBackendData } from '../context/BackendDataContext';
 import { EmptyState } from '../components/EmptyState';
-import {useCollectionMembers} from '../hooks/useCollectionMembers';
+import { useCollectionMembers } from '../hooks/useCollectionMembers';
 import { RefreshIndicator } from '../components/RefreshIndicator';
 import { ClosetMediaMosaic } from '../components/closet/ClosetMediaMosaic';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -243,7 +243,7 @@ export default function CollectionDetailScreen() {
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor="transparent"
@@ -608,7 +608,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
   coverMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     marginTop: Space.xs },
   coverMetaDot: {
     fontSize: TypographyV2.meta.size,
@@ -653,7 +653,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
   noCoverMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     marginTop: Space.xxs },
   noCoverMetaDot: {
     fontSize: TypographyV2.meta.size,
@@ -680,7 +680,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
   privacyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xxs,
     borderRadius: Radius.full,
@@ -692,7 +692,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
   privacyBadgeOutline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     paddingHorizontal: Space.xsSm,
     paddingVertical: Space.xxs,
     borderRadius: Radius.full,
@@ -741,7 +741,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    marginBottom: Space.md - 2,
+    marginBottom: Space.smMd,
     paddingHorizontal: Space.md },
   moreCard: {
     width: Space.xxl * 2 + Control.hit },

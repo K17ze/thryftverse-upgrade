@@ -1,193 +1,75 @@
 import { fetchJson } from '../lib/apiClient';
+import type {
+  ListNotificationDevicesResponse,
+  NotificationActorRef,
+  NotificationAttentionLevel,
+  NotificationDevice,
+  NotificationEvent,
+  NotificationEventType,
+  NotificationEventV2,
+  NotificationEventsResponse,
+  NotificationObjectRef,
+  NotificationPreferencesResponse,
+  NotificationPreferencesUpdate,
+  NotificationPreviewPolicy,
+  NotificationPriority,
+  NotificationQuietHoursPatch,
+  NotificationRoute,
+  NotificationRouteAction,
+  NotificationSemanticRole,
+  NotificationUnreadCountResponse,
+  PushPlatform,
+  PushProvider,
+  RegisterNotificationDeviceInput,
+  RegisterNotificationDeviceResponse,
+} from '../../../packages/contracts/notifications';
 
-export type PushProvider = 'expo';
-export type PushPlatform = 'ios' | 'android' | 'web';
+// The notification wire contract lives in packages/contracts/notifications —
+// re-exported here so existing imports keep working while the canonical
+// types are the single source of truth (backend routes/notifications.ts +
+// lib/notificationEventRegistry.ts).
+export type {
+  ListNotificationDevicesResponse,
+  NotificationActorRef,
+  NotificationAttentionLevel,
+  NotificationDevice,
+  ListedNotificationDevice,
+  NotificationEvent,
+  NotificationEventType,
+  NotificationEventV2,
+  NotificationEventsResponse,
+  NotificationObjectRef,
+  NotificationPreferencesResponse,
+  NotificationPreferencesUpdate,
+  NotificationPreviewPolicy,
+  NotificationPriority,
+  NotificationQuietHoursPatch,
+  NotificationRoute,
+  NotificationRouteAction,
+  NotificationSemanticRole,
+  NotificationUnreadCountResponse,
+  PushPlatform,
+  PushProvider,
+  RegisterNotificationDeviceInput,
+  RegisterNotificationDeviceResponse,
+} from '../../../packages/contracts/notifications';
 
-export type NotificationEventType =
-  | 'order_created'
-  | 'order_paid'
-  | 'order_cancelled'
-  | 'order_dispatched'
-  | 'order_in_transit'
-  | 'order_out_for_delivery'
-  | 'order_delivered'
-  | 'order_refunded'
-  | 'order_dispatch_sla_breach'
-  | 'order_delivery_failed'
-  | 'order_parcel_lost'
-  | 'order_parcel_damaged'
-  | 'order_verification_verdict'
-  | 'order_verification_decision_required'
-  | 'order_verification_sla_breached'
-  | 'order_verification_refund_initiated'
-  | 'resolution_opened'
-  | 'resolution_status_changed'
-  | 'review_received'
-  | 'review_response_received'
-  | 'review_moderated'
-  | 'chat_message'
-  | 'payout_processed'
-  | 'refund_completed'
-  | 'payment_failed'
-  | 'auction_outbid'
-  | 'auction_won'
-  | 'auction_ending_soon'
-  | 'auction_bid'
-  | 'auction_prebid'
-  | 'auction_bid_retracted'
-  | 'auction_cancelled'
-  | 'auction_reserve_not_met'
-  | 'auction_sold_awaiting_payment'
-  | 'auction_payment_expired'
-  | 'auction_sold'
-  | 'offer_created'
-  | 'offer_countered'
-  | 'offer_accepted'
-  | 'offer_declined'
-  | 'offer_expired'
-  | 'offer_cancelled'
-  | 'smart_sell_decision'
-  | 'new_follower'
-  | 'follow_received'
-  | 'price_drop'
-  | 'new_listing_from_followed_seller'
-  | 'saved_search_match'
-  | 'live_started'
-  | 'live_outbid'
-  | 'dispatch_extension_proposed'
-  | 'dispatch_extension_responded'
-  | 'support_case_opened'
-  | 'scheduled_publication_success'
-  | 'scheduled_publication_blocked'
-  | 'scheduled_publication_failed'
-  | 'support.operator_reply'
-  | 'support.information_requested'
-  | 'support.case_resolved'
-  | 'support.appeal_requested'
-  | 'support.resolution_accepted'
-  | 'coown_buyout_accepted'
-  | 'coown_verification_demanded'
-  | 'coown_verification_responded'
-  | 'coown_price_alert_triggered'
-  | 'coown_drip_receipt'
-  | 'ops_alert'
-  | 'safety_outcome'
-  | 'generic';
-
-export interface NotificationRoute {
-  screen: string;
-  params?: Record<string, unknown>;
-}
-
-interface RegisterNotificationDeviceResponse {
-  ok: true;
-  device: {
-    id: number;
-    userId: string;
-    provider: PushProvider;
-    platform: PushPlatform;
-    token?: string;
-    tokenRedacted?: boolean;
-    platformLabel?: string;
-    isActive: boolean;
-    appVersion: string | null;
-    createdAt: string;
-    lastSeenAt: string;
-  };
-}
-
-export type NotificationDevice = RegisterNotificationDeviceResponse['device'];
-export type ListedNotificationDevice = ListNotificationDevicesResponse['devices'][number];
-
-interface ListNotificationDevicesResponse {
-  ok: true;
-  devices: Array<{
-    id: number;
-    provider: PushProvider;
-    platform: PushPlatform;
-    token?: string;
-    tokenRedacted?: boolean;
-    platformLabel?: string;
-    isActive: boolean;
-    appVersion: string | null;
-    createdAt: string;
-    lastSeenAt: string;
-  }>;
-}
-
-export type NotificationPriority = 'urgent' | 'normal' | 'low';
-
-export interface NotificationEvent {
-  id: string;
-  userId: string;
-  channel: string;
-  title: string;
-  body: string;
-  payload: Record<string, unknown>;
-  status: 'queued' | 'ticketed' | 'sent' | 'failed' | 'suppressed' | 'in_app_only';
-  providerMessageId: string | null;
-  providerError: string | null;
-  createdAt: string;
-  sentAt: string | null;
-  eventType: NotificationEventType;
-  actorUserId: string | null;
-  actorUsername: string | null;
-  actorDisplayName: string | null;
-  actorAvatar: string | null;
-  readAt: string | null;
-  imageUrl: string | null;
-  route: NotificationRoute | null;
-  priority?: NotificationPriority;
-  /** Server-emitted V2 semantic fields — present on API responses since
-   *  the V2 contract shipped; absent on locally-constructed rows. */
-  semanticRole?: NotificationSemanticRole;
-  attention?: NotificationAttentionLevel;
-  requiresAction?: boolean;
-  aggregationKey?: string | null;
-  objectRef?: NotificationObjectRef;
-}
-
-// ============================================================================
-// Notification V2 — structured semantic contract
-// ----------------------------------------------------------------------------
-// The V2 contract replaces text-based category inference (deriveCardType,
-// parsePayloadEvent, regex object extraction) with a structured event
-// registry. The semantic role, attention level, and action requirement are
-// looked up from the event type — never derived from title/body text. This
-// makes the contract localizable, testable, and art-directable.
-// ============================================================================
-
-export type NotificationSemanticRole = 'social' | 'commerce' | 'auction' | 'financial' | 'system';
-
-export type NotificationAttentionLevel = 'critical' | 'action' | 'important' | 'info';
-
-export interface NotificationObjectRef {
-  type: 'listing' | 'order' | 'auction' | 'look' | 'poster' | 'conversation' | 'wallet' | 'live_session';
-  id: string;
-  label?: string;
-  imageUrl?: string;
-}
-
-export interface NotificationActorRef {
-  userId: string;
-  displayName: string;
-  avatarUrl?: string;
-}
-
-export interface NotificationEventV2 extends NotificationEvent {
-  /** Structured semantic role — never derived from title/body text */
-  semanticRole: NotificationSemanticRole;
-  /** Whether this event requires user action (outbid, ship order, dispute) */
-  requiresAction: boolean;
-  /** Structured aggregation key — e.g. "social.look_liked:look123" */
-  aggregationKey: string | null;
-  /** Attention priority — critical/action/important/info */
-  attention: NotificationAttentionLevel;
-  /** Structured object reference for presentation */
-  objectRef?: NotificationObjectRef;
-  /** Structured actor reference */
-  actorRef?: NotificationActorRef;
-}
+/**
+ * Route-contract inline action (RN-report G2). A notification route may carry
+ * `actions[]` describing verbs the recipient can take without opening the
+ * destination first. Two honest kinds exist:
+ *
+ * - `navigate` (default): deep-link — optionally to a different target than
+ *   the row's primary route (e.g. a bid sheet rather than the auction page).
+ * - `dispatch_extension_respond`: a real mutation — POST
+ *   /orders/:id/dispatch-extension/respond with accept true/false. Only
+ *   emitted for dispatch_extension_proposed events whose payload carries
+ *   orderId + extensionId.
+ *
+ * Anything else is deliberately absent: offer accept/decline lives in the
+ * offer chat card (it can counter-offer), and dispatch needs the fulfilment
+ * form — those stay navigation actions, never fabricated inline mutations.
+ */
 
 interface NotificationEventRegistryEntry {
   semanticRole: NotificationSemanticRole;
@@ -422,6 +304,18 @@ function liveSessionAggregation(payload: Record<string, unknown>): string | null
 function reviewAggregation(payload: Record<string, unknown>): string | null {
   const reviewId = payloadString(payload, 'reviewId');
   return reviewId ?? null;
+}
+
+/** Co-own asset-scoped events aggregate per asset — mirrors the backend `coown:<assetId>` key. */
+function coownAssetAggregation(payload: Record<string, unknown>): string | null {
+  const id = payloadString(payload, 'assetId');
+  return id ? `coown:${id}` : null;
+}
+
+/** Co-own syndicate lifecycle events aggregate per syndicate — mirrors the backend `coown_syndicate:<id>` key. */
+function coownSyndicateAggregation(payload: Record<string, unknown>): string | null {
+  const id = payloadString(payload, 'syndicateId');
+  return id ? `coown_syndicate:${id}` : null;
 }
 
 /**
@@ -746,6 +640,25 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     aggregationTemplate: auctionAggregation,
     objectExtractor: auctionObjectExtractor,
   },
+  // G-05: a scheduled lot's starts_at passed — "Notify me" watchers are told
+  // it is open for bidding. Actionable: the whole point is to bid now.
+  // Mirrors the backend registry.
+  auction_started: {
+    semanticRole: 'auction',
+    attention: 'action',
+    requiresAction: true,
+    aggregationTemplate: auctionAggregation,
+    objectExtractor: auctionObjectExtractor,
+  },
+  // G-04: the auction sold and this bidder did not win — informational,
+  // the result is final once the winner's payment lands.
+  auction_lost: {
+    semanticRole: 'auction',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: auctionAggregation,
+    objectExtractor: auctionObjectExtractor,
+  },
   // Seller responded to a review / moderation action taken on a review.
   review_response_received: {
     semanticRole: 'social',
@@ -821,6 +734,36 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     requiresAction: true,
     aggregationTemplate: documentAggregation,
     objectExtractor: documentObjectExtractor,
+  },
+  // Seller listing-lifecycle notices (auto-relist + scheduled sweep) —
+  // mirror the backend registry entries 1:1.
+  listing_auto_relisted: {
+    semanticRole: 'commerce',
+    attention: 'info',
+    requiresAction: false,
+    aggregationTemplate: noAggregation,
+    objectExtractor: listingObjectExtractor,
+  },
+  listing_scheduled_activated: {
+    semanticRole: 'system',
+    attention: 'info',
+    requiresAction: false,
+    aggregationTemplate: noAggregation,
+    objectExtractor: listingObjectExtractor,
+  },
+  listing_scheduled_held: {
+    semanticRole: 'system',
+    attention: 'action',
+    requiresAction: true,
+    aggregationTemplate: noAggregation,
+    objectExtractor: listingObjectExtractor,
+  },
+  listing_scheduled_blocked: {
+    semanticRole: 'system',
+    attention: 'action',
+    requiresAction: true,
+    aggregationTemplate: noAggregation,
+    objectExtractor: listingObjectExtractor,
   },
   // Operator support case events — 'support_case' routes resolve to
   // SupportCaseDetail. information_requested demands a customer reply.
@@ -1006,6 +949,90 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     },
     objectExtractor: () => undefined,
   },
+  // Co-own order lifecycle — fill/partial/cancel/expiry/reject receipts for
+  // the order owner, delivered through the domain outbox drain. Mirrors the
+  // backend registry (`coown:<assetId>` aggregation, no object ref).
+  coown_order_filled: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: coownAssetAggregation,
+    objectExtractor: () => undefined,
+  },
+  coown_order_partially_filled: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: coownAssetAggregation,
+    objectExtractor: () => undefined,
+  },
+  coown_order_cancelled: {
+    semanticRole: 'financial',
+    attention: 'info',
+    requiresAction: false,
+    aggregationTemplate: coownAssetAggregation,
+    objectExtractor: () => undefined,
+  },
+  coown_order_expired: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: coownAssetAggregation,
+    objectExtractor: () => undefined,
+  },
+  coown_order_rejected: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: coownAssetAggregation,
+    objectExtractor: () => undefined,
+  },
+  // Co-own syndicate lifecycle — pool funded / pooled buy executed /
+  // dissolved-with-refund, fanned out to members by the outbox drain.
+  coown_syndicate_funded: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: coownSyndicateAggregation,
+    objectExtractor: () => undefined,
+  },
+  coown_syndicate_executed: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: coownSyndicateAggregation,
+    objectExtractor: () => undefined,
+  },
+  coown_syndicate_dissolved: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: coownSyndicateAggregation,
+    objectExtractor: () => undefined,
+  },
+  // Co-own buyout lifecycle — offer opened (holders, actionable), expired
+  // and settled (bidder). Mirrors the backend registry.
+  coown_buyout_opened: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: true,
+    aggregationTemplate: coownAssetAggregation,
+    objectExtractor: () => undefined,
+  },
+  coown_buyout_expired: {
+    semanticRole: 'financial',
+    attention: 'info',
+    requiresAction: false,
+    aggregationTemplate: coownAssetAggregation,
+    objectExtractor: () => undefined,
+  },
+  coown_buyout_settled: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: coownAssetAggregation,
+    objectExtractor: () => undefined,
+  },
   ops_alert: {
     semanticRole: 'system',
     attention: 'important',
@@ -1125,56 +1152,21 @@ export function readPayloadString(payload: Record<string, unknown>, key: string)
   return payloadString(payload, key);
 }
 
-export type NotificationPreviewPolicy = 'full' | 'sender_only' | 'hidden';
-
-export interface NotificationQuietHoursPatch {
-  enabled: boolean;
-  startHour: number;
-  endHour: number;
-  /** IANA timezone — the server evaluates the window in this zone. */
-  timezone?: string;
-}
-
-interface ListNotificationEventsResponse {
-  ok: true;
-  items: NotificationEvent[];
-  nextCursor: string | null;
-  /** Server-computed unread total — present when the backend supports it. */
-  unreadCount?: number;
-  /**
-   * Server-computed per-filter totals — present when the backend supports
-   * filtered counts. Keys mirror the frontend NotificationFilter keys.
-   */
-  filterCounts?: Record<string, number>;
-}
-
-interface UnreadCountResponse {
-  ok: true;
-  unreadCount: number;
-}
+type ListNotificationEventsResponse = NotificationEventsResponse;
 
 interface GetPreferencesResponse {
   ok: true;
   preferences: Record<string, boolean>;
   /** Server-persisted quiet hours — present when the backend supports it. */
-  quietHours?: {
-    enabled?: boolean;
-    startHour?: number;
-    endHour?: number;
-    /** Alternate field naming used by some contract versions. */
-    start?: number;
-    end?: number;
-  };
+  quietHours?: NotificationPreferencesResponse['quietHours'];
   /** Server-persisted push preview policy — 'full' | 'sender_only' | 'hidden'. */
   previewPolicy?: NotificationPreviewPolicy;
-}
-
-export interface RegisterNotificationDeviceInput {
-  token: string;
-  provider?: PushProvider;
-  platform: PushPlatform;
-  appVersion?: string;
-  metadata?: Record<string, unknown>;
+  /**
+   * Server-persisted master pause — absent/true means notifications are
+   * not paused. Persisted as the 'master' sentinel preference row and
+   * enforced at push time by the worker runtime.
+   */
+  masterEnabled?: boolean;
 }
 
 export async function registerNotificationDevice(input: RegisterNotificationDeviceInput) {
@@ -1251,7 +1243,7 @@ export async function listNotificationEvents(
 }
 
 export async function getUnreadCount(): Promise<number> {
-  const payload = await fetchJson<UnreadCountResponse>('/notifications/unread-count');
+  const payload = await fetchJson<NotificationUnreadCountResponse>('/notifications/unread-count');
   return payload.unreadCount;
 }
 
@@ -1293,23 +1285,13 @@ export async function sendTestPushNotification(input: {
   return { eventId: payload.eventId };
 }
 
-export interface NotificationPreferencesPayload {
-  /** Per-category on/off toggles keyed by push category. */
+/** Client-side preferences payload — the canonical update shape with
+ *  `preferences` required (the GET always returns the full map). */
+export type NotificationPreferencesPayload = NotificationPreferencesUpdate & {
   preferences: Record<string, boolean>;
-  /**
-   * User-level quiet hours — server-persisted when the backend contract
-   * supports it. Sent alongside category prefs so the whole notification
-   * posture round-trips through one endpoint.
-   */
-  quietHours?: {
-    enabled: boolean;
-    startHour: number;
-    endHour: number;
-    timezone?: string;
-  };
-  /** Push preview policy applied across categories ('full' | 'hidden'). */
+  quietHours?: NotificationQuietHoursPatch;
   previewPolicy?: NotificationPreviewPolicy;
-}
+};
 
 export async function getNotificationPreferences(): Promise<NotificationPreferencesPayload> {
   const payload = await fetchJson<GetPreferencesResponse>('/notifications/preferences');
@@ -1327,6 +1309,7 @@ export async function getNotificationPreferences(): Promise<NotificationPreferen
         ? { enabled: quiet.enabled, startHour, endHour }
         : undefined,
     previewPolicy: payload.previewPolicy,
+    masterEnabled: payload.masterEnabled,
   };
 }
 

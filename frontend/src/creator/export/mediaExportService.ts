@@ -38,6 +38,7 @@ import {
 } from '../../../modules/thryft-video-export/src';
 import type { CreatorDocument, CreatorPage } from '../core/projectStore/composition';
 import { LOOK_DEFAULT_ASPECT_RATIO } from '../core/projectStore/composition';
+import { bakePinsForStill, compilePinsToKeyframes } from '../engine/pinResolver';
 import {
   buildSingleClipVideoRequest,
   planSingleClipVideo,
@@ -380,11 +381,17 @@ export async function exportDocumentImage(
 
   const jobId = options?.jobId ?? `export-img-${document.id}-${Date.now()}`;
 
+  // Object pins: neither the native snapshot pipeline nor jsExportImage
+  // knows `layer.pin` — bake each pinned layer's resolved static transform
+  // into x/y/scale/rotation on a derived copy so the renderers draw the
+  // glued pose. The working document is never mutated.
+  const exportDoc = bakePinsForStill(document, pageId);
+
   // ── Native path (preferred — full filter + video pipeline) ──
   const module = getMediaExport();
   if (module) {
     const result: ExportResult = await module.exportImage(
-      JSON.stringify(document),
+      JSON.stringify(exportDoc),
       pageId,
       intent,
       jobId,
@@ -399,9 +406,9 @@ export async function exportDocumentImage(
   }
 
   // ── JS Skia fallback (image compositions only) ──
-  if (isImageExportAvailable(document, pageId)) {
+  if (isImageExportAvailable(exportDoc, pageId)) {
     const result = await jsExportImage(
-      JSON.stringify(document),
+      JSON.stringify(exportDoc),
       pageId,
       intent,
       jobId,
@@ -723,14 +730,22 @@ export async function exportDocumentVideo(
   const intent = options?.quality === 'hd' ? MARKETPLACE_HD_INTENT : MARKETPLACE_FEED_INTENT;
   const jobId = options?.jobId ?? `export-vid-${document.id}-${Date.now()}`;
 
+  // Object pins: neither video renderer knows `layer.pin` natively. The
+  // single-clip planner already refuses pinned/keyframed overlays
+  // ('overlay_animated' → full-document path), and the full-document
+  // renderers honor keyframes — so compiling pins into dense sampled
+  // transform tracks routes pinned compositions through the path that
+  // can actually draw them, at 100ms resolution.
+  const exportDoc = compilePinsToKeyframes(document);
+
   // ── Native single-clip path (ThryftVideoExport — AVFoundation/Media3) ──
   // Preferred when the document is a single video clip: trim/speed/curve/
   // reverse/freeze run through the platform encoder; overlay layers are
   // rasterised to a transparent PNG via the Skia export path and burned in
   // per-frame, matching the authored preview.
-  if (isThryftVideoExportAvailable() && document.pages.length === 1) {
+  if (isThryftVideoExportAvailable() && exportDoc.pages.length === 1) {
     try {
-      const started = startOnDeviceVideoSave(document, document.pages[0].id, {
+      const started = startOnDeviceVideoSave(exportDoc, exportDoc.pages[0].id, {
         quality: options?.quality === 'hd' ? 'hd' : 'feed',
         onProgress: options?.onProgress,
         jobId,
@@ -761,7 +776,7 @@ export async function exportDocumentVideo(
   if (!module) return null;
 
   const result: ExportResult = await module.exportVideo(
-    JSON.stringify(document),
+    JSON.stringify(exportDoc),
     intent,
     jobId,
     options?.onProgress,
@@ -796,11 +811,14 @@ export async function exportThumbnail(
 
   const jobId = `export-thumb-${document.id}-${Date.now()}`;
 
+  // Same pin bake as exportDocumentImage — thumbnails are stills.
+  const exportDoc = bakePinsForStill(document, pageId);
+
   // ── Native path ──
   const module = getMediaExport();
   if (module) {
     const result: ExportResult = await module.exportImage(
-      JSON.stringify(document),
+      JSON.stringify(exportDoc),
       pageId,
       THUMBNAIL_INTENT,
       jobId,
@@ -817,7 +835,7 @@ export async function exportThumbnail(
   // ── JS Skia fallback ──
   if (isJsExportAvailable()) {
     const result = await jsExportImage(
-      JSON.stringify(document),
+      JSON.stringify(exportDoc),
       pageId,
       THUMBNAIL_INTENT,
       jobId,

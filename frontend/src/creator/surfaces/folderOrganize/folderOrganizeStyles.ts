@@ -32,7 +32,9 @@ export function createStyles(colors: ThemeColors) {
     },
     headerTitle: {
       fontFamily: Typography.family.semibold,
-      fontSize: 17,
+      // Sheet header title: 17 sat between sectionTitle and itemTitle;
+      // sheet headers ride the sectionTitle rung.
+      fontSize: TypographyV2.sectionTitle.size,
       color: colors.textPrimary,
       textAlign: 'center',
     },

@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import {
   NOTIFICATION_PUSH_CATEGORIES,
   mapEventToPushCategory,
@@ -7,6 +10,7 @@ import {
   mapEventTypeToInterruptionLevel,
   mapEventTypeToRelevanceScore,
   isCriticalEventType,
+  resolveNotificationPushPreference,
   projectPushPreview,
 } from '../lib/workerHelpers.js';
 
@@ -311,5 +315,79 @@ describe('Critical event type bypass (quiet hours)', () => {
     assert.ok(!isCriticalEventType('new_follower'));
     assert.ok(!isCriticalEventType('price_drop'));
     assert.ok(!isCriticalEventType('generic'));
+  });
+});
+
+describe('push preference gate parity', () => {
+  it('keeps critical force-pushes eligible on an idempotent retry after opt-out', () => {
+    assert.deepEqual(
+      resolveNotificationPushPreference({
+        eventType: 'auction_won',
+        pushCategory: 'auctionAlerts',
+        masterEnabled: false,
+        categoryEnabled: false,
+        forcePush: true,
+      }),
+      { shouldPush: true, suppressionReason: null },
+    );
+  });
+
+  it('applies master pause before category defaults for ordinary notifications', () => {
+    assert.deepEqual(
+      resolveNotificationPushPreference({
+        eventType: 'order_dispatched',
+        pushCategory: 'orderUpdates',
+        masterEnabled: false,
+      }),
+      { shouldPush: false, suppressionReason: 'master_paused' },
+    );
+  });
+
+  it('fails closed for unknown event types even if forcePush is set', () => {
+    assert.deepEqual(
+      resolveNotificationPushPreference({
+        eventType: 'unregistered_event',
+        pushCategory: null,
+        forcePush: true,
+      }),
+      { shouldPush: false, suppressionReason: 'unmapped_event_type' },
+    );
+  });
+});
+
+// ─── MASTER PAUSE PERSISTENCE (RN-report G5) ────────────────────────────────
+// The preferences screen's master toggle used to be a client-local gate —
+// nothing reached the server and pushes kept arriving. The 'master' sentinel
+// row in notification_preferences is now the persisted flag; these tests pin
+// the wiring so the toggle cannot silently regress to cosmetic.
+
+const here = dirname(fileURLToPath(import.meta.url));
+const srcRoot = join(here, '..');
+
+describe('Master pause persistence (G5)', () => {
+  it('migration 397 admits the master sentinel category', () => {
+    const sql = readFileSync(
+      join(srcRoot, 'db', 'migrations', '397_notification_master_pause.sql'),
+      'utf8',
+    );
+    assert.ok(sql.includes("'master'"), 'CHECK constraint must allow master');
+    assert.ok(sql.includes('notification_preferences_category_check'));
+  });
+
+  it('preferences route accepts and returns masterEnabled', () => {
+    const src = readFileSync(join(srcRoot, 'routes', 'notifications.ts'), 'utf8');
+    assert.ok(src.includes('masterEnabled'), 'schema/response must carry masterEnabled');
+    assert.ok(src.includes("'master'"), 'write path must upsert the master row');
+  });
+
+  it('workerRuntime suppresses push when master is paused', () => {
+    const src = readFileSync(join(srcRoot, 'lib', 'workerRuntime.ts'), 'utf8');
+    const helpers = readFileSync(join(srcRoot, 'lib', 'workerHelpers.ts'), 'utf8');
+    assert.ok(src.includes("'master'"), 'enqueue path must read the master row');
+    assert.ok(helpers.includes('master_paused'), 'shared gate must record the suppression reason');
+    assert.ok(src.includes('resolveNotificationPushPreference'), 'enqueue and retry must use the shared preference gate');
+    // Both the fresh-enqueue gate and the idempotent-retry gate must honour it.
+    const occurrences = src.split("'master'").length - 1;
+    assert.ok(occurrences >= 3, `expected master checks in enqueue+retry paths, found ${occurrences}`);
   });
 });

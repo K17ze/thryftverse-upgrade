@@ -22,7 +22,6 @@
  * - Empty: no completed purchases yet
  * - Populated: real impact figures and full preference set
  */
-
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -42,6 +41,7 @@ import {
   updateSustainabilityPreferences,
   type ImpactLedgerResponse,
   type SustainabilityPreferences } from '../services/impactApi';
+import { groupedNumber } from '../utils/currency';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SustainabilityPreferences'>;
 
@@ -173,7 +173,7 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
         ) : hasImpact ? (
           <View style={[styles.heroPanel, { backgroundColor: colors.surfaceAlt }]}>
             <Text style={[styles.heroStat, { color: colors.textPrimary }]}>
-              {ts('sustainability.impactStat', { kg: impactLedger!.totalCo2eAvoidedKg.toLocaleString() })}
+              {ts('sustainability.impactStat', { kg: groupedNumber(impactLedger!.totalCo2eAvoidedKg, 0) })}
             </Text>
             <Text style={[styles.heroSecondary, { color: colors.textSecondary }]}>
               {ts('sustainability.impactItems', { count: impactLedger!.itemCount })}
@@ -333,7 +333,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'flex-start',
       gap: Space.sm,
       borderRadius: Radius.lg,
-      paddingVertical: Space.md + Space.xs,
+      paddingVertical: Space.mdLg,
       paddingHorizontal: Space.md,
       marginTop: Space.sm },
     heroStat: {

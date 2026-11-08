@@ -52,7 +52,6 @@
  * matching task row is absent for the same reason, so the surface stays
  * coherent instead of inventing an error box.
  */
-
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

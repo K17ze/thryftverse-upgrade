@@ -53,7 +53,7 @@ export function ClosetBoardCard({
 }: ClosetBoardCardProps) {
   const { colors } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
-  const cardW = (SCREEN_W - Space.xl - Space.sm) / 2;
+  const cardW = (SCREEN_W - Space.lg) / 2;
   const styles = React.useMemo(() => createStyles(colors, cardW), [colors, cardW]);
   const hasCovers = covers.length > 0;
 

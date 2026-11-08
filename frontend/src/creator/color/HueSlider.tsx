@@ -12,7 +12,6 @@
  * History semantics (spec §12): onChange fires transiently during drag,
  * onCommit fires once on gesture end.
  */
-
 import React, { useCallback } from 'react';
 import { StyleSheet, View, LayoutChangeEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';

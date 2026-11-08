@@ -11,6 +11,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { colorForId } from '../../utils/avatarColor';
@@ -40,6 +41,7 @@ export function GroupAvatarMosaic({
   groupId,
 }: GroupAvatarMosaicProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const halfSize = (size - 3) / 2;
   const avatarRadius = halfSize / 2;
   const overflowCount = Math.max(0, members.length - 4);
@@ -50,7 +52,7 @@ export function GroupAvatarMosaic({
       <View
         style={[styles.container, { width: size, height: size, borderRadius: Radius.full }]}
         accessible
-        accessibilityLabel="Group photo"
+        accessibilityLabel={t('a11y.groupPhoto')}
       >
         <CachedImage
           uri={groupPhoto}
@@ -87,7 +89,7 @@ export function GroupAvatarMosaic({
           },
         ]}
         accessible
-        accessibilityLabel={`Group avatar, ${initials || 'G'}`}
+        accessibilityLabel={t('a11y.avatarInitials', { initials: initials || 'G' })}
       >
         <Text style={[styles.initials, { fontSize: size * 0.36, color: colors.textInverse }]}>
           {initials || 'G'}
@@ -107,7 +109,7 @@ export function GroupAvatarMosaic({
     <View
       style={[styles.container, { width: size, height: size, borderRadius: Radius.full, backgroundColor: colors.surfaceAlt }]}
       accessible
-      accessibilityLabel={`Group avatar, ${members.length} members`}
+      accessibilityLabel={t('a11y.avatarMembers', { count: members.length })}
     >
       <View style={styles.grid}>
         {slots.map((member, i) => (
@@ -199,6 +201,5 @@ const styles = StyleSheet.create({
   },
   initials: {
     fontFamily: TypographyV2.screenTitle.fontFamily,
-    letterSpacing: -0.5,
-  },
+    letterSpacing: TypographyV2.screenTitle.letterSpacing },
 });

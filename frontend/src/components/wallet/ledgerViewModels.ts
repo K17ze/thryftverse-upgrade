@@ -1,6 +1,6 @@
 import type { WalletLedgerItem } from '../../services/walletApi';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
-import type { CurrencyDisplayMode } from '../../utils/currency';
+import { formatCoOwnIze, type CurrencyDisplayMode } from '../../utils/currency';
 
 // Ledger view models — month rails, signed nets and the CSV export,
 // mirroring web/src/components/wallet/ledgerViewModel.ts. The wallet
@@ -121,7 +121,10 @@ export function formatLedgerNets(
 ): string {
   const { ize, fiat } = ledgerAssetNets(items);
   const parts: string[] = [];
-  if (ize !== 0) parts.push(`${ize > 0 ? '+' : '\u2212'}${Math.abs(ize).toFixed(3)} 1ZE`);
+  // 1ZE digits go through the shared currency formatter — reader-locale
+  // grouping at the ledger's 3-decimal precision — not a bare toFixed, which
+  // writes dot-decimal ungrouped for every reader.
+  if (ize !== 0) parts.push(`${ize > 0 ? '+' : '\u2212'}${formatCoOwnIze(Math.abs(ize), 3)}`);
   if (fiat !== 0) {
     const currency = items.find((item) => item.asset !== '1ZE')?.currency;
     const fiatLabel = formatFiat(Math.abs(fiat), isSupportedLedgerCurrency(currency) ? currency : 'GBP', { displayMode: 'fiat' });

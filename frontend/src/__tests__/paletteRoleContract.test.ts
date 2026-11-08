@@ -120,6 +120,11 @@ const FAMILY_REGISTRY: { family: string; reason: string; roles: string[] }[] = [
     reason: 'named chrome for specific containers (form field, list row + pressed row, tab bar, header plate, glass sheet, shadow color). Every member names a container, not a hue.',
     roles: ['input', 'inputText', 'row', 'rowPressed', 'tabBar', 'header', 'glassBg', 'glassBorder', 'shadow'],
   },
+  {
+    family: 'onBrandInk',
+    reason: 'quiet ink drawn ON a brand-filled substrate: the "my-side" chat bubble needs muted meta text, a low-alpha wash for blocks inside it (reply quotes, document rows), and a hairline border — all keyed to the brand fill, not to the page. Without named roles these would be hand-typed rgba() in each row component and would not invert with the theme. Consumers: MessageBubble, VoiceMessageBubble, SkeletonChatLoader.',
+    roles: ['onBrandMuted', 'onBrandSubtle', 'onBrandBorder'],
+  },
 ];
 
 const registered = FAMILY_REGISTRY.flatMap((entry) => entry.roles);

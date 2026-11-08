@@ -13,8 +13,8 @@
  * (Co-Own settlement units) so convert mutations update one cache entry.
  */
 
-import { useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { TRANSACTIONS, WALLET_BALANCE } from '@/lib/data/fixtures';
 import { IZE_POCKET_SEED } from './convertViewModel';
 import { DATA_MODE } from '@/lib/api/client';
@@ -22,7 +22,6 @@ import { fetchJson } from '@/lib/api/http';
 import * as commerceService from '@/lib/api/services/commerce';
 import {
   fetchWalletLedger,
-  WALLET_LEDGER_MAX_LIMIT,
   type WalletLedgerAssetFilter,
   type WalletLedgerItem,
 } from '@/lib/api/services/walletLedger';
@@ -66,6 +65,12 @@ export interface WalletData {
   available: number;
   pending: number;
   heldInReserve: number;
+  /** GBP held by delivery exceptions — its own state, never folded into
+   *  pending or available. 0 only when the balances read succeeded and
+   *  reported none (a failed read sets balanceError instead). */
+  exceptionHeld: number;
+  /** Orders behind the exception hold — null when unreported. */
+  exceptionHeldCount: number | null;
   /** Per-order escrow breakdown behind `pending`. */
   pendingBreakdown: commerceService.WalletPendingBalanceItem[];
   /** Server-computed payout summary — null when the read is unavailable.
@@ -165,11 +170,10 @@ export const WALLET_TX_PAGE_SIZE = 50;
 
 export interface WalletTransactionsPage {
   items: WalletLedgerTransaction[];
-  /** Rows requested this read — the endpoint paginates by limit only. */
-  limit: number;
-  /** True when the server returned fewer rows than asked for — the only
-   *  honest exhaustion signal (the contract carries no total). */
-  exhausted: boolean;
+  /** Server keyset flags for this page — continuation exists only when
+   *  the wire says hasMore AND issued a cursor. */
+  hasMore: boolean;
+  nextCursor: string | null;
 }
 
 /**
@@ -203,20 +207,24 @@ function mapWalletLedgerItem(t: WalletLedgerItem): WalletLedgerTransaction {
 }
 
 /**
- * One page of the canonical wallet ledger — newest-first up to `limit`.
- * The endpoint exposes no offset/cursor: "load more" grows the window.
+ * One keyset page of the canonical wallet ledger — newest-first up to
+ * `limit`, continuing strictly older than `cursor`. Pages are disjoint by
+ * construction (`id < cursor` is a strict bound), so flattened pages can
+ * never duplicate a boundary row; a row inserted mid-scroll is simply
+ * picked up on the next refetch, never skipped twice.
  */
 async function fetchWalletLedgerPage(
   userId: string,
   asset: WalletLedgerAssetFilter,
   limit: number,
+  cursor: string | null,
   signal?: AbortSignal,
 ): Promise<WalletTransactionsPage> {
-  const rows = await fetchWalletLedger(userId, { asset, limit }, signal);
+  const page = await fetchWalletLedger(userId, { asset, limit, cursor }, signal);
   return {
-    items: rows.map(mapWalletLedgerItem),
-    limit,
-    exhausted: rows.length < limit,
+    items: page.items.map(mapWalletLedgerItem),
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
   };
 }
 
@@ -225,47 +233,51 @@ async function fetchWalletLedgerTransactions(
   userId: string,
   signal?: AbortSignal,
 ): Promise<WalletLedgerTransaction[]> {
-  const page = await fetchWalletLedgerPage(userId, 'ALL', WALLET_TX_PAGE_SIZE, signal);
+  const page = await fetchWalletLedgerPage(userId, 'ALL', WALLET_TX_PAGE_SIZE, null, signal);
   return page.items;
 }
 
 /**
  * Canonical wallet ledger feed for the full history surface — mirrors
- * native's getWalletLedger read (asset=ALL|1ZE|FIAT, newest-first). The
- * endpoint paginates by limit alone (no cursor), so "load more" widens
- * the window up to the server's 300-row cap; each widened read returns a
- * superset, never duplicated rows. Disabled outside live mode: the
- * fixture ledger already ships whole inside useWalletData.
+ * native's getWalletLedger read (asset=ALL|1ZE|FIAT, newest-first).
+ * Pages are keyset-cursor reads: "load more" asks the server for the next
+ * strictly-older page via the cursor it issued, never a wider limit
+ * window. The asset filter is part of the query key, so switching rails
+ * restarts at page one. Disabled outside live mode: the fixture ledger
+ * already ships whole inside useWalletData.
  */
 export function useWalletTransactions(asset: WalletLedgerAssetFilter = 'ALL') {
   const { user } = useSession();
-  const [paging, setPaging] = useState<{ asset: WalletLedgerAssetFilter; pages: number }>({
-    asset,
-    pages: 1,
-  });
-  // Asset switches restart the window — `pages` is per-asset state.
-  const pages = paging.asset === asset ? paging.pages : 1;
-  const limit = Math.min(pages * WALLET_TX_PAGE_SIZE, WALLET_LEDGER_MAX_LIMIT);
-  const query = useQuery({
-    queryKey: [...walletKeys.transactions(user?.id), asset, limit] as const,
-    queryFn: ({ signal }) => fetchWalletLedgerPage(user!.id, asset, limit, signal),
+  const query = useInfiniteQuery({
+    queryKey: [...walletKeys.transactions(user?.id), asset] as const,
+    queryFn: ({ pageParam, signal }) =>
+      fetchWalletLedgerPage(user!.id, asset, WALLET_TX_PAGE_SIZE, pageParam, signal),
+    initialPageParam: null as string | null,
+    // Continuation requires BOTH wire facts: hasMore and a real cursor.
+    // A page that claims more but issued no cursor ends the feed rather
+    // than fabricate a page the server never keyed.
+    getNextPageParam: (last) =>
+      last.hasMore && last.nextCursor ? last.nextCursor : undefined,
     enabled: DATA_MODE === 'live' && !!user?.id,
-    // Widening the window keeps the previous superset on screen while the
-    // larger read lands — no flicker back to an empty list.
+    // Asset switches restart the feed at page one; keeping the previous
+    // pages on screen while the new first page lands avoids a flicker
+    // back to an empty list.
     placeholderData: keepPreviousData,
   });
-  const items = query.data?.items ?? [];
-  const exhausted =
-    query.data !== undefined &&
-    (query.data.exhausted || limit >= WALLET_LEDGER_MAX_LIMIT);
+  // Keyset pages are disjoint (`id < cursor`), so a plain flatten is the
+  // whole merge — newest-first order is preserved page over page.
+  const items = useMemo(
+    () => (query.data?.pages ?? []).flatMap((page) => page.items),
+    [query.data],
+  );
   return {
     items,
     isLoading: query.isLoading,
     isError: query.isError,
     refetch: query.refetch,
-    hasMore: !exhausted,
-    isFetchingMore: query.isFetching && !query.isLoading,
-    fetchMore: () => setPaging({ asset, pages: pages + 1 }),
+    hasMore: query.hasNextPage,
+    isFetchingMore: query.isFetchingNextPage,
+    fetchMore: () => void query.fetchNextPage(),
   };
 }
 
@@ -292,6 +304,10 @@ export async function fetchWallet(userId?: string): Promise<WalletData> {
       available: balances?.availableGbp ?? 0,
       pending: balances?.pendingGbp ?? 0,
       heldInReserve: balances?.heldInReserveGbp ?? 0,
+      // Same contract as the other buckets: a failed read is carried by
+      // balanceError (surfaces gate on it), never silently zeroed here.
+      exceptionHeld: balances?.exceptionHeldGbp ?? 0,
+      exceptionHeldCount: balances?.exceptionHeldCount ?? null,
       pendingBreakdown: balances?.pendingBreakdown ?? [],
       pendingWithdrawalGbp: payoutSummary?.currentPendingWithdrawalGbp ?? null,
       cumulativeWithdrawnGbp: payoutSummary?.cumulativeWithdrawnGbp ?? null,
@@ -325,6 +341,8 @@ export async function fetchWallet(userId?: string): Promise<WalletData> {
     available: WALLET_BALANCE.available,
     pending: WALLET_BALANCE.pending,
     heldInReserve: 0,
+    exceptionHeld: 0,
+    exceptionHeldCount: null,
     pendingBreakdown: [],
     pendingWithdrawalGbp: 0,
     cumulativeWithdrawnGbp: 0,

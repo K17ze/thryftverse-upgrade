@@ -38,6 +38,7 @@ import { deployBotToConversationOnApi } from '../../services/chatApi';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { BottomSheet } from '../BottomSheet';
 
 // Stable empty array reference for Zustand selector fallbacks.
@@ -92,6 +93,7 @@ export function ChatAgentPicker({
   deployedAgentIds = [],
   conversationId }: ChatAgentPickerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
   const haptic = useHaptic();
@@ -177,7 +179,7 @@ export function ChatAgentPicker({
           })),
         )
         .catch(() => undefined);
-      show(`${bot.name} connected`, 'success');
+      show(t('agentPicker.connected', { name: bot.name }), 'success');
       haptic.success();
       // Legacy handlers may still use the demo registry — a throwing
       // callback must not mask a completed deploy.
@@ -188,7 +190,7 @@ export function ChatAgentPicker({
       }
       onClose();
     } catch {
-      show('Could not connect agent. Try again.', 'error');
+      show(t('agentPicker.connectFailed'), 'error');
       haptic.medium();
     } finally {
       setPendingBotId(null);
@@ -199,12 +201,12 @@ export function ChatAgentPicker({
     <BottomSheet visible={visible} onDismiss={onClose} snapPoint={0.85} scrollable={false}>
         <View
           style={styles.content}
-          accessibilityLabel="Add AI Agent sheet"
+          accessibilityLabel={t('agentPicker.sheet')}
         >
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.textPrimary }]}>Add AI Agent</Text>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>{t('agentPicker.title')}</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Connect an assistant to help in this chat
+              {t('agentPicker.connect')}
             </Text>
           </View>
 
@@ -224,9 +226,9 @@ export function ChatAgentPicker({
           ) : error ? (
             <EmptyState
               icon="cloud-offline-outline"
-              title="Couldn't load agents"
-              body="Check your connection and try again."
-              actionLabel="Retry"
+              title={t('agentPicker.loadError')}
+              body={t('agentPicker.loadErrorBody')}
+              actionLabel={t('common.retry')}
               onAction={() => void load()}
             />
           ) : agents.length > 0 ? (
@@ -251,8 +253,8 @@ export function ChatAgentPicker({
           ) : (
             <EmptyState
               icon="chatbubble-ellipses-outline"
-              title="No agents available"
-              body="Create an agent in Agent Studio to connect it here."
+              title={t('agentPicker.noAgents')}
+              body={t('agentPicker.noAgentsBody')}
             />
           )}
         </View>
@@ -271,6 +273,7 @@ function AgentRow({
   onAdd: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -296,7 +299,7 @@ function AgentRow({
         scaleValue={deployed ? 1 : 0.94}
         hapticFeedback={deployed ? undefined : 'light'}
         accessibilityRole="button"
-        accessibilityLabel={deployed ? `${bot.name} already added` : `Add ${bot.name} agent`}
+        accessibilityLabel={deployed ? t('agentPicker.alreadyAdded', { name: bot.name }) : t('agentPicker.addAgent', { name: bot.name })}
         accessibilityHint={bot.description}
         accessibilityState={deployed ? { disabled: true } : undefined}
       >
@@ -306,7 +309,7 @@ function AgentRow({
           <Text
             style={[styles.addBtnText, { color: deployed ? colors.textMuted : colors.textInverse }]}
           >
-            {deployed ? 'Added' : 'Choose'}
+            {deployed ? t('agentPicker.added') : t('agentPicker.choose')}
           </Text>
         )}
       </AnimatedPressable>
@@ -341,7 +344,7 @@ function EmptyState({
           style={[styles.retryBtn, { backgroundColor: colors.brand }]}
           onPress={onAction}
           activeOpacity={0.7}
-          scaleValue={0.94}
+          scaleValue={0.97}
           hapticFeedback="light"
           accessibilityRole="button"
           accessibilityLabel={actionLabel}

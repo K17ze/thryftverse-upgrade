@@ -112,10 +112,106 @@ const nextConfig: NextConfig = {
       { source: '/api/:path*', destination: `${apiBase.replace(/\/$/, '')}/:path*` },
     ];
   },
+  async headers() {
+    // ── Security headers (audit P1-1) ─────────────────────────────────
+    // The app keeps its session in localStorage (documented accepted
+    // risk), so these headers are the outer perimeter: they do not fix
+    // token storage, but they close clickjacking, MIME-sniffing,
+    // referrer leakage and the passive-content channels a stored-XSS
+    // payload would need.
+    //
+    // CSP notes, verified against src/:
+    //   • script-src 'unsafe-inline' is REQUIRED — the root layout ships
+    //     a blocking theme script (app/layout.tsx) and the App Router
+    //     streams self.__next_f RSC payloads as inline <script> tags,
+    //     so hashes/nonces are not viable without a middleware nonce
+    //     pipeline. 'unsafe-inline' is therefore unavoidable today; it
+    //     still blocks externally-hosted script injection.
+    //   • accounts.google.com + appleid.cdn-apple.com are the OAuth
+    //     provider SDKs loaded by components/auth/oauthClients.ts.
+    //   • style-src 'unsafe-inline' covers React style props and the
+    //     <style> block in app/global-error.tsx.
+    //   • img-src/media-src allow https: because media hosts are
+    //     env-driven (NEXT_PUBLIC_MEDIA_HOSTNAMES) and fixture hosts
+    //     vary by build — images/media are passive content and cannot
+    //     execute script.
+    //   • connect-src 'self' covers the /api/* rewrite, SSE and the
+    //     sendBeacon vitals flush; https: keeps the env-configured API
+    //     origin and the agents-studio provider-key probes
+    //     (api.openai.com, api.anthropic.com,
+    //     generativelanguage.googleapis.com, user-supplied custom
+    //     endpoints) working without an unmaintainable allowlist.
+    //     localhost http is dev-only reachability for the local API.
+    //   • frame-src allows ONLY the Stripe Elements hosts — Stripe.js
+    //     (loadStripe in lib/commerce/payments.ts, StripeCardSetupSheet,
+    //     AddMoneyLiveFlow) injects iframes from js.stripe.com and
+    //     hooks.stripe.com; frame-ancestors 'none' still prevents anyone
+    //     embedding this app. No other iframe exists in src/.
+    //   • worker-src blob: covers Stripe.js's blob workers; connect-src
+    //     and img-src https: already cover api.stripe.com / q.stripe.com.
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://accounts.google.com https://appleid.cdn-apple.com https://js.stripe.com",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "media-src 'self' blob: https:",
+      "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
+      "font-src 'self' data:",
+      "worker-src 'self' blob:",
+      "manifest-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-src https://js.stripe.com https://hooks.stripe.com",
+      "frame-ancestors 'none'",
+    ].join('; ');
+
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: csp },
+          {
+            key: 'Strict-Transport-Security',
+            // Two-year max-age with subdomain coverage; preload
+            // submission is a separate operational decision.
+            value: 'max-age=63072000; includeSubDomains',
+          },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          // Legacy fallback for browsers without CSP frame-ancestors.
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          {
+            key: 'Permissions-Policy',
+            // camera/microphone/geolocation stay self-allowed — the
+            // create flow (CreateCameraSheet, useVoiceRecorder) and
+            // location features use them. Third-party frames are
+            // already impossible via frame-src/frame-ancestors 'none',
+            // so (self) scopes nothing further while keeping the
+            // powerful unused surfaces (USB, serial, HID, MIDI,
+            // payment, ad-topics) denied.
+            value:
+              'camera=(self), microphone=(self), geolocation=(self), ' +
+              'payment=(), usb=(), serial=(), bluetooth=(), hid=(), ' +
+              'midi=(), interest-cohort=(), browsing-topics=()',
+          },
+        ],
+      },
+    ];
+  },
   async redirects() {
     // Vocabulary move: syndicates → pools. The segment was renamed, so
     // legacy /co-own/syndicate URLs resolve permanently to /co-own/pools.
+    //
+    // Shop share links: mobile emits `https://thryftverse.com/@{username}`
+    // as the canonical shop URL (frontend shareLinks.buildShopShareUrl) and
+    // its deep-link layer rewrites the bare `/@user` path to the profile
+    // resolver. Web serves profiles at /u/[username], so the same share
+    // URLs resolve here — without this every shared shop link 404'd on the
+    // not-found page. Bare segment only, matching the mobile rewrite
+    // (`^@([^/]+)$` in frontend/src/navigation/linking.ts).
     return [
+      { source: '/@:username', destination: '/u/:username', permanent: true },
       { source: '/co-own/syndicate', destination: '/co-own', permanent: true },
       { source: '/co-own/syndicate/:path*', destination: '/co-own', permanent: true },
       // Defensive plural variant — the backend/domain contract spells the

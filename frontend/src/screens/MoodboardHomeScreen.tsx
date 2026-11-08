@@ -4,14 +4,14 @@ import {
   Text,
   StyleSheet,
   useWindowDimensions,
-  RefreshControl,
   ImageStyle,
   Pressable } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Space, Radius, Stroke, Control, LetterSpacing, PressScale, HitSlop } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Stroke, Control, LetterSpacing, PressScale, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { RootStackParamList } from '../navigation/types';
@@ -688,10 +688,10 @@ export default function MoodboardHomeScreen() {
         contentContainerStyle={{
           paddingHorizontal: Math.max(MASONRY_PADDING - MASONRY_GAP / 2, 0),
           paddingTop: Space.sm,
-          paddingBottom: Space.xxl }}
+          paddingBottom: ChromeGeometry.screenBottomInset }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor="transparent"

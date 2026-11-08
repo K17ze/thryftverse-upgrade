@@ -8,7 +8,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Control, Space, Radius, Stroke } from '../theme/designTokens';
+import { ChromeGeometry, Control, Space, Radius, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
@@ -304,9 +304,12 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
         }
       }
 
+      // The requested amount is stored on the ticket as the reader's own
+      // currency string — the same formatter every other money readout on
+      // this screen uses — not a hand-assembled "£" + toFixed.
       const ticketDetails =
         selectedTopic === 'return' && requestedAmountGbp !== undefined
-          ? `${details.trim()}\n\nRequested refund: £${requestedAmountGbp.toFixed(2)}`
+          ? `${details.trim()}\n\nRequested refund: ${formatFromFiat(requestedAmountGbp, 'GBP', { displayMode: 'fiat' })}`
           : details.trim();
 
       const ticketId = await createSupportTicketOnApi({
@@ -393,7 +396,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
                       setSelectedTopic(topic.id);
                     }}
                     activeOpacity={0.7}
-                    scaleValue={0.99}
+                    scaleValue={0.985}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: isActive }}
                     accessibilityLabel={t(TOPIC_LABEL_KEY[topic.id] ?? 'orderSupport.topicOther')}
@@ -629,7 +632,7 @@ function createStyles(colors: ThemeColors) {
   scrollContent: {
     paddingHorizontal: Space.md,
     paddingTop: Space.sm,
-    paddingBottom: Space.xl,
+    paddingBottom: ChromeGeometry.screenBottomInset,
     gap: Space.lg },
   sectionLabel: {
     marginLeft: Space.sm,
@@ -657,7 +660,7 @@ function createStyles(colors: ThemeColors) {
   escrowNoticeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     marginTop: Space.xxs },
   escrowNoticeText: {
     flex: 1,

@@ -25,7 +25,7 @@ import { PressScale } from '../shared/CreatorAnimations';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Space } from '../../theme/designTokens';
+import { Space, ZIndex } from '../../theme/designTokens';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -314,7 +314,7 @@ export function CreatorCutoutSheet({
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
       {/* Backdrop */}
-      <Reanimated.View style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay, zIndex: 300 }]}>
+      <Reanimated.View style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: colors.overlay, zIndex: ZIndex.modal }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close manual crop"
         accessibilityHint="Closes without saving the cutout" accessibilityRole="button" />
       </Reanimated.View>

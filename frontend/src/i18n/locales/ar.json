@@ -544,7 +544,6 @@
       "newMessages": "رسائل جديدة",
       "undo": "تراجع",
       "message": "رسالة",
-      "mediaPress": "ضغط الوسائط",
       "messageSent": "تم إرسال الرسالة",
       "sending": "جارٍ الإرسال…",
       "draft": "مسودة",
@@ -959,6 +958,15 @@
       "unsettledSaleProceeds": "عائدات بيع غير مُحوّلة",
       "withdrawable": "قابل للسحب",
       "sellerEarnings": "أرباح البائع",
+      "sendMoney": "إرسال الأموال",
+      "sendMoneySubtitle": "المستلمون والتحويلات المسعّرة وسجل التحويلات",
+      "sendMoneyA11y": "إرسال الأموال وإدارة المستلمين",
+      "sellerSegments": {
+        "available": "{{amount}} متاحة",
+        "pending": "{{amount}} معلّقة",
+        "inReserve": "{{amount}} في الاحتياطي",
+        "exceptionHeld": "{{amount}} محجوز — استثناء في التوصيل"
+      },
       "earnings": {
         "awaitingDelivery": "بانتظار التوصيل",
         "heldUntil": "محجوز حتى {{date}}",
@@ -999,7 +1007,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "مُسجَّلة"
+          "posted": "مُسجَّلة",
+          "reserved": "محجوزة",
+          "settled": "مُسوّاة",
+          "reversed": "مُعكَسة"
         },
         "date": "التاريخ",
         "type": "النوع",
@@ -2122,8 +2133,8 @@
         "body": "لحظة بينما يتم التحميل."
       },
       "empty": {
-        "headline": "لا يوجد شيء بعد",
-        "body": "سيظهر المحتوى هنا بمجرد توفره."
+        "headline": "لا يوجد ما يُعرض بعد",
+        "body": "عُد قريبًا — هناك دائمًا جديد في الأفق."
       },
       "error": {
         "headline": "تعذّر تحميل هذا",
@@ -2615,6 +2626,9 @@
         "publicationSuccess": "تم نشر المنشور المجدول",
         "publicationBlocked": "تم حظر المنشور المجدول",
         "publicationFailed": "فشل نشر المنشور المجدول",
+        "listingActivated": "تم نشر المنشور المجدول",
+        "listingHeld": "المنشور المجدول قيد الانتظار",
+        "listingBlocked": "المنشور المجدول محظور",
         "operatorReply": "ردّ الدعم",
         "infoRequested": "الدعم يحتاج إلى معلومات",
         "caseResolved": "تم حل الحالة",

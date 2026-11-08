@@ -135,7 +135,15 @@ export function WalletView() {
     );
   }
 
-  const isEmpty = data.available === 0 && data.pending === 0 && rawLedger.length === 0;
+  // "Empty" means no money anywhere: reserve-held and delivery-exception
+  // seller funds are real balances too — a wallet holding only those must
+  // not collapse into the add-money empty state (mirrors native P0-3).
+  const isEmpty =
+    data.available === 0 &&
+    data.pending === 0 &&
+    data.heldInReserve === 0 &&
+    data.exceptionHeld === 0 &&
+    rawLedger.length === 0;
 
   if (isEmpty) {
     return (
@@ -162,6 +170,8 @@ export function WalletView() {
     pendingProceedsGbp: data.pending,
     pendingOrders: data.pendingBreakdown,
     heldInReserveGbp: data.heldInReserve,
+    exceptionHeldGbp: data.exceptionHeld,
+    exceptionHeldCount: data.exceptionHeldCount,
     payoutInFlightGbp: data.pendingWithdrawalGbp,
     ize: data.ize
       ? {
@@ -200,6 +210,7 @@ export function WalletView() {
           <WalletSellerEarningsStrip
             available={data.available}
             pending={data.pending}
+            exceptionHeld={data.exceptionHeld}
             currency={data.currency}
             balanceHidden={balanceHidden}
           />

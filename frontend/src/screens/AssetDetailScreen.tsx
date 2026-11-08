@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, View, Text, StyleSheet, RefreshControl } from 'react-native';
+import { Alert, View, Text, StyleSheet } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '../utils/haptics';
@@ -81,7 +82,7 @@ import {
 } from '../components/coown/asset-detail/types';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { useBreakpoint } from '../hooks/useBreakpoint';
+import { useBreakpoint, useWindowGutter } from '../hooks/useBreakpoint';
 import { useSignupWall } from '../hooks/useSignupWall';
 import { useAssetDetailSheets } from '../hooks/useAssetDetailSheets';
 import { usePriceAlertForm } from '../hooks/usePriceAlertForm';
@@ -111,6 +112,12 @@ export default function AssetDetailScreen() {
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { isCommerceCompact: isCompact, isVeryCompact } = useBreakpoint();
+  // Window-size content gutter (eBay EBAY-003): body children self-pad at
+  // the 16pt keyline; the scroll container adds only the delta to the
+  // resolved window gutter while the media stage counter-margins back to
+  // full-bleed — edge-to-edge media stays an existing contract.
+  const windowGutter = useWindowGutter();
+  const gutterDelta = Math.max(0, windowGutter - Space.md);
   const currentUser = useStore((state) => state.currentUser);
   const isCoOwnWatched = useStore((state) => state.isCoOwnWatched);
   const toggleCoOwnWatch = useStore((state) => state.toggleCoOwnWatch);
@@ -1038,10 +1045,10 @@ export default function AssetDetailScreen() {
         showsVerticalScrollIndicator={false}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingBottom: scrollBottomPadding }}
+        contentContainerStyle={{ paddingBottom: scrollBottomPadding, paddingHorizontal: gutterDelta }}
         stickyHeaderIndices={[3]}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.brand}
@@ -1055,6 +1062,7 @@ export default function AssetDetailScreen() {
             badge, no taxonomy overlaid on photography. Back/share/save
             controls float via CommerceDetailMediaRail. State appears
             only when actionability requires it (below, on clean canvas). */}
+        <View style={{ marginHorizontal: -gutterDelta }}>
         <CommerceMediaStage
           images={images}
           objectId={asset.id}
@@ -1076,6 +1084,7 @@ export default function AssetDetailScreen() {
           onOpenFullscreen={handleOpenFullscreen}
           mediaLabel={asset.title}
         />
+        </View>
         <CommerceDetailMediaRail
           onBack={() => navigation.goBack()}
           topInset={insets.top}

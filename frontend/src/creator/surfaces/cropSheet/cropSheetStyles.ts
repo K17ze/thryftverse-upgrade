@@ -5,14 +5,14 @@
  * colors are applied inline at the call sites.
  */
 import { StyleSheet } from 'react-native';
-import { Control, Radius, Space, Stroke, Typography } from '../../../theme/designTokens';
+import { Control, Radius, Space, Stroke, Typography, ZIndex } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { TransformChrome } from '../../shared/transformChrome';
 
 export const cropSheetStyles = StyleSheet.create({
   stage: {
     ...StyleSheet.absoluteFill,
-    zIndex: 300 },
+    zIndex: ZIndex.modal },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',

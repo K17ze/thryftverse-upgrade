@@ -67,7 +67,7 @@ export function ClosetOutfitsSection({
             backgroundColor={outfit.backgroundColor}
             onPress={onPressOutfit}
             onLongPress={() => onLongPressOutfit(outfit)}
-            style={{ width: (SCREEN_W - Space.xl - Space.sm) / 2 }}
+            style={{ width: (SCREEN_W - Space.lg) / 2 }}
           />
         ))}
       </View>

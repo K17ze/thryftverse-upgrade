@@ -25,7 +25,21 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { PremiumToggle } from '../components/PremiumToggle';
 import { checkUsernameAvailability, updateMyProfile, type UpdateProfileInput } from '../services/profileApi';
-import { fetchMyStorefront, updateMyStorefront } from '../services/storefrontApi';
+import {
+  fetchMyStorefront,
+  updateMyStorefront,
+  publishMyStorefront,
+  pauseMyStorefront,
+  rollbackMyStorefront,
+} from '../services/storefrontApi';
+import {
+  SHOP_STATUS_COPY,
+  shopPublishBlock,
+  shopPublishBlockMessage,
+  snapshotShopLifecycle,
+  type ShopLifecycleSnapshot,
+} from '../hooks/myprofile/shopLifecycle';
+import { AppButton } from '../components/ui/AppButton';
 import { parseApiError } from '../lib/apiClient';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { FlagshipScreen, FlagshipHeader, FlagshipNavigationRow } from '../components/flagship';
@@ -100,6 +114,13 @@ export default function EditProfileScreen() {
   const [returnsPolicy, setReturnsPolicy] = useState('');
   const [additionalPolicy, setAdditionalPolicy] = useState('');
   const initialShopRef = useRef<{ announcement: string; shipping: string; returns: string; additional: string } | null>(null);
+  // Storefront lifecycle — status + optimistic-lock revision + publish
+  // gate inputs, snapshotted from GET /storefronts/me. Drives the
+  // Publish / Pause / Revert-to-draft actions in the Shop section (the
+  // mobile counterpart of web /seller-hub/storefront's status banner).
+  const [shopLifecycle, setShopLifecycle] = useState<ShopLifecycleSnapshot | null>(null);
+  const [shopAction, setShopAction] = useState<'publish' | 'pause' | 'rollback' | null>(null);
+  const [shopActionError, setShopActionError] = useState('');
 
   const loadShop = useCallback(() => {
     let cancelled = false;
@@ -118,6 +139,8 @@ export default function EditProfileScreen() {
         setShippingPolicy(initial.shipping);
         setReturnsPolicy(initial.returns);
         setAdditionalPolicy(initial.additional);
+        setShopLifecycle(snapshotShopLifecycle(sf));
+        setShopActionError('');
         setShopStatus('loaded');
       })
       .catch(() => { if (!cancelled) setShopStatus('error'); });
@@ -314,6 +337,76 @@ export default function EditProfileScreen() {
       setIsSaving(false);
     }
   };
+
+  // ── Storefront lifecycle ──────────────────────────────────────────
+  // Publish / Pause / Revert-to-draft against /storefronts/me/*. Publish
+  // carries the loaded revision as If-Match (optimistic lock); a stale
+  // revision 409s STALE_REVISION and we reload the saved truth instead of
+  // clobbering. Pause/rollback are published-only server-side — the UI
+  // only offers them while status === 'published'.
+  const shopPublishBlockReason = shopPublishBlock(shopLifecycle, shopChanged);
+  const shopBusy = shopAction !== null || isSaving;
+
+  const runShopStatusAction = useCallback(
+    async (action: 'publish' | 'pause' | 'rollback') => {
+      if (!shopLifecycle || shopBusy) return;
+      if (action === 'publish') {
+        const block = shopPublishBlock(shopLifecycle, shopChanged);
+        if (block) {
+          show(shopPublishBlockMessage(block), 'info');
+          return;
+        }
+      }
+      setShopAction(action);
+      setShopActionError('');
+      try {
+        const next =
+          action === 'publish'
+            ? await publishMyStorefront(shopLifecycle.revision)
+            : action === 'pause'
+              ? await pauseMyStorefront()
+              : await rollbackMyStorefront();
+        setShopLifecycle((prev) =>
+          prev ? { ...prev, status: next.status, revision: next.revision } : prev,
+        );
+        show(
+          action === 'publish'
+            ? 'Your shop is live'
+            : action === 'pause'
+              ? 'Shop paused — hidden from buyers'
+              : 'Shop reverted to draft',
+          'success',
+        );
+      } catch (err: unknown) {
+        const parsed = parseApiError(err, 'Could not update your shop.');
+        if (parsed.code === 'STALE_REVISION') {
+          // Another client moved the storefront — refetch so the next
+          // attempt carries the live revision.
+          loadShop();
+        }
+        setShopActionError(parsed.message);
+        show(parsed.message, 'error');
+      } finally {
+        setShopAction(null);
+      }
+    },
+    [shopLifecycle, shopBusy, shopChanged, show, loadShop],
+  );
+
+  const requestShopRollback = useCallback(() => {
+    setConfirmSheet({
+      visible: true,
+      title: 'Revert to draft?',
+      message:
+        'Your shop comes off your profile until you publish it again. Your announcement, policies and pins stay saved.',
+      confirmLabel: 'Revert to draft',
+      variant: 'danger',
+      onConfirm: () => {
+        setConfirmSheet((prev) => ({ ...prev, visible: false }));
+        void runShopStatusAction('rollback');
+      },
+    });
+  }, [runShopStatusAction]);
 
   usePreventRemove(!didSave && (hasChanges || isSaving), ({ data }) => {
     if (isSaving || avatar.status === 'uploading' || cover.status === 'uploading') {
@@ -640,8 +733,91 @@ export default function EditProfileScreen() {
                 multiline
                 maxLength={500}
                 autoCapitalize="sentences"
-                isLast
               />
+
+              {shopLifecycle ? (
+                <View style={styles.shopLifecycleCard}>
+                  <View style={styles.shopLifecycleHeader}>
+                    <View
+                      style={[
+                        styles.shopStatusPill,
+                        shopLifecycle.status === 'published'
+                          ? styles.shopStatusPillLive
+                          : shopLifecycle.status === 'paused'
+                            ? styles.shopStatusPillPaused
+                            : styles.shopStatusPillDraft,
+                      ]}
+                      accessibilityLabel={`Shop status: ${SHOP_STATUS_COPY[shopLifecycle.status].label}`}
+                    >
+                      <Text
+                        style={[
+                          styles.shopStatusPillText,
+                          shopLifecycle.status === 'published'
+                            ? styles.shopStatusPillTextLive
+                            : shopLifecycle.status === 'paused'
+                              ? styles.shopStatusPillTextPaused
+                              : styles.shopStatusPillTextDraft,
+                        ]}
+                      >
+                        {SHOP_STATUS_COPY[shopLifecycle.status].label}
+                      </Text>
+                    </View>
+                    <Text style={styles.shopLifecycleLine}>
+                      {SHOP_STATUS_COPY[shopLifecycle.status].line}
+                    </Text>
+                  </View>
+                  <View style={styles.shopLifecycleActions}>
+                    {shopLifecycle.status === 'published' ? (
+                      <>
+                        <AppButton
+                          title="Pause"
+                          variant="secondary"
+                          size="sm"
+                          onPress={() => void runShopStatusAction('pause')}
+                          disabled={shopBusy}
+                          loading={shopAction === 'pause'}
+                          accessibilityLabel="Pause shop"
+                          accessibilityHint="Hides your shop from buyers until you publish again"
+                        />
+                        <AppButton
+                          title="Revert to draft"
+                          variant="ghost"
+                          size="sm"
+                          onPress={requestShopRollback}
+                          disabled={shopBusy}
+                          accessibilityLabel="Revert shop to draft"
+                          accessibilityHint="Takes your shop offline until you publish it again"
+                        />
+                      </>
+                    ) : (
+                      <AppButton
+                        title="Publish"
+                        variant="primary"
+                        size="sm"
+                        onPress={() => void runShopStatusAction('publish')}
+                        disabled={shopBusy || shopPublishBlockReason !== null}
+                        loading={shopAction === 'publish'}
+                        accessibilityLabel="Publish shop"
+                        accessibilityHint="Puts your shop live for buyers"
+                      />
+                    )}
+                  </View>
+                  {shopLifecycle.status !== 'published' && shopPublishBlockReason ? (
+                    <Text style={styles.fieldHelper}>
+                      {shopPublishBlockMessage(shopPublishBlockReason)}
+                    </Text>
+                  ) : null}
+                  {shopActionError ? (
+                    <Text
+                      style={styles.fieldError}
+                      accessibilityRole="alert"
+                      accessibilityLiveRegion="polite"
+                    >
+                      {shopActionError}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
             </>
           )}
         </View>
@@ -736,13 +912,17 @@ export default function EditProfileScreen() {
         <View style={styles.navSection}>
           <Text style={[styles.sectionLabel, styles.navSectionLabel]}>Account</Text>
 
+          {/* Account control is the security/data hub — password, sessions,
+              2FA and data export. Destructive deletion lives only at the
+              bottom of the settings hub (§4 destructive separation), so this
+              row is not danger-styled and does not promise deactivation —
+              no /users/me/deactivate endpoint exists. */}
           <FlagshipNavigationRow
             title="Account control"
-            subtitle="Deactivate or delete your account"
-            danger
+            subtitle="Security, sessions and your data"
             onPress={() => navigation.navigate('AccountControl')}
             separator={false}
-            accessibilityHint="Manage account control and deletion"
+            accessibilityHint="Manage account security, sessions and data"
           />
         </View>
       </KeyboardAwareScrollView>
@@ -1047,6 +1227,64 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       minHeight: Control.row,
       gap: Space.md,
+    },
+    shopLifecycleCard: {
+      marginTop: Space.md,
+      borderRadius: Radius.lg,
+      borderWidth: Stroke.standard,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceAlt,
+      padding: Space.md,
+      gap: Space.sm,
+    },
+    shopLifecycleHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: Space.sm,
+    },
+    shopStatusPill: {
+      borderRadius: Radius.full,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
+      borderWidth: Stroke.standard,
+    },
+    shopStatusPillDraft: {
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceAlt,
+    },
+    shopStatusPillLive: {
+      borderColor: colors.successBorder,
+      backgroundColor: colors.successSubtle,
+    },
+    shopStatusPillPaused: {
+      borderColor: colors.warningBorder,
+      backgroundColor: colors.warningSubtle,
+    },
+    shopStatusPillText: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+    },
+    shopStatusPillTextDraft: {
+      color: colors.textSecondary,
+    },
+    shopStatusPillTextLive: {
+      color: colors.successText,
+    },
+    shopStatusPillTextPaused: {
+      color: colors.warningText,
+    },
+    shopLifecycleLine: {
+      flex: 1,
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
+      lineHeight: TypographyV2.meta.lineHeight,
+    },
+    shopLifecycleActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
     },
     skeletonField: {
       minHeight: 104,

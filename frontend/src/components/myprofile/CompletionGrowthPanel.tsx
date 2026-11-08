@@ -7,7 +7,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control, HitSlop, ButtonGeometry } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -61,7 +61,7 @@ export function CompletionGrowthPanel({
           <View style={styles.completionHead}>
             <View style={styles.completionHeadText}>
               <Text style={styles.completionTitle}>{tt('completion.title')}</Text>
-              <Text style={styles.completionPercent} maxFontSizeMultiplier={2}>
+              <Text style={styles.completionPercent} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {tt('completion.progress', { percent: completionPercent, done: completionDone, total: completionTotal })}
               </Text>
             </View>
@@ -119,7 +119,7 @@ export function CompletionGrowthPanel({
             >
               <View style={styles.growthRowText}>
                 <Text style={styles.growthRowTitle}>{tt('growth.listFirstItemTitle')}</Text>
-                <Text style={styles.growthRowSub} maxFontSizeMultiplier={2}>
+                <Text style={styles.growthRowSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {tt('growth.listFirstItemSub')}
                 </Text>
               </View>
@@ -137,7 +137,7 @@ export function CompletionGrowthPanel({
             >
               <View style={styles.growthRowText}>
                 <Text style={styles.growthRowTitle}>{tt('growth.growAudienceTitle')}</Text>
-                <Text style={styles.growthRowSub} maxFontSizeMultiplier={2}>
+                <Text style={styles.growthRowSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {tt('growth.growAudienceSub')}
                 </Text>
               </View>
@@ -193,7 +193,10 @@ function createStyles(colors: ThemeColors) {
       marginTop: -Space.xxs,
       marginRight: -Space.xxs,
       borderRadius: RadiusRoleValue.pillAvatar,
-      backgroundColor: `${colors.textMuted}14` },
+      // Quiet chip behind the dismiss glyph — `surfaceElevated` is the
+      // codebase's chip-on-content fill (Toast/FeedOverlayPills grammar).
+      // `surfaceAlt` would be invisible here: it is this panel's own fill.
+      backgroundColor: colors.surfaceElevated },
     completionTrack: {
       height: 4,
       borderRadius: RadiusRoleValue.pillAvatar,

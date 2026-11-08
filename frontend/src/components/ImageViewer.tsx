@@ -16,13 +16,11 @@ import {
 import { SharedTransitionImage } from './SharedTransitionImage';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { isVideoUri } from '../utils/media';
-
 import { Space,  Radius } from '../theme/designTokens';
 import { Motion } from '../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 const MAX_ZOOM = 4;
 const MIN_ZOOM = 1;
-
 import { clamp, rubberBand as applyRubberBand } from '../utils/posterPhysics';
 
 interface ImagePageProps {

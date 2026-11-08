@@ -1,11 +1,13 @@
 import type { ComponentProps } from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 import type { CheckoutStage } from '../../utils/checkoutFlow';
-import { STAGE_LABELS } from '../../utils/checkoutFlow';
+import { checkoutStageLabel } from '../../utils/checkoutFlow';
+import { namespaceT } from '../../i18n/i18n';
 import { isPaymentMethodAllowed } from '../../utils/capabilityPolicy';
 import type { UserCountryCapabilities } from '../../services/capabilitiesApi';
 import { parseServerDate } from '../../utils/dateFormat';
 import type { SellerPolicySnapshot } from '../../services/storefrontApi';
+import { groupedNumber } from '../../utils/currency';
 
 // Pure derivations for the checkout screen — keeps the orchestrator thin.
 // Mirrors components/seller/hubViewModels.ts.
@@ -75,6 +77,7 @@ export function buildPartialDataPrompt({
   onAddPayment,
 }: PartialDataPromptInput): CheckoutPartialDataPrompt | null {
   if (isHydrating || isInteractionLocked) return null;
+  const t = namespaceT('commerce');
 
   // Shipping quote failed but address + payment are ready → proceed with
   // standard (estimated) shipping. The carrier is still selected, only the
@@ -82,8 +85,8 @@ export function buildPartialDataPrompt({
   if (shippingError && addressLoaded && paymentLoaded && hasCarrier) {
     return {
       icon: 'information-circle-outline' as const,
-      message: 'Shipping quote unavailable — proceeding with standard shipping.',
-      action: { label: 'Try again', onPress: onRetryHydrate },
+      message: t('checkout.shippingQuoteUnavailable'),
+      action: { label: t('checkout.tryAgain'), onPress: onRetryHydrate },
     };
   }
 
@@ -91,8 +94,8 @@ export function buildPartialDataPrompt({
   if (!addressLoaded && paymentLoaded) {
     return {
       icon: 'location-outline' as const,
-      message: 'Add a delivery address to continue.',
-      action: { label: 'Add address', onPress: onAddAddress },
+      message: t('checkout.addDeliveryAddressToContinue'),
+      action: { label: t('checkout.addAddress'), onPress: onAddAddress },
     };
   }
 
@@ -100,9 +103,9 @@ export function buildPartialDataPrompt({
   if (!paymentLoaded && addressLoaded) {
     return {
       icon: 'card-outline' as const,
-      message: 'Add a payment method to continue.',
+      message: t('checkout.addPaymentMethodToContinue'),
       action: {
-        label: 'Add payment',
+        label: t('checkout.addPayment'),
         onPress: onAddPayment,
       },
     };
@@ -114,7 +117,7 @@ export function buildPartialDataPrompt({
 export function getCheckoutAddressSubtitle(savedAddress: CheckoutAddressLike | null): string {
   return savedAddress
     ? `${savedAddress.streetAddress}${savedAddress.apartment ? `, ${savedAddress.apartment}` : ''}\n${savedAddress.city}${savedAddress.region ? `, ${savedAddress.region}` : ''} · ${savedAddress.postalCode}\n${savedAddress.country}`
-    : 'Required for delivery';
+    : namespaceT('commerce')('checkout.requiredForDelivery');
 }
 
 export function getCheckoutPayLabel({
@@ -137,21 +140,22 @@ export function getCheckoutPayLabel({
   walletAvailable: boolean;
   formattedTotal: string;
 }): string {
+  const t = namespaceT('commerce');
   return isSubmitting
-    ? STAGE_LABELS[stage] || 'Processing'
+    ? checkoutStageLabel(stage) || t('checkout.processing')
     : orderReleased
-      ? 'Buy again'
+      ? t('checkout.buyAgain')
       : stage === 'payment_failed'
-      ? 'Retry payment'
+      ? t('checkout.retryPayment')
       : stage === 'payment_pending'
-        ? 'Waiting for confirmation'
+        ? t('checkout.waitingForConfirmation')
         : stage === 'unknown_outcome'
-          ? 'Checking payment'
+          ? t('checkout.checkingPayment')
           : useOnezePayment
-          ? `Pay ${Math.ceil(onezeRequiredIze).toLocaleString()} 1ZE`
+          ? t('checkout.payAmount1ze', { amount: groupedNumber(Math.ceil(onezeRequiredIze), 0) })
           : walletAvailable
-            ? 'Pay with card'
-            : `Pay ${formattedTotal}`;
+            ? t('checkout.payWithCard')
+            : t('checkout.payAmount', { amount: formattedTotal });
 }
 
 // ── Progress indicator ──
@@ -227,9 +231,10 @@ export function computeCheckoutRowErrors({
   const suppressShippingError =
     partialDataIcon === 'information-circle-outline' && hasCarrier;
 
-  const inlineAddressError = hasAttemptedPay && !hasSavedAddressId ? 'Delivery address required' : undefined;
+  const t = namespaceT('commerce');
+  const inlineAddressError = hasAttemptedPay && !hasSavedAddressId ? t('checkout.deliveryAddressRequired') : undefined;
   const inlinePaymentError = hasAttemptedPay && !paymentStepComplete && !useOnezePayment
-    ? (!hasSavedPaymentMethodId ? 'Payment method required' : undefined)
+    ? (!hasSavedPaymentMethodId ? t('checkout.paymentMethodRequired') : undefined)
     : undefined;
 
   return {

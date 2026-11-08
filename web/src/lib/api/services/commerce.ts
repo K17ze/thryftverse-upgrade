@@ -33,38 +33,46 @@ import type {
 } from '@/lib/contracts/verification';
 import type { ParcelRecommendation } from '@/lib/parcel/recommendation';
 import type { SellerPolicySnapshot } from './storefront';
+import type {
+  ListingOffer as CanonicalListingOffer,
+  ListingOfferStatus,
+  OfferQuote as CanonicalOfferQuote,
+} from '../../../../../packages/contracts/offers';
+import type { OrderAuthentication as CanonicalOrderAuthentication } from '../../../../../packages/contracts/orders';
 
-/** Live-API offer row — the wire shape from /users/me/offers +
- *  /listings/:id/offers (mirrors mobile listingOffersApi.ListingOffer). */
-export interface ListingOffer {
-  id: string;
-  listingId: string;
-  buyerId: string;
-  sellerId: string;
-  offerPriceGbp: number;
-  originalPriceGbp?: number;
-  counterRound: number;
-  status: 'pending' | 'accepted' | 'declined' | 'countered' | 'expired' | 'cancelled';
-  offeredByUserId: string;
-  orderId?: string | null;
-  /** DM thread the negotiation is bound to (listing_offers.conversation_id). */
-  conversationId?: string | null;
-  /** The round this offer answered — listing_offers.parent_offer_id links
-   *  each counter to the row it superseded (counter-chain history). */
-  parentOfferId?: string | null;
-  /** Server-authored metadata — metadata.source === 'offer_to_likers'
-   *  marks the seller's fan-out to wishlist likers. */
-  metadata?: Record<string, unknown> | null;
-  /** Accept-side checkout reservation state when the wire carries it
-   *  (offerAcceptance's reservation projection). */
-  reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
-  /** Server-stamped expiry instant (expired_at) — distinct from the
-   *  expiresAt deadline the countdown reads. */
-  expiredAt?: string | null;
-  createdAt: string;
-  updatedAt?: string;
-  expiresAt?: string;
-}
+/** Live-API offer row — derived from the canonical `ListingOffer` in
+ *  packages/contracts/offers (backend routes/listingOffers.ts mapRow).
+ *  Web reads a tolerant projection: every field the mapper cannot prove
+ *  stays optional, while the display floor (id/listingId/status/createdAt)
+ *  stays required. This is a thin extension of the contract — never a fork. */
+export type ListingOffer = Partial<
+  Omit<
+    CanonicalListingOffer,
+    | 'id'
+    | 'listingId'
+    | 'buyerId'
+    | 'sellerId'
+    | 'offerPriceGbp'
+    | 'counterRound'
+    | 'status'
+    | 'offeredByUserId'
+    | 'createdAt'
+  >
+> &
+  Pick<
+    CanonicalListingOffer,
+    | 'id'
+    | 'listingId'
+    | 'buyerId'
+    | 'sellerId'
+    | 'offerPriceGbp'
+    | 'counterRound'
+    | 'status'
+    | 'offeredByUserId'
+    | 'createdAt'
+  >;
+
+export type { ListingOfferStatus };
 
 /** Live wallet snapshot from /wallets/:id/snapshot. */
 export interface WalletAccount {
@@ -531,23 +539,10 @@ export async function respondToOrderReview(
 // but no pipeline record is live yet. That is NOT a check in progress;
 // the presentation layer renders it as "request recorded".
 
-interface OrderAuthenticationApi {
-  requested: boolean;
-  status: string;
-  request: {
-    id: string;
-    listingId?: string;
-    status: string;
-    createdAt?: string;
-    updatedAt?: string;
-    badge?: {
-      type: string;
-      certificateId: string;
-      method?: string;
-      authenticator?: string;
-    } | null;
-  } | null;
-}
+/** Wire shape is the canonical authentication pipeline payload —
+ *  packages/contracts/orders OrderAuthentication. Web maps it down to the
+ *  slim domain OrderAuthentication below. */
+type OrderAuthenticationApi = CanonicalOrderAuthentication;
 
 /** Resolves to a domain OrderAuthentication; absent pipeline records map
  *  to { status: 'request_pending' } — never null on a successful read. */
@@ -809,7 +804,7 @@ function mapOffer(r: OfferRow): ListingOffer {
     orderId: r.orderId ?? null,
     conversationId: r.conversationId ?? null,
     parentOfferId: r.parentOfferId ?? null,
-    metadata: isRecord(r.metadata) ? r.metadata : null,
+    metadata: isRecord(r.metadata) ? r.metadata : undefined,
     reservationStatus:
       r.reservationStatus === 'active' ||
       r.reservationStatus === 'converted' ||
@@ -845,17 +840,8 @@ export async function fetchOffers(
 // pre-submit check the composer debounces against; the floor itself is
 // always server-computed.
 
-export interface OfferQuote {
-  /** Whether an offer at this amount would be accepted into review. */
-  accepted: boolean;
-  /** 'below_floor' | 'listing_unavailable' | 'offers_disabled' |
-   *  undefined on acceptance. */
-  reason?: string;
-  /** The computed floor in GBP — emitted whenever the listing has one. */
-  floorPriceGbp?: number;
-  /** True when the honest next step is messaging the seller. */
-  messageSeller?: boolean;
-}
+/** Canonical offer-quote shape (packages/contracts/offers OfferQuote). */
+export type OfferQuote = CanonicalOfferQuote;
 
 /**
  * GET /listings/:id/offer-quote?amount=N — mirrors mobile fetchOfferQuote.
@@ -1813,6 +1799,13 @@ export interface WalletLedgerBalances {
   availableGbp: number;
   pendingGbp: number;
   heldInReserveGbp: number;
+  /** GBP held by delivery exceptions — neither available nor on the
+   *  pending release schedule. Its own ledger state, never folded into
+   *  pending or available. */
+  exceptionHeldGbp: number;
+  /** Orders behind the exception hold — null when the read doesn't
+   *  report it (unknown beats a fabricated count). */
+  exceptionHeldCount: number | null;
   pendingBreakdown: WalletPendingBalanceItem[];
 }
 
@@ -1822,7 +1815,9 @@ interface WalletBalancesApi {
     availableGbp: number;
     pendingGbp: number;
     heldInReserveGbp: number;
+    exceptionHeldGbp: number;
   };
+  exceptionHeldCount?: number;
   pendingBreakdown: WalletPendingBalanceItem[];
 }
 
@@ -1846,7 +1841,7 @@ export async function fetchWalletBalances(
   };
   if (
     !isRecord(payload) || payload.ok !== true || !isRecord(payload.balances) ||
-    !(['availableGbp', 'pendingGbp', 'heldInReserveGbp'] as const).every((field) =>
+    !(['availableGbp', 'pendingGbp', 'heldInReserveGbp', 'exceptionHeldGbp'] as const).every((field) =>
       typeof payload.balances[field] === 'number' && Number.isFinite(payload.balances[field]),
     ) || !Array.isArray(payload.pendingBreakdown)
   ) {
@@ -1876,6 +1871,14 @@ export async function fetchWalletBalances(
     availableGbp: payload.balances.availableGbp,
     pendingGbp: payload.balances.pendingGbp,
     heldInReserveGbp: payload.balances.heldInReserveGbp,
+    exceptionHeldGbp: payload.balances.exceptionHeldGbp,
+    // The count is metadata, not money — absent stays null (unknown),
+    // never a fabricated zero-order claim.
+    exceptionHeldCount:
+      typeof payload.exceptionHeldCount === 'number' &&
+      Number.isFinite(payload.exceptionHeldCount)
+        ? payload.exceptionHeldCount
+        : null,
     pendingBreakdown,
   };
 }

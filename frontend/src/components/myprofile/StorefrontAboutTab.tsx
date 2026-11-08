@@ -10,7 +10,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { Control, FontFamily, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { SellerTrustSummary } from '../../platform/product';
@@ -91,10 +91,10 @@ export function StorefrontAboutTab({
                   <View style={[styles.portfolioHoldingImage, { backgroundColor: colors.surfaceAlt }]} />
                 )}
                 <View style={styles.portfolioHoldingInfo}>
-                  <Text style={styles.portfolioHoldingTitle} numberOfLines={1} maxFontSizeMultiplier={2}>
+                  <Text style={styles.portfolioHoldingTitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {h.title}
                   </Text>
-                  <Text style={styles.portfolioHoldingUnits} maxFontSizeMultiplier={2}>
+                  <Text style={styles.portfolioHoldingUnits} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {h.yourUnits} {h.yourUnits === 1 ? tt('about.unit') : tt('about.units')}
                   </Text>
                 </View>
@@ -133,7 +133,7 @@ export function StorefrontAboutTab({
         </View>
         <View style={styles.aboutRow}>
           <Text style={styles.aboutLabel}>{tt('about.shipping')}</Text>
-          <Text style={styles.aboutValue} maxFontSizeMultiplier={2}>
+          <Text style={styles.aboutValue} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {shopPolicies?.shipping?.trim()
               ? shopPolicies.shipping.trim()
               : sellerTrust?.dispatchTimeLabel
@@ -143,14 +143,14 @@ export function StorefrontAboutTab({
         </View>
         <View style={styles.aboutRow}>
           <Text style={styles.aboutLabel}>{tt('about.returns')}</Text>
-          <Text style={styles.aboutValue} maxFontSizeMultiplier={2}>
+          <Text style={styles.aboutValue} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {shopPolicies?.returns?.trim() ? shopPolicies.returns.trim() : tt('about.returnsValue')}
           </Text>
         </View>
         {shopPolicies?.additional?.trim() ? (
           <View style={styles.aboutRow}>
             <Text style={styles.aboutLabel}>{tt('about.additionalPolicies')}</Text>
-            <Text style={styles.aboutValue} maxFontSizeMultiplier={2}>{shopPolicies.additional.trim()}</Text>
+            <Text style={styles.aboutValue} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{shopPolicies.additional.trim()}</Text>
           </View>
         ) : null}
         {sellerTrust?.responseRate !== null && sellerTrust?.responseRate !== undefined ? (
@@ -161,7 +161,7 @@ export function StorefrontAboutTab({
         ) : null}
         <View style={[styles.aboutRow, styles.aboutRowLast]}>
           <Text style={styles.aboutLabel}>{tt('about.response')}</Text>
-          <Text style={styles.aboutValue} maxFontSizeMultiplier={2}>
+          <Text style={styles.aboutValue} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {sellerTrust?.responseTimeLabel
               ? tt('about.responseSeller', { label: sellerTrust.responseTimeLabel.toLowerCase() })
               : tt('about.responseDefault')}

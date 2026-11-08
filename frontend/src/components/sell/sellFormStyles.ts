@@ -29,7 +29,7 @@ export const sellFormStyles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
     letterSpacing: TypographyV2.priceList.letterSpacing },
   navDraftStatus: {
-    minWidth: Space.xl + Space.sm,
+    minWidth: Space.xlXxl,
     alignItems: 'flex-end' },
   navDraftSavedRow: {
     flexDirection: 'row',
@@ -404,7 +404,7 @@ export const sellFormStyles = StyleSheet.create({
   shippingSummaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Space.sm + Space.xs,
+    paddingVertical: Space.smMd,
     paddingHorizontal: Space.md,
     minHeight: Control.row,
     borderBottomWidth: StyleSheet.hairlineWidth },

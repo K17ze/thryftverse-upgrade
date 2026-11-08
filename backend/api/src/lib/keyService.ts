@@ -29,6 +29,10 @@ const rewrapResponseSchema = z.object({
   ciphertext: z.string().min(1),
 });
 
+// The key service sits on the PII encrypt/decrypt path — bound every call
+// so a hung service fails fast instead of stalling the request.
+const KEY_SERVICE_TIMEOUT_MS = 10_000;
+
 function toUtf8Base64(value: string): string {
   return Buffer.from(value, 'utf8').toString('base64');
 }
@@ -54,6 +58,7 @@ async function postKeyService<T>(path: string, body: object): Promise<T> {
       'x-service-token': config.keyServiceClientToken,
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(KEY_SERVICE_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -75,6 +80,7 @@ async function postKeyServiceWithAdmin<T>(path: string, body: object): Promise<T
     method: 'POST',
     headers,
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(KEY_SERVICE_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -119,7 +125,9 @@ export async function decryptJsonPayload<T>(ciphertext: string, aad: string): Pr
 }
 
 export async function assertKeyServiceConnectivity(): Promise<void> {
-  const response = await fetch(`${config.keyServiceUrl}/health`);
+  const response = await fetch(`${config.keyServiceUrl}/health`, {
+    signal: AbortSignal.timeout(KEY_SERVICE_TIMEOUT_MS),
+  });
   if (!response.ok) {
     throw new Error(`Key service responded ${response.status}`);
   }

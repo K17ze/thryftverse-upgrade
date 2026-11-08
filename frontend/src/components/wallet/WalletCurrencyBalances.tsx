@@ -2,9 +2,9 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, HitSlop } from '../../theme/designTokens';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { SkeletonLoader } from '../SkeletonLoader';
 import type { RootStackParamList } from '../../navigation/types';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
@@ -55,14 +55,21 @@ export function WalletCurrencyBalances({ userId, reloadToken = 0 }: WalletCurren
         if (cancelled) return;
         // The default fiat pocket is authoritative via fiatBalanceMinor —
         // upsert it over any matching balances[] entry so the row always
-        // shows the ledger-backed figure.
+        // shows the ledger-backed figure. Codes are normalized to upper
+        // case on both sides of the merge: a case mismatch between a
+        // balances[] row and fiatCurrency would otherwise render the same
+        // pocket twice and misclassify the default as "non-default".
         const merged = new Map<string, WalletCurrencyPocket>();
-        payload.balances.forEach((pocket) => merged.set(pocket.currency, pocket));
-        merged.set(payload.fiatCurrency, {
-          currency: payload.fiatCurrency,
+        payload.balances.forEach((pocket) => {
+          const key = pocket.currency.toUpperCase();
+          merged.set(key, { ...pocket, currency: key });
+        });
+        const fiatKey = payload.fiatCurrency.toUpperCase();
+        merged.set(fiatKey, {
+          currency: fiatKey,
           balanceMinor: payload.fiatBalanceMinor,
-          version: merged.get(payload.fiatCurrency)?.version ?? 0 });
-        setFiatCurrency(payload.fiatCurrency);
+          version: merged.get(fiatKey)?.version ?? 0 });
+        setFiatCurrency(fiatKey);
         setPockets(Array.from(merged.values()));
         setHasError(false);
       })
@@ -128,7 +135,7 @@ export function WalletCurrencyBalances({ userId, reloadToken = 0 }: WalletCurren
           </Text>
         </View>
         <View style={styles.subBalanceRow}>
-          <Text style={[styles.subBalanceLabel, { color: colors.dangerText }]} numberOfLines={1} maxFontSizeMultiplier={2}>
+          <Text style={[styles.subBalanceLabel, { color: colors.dangerText }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('balancesError')}
           </Text>
           <Pressable
@@ -212,13 +219,13 @@ function PocketRow({
       <Text
         style={[styles.subBalanceLabel, { color: colors.textMuted }]}
         numberOfLines={1}
-        maxFontSizeMultiplier={2}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       >
         {label}
       </Text>
       <Text
         style={[styles.subBalanceValue, { color: colors.textSecondary }]}
-        maxFontSizeMultiplier={2}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       >
         {value}
       </Text>

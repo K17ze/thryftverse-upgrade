@@ -4,6 +4,9 @@ import {
   NotificationEventV2,
   NotificationObjectRef,
   NotificationAttentionLevel,
+  NotificationRoute,
+  NotificationRouteAction,
+  readPayloadString,
   upgradeToV2 } from '../../services/notificationsApi';
 import { namespaceT } from '../../i18n/i18n';
 
@@ -25,7 +28,7 @@ export type NotificationCard = {
   actorUsername: string | null;
   actorDisplayName: string | null;
   actorAvatar: string | null;
-  route: { screen: string; params?: Record<string, unknown> } | null;
+  route: NotificationRoute | null;
   /** Whether this event requires user action (outbid, ship order, dispute). */
   requiresAction: boolean;
   /** Structured aggregation key from the V2 registry (e.g. "social.look_liked:look123"). */
@@ -63,7 +66,17 @@ export type NotificationListItem =
   | { type: 'header'; sectionTitle: string; unreadCount: number; isAttention: boolean; itemCount: number }
   | { type: 'item'; card: NotificationCard };
 
-export type NotificationFilter = 'all' | 'unread' | 'order' | 'new_item' | 'review' | 'price' | 'auction';
+export type NotificationFilter =
+  | 'all'
+  | 'unread'
+  | 'order'
+  | 'new_item'
+  | 'review'
+  | 'price'
+  | 'auction'
+  | 'messages'
+  | 'social'
+  | 'system';
 
 // The complete filter set, rendered as a selection list inside the overflow
 // bottom sheet (label + count + checkmark). The screen's information
@@ -77,6 +90,9 @@ export const OVERFLOW_FILTERS: { key: NotificationFilter }[] = [
   { key: 'review' },
   { key: 'price' },
   { key: 'auction' },
+  { key: 'messages' },
+  { key: 'social' },
+  { key: 'system' },
 ];
 
 // No per-filter icons — the label is the object (AGENTS.md §4 anti
@@ -146,6 +162,8 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   auction_sold_awaiting_payment: 'auction',
   auction_payment_expired: 'auction',
   auction_sold: 'auction',
+  auction_started: 'auction',
+  auction_lost: 'auction',
   offer_created: 'order',
   offer_countered: 'order',
   offer_accepted: 'order',
@@ -168,6 +186,14 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   scheduled_publication_success: 'generic',
   scheduled_publication_blocked: 'generic',
   scheduled_publication_failed: 'generic',
+  // Listing lifecycle (auto-relist + the scheduled-publish ladder: activated,
+  // held, blocked). Same class as the publication lifecycle above — a status
+  // announcement about the seller's own listing pipeline, not an interaction
+  // card; the backend registry buckets them identically.
+  listing_auto_relisted: 'generic',
+  listing_scheduled_activated: 'generic',
+  listing_scheduled_held: 'generic',
+  listing_scheduled_blocked: 'generic',
   'support.operator_reply': 'resolution',
   'support.information_requested': 'resolution',
   'support.case_resolved': 'resolution',
@@ -178,6 +204,17 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   coown_verification_responded: 'order',
   coown_price_alert_triggered: 'order',
   coown_drip_receipt: 'order',
+  coown_order_filled: 'order',
+  coown_order_partially_filled: 'order',
+  coown_order_cancelled: 'order',
+  coown_order_expired: 'order',
+  coown_order_rejected: 'order',
+  coown_syndicate_funded: 'order',
+  coown_syndicate_executed: 'order',
+  coown_syndicate_dissolved: 'order',
+  coown_buyout_opened: 'order',
+  coown_buyout_expired: 'order',
+  coown_buyout_settled: 'order',
   ops_alert: 'generic',
   safety_outcome: 'generic',
   generic: 'generic', // resolved further by objectRef below
@@ -497,6 +534,10 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     // A case on an order is answered on the order, so it belongs in the same
     // filter as the order it was opened against.
     'support_case_opened',
+    // Return/refund resolution lifecycle — order-scoped commerce emitted by
+    // routes/returns.ts; mirrors the server NOTIFICATION_FILTER_EVENT_TYPES.
+    'resolution_opened',
+    'resolution_status_changed',
     'offer_created',
     'offer_countered',
     'offer_accepted',
@@ -513,6 +554,17 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'coown_verification_responded',
     'coown_price_alert_triggered',
     'coown_drip_receipt',
+    'coown_order_filled',
+    'coown_order_partially_filled',
+    'coown_order_cancelled',
+    'coown_order_expired',
+    'coown_order_rejected',
+    'coown_syndicate_funded',
+    'coown_syndicate_executed',
+    'coown_syndicate_dissolved',
+    'coown_buyout_opened',
+    'coown_buyout_expired',
+    'coown_buyout_settled',
   ],
   new_item: ['new_listing_from_followed_seller', 'saved_search_match', 'live_started'],
   review: ['review_received', 'review_response_received', 'review_moderated'],
@@ -530,6 +582,35 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'auction_sold_awaiting_payment',
     'auction_payment_expired',
     'auction_sold',
+    'auction_started',
+    'auction_lost',
+  ],
+  // Direct-message traffic — chat plus the support.* thread family. Mirrors
+  // the server bucket and the 'messages' push-preference category.
+  messages: [
+    'chat_message',
+    'support.operator_reply',
+    'support.information_requested',
+    'support.case_resolved',
+    'support.appeal_requested',
+    'support.resolution_accepted',
+  ],
+  // Audience-growth events. 'follow_received' is a union alias that is never
+  // emitted (emitters use 'new_follower'), so it stays out of the bucket.
+  social: ['new_follower'],
+  // Platform/account events — publication lifecycle, ops alerts, safety
+  // outcomes, and the 'generic' catch-all.
+  system: [
+    'scheduled_publication_success',
+    'scheduled_publication_blocked',
+    'scheduled_publication_failed',
+    'listing_auto_relisted',
+    'listing_scheduled_activated',
+    'listing_scheduled_held',
+    'listing_scheduled_blocked',
+    'ops_alert',
+    'safety_outcome',
+    'generic',
   ],
 };
 
@@ -581,4 +662,111 @@ export function resolveCardActionLabel(card: NotificationCard): string | undefin
     default:
       return t('actions.view');
   }
+}
+
+/**
+ * Inline action verbs for an action-required card (RN-report G2).
+ *
+ * Returns route-contract `actions[]` ONLY for verbs backed by a real
+ * endpoint or a declared route param — never a label that silently
+ * navigates. Supported today:
+ *
+ * - dispatch_extension_proposed → Accept / Decline via
+ *   POST /orders/:id/dispatch-extension/respond (payload carries
+ *   orderId + extensionId).
+ * - auction_started → "Place bid" deep-link to AuctionDetail with
+ *   openBidSheet (declared route param, same as auction_outbid emits).
+ * - auction_outbid → "Bid again" deep-link to AuctionDetail with
+ *   openBidSheet + initialBidAmount prefilled from minimumNextBidGbp.
+ *
+ * Everything else returns [] and the row falls back to the quiet
+ * actionLabel → open-route affordance. Server-emitted route.actions pass
+ * through validated when present (forward-compatible contract).
+ */
+export function resolveCardActions(card: NotificationCard): NotificationRouteAction[] {
+  if (!card.requiresAction) return [];
+  // Aggregated cards fan out to N member events — a mutation verb cannot
+  // honestly target "the" event, so they keep the navigation affordance.
+  if ((card.aggregatedCount ?? 1) > 1) return [];
+
+  // Server-provided contract actions win when the backend emits them.
+  const serverActions = card.route?.actions;
+  if (Array.isArray(serverActions) && serverActions.length > 0) {
+    return serverActions.filter(isWellFormedRouteAction).slice(0, 2);
+  }
+
+  const payload = card.payload ?? {};
+  const orderId = readPayloadString(payload, 'orderId');
+  const extensionId = readPayloadString(payload, 'extensionId');
+  if (card.eventType === 'dispatch_extension_proposed' && orderId) {
+    return [
+      {
+        id: 'accept_extension',
+        labelKey: 'actions.acceptExtension',
+        kind: 'dispatch_extension_respond',
+        orderId,
+        extensionId,
+        accept: true,
+      },
+      {
+        id: 'decline_extension',
+        labelKey: 'actions.declineExtension',
+        kind: 'dispatch_extension_respond',
+        destructive: true,
+        orderId,
+        extensionId,
+        accept: false,
+      },
+    ];
+  }
+
+  const auctionId = readPayloadString(payload, 'auctionId');
+  if (card.eventType === 'auction_started' && auctionId) {
+    return [
+      {
+        id: 'place_bid',
+        labelKey: 'actions.placeBid',
+        kind: 'navigate',
+        route: { screen: 'AuctionDetail', params: { auctionId, openBidSheet: true } },
+      },
+    ];
+  }
+  if (card.eventType === 'auction_outbid' && auctionId) {
+    const minimumNextBid =
+      typeof payload.minimumNextBidGbp === 'number' ? payload.minimumNextBidGbp : undefined;
+    return [
+      {
+        id: 'bid_again',
+        labelKey: 'actions.bidAgain',
+        kind: 'navigate',
+        route: {
+          screen: 'AuctionDetail',
+          params: {
+            auctionId,
+            openBidSheet: true,
+            ...(minimumNextBid !== undefined ? { initialBidAmount: minimumNextBid } : {}),
+          },
+        },
+      },
+    ];
+  }
+
+  return [];
+}
+
+/** A server-emitted action is only honoured when it names a verb we can
+ *  execute — label, kind, and the fields that kind requires. Anything else
+ *  is dropped rather than rendered as a dead button. */
+function isWellFormedRouteAction(action: NotificationRouteAction): boolean {
+  if (typeof action.id !== 'string' || action.id.length === 0) return false;
+  if (typeof action.label !== 'string' && typeof action.labelKey !== 'string') return false;
+  if (action.kind === 'dispatch_extension_respond') {
+    return (
+      typeof action.orderId === 'string' &&
+      action.orderId.length > 0 &&
+      typeof action.accept === 'boolean'
+    );
+  }
+  // navigate (or unspecified) — must name a screen.
+  return typeof action.route?.screen === 'string' || action.id === 'open';
 }

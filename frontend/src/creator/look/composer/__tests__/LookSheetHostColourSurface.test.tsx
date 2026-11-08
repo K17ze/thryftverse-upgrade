@@ -76,7 +76,6 @@ vi.mock('../../../color/NumericColorFields', () => ({ NumericColorFields: () => 
 vi.mock('../../../color/Eyedropper', () => ({ Eyedropper: () => null }));
 vi.mock('../../../color/RecentColors', () => ({ RecentColors: () => null }));
 vi.mock('../../../color/ProjectPalette', () => ({ ProjectPalette: () => null }));
-
 import { LookSheetHost } from '../LookSheetHost';
 import { CreatorColorPicker } from '../../../color/CreatorColorPicker';
 import { baseLayer } from '../../../core/projectStore/composition/baseLayer';

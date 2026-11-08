@@ -4,8 +4,8 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  RefreshControl,
   ScrollView } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -15,7 +15,7 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { haptics } from '../utils/haptics';
-import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
+import { FlagshipScreen, FlagshipHeader, FlagshipState, SkeletonBlock, SkeletonCircle, SkeletonTextLine } from '../components/flagship';
 import { SettingsInfoBanner } from '../components/settings/SettingsInfoBanner';
 import { AppIcon } from '../components/common/AppIcon';
 import { StatusIconChip } from '../components/common/StatusIconChip';
@@ -36,11 +36,11 @@ const FILTERS: Array<{ value: TicketFilter; labelKey: string; accessibilityKey: 
   { value: 'closed', labelKey: 'resolutionCentre.filterClosed', accessibilityKey: 'resolutionCentre.a11yShowClosed' },
 ];
 
-function getStatusConfig(colors: ThemeColors): Record<string, { labelKey: string; color: string; icon: string }> {
+function getStatusConfig(colors: ThemeColors): Record<string, { labelKey: string; color: string; subtle: string; icon: string }> {
   return {
-    open: { labelKey: 'resolutionCentre.statusOpen', color: colors.brand, icon: 'folder' },
-    resolved: { labelKey: 'resolutionCentre.statusResolved', color: colors.successText, icon: 'checkmark-circle-outline' },
-    closed: { labelKey: 'resolutionCentre.statusClosed', color: colors.textMuted, icon: 'close' },
+    open: { labelKey: 'resolutionCentre.statusOpen', color: colors.brand, subtle: colors.brandSubtle, icon: 'folder' },
+    resolved: { labelKey: 'resolutionCentre.statusResolved', color: colors.successText, subtle: colors.successSubtle, icon: 'checkmark-circle-outline' },
+    closed: { labelKey: 'resolutionCentre.statusClosed', color: colors.textMuted, subtle: colors.surfaceAlt, icon: 'close' },
   };
 }
 
@@ -125,6 +125,7 @@ export default function ResolutionCentreScreen() {
     const statusCfg = statusConfig[item.status] ?? {
       labelKey: null,
       color: colors.textMuted,
+      subtle: colors.surfaceAlt,
       icon: 'ellipse-outline' };
     const statusLabel = statusCfg.labelKey
       ? t(statusCfg.labelKey)
@@ -145,8 +146,7 @@ export default function ResolutionCentreScreen() {
             <Text style={styles.ticketTopic} numberOfLines={1}>{item.topicLabel}</Text>
             <Text style={styles.ticketDetails} numberOfLines={2}>{item.details}</Text>
             <View style={styles.ticketMetaRow}>
-              {/* TODO: replace `${statusCfg.color}12` with statusColorSubtle token when available */}
-              <View style={[styles.statusPill, { backgroundColor: `${statusCfg.color}12` }]}>
+              <View style={[styles.statusPill, { backgroundColor: statusCfg.subtle }]}>
                 <Text style={[styles.ticketStatus, { color: statusCfg.color }]}>{statusLabel}</Text>
               </View>
               <Text style={styles.ticketDate}>
@@ -210,7 +210,10 @@ export default function ResolutionCentreScreen() {
       </ScrollView>
 
       {loading && supportTickets.length === 0 ? (
-        <FlagshipState variant="loading" />
+        // EBAY-011: same-slot ticket-row skeletons reserve the list's final
+        // geometry (status disc + topic/details/meta + chevron) instead of
+        // the generic 3-bar shimmer block.
+        <TicketRowsSkeleton />
       ) : loadError && supportTickets.length === 0 ? (
         <FlagshipState
           variant="error"
@@ -235,7 +238,7 @@ export default function ResolutionCentreScreen() {
           contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 20 }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />
+            <AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />
           }
           // Performance: support ticket lists can grow long; FlashList v2
           // handles recycling automatically.
@@ -291,7 +294,7 @@ function createStyles(colors: ThemeColors) {
     borderBottomColor: colors.border },
   ticketInfo: {
     flex: 1,
-    gap: Space.xxs + 1 },
+    gap: Space.xxsXs },
   ticketTopic: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -318,3 +321,58 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted } });
 }
+
+// ── Ticket rows loading skeleton (EBAY-011 same-slot loading) ──
+// Reserves the support list's final geometry rung for rung: the
+// Space.xlXxl status disc (StatusIconChip's declared box), the topic /
+// two-line details / meta-row text stack, and the trailing chevron — with
+// the same listContent + ticketRow padding the live FlashList declares.
+function TicketRowsSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <View style={ticketSkeletonStyles.list}>
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} style={ticketSkeletonStyles.row}>
+          <SkeletonCircle size={Space.xlXxl} />
+          <View style={ticketSkeletonStyles.info}>
+            <SkeletonTextLine width="62%" height={TypographyV2.body.lineHeight} />
+            <SkeletonTextLine width="90%" height={TypographyV2.meta.lineHeight} />
+            <SkeletonTextLine width="54%" height={TypographyV2.meta.lineHeight} />
+            <View style={ticketSkeletonStyles.metaRow}>
+              <SkeletonBlock
+                width={64}
+                height={TypographyV2.meta.size + Space.xxs * 2}
+                radius={Radius.full}
+              />
+              <SkeletonTextLine width={72} height={TypographyV2.meta.lineHeight} />
+            </View>
+          </View>
+          <SkeletonBlock width={IconSize.sm} height={IconSize.sm} radius={Radius.sm} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const ticketSkeletonStyles = StyleSheet.create({
+  // Matches FlashList listContent paddingHorizontal.
+  list: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.sm },
+  // Matches ticketRow: flex row, gap sm, paddingHorizontal md,
+  // paddingVertical smPlus.
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.smPlus },
+  // Matches ticketInfo: flex column, gap xxsXs; metaRow adds marginTop xs.
+  info: {
+    flex: 1,
+    gap: Space.xxsXs },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    marginTop: Space.xs },
+});

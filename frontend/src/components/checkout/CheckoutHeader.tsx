@@ -2,8 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Control, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space, FontFamily, Control, HitSlop } from '../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
@@ -26,7 +26,7 @@ function CheckoutHeaderBase({ onClose, closeAccessibilityLabel }: Props) {
       >
         <AppIcon concept="close" size="standard" color="textPrimary" decorative />
       </Pressable>
-      <Text style={styles.headerTitle} maxFontSizeMultiplier={2} accessibilityRole="header">Checkout</Text>
+      <Text style={styles.headerTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.content} accessibilityRole="header">Checkout</Text>
       <View style={styles.headerSpacer} />
     </View>
   );

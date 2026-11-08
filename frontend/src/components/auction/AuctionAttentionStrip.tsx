@@ -56,7 +56,7 @@ export function AuctionAttentionStrip({
     ]}>
       <AnimatedPressable
         style={styles.body}
-        scaleValue={0.99}
+        scaleValue={0.985}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`${KIND_LABEL[kind]}: ${title}. ${message}`}
@@ -84,7 +84,7 @@ export function AuctionAttentionStrip({
           isWatching && { backgroundColor: 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
           !isWatching && { backgroundColor: colors.brand }
         ]}
-        scaleValue={0.95}
+        scaleValue={0.97}
         onPress={onAction}
         accessibilityRole="button"
         accessibilityLabel={actionLabel}
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     height: 48 },
   content: {
     flex: 1,
-    gap: 1 },
+    gap: Space.xxs },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',

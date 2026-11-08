@@ -779,14 +779,17 @@
     "sync": {
       "title": "Sync issues",
       "pendingOnlyBody": "Actions you took while offline will sync when you're back online.",
-      "failedBody": "{{count}} action(s) couldn't be synced after several attempts. Retry them or discard them — discarding permanently drops the change.",
+      "failedBody_one": "{{count}} action couldn't be synced after several attempts. Retry it or discard it — discarding permanently drops the change.",
+      "failedBody_other": "{{count}} actions couldn't be synced after several attempts. Retry them or discard them — discarding permanently drops the change.",
       "retry": "Retry failed",
       "discard": "Discard failed",
       "discardConfirmTitle": "Discard failed actions?",
-      "discardConfirmBody": "{{count}} action(s) will be permanently dropped. This can't be undone.",
+      "discardConfirmBody_one": "{{count}} action will be permanently dropped. This can't be undone.",
+      "discardConfirmBody_other": "{{count}} actions will be permanently dropped. This can't be undone.",
       "discardConfirm": "Discard",
       "dismiss": "Not now",
-      "deadLetterToast": "{{count}} offline action(s) couldn't be synced",
+      "deadLetterToast_one": "{{count}} offline action couldn't be synced",
+      "deadLetterToast_other": "{{count}} offline actions couldn't be synced",
       "review": "Review"
     },
     "rows": {
@@ -887,7 +890,8 @@
       "accentColour": "Accent colour",
       "devicesSessionsSubtitle": "Signed-in devices and passkeys",
       "emailOn": "On",
-      "emailOff": "Off"
+      "emailOff": "Off",
+      "emailUnavailable": "Not available yet"
     },
     "toast": {
       "themeApplying": "Applying {{theme}} theme…",
@@ -961,10 +965,15 @@
     },
     "accountControl": {
       "title": "Account control",
+      "securityTitle": "Security and sessions",
+      "passwordSubtitle": "Update your password",
+      "twoFactorRow": "Two-factor authentication",
       "exportTitle": "Download your data",
       "exportDescription": "We'll generate a data export covering your addresses, payment methods, orders, bids, co-own holdings and consent records. A request ID is issued for tracking.",
       "requestExport": "Request export",
       "requestExportA11y": "Download your data",
+      "exportStatusRow": "Export requests and downloads",
+      "exportStatusSubtitle": "Track a request and download ready exports",
       "signInRequired": "Sign in before requesting a data export.",
       "exportSuccess": "Data export generated{{records}}. Request ID: {{requestId}}",
       "exportFailed": "Unable to export account data right now."
@@ -1135,6 +1144,25 @@
       "less": " less"
     },
     "userProfile": "{{name}}'s profile",
+    "connections": {
+      "titleFollowers": "Followers",
+      "titleFollowing": "Following",
+      "searchFollowersPlaceholder": "Search followers",
+      "searchFollowingPlaceholder": "Search following",
+      "openProfileA11y": "Open {{name}}'s profile",
+      "fallbackName": "Thryft user",
+      "following": "Following",
+      "clearSearchA11y": "Clear search",
+      "loadingA11y": "Loading {{title}}",
+      "loadErrorTitle": "Couldn't load {{title}}",
+      "loadErrorSubtitle": "Pull down to refresh and try again.",
+      "noMatchesTitle": "No matches",
+      "noMatchesSubtitle": "No {{title}} match \"{{query}}\".",
+      "emptyFollowersTitle": "No followers yet",
+      "emptyFollowersSub": "When people follow this account, they will appear here.",
+      "emptyFollowingTitle": "Not following anyone yet",
+      "emptyFollowingSub": "Accounts this user follows will appear here."
+    },
     "tabs": {
       "listings": "Shop",
       "looks": "Looks",
@@ -1328,7 +1356,10 @@
       "bulkList": "Bulk list",
       "inventory": "Inventory",
       "hub": "Hub",
-      "tapToSet": "Tap to set"
+      "tapToSet": "Tap to set",
+      "a11y": {
+        "closeAndGoBack": "Close and go back"
+      }
     },
     "condition": {
       "pickerTitle": "Select the condition of your item",
@@ -1408,7 +1439,7 @@
       "dismissSafetyWarning": "Dismiss safety warning",
       "dismissCautionWarning": "Dismiss caution warning",
       "removeAttachment": "Remove attachment",
-    "attachmentPreviewA11y": "Attachment {{index}} preview",
+      "attachmentPreviewA11y": "Attachment {{index}} preview",
       "addAttachment": "Add attachment",
       "openCamera": "Open camera",
       "quickReply": "Quick reply: {{label}}"
@@ -1424,7 +1455,6 @@
       "newMessages": "New messages",
       "undo": "Undo",
       "message": "Message",
-      "mediaPress": "Media Press",
       "messageSent": "Message sent",
       "messageDelivered": "Message delivered",
       "messageRead": "Message read",
@@ -1444,17 +1474,31 @@
       "reportFailed": "Failed to submit report. Please try again.",
       "exitSelectionMode": "Exit selection mode",
       "exitSelectionModeHint": "Closes the message selection toolbar",
+      "selectedCount": "{{count}} selected",
       "deleteSelected": "Delete selected messages",
       "deleteSelectedHint": "Permanently removes the selected messages from this conversation",
       "undoMessageDeletion": "Undo message deletion",
+      "messagesDeleted_one": "{{count}} message deleted",
+      "messagesDeleted_other": "{{count}} messages deleted",
       "reactWith": "React with {{emoji}}",
       "openLink": "Open link to {{domain}}",
       "typingIndicator": "Typing...",
       "edited": "Edited",
       "savedInChat": "Saved",
+      "moreReactions": "More reactions",
+      "fewerReactions": "Fewer reactions",
+      "messageReactions": "Message reactions",
+      "retrySending": "Retry sending message",
+      "tapToRetry": "Tap to retry",
       "editMessage": "Edit message",
       "messageDeleted": "This message was deleted",
       "youDeletedMessage": "You deleted this message"
+    },
+    "forwardSheet": {
+      "title": "Forward to…",
+      "closeA11y": "Close forward sheet",
+      "toA11y": "Forward to {{name}}",
+      "searchPlaceholder": "Search conversations"
     },
     "inbox": {
       "primary": "Primary",
@@ -1743,6 +1787,9 @@
     },
     "sharedMedia": {
       "title": "Shared media",
+      "loading": "Loading shared media",
+      "retryLoading": "Retry loading shared media",
+      "loadFailedRetry": "Could not load media. Tap to retry.",
       "noMedia": "No shared media yet",
       "noMediaSubtitle": "Photos and videos shared in this conversation will appear here.",
       "videoThumbnail": "Video thumbnail",
@@ -1808,7 +1855,23 @@
       "verified": "Verified",
       "verifiedSystemUpdate": "Verified system update",
       "counterRound": "Counter #{{round}}",
-      "expiresIn": "Expires in {{time}}"
+      "expiresIn": "Expires in {{time}}",
+      "agreedAt": "Agreed at {{price}}",
+      "notAccepted": "Offer was not accepted",
+      "expiredBody": "Expired without a response",
+      "newOffer": "New offer",
+      "makeNewOffer": "Make new offer",
+      "retryOffer": "Retry offer",
+      "composerHint": "Opens the offer composer",
+      "sentWaiting": "Offer sent · Waiting for response",
+      "withdraw": "Withdraw",
+      "withdrawA11y": "Withdraw offer"
+    },
+    "listingShare": {
+      "viewItem": "View item",
+      "viewItemA11y": "View {{title}}",
+      "viewListing": "View listing",
+      "sold": "Sold"
     },
     "agentPicker": {
       "title": "Add AI Agent",
@@ -1833,6 +1896,10 @@
       "activeMany": "{{count}} agents are active. Tap to manage agents.",
       "activeShortOne": "{{name}} active",
       "activeShortMany": "{{count}} agents active",
+      "choose": "Choose",
+      "added": "Added",
+      "connected": "{{name}} connected",
+      "connectFailed": "Could not connect agent. Try again.",
       "retryDraft": "Retry sending agent draft",
       "sendDraft": "Send agent draft"
     },
@@ -1859,6 +1926,7 @@
       "recordVoice": "Record voice message",
       "recordVoiceHint": "Tap to start recording. Tap stop to review before sending.",
       "voiceMessage": "Voice message, {{duration}} long{{state}}",
+      "statePlaying": ", playing",
       "playbackSpeed": "Playback speed {{rate}} times",
       "playHint": "Double tap to play or pause. Use actions to seek, change speed, or request transcript.",
       "loadError": "Could not load voice"
@@ -1920,6 +1988,9 @@
       "trackParcel": "Track parcel",
       "checkItem": "Check item",
       "viewOrder": "View order",
+      "viewOrderHint": "Opens the order details",
+      "viewReceipt": "View order receipt",
+      "viewReceiptHint": "Opens the order receipt",
       "shipBy": "Ship by {{date}}",
       "eta": "ETA {{window}}",
       "etaWindow": "{{min}}–{{max}} days",
@@ -1933,7 +2004,8 @@
       "dismiss": "Dismiss warning",
       "reportConversation": "Report this conversation",
       "scamWarningBody": "This message may contain off-platform contact details. Keep payments and communication on Thryftverse for your protection.",
-      "scamBlockToast": "This message was blocked to protect you from potential scams. Keep payments on the platform."
+      "scamBlockToast": "This message was blocked to protect you from potential scams. Keep payments on the platform.",
+      "protectionTitle": "Thryftverse Buyer Protection"
     },
     "search": {
       "placeholder": "Search messages",
@@ -1993,7 +2065,15 @@
       "unsave": "Unsave",
       "edit": "Edit",
       "askAgent": "Ask agent about this",
-      "deleteMessage": "Delete message"
+      "deleteMessage": "Delete message",
+      "pinnedToast": "Message pinned",
+      "unpinnedToast": "Message unpinned",
+      "pinFailedToast": "Couldn't pin the message. Try again.",
+      "unpinFailedToast": "Couldn't unpin the message. Try again."
+    },
+    "blockedNotice": {
+      "message": "You blocked this user.",
+      "actionLabel": "Unblock to message."
     },
     "translation": {
       "translate": "Translate",
@@ -2348,101 +2428,122 @@
         "launchingCta": "Launching…",
         "schedulingCta": "Scheduling…",
         "resultLiveTitle": "Auction is live",
-        "resultScheduledTitle": "Your auction's scheduled",
+        "resultScheduledTitle": "Your auction is scheduled.",
         "enterLiveRoom": "Enter live auction room",
         "viewAuction": "View auction",
-        "instantDropInsight": "Instant drop — your piece appears on the live runway now.",
-        "scheduledDropInsight": "Scheduled drops notify watching collectors before the countdown begins.",
-        "headerTitle": "LAUNCH AUCTION DROP",
-        "headerSubtitle": "Archival Live Studio",
-        "phaseTiming": "DROP & TIMING",
-        "phaseEconomics": "ECONOMICS & LADDER",
-        "selectionEyebrow": "ARCHIVAL SELECTION",
-        "selectionHeading": "Piece Scheduled for Drop",
-        "noPieceSelected": "No piece selected",
-        "catalogValuation": "Catalog Valuation",
-        "switchPiece": "Switch Piece ({{count}} available)",
-        "scheduleEyebrow": "DROP SCHEDULE",
-        "scheduleHeading": "Launch Timing Window",
-        "durationEyebrow": "TIME LIMIT",
-        "durationHeading": "Drop Duration",
+        "instantDropInsight": "Your listing goes live as soon as you launch.",
+        "scheduledDropInsight": "Buyers watching this item are notified before it goes live.",
+        "headerTitle": "Start an auction",
+        "headerSubtitle": "Pick an item and set your terms",
+        "phaseTiming": "Item & timing",
+        "phaseEconomics": "Pricing",
+        "selectionEyebrow": "Your listings",
+        "selectionHeading": "Choose an item to auction",
+        "noPieceSelected": "No item selected",
+        "catalogValuation": "Listing price",
+        "switchPiece": "Switch item ({{count}} available)",
+        "scheduleEyebrow": "Timing",
+        "scheduleHeading": "When should it start?",
+        "durationEyebrow": "Duration",
+        "durationHeading": "How long should it run?",
         "window": {
-          "m0": "Live Drop Now",
-          "m30": "In 30 Minutes",
-          "m60": "In 1 Hour",
-          "m180": "In 3 Hours"
+          "m0": "Start now",
+          "m30": "In 30 minutes",
+          "m60": "In 1 hour",
+          "m180": "In 3 hours"
         },
         "windowBadge": {
-          "m0": "Instant",
-          "m30": "Teaser",
-          "m60": "Primetime",
-          "m180": "Peak Traffic"
+          "m0": "Goes live now",
+          "m30": "Scheduled",
+          "m60": "Scheduled",
+          "m180": "Scheduled"
         },
         "duration": {
-          "h3": "3h Blitz",
-          "h6": "6h Prime",
-          "h12": "12h Evening",
-          "h24": "24h Full Day",
-          "h72": "3d Archive"
+          "h3": "3 hours",
+          "h6": "6 hours",
+          "h12": "12 hours",
+          "h24": "24 hours",
+          "h72": "3 days",
+          "h120": "5 days",
+          "h168": "7 days",
+          "h240": "10 days"
         },
         "durationSub": {
-          "h3": "High intensity",
-          "h6": "Standard window",
-          "h12": "Cross-timezone",
-          "h24": "Maximum reach",
-          "h72": "Collector piece"
+          "h3": "Quick sale",
+          "h6": "Good default",
+          "h12": "Catches evening browsers",
+          "h24": "A full day to bid",
+          "h72": "Better for higher-value pieces",
+          "h120": "Slow and steady",
+          "h168": "Maximum exposure",
+          "h240": "For rare, high-value pieces"
         },
         "liveNow": "Live now",
         "liveImmediately": "Live immediately",
-        "editTiming": "Edit Timing",
-        "startsInMinutes": "Starts in {{minutes}}m",
-        "durationFallback": "{{hours}}h",
-        "floorEyebrow": "STARTING FLOOR",
-        "floorHeading": "Opening Hammer Bid",
+        "editTiming": "Edit timing",
+        "startsInMinutes": "Starts in {{minutes}} min",
+        "durationFallback": "{{hours}} hours",
+        "durationDays": "{{days}} days",
+        "floorEyebrow": "Bidding",
+        "floorHeading": "Starting bid",
         "startingBidA11y": "Starting bid",
         "equivalentTo": "Equivalent to {{amount}}",
-        "quickPresets": "Quick Presets:",
-        "presetFloor50": "50% Floor",
-        "presetValue70": "70% Value",
-        "presetRetail90": "90% Near Retail",
-        "minBidStep": "Minimum bid step",
+        "quickPresets": "Of listing price:",
+        "presetFloor50": "50%",
+        "presetValue70": "70%",
+        "presetRetail90": "90%",
+        "minBidStep": "Minimum bid increase",
         "minBidStepHint": "Each new bid must beat the last by at least this amount.",
-        "minBidStepA11y": "Minimum bid step",
-        "invalidIncrement": "Enter a valid bid step",
-        "incrementTooLarge": "Bid step is too large",
-        "reserveEyebrow": "SAFEGUARD PROTECTION",
-        "confidentialPill": "CONFIDENTIAL",
-        "reserveHeading": "Reserve Price (Optional)",
+        "minBidStepA11y": "Minimum bid increase",
+        "invalidIncrement": "Enter a valid bid increase",
+        "incrementTooLarge": "Bid increase is too large",
+        "reserveEyebrow": "Reserve",
+        "confidentialPill": "Hidden",
+        "reserveHeading": "Reserve price (optional)",
         "reserveDesc": "Hidden from bidders. If bidding fails to reach your reserve, you are under no obligation to sell.",
         "reserveA11y": "Reserve price",
-        "reservePlaceholder": "0.00 (Leave empty for no reserve)",
+        "reservePlaceholder": "0.00 (leave empty for no reserve)",
         "protectedAt": "Protected at {{amount}}",
-        "setReserve": "Set Reserve:",
-        "presetReserve20": "+20% Over Start",
-        "presetReserveRetail": "Catalog Price",
+        "setReserve": "Quick set:",
+        "presetReserve20": "20% above start",
+        "presetReserveRetail": "Listing price",
         "clearReserve": "Clear",
-        "buyNowEyebrow": "INSTANT UNLOCK",
-        "buyNowHeading": "Buy Now Option",
-        "buyNowTitle": "Enable Instant Checkout",
-        "buyNowDesc": "Allows a decisive buyer to terminate the auction and purchase instantly.",
+        "buyNowEyebrow": "Buy now",
+        "buyNowHeading": "Buy-now price",
+        "buyNowTitle": "Offer a buy-now price",
+        "buyNowDesc": "A buyer can skip the bidding and purchase at this price immediately.",
         "buyNowA11y": "Buy now price",
         "instantBuyoutAt": "Instant buyout at {{amount}}",
         "invalidBuyNow": "Enter a valid buy now price",
-        "settlementHeading": "AUCTION PROTOCOL GUARANTEE",
-        "protocolFeeLabel": "Protocol Fee",
-        "protocolFeeValue": "3% on successful sale",
-        "escrowLabel": "Escrow Release",
+        "settlementHeading": "Fees & protection",
+        "protocolFeeLabel": "Selling fee",
+        "protocolFeeValue": "3% on a successful sale",
+        "escrowLabel": "Escrow release",
         "escrowValue": "Released when delivery is confirmed",
-        "antiSnipingLabel": "Anti-Sniping Protection",
-        "antiSnipingValue": "+5 min on bids in the final 5 minutes",
-        "continueCta": "Configure Drop Economics →",
-        "continueA11y": "Continue to economics",
+        "antiSnipingLabel": "Anti-sniping",
+        "antiSnipingValue": "Adds 5 minutes for bids in the last 5",
+        "antiSnipingValueTight": "Adds 2 minutes for bids in the last 2",
+        "antiSnipingValueOff": "Off — closes on time",
+        "antiSnipingEyebrow": "Last-minute bids",
+        "antiSnipingHeading": "Anti-sniping",
+        "antiSnipingMode": {
+          "standard": "Standard",
+          "tight": "Short window",
+          "off": "Off"
+        },
+        "antiSnipingModeSub": {
+          "standard": "Adds 5 min for late bids, up to 10×",
+          "tight": "Adds 2 min for late bids, up to 3×",
+          "off": "Closes on time — no extensions"
+        },
+        "continueCta": "Continue",
+        "continueA11y": "Continue to pricing",
         "backToTiming": "Timing",
-        "launchA11y": "Launch auction drop",
-        "resultOpeningBid": "OPENING BID",
-        "resultReserve": "RESERVE (CONFIDENTIAL)",
-        "resultBuyNow": "BUY NOW CEILING",
-        "returnToStudio": "Return to Seller Studio",
+        "launchA11y": "Launch auction",
+        "resultOpeningBid": "Starting bid",
+        "resultReserve": "Reserve (hidden)",
+        "resultBuyNow": "Buy now price",
+        "returnToStudio": "Done",
         "picker": {
           "title": "Choose a piece",
           "search": "Search your listings",
@@ -2580,7 +2681,45 @@
       "sellerRatingA11y_other": "Rated {{rating}} out of 5 from {{count}} reviews",
       "sellerRatingOnlyA11y": "Seller rating {{rating}} out of 5, no published review count",
       "sellerReviewCount_one": "{{count}} review",
-      "sellerReviewCount_other": "{{count}} reviews"
+      "sellerReviewCount_other": "{{count}} reviews",
+      "signInBody": "You need to be signed in to complete your purchase.",
+      "orderLoadFailedTitle": "This order could not be loaded",
+      "orderLoadFailedBody": "Check your connection and try again.",
+      "offerExpiredTitle": "This offer reservation has expired",
+      "offerExpiredBody": "The time to pay for your accepted offer has passed. Ask the seller to send a new offer.",
+      "orderNotPayableTitle": "This order is no longer awaiting payment",
+      "orderNotPayableBody": "It may already be paid, cancelled, or have a payment in progress.",
+      "sellerAwayTitle": "Seller away",
+      "sellerAwayBodyDated": "This seller's shop is paused until {{date}}. Check back then.",
+      "sellerAwayBody": "This seller's shop is paused while they are away. Check back later.",
+      "checkPaymentStatus": "Check payment status",
+      "checkingStatus": "Checking…",
+      "checkingPayment": "Checking payment",
+      "buyAgain": "Buy again",
+      "payByCard": "Pay by card",
+      "payAmount": "Pay {{amount}}",
+      "payAmount1ze": "Pay {{amount}} 1ZE",
+      "deliveryAddressRequired": "Delivery address required",
+      "paymentMethodRequired": "Payment method required",
+      "stage": {
+        "creatingOrder": "Reviewing your order",
+        "openingPayment": "Processing payment",
+        "authenticating": "Confirm with your bank",
+        "awaitingPayment": "Processing payment",
+        "paymentSucceeded": "Order confirmed",
+        "paymentPending": "Payment is pending. We'll update this order when your bank confirms it.",
+        "paymentFailed": "Payment didn't go through",
+        "unknownOutcome": "We're checking your payment. Please don't retry yet."
+      },
+      "postage": {
+        "sellerCovered": "Free delivery — covered by seller",
+        "sellerCoveredValue": "Covered by seller",
+        "etaUnavailable": "Unavailable",
+        "shippingAtCheckout": "Shipping calculated at checkout",
+        "workingDay_one": "{{count}} working day",
+        "workingDay_other": "{{count}} working days",
+        "workingDaysRange": "{{min}}-{{max}} working days"
+      }
     },
     "offer": {
       "makeOffer": "Make an offer",
@@ -2644,6 +2783,15 @@
       "unsettledSaleProceeds": "Unsettled sale proceeds",
       "withdrawable": "Withdrawable",
       "sellerEarnings": "Seller earnings",
+      "sendMoney": "Send money",
+      "sendMoneySubtitle": "Recipients, quoted transfers and transfer history",
+      "sendMoneyA11y": "Send money and manage recipients",
+      "sellerSegments": {
+        "available": "{{amount}} available",
+        "pending": "{{amount}} pending",
+        "inReserve": "{{amount}} in reserve",
+        "exceptionHeld": "{{amount}} on hold — delivery exception"
+      },
       "earnings": {
         "awaitingDelivery": "Awaiting delivery",
         "heldUntil": "Held until {{date}}",
@@ -2689,7 +2837,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "Posted"
+          "posted": "Posted",
+          "reserved": "Reserved",
+          "settled": "Settled",
+          "reversed": "Reversed"
         },
         "date": "Date",
         "type": "Type",
@@ -2702,6 +2853,63 @@
         "anchor": "Anchor value (INR)",
         "rate": "Gold rate (INR/g)",
         "copy": "Copy {{value}}"
+      },
+      "send": {
+        "signInPrompt": "Sign in to manage recipients and transfers.",
+        "reviewNote": "Check the recipient, source amount and exchange quote before confirming. Transfer status comes from the server.",
+        "offlineNote": "You're offline. A saved transfer will still be here when you're back.",
+        "pendingResume": "An earlier transfer has an unresolved result. Resume it before starting another.",
+        "checkAndResume": "Check and resume saved transfer",
+        "recipients": "Recipients",
+        "sourceBalance": "Source balance",
+        "amountToSend": "Amount to send",
+        "reviewTransfer": "Review transfer",
+        "authenticateAndSend": "Authenticate and send",
+        "transferHistory": "Transfer history",
+        "refreshHistory": "Refresh history",
+        "cancelTransfer": "Cancel transfer",
+        "cancelTransferTitle": "Cancel transfer?",
+        "cancelTransferBody": "The server will check whether cancellation is still allowed.",
+        "keepTransfer": "Keep transfer",
+        "chooseRecipient": "Choose a recipient.",
+        "amountOutOfRange": "Enter an amount within the available source balance.",
+        "quoteExpired": "Quote expired. Review again before sending.",
+        "actionFailed": "Action failed.",
+        "accountChanged": "Your account changed.",
+        "accountChangedResume": "Your account changed. The saved transfer will be reconciled when you return to that account.",
+        "signInToSend": "Sign in to send a transfer.",
+        "unconfirmedResponse": "Transfer response could not be confirmed. Resume the saved transfer to reconcile it.",
+        "addRecipient": "Add recipient",
+        "closeRecipientForm": "Close recipient form",
+        "recipientName": "Recipient name",
+        "legalName": "Legal name",
+        "countryCode": "Country code",
+        "currencyCode": "Currency code",
+        "saveRecipient": "Save recipient",
+        "removeRecipientTitle": "Remove recipient?",
+        "removeRecipient": "Remove",
+        "removeRecipientNamed": "Remove {{name}}",
+        "cancelAction": "Cancel",
+        "reviewQuoteLine": "To {{name}} · {{source}} → {{target}} · Fee {{fee}} · Rate {{rate}} · Expires {{expires}}",
+        "reviewSameCurrencyLine": "To {{name}} · {{amount}} {{currency}}",
+        "receiptLine": "Transfer {{ref}} — {{status}}.",
+        "confirmTransfer": "Confirm this transfer"
+      },
+      "transfer": {
+        "reference": "#{{ref}}",
+        "status": {
+          "quote": "Awaiting confirmation",
+          "awaitingFunds": "Awaiting funds",
+          "funded": "Funds received",
+          "processing": "Processing",
+          "converted": "Converted",
+          "paidOut": "Paid out",
+          "delivered": "Delivered",
+          "bounced": "Returned",
+          "refunded": "Refunded",
+          "cancelled": "Cancelled",
+          "failed": "Failed"
+        }
       }
     },
     "order": {
@@ -2743,6 +2951,136 @@
       "title": "Thanks for your order!",
       "orderNumber": "Order #{{id}}",
       "getIt": "Get it in {{eta}}"
+    },
+    "status": {
+      "unavailable": "Status unavailable",
+      "unavailableExplanation": "The current status of this order is unavailable.",
+      "unrecognisedExplanation": "The current status of this order is not fully recognised.",
+      "created": {
+        "label": "Awaiting payment",
+        "explanation": "Payment has not been confirmed yet."
+      },
+      "paid": {
+        "label": "Paid",
+        "explanation": "Payment has been confirmed. The seller has been notified."
+      },
+      "processing": {
+        "label": "Processing",
+        "explanation": "The order is being processed."
+      },
+      "preparing": {
+        "label": "Preparing",
+        "explanation": "The seller is preparing the item."
+      },
+      "shipped": {
+        "label": "Shipped",
+        "explanation": "The parcel has been dispatched."
+      },
+      "in transit": {
+        "label": "In transit",
+        "explanation": "The carrier has your parcel."
+      },
+      "out for delivery": {
+        "label": "Out for delivery",
+        "explanation": "The parcel is out for delivery today."
+      },
+      "delivered": {
+        "label": "Delivered",
+        "explanation": "Delivery has been confirmed."
+      },
+      "completed": {
+        "label": "Completed",
+        "explanation": "This order is complete."
+      },
+      "cancelled": {
+        "label": "Cancelled",
+        "explanation": "This order was cancelled."
+      },
+      "refunded": {
+        "label": "Refunded",
+        "explanation": "This order was refunded."
+      },
+      "refunding": {
+        "label": "Refund in progress",
+        "explanation": "A refund is in progress for this order. The outcome will update automatically."
+      },
+      "delivery failed": {
+        "label": "Delivery failed",
+        "explanation": "The carrier could not complete delivery."
+      },
+      "returned": {
+        "label": "Returned",
+        "explanation": "The parcel was returned to the sender."
+      }
+    },
+    "detail": {
+      "retryRefreshA11y": "Retry refresh",
+      "retry": "Retry",
+      "stepInTitle": "Ask Thryft to step in?",
+      "stepInBody": "Our team will review the case and decide the outcome. The seller will no longer be able to resolve it directly.",
+      "stepInConfirm": "Ask Thryft to step in",
+      "notYet": "Not yet",
+      "stepInDone": "Thryft is now reviewing this case.",
+      "confirmReceiptTitle": "Everything is OK?",
+      "confirmReceiptBody": "By confirming, you confirm the item matches the listing. This releases the held funds to the seller. This action cannot be undone.",
+      "confirmReceipt": "Confirm receipt"
+    },
+    "list": {
+      "title": "Orders",
+      "signInTitle": "Sign in to view orders",
+      "signInCta": "Sign in",
+      "searchNoResultsTitle": "No orders matching \"{{query}}\"",
+      "clearSearch": "Clear search",
+      "filterNoResultsTitle": "No orders match these filters",
+      "clearFilters": "Clear filters",
+      "emptyBuyingTitle": "No purchases yet",
+      "emptyBuyingCta": "Browse items",
+      "emptyCompletedTitle": "No completed orders",
+      "emptyAllTitle": "No orders yet",
+      "emptyAllCta": "Start shopping",
+      "emptySellingTitle": "No sales yet",
+      "emptySellingCta": "List an item",
+      "offlineTitle": "You're offline",
+      "loadErrorTitle": "Orders could not be loaded",
+      "offlineSubtitle": "Check your connection and try again.",
+      "loadErrorSubtitle": "Tap below to try again.",
+      "retry": "Retry",
+      "retryLoadingA11y": "Retry loading orders",
+      "loadingMore": "Loading more…",
+      "retryMoreA11y": "Retry loading more orders",
+      "allLoaded": "All orders loaded",
+      "getHelp": "Get help with an order",
+      "find": "Find",
+      "findA11y": "Find orders",
+      "findA11yHint": "Focuses the order search field",
+      "returns": "Returns",
+      "returnsA11y": "Your returns",
+      "filter": "Filter",
+      "filterA11y": "Filter orders",
+      "filterA11yActive": "Filter orders, current filter: {{summary}}",
+      "searchPlaceholder": "Search orders",
+      "searchA11y": "Search orders",
+      "clear": "Clear",
+      "clearA11y": "Clear filters",
+      "staleBanner": "Couldn't refresh — showing saved orders",
+      "staleRetryA11y": "Retry refreshing orders",
+      "needsAction_one": "{{count}} order needs your attention",
+      "needsAction_other": "{{count}} orders need your attention",
+      "needsActionA11y_one": "{{count}} order needs your attention. Tap to view.",
+      "needsActionA11y_other": "{{count}} orders need your attention. Tap to view.",
+      "filterClassification": {
+        "needs_action": "Needs action",
+        "active": "Active",
+        "completed": "Completed",
+        "cancelled": "Cancelled"
+      },
+      "tabs": {
+        "all": "All",
+        "buying": "Buying",
+        "selling": "Selling",
+        "completed": "Completed"
+      },
+      "tabA11y": "{{label}} tab"
     }
   },
   "myProfile": {
@@ -3022,7 +3360,7 @@
   "agentLedger": {
     "header": {
       "title": "Agent runs",
-      "subtitle": "Server-backed execution records"
+      "subtitle": "Recent activity from your agents"
     },
     "status": {
       "succeeded": "Succeeded",
@@ -3042,10 +3380,10 @@
     },
     "empty": {
       "title": "No agent runs yet",
-      "body": "When agents execute — via mentions, commands, or schedules — their runs appear here with status, token usage, and timing."
+      "body": "When agents run — from a mention, a command or a schedule — their activity shows up here with its status and timing."
     },
     "footer": {
-      "note": "Previously shown local activity log has been replaced with server-backed run records."
+      "note": "Only runs recorded on the server appear here."
     },
     "approvals": {
       "title": "Pending approvals",
@@ -3344,7 +3682,7 @@
     },
     "notEnded": {
       "title": "Not ended yet",
-      "subtitle": "This show hasn't started — there's no replay to watch."
+      "subtitle": "This show hasn't started yet — there's no replay to watch."
     },
     "stillLive": {
       "title": "Still live",
@@ -3455,16 +3793,19 @@
       "deviceLocalKeys": "DEVICE-LOCAL KEYS"
     },
     "status": {
-      "agents": " agent(s)",
+      "agents_one": " agent",
+      "agents_other": " agents",
       "connections": "connections",
-      "pendingApprovals": "{{count}} pending approval(s)",
-      "viewPending": "View {{count}} pending approval(s)",
+      "pendingApprovals_one": "{{count}} pending approval",
+      "pendingApprovals_other": "{{count}} pending approvals",
+      "viewPending_one": "View {{count}} pending approval",
+      "viewPending_other": "View {{count}} pending approvals",
       "subtitleNone": "Create an agent and connect a provider to get started",
       "subtitleNoAgents": "Connect a provider, then create your first agent",
-      "subtitleNoConnections": "Connect a provider server-side to power agent execution",
+      "subtitleNoConnections": "Connect a provider to get agents running",
       "subtitleNoHealthy": "No healthy connections — review your provider keys",
       "subtitleDegraded": "{{healthy}} of {{total}} connections healthy — some providers need attention",
-      "subtitleReady": "Agents run on your connected server-side keys",
+      "subtitleReady": "Agents run on your connected provider keys",
       "resources": {
         "agents": "Agents",
         "connections": "Connections",
@@ -3482,15 +3823,15 @@
       "published": "Published"
     },
     "serverConnections": {
-      "hint": "Keys verified and stored encrypted on the server. These power agent execution.",
-      "connectServerSide": "Connect server-side",
-      "connectServerSideSub": "Keys are verified and stored encrypted on the server.",
-      "empty": "No server connections yet. Connect a provider to power your agents.",
+      "hint": "Keys are verified and stored securely. Agents use them to run.",
+      "connectServerSide": "Connect provider",
+      "connectServerSideSub": "Keys are verified and stored securely.",
+      "empty": "No provider connections yet. Connect one to power your agents.",
       "loadFailed": "Connections couldn't load."
     },
     "deviceLocal": {
-      "note": "Discovery only — not used for execution",
-      "expandedNote": "Device-local keys are used for model discovery only. Server connections power agent execution."
+      "note": "For finding models only",
+      "expandedNote": "Device-local keys are used to find models only. Connected providers power agent runs."
     },
     "agents": {
       "empty": "No agents yet. Create one to give it a specialty, boundaries, and context.",
@@ -3500,9 +3841,10 @@
       "create": "Create agent",
       "pauseAll": "Pause all agents",
       "noSessionsRunning": "No agent sessions running",
-      "sessionsRunning": "{{count}} agent session(s) running",
+      "sessionsRunning_one": "{{count}} agent session running",
+      "sessionsRunning_other": "{{count}} agent sessions running",
       "activity": "Agent activity",
-      "activitySub": "Server record of agent runs and approvals"
+      "activitySub": "Recent agent runs and approvals"
     },
     "connect": {
       "cancel": "Cancel",
@@ -3527,7 +3869,8 @@
       "retry": "Retry",
       "verified": "Verified {{time}}",
       "notVerified": "Not yet verified",
-      "modelsCount": "{{count}} model(s)",
+      "modelsCount_one": "{{count}} model",
+      "modelsCount_other": "{{count}} models",
       "more": "more"
     },
     "health": {
@@ -3546,8 +3889,9 @@
     },
     "provider": {
       "soon": "Soon",
-      "comingSoon": "Coming soon — not yet available on this deployment.",
-      "modelsAvailable": "{{count}} model(s) available",
+      "comingSoon": "Coming soon — not available yet.",
+      "modelsAvailable_one": "{{count}} model available",
+      "modelsAvailable_other": "{{count}} models available",
       "discoveringModels": "Discovering models…",
       "storedLocally": "Stored locally · {{storage}}",
       "secureStorage": "Secure storage",
@@ -3568,13 +3912,14 @@
       "verifyFailed": "Could not verify the key. Check the key and try again.",
       "reverified": "Connection re-verified.",
       "reverifyFailed": "Re-verification failed.",
-      "removedWithAgents": "Removed. {{count}} agent(s) updated.",
+      "removedWithAgents_one": "Removed. {{count}} agent updated.",
+      "removedWithAgents_other": "Removed. {{count}} agents updated.",
       "connectionRemoved": "Connection removed.",
       "removeFailed": "Could not remove connection."
     },
     "help": {
       "title": "What agents can and cannot do",
-      "body": "Agents draft replies and summarise conversations using the provider keys you connect. They cannot access your wallet, make payments, or act outside the permissions you grant. Server-side keys are stored encrypted on the server; device-local keys never leave this device. Each agent action is logged in the activity ledger for transparency."
+      "body": "Agents draft replies and summarise conversations using the provider keys you connect. They cannot access your wallet, make payments, or act outside the permissions you grant. Keys you save for providers are stored securely; device-local keys never leave this device. Each agent action is logged so you can review it."
     }
   },
   "algorithm": {
@@ -3818,6 +4163,10 @@
     "reasons": {
       "spam": "Spam",
       "spamDesc": "Unwanted promotion, scams or repetitive messages",
+      "inappropriate": "Inappropriate content",
+      "inappropriateDesc": "Content that is offensive, graphic or not suitable for the marketplace",
+      "unresponsive": "Unresponsive seller",
+      "unresponsiveDesc": "A seller who does not reply to messages about an order or item",
       "harassment": "Harassment",
       "harassmentDesc": "Threatening, abusive or targeted unwanted contact",
       "hateSpeech": "Hate speech",
@@ -3841,14 +4190,65 @@
       "other": "Something else",
       "otherDesc": "Tell the moderation team what happened"
     },
+    "userSheet": {
+      "moreTitle": "More options",
+      "share": "Share",
+      "copyLink": "Copy link",
+      "report": "Report",
+      "mute": "Mute {{handle}}",
+      "unmute": "Unmute {{handle}}",
+      "restrict": "Restrict {{handle}}",
+      "unrestrict": "Unrestrict {{handle}}",
+      "block": "Block",
+      "unblock": "Unblock",
+      "reportTitle": "Report",
+      "reportSubtitle": "Tell us what's wrong. Our team reviews all reports.",
+      "detailsRequired": "Details",
+      "detailsOptional": "Add details (optional)",
+      "detailsRequiredPlaceholder": "What's the issue?",
+      "detailsOptionalPlaceholder": "Add more context",
+      "detailsRequiredHint": "Required when Something else is selected",
+      "detailsOptionalHint": "Optional additional context",
+      "detailsA11y": "Report details",
+      "submit": "Submit report",
+      "submitA11y": "Submit report",
+      "blockTitle": "Block {{handle}}?",
+      "blockBody": "They can't follow, message, or view your profile. Unblock anytime.",
+      "cancel": "Cancel",
+      "cancelBlockA11y": "Cancel block",
+      "confirmBlockA11y": "Confirm block",
+      "restrictTitle": "Restrict {{handle}}?",
+      "restrictBody": "Their messages move to your requests and they won't see when you've read them or when you're typing. They won't know they're restricted.",
+      "cancelRestrictA11y": "Cancel restrict",
+      "confirmRestrictA11y": "Confirm restrict",
+      "actions": {
+        "linkCopied": "Profile link copied",
+        "copyLinkFailed": "Could not copy link",
+        "unfollowTitle": "Unfollow @{{handle}}?",
+        "unfollow": "Unfollow",
+        "cancel": "Cancel",
+        "unblocked": "User unblocked",
+        "unblockFailed": "Could not unblock user",
+        "muted": "User muted",
+        "muteFailed": "Could not mute user",
+        "unmuted": "User unmuted",
+        "unmuteFailed": "Could not unmute user",
+        "restricted": "User restricted",
+        "restrictFailed": "Could not restrict user",
+        "unrestricted": "User unrestricted",
+        "unrestrictFailed": "Could not unrestrict user",
+        "reportSubmitted": "Report submitted"
+      }
+    },
     "toast": {
       "attachUpTo3": "Attach up to 3 photos.",
       "offline": "You appear to be offline. Check your connection and try again.",
       "allowPhotoAccess": "Allow photo access to upload evidence.",
       "allowCameraAccess": "Allow camera access to take evidence photos.",
-      "photosAttached": "{{count}} photo(s) attached.",
-      "uploadFailed": "Unable to upload photo(s). Try again.",
-      "singleUploadFailed": "Unable to upload photo. Try again.",
+      "photosAttached_one": "{{count}} photo attached.",
+      "photosAttached_other": "{{count}} photos attached.",
+      "uploadFailed": "Couldn't upload photos. Try again.",
+      "singleUploadFailed": "Couldn't upload the photo. Try again.",
       "photoAttached": "Photo attached.",
       "reportFailed": "The report could not be sent. Check your connection and try again.",
       "accountBlocked": "Account blocked",
@@ -3924,9 +4324,10 @@
       "offline": "You appear to be offline. Check your connection and try again.",
       "allowPhotoAccess": "Allow photo access to upload evidence.",
       "allowCameraAccess": "Allow camera access to take evidence photos.",
-      "photosAttached": "{{count}} photo(s) attached.",
-      "uploadFailed": "Unable to upload photo(s). Try again.",
-      "singleUploadFailed": "Unable to upload photo. Try again.",
+      "photosAttached_one": "{{count}} photo attached.",
+      "photosAttached_other": "{{count}} photos attached.",
+      "uploadFailed": "Couldn't upload photos. Try again.",
+      "singleUploadFailed": "Couldn't upload the photo. Try again.",
       "photoAttached": "Photo attached.",
       "appealFailed": "The appeal could not be submitted. Check your connection and try again."
     }
@@ -3964,8 +4365,8 @@
         "body": "One moment while this loads."
       },
       "empty": {
-        "headline": "Nothing here yet",
-        "body": "Content will appear here once it is available."
+        "headline": "Nothing to show yet",
+        "body": "Check back soon — there's always something new around the corner."
       },
       "error": {
         "headline": "Could not load this",
@@ -3977,7 +4378,7 @@
       },
       "unavailable": {
         "headline": "Not available",
-        "body": "This is not available right now."
+        "body": "This isn't available right now."
       },
       "partial": {
         "headline": "Some items did not load",
@@ -3988,7 +4389,7 @@
         "body": "This was updated elsewhere."
       },
       "stale": {
-        "headline": "Data stale",
+        "headline": "Showing older data",
         "body": "Showing the last reliable data. Reconnecting…",
         "bodyWithData": "Last reliable data: {{timestamp}}. Reconnecting…"
       },
@@ -4936,7 +5337,41 @@
     "searches": {
       "deleteTitle": "Delete saved search?",
       "deleteBody": "Are you sure you want to delete this saved search?",
-      "deleted": "Saved search deleted"
+      "deleted": "Saved search deleted",
+      "title": "Saved Searches",
+      "loadingA11y": "Loading saved searches",
+      "markAllSeenA11y": "Mark all saved searches as seen",
+      "emptyTitle": "No saved searches yet",
+      "emptySubtitle": "Save a search and we'll notify you when new items match.",
+      "emptyCta": "Start searching",
+      "tabAll": "All ({{count}})",
+      "tabNew": "New ({{count}})",
+      "tabAllA11y": "Show all saved searches",
+      "tabNewA11y": "Show only saved searches with new matches",
+      "countHint_one": "{{count}} search · {{alerts}} with alerts on",
+      "countHint_other": "{{count}} searches · {{alerts}} with alerts on",
+      "newMatchesBanner_one": "{{count}} new match across your saved searches",
+      "newMatchesBanner_other": "{{count}} new matches across your saved searches",
+      "allCaughtUp": "All caught up — no new matches right now",
+      "openSearchA11y": "Search for {{query}}",
+      "openSearchNewA11y": "Search for {{query}}, {{count}} new matches",
+      "newBadge": "{{count}} new",
+      "alertsOn": "Alerts on",
+      "alertsOff": "Alerts off",
+      "checked": "checked {{time}}",
+      "timeMinutesAgo_one": "{{count}}m ago",
+      "timeMinutesAgo_other": "{{count}}m ago",
+      "timeHoursAgo_one": "{{count}}h ago",
+      "timeHoursAgo_other": "{{count}}h ago",
+      "timeDaysAgo_one": "{{count}}d ago",
+      "timeDaysAgo_other": "{{count}}d ago",
+      "turnOffAlertsA11y": "Turn off match alerts",
+      "turnOnAlertsA11y": "Turn on match alerts",
+      "removeA11y": "Remove saved search",
+      "updateFailedTitle": "Couldn’t update alerts",
+      "updateFailedBody": "Check your connection and try again.",
+      "removeFailedTitle": "Couldn’t remove saved search",
+      "removeFailedBody": "Check your connection and try again."
     }
   },
   "exploreCollection": {
@@ -5276,6 +5711,28 @@
       "devBypass": "Developer sign-in (seed_u1)",
       "devBypassHint": "Signs in as the seeded developer account for UI testing"
     },
+    "onboarding": {
+      "offlineBanner": "You're offline. Onboarding continues, but some features may be limited.",
+      "deniedHeadline": "Notifications off",
+      "deniedSub": "You'll miss order updates and auction alerts. Enable them later in Settings.",
+      "continueWithout": "Continue without",
+      "continueWithoutA11y": "Continue without notifications",
+      "continueWithoutHint": "Finish onboarding without push notifications",
+      "tryAgain": "Try again",
+      "tryAgainA11y": "Try enabling notifications again",
+      "tryAgainHint": "Retry the notifications permission request",
+      "openSettings": "Open Settings",
+      "openSettingsA11y": "Open Settings to enable notifications",
+      "openSettingsHint": "Opens the system settings where notifications can be enabled",
+      "headline": "Find pieces no one else has.",
+      "subtitle": "Curated fashion from independent sellers. Co-own high-value pieces. Bid at live auctions.",
+      "getStarted": "Get started",
+      "getStartedA11y": "Get started",
+      "getStartedHint": "Continue to personalisation and start using Thryftverse",
+      "skip": "Skip",
+      "skipA11y": "Skip",
+      "skipHint": "Skip and continue to the app"
+    },
     "legal": {
       "terms": "terms",
       "privacy": "privacy policy",
@@ -5382,6 +5839,79 @@
       "sendFailed": "Unable to send reset link right now.",
       "resentConfirm": "Reset link resent. Check your inbox and spam folder.",
       "resendFailed": "Unable to resend right now. Try again in a moment."
+    },
+    "changePassword": {
+      "title": "Change Password",
+      "cta": "Change password",
+      "ctaInProgress": "Updating…",
+      "sectionTitle": "Security",
+      "twoFactorBannerTitle": "2FA not enabled",
+      "twoFactorBannerSubtitle": "Add two-factor authentication for stronger protection",
+      "twoFactorRowTitleOn": "Two-factor authentication",
+      "twoFactorRowTitleOff": "Set up 2FA",
+      "twoFactorRowSubtitleOn": "Enabled",
+      "twoFactorRowSubtitleOff": "Strengthen your account security",
+      "twoFactorRowA11y": "Two-factor authentication",
+      "twoFactorHintOn": "View two-factor settings",
+      "twoFactorHintOff": "Set up two-factor authentication",
+      "sessionsRowTitle": "Security & sessions",
+      "sessionsRowSubtitle": "Review signed-in devices, passkeys and sign out of others",
+      "sessionsRowA11y": "Security and sessions",
+      "sessionsRowHint": "Opens the account security screen",
+      "intro": "Use a unique password you don't use elsewhere.",
+      "currentLabel": "Current password",
+      "currentPlaceholder": "Enter current password",
+      "newLabel": "New password",
+      "newPlaceholder": "Enter new password",
+      "confirmLabel": "Confirm new password",
+      "confirmPlaceholder": "Re-enter new password",
+      "mismatch": "Passwords do not match",
+      "matchLabel": "Passwords match",
+      "forgotLink": "Forgot password?",
+      "forgotA11y": "Forgot password",
+      "sessionsNote": "After changing your password, you'll stay signed in on this device. Review your active sessions to sign out of other devices.",
+      "showPasswords": "Show passwords",
+      "hidePasswords": "Hide passwords",
+      "errorFillAll": "Fill in all fields",
+      "errorTooShort": "New password must be at least 8 characters",
+      "errorSameAsCurrent": "New password must be different from current password",
+      "errorMismatch": "New passwords do not match",
+      "updated": "Password updated successfully",
+      "failed": "Unable to change password"
+    },
+    "resetPassword": {
+      "incompleteTitle": "Incomplete link",
+      "incompleteBody": "This reset link is incomplete. Request a new reset link.",
+      "requestNew": "Request a new reset link",
+      "requestNewA11y": "Request a new reset link",
+      "requestNewHint": "Opens the forgot password screen to request a new reset email",
+      "successTitle": "Password reset",
+      "successBodyPasskeys": "Your password has been reset. Your passkeys are unaffected and still work.",
+      "successBody": "Your password has been reset. You can now log in.",
+      "backToLogin": "Back to login",
+      "backToLoginA11y": "Back to login",
+      "backToLoginHint": "Returns to the login screen",
+      "formTitle": "New\nPassword",
+      "subtitle": "Choose a new password for your account.",
+      "newLabel": "New password",
+      "newPlaceholder": "Enter new password",
+      "newA11y": "New password",
+      "newHint": "Enter your new password, at least 8 characters",
+      "confirmLabel": "Confirm password",
+      "confirmPlaceholder": "Re-enter new password",
+      "confirmA11y": "Confirm password",
+      "confirmHint": "Re-enter your new password to confirm it matches",
+      "offline": "You're offline. Connect to the internet to continue.",
+      "submit": "Reset password",
+      "submitA11y": "Reset password",
+      "submitHint": "Submits your new password to complete the reset",
+      "errorRequired": "Enter a new password.",
+      "errorConfirmRequired": "Confirm your new password.",
+      "errorMismatch": "Passwords do not match.",
+      "errorRateLimited": "Too many attempts. Wait a moment and try again.",
+      "errorOffline": "You're offline. Connect to the internet and try again.",
+      "errorInvalidLink": "This link is invalid or has expired. Request a new reset link.",
+      "errorFailed": "Unable to reset your password right now."
     }
   },
   "notifications": {
@@ -5403,7 +5933,10 @@
       "rowA11yWithCount": "Filter: {{label}}, {{count}} items",
       "tabA11y": "{{label}} filter",
       "tabA11yWithCount": "{{label}} filter, {{count}} items",
-      "tabListA11y": "Notification filters"
+      "tabListA11y": "Notification filters",
+      "messages": "Messages",
+      "social": "Social",
+      "system": "System"
     },
     "header": {
       "filterA11y": "Filter notifications",
@@ -5455,16 +5988,21 @@
       "view": "View",
       "completePurchase": "Complete purchase",
       "placeBid": "Place bid",
-      "viewAuction": "View auction"
+      "viewAuction": "View auction",
+      "acceptExtension": "Accept",
+      "declineExtension": "Decline"
     },
     "toasts": {
       "markedRead": "Marked as read",
       "markReadFailed": "Failed to mark as read",
       "deleteFailed": "Could not delete this notification",
-      "allCaughtUp": "You are all caught up",
+      "allCaughtUp": "You're all caught up",
       "markedAllRead": "Marked all notifications as read",
       "markAllFailed": "Failed to mark all as read",
-      "noDestination": "No linked destination for this notification yet."
+      "noDestination": "No linked destination for this notification yet.",
+      "extensionAccepted": "Dispatch extension accepted",
+      "extensionDeclined": "Dispatch extension declined",
+      "actionFailed": "Could not complete that action"
     },
     "a11y": {
       "unread": "Unread. ",
@@ -5519,6 +6057,7 @@
         "smartSell": "Smart Sell update",
         "caseOpened": "Case opened",
         "orderUpdate": "Order update",
+        "autoRelisted": "Item relisted automatically",
         "orderNumber": "Order {{id}}",
         "yourOrder": "your order",
         "lifecycle": {
@@ -5541,6 +6080,8 @@
         "awaitingPayment": "Awaiting payment",
         "paymentExpired": "Payment expired",
         "sold": "Sold",
+        "started": "Auction live",
+        "lost": "Auction lost",
         "update": "Auction update",
         "yourBid": "Your bid",
         "currentBid": "Current bid",
@@ -5557,6 +6098,17 @@
         "verificationResponded": "Verification response",
         "priceAlert": "Price alert",
         "dripReceipt": "Distribution receipt",
+        "orderFilled": "Co-own order filled",
+        "orderPartiallyFilled": "Co-own order partially filled",
+        "orderCancelled": "Co-own order cancelled",
+        "orderExpired": "Co-own order expired",
+        "orderRejected": "Co-own order rejected",
+        "syndicateFunded": "Co-own pool funded",
+        "syndicateExecuted": "Co-own pool executed",
+        "syndicateDissolved": "Co-own pool dissolved",
+        "buyoutOpened": "Co-own buyout opened",
+        "buyoutExpired": "Co-own buyout expired",
+        "buyoutSettled": "Co-own buyout settled",
         "transaction": "Transaction",
         "statusProcessed": "processed"
       },
@@ -5570,6 +6122,9 @@
         "publicationSuccess": "Scheduled post published",
         "publicationBlocked": "Scheduled post blocked",
         "publicationFailed": "Scheduled post failed",
+        "listingActivated": "Scheduled listing is now live",
+        "listingHeld": "Scheduled listing held",
+        "listingBlocked": "Scheduled listing blocked",
         "operatorReply": "Support replied",
         "infoRequested": "Support needs information",
         "caseResolved": "Case resolved",
@@ -5734,7 +6289,9 @@
         "distributionNotices": "Distribution notices",
         "corporateActionNotices": "Corporate actions",
         "marketing": "Promotions"
-      }
+      },
+      "unavailableTitle": "Email notifications are not available yet",
+      "unavailableBody": "These choices are saved, but no notification emails are sent today. We will let you know when email delivery launches."
     }
   },
   "liveSeller": {
@@ -6171,7 +6728,7 @@
       "galleryPermissionToast": "Allow gallery access to upload evidence.",
       "photosAttachedToast_one": "{{count}} photo attached.",
       "photosAttachedToast_other": "{{count}} photos attached.",
-      "photoUploadError": "Unable to upload photo(s). Try again.",
+      "photoUploadError": "Couldn't upload photos. Try again.",
       "returnReason": "Why are you returning this?",
       "refundAmount": "Refund amount",
       "refundAmountPaid": "You paid {{amount}}. Keep the full amount or enter a partial refund.",
@@ -6602,6 +7159,49 @@
       "submit": "Verify identity",
       "submitA11y": "Submit verification"
     },
+    "kycScreen": {
+      "title": "Identity verification",
+      "goBack": "Go back",
+      "notNow": "Not now",
+      "done": "Done",
+      "tryAgain": "Try again",
+      "retry": "Retry",
+      "checkingDetails": "Checking your details",
+      "viewStatus": "View verification status",
+      "viewStatusA11y": "View verification status",
+      "unavailableTitle": "Verification is temporarily unavailable",
+      "unavailableBody": "Please try again later.",
+      "offlineTitle": "You're offline",
+      "offlineBody": "Check your connection and try again.",
+      "loadErrorTitle": "Couldn't load verification status",
+      "loadErrorBody": "We couldn't reach the verification service. Tap below to try again.",
+      "pendingBody": "Stripe is reviewing your verification. We'll notify you when it's done.",
+      "verifiedTitle": "Identity checked",
+      "verifiedBody": "Your identity has been verified.",
+      "rejectedTitle": "Verification wasn't approved",
+      "rejectedBody": "We couldn't confirm your identity this time. Contact support for help.",
+      "rejectedRetryA11y": "Start verification again",
+      "contactSupport": "Contact support",
+      "contactSupportA11y": "Contact support or view status",
+      "expiredTitle": "Verification expired",
+      "expiredBody": "Your previous verification has expired.",
+      "verifyAgain": "Verify again",
+      "verifyAgainA11y": "Start verification again",
+      "entryBody": "We need to confirm who you are before you can sell and trade on Thryftverse.",
+      "legalNameRequired": "Legal full name is required",
+      "dobRequired": "Date of birth is required",
+      "dobFormat": "Use DD/MM/YYYY format",
+      "dobInvalid": "Enter a valid date of birth",
+      "countryLabel": "Country",
+      "countryValue": "United Kingdom",
+      "privacyNote": "Stripe handles your document and selfie capture under their privacy policy.",
+      "privacyLink": "How Stripe handles your data",
+      "privacyLinkA11y": "Read Stripe's privacy policy",
+      "linkError": "Could not open the link.",
+      "signInError": "Log in to verify your identity.",
+      "submitA11yWithProvider": "Verify identity with Stripe",
+      "submitHint": "Opens Stripe's secure identity verification"
+    },
     "dac7": {
       "sectionTitle": "Tax information (DAC7)",
       "rowTitle": "DAC7 tax details",
@@ -6628,6 +7228,95 @@
       "guidePrefix": "Questions? Read our ",
       "guideLink": "verification guide",
       "guideSuffix": "."
+    },
+    "statusScreen": {
+      "title": "Verification Status",
+      "loading": "Loading verification status...",
+      "errorTitle": "Could not load status",
+      "offlineFallback": "You appear to be offline. Check your connection and try again.",
+      "hero": {
+        "unverified": {
+          "title": "Not verified",
+          "subtitle": "Verify your identity to unlock seller benefits"
+        },
+        "inReview": {
+          "title": "In review",
+          "subtitle": "We are checking your submission — typically within 24 hours"
+        },
+        "verified": {
+          "title": "Verified",
+          "subtitle": "Your identity is confirmed. You have the verified seller badge."
+        },
+        "rejected": {
+          "title": "Verification declined",
+          "subtitle": "Your submission could not be verified. Resubmit to try again."
+        },
+        "expired": {
+          "title": "Verification expired",
+          "subtitle": "A previously confirmed verification has lapsed. Renew to keep the verified badge."
+        }
+      },
+      "unverified": {
+        "sectionTitle": "Build buyer trust",
+        "body": "Verified sellers get a trust badge, higher listing visibility, and access to higher selling limits. The process takes a few minutes to complete and is typically reviewed within 24 hours.",
+        "cta": "Start verification",
+        "ctaA11y": "Start verification"
+      },
+      "inReview": {
+        "sectionTitle": "What we are checking",
+        "checkIdentity": "Your identity details match the document provided",
+        "checkDocument": "Document is genuine and not tampered with",
+        "checkSelfie": "Selfie matches the document photo",
+        "checkScreening": "Sanctions and fraud screening",
+        "eta": "Estimated review time: within 24 hours"
+      },
+      "verified": {
+        "sectionTitle": "Your verification benefits",
+        "benefitBadge": "Verified seller badge on your profile and listings",
+        "benefitVisibility": "Higher listing visibility in search and discovery",
+        "benefitLimits": "Higher selling limits and Co-Own eligibility",
+        "benefitTrust": "Buyer trust — verified sellers sell faster"
+      },
+      "expired": {
+        "sectionTitle": "Renew your verification",
+        "body": "Identity verifications lapse over time. Renewing restores your verified badge, listing visibility and selling limits.",
+        "cta": "Renew verification",
+        "ctaA11y": "Renew verification"
+      },
+      "rejected": {
+        "sectionTitle": "Verification declined",
+        "body": "Your submission could not be verified. This can happen if the document was unclear, the selfie did not match, or details did not match our records. Review and resubmit.",
+        "cta": "Resubmit verification",
+        "ctaA11y": "Resubmit verification"
+      },
+      "timeline": {
+        "sectionTitle": "Verification timeline",
+        "emailLabel": "Email confirmed",
+        "emailVerified": "Verified",
+        "emailPending": "Pending — check your inbox",
+        "identityLabel": "Identity details",
+        "identityNotStarted": "Not started",
+        "identitySubmitted": "Submitted",
+        "documentLabel": "Document check",
+        "documentApproved": "Approved",
+        "documentSubmitted": "Submitted — under review",
+        "documentRejected": "Rejected",
+        "documentNotSubmitted": "Not submitted",
+        "livenessLabel": "Selfie & liveness",
+        "livenessPassed": "Passed",
+        "livenessPending": "Under review",
+        "livenessFailed": "Failed — retake required",
+        "livenessNotSubmitted": "Not submitted",
+        "finalLabel": "Final review",
+        "finalApproved": "Approved",
+        "finalInReview": "In review",
+        "finalDeclined": "Declined",
+        "finalExpired": "Expired",
+        "finalAwaiting": "Awaiting submission"
+      },
+      "trustNote": "Your verification data is encrypted, used only for identity checks, and deleted after review. It is never shared publicly.",
+      "guideLink": "Read our verification guide",
+      "guideLinkA11y": "Read the verification guide on the web"
     }
   },
   "poster": {
@@ -6990,7 +7679,215 @@
   },
   "groups": {
     "info": {
-      "notFound": "Group not found"
+      "notFound": "Group not found",
+      "untitled": "Group chat"
+    },
+    "media": {
+      "takePhoto": "Take photo",
+      "chooseFromLibrary": "Choose from library",
+      "curatedAesthetics": "Curated Aesthetics",
+      "choosePresetA11y": "Choose {{name}} preset",
+      "removePhoto": "Remove photo"
+    },
+    "a11y": {
+      "groupPhoto": "Group photo",
+      "avatarInitials": "Group avatar, {{initials}}",
+      "avatarMembers_one": "Group avatar, {{count}} member",
+      "avatarMembers_other": "Group avatar, {{count}} members",
+      "description": "Group description",
+      "dismissDescription": "Dismiss group description"
+    },
+    "create": {
+      "title": "New group",
+      "detailsTitle": "Group Details",
+      "retryCreate": "Retry creating group",
+      "retryUpload": "Retry avatar upload",
+      "mediaHint": "Opens options for camera, gallery, presets and remove",
+      "nameLabel": "Group name",
+      "namePlaceholder": "Group name",
+      "nameInputA11y": "Group name input",
+      "nameInputHint": "Enter a name for the new group chat",
+      "descriptionLabel": "What's this group about?",
+      "descriptionPlaceholder": "What's this group about?",
+      "descriptionInputA11y": "Group description input",
+      "descriptionInputHint": "Enter an optional description for the group",
+      "nextStep": "Next step",
+      "recent": "Recent",
+      "suggested": "Suggested",
+      "searchPlaceholder": "Search by username...",
+      "searchA11y": "Search members",
+      "searchHint": "Search for users to add to the group",
+      "clearSearch": "Clear search",
+      "removeFromSelection": "Remove {{name}} from selection",
+      "selectA11y": "Select {{name}}",
+      "deselectA11y": "Deselect {{name}}",
+      "toggleHint": "Toggles this member for the new group",
+      "continueA11y_one": "Continue to group details with {{count}} member",
+      "continueA11y_other": "Continue to group details with {{count}} members",
+      "creating": "Creating...",
+      "creatingA11y": "Creating group chat",
+      "uploadingPhoto": "Uploading photo...",
+      "createGroup": "Create Group",
+      "createGroupA11y": "Create group chat",
+      "addCover": "Add cover photo",
+      "coverPhoto": "Cover photo",
+      "uploading": "Uploading…",
+      "setPhoto": "Set group photo",
+      "uploadingPhotoHint": "Uploading photo…",
+      "mosaicHint": "Tap to add photo · mosaic auto-generated",
+      "descriptionOptional": "Description (optional)",
+      "retrySearch": "Retry search",
+      "searchEmptyHint": "Search by username to add members to your group.",
+      "noUserMatches": "No users match your search.",
+      "minChars": "Type at least 2 characters to search."
+    },
+    "edit": {
+      "title": "Edit group",
+      "identityTitle": "Group identity",
+      "checkingPermissions": "Checking group permissions",
+      "checkResultA11y": "Check group update result",
+      "nameSection": "Name",
+      "descriptionSection": "Description",
+      "namePlaceholder": "Group name",
+      "nameA11y": "Group name",
+      "descriptionPlaceholder": "What is this group about?",
+      "descriptionA11y": "Group description",
+      "checking": "Checking…",
+      "checkResult": "Check result",
+      "restrictedBody": "An owner or admin has limited group-info editing to admins.",
+      "saving": "Saving…",
+      "saveChanges": "Save changes",
+      "savingA11y": "Saving group changes",
+      "saveA11y": "Save group changes",
+      "leave": "Leave group",
+      "leaving": "Leaving…",
+      "leavingA11y": "Leaving group",
+      "leaveHint": "Removes you from this group on all devices"
+    },
+    "hero": {
+      "changeCover": "Change cover photo",
+      "changePhoto": "Change group photo",
+      "addPhoto": "Add group photo",
+      "members_one": "Group · {{count}} member",
+      "members_other": "Group · {{count}} members",
+      "agentsConnected_one": "{{count}} agent connected",
+      "agentsConnected_other": "{{count}} agents connected",
+      "addDescription": "Add group description"
+    },
+    "activity": {
+      "groupCreated": "Group created",
+      "loading": "Loading member activity",
+      "retryLoading": "Retry loading member activity",
+      "loadFailed": "Could not load activity. Tap to retry.",
+      "joined": "{{name}} joined{{role}}"
+    },
+    "invite": {
+      "searchPlaceholder": "Search member name or @handle...",
+      "searchA11y": "Search members",
+      "closeSearch": "Close member search",
+      "clearSearch": "Clear member search",
+      "inviteViaLink": "Invite to group via link",
+      "copyLink": "Copy invite link",
+      "shareLink": "Share invite link",
+      "revokeLink": "Revoke invite link",
+      "noMatches": "No members match your search",
+      "seeAllMembers_one": "See all ({{count}} member)",
+      "seeAllMembers_other": "See all ({{count}} members)",
+      "viewChanges": "View member changes"
+    },
+    "add": {
+      "cancelA11y": "Cancel add members",
+      "noUsers": "No users found.",
+      "addSelected": "Add selected members",
+      "addCount_one": "Add {{count}} member",
+      "addCount_other": "Add {{count}} members"
+    },
+    "toasts": {
+      "detailsUpdated": "Group details updated.",
+      "updateCompleted": "The group update was completed.",
+      "transferFirst": "Transfer ownership before leaving this group.",
+      "chatCleared": "Chat history cleared",
+      "clearFailed": "Could not clear chat messages.",
+      "inviteCreated": "Invite link created",
+      "inviteRevoked": "Invite link revoked",
+      "inviteCopied": "Invite link copied",
+      "copyFailed": "Could not copy link. Long-press to copy manually.",
+      "createInviteFailed": "Could not create invite link. Try again.",
+      "revokeInviteFailed": "Could not revoke invite link.",
+      "photoRemoved": "Group photo removed",
+      "coverRemoved": "Cover banner removed",
+      "photoUpdated": "Group photo updated",
+      "coverUpdated": "Cover banner updated",
+      "themeSaved": "Chat theme saved",
+      "groupCreated": "Group chat created."
+    },
+    "confirm": {
+      "clearTitle": "Clear chat messages?",
+      "clearMessage": "Messages in this chat will be deleted from your device.",
+      "clearLabel": "Clear chat",
+      "revokeTitle": "Revoke invite link?",
+      "revokeMessage": "Anyone using this link will no longer be able to join with it.",
+      "revokeLabel": "Revoke link"
+    },
+    "infoScreen": {
+      "detailsTitle": "Group details",
+      "mediaLinkDocs": "Media, links and docs",
+      "chatTheme": "Chat theme",
+      "themeLoading": "Loading…",
+      "themeCheckSaved": "Check saved theme",
+      "notifications": "Notifications",
+      "createSimilar": "Create a similar group",
+      "createSimilarSub": "Start with the same members that you can add or remove",
+      "searchAction": "Search",
+      "searchMessagesA11y": "Search messages in conversation",
+      "add": "Add",
+      "invite": "Invite",
+      "inviteFriendsA11y": "Invite friends",
+      "mute": "Mute group",
+      "unmute": "Unmute group",
+      "pin": "Pin to inbox",
+      "unpin": "Unpin from inbox",
+      "exitGroup": "Exit group",
+      "reportGroup": "Report group",
+      "makeAdmin": "Make group admin",
+      "dismissAdmin": "Dismiss as admin",
+      "removeFromGroup": "Remove from group",
+      "messageMember": "Message member",
+      "messageA11y": "Message @{{username}}",
+      "memberActivity": "Member Activity",
+      "memberActivitySub": "Join and role events for this group.",
+      "themeShort": "Theme",
+      "mute": "Mute",
+      "muteA11y": "Mute group",
+      "muted": "Muted",
+      "unmute": "Unmute group",
+      "all": "All",
+      "sectionMedia": "Media",
+      "noneDetail": "None",
+      "sectionSettings": "Settings",
+      "cloneTitle": "{{title}} (Clone)",
+      "privacyRow": "Message storage & security",
+      "privacyRowSub": "Transmitted securely over encrypted channels",
+      "controlsPermissionsSub": "Who can edit info, send messages and add members",
+      "controlsAgents": "Automations & AI agents",
+      "sectionPrivacy": "Privacy & transparency",
+      "sectionControls": "Group controls",
+      "agentsConnected": "{{count}} agent connected",
+      "agentsSubtitle": "Shopping, styling & moderation assistants",
+      "profilePhoto": "Group profile photo",
+      "coverBanner": "Cover banner",
+      "confirmFallback": "Confirm",
+      "cancelFallback": "Cancel"
+    },
+    "privacySheet": {
+      "title": "How your messages are stored",
+      "body": "Your messages are transmitted over encrypted connections and stored securely on Thryftverse servers. Thryftverse staff do not read your private conversations, but messages are not end-to-end encrypted.",
+      "understood": "Understood"
+    },
+    "themeSheet": {
+      "title": "Chat Theme",
+      "subtitle": "Customize the accent tones of this conversation on this device. Not synced to other devices.",
+      "optionA11y": "Chat theme {{theme}}"
     },
     "members": {
       "title": "Members",
@@ -7004,6 +7901,7 @@
       "you": "You",
       "unknownUser": "Member",
       "addMembers": "Add members",
+      "viewProfile": "View profile",
       "emptySearch": "No members found",
       "roles": {
         "owner": "Owner",
@@ -7624,14 +8522,14 @@
       "endListing": "End listing"
     },
     "empty": {
-      "all": "You don't have any listings.",
-      "active": "You don't have any active items.",
+      "all": "Nothing for sale yet",
+      "active": "No active listings right now",
       "offers": "No pending offers",
-      "paused": "You don't have any paused listings.",
-      "draft": "You don't have any drafts.",
-      "underReview": "No listings under review",
-      "sold": "You don't have any sold listings.",
-      "startListing": "Start a listing"
+      "paused": "No paused listings",
+      "draft": "No drafts yet",
+      "underReview": "Nothing under review",
+      "sold": "No sales yet",
+      "startListing": "List your first piece"
     },
     "bulkEdit": {
       "title_one": "Edit {{count}} listing",
@@ -7756,6 +8654,218 @@
     "autorelist": {
       "label": "Auto-relist this item",
       "hint": "If your item doesn't sell, we'll relist it up to 3 times."
+    }
+  },
+  "personalisation": {
+    "title": "Personalisation",
+    "shopFor": "Shop for",
+    "discoveryTitle": "Discovery preferences",
+    "audience": {
+      "women": {
+        "label": "Women",
+        "subtitle": "Womenswear and accessories"
+      },
+      "men": {
+        "label": "Men",
+        "subtitle": "Menswear and accessories"
+      },
+      "kids": {
+        "label": "Kids",
+        "subtitle": "Children's clothing"
+      },
+      "all": {
+        "label": "All",
+        "subtitle": "Show every department"
+      },
+      "a11y": "{{label}} — {{subtitle}}{{exclusive}}{{selected}}",
+      "a11yExclusive": ". Mutually exclusive with other options.",
+      "a11ySelected": ". Selected"
+    },
+    "rows": {
+      "categories": {
+        "title": "Categories and sizes",
+        "subtitle": "Keep a preferred size mix."
+      },
+      "brands": {
+        "title": "Brands",
+        "subtitle": "Choose a general brand direction."
+      },
+      "members": {
+        "title": "Members",
+        "subtitle": "Choose whose listings you prefer to browse."
+      }
+    },
+    "options": {
+      "categories": {
+        "balanced": "Balanced",
+        "mostlyXsS": "Mostly XS-S",
+        "mostlyML": "Mostly M-L",
+        "allSizes": "All sizes"
+      },
+      "brands": {
+        "any": "Any",
+        "streetwear": "Streetwear first",
+        "luxury": "Luxury first",
+        "vintage": "Vintage first"
+      },
+      "members": {
+        "everyone": "Everyone",
+        "verifiedFirst": "Verified sellers first",
+        "followedFirst": "People I follow first"
+      }
+    },
+    "picker": {
+      "categoriesTitle": "Categories and Sizes",
+      "brandsTitle": "Brand Preference",
+      "membersTitle": "Member Preference",
+      "fallbackTitle": "Preference"
+    },
+    "reset": {
+      "button": "Reset preferences",
+      "buttonA11y": "Reset preferences to defaults",
+      "sheetTitle": "Reset preferences",
+      "sheetMessage": "Reset all preferences to their default values?",
+      "sheetConfirm": "Reset",
+      "toastSaved": "Preferences reset to defaults.",
+      "toastFailed": "Could not reset preferences. Try again."
+    },
+    "toasts": {
+      "saveFailed": "Could not save your preference. Try again.",
+      "categoriesUpdated": "Categories and sizes preference updated.",
+      "brandsUpdated": "Brand preference updated.",
+      "membersUpdated": "Member preference updated."
+    },
+    "onboarding": {
+      "skip": "Skip for now",
+      "skipA11y": "Skip personalisation",
+      "continue": "Continue",
+      "continueA11y": "Continue to the app"
+    }
+  },
+  "withdraw": {
+    "title": "Withdraw Balance",
+    "a11y": {
+      "authenticateToWithdraw": "Authenticate to withdraw funds",
+      "retryLoadingBalance": "Retry loading balance"
+    },
+    "error": {
+      "tryAgain": "Try again"
+    },
+    "confirm": {
+      "referenceRate": "Reference rate as of {{timestamp}}"
+    }
+  },
+  "addBank": {
+    "title": "Bank payouts",
+    "subtitle": "For withdrawals",
+    "errorTitle": "Couldn't check availability",
+    "errorSubtitle": "Check your connection and try again.",
+    "tryAgain": "Try again",
+    "unavailableTitle": "Bank payouts unavailable",
+    "unavailableSubtitle": "Bank withdrawals unavailable in your region.",
+    "gateTitle": "Bank details are never entered here",
+    "gateSubtitle": "For your security, payout accounts are connected through our payment provider's secure onboarding — Thryftverse never sees your account number or sort code.",
+    "gateAction": "Set up payouts",
+    "gateBack": "Go back"
+  },
+  "returns": {
+    "title": "Returns",
+    "summaryOpen_one": "{{count}} open return",
+    "summaryOpen_other": "{{count}} open returns",
+    "summaryWaiting_one": " · {{count}} waiting on you",
+    "summaryWaiting_other": " · {{count}} waiting on you",
+    "loadMoreFailed": "Couldn’t load more returns.",
+    "caseGone": "This return is no longer on your account.",
+    "emptyLoadTitle": "Couldn’t load your returns",
+    "emptyLoadSubtitle": "Your returns are on your account. This read is what failed.",
+    "emptyTitle": "No returns",
+    "emptySubtitle": "Nothing you’ve bought is in a returns process.",
+    "emptyHint": "A return is opened from the order it belongs to.",
+    "emptyCta": "View orders",
+    "tryAgain": "Try again",
+    "retryA11y": "Try loading more returns",
+    "retryHint": "Repeats the page of returns that failed to load",
+    "retry": "Retry",
+    "loadMoreA11y": "Load more returns",
+    "loadMoreHint": "Adds the next {{count}} returns to this list",
+    "loadMore": "Load more returns",
+    "endOfList": "That’s every return on this account.",
+    "staleText": "Couldn’t refresh — showing what was loaded",
+    "refreshRetryA11y": "Retry refreshing your returns"
+  },
+  "addresses": {
+    "title": "Saved addresses",
+    "subtitleDelivery": "Delivery addresses",
+    "countSaved": "{{count}} saved",
+    "addA11y": "Add new address",
+    "defaultBadge": "DEFAULT",
+    "edit": "Edit",
+    "editA11y": "Edit address for {{name}}",
+    "removeA11y": "Remove address for {{name}}",
+    "postureCount_one": "{{count}} address",
+    "postureCount_other": "{{count}} addresses",
+    "defaultSet": "{{name}} is default",
+    "noDefault": "No default set",
+    "footnote": "Addresses are used at checkout and for delivery. The default address is selected automatically.",
+    "emptyTitle": "No saved addresses",
+    "emptySubtitle": "Add a delivery address for faster checkout. Add multiple addresses and choose a default.",
+    "emptyCta": "Add address",
+    "errorTitle": "Could not load addresses",
+    "errorSubtitle": "Check your connection and try again.",
+    "errorRetry": "Retry",
+    "loadFailedFallback": "Could not load addresses.",
+    "removeTitle": "Remove address?",
+    "removeMessage": "The address for {{name}} will be removed from your saved addresses.",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "removeFailed": "Unable to remove this address right now.",
+    "removeErrorFallback": "Could not remove address.",
+    "removedToast": "Address removed"
+  },
+  "reviews": {
+    "title": "Review",
+    "rating": {
+      "poor": "Poor",
+      "fair": "Fair",
+      "good": "Good",
+      "veryGood": "Very good",
+      "excellent": "Excellent"
+    },
+    "prompt": "Rate this purchase",
+    "placeholder": "What should another buyer know?",
+    "textA11y": "Review text",
+    "textHint": "Share your experience, up to 2000 characters",
+    "existingTitle": "Review published",
+    "existingStars_one": "{{count}} star",
+    "existingStars_other": "{{count}} stars",
+    "autoFeedbackNote": "Automatic feedback was recorded for this order. Your review replaces it.",
+    "addPhotos": "Add photos",
+    "addMore": "Add more",
+    "photoAddA11y": "Add photos to your review",
+    "photoRemoveA11y": "Remove photo {{index}}",
+    "photoPrivacy": "Remove labels, addresses and faces you don't want public.",
+    "maxPhotosToast": "Attach up to 4 photos.",
+    "photoPermissionError": "Allow gallery access to upload photos.",
+    "photosAttachedToast_one": "{{count}} photo attached.",
+    "photosAttachedToast_other": "{{count}} photos attached.",
+    "photoUploadError": "Unable to upload photo(s). Try again.",
+    "ctaPublish": "Publish review",
+    "ctaPublishing": "Publishing...",
+    "ctaCheckStatus": "Check status",
+    "loadErrorTitle": "Couldn’t load this order",
+    "loadErrorSub": "Check your connection and try again.",
+    "notReviewableTitle": "Not reviewable yet",
+    "notReviewableSub": "You can review this purchase once the order has been delivered.",
+    "toastPublished": "Review published",
+    "toastPublishedAlready": "Your review was already published.",
+    "toastAlreadyExists": "This order already has a review.",
+    "toastUnknownOutcome": "Checking your review — connection was lost. Your review may have been published.",
+    "toastNotPublished": "Not published — you can try again.",
+    "toastPublishedConfirm": "Your review was published.",
+    "a11y": {
+      "starOption": "{{star}} of 5",
+      "starSelectedSuffix": ", selected",
+      "publish": "Publish review"
     }
   }
 }

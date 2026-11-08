@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 import { CreatorSlider } from '../CreatorSlider';
 import { CreatorToggle } from '../CreatorToggle';
 import { IconColorRoleMap } from '../../../theme/iconTokens';

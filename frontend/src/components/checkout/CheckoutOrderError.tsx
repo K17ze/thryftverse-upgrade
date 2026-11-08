@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Stroke, Control } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { haptics } from '../../utils/haptics';
 
@@ -26,7 +26,7 @@ const CheckoutOrderErrorBase = React.forwardRef<Text, Props>(function CheckoutOr
       {/* The ref lands on the message leaf — focusing the container with
           `accessible` would group the retry button into the error text and
           hide it from screen readers. */}
-      <Text ref={ref} style={styles.orderErrorText} accessibilityLiveRegion="polite" maxFontSizeMultiplier={2}>{message}</Text>
+      <Text ref={ref} style={styles.orderErrorText} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{message}</Text>
       {showRetry && (
         <Pressable
           style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}
@@ -34,7 +34,7 @@ const CheckoutOrderErrorBase = React.forwardRef<Text, Props>(function CheckoutOr
           accessibilityRole="button"
           accessibilityLabel={retryLabel}
         >
-          <Text style={styles.retryBtnText} maxFontSizeMultiplier={2}>{retryLabel}</Text>
+          <Text style={styles.retryBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{retryLabel}</Text>
         </Pressable>
       )}
     </View>

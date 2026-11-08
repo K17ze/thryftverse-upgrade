@@ -33,7 +33,6 @@ import {
   StyleSheet,
   TextInput,
   ScrollView,
-  FlatList,
   type TextStyle,
   type ViewStyle } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
@@ -73,7 +72,6 @@ export interface StickerBrowserSheetProps {
 // ── Geometry ─────────────────────────────────────────────────────────
 
 const GRID_COLUMNS = 4;
-const STICKER_GLYPH_SIZE = 32;
 const CELL_TOUCH = 72;
 const STICKER_VISIBLE = 48;
 // ── Sheet ────────────────────────────────────────────────────────────
@@ -267,7 +265,7 @@ export function StickerBrowserSheet({
 
         {/* Category tabs (hidden while searching) */}
         {isSearching ? null : (
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps="handled"
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.tabsContent}
@@ -305,7 +303,7 @@ export function StickerBrowserSheet({
         {/* Quick-create tiles — interactive sticker creators lead the
             drawer, above the static sticker grid (Snap parity). */}
         {showQuickCreate ? (
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps="handled"
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.quickTilesContent}
@@ -556,8 +554,9 @@ function createStyles(colors: ThemeColors, contentWidth: number, columns: number
       alignItems: 'center',
       justifyContent: 'center' } as ViewStyle,
     emoji: {
-      fontSize: STICKER_GLYPH_SIZE,
-      lineHeight: 38,
+      // The sticker glyph box already rendered at the display role's exact
+      // metrics (32/38) — registered now, zero visual change.
+      ...TypographyV2.display,
       color: colors.textPrimary } as TextStyle,
     cellDescription: {
       marginTop: Space.xxs,
@@ -580,6 +579,4 @@ function createStyles(colors: ThemeColors, contentWidth: number, columns: number
       textAlign: 'center' } as TextStyle });
 }
 
-// FlatList fallback export for environments without FlashList.
-// Kept for API compatibility — not used by the sheet itself.
-export const StickerGridFallback = FlatList;
+

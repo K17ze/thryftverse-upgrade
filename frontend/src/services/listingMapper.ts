@@ -241,6 +241,18 @@ function normalizeSeller(row: BackendListingRow): ListingSeller | null {
       reviewCount: typeof seller.reviewCount === 'number' && Number.isFinite(seller.reviewCount) ? seller.reviewCount : null,
       location: nonBlank(seller.location),
       verified: typeof seller.verified === 'boolean' ? seller.verified : null,
+      // Trimmed trust projection emitted by GET /listings/:id — same
+      // aggregates as GET /sellers/:id, so the PDP paints real facts on
+      // first render instead of waiting for the second fetch.
+      completedSales:
+        typeof seller.completedSales === 'number' && Number.isFinite(seller.completedSales)
+          ? seller.completedSales
+          : null,
+      responseRate:
+        typeof seller.responseRate === 'number' && Number.isFinite(seller.responseRate)
+          ? seller.responseRate
+          : null,
+      memberSince: nonBlank(seller.memberSince),
     };
   }
   return null;
@@ -275,8 +287,22 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
       typeof row.mediaHeight === 'number' && Number.isFinite(row.mediaHeight)
         ? row.mediaHeight
         : null,
-    likes: typeof row.likes === 'number' && row.likes > 0 ? row.likes : 0,
-    views: typeof row.views === 'number' && row.views > 0 ? row.views : 0,
+    // Engagement counters prefer the top-level fields (feed/search rows
+    // and legacy payloads). The PDP detail emit carries them ONLY inside
+    // `engagement` (likes = wishlistCount there), so fall back to that
+    // object — never fabricate a counter the server did not send.
+    likes:
+      typeof row.likes === 'number' && row.likes > 0
+        ? row.likes
+        : typeof row.engagement?.likes === 'number' && row.engagement.likes > 0
+          ? row.engagement.likes
+          : 0,
+    views:
+      typeof row.views === 'number' && row.views > 0
+        ? row.views
+        : typeof row.engagement?.views === 'number' && row.engagement.views > 0
+          ? row.engagement.views
+          : 0,
     // Units still purchasable (migration 392). Deliberately `null` when the wire
     // omits it rather than defaulting to 1: the item page must not claim a stock
     // count for an older payload it cannot vouch for.

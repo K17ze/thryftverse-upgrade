@@ -3,8 +3,8 @@ import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Control, Radius, Typography, Stroke} from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space, Control, Radius, Typography, Stroke } from '../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 
 export interface CoOwnMarketHeaderAction {
@@ -43,7 +43,7 @@ export function CoOwnMarketHeader({
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            scaleValue={0.92}
+            scaleValue={0.97}
             hapticFeedback="light"
             activeOpacity={0.62}
           >
@@ -58,7 +58,7 @@ export function CoOwnMarketHeader({
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {subtitle}
             </Text>
           ) : null}
@@ -76,7 +76,7 @@ export function CoOwnMarketHeader({
                 onPress={action.onPress}
                 accessibilityRole="button"
                 accessibilityLabel={action.label}
-                scaleValue={0.92}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 activeOpacity={0.62}
               >

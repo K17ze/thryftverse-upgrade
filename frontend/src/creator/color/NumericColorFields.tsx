@@ -8,7 +8,6 @@
  *
  * History semantics (spec §12): commit on valid submit/blur.
  */
-
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   StyleSheet,

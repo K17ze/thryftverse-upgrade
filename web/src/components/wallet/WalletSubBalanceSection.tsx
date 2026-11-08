@@ -36,6 +36,13 @@ export interface WalletSubBalances {
   pendingOrders: WalletPendingBalanceItem[];
   /** GBP held in payout rolling reserve. */
   heldInReserveGbp: number;
+  /** GBP held by delivery exceptions — neither available nor on the
+   *  pending release schedule; rendered as its own row, never folded
+   *  into pending. */
+  exceptionHeldGbp: number;
+  /** Orders behind the exception hold — shown only when the read reports
+   *  a count (null = unknown, no fabricated "0 orders"). */
+  exceptionHeldCount?: number | null;
   /** GBP payout in flight — null when the payout summary can't be read. */
   payoutInFlightGbp: number | null;
   /** 1ZE-side holds — null when the position read failed. */
@@ -66,6 +73,7 @@ export function WalletSubBalanceSection({
   const hasGbpHolds =
     balances.pendingProceedsGbp > 0 ||
     balances.heldInReserveGbp > 0 ||
+    balances.exceptionHeldGbp > 0 ||
     (balances.payoutInFlightGbp ?? 0) > 0;
   const hasIzeHolds =
     !!balances.ize &&
@@ -154,6 +162,25 @@ export function WalletSubBalanceSection({
             </div>
             <span className="tnum text-body text-text-muted">
               {gbp(balances.heldInReserveGbp)}
+            </span>
+          </div>
+        ) : null}
+
+        {/* GBP held by delivery exceptions — its own ledger state: the
+            order failed delivery so the money is neither available nor on
+            the paid/shipped/delivered release schedule. */}
+        {balances.exceptionHeldGbp > 0 ? (
+          <div className="flex items-baseline justify-between py-2.5">
+            <div>
+              <span className="text-body text-warning-text">On hold — delivery exception</span>
+              <p className="text-meta text-text-muted">
+                {balances.exceptionHeldCount != null && balances.exceptionHeldCount > 0
+                  ? `${balances.exceptionHeldCount} order${balances.exceptionHeldCount === 1 ? '' : 's'} pending resolution`
+                  : 'Funds held pending resolution'}
+              </p>
+            </div>
+            <span className="tnum text-body text-warning-text">
+              {gbp(balances.exceptionHeldGbp)}
             </span>
           </div>
         ) : null}

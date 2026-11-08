@@ -5,8 +5,8 @@ import { useRealtimeSafe } from '../../platform/realtime';
 import { useStore } from '../../store/useStore';
 import {
   listNotificationEvents,
-  type ListNotificationEventsOptions } from '../../services/notificationsApi';
-import { haptics } from '../../utils/haptics';
+  type ListNotificationEventsOptions,
+  type NotificationEventType } from '../../services/notificationsApi';
 import {
   NotificationCard,
   NotificationFilter,
@@ -42,6 +42,7 @@ export function useNotificationFeed() {
   const [notifications, setNotifications] = React.useState<NotificationCard[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = React.useState(false);
   const [cursor, setCursor] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(false);
@@ -50,6 +51,15 @@ export function useNotificationFeed() {
   const [overflowVisible, setOverflowVisible] = React.useState(false);
   const [serverFilterCounts, setServerFilterCounts] = React.useState<Record<NotificationFilter, number> | null>(null);
   const swipeableRefs = React.useRef<Record<string, Swipeable | null>>({});
+  // Only the newest first-page request may replace the feed. Pagination is
+  // tied to that same generation so an old cursor cannot append to a refresh.
+  const requestGeneration = React.useRef(0);
+  const currentUserId = useStore((state) => state.currentUser?.id ?? null);
+  const currentFilter = React.useRef(activeFilter);
+  if (currentFilter.current !== activeFilter) {
+    currentFilter.current = activeFilter;
+    requestGeneration.current += 1;
+  }
   // The feed's filterCounts include the server-authoritative unread total —
   // publish it to the global badge store on every sync so the tab badge
   // can't drift from the feed's own truth.
@@ -61,6 +71,7 @@ export function useNotificationFeed() {
   // leaks that contribute to the RetryableMountingLayerException crash.
   React.useEffect(() => {
     return () => {
+      requestGeneration.current += 1;
       // Close any open swipe actions before the screen unmounts.
       for (const id of Object.keys(swipeableRefs.current)) {
         swipeableRefs.current[id]?.close();
@@ -88,8 +99,13 @@ export function useNotificationFeed() {
 
   const syncNotifications = React.useCallback(
     async (options?: { silent?: boolean }) => {
+      const generation = ++requestGeneration.current;
+      setIsLoadingMore(false);
+      setIsRefreshing(false);
       if (!options?.silent) {
         setIsLoading(true);
+      } else {
+        setIsLoading(false);
       }
 
       try {
@@ -97,6 +113,7 @@ export function useNotificationFeed() {
           limit: 30,
           ...filterOptionsFor(activeFilter),
         });
+        if (generation !== requestGeneration.current) return;
         setNotifications(items.map(mapEventToCard));
         setCursor(nextCursor);
         setHasMore(!!nextCursor);
@@ -110,9 +127,9 @@ export function useNotificationFeed() {
           }
         }
       } catch {
-        setHasSyncError(true);
+        if (generation === requestGeneration.current) setHasSyncError(true);
       } finally {
-        if (!options?.silent) {
+        if (generation === requestGeneration.current && !options?.silent) {
           setIsLoading(false);
         }
       }
@@ -123,6 +140,7 @@ export function useNotificationFeed() {
   const loadMore = React.useCallback(
     async () => {
       if (!hasMore || isLoadingMore || !cursor) return;
+      const generation = requestGeneration.current;
       setIsLoadingMore(true);
       setLoadMoreFailed(false);
       try {
@@ -131,6 +149,7 @@ export function useNotificationFeed() {
           cursor,
           ...filterOptionsFor(activeFilter),
         });
+        if (generation !== requestGeneration.current) return;
         setNotifications((prev) => {
           const existingIds = new Set(prev.map((n) => n.id));
           const newItems = items.map(mapEventToCard).filter((n) => !existingIds.has(n.id));
@@ -141,9 +160,9 @@ export function useNotificationFeed() {
       } catch {
         // Surface a retryable footer instead of silently failing — otherwise
         // the user has no signal that more items exist but failed to load.
-        setLoadMoreFailed(true);
+        if (generation === requestGeneration.current) setLoadMoreFailed(true);
       } finally {
-        setIsLoadingMore(false);
+        if (generation === requestGeneration.current) setIsLoadingMore(false);
       }
     },
     [cursor, hasMore, isLoadingMore, activeFilter, filterOptionsFor]
@@ -153,6 +172,28 @@ export function useNotificationFeed() {
   // every time the filter changes the sync callback's identity.
   const syncRef = React.useRef(syncNotifications);
   syncRef.current = syncNotifications;
+
+  // Notifications belong to one signed-in account. Clear cached rows and
+  // invalidate in-flight requests synchronously on identity changes so an
+  // old account's slower response cannot repopulate the newly signed-in
+  // user's feed. A new account gets a silent first-page fetch immediately.
+  const previousUserId = React.useRef(currentUserId);
+  React.useLayoutEffect(() => {
+    if (previousUserId.current === currentUserId) return;
+    previousUserId.current = currentUserId;
+    requestGeneration.current += 1;
+    setNotifications([]);
+    setServerFilterCounts(null);
+    setCursor(null);
+    setHasMore(false);
+    setHasSyncError(false);
+    setLoadMoreFailed(false);
+    setIsLoading(false);
+    setIsLoadingMore(false);
+    setIsRefreshing(false);
+    setNotificationCount(0);
+    if (currentUserId) void syncRef.current({ silent: true });
+  }, [currentUserId, setNotificationCount]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -197,16 +238,18 @@ export function useNotificationFeed() {
     void syncNotifications({ silent: true });
   }, [activeFilter, syncNotifications]);
 
-  const [isRefreshing, setIsRefreshing] = React.useState(false);
-
   const handleRefresh = React.useCallback(async () => {
-    haptics.press();
+    // Pull haptic owned by AppRefreshControl — fires once per gesture.
+    const generation = ++requestGeneration.current;
+    setIsLoadingMore(false);
+    setIsLoading(false);
     setIsRefreshing(true);
     try {
       const { items, nextCursor, filterCounts } = await listNotificationEvents({
         limit: 30,
         ...filterOptionsFor(activeFilter),
       });
+      if (generation !== requestGeneration.current) return;
       setNotifications(items.map(mapEventToCard));
       setCursor(nextCursor);
       setHasMore(!!nextCursor);
@@ -220,18 +263,22 @@ export function useNotificationFeed() {
         }
       }
     } catch {
-      setHasSyncError(true);
+      if (generation === requestGeneration.current) setHasSyncError(true);
     } finally {
-      setIsRefreshing(false);
+      if (generation === requestGeneration.current) setIsRefreshing(false);
     }
   }, [activeFilter, filterOptionsFor, setNotificationCount]);
 
   // Idempotent fallback: when the server already applied the filter this
   // pass is a no-op; when it ignored the params it still narrows the window.
+  // Membership is by eventType (the same list sent to the server), NOT by
+  // card type — 'messages'/'social'/'system' buckets have no card-type
+  // counterpart, and 'resolution' cards sit inside the order bucket.
   const filteredNotifications = React.useMemo(() => {
     if (activeFilter === 'all') return notifications;
     if (activeFilter === 'unread') return notifications.filter((n) => !n.read);
-    return notifications.filter((n) => n.type === activeFilter);
+    const bucketTypes: readonly NotificationEventType[] = FILTER_EVENT_TYPES[activeFilter];
+    return notifications.filter((n) => bucketTypes.includes(n.eventType));
   }, [notifications, activeFilter]);
 
   const sections = React.useMemo(

@@ -6,19 +6,21 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface AudienceOption {
+  /** Canonical value persisted to the account — never translated. */
   key: string;
-  label: string;
-  subtitle: string;
+  labelKey: string;
+  subtitleKey: string;
   icon: keyof typeof Ionicons.glyphMap;
 }
 
 const AUDIENCE_OPTIONS: AudienceOption[] = [
-  { key: 'Women', label: 'Women', subtitle: 'Womenswear and accessories', icon: 'female-outline' },
-  { key: 'Men', label: 'Men', subtitle: 'Menswear and accessories', icon: 'male-outline' },
-  { key: 'Kids', label: 'Kids', subtitle: "Children's clothing", icon: 'happy-outline' },
-  { key: 'All', label: 'All', subtitle: 'Show every department', icon: 'grid-outline' },
+  { key: 'Women', labelKey: 'audience.women.label', subtitleKey: 'audience.women.subtitle', icon: 'female-outline' },
+  { key: 'Men', labelKey: 'audience.men.label', subtitleKey: 'audience.men.subtitle', icon: 'male-outline' },
+  { key: 'Kids', labelKey: 'audience.kids.label', subtitleKey: 'audience.kids.subtitle', icon: 'happy-outline' },
+  { key: 'All', labelKey: 'audience.all.label', subtitleKey: 'audience.all.subtitle', icon: 'grid-outline' },
 ];
 
 interface AudiencePreferenceGridProps {
@@ -30,6 +32,7 @@ export function AudiencePreferenceGrid({
   selectedGenders,
   onSelect }: AudiencePreferenceGridProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('personalisation');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -37,6 +40,8 @@ export function AudiencePreferenceGrid({
       {AUDIENCE_OPTIONS.map((option) => {
         const isSelected = selectedGenders.includes(option.key);
         const isAllExclusive = option.key === 'All';
+        const label = t(option.labelKey);
+        const subtitle = t(option.subtitleKey);
         return (
           <Pressable
             key={option.key}
@@ -47,9 +52,11 @@ export function AudiencePreferenceGrid({
             onPress={() => onSelect(option.key)}
             accessibilityRole="button"
             accessibilityState={{ selected: isSelected }}
-            accessibilityLabel={`${option.label} — ${option.subtitle}${
-              isAllExclusive ? '. Mutually exclusive with other options.' : ''
-            }${isSelected ? '. Selected' : ''}`}
+            accessibilityLabel={t('audience.a11y', {
+              label,
+              subtitle,
+              exclusive: isAllExclusive ? t('audience.a11yExclusive') : '',
+              selected: isSelected ? t('audience.a11ySelected') : '' })}
           >
             <View style={styles.tileHeader}>
               <AppIcon
@@ -68,10 +75,10 @@ export function AudiencePreferenceGrid({
                 isSelected && styles.tileLabelSelected,
               ]}
             >
-              {option.label}
+              {label}
             </Text>
             <Text style={styles.tileSubtitle} numberOfLines={2}>
-              {option.subtitle}
+              {subtitle}
             </Text>
           </Pressable>
         );

@@ -3,13 +3,13 @@
  * member picker. Used by the recents/suggested sections and the search
  * results list. Extracted verbatim from CreateGroupChatScreen.
  */
-
 import React, { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { SelectableUser } from '../../utils/chatGroupHelpers';
 import { createGroupChatStyles } from './createGroupChatStyles';
 import { IconSize } from '../../theme/iconTokens';
@@ -22,15 +22,17 @@ export interface GroupMemberSelectRowProps {
 
 export function GroupMemberSelectRow({ user, selected, onToggle }: GroupMemberSelectRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = useMemo(() => createGroupChatStyles(colors), [colors]);
   const displayName = user.displayName ?? user.username;
+  const memberName = user.displayName ?? `@${user.username}`;
   return (
     <AnimatedPressable
       onPress={() => onToggle(user)}
       style={styles.memberRow}
       accessibilityRole="button"
-      accessibilityLabel={`${selected ? 'Deselect' : 'Select'} ${user.displayName ?? '@' + user.username}`}
-      accessibilityHint="Toggles this member for the new group"
+      accessibilityLabel={selected ? t('create.deselectA11y', { name: memberName }) : t('create.selectA11y', { name: memberName })}
+      accessibilityHint={t('create.toggleHint')}
       accessibilityState={{ selected }}
     >
       {user.avatar ? (

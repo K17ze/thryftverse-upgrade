@@ -183,6 +183,64 @@ export function resolveProxyBidPlan(input: {
   };
 }
 
+// ── Price-scaled bid increments (G-09) ─────────────────────────────────
+//
+// eBay's increment is a fixed price-tiered table and Whatnot's minimum
+// step grows as the price rises; ours was a single flat seller-set value,
+// so a £2,000 lot could be penny-wised at a 1p step. The seller's
+// min_increment_gbp stays the FLOOR — their choice is honoured — but the
+// enforced step can never sit below the price-scaled tier for the
+// standing price. The ladder mirrors the create-time suggestion the
+// frontend already shows sellers (AuctionBidLadderPreview.suggestedBidIncrement:
+// £2/£5/£10/£25/£50 by floor), so the preview and the enforced floor can
+// never disagree about the convention.
+
+const BID_INCREMENT_TIERS_GBP: ReadonlyArray<{ belowGbp: number; incrementGbp: number }> = [
+  { belowGbp: 50, incrementGbp: 2 },
+  { belowGbp: 200, incrementGbp: 5 },
+  { belowGbp: 500, incrementGbp: 10 },
+  { belowGbp: 2_000, incrementGbp: 25 },
+  { belowGbp: Number.POSITIVE_INFINITY, incrementGbp: 50 },
+];
+
+/** The price-tiered increment for a standing price, before the seller floor. */
+export function priceScaledBidIncrementGbp(currentBidGbp: number): number {
+  const price = Number.isFinite(currentBidGbp) ? Math.max(0, currentBidGbp) : 0;
+  for (const tier of BID_INCREMENT_TIERS_GBP) {
+    if (price < tier.belowGbp) return tier.incrementGbp;
+  }
+  return 50;
+}
+
+/**
+ * The increment the bid route must enforce for the NEXT bid: the larger of
+ * the seller's configured floor and the price-scaled tier at the current
+ * standing price. Every minimum-next-bid projection (bid-terms, detail,
+ * home rows, outbid notifications) must resolve through this one function
+ * or the surfaces disagree about the real floor.
+ */
+export function resolveEffectiveBidIncrementGbp(input: {
+  currentBidGbp: number;
+  sellerMinIncrementGbp: number | null | undefined;
+}): number {
+  const sellerFloor = roundTo(Math.max(Number(input.sellerMinIncrementGbp) || 0.01, 0.01), 2);
+  return roundTo(
+    Math.max(sellerFloor, priceScaledBidIncrementGbp(input.currentBidGbp)),
+    2,
+  );
+}
+
+/** Minimum amount required for the next bid at a resolved standing price. */
+export function resolveMinimumNextBidGbp(input: {
+  currentBidGbp: number;
+  sellerMinIncrementGbp: number | null | undefined;
+}): number {
+  return roundTo(
+    input.currentBidGbp + resolveEffectiveBidIncrementGbp(input),
+    2,
+  );
+}
+
 // ── Bid retraction (eBay-parity) ─────────────────────────────────────
 //
 // A bidder may retract a bid while the auction is live. eBay's window
@@ -235,6 +293,27 @@ export type LiveBidRow = {
   /** Armed ceiling carried on the row (NULL for plain bids). */
   maxBidGbp: number | null;
 };
+
+/**
+ * Increment used to re-resolve the price after a retraction. The surviving
+ * runner-up is the price competition the leader must beat, so its amount
+ * selects the increment tier. The previous auction-wide standing price can
+ * be in a tier reached only because of the bidder who just left.
+ */
+export function resolvePostRetractionIncrementGbp(input: {
+  rows: LiveBidRow[];
+  sellerMinIncrementGbp: number | null | undefined;
+  fallbackCurrentBidGbp: number;
+}): number {
+  const [top] = input.rows;
+  const runnerUp = top
+    ? input.rows.find((row) => row.bidderId !== top.bidderId)
+    : null;
+  return resolveEffectiveBidIncrementGbp({
+    currentBidGbp: runnerUp?.amountGbp ?? input.fallbackCurrentBidGbp,
+    sellerMinIncrementGbp: input.sellerMinIncrementGbp,
+  });
+}
 
 export type PostRetractionResolution = {
   /** Top remaining live row's bidder — NULL when no live bids remain. */

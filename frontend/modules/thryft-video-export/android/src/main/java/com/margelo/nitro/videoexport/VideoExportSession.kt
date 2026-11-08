@@ -37,26 +37,38 @@ class VideoExportSession(val sessionId: String) {
   /** Set when `cancelExport` fires — the pipeline checks between phases. */
   val cancelled = AtomicBoolean(false)
 
+  private val cancelAction = AtomicReference<(() -> Unit)?>(null)
+
   /** Partial output file — deleted on cancel/failure so a half-written
    *  MP4 never leaks into the caller's pipeline. */
   @Volatile var outputFile: File? = null
 
   fun cancel() {
     cancelled.set(true)
-    transformer.get()?.cancel()
+    cancelAction.getAndSet(null)?.invoke()
+  }
+
+  /** Register the encode-phase cancellation action without losing a request
+   *  that arrived between the pipeline's last check and registration. */
+  fun installCancelAction(action: () -> Unit) {
+    cancelAction.set(action)
+    if (cancelled.get()) cancelAction.getAndSet(null)?.invoke()
+  }
+
+  fun clearCancelAction() {
+    cancelAction.set(null)
   }
 }
 
 class VideoExportSessionRegistry {
   private val sessions = ConcurrentHashMap<String, VideoExportSession>()
 
-  fun register(session: VideoExportSession) {
-    sessions[session.sessionId] = session
-  }
+  fun register(session: VideoExportSession): Boolean =
+    sessions.putIfAbsent(session.sessionId, session) == null
 
   fun sessionFor(sessionId: String): VideoExportSession? = sessions[sessionId]
 
-  fun unregister(sessionId: String) {
-    sessions.remove(sessionId)
+  fun unregister(session: VideoExportSession) {
+    sessions.remove(session.sessionId, session)
   }
 }

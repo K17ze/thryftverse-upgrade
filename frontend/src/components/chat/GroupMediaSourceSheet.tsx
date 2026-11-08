@@ -13,6 +13,7 @@ import { Control, Elevation, Radius, Space, ZIndex } from '../../theme/designTok
 import { SheetChrome } from '../../theme/sheetChrome';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
@@ -61,6 +62,7 @@ export function GroupMediaSourceSheet({
   onSelectPreset,
 }: GroupMediaSourceSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const reducedMotion = useReducedMotion();
   const { height: screenHeight } = useWindowDimensions();
   const translateY = useSharedValue(screenHeight);
@@ -115,8 +117,8 @@ export function GroupMediaSourceSheet({
   if (!rendered) return null;
 
   const options: { id: GroupMediaSource; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { id: 'camera', label: 'Take photo', icon: 'camera-outline' },
-    { id: 'gallery', label: 'Choose from library', icon: 'images-outline' },
+    { id: 'camera', label: t('media.takePhoto'), icon: 'camera-outline' },
+    { id: 'gallery', label: t('media.chooseFromLibrary'), icon: 'images-outline' },
   ];
 
   return (
@@ -137,7 +139,7 @@ export function GroupMediaSourceSheet({
           {presets && presets.length > 0 && onSelectPreset ? (
             <View style={[styles.presetSection, { borderBottomColor: colors.border }]}>
               <Text style={[styles.presetSectionLabel, { color: colors.textSecondary }]}>
-                Curated Aesthetics
+                {t('media.curatedAesthetics')}
               </Text>
               <ScrollView
                 horizontal
@@ -150,9 +152,9 @@ export function GroupMediaSourceSheet({
                     style={[styles.presetItem, { borderColor: colors.border }]}
                     onPress={() => handlePresetSelect(preset.uri)}
                     activeOpacity={0.75}
-                    scaleValue={0.96}
+                    scaleValue={0.97}
                     accessibilityRole="button"
-                    accessibilityLabel={`Choose ${preset.label} preset`}
+                    accessibilityLabel={t('media.choosePresetA11y', { name: preset.label })}
                   >
                     <CachedImage uri={preset.uri} style={styles.presetThumb} contentFit="cover" />
                     <Text style={[styles.presetItemText, { color: colors.textPrimary }]} numberOfLines={1}>
@@ -191,10 +193,10 @@ export function GroupMediaSourceSheet({
               scaleValue={0.98}
               hapticFeedback="medium"
               accessibilityRole="button"
-              accessibilityLabel="Remove photo"
+              accessibilityLabel={t('media.removePhoto')}
             >
               <AppIcon concept="delete" size="standard" color="dangerText" decorative />
-              <Caption color={colors.dangerText} style={styles.optionLabel}>Remove photo</Caption>
+              <Caption color={colors.dangerText} style={styles.optionLabel}>{t('media.removePhoto')}</Caption>
               <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             </AnimatedPressable>
           ) : null}
@@ -206,9 +208,9 @@ export function GroupMediaSourceSheet({
             scaleValue={0.98}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="Cancel"
+            accessibilityLabel={t('common:buttons.cancel')}
           >
-            <BodyEmphasis color={colors.textPrimary}>Cancel</BodyEmphasis>
+            <BodyEmphasis color={colors.textPrimary}>{t('common:buttons.cancel')}</BodyEmphasis>
           </AnimatedPressable>
         </Reanimated.View>
       </GestureDetector>

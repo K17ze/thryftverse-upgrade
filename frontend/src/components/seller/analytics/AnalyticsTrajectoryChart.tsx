@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
     height: '100%',
     justifyContent: 'flex-end',
     alignItems: 'center',
-    paddingHorizontal: 1,
+    paddingHorizontal: Space.xxs,
   },
   barPillar: {
     width: '80%',

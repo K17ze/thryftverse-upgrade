@@ -327,7 +327,7 @@ export function SustainabilityView() {
           ) : (
             <div role="status" aria-busy aria-label={`Loading ${group.section.toLowerCase()}`}>
               {group.rows.map((row) => (
-                <Skeleton key={row.key} className="h-13 w-full rounded-none" />
+                <Skeleton key={row.key} className="h-12 w-full rounded-none" />
               ))}
             </div>
           )}

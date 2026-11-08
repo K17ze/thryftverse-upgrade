@@ -4,18 +4,19 @@
  * Presentation only; wording deliberately avoids claiming end-to-end
  * encryption.
  */
-
 import React from 'react';
 import { FlagshipFormSection } from '../flagship';
 import { GroupInfoRow } from '../groupchat/GroupInfoRow';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export function GroupInfoPrivacySection({ onPress }: { onPress: () => void }) {
+  const { t } = useAppTranslation('groups');
   return (
-    <FlagshipFormSection title="Privacy & transparency" variant="flat">
+    <FlagshipFormSection title={t('infoScreen.sectionPrivacy')} variant="flat">
       <GroupInfoRow
         icon="shield"
-        label="Message storage & security"
-        subtitle="Transmitted securely over encrypted channels"
+        label={t('infoScreen.privacyRow')}
+        subtitle={t('infoScreen.privacyRowSub')}
         onPress={onPress}
         isLast
       />

@@ -215,7 +215,6 @@ vi.mock('../components/livestream/LiveSellerSummaryPhase', () => ({
 vi.mock('../hooks/useFormattedPrice', () => ({
   useFormattedPrice: () => ({ formatFromFiat: (v: number) => `£${v.toFixed(2)}` }),
 }));
-
 import { LiveStreamSellerScreen } from '../screens/LiveStreamSellerScreen';
 import LiveShoppingHomeScreen from '../screens/LiveShoppingHomeScreen';
 import { LiveChatComposer } from '../components/livestream/LiveChatComposer';

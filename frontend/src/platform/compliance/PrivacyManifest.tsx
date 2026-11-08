@@ -536,7 +536,9 @@ export function PrivacyManifest({
       backgroundColor: colors.surfaceAlt,
       paddingHorizontal: Space.smMd,
       paddingVertical: Space.xs,
-      borderRadius: 8,
+      // Data-category tag chip: identical grammar to the disclosure tag —
+      // md (8) is the value this chip already rendered with.
+      borderRadius: Radius.md,
       marginRight: Space.sm,
       marginBottom: Space.xs,
     },

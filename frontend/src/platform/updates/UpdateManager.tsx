@@ -70,7 +70,7 @@ export function UpdateManager(): React.ReactElement | null {
           accessibilityLabel="Update now"
           accessibilityHint="Downloads the latest version and restarts the app"
           activeOpacity={0.85}
-          scaleValue={0.96}
+          scaleValue={0.97}
           autoHaptic
         >
           <Text style={styles.buttonText}>Update</Text>

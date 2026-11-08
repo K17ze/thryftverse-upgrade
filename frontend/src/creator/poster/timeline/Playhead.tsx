@@ -8,7 +8,7 @@ import Reanimated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space,  FontFamily } from '../../../theme/designTokens';
+import { Space,  FontFamily, Radius } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { ScrimChrome } from '../../shared/scrimChrome';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -243,7 +243,9 @@ const playheadStyles = StyleSheet.create({
     top: -30,
     width: BUBBLE_WIDTH,
     height: 22,
-    borderRadius: 6,
+    // Time bubble: a compact overlay chip — md is the rung small control
+    // surfaces round at; 6 sat between two rungs.
+    borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Space.xsSm,
     justifyContent: 'center',

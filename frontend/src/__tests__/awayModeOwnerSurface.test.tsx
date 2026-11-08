@@ -111,7 +111,6 @@ vi.mock('../components/primitives/AppDatePicker', () => {
       ),
   };
 });
-
 import { isSellerAwayNow } from '../components/myprofile/awayMode';
 import { AwayModeBanner } from '../components/myprofile/AwayModeBanner';
 import { AwayModeSheet, AWAY_MESSAGE_MAX_LENGTH } from '../components/myprofile/AwayModeSheet';

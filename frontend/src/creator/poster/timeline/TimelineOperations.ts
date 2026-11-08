@@ -29,6 +29,7 @@ import type {
 import { computeTotalDuration } from './TimelineTypes';
 import type { SpeedCurve } from '../speedcurves/SpeedCurveTypes';
 import { averageSpeed } from '../speedcurves/SpeedCurveTypes';
+import { createStableId } from '../../../utils/createStableId';
 
 // ── Speed bounds (match SpeedCurveEvaluator / composition schema) ─────────
 const SPEED_MIN = 0.25;
@@ -39,25 +40,9 @@ const MIN_TRIM_MS = 1;
 const VALID_ROTATIONS = new Set([0, 90, 180, 270]);
 
 // ── ID generation ─────────────────────────────────────────────────────────
-
-/**
- * Generate a unique id for new clips/transitions. Uses crypto.randomUUID
- * when available (React Native Hermes / browser), falling back to a
- * timestamp + random suffix for older runtimes.
- */
-function generateId(prefix: string): string {
-  let uuid: string;
-  try {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      uuid = crypto.randomUUID();
-    } else {
-      uuid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    }
-  } catch {
-    uuid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  }
-  return `${prefix}_${uuid}`;
-}
+// createStableId (src/utils) is the shared generator — crypto-grade UUID
+// with a getRandomValues fallback, replacing the duplicated private
+// generateId that TimelineDocOps also carried.
 
 // ── Internal helpers ──────────────────────────────────────────────────────
 
@@ -243,7 +228,7 @@ export function splitClip(
   const first = withUpdates(clip, { trimEndMs: splitAt });
   const second: PosterClip = {
     ...clip,
-    id: generateId('clip'),
+    id: createStableId('clip'),
     trimStartMs: splitAt,
     trimEndMs: clip.trimEndMs,
   };
@@ -269,7 +254,7 @@ export function duplicateClip(clips: PosterClip[], clipId: string): PosterClip[]
   const clip = clips[idx];
   const copy: PosterClip = {
     ...clip,
-    id: generateId('clip'),
+    id: createStableId('clip'),
   };
   copy.durationMs = recomputeDuration(copy);
   if (!Number.isFinite(copy.durationMs) || copy.durationMs < 0) {
@@ -546,7 +531,7 @@ export function addTransition(
   if (!Number.isFinite(duration) || duration <= 0) return null;
 
   return {
-    id: generateId('transition'),
+    id: createStableId('transition'),
     fromClipId,
     toClipId,
     type,

@@ -2,7 +2,6 @@
  * GroupMembersAddRow — the "Add members" entry row that opens the inline
  * add-members flow. Extracted verbatim from GroupMembersScreen.
  */
-
 import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';

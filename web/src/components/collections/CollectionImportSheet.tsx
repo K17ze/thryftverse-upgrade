@@ -106,7 +106,7 @@ export function CollectionImportSheet({
       ) : (
         <div className="flex min-h-full flex-col">
           <p className="px-5 pb-3 pt-4 text-meta text-text-muted">
-            From your saved items and favourites
+            From your saved items and wishlist
           </p>
           <div className="grid flex-1 grid-cols-3 content-start gap-2 px-5 pb-4 sm:grid-cols-4">
             {candidates.map((item) => (

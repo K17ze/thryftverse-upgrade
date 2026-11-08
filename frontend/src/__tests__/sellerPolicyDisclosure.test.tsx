@@ -12,7 +12,6 @@ vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (ke
   'sellerPolicies.returns': 'Returns', 'sellerPolicies.additional': 'Additional',
   'sellerPolicies.show': 'Show policies', 'sellerPolicies.hide': 'Hide policies',
 }[key] ?? key) }) }));
-
 import { SellerPolicyDisclosure } from '../components/commerce/detail/SellerPolicyDisclosure';
 
 function render(policies: { shipping: string | null; returns: string | null; additional: string | null } | null | undefined,

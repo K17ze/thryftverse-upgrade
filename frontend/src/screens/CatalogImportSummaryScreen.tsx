@@ -7,7 +7,6 @@
  * remains. When the outcome is unknown a separate restrained section surfaces
  * a check-result affordance.
  */
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,

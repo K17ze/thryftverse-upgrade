@@ -5,7 +5,6 @@
  * suppressed under Reduce Motion. Renders only the state the backend reports
  * — callers must not mount it for sessions that are not live.
  */
-
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Reanimated, {
@@ -89,8 +88,8 @@ const styles = StyleSheet.create({
   },
   badgeCompact: {
     paddingHorizontal: Space.xsSm,
-    paddingVertical: Space.xxs + 1,
-    gap: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
+    gap: Space.xxsXs,
   },
   text: {
     fontSize: TypographyV2.label.size,

@@ -4,7 +4,6 @@
  * list, create error banner and the sticky "Create Group" action, plus
  * the media source sheet. Extracted verbatim from CreateGroupChatScreen.
  */
-
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +18,7 @@ import { GroupAvatarMosaic, type MosaicMember } from '../chat/GroupAvatarMosaic'
 import { GroupMediaSourceSheet, type GroupMediaSource } from '../chat/GroupMediaSourceSheet';
 import { KeyboardAwareStickyAction } from '../../platform/keyboard';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { HitSlop, Space } from '../../theme/designTokens';
 import { getAestheticPresets } from '../../constants/groupAesthetics';
 import type { SelectableUser } from '../../utils/chatGroupHelpers';
@@ -89,11 +89,12 @@ export function GroupDetailsStage({
   onSelectPreset,
 }: GroupDetailsStageProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = useMemo(() => createGroupChatStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
 
   return (
-    <FlagshipScreen header={<FlagshipHeader title="Group Details" onBack={onBack} />} scrollEnabled={false}>
+    <FlagshipScreen header={<FlagshipHeader title={t('create.detailsTitle')} onBack={onBack} />} scrollEnabled={false}>
       <KeyboardAwareStickyAction
         style={styles.detailsRoot}
         contentContainerStyle={styles.detailsContent}
@@ -108,9 +109,9 @@ export function GroupDetailsStage({
                   onPress={onRetryCreate}
                   hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityRole="button"
-                  accessibilityLabel="Retry creating group"
+                  accessibilityLabel={t('create.retryCreate')}
                 >
-                  <Text style={styles.retryText}>Retry</Text>
+                  <Text style={styles.retryText}>{t('common:buttons.retry')}</Text>
                 </AnimatedPressable>
               </View>
             ) : null}
@@ -120,10 +121,10 @@ export function GroupDetailsStage({
                 variant="primary"
                 size="md"
                 align="center"
-                title={isCreating ? 'Creating...' : (isUploadingPhoto || isUploadingCover) ? 'Uploading photo...' : 'Create Group'}
+                title={isCreating ? t('create.creating') : (isUploadingPhoto || isUploadingCover) ? t('create.uploadingPhoto') : t('create.createGroup')}
                 onPress={onCreateGroup}
                 disabled={!title.trim() || isCreating || isUploadingPhoto || isUploadingCover}
-                accessibilityLabel={isCreating ? 'Creating group chat' : 'Create group chat'}
+                accessibilityLabel={isCreating ? t('create.creatingA11y') : t('create.createGroupA11y')}
                 accessibilityRole="button"
               />
             </View>
@@ -140,8 +141,8 @@ export function GroupDetailsStage({
           disabled={isUploadingCover}
           style={styles.coverSelector}
           accessibilityRole="button"
-          accessibilityLabel={coverDisplayUri ? 'Change cover photo' : 'Add cover photo'}
-          accessibilityHint="Opens options for camera, gallery, presets and remove"
+          accessibilityLabel={coverDisplayUri ? t('hero.changeCover') : t('create.addCover')}
+          accessibilityHint={t('create.mediaHint')}
         >
           {coverDisplayUri ? (
             <CachedImage
@@ -154,7 +155,7 @@ export function GroupDetailsStage({
             <View style={[styles.coverPlaceholder, { backgroundColor: colors.surfaceAlt }]}>
               <AppIcon name="image" size="lg" color="textMuted" accessible={false} />
               <Text style={[styles.coverPlaceholderText, { color: colors.textMuted }]}>
-                {isUploadingCover ? 'Uploading…' : 'Add cover photo'}
+                {isUploadingCover ? t('create.uploading') : t('create.addCover')}
               </Text>
             </View>
           )}
@@ -171,8 +172,8 @@ export function GroupDetailsStage({
             disabled={isUploadingPhoto}
             style={styles.avatarSelectorPressable}
             accessibilityRole="button"
-            accessibilityLabel={avatarDisplayUri ? 'Change group photo' : 'Set group photo'}
-            accessibilityHint="Opens options for camera, gallery, presets and remove"
+            accessibilityLabel={avatarDisplayUri ? t('hero.changePhoto') : t('create.setPhoto')}
+            accessibilityHint={t('create.mediaHint')}
           >
             <GroupAvatarMosaic
               members={mosaicMembers}
@@ -194,8 +195,8 @@ export function GroupDetailsStage({
           {!avatarDisplayUri || isUploadingPhoto ? (
             <Caption color={colors.textMuted} style={styles.avatarHint}>
               {isUploadingPhoto
-                ? 'Uploading photo…'
-                : 'Tap to add photo · mosaic auto-generated'}
+                ? t('create.uploadingPhotoHint')
+                : t('create.mosaicHint')}
             </Caption>
           ) : null}
           {avatarUploadFailed ? (
@@ -208,53 +209,53 @@ export function GroupDetailsStage({
                 onPress={onRetryAvatarUpload}
                 hitSlop={HitSlop.around(IconSize.compact)}
                 accessibilityRole="button"
-                accessibilityLabel="Retry avatar upload"
+                accessibilityLabel={t('create.retryUpload')}
               >
-                <Text style={[styles.retryText, { color: colors.brand }]}>Retry</Text>
+                <Text style={[styles.retryText, { color: colors.brand }]}>{t('common:buttons.retry')}</Text>
               </Pressable>
             </View>
           ) : null}
         </View>
 
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>Group name</Text>
+          <Text style={styles.fieldLabel}>{t('create.nameLabel')}</Text>
           <AppInput
             value={title}
             onChangeText={onTitleChange}
-            placeholder="Group name"
+            placeholder={t('create.namePlaceholder')}
             placeholderTextColor={colors.textMuted}
             maxLength={80}
             inputContainerStyle={styles.fieldInputWrap}
             inputStyle={styles.fieldInput}
-            accessibilityLabel="Group name input"
-            accessibilityHint="Enter a name for the new group chat"
+            accessibilityLabel={t('create.nameInputA11y')}
+            accessibilityHint={t('create.nameInputHint')}
           />
         </View>
 
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>Description (optional)</Text>
+          <Text style={styles.fieldLabel}>{t('create.descriptionOptional')}</Text>
           <AppInput
             value={description}
             onChangeText={onDescriptionChange}
-            placeholder="What's this group about?"
+            placeholder={t('create.descriptionPlaceholder')}
             placeholderTextColor={colors.textMuted}
             maxLength={280}
             multiline
             inputContainerStyle={styles.fieldInputWrapMultiline}
             inputStyle={styles.fieldInputMultiline}
-            accessibilityLabel="Group description input"
-            accessibilityHint="Enter an optional description for the group"
+            accessibilityLabel={t('create.descriptionInputA11y')}
+            accessibilityHint={t('create.descriptionInputHint')}
           />
           <Text style={styles.charCount}>{description.length}/280</Text>
         </View>
 
         <View style={styles.participantSection}>
           <View style={styles.participantHeader}>
-            <Text style={styles.fieldLabel}>{selectedIds.length} member{selectedIds.length === 1 ? '' : 's'}</Text>
+            <Text style={styles.fieldLabel}>{t('members.totalCount', { count: selectedIds.length })}</Text>
           </View>
           {selectedIds.map((id) => {
             const user = selectedUsers.get(id);
-            const displayName = user?.displayName ?? user?.username ?? 'User';
+            const displayName = user?.displayName ?? user?.username ?? t('members.unknownUser');
             return (
               <View key={id} style={styles.participantRow}>
                 {user?.avatar ? (
@@ -277,7 +278,7 @@ export function GroupDetailsStage({
         visible={mediaSheetVisible}
         onClose={onCloseMediaSheet}
         onSelect={onSelectMediaSource}
-        title={mediaSheetTarget === 'avatar' ? 'Group photo' : 'Cover photo'}
+        title={mediaSheetTarget === 'avatar' ? t('a11y.groupPhoto') : t('create.coverPhoto')}
         presets={getAestheticPresets(mediaSheetTarget)}
         onSelectPreset={onSelectPreset}
         canRemove={mediaSheetTarget === 'avatar' ? Boolean(avatarDisplayUri) : Boolean(coverDisplayUri)}

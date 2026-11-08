@@ -3,14 +3,13 @@ import {
   View,
   Text,
   StyleSheet,
-  useWindowDimensions,
-  Pressable,
-  ActivityIndicator } from 'react-native';
+  useWindowDimensions } from 'react-native';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { FlagshipState, SkeletonBlock, SkeletonImage, SkeletonTextLine } from '../flagship';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { AspectRatio, ButtonGeometry, Radius, Space } from '../../theme/designTokens'
+import { AspectRatio, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { LookApiItem } from '../../services/looksApi';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -42,10 +41,17 @@ export function ProfileLooksGrid({
   const { width: SCREEN_W } = useWindowDimensions();
   const tileWidth = (SCREEN_W - Space.xl - GRID_GAP * 2) / 3;
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  // The three list states are area states, not bespoke copy blocks — the
+  // shared FlagshipState surface owns the anatomy (glyph, headline, body,
+  // recovery action) per the references' named state-surface pattern
+  // (Vinted `VintedEmptyStateView`/`VintedLoaderView`, VNT-048).
   if (isLoading && looks.length === 0) {
+    // EBAY-011: the loading state is a same-slot grid skeleton reserving the
+    // tile anatomy (portrait media + caption + meta row), not the generic
+    // 3-bar shimmer block.
     return (
-      <View style={styles.stateWrap} accessibilityLabel="Loading looks">
-        <ActivityIndicator size="large" color={colors.brand} />
+      <View accessibilityLabel="Loading looks">
+        <LooksGridSkeleton tileWidth={tileWidth} />
       </View>
     );
   }
@@ -53,16 +59,13 @@ export function ProfileLooksGrid({
   if (error && looks.length === 0) {
     return (
       <View style={styles.stateWrap}>
-        <AppIcon name="cloud-offline-outline" size="hero" color="textMuted" decorative />
-        <Text style={styles.stateTitle}>Looks could not be loaded</Text>
-        <Pressable
-          style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.6 }]}
-          onPress={onRetry}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading looks"
-        >
-          <Text style={styles.retryBtnText}>Retry</Text>
-        </Pressable>
+        <FlagshipState
+          variant="error"
+          icon="cloud-offline-outline"
+          title="Looks could not be loaded"
+          actionLabel="Retry"
+          onAction={onRetry}
+        />
       </View>
     );
   }
@@ -70,23 +73,14 @@ export function ProfileLooksGrid({
   if (looks.length === 0 && !error) {
     return (
       <View style={styles.stateWrap}>
-        <AppIcon concept="camera" size="hero" color="textMuted" decorative />
-        <Text style={styles.stateTitle}>No Looks yet</Text>
-        {isSelfProfile ? (
-          <>
-            <Text style={styles.stateSubtitle}>Share your first outfit.</Text>
-            <Pressable
-              style={({ pressed }) => [styles.createBtn, pressed && { opacity: 0.6 }]}
-              onPress={onCreateLook}
-              accessibilityRole="button"
-              accessibilityLabel="Create look"
-            >
-              <Text style={styles.createBtnText}>Create Look</Text>
-            </Pressable>
-          </>
-        ) : (
-          <Text style={styles.stateSubtitle}>This member has not shared any public Looks.</Text>
-        )}
+        <FlagshipState
+          variant="empty"
+          icon="camera-outline"
+          title="No Looks yet"
+          subtitle={isSelfProfile ? 'Share your first outfit.' : 'This member has not shared any public Looks.'}
+          actionLabel={isSelfProfile ? 'Create Look' : undefined}
+          onAction={isSelfProfile ? onCreateLook : undefined}
+        />
       </View>
     );
   }
@@ -175,47 +169,51 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted },
   stateWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
     paddingVertical: Space.xxl + Space.md,
-    paddingHorizontal: Space.md,
-    gap: Space.smPlus },
-  stateTitle: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    color: colors.textSecondary },
-  stateSubtitle: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textMuted,
-    textAlign: 'center' },
-  // Empty/error-state labelled CTAs — ButtonGeometry.lg is the shared
-  // 48pt / r16 labelled-action grammar (same box as the hero actions).
-  retryBtn: {
-    marginTop: Space.xs,
-    paddingHorizontal: ButtonGeometry.lg.paddingHorizontal,
-    paddingVertical: ButtonGeometry.lg.paddingVertical,
-    minHeight: ButtonGeometry.lg.minHeight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.brand,
-    borderRadius: ButtonGeometry.lg.radius },
-  retryBtnText: {
-    // comp_button_large_text_size = 16sp — sectionTitle is the 16pt role.
-    fontSize: TypographyV2.sectionTitle.size,
-    fontFamily: TypographyV2.sectionTitle.fontFamily,
-    color: colors.textInverse },
-  createBtn: {
-    marginTop: Space.xs,
-    paddingHorizontal: ButtonGeometry.lg.paddingHorizontal,
-    paddingVertical: ButtonGeometry.lg.paddingVertical,
-    minHeight: ButtonGeometry.lg.minHeight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.brand,
-    borderRadius: ButtonGeometry.lg.radius },
-  createBtnText: {
-    fontSize: TypographyV2.sectionTitle.size,
-    fontFamily: TypographyV2.sectionTitle.fontFamily,
-    color: colors.textInverse } });
+    paddingHorizontal: Space.md } });
 }
+
+// ── Looks grid loading skeleton (EBAY-011 same-slot loading) ──
+// Reserves the tile anatomy rung for rung: the AspectRatio.portrait media
+// box at the live tileWidth, the caption line and the two-item meta row —
+// inside the same grid padding/gap the live grid declares.
+function LooksGridSkeleton({ tileWidth, count = 9 }: { tileWidth: number; count?: number }) {
+  return (
+    <View style={looksSkeletonStyles.grid}>
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} style={[looksSkeletonStyles.tile, { width: tileWidth }]}>
+          <SkeletonImage
+            aspectRatio={AspectRatio.portrait}
+            width={tileWidth}
+            radius={Radius.xl}
+          />
+          <SkeletonTextLine
+            width="78%"
+            height={TypographyV2.meta.lineHeight}
+            style={{ marginTop: Space.xsSm }}
+          />
+          <View style={looksSkeletonStyles.metaRow}>
+            <SkeletonBlock width={28} height={TypographyV2.meta.lineHeight} radius={Radius.sm} />
+            <SkeletonBlock width={28} height={TypographyV2.meta.lineHeight} radius={Radius.sm} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const looksSkeletonStyles = StyleSheet.create({
+  // Matches the live grid: paddingHorizontal md, gap GRID_GAP, tile
+  // marginBottom smMd.
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: Space.md,
+    gap: GRID_GAP },
+  tile: {
+    marginBottom: Space.smMd },
+  metaRow: {
+    flexDirection: 'row',
+    gap: Space.sm,
+    marginTop: Space.xs },
+});

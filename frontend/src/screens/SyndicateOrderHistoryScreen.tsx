@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, RefreshControl, Animated } from 'react-native';
+import { View, Text, StyleSheet, Animated } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useNavigation, useRoute, useFocusEffect, type RouteProp } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
@@ -176,10 +177,14 @@ function HighlightRowWrapper({
   children,
   isHighlighted,
   brandColor,
+  brandSubtleColor,
 }: {
   children: React.ReactNode;
   isHighlighted: boolean;
   brandColor: string;
+  /** `colors.brandSubtle` — the named ~8% brand wash that replaces the
+   *  former `${brandColor}14` hex-alpha highlight fill. */
+  brandSubtleColor: string;
 }) {
   const reducedMotion = useReducedMotion();
   const fade = React.useRef(new Animated.Value(isHighlighted ? 1 : 0)).current;
@@ -208,7 +213,7 @@ function HighlightRowWrapper({
 
   const backgroundColor = fade.interpolate({
     inputRange: [0, 1],
-    outputRange: ['transparent', `${brandColor}14`],
+    outputRange: ['transparent', brandSubtleColor],
   });
   const borderLeftColor = fade.interpolate({
     inputRange: [0, 1],
@@ -590,6 +595,7 @@ export default function CoOwnOrderHistoryScreen() {
     <HighlightRowWrapper
       isHighlighted={highlightedEntryId === item.id}
       brandColor={colors.brand}
+      brandSubtleColor={colors.brandSubtle}
     >
       <OrderHistoryRow
         id={item.id}
@@ -821,7 +827,7 @@ export default function CoOwnOrderHistoryScreen() {
           )
         }
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.brand}

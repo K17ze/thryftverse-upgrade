@@ -53,9 +53,9 @@ export function createStyles(colors: ThemeColors) {
     sectionLabel: {
       fontFamily: Typography.family.semibold,
       fontSize: TypographyV2.meta.size,
+      letterSpacing: TypographyV2.label.letterSpacing,
       color: colors.textSecondary,
       textTransform: 'uppercase',
-      letterSpacing: 0.5,
       marginTop: Space.sm,
       marginBottom: Space.xs },
     // ── Swatches — larger, no labels, brand ring on selected ──
@@ -122,7 +122,7 @@ export function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: Space.xs,
-      paddingVertical: Space.xl + Space.sm,
+      paddingVertical: Space.xlXxl,
       borderWidth: StyleSheet.hairlineWidth,
       borderRadius: Radius.lg,
       borderStyle: 'dashed',

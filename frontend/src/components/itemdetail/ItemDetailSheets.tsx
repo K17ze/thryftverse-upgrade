@@ -16,7 +16,7 @@ import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
 import { useSignupWall } from '../../hooks/useSignupWall';
 import { BottomSheet } from '../BottomSheet';
-import { SELLER_COVERED_POSTAGE_LABEL } from '../../utils/checkoutFlow';
+import { sellerCoveredPostageLabel } from '../../utils/checkoutFlow';
 import { FullscreenMediaViewer, SizeGuideSheet, ListingQA } from '../product';
 import {
   CommerceDetailMetricRow,
@@ -234,7 +234,7 @@ export function ItemDetailSheets({
             label="Shipping"
             value={
               commerce.shippingPayer === 'seller'
-                ? SELLER_COVERED_POSTAGE_LABEL
+                ? sellerCoveredPostageLabel()
                 : 'Calculated at checkout'
             }
             muted={commerce.shippingPayer !== 'seller'}

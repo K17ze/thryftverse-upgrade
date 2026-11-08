@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -12,6 +11,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { BottomSheet } from '../BottomSheet';
 import { calculatePlatformChargeGbp } from '../../utils/currencyAuthoringFlows';
+import { groupedNumber } from '../../utils/currency';
 
 /**
  * Platform-charge constants — mirror of the single source of truth in
@@ -73,9 +73,11 @@ export function buildFeeBreakdown(subtotalGbp: number): FeeBreakdown {
 export interface FeeBreakdownSheetProps {
   visible: boolean;
   onClose: () => void;
-  /** The seller-entered subtotal in display-currency units (GBP terms —
-   *  the charge formula is defined on GBP; the caller passes the same
-   *  numeric the proceeds row used, with its display symbol). */
+  /** The seller-entered subtotal in GBP — the charge formula
+   *  (`buildFeeBreakdown`/`calculatePlatformChargeGbp`) is defined on GBP,
+   *  so callers pass the display→GBP-converted amount and the matching
+   *  GBP glyph as `currencySymbol`. Feeding a display-currency number
+   *  here would misstate every non-GBP seller's fee and payout. */
   subtotal: number;
   currencySymbol: string;
   /** Which field the charge explains — changes the subtotal row label. */
@@ -108,7 +110,7 @@ export function FeeBreakdownSheet({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const fee = useMemo(() => buildFeeBreakdown(subtotal), [subtotal]);
-  const money = (amount: number) => `${currencySymbol}${amount.toFixed(2)}`;
+  const money = (amount: number) => `${currencySymbol}${groupedNumber(amount, 2)}`;
   const ratePct = (PLATFORM_CHARGE_RATE * 100).toFixed(0);
   const minPct = (PLATFORM_CHARGE_MIN_RATE * 100).toFixed(0);
 

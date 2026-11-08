@@ -93,19 +93,18 @@ function LenisRegistry() {
 export function SmoothScroll({ children }: { children: ReactNode }) {
   const enabled = useSmoothScrollEnabled();
 
-  if (!enabled) return <>{children}</>;
-
   return (
-    <ReactLenis
-      root
-      options={{ autoRaf: true, allowNestedScroll: true }}
-    >
-      {/* useSearchParams requires a Suspense boundary under the App Router. */}
-      <Suspense fallback={null}>
-        <RouteScrollReset />
-        <LenisRegistry />
-      </Suspense>
+    <>
+      {enabled && (
+        <ReactLenis root options={{ autoRaf: true, allowNestedScroll: true }}>
+          {/* useSearchParams requires a Suspense boundary under the App Router. */}
+          <Suspense fallback={null}>
+            <RouteScrollReset />
+            <LenisRegistry />
+          </Suspense>
+        </ReactLenis>
+      )}
       {children}
-    </ReactLenis>
+    </>
   );
 }

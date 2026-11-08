@@ -8,6 +8,7 @@ const services = vi.hoisted(() => ({
 vi.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: () => ({ remove: vi.fn() }) },
   Platform: { OS: 'android' },
+  I18nManager: { isRTL: false },
 }));
 vi.mock('@react-navigation/native', () => ({ useNavigation: () => ({}), useFocusEffect: () => undefined }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: services.invalidateQueries }) }));
@@ -22,13 +23,19 @@ vi.mock('../components/checkout/checkoutViewModels', () => ({ checkoutTotalsDive
 vi.mock('../utils/currencyAuthoringFlows', () => ({ calculatePlatformChargeGbp: vi.fn(() => 2) }));
 vi.mock('../analytics', () => ({ track: vi.fn(), trackFunnelStep: vi.fn() }));
 vi.mock('../utils/haptics', () => ({ haptics: { tap: vi.fn() } }));
-vi.mock('../i18n', () => ({ t: (key: string) => key }));
+vi.mock('../i18n', () => ({
+  t: (key: string) => key,
+  EN_TRANSLATIONS: {},
+  ES_TRANSLATION_PATCH: {},
+  FR_TRANSLATION_PATCH: {},
+  DE_TRANSLATION_PATCH: {},
+  maintainedOverridesFor: () => ({}),
+}));
 vi.mock('../services/commerceApi', () => ({
   cancelOrder: services.cancelOrder, getOrder: services.getOrder,
   createCommercePaymentIntent: vi.fn(), createOnezeCheckoutIntent: vi.fn(), createStripeOrderSheet: vi.fn(),
   createOrder: vi.fn(), completeOrderCheckout: vi.fn(), getPaymentIntentStatus: vi.fn(),
 }));
-
 import { useCheckoutPaymentFlow } from '../hooks/checkout/useCheckoutPaymentFlow';
 
 function renderFlow(boundOrderId?: string) {

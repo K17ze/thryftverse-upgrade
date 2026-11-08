@@ -101,7 +101,7 @@ export function ReviewPromptSheet({
                 key={star}
                 onPress={() => handleStarPress(star)}
                 activeOpacity={0.7}
-                scaleValue={0.9}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
                 accessibilityLabel={`${star} star${star > 1 ? 's' : ''}`}

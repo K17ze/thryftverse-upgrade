@@ -17,7 +17,7 @@ import {
 import {
   type CheckoutPostageOption,
   DEFAULT_POSTAGE_OPTION,
-  UNAVAILABLE_REGION_POSTAGE_OPTION,
+  unavailableRegionPostageOption,
   toEtaLabel,
   toPostageOptionFromQuote,
   selectRefreshedShippingQuote,
@@ -270,7 +270,7 @@ export function useCheckoutHydration({
       if (capabilities) {
         const primaryCarrier = capabilities.postage.carriers[0];
         if (!primaryCarrier) {
-          setPostageOption(UNAVAILABLE_REGION_POSTAGE_OPTION);
+          setPostageOption(unavailableRegionPostageOption());
           setShippingQuotes([]);
         } else {
           const fallbackOption: CheckoutPostageOption = {

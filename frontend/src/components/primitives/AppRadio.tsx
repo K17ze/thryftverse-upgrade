@@ -6,7 +6,6 @@ import Reanimated, {
   useDerivedValue,
   withSpring,
   interpolateColor } from 'react-native-reanimated';
-
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useHaptics } from '../../platform/haptics';

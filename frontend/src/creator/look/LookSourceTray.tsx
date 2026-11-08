@@ -3,8 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
-  Image } from 'react-native';
+  Pressable } from 'react-native';
+import { CachedImage } from '../../components/CachedImage';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../components/common/AppIcon';
 import Reanimated, {
@@ -481,11 +481,11 @@ export function SourceTrayPeek({ thumbnailUris, onPress }: SourceTrayPeekProps) 
       accessibilityRole="button"
     >
       {uris.map((uri, i) => (
-        <Image
+        <CachedImage
           key={`${uri}-${i}`}
-          source={{ uri }}
+          uri={uri}
           style={styles.peekThumb}
-          resizeMode="cover"
+          contentFit="cover"
         />
       ))}
       {remaining > 0 && (

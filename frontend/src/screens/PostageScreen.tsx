@@ -24,7 +24,6 @@
  * - Empty: FlagshipState with retry when no carriers resolve for the region
  * - Populated: full carrier list + toggles
  */
-
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
@@ -44,7 +43,6 @@ import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { t } from '../i18n';
-
 import { Control, Space, Radius, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
@@ -397,8 +395,8 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + Space.xs,
-      minHeight: 56 },
+      paddingVertical: Space.smMd,
+      minHeight: Control.row },
     carrierRowBorder: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
@@ -428,8 +426,8 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + Space.xs,
-      minHeight: 56 },
+      paddingVertical: Space.smMd,
+      minHeight: Control.row },
     skeletonText: {
       flex: 1,
       marginRight: Space.sm },
@@ -450,7 +448,7 @@ function createStyles(colors: ThemeColors) {
     //    separation comes from the row above losing isLast). ──
     pctBlock: {
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + Space.xs },
+      paddingVertical: Space.smMd },
     pctLabel: {
       fontSize: TypographyV2.captionElevated.size,
       fontFamily: TypographyV2.captionElevated.fontFamily,

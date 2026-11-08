@@ -33,8 +33,15 @@ import {
   createOtpauthUrl,
   generateRecoveryCodes,
   generateTotpSecret,
-  verifyTotp,
+  matchTotpCounter,
 } from '../lib/totp.js';
+import {
+  clearTotpFailures,
+  consumeTotpCounter,
+  isTotpLockedOut,
+  recordTotpFailure,
+} from '../lib/totpGuard.js';
+import { logger } from '../lib/logger.js';
 import { resolveClientIp } from '../lib/compliance.js';
 import { checkFraudNonBlocking, generateDeviceFingerprint } from '../lib/fraudDetection.js';
 import { isProtectedChangeHoldActive } from '../lib/accountTakeoverService.js';
@@ -147,6 +154,21 @@ function normalizeRecoveryCode(value: string): string {
   return value.trim().toUpperCase();
 }
 
+// ── Password-reset per-email send budget (audit P1-2) ────────────────
+// The route-level limiter keys on IP; this budget keys on the target
+// email (hashed — raw addresses never sit in Redis keys) so rotating
+// source IPs cannot multiply reset emails to one mailbox. Same Lua
+// INCR+EXPIRE shape as the rate-limit store.
+const PASSWORD_RESET_EMAIL_MAX_PER_WINDOW = 5;
+const PASSWORD_RESET_EMAIL_WINDOW_SECONDS = 60 * 60;
+const PASSWORD_RESET_EMAIL_BUDGET_SCRIPT = `
+  local current = redis.call('INCR', KEYS[1])
+  if current == 1 then
+    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+  end
+  return current
+`;
+
 function buildMagicLinkUrl(token: string, email: string): string {
   const separator = config.authMagicLinkBaseUrl.includes('?') ? '&' : '?';
   return `${config.authMagicLinkBaseUrl}${separator}token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
@@ -248,7 +270,8 @@ async function readTotpSecret(client: Pool | PoolClient, userId: string): Promis
 async function validateTwoFactorTokenForUser(
   client: Pool | PoolClient,
   user: AuthUserRow,
-  token: string
+  token: string,
+  redis: Redis
 ): Promise<{ ok: boolean; error?: string; status?: number; code?: string }> {
   const normalizedToken = normalizeOtpCode(token);
   if (normalizedToken.length < 6) {
@@ -270,22 +293,48 @@ async function validateTwoFactorTokenForUser(
     };
   }
 
-  const tokenValid = verifyTotp(secret, normalizedToken, {
+  // Lockout: too many failed attempts in the window pauses TOTP checks
+  // entirely — bounds distributed guessing against one account beyond
+  // what the per-route IP limits can see.
+  if (await isTotpLockedOut(redis, user.id)) {
+    return {
+      ok: false,
+      error: 'Too many failed two-factor attempts — try again later',
+      status: 429,
+      code: 'TWO_FACTOR_LOCKED',
+    };
+  }
+
+  const matchedCounter = matchTotpCounter(secret, normalizedToken, {
     stepSeconds: 30,
     digits: 6,
     window: 1,
   });
 
-  if (tokenValid) {
-    return { ok: true };
+  if (matchedCounter === null) {
+    await recordTotpFailure(redis, user.id);
+    return {
+      ok: false,
+      error: 'Invalid two-factor authentication code',
+      status: 401,
+      code: 'TWO_FACTOR_CODE_INVALID',
+    };
   }
 
-  return {
-    ok: false,
-    error: 'Invalid two-factor authentication code',
-    status: 401,
-    code: 'TWO_FACTOR_CODE_INVALID',
-  };
+  // Replay guard: a consumed counter cannot authenticate again, even
+  // while the same code is still inside its ±1-step validity window.
+  if (!(await consumeTotpCounter(redis, user.id, matchedCounter))) {
+    await recordTotpFailure(redis, user.id);
+    return {
+      ok: false,
+      error: 'Two-factor authentication code has already been used',
+      status: 401,
+      code: 'TWO_FACTOR_CODE_REPLAYED',
+    };
+  }
+
+  await clearTotpFailures(redis, user.id);
+  return { ok: true };
 }
 
 async function validateRecoveryCodeForUser(
@@ -1007,7 +1056,8 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
             const tokenValidation = await validateTwoFactorTokenForUser(
               client,
               lockedUser,
-              payload.twoFactorCode ?? ''
+              payload.twoFactorCode ?? '',
+              redis
             );
 
             if (!tokenValidation.ok) {
@@ -1149,7 +1199,8 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
             const tokenValidation = await validateTwoFactorTokenForUser(
               reauthClient,
               lockedUser,
-              payload.twoFactorCode
+              payload.twoFactorCode,
+              redis
             );
 
             if (!tokenValidation.ok) {
@@ -1289,7 +1340,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
           };
         }
 
-        const tokenValidation = await validateTwoFactorTokenForUser(client, user, payload.code);
+        const tokenValidation = await validateTwoFactorTokenForUser(client, user, payload.code, redis);
         if (!tokenValidation.ok) {
           await client.query('ROLLBACK');
           reply.code(tokenValidation.status ?? 401);
@@ -1349,7 +1400,17 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
   );
 
   // ── POST /auth/2fa/disable ─────────────────────────────────────────
-  app.post('/auth/2fa/disable', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/auth/2fa/disable',
+    {
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: '1 minute',
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     if (!request.authUser) {
       reply.code(401);
       return {
@@ -1401,7 +1462,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
         const validation = payload.recoveryCode
           ? await validateRecoveryCodeForUser(client, user.id, payload.recoveryCode)
-          : await validateTwoFactorTokenForUser(client, user, payload.code ?? '');
+          : await validateTwoFactorTokenForUser(client, user, payload.code ?? '', redis);
 
         if (!validation.ok) {
           await client.query('ROLLBACK');
@@ -1511,7 +1572,8 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
             const tokenValidation = await validateTwoFactorTokenForUser(
               twoFactorClient,
               lockedUser,
-              payload.twoFactorCode
+              payload.twoFactorCode,
+              redis
             );
 
             if (!tokenValidation.ok) {
@@ -1609,7 +1671,8 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
             const tokenValidation = await validateTwoFactorTokenForUser(
               twoFactorClient,
               lockedUser,
-              payload.twoFactorCode
+              payload.twoFactorCode,
+              redis
             );
 
             if (!tokenValidation.ok) {
@@ -1859,7 +1922,8 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
                 const tokenValidation = await validateTwoFactorTokenForUser(
                   client,
                   user,
-                  payload.twoFactorCode
+                  payload.twoFactorCode,
+                  redis
                 );
 
                 if (!tokenValidation.ok) {
@@ -2178,7 +2242,8 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
                 const tokenValidation = await validateTwoFactorTokenForUser(
                   client,
                   user,
-                  payload.twoFactorCode
+                  payload.twoFactorCode,
+                  redis
                 );
 
                 if (!tokenValidation.ok) {
@@ -2247,7 +2312,20 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
   );
 
   // ── POST /auth/refresh ─────────────────────────────────────────────
-  app.post('/auth/refresh', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/auth/refresh',
+    {
+      config: {
+        rateLimit: {
+          // Refresh fires on every access-token expiry across all
+          // devices/tabs — generous enough for legitimate bursts,
+          // still far below the 140/min global ceiling.
+          max: 30,
+          timeWindow: '1 minute',
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const bodySchema = z.object({
       refreshToken: z.string().min(20),
     });
@@ -2464,13 +2542,59 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
   );
 
   // ── POST /auth/password-reset/request ──────────────────────────────
-  app.post('/auth/password-reset/request', async (request: FastifyRequest) => {
+  app.post(
+    '/auth/password-reset/request',
+    {
+      config: {
+        rateLimit: {
+          // Per-IP ceiling; the handler adds a per-email send budget so
+          // a distributed sender still cannot bomb one mailbox.
+          max: 5,
+          timeWindow: '1 minute',
+        },
+      },
+    },
+    async (request: FastifyRequest) => {
     const bodySchema = z.object({
       email: z.string().trim().email().max(320),
     });
 
     const payload = bodySchema.parse(request.body ?? {});
     const normalizedEmail = payload.email.trim().toLowerCase();
+
+    // Per-email send budget (audit P1-2): complements the per-IP route
+    // limit — rotating source IPs cannot multiply the number of reset
+    // emails one address receives. Over-budget requests receive the
+    // same generic response as every other outcome, so the limit
+    // reveals nothing about account existence. Fails open on Redis
+    // outage; the per-IP limit still applies.
+    const emailBudgetKey = `pwreset:send:${hashOpaqueValue(normalizedEmail)}`;
+    let emailBudgetExceeded = false;
+    try {
+      const sentCount = Number(
+        await redis.eval(
+          PASSWORD_RESET_EMAIL_BUDGET_SCRIPT,
+          1,
+          emailBudgetKey,
+          PASSWORD_RESET_EMAIL_WINDOW_SECONDS,
+        ),
+      );
+      emailBudgetExceeded = sentCount > PASSWORD_RESET_EMAIL_MAX_PER_WINDOW;
+    } catch (error) {
+      request.log.warn({ err: error }, 'Password-reset email budget check failed — failing open');
+    }
+
+    if (emailBudgetExceeded) {
+      request.log.info(
+        { event: 'auth.password_reset.email_budget_exceeded' },
+        'Password reset request over per-email send budget',
+      );
+      return {
+        ok: true,
+        message: 'If an account exists for that email, a reset link has been issued.',
+        developmentToken: undefined,
+      };
+    }
 
     const userResult = await db.query<{ id: string }>(
       `
@@ -2537,7 +2661,19 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
   });
 
   // ── POST /auth/password-reset/confirm ──────────────────────────────
-  app.post('/auth/password-reset/confirm', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/auth/password-reset/confirm',
+    {
+      config: {
+        rateLimit: {
+          // Token-guessing surface — the reset token itself is the
+          // secret, so per-IP limiting is the right control here.
+          max: 10,
+          timeWindow: '1 minute',
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const bodySchema = z.object({
       token: z.string().min(20),
       newPassword: z.string().min(8).max(128),
@@ -2672,7 +2808,14 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
   // authentication, step-up, and management flows.
 
   // POST /auth/passkey/register/options — authenticated
-  app.post('/auth/passkey/register/options', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/auth/passkey/register/options',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const authUser = request.authUser;
     if (!authUser) {
       reply.code(401);
@@ -2721,7 +2864,14 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
     name: z.string().min(1).max(120).optional(),
   });
 
-  app.post('/auth/passkey/register/verify', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/auth/passkey/register/verify',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const authUser = request.authUser;
     if (!authUser) {
       reply.code(401);
@@ -2762,7 +2912,14 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
     email: z.string().email().optional(),
   });
 
-  app.post('/auth/passkey/login/options', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/auth/passkey/login/options',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const payload = loginOptionsSchema.parse(request.body ?? {});
       const result = await generatePasskeyAuthenticationOptions(db, payload.email);
@@ -2780,7 +2937,14 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
     response: z.record(z.unknown()),
   });
 
-  app.post('/auth/passkey/login/verify', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/auth/passkey/login/verify',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const payload = loginVerifySchema.parse(request.body);
       const result = await verifyPasskeyAuthentication(
@@ -2830,7 +2994,14 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
   });
 
   // POST /auth/passkey/step-up/options — authenticated
-  app.post('/auth/passkey/step-up/options', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/auth/passkey/step-up/options',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const authUser = request.authUser;
     if (!authUser) {
       reply.code(401);
@@ -2856,7 +3027,14 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
     response: z.record(z.unknown()),
   });
 
-  app.post('/auth/passkey/step-up/verify', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/auth/passkey/step-up/verify',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const authUser = request.authUser;
     if (!authUser) {
       reply.code(401);
@@ -2889,7 +3067,14 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
   });
 
   // GET /auth/passkeys — authenticated (list user's passkeys)
-  app.get('/auth/passkeys', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.get(
+    '/auth/passkeys',
+    {
+      config: {
+        rateLimit: { max: 30, timeWindow: '1 minute' },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const authUser = request.authUser;
     if (!authUser) {
       reply.code(401);
@@ -2911,7 +3096,14 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
     name: z.string().min(1).max(120),
   });
 
-  app.patch('/auth/passkeys/:credentialId', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.patch(
+    '/auth/passkeys/:credentialId',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const authUser = request.authUser;
     if (!authUser) {
       reply.code(401);
@@ -2940,7 +3132,14 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
   });
 
   // DELETE /auth/passkeys/:credentialId — authenticated (remove)
-  app.delete('/auth/passkeys/:credentialId', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.delete(
+    '/auth/passkeys/:credentialId',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const authUser = request.authUser;
     if (!authUser) {
       reply.code(401);

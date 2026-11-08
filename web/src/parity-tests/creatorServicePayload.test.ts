@@ -1,14 +1,75 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createCreatorDocument,
+  prepareCreatorDocumentForPublication,
   renderCreatorDocumentVideoExport,
   saveCreatorDocument,
+  scheduleCreatorDocument,
   type CreatorDocument,
 } from "../lib/api/services/creator";
 import { fetchLook } from "../lib/api/services/social";
 
 describe("canonical creator service request contract", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("saves the authored snapshot before publication when no cached hash exists", async () => {
+    const requests: Array<{ url: string; init?: RequestInit }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push({ url: String(input), init });
+      return new Response(JSON.stringify({ serverVersion: 8, documentHash: "saved-hash" }), {
+        status: 200, headers: { "Content-Type": "application/json" },
+      });
+    }));
+    const document: CreatorDocument = {
+      id: "doc-no-hash", type: "look", version: 3, serverVersion: 7,
+      status: "draft", collaboratorRole: "owner",
+      pages: [{ id: "page-1", layers: [{ id: "text-1", type: "text", payload: { text: "Unsaved edit" } }] }],
+      metadata: { title: "Edited title" },
+    };
+
+    const prepared = await prepareCreatorDocumentForPublication(document);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.init?.method).toBe("POST");
+    expect(new Headers(requests[0]?.init?.headers).get("If-Match")).toBe("7");
+    expect(JSON.parse(String(requests[0]?.init?.body))).toMatchObject({
+      metadata: { title: "Edited title" },
+      pages: [{ layers: [{ payload: { text: "Unsaved edit" } }] }],
+    });
+    expect(prepared).toMatchObject({ serverVersion: 8, documentHash: "saved-hash", metadata: { title: "Edited title" } });
+  });
+
+  it("schedules the just-saved snapshot with its returned version and hash", async () => {
+    const requests: Array<{ url: string; init?: RequestInit }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push({ url: String(input), init });
+      const body = requests.length === 1
+        ? { serverVersion: 8, documentHash: "saved-hash" }
+        : { ok: true, scheduleId: "schedule-1" };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    const authored: CreatorDocument = {
+      id: "doc-schedule", type: "look", version: 3, serverVersion: 7,
+      status: "draft", collaboratorRole: "owner", metadata: { title: "My edit" },
+      pages: [{ id: "page-1", layers: [{ id: "text-1", type: "text", payload: { text: "My snapshot" } }] }],
+    };
+
+    const saved = await prepareCreatorDocumentForPublication(authored);
+    await scheduleCreatorDocument(saved, "2026-12-01T12:00:00.000Z", "schedule-key");
+
+    expect(requests).toHaveLength(2);
+    expect(requests.map(({ init }) => init?.method)).toEqual(["POST", "POST"]);
+    const scheduled = JSON.parse(String(requests[1]?.init?.body));
+    expect(scheduled.publishCommand).toMatchObject({
+      expectedLockVersion: 8,
+      expectedDocumentHash: "saved-hash",
+      compositionDocument: {
+        metadata: { title: "My edit" },
+        pages: [{ layers: [{ payload: { text: "My snapshot" } }] }],
+      },
+    });
+    expect(new Headers(requests[1]?.init?.headers).get("Idempotency-Key")).toBe("schedule-key");
+  });
 
   it("sends real canonical document creation and save payloads without stripping native fields", async () => {
     const requests: Array<{ url: string; init?: RequestInit }> = [];

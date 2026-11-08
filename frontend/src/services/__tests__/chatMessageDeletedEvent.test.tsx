@@ -18,7 +18,6 @@ vi.mock('../../platform/realtime', () => ({
   getRealtimeClient: () => fakeRealtimeClient,
   useRealtimeSafe: () => ({ client: fakeRealtimeClient, connectionState: 'connected' }),
 }));
-
 import { useChatMessageDeletedEvent } from '../realtimeClient';
 
 const emit = (topic: string, payload: Record<string, unknown>) => {

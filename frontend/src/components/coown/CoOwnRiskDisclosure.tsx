@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-nati
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { CoOwnRiskDisclosures } from '../../services/marketApi';
@@ -134,7 +134,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
               color="successText"
               decorative
             />
-            <Text style={[styles.acknowledgedText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.acknowledgedText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               Risk disclosure acknowledged
             </Text>
           </View>
@@ -154,7 +154,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
             {acknowledging === true ? (
               <ActivityIndicator size="small" color={colors.textInverse} />
             ) : (
-              <Text style={[styles.acknowledgeBtnText, { color: colors.textInverse }]} maxFontSizeMultiplier={1.3}>
+              <Text style={[styles.acknowledgeBtnText, { color: colors.textInverse }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 I understand — continue
               </Text>
             )}
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: Radius.sm,
-    marginTop: 7,
+    marginTop: Space.xsSm,
   },
   riskText: {
     flex: 1,

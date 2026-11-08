@@ -325,8 +325,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Radius.xl,
     padding: Space.md,
     maxHeight: '88%',
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0 },
+    borderBottomLeftRadius: Radius.none,
+    borderBottomRightRadius: Radius.none },
   // ── Header ──
   header: {
     flexDirection: 'row',

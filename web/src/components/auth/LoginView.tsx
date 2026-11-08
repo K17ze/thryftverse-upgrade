@@ -160,7 +160,8 @@ function LoginViewInner() {
       )}
 
       <h1 className="text-screen-title text-text-primary">
-        {inChallenge ? 'Two-factor authentication' : 'Log in'}
+        {/* Mobile canonical: auth.login.title = "Sign in". */}
+        {inChallenge ? 'Two-factor authentication' : 'Sign in'}
       </h1>
       <p className="mt-1.5 text-body text-text-secondary">
         {inChallenge
@@ -276,17 +277,21 @@ function LoginViewInner() {
             ) : null}
 
             <Button type="submit" variant="primary" size="lg" fullWidth disabled={submitting}>
-              {submitting ? 'Logging in' : 'Log in'}
+              {/* Mobile canonical: login.action "Log In" / actionInProgress
+                  "Signing in..." (frozen by loginFlowCopy.test.ts). */}
+              {submitting ? 'Signing in…' : 'Log In'}
             </Button>
           </form>
 
           <p className="mt-8 text-body text-text-secondary">
+            {/* Mobile canonical: signIn.newToApp + signIn.createAccount —
+                the login footer's sign-up link reads "Create account". */}
             New to Thryftverse?{' '}
             <Link
               href={withReturnTo('/auth/signup', returnTo)}
               className="font-semibold text-text-primary hover:underline"
             >
-              Sign up
+              Create account
             </Link>
           </p>
 

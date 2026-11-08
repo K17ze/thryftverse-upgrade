@@ -1,14 +1,11 @@
 import React, { useMemo } from "react";
-
 import { View, Text, StyleSheet } from "react-native";
-
 import { useAppTheme } from "../../theme/ThemeContext";
 import { AppIcon } from "../common/AppIcon";
 import { TypographyV2 } from "../../theme/typography.v2";
-
 import { type ChatSafetyWarning } from "../../utils/chatSafetyWarnings";
-
 import { Space } from '../../theme/designTokens';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 export interface ChatSafetyBannerProps {
   warning: ChatSafetyWarning;
 }
@@ -73,7 +70,7 @@ export function ChatSafetyBanner({ warning }: ChatSafetyBannerProps) {
                   : colors.textSecondary },
         ]}
         numberOfLines={2}
-       maxFontSizeMultiplier={2}>
+       maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {warning.message}
       </Text>
     </View>

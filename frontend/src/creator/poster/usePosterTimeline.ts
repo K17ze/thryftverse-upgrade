@@ -50,7 +50,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { CreatorDocument, CreatorLayer } from '../core/projectStore/composition';
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { ToastType } from '../../context/ToastContext';
-import type { PlaybackClock, PlaybackState } from '../core/playback';
+import type { PlaybackClock, PlaybackState, ProjectedTimeline } from '../core/playback';
 import type { AssetPickerMode } from '../surfaces/CreatorAssetPicker';
 import type {
   PosterClip,
@@ -62,7 +62,7 @@ import { isTimelineGestureActive } from './timeline';
 import type { SpeedCurve } from './speedcurves/SpeedCurveTypes';
 import type { ActiveSheet } from './useActiveSheet';
 import { projectTimeline } from '../core/playback';
-import { effectiveBoundaryWindowMs } from './transitions/engine/transitionTiming';
+import { pageStartMsById, pageSpanMs } from './timeline/TimelineDocOps';
 import { useClipOps } from './useClipOps';
 import { useTrackOps } from './useTrackOps';
 
@@ -115,6 +115,14 @@ export interface UsePosterTimelineInput {
   playbackClock: PlaybackClock;
   /** The playback state snapshot (from usePosterPlayback). */
   playbackState: PlaybackState;
+  /**
+   * The canonical projection already computed by usePosterPlayback for
+   * the same document — passed through so the strip and playback share
+   * one projection instead of each running projectTimeline on every
+   * document change. Optional: when absent the hook projects
+   * `document` itself.
+   */
+  projectedTimeline?: ProjectedTimeline;
   /** The transient selected clip id (shared state, owned by the screen). */
   selectedClipId: string | null;
   /** Setter for the transient selected clip id. */
@@ -189,6 +197,7 @@ export function usePosterTimeline({
   show,
   playbackClock,
   playbackState,
+  projectedTimeline: projectedTimelineInput,
   selectedClipId,
   setSelectedClipId,
   selectedLayer,
@@ -211,7 +220,11 @@ export function usePosterTimeline({
     clipPageIndices: number[];
     projectedTimeline: ReturnType<typeof projectTimeline>;
   }>(() => {
-    const projected = projectTimeline(document);
+    // Prefer the caller's projection (usePosterPlayback already runs
+    // projectTimeline on this same document) — one canonical projection
+    // per document change instead of two independent runs that could
+    // only ever agree because the function is pure.
+    const projected = projectedTimelineInput ?? projectTimeline(document);
     const pageIndexById = new Map(
       document.pages.map((p, i) => [p.id, i] as const),
     );
@@ -243,7 +256,7 @@ export function usePosterTimeline({
       (pc) => pageIndexById.get(pc.pageId) ?? 0,
     );
     return { timelineClips: clips, clipPageIndices: pageIndices, projectedTimeline: projected };
-  }, [document]);
+  }, [document, projectedTimelineInput]);
 
   // ── Selection coherence ────────────────────────────────────────────
   // Validate selectedClipId against the current timeline clips. If the
@@ -301,6 +314,19 @@ export function usePosterTimeline({
     return result;
   }, [clipPageIndices, document.pages]);
 
+  // ── Canonical page windows ─────────────────────────────────────────
+  // Each page's folded start + span, computed by TimelineDocOps'
+  // pageStartMsById/pageSpanMs — which delegate to the projector's own
+  // span math — so every strip consumer below shares the single
+  // boundary model instead of re-folding the pages array inline.
+  const pageWindowsMs = useMemo(() => {
+    const starts = pageStartMsById(document);
+    return document.pages.map((p) => {
+      const startMs = starts.get(p.id) ?? 0;
+      return { startMs, spanMs: pageSpanMs(p) };
+    });
+  }, [document]);
+
   // Effective consumed window per clip boundary — the literal overlap
   // between the two clips' folded spans (src end − next start). For
   // adjacent pages this is the boundary's effective transition window;
@@ -308,37 +334,16 @@ export function usePosterTimeline({
   // clips apart and the overlap reads 0 — the honest answer either way.
   const clipTransitionWindowsMs = useMemo<number[]>(() => {
     if (clipPageIndices.length < 2) return [];
-    // Folded page ends: reuse the clip starts already folded by the
-    // projector (clip.timelineStartMs) plus the clip's own duration —
-    // media-less pages fold the same way inside pageStartMsById's walk.
-    const spanByPageId = new Map<string, number>();
-    for (const c of projectedTimeline.clips) spanByPageId.set(c.pageId, c.durationMs);
-    let acc = 0;
-    const endByPageIdx = new Map<number, number>();
-    const startByPageIdx = new Map<number, number>();
-    document.pages.forEach((p, i) => {
-      const span = spanByPageId.get(p.id) ?? (p.durationMs ?? 0);
-      const outgoing = document.pages[i - 1];
-      const consumed = i === 0
-        ? 0
-        : effectiveBoundaryWindowMs({
-            transitionId: outgoing?.transitionId,
-            transitionDurationMs: outgoing?.transitionDurationMs,
-            accumulatedOutputMs: acc,
-            incomingSpanMs: span,
-          });
-      startByPageIdx.set(i, acc - consumed);
-      acc = acc - consumed + span;
-      endByPageIdx.set(i, acc);
-    });
     const result: number[] = [];
     for (let i = 0; i < clipPageIndices.length - 1; i++) {
-      const srcEnd = endByPageIdx.get(clipPageIndices[i]) ?? 0;
-      const nextStart = startByPageIdx.get(clipPageIndices[i + 1]) ?? 0;
+      const src = pageWindowsMs[clipPageIndices[i]];
+      const next = pageWindowsMs[clipPageIndices[i + 1]];
+      const srcEnd = src ? src.startMs + src.spanMs : 0;
+      const nextStart = next?.startMs ?? 0;
       result.push(Math.max(0, srcEnd - nextStart));
     }
     return result;
-  }, [clipPageIndices, projectedTimeline, document.pages]);
+  }, [clipPageIndices, pageWindowsMs]);
 
   // ── Timeline overlays (clip-anchored overlay resolution, W7-4) ──────
   // Overlay offsets are rebased onto the canonical projection: clip start
@@ -353,37 +358,24 @@ export function usePosterTimeline({
     // clip-id → projected absolute start/duration, for clipId anchors.
     const clipStartMsById = new Map<string, number>();
     const clipDurationMsById = new Map<string, number>();
-    const clipByPageId = new Map<string, number>();
     for (const c of projectedTimeline.clips) {
       clipStartMsById.set(c.layerId, c.timelineStartMs);
       clipDurationMsById.set(c.layerId, c.durationMs);
-      clipByPageId.set(c.pageId, c.durationMs);
     }
-    // Page start offsets accumulate each page's projected span with the
-    // same boundary fold the projector performs — every rendered
-    // transition overlaps the two neighbours by its effective window, so
-    // page i's start sits `window` ms before the outgoing page's end
-    // (the xfade offset). One boundary model — overlays can never drift
-    // from clip positions or the exported sequence.
-    const pageStartMsById = new Map<string, number>();
-    const pageDurationMsById = new Map<string, number>();
-    let acc = 0;
+    // Page start offsets + spans come from the canonical fold
+    // (pageWindowsMs — the projector's own boundary model), so overlay
+    // bases can never drift from clip positions or the exported
+    // sequence. Previously this memo re-folded document.pages inline —
+    // a third copy of the same accumulation.
+    const pageWindowById = new Map<string, { startMs: number; spanMs: number }>();
     document.pages.forEach((p, i) => {
-      const span = clipByPageId.get(p.id) ?? (p.durationMs ?? 0);
-      const outgoing = document.pages[i - 1];
-      const consumed = i === 0
-        ? 0
-        : effectiveBoundaryWindowMs({
-            transitionId: outgoing?.transitionId,
-            transitionDurationMs: outgoing?.transitionDurationMs,
-            accumulatedOutputMs: acc,
-            incomingSpanMs: span,
-          });
-      pageStartMsById.set(p.id, acc - consumed);
-      pageDurationMsById.set(p.id, span);
-      acc = acc - consumed + span;
+      const w = pageWindowsMs[i];
+      if (w) pageWindowById.set(p.id, w);
     });
     for (const p of document.pages) {
+      const win = pageWindowById.get(p.id);
+      const pageStart = win?.startMs ?? 0;
+      const pageSpan = win?.spanMs ?? 0;
       for (const layer of p.layers) {
         if (layer.type === 'media') continue;
         let overlayType: OverlayLayer['type'] | null = null;
@@ -421,10 +413,10 @@ export function usePosterTimeline({
               `[usePosterTimeline] Overlay layer '${layer.id}' has orphaned clipId '${anchorClipId}' — falling back to page-level timing.`,
             );
           }
-          const baseOffset = clipStart ?? pageStartMsById.get(p.id) ?? 0;
+          const baseOffset = clipStart ?? pageStart;
           const baseDuration = clipStart != null
-            ? (clipDurationMsById.get(anchorClipId!) ?? pageDurationMsById.get(p.id) ?? 0)
-            : (pageDurationMsById.get(p.id) ?? 0);
+            ? (clipDurationMsById.get(anchorClipId!) ?? pageSpan)
+            : pageSpan;
           const startMs = stored?.startMs ?? baseOffset;
           const endMs = stored?.endMs ?? (baseOffset + baseDuration);
           overlays.push({
@@ -437,7 +429,7 @@ export function usePosterTimeline({
       }
     }
     return overlays;
-  }, [document.pages, projectedTimeline]);
+  }, [document.pages, projectedTimeline, pageWindowsMs]);
 
   // The strip's total duration IS the projected timeline duration — the
   // playhead, strip widths, and playback clock all share one length.
@@ -502,7 +494,6 @@ export function usePosterTimeline({
     handleTimelineTransitionTap,
   } = useTrackOps({
     document,
-    timelineClips,
     clipPageIndices,
     playbackClock,
     commitDocument,

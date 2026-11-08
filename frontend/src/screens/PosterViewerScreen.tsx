@@ -1818,7 +1818,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     zIndex: 5 },
   overlay: {
     flex: 1,
-    paddingHorizontal: Space.sm + Space.xs },
+    paddingHorizontal: Space.smMd },
   // Tap layer positioned between the top meta row and the bottom footer
   // using safe-area insets. This replaces the fragile Space.xxl*10-40 math.
   tapLayer: {
@@ -1896,7 +1896,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     position: 'absolute',
     left: 0,
     right: 0,
-    paddingHorizontal: Space.sm + Space.xs,
+    paddingHorizontal: Space.smMd,
     zIndex: 20 },
   captionWrap: {
     paddingBottom: Space.sm,
@@ -1979,8 +1979,8 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     position: 'absolute',
     top: '50%',
     left: '50%',
-    marginLeft: -16,
-    marginTop: -16,
+    marginLeft: -Space.md,
+    marginTop: -Space.md,
     width: 32,
     height: 32,
     justifyContent: 'center',
@@ -2025,7 +2025,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
   tagLabelWrap: {
     marginTop: Space.xs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs - 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.full,
     backgroundColor: colors.overlay,
     maxWidth: 140 },

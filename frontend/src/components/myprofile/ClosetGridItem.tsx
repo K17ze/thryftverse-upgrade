@@ -12,7 +12,7 @@ import { SharedTransitionView } from '../SharedTransitionView';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, GlyphShadow, HitSlop, Radius, Control } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { GRID_COLS } from '../../hooks/myprofile';
@@ -135,7 +135,7 @@ export function ClosetGridItem({
                 <View style={styles.rankBadge} pointerEvents="none">
                   <Text
                     style={styles.rankBadgeText}
-                    maxFontSizeMultiplier={1.3}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
                   >
                     {featuredRank}
                   </Text>

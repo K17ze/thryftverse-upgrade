@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, FontFamily, HitSlop, Radius, Space, ZIndex } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';

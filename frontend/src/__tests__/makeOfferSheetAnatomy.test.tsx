@@ -115,7 +115,6 @@ vi.mock('../components/BottomSheet', async () => {
       ),
   };
 });
-
 import { MakeOfferSheet } from '../components/commerce/detail/MakeOfferSheet';
 import { AppButton } from '../components/ui/AppButton';
 import { Space, Stroke, Control } from '../theme/designTokens';

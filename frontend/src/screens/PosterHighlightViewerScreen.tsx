@@ -680,7 +680,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       backgroundColor: colors.overlay,
       paddingHorizontal: Space.smMd,
-      paddingVertical: Space.xs - 1,
+      paddingVertical: Space.xxsXs,
       borderRadius: Radius.full,
  },
     mediaErrorOverlay: {

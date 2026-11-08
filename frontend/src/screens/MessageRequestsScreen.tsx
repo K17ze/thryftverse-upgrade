@@ -11,7 +11,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppIcon } from '../components/common/AppIcon';
@@ -246,7 +246,7 @@ export default function MessageRequestsScreen() {
               style={styles.requestDecline}
               onPress={() => handleDelete(item.id)}
               activeOpacity={0.85}
-              scaleValue={0.96}
+              scaleValue={0.97}
               hapticFeedback="light"
               disabled={isPending || isOffline}
               accessibilityRole="button"
@@ -259,7 +259,7 @@ export default function MessageRequestsScreen() {
               style={[styles.requestAccept, isPending && pendingAction !== 'accept' && styles.actionDisabledBg]}
               onPress={() => handleAccept(item.id)}
               activeOpacity={0.85}
-              scaleValue={0.96}
+              scaleValue={0.97}
               hapticFeedback="medium"
               disabled={isPending || isOffline}
               accessibilityRole="button"
@@ -277,7 +277,7 @@ export default function MessageRequestsScreen() {
             <AnimatedPressable
               onPress={() => handleBlock(item.id, displayTitle)}
               activeOpacity={0.7}
-              scaleValue={0.96}
+              scaleValue={0.97}
               hapticFeedback="medium"
               disabled={isPending || isOffline}
               accessibilityRole="button"
@@ -292,7 +292,7 @@ export default function MessageRequestsScreen() {
             <AnimatedPressable
               onPress={() => handleReport(item.id, displayTitle)}
               activeOpacity={0.7}
-              scaleValue={0.96}
+              scaleValue={0.97}
               hapticFeedback="light"
               disabled={isPending}
               accessibilityRole="button"
@@ -412,7 +412,7 @@ function createStyles(colors: ThemeColors) {
     listContent: {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
-      paddingBottom: Space.xxl },
+      paddingBottom: ChromeGeometry.screenBottomInset },
     requestRow: {
       paddingVertical: Space.md,
       paddingHorizontal: Space.sm,

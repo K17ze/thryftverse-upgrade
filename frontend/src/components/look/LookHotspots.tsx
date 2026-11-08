@@ -152,8 +152,8 @@ const useHotspotStyles = (colors: ThemeColors) => {
       borderRadius: Radius.xl,
       backgroundColor: colors.overlay },
     hotspotDot: {
-      width: Space.sm + Space.xs,
-      height: Space.sm + Space.xs,
+      width: Space.smMd,
+      height: Space.smMd,
       borderRadius: Radius.md,
       backgroundColor: colors.scrimTextPrimary,
       borderWidth: Stroke.emphasis,

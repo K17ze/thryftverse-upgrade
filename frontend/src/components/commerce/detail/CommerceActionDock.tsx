@@ -2,10 +2,10 @@ import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { FontFamily, LetterSpacing } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { t } from '../../../i18n';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { SELLER_COVERED_POSTAGE_LABEL } from '../../../utils/checkoutFlow';
+import { offerShippingNote } from '../../../utils/checkoutFlow';
 import { CommerceDetailStateDock } from './CommerceDetailStateDock';
 import { formatShortDate } from '../../../utils/dateFormat';
 import type { Listing } from '../../../services/listingsApi';
@@ -77,13 +77,7 @@ export function CommerceActionDock({
   // dead estimatedDeliveryStart/End contract fields were removed — no
   // dispatch/courier signal is persisted, so no delivery window is ever
   // fabricated next to the commitment action.
-  const shippingHint = (
-    commerce.shippingPayer === 'seller'
-      ? SELLER_COVERED_POSTAGE_LABEL
-      : commerce.shippingMethod
-        ? 'Shipping calculated at checkout'
-        : null
-  ) || undefined;
+  const shippingHint = offerShippingNote(commerce.shippingPayer, commerce.shippingMethod) || undefined;
 
   // ── Zone I — Sticky action dock ──
   //   Buyer: price + Buy now + Make offer.
@@ -108,7 +102,7 @@ export function CommerceActionDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.dockStateBadge, { color: colors.successText }]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.dockStateBadge, { color: colors.successText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             Sold
           </Text>
         }
@@ -143,7 +137,7 @@ export function CommerceActionDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {unavailableCopy.label}
           </Text>
         }
@@ -165,7 +159,7 @@ export function CommerceActionDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             Unavailable
           </Text>
         }
@@ -186,7 +180,7 @@ export function CommerceActionDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             Blocked
           </Text>
         }
@@ -215,7 +209,7 @@ export function CommerceActionDock({
         originalValue={hasDiscount && formattedOriginal ? formattedOriginal : undefined}
         thumbnailUri={item.images?.[0]}
         stateBadge={
-          <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {tt('common:awayMode.dockBadge')}
           </Text>
         }

@@ -135,6 +135,9 @@ interface SpurResponse {
 
 const SPUR_API_BASE = 'https://api.spur.us/v2/context/ip';
 const SPUR_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+// Reputation lookups run on the risk-decision path — a hung Spur API must
+// fail fast into the `unknown` verdict rather than stall the request.
+const SPUR_REQUEST_TIMEOUT_MS = 5_000;
 
 /**
  * Spur IP reputation provider.
@@ -179,6 +182,7 @@ export class SpurIpReputationProvider implements IpReputationProvider {
           'Accept': 'application/json',
           'Token': this.apiKey,
         },
+        signal: AbortSignal.timeout(SPUR_REQUEST_TIMEOUT_MS),
       });
 
       if (!response.ok) {

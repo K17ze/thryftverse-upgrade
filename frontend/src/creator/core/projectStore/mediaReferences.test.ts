@@ -1,12 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { CreatorDocumentSchema, createEmptyDocument, type CreatorLayer } from './composition';
-import { walkMediaReferences } from './mediaReferenceWalker';
+import { isLocalUri, walkMediaReferences } from './mediaReferenceWalker';
 import { replaceMediaReference } from './mediaReferenceReplacement';
 import { backgroundImageUri } from '../../../../modules/thryft-media-export/src/imageResources';
 import { serialiseToLookPayload, serialiseToPosterPayload, validateForPublish } from './compositionContract';
-import { buildPublishCommand } from '../../publish/publishWorkflowShared';
+import { createMediaLayer } from '../../studio/context/mediaBuilders';
+import { hasLocalUris } from '../upload/mediaUploadPipeline';
+import { buildPublishCommand, humanizeUploadError } from '../../publish/publishWorkflowShared';
 
 describe('media receipt paths', () => {
+  it('recognizes local URI schemes regardless of case', () => {
+    expect(isLocalUri('BLOB:https://app.example/id')).toBe(true);
+    expect(isLocalUri('DaTa:image/png;base64,AA==')).toBe(true);
+    expect(isLocalUri('HTTPS://cdn.example/image.png')).toBe(false);
+  });
+
+  it('treats browser blob URLs as uploadable local media until finalized', () => {
+    const uri = 'blob:https://app.example/4a1d7e';
+    const document = createEmptyDocument('look');
+    document.pages[0].layers = [createMediaLayer({ uri, kind: 'image' })];
+
+    expect(isLocalUri(uri)).toBe(true);
+    expect(hasLocalUris(document)).toBe(true);
+    expect(validateForPublish(document).errors).toEqual(
+      expect.arrayContaining([expect.stringContaining('mediaUri is a local URI')]),
+    );
+    expect(humanizeUploadError('Could not determine file size. The file may be inaccessible.'))
+      .toBe('This media is no longer available. Choose it again before publishing.');
+  });
+
   it('resolves local background and mask assets and replaces them with finalized URLs', () => {
     const document = createEmptyDocument('look');
     document.assetRegistry = { background: { uri: 'file:///background.png', type: 'image', width: 100, height: 100 },

@@ -7,7 +7,6 @@
  * brand underline marks the selected tab, nothing more. The bottom dock
  * holds the single approve action, gated by outstanding issues.
  */
-
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,

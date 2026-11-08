@@ -18,6 +18,7 @@ import {
   cancelAuction,
   payAuction,
   acceptHighestBid,
+  endAuctionEarly,
   acceptSecondChance,
   declineSecondChance,
   addToWatchlist,
@@ -200,6 +201,12 @@ export interface UseAuctionDetailResult {
   handleCancelAuction: () => void;
   cancelAuctionConfirmation: AuctionConfirmationRequest | null;
   dismissCancelAuctionConfirmation: () => void;
+  /** G-07: seller ends a live auction early — sells to the high bidder.
+   *  Exposed as a confirmation request; the sheet owns the commit. */
+  handleEndEarlyAuction: () => void;
+  endEarlyAuctionConfirmation: AuctionConfirmationRequest | null;
+  dismissEndEarlyAuctionConfirmation: () => void;
+  isEndEarlyLoading: boolean;
   refreshDetailForTransaction: () => Promise<AuctionDetailResponse | null>;
 
   // ── Bid retraction (eBay grammar — withdraws ALL of the bidder's
@@ -250,6 +257,9 @@ export function useAuctionDetail(
   const [lastFetchAt, setLastFetchAt] = React.useState<number | null>(null);
   const [isCancelLoading, setIsCancelLoading] = React.useState(false);
   const [cancelAuctionConfirmation, setCancelAuctionConfirmation] =
+    React.useState<AuctionConfirmationRequest | null>(null);
+  const [isEndEarlyLoading, setIsEndEarlyLoading] = React.useState(false);
+  const [endEarlyAuctionConfirmation, setEndEarlyAuctionConfirmation] =
     React.useState<AuctionConfirmationRequest | null>(null);
   const [isPayLoading, setIsPayLoading] = React.useState(false);
   // Stable idempotency keys for payment / second-chance operations.
@@ -1055,6 +1065,47 @@ export function useAuctionDetail(
     setCancelAuctionConfirmation(null);
   }, []);
 
+  // ── G-07: End early — sell to the high bidder ──
+  // eBay grammar: ending a live auction early with bids SELLS to the
+  // standing high bidder (normal payment flow); with no bids the honest
+  // action is cancel. The route re-derives every guard server-side —
+  // live window, top bid, reserve-met, seller reach — so the sheet's
+  // copy only has to say what the seller is committing to.
+
+  const performEndEarlyAuction = async () => {
+    if (!auction || isEndEarlyLoading) return;
+    setIsEndEarlyLoading(true);
+    try {
+      await endAuctionEarly(auction.id);
+      await fetchDetail();
+      show('Auction ended — sold to the highest bidder', 'success');
+    } catch (err) {
+      const parsed = parseApiError(err, 'Failed to end auction early');
+      show(parsed.message, 'error');
+    } finally {
+      setIsEndEarlyLoading(false);
+    }
+  };
+
+  const handleEndEarlyAuction = () => {
+    if (!auction || isEndEarlyLoading) return;
+    setEndEarlyAuctionConfirmation({
+      title: 'End auction early',
+      message:
+        auction.bidCount > 0
+          ? `This ends the auction now and sells it to the highest bidder at the current price. All bidders will be notified. This cannot be undone.`
+          : 'This auction has no bids — cancelling voids it instead. Use cancel to end it without a sale.',
+      confirmLabel: 'End and sell',
+      cancelLabel: 'Keep auction',
+      variant: 'danger',
+      onConfirm: performEndEarlyAuction,
+    });
+  };
+
+  const dismissEndEarlyAuctionConfirmation = React.useCallback(() => {
+    setEndEarlyAuctionConfirmation(null);
+  }, []);
+
   // ── Bid retraction ──
   // The bidder names one of three legitimate reasons before the wire
   // write commits; the route withdraws their whole participation, so
@@ -1155,6 +1206,10 @@ export function useAuctionDetail(
     handleCancelAuction,
     cancelAuctionConfirmation,
     dismissCancelAuctionConfirmation,
+    handleEndEarlyAuction,
+    endEarlyAuctionConfirmation,
+    dismissEndEarlyAuctionConfirmation,
+    isEndEarlyLoading,
     refreshDetailForTransaction,
     retractTarget,
     retractError,

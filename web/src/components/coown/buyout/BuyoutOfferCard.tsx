@@ -68,12 +68,12 @@ export function BuyoutOfferCard({
 
       <div>
         <Row label="Bidder" value={`@${offer.bidderUsername}`} />
-        <Row label="Target" value={`${offer.targetUnits.toLocaleString()} units`} />
+        <Row label="Target" value={`${offer.targetUnits.toLocaleString('en-GB')} units`} />
         <Row
           label="Accepted"
-          value={`${offer.acceptedUnits.toLocaleString()} / ${offer.targetUnits.toLocaleString()} units`}
+          value={`${offer.acceptedUnits.toLocaleString('en-GB')} / ${offer.targetUnits.toLocaleString('en-GB')} units`}
         />
-        <Row label="Remaining" value={`${remainingTarget.toLocaleString()} units`} />
+        <Row label="Remaining" value={`${remainingTarget.toLocaleString('en-GB')} units`} />
         <Row label="Expires" value={dateTime(offer.expiresAt)} last />
       </div>
 
@@ -82,7 +82,7 @@ export function BuyoutOfferCard({
       ) : canAccept ? (
         <div className="mt-4">
           <label htmlFor={`accept-${offer.id}`} className="tnum text-meta text-text-secondary">
-            Units to accept — max {maxAccept.toLocaleString()}
+            Units to accept — max {maxAccept.toLocaleString('en-GB')}
           </label>
           <input
             id={`accept-${offer.id}`}
@@ -98,8 +98,8 @@ export function BuyoutOfferCard({
           />
           <p className="tnum mt-1.5 text-meta text-text-muted">
             {receiveGbp != null
-              ? `You receive ${gbp(receiveGbp)} for ${units.toLocaleString()} units.`
-              : `Enter 1–${maxAccept.toLocaleString()} units, or leave blank for the maximum.`}
+              ? `You receive ${gbp(receiveGbp)} for ${units.toLocaleString('en-GB')} units.`
+              : `Enter 1–${maxAccept.toLocaleString('en-GB')} units, or leave blank for the maximum.`}
           </p>
           <Button
             size="md"

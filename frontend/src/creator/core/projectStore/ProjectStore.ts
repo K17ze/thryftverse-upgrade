@@ -43,6 +43,38 @@ import { PROJECT_SCHEMA_VERSION } from './projectTypes';
 /** AsyncStorage key for the lightweight project index. */
 const PROJECT_INDEX_KEY = '@thryftverse/creator/project_index';
 
+// Project packages are shared by every ProjectStore instance. Keep each
+// read-modify-write and destructive operation in one per-project queue.
+const projectMutationTails = new Map<string, Promise<void>>();
+const deletedProjectKeys = new Set<string>();
+
+function serializeProjectMutation<T>(key: string, operation: () => Promise<T>): Promise<T> {
+  const previous = projectMutationTails.get(key) ?? Promise.resolve();
+  const result = previous.then(operation, operation);
+  const tail = result.then(() => undefined, () => undefined);
+  projectMutationTails.set(key, tail);
+  void tail.then(() => {
+    if (projectMutationTails.get(key) === tail) projectMutationTails.delete(key);
+  });
+  return result;
+}
+
+// AsyncStorage is shared by every ProjectStore instance. Serialize its
+// read-modify-write index operations at module scope so concurrent creates,
+// saves, deletes, and rebuilds cannot clobber one another's entries.
+const indexMutationTails = new Map<string, Promise<void>>();
+
+function serializeIndexMutation<T>(key: string, operation: () => Promise<T>): Promise<T> {
+  const previous = indexMutationTails.get(key) ?? Promise.resolve();
+  const result = previous.then(operation, operation);
+  const tail = result.then(() => undefined, () => undefined);
+  indexMutationTails.set(key, tail);
+  void tail.then(() => {
+    if (indexMutationTails.get(key) === tail) indexMutationTails.delete(key);
+  });
+  return result;
+}
+
 export class ProjectStore {
   private baseDir: string;
 
@@ -99,8 +131,9 @@ export class ProjectStore {
     // Create the project directory + subdirectories.
     this.ensureProjectDirs(projectId);
 
-    await this.saveProject(project);
-    await this.updateIndex(project);
+    if (!await this.saveProject(project, { allowCreate: true })) {
+      throw new Error('Could not persist the new project');
+    }
     return project;
   }
 
@@ -116,6 +149,14 @@ export class ProjectStore {
    * warning is logged).
    */
   async loadProject(projectId: string): Promise<ProjectPackage | null> {
+    return this.loadProjectUnlocked(projectId);
+  }
+
+  private async loadProjectUnlocked(
+    projectId: string,
+    restoreRecovery = true,
+  ): Promise<ProjectPackage | null> {
+    if (deletedProjectKeys.has(this.projectMutationKey(projectId))) return null;
     const jsonFile = new File(this.getProjectJsonPath(projectId));
     const bakFile = new File(this.getProjectBakPath(projectId));
 
@@ -130,7 +171,7 @@ export class ProjectStore {
     const backup = await this.tryLoadFile(bakFile);
     if (backup) {
       // Restore: write the recovered project back to project.json.
-      await this.saveProject(backup);
+      if (restoreRecovery) await this.saveProject(backup);
       return backup;
     }
 
@@ -146,10 +187,59 @@ export class ProjectStore {
    * - The previous good checkpoint is preserved as `.bak` until the new
    *   one is confirmed.
    *
-   * @returns `true` if the save succeeded, `false` if verification failed
-   *          (the previous checkpoint is left intact).
+   * `saveProject` accepts a complete package snapshot. It rejects snapshots
+   * older than the persisted revision; callers applying an edit to an earlier
+   * load should use `updateProject` instead. `allowCreate` is for explicit
+   * first saves and intentional draft recreation after deletion.
+   *
+   * @returns `true` if the save succeeded, `false` if the snapshot is stale,
+   *          verification failed, or the project was deleted.
    */
-  async saveProject(project: ProjectPackage): Promise<boolean> {
+  async saveProject(
+    project: ProjectPackage,
+    options: { allowCreate?: boolean } = {},
+  ): Promise<boolean> {
+    // Capture the full package at call time. A caller may keep editing its
+    // in-memory object while this save waits behind another project write.
+    const snapshot = JSON.parse(JSON.stringify(project)) as ProjectPackage;
+    const allowCreate = options.allowCreate === true;
+    const key = this.projectMutationKey(snapshot.projectId);
+    return serializeProjectMutation(key, async () => {
+      const isExplicitRecreation = deletedProjectKeys.has(key);
+      if (deletedProjectKeys.has(key)) {
+        if (!allowCreate) return false;
+      }
+      const projectDir = new Directory(this.getProjectDir(snapshot.projectId));
+      if (!projectDir.exists && !allowCreate) return false;
+      const saved = await this.saveProjectUnlocked(snapshot);
+      if (saved && isExplicitRecreation) deletedProjectKeys.delete(key);
+      if (saved) project.updatedAt = snapshot.updatedAt;
+      return saved;
+    });
+  }
+
+  /**
+   * Atomically load, mutate, and persist a package. The callback runs while
+   * the project lock is held, so concurrent asset imports, metadata edits,
+   * and removals cannot overwrite one another with stale snapshots.
+   */
+  async updateProject(
+    projectId: string,
+    update: (project: ProjectPackage) => void | Promise<void>,
+  ): Promise<ProjectPackage | null> {
+    const key = this.projectMutationKey(projectId);
+    return serializeProjectMutation(key, async () => {
+      if (deletedProjectKeys.has(key)) return null;
+      const project = await this.loadProjectUnlocked(projectId, false);
+      if (!project || deletedProjectKeys.has(key)) return null;
+      await update(project);
+      if (deletedProjectKeys.has(key) || !await this.saveProjectUnlocked(project)) return null;
+      return project;
+    });
+  }
+
+  /** Implementation shared by the serialized save and update paths. */
+  private async saveProjectUnlocked(project: ProjectPackage): Promise<boolean> {
     const projectDir = new Directory(this.getProjectDir(project.projectId));
     if (!projectDir.exists) {
       projectDir.create({ intermediates: true, idempotent: true });
@@ -159,7 +249,13 @@ export class ProjectStore {
     const tmpFile = new File(projectDir, 'project.json.tmp');
     const bakFile = new File(projectDir, 'project.json.bak');
 
-    const now = Date.now();
+    // Reject stale whole-package snapshots. Callers that need to update a
+    // package loaded earlier should use updateProject so their changes apply
+    // to the latest package instead of replacing newer asset mutations.
+    const current = finalFile.exists ? await this.tryLoadFile(finalFile) : null;
+    if (current && project.updatedAt < current.updatedAt) return false;
+
+    const now = Math.max(Date.now(), (current?.updatedAt ?? 0) + 1);
     const payload = JSON.stringify({
       ...project,
       version: PROJECT_SCHEMA_VERSION,
@@ -239,6 +335,7 @@ export class ProjectStore {
     // must still have a recoverable .bak. The next successful save replaces it.
 
     // Step 6: Update the AsyncStorage index.
+    project.updatedAt = now;
     await this.updateIndex({ ...project, updatedAt: now });
 
     return true;
@@ -267,47 +364,54 @@ export class ProjectStore {
    * stale or after a crash recovery.
    */
   async rebuildIndex(): Promise<ProjectIndexEntry[]> {
-    const base = new Directory(this.baseDir);
-    if (!base.exists) return [];
+    return serializeIndexMutation(PROJECT_INDEX_KEY, async () => {
+      const base = new Directory(this.baseDir);
+      if (!base.exists) return [];
 
-    const entries: ProjectIndexEntry[] = [];
-    for (const child of base.list()) {
-      if (!(child instanceof Directory)) continue;
-      const jsonFile = new File(child, 'project.json');
-      if (!jsonFile.exists) continue;
-      try {
-        const raw = await jsonFile.text();
-        const parsed = JSON.parse(raw) as Partial<ProjectPackage>;
-        if (
-          parsed &&
-          typeof parsed.projectId === 'string' &&
-          typeof parsed.name === 'string' &&
-          typeof parsed.updatedAt === 'number'
-        ) {
-          entries.push({
-            projectId: parsed.projectId,
-            name: parsed.name,
-            updatedAt: parsed.updatedAt,
-            thumbnailAssetId: parsed.thumbnailAssetId,
-            folderId: parsed.folderId ?? undefined,
-          });
+      const entries: ProjectIndexEntry[] = [];
+      for (const child of base.list()) {
+        if (!(child instanceof Directory)) continue;
+        const jsonFile = new File(child, 'project.json');
+        if (!jsonFile.exists) continue;
+        try {
+          const raw = await jsonFile.text();
+          const parsed = JSON.parse(raw) as Partial<ProjectPackage>;
+          if (
+            parsed &&
+            typeof parsed.projectId === 'string' &&
+            typeof parsed.name === 'string' &&
+            typeof parsed.updatedAt === 'number'
+          ) {
+            entries.push({
+              projectId: parsed.projectId,
+              name: parsed.name,
+              updatedAt: parsed.updatedAt,
+              thumbnailAssetId: parsed.thumbnailAssetId,
+              folderId: parsed.folderId ?? undefined,
+            });
+          }
+        } catch {
+          // Skip corrupt project directories.
         }
-      } catch {
-        // Skip corrupt project directories.
       }
-    }
-    entries.sort((a, b) => b.updatedAt - a.updatedAt);
-    await AsyncStorage.setItem(PROJECT_INDEX_KEY, JSON.stringify(entries));
-    return entries;
+      entries.sort((a, b) => b.updatedAt - a.updatedAt);
+      await AsyncStorage.setItem(PROJECT_INDEX_KEY, JSON.stringify(entries));
+      return entries;
+    });
   }
 
   /** Delete a project and its entire directory. Removes from the index. */
   async deleteProject(projectId: string): Promise<void> {
-    const projectDir = new Directory(this.getProjectDir(projectId));
-    if (projectDir.exists) {
-      projectDir.delete();
-    }
-    await this.removeFromIndex(projectId);
+    const key = this.projectMutationKey(projectId);
+    await serializeProjectMutation(key, async () => {
+      const projectDir = new Directory(this.getProjectDir(projectId));
+      if (projectDir.exists) projectDir.delete();
+      // Record only after the filesystem delete succeeds. A later ordinary
+      // save is rejected, while an explicit allowCreate save can restore an
+      // intentionally recreated draft with the same stable ID.
+      deletedProjectKeys.add(key);
+      await this.removeFromIndex(projectId);
+    });
   }
 
   // ── Path helpers ──────────────────────────────────────────────────
@@ -353,6 +457,10 @@ export class ProjectStore {
   /** Get the base directory path. */
   getBaseDir(): string {
     return this.baseDir;
+  }
+
+  private projectMutationKey(projectId: string): string {
+    return `${this.getBaseDir()}\u0000${projectId}`;
   }
 
   // ── Garbage collection ────────────────────────────────────────────
@@ -461,29 +569,33 @@ export class ProjectStore {
    * Update (or insert) a single entry in the AsyncStorage index.
    */
   private async updateIndex(project: ProjectPackage): Promise<void> {
-    const entries = await this.listProjects();
-    const entry: ProjectIndexEntry = {
-      projectId: project.projectId,
-      name: project.name,
-      updatedAt: project.updatedAt,
-      thumbnailAssetId: project.thumbnailAssetId,
-      folderId: project.folderId ?? undefined,
-    };
-    const idx = entries.findIndex((e) => e.projectId === entry.projectId);
-    if (idx >= 0) {
-      entries[idx] = entry;
-    } else {
-      entries.push(entry);
-    }
-    await AsyncStorage.setItem(PROJECT_INDEX_KEY, JSON.stringify(entries));
+    await serializeIndexMutation(PROJECT_INDEX_KEY, async () => {
+      const entries = await this.listProjects();
+      const entry: ProjectIndexEntry = {
+        projectId: project.projectId,
+        name: project.name,
+        updatedAt: project.updatedAt,
+        thumbnailAssetId: project.thumbnailAssetId,
+        folderId: project.folderId ?? undefined,
+      };
+      const idx = entries.findIndex((e) => e.projectId === entry.projectId);
+      if (idx >= 0) {
+        entries[idx] = entry;
+      } else {
+        entries.push(entry);
+      }
+      await AsyncStorage.setItem(PROJECT_INDEX_KEY, JSON.stringify(entries));
+    });
   }
 
   /**
    * Remove a project from the AsyncStorage index.
    */
   private async removeFromIndex(projectId: string): Promise<void> {
-    const entries = await this.listProjects();
-    const filtered = entries.filter((e) => e.projectId !== projectId);
-    await AsyncStorage.setItem(PROJECT_INDEX_KEY, JSON.stringify(filtered));
+    await serializeIndexMutation(PROJECT_INDEX_KEY, async () => {
+      const entries = await this.listProjects();
+      const filtered = entries.filter((e) => e.projectId !== projectId);
+      await AsyncStorage.setItem(PROJECT_INDEX_KEY, JSON.stringify(filtered));
+    });
   }
 }

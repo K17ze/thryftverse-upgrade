@@ -1,12 +1,13 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { AppIcon } from '../common/AppIcon';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import Reanimated, { useSharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Control, FontFamily } from '../../theme/designTokens';
+import { ChromeGeometry, Space, Control, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -123,7 +124,7 @@ export function InboxList({
             onScroll={scrollHandler}
             scrollEventThrottle={16}
             refreshControl={
-              <RefreshControl
+              <AppRefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
                 tintColor="transparent"
@@ -142,7 +143,11 @@ export function InboxList({
 
 const styles = StyleSheet.create({
   listContent: {
-    paddingBottom: Space.xxl + 24,
+    // Last-row clearance under the floating tab bar (56) plus the device
+    // safe-area — the app-wide scroll-bottom contract (ChromeGeometry.
+    // scrollBottomInset; the same inset nine screens and the shop grid
+    // already honour). 48+24 covered the bar but not the safe-area.
+    paddingBottom: ChromeGeometry.scrollBottomInset,
     flexGrow: 1,
     paddingTop: Space.xsSm,
   },

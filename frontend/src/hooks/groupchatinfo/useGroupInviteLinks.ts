@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useHaptic } from '../useHaptic';
 import {
   createGroupInviteLinkOnApi,
@@ -30,6 +31,7 @@ export function useGroupInviteLinks({
   setConfirmSheet: GroupInfoConfirmSheetSetter;
 }) {
   const { show } = useToast();
+  const { t } = useAppTranslation('groups');
   const haptic = useHaptic();
 
   const [isGeneratingInvite, setIsGeneratingInvite] = useState(false);
@@ -55,9 +57,9 @@ export function useGroupInviteLinks({
       });
       setInviteLink(link);
       setActiveInviteSummary(link);
-      show('Invite link created', 'success');
+      show(t('toasts.inviteCreated'), 'success');
     } catch (err) {
-      show(parseApiError(err, 'Could not create invite link. Try again.').message, 'error');
+      show(parseApiError(err, t('toasts.createInviteFailed')).message, 'error');
     } finally {
       setIsGeneratingInvite(false);
     }
@@ -68,9 +70,9 @@ export function useGroupInviteLinks({
     if (!link?.id) return;
     setConfirmSheet({
       visible: true,
-      title: 'Revoke invite link?',
-      message: 'Anyone using this link will no longer be able to join with it.',
-      confirmLabel: 'Revoke link',
+      title: t('confirm.revokeTitle'),
+      message: t('confirm.revokeMessage'),
+      confirmLabel: t('confirm.revokeLabel'),
       variant: 'danger',
       onConfirm: async () => {
         setConfirmSheet((state) => ({ ...state, visible: false }));
@@ -78,9 +80,9 @@ export function useGroupInviteLinks({
           await revokeGroupInviteLinkOnApi(conversationId, link.id);
           setInviteLink(null);
           setActiveInviteSummary(null);
-          show('Invite link revoked', 'info');
+          show(t('toasts.inviteRevoked'), 'info');
         } catch (error) {
-          show(parseApiError(error, 'Could not revoke invite link.').message, 'error');
+          show(parseApiError(error, t('toasts.revokeInviteFailed')).message, 'error');
         }
       },
     });
@@ -92,9 +94,9 @@ export function useGroupInviteLinks({
     haptic.light();
     try {
       await Clipboard.setStringAsync(link.inviteLink);
-      show('Invite link copied', 'success');
+      show(t('toasts.inviteCopied'), 'success');
     } catch {
-      show('Could not copy link. Long-press to copy manually.', 'error');
+      show(t('toasts.copyFailed'), 'error');
     }
   };
 

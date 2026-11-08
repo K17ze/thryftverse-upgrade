@@ -95,7 +95,7 @@ function HoldToConfirmButton({
       onClick={(e) => {
         if (e.detail === 0) onSubmit();
       }}
-      className="pressable relative h-13 w-full overflow-hidden rounded-md bg-brand text-body font-semibold text-text-inverse disabled:opacity-40"
+      className="pressable relative h-12 w-full overflow-hidden rounded-md bg-brand text-body font-semibold text-text-inverse disabled:opacity-40"
     >
       <span
         aria-hidden="true"

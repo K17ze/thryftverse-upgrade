@@ -220,7 +220,7 @@ const likeButtonStyles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: Space.xxsXs,
     minHeight: 28,
     paddingHorizontal: Space.xxs,
   },

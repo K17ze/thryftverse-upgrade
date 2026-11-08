@@ -3,9 +3,9 @@ import {
   View,
   Text,
   ScrollView,
-  RefreshControl,
   Platform,
   UIManager } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useNavigation } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -203,7 +203,7 @@ export default function CreatorAnalyticsDashboardScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.brand} />
+          <AppRefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.brand} />
         }
       >
         {/* ── 1. DATA FRESHNESS ────────────────────────────────────── */}

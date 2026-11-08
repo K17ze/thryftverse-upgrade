@@ -6,7 +6,6 @@
  * Rows are flat text on a sheet panel: hairline separators, 44pt targets,
  * one type size — the restraint idiom, not pill-everything chrome.
  */
-
 import React from 'react';
 import {
   View,

@@ -20,7 +20,6 @@
  *   - designTokens Stroke.emphasis (2pt) for the selected diamond border.
  *   - CreatorAnimations motion band for the diamond press feedback.
  */
-
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,

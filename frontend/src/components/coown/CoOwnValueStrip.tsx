@@ -9,7 +9,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/04 §A2 + 03 §2.3.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

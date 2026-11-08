@@ -30,8 +30,9 @@ const HEIGHT_PATTERN_BASELINE = 175;
  * Dimensions are read via `useWindowDimensions` (not module-level
  * `Dimensions.get('window')`) so the skeleton responds to rotation and
  * adaptive layout changes instead of being frozen at mount. Shimmer is
- * provided by the `SkeletonLoader` primitive (white sweep + brand tint),
- * which honours `useReducedMotion` internally.
+ * provided by the `SkeletonLoader` primitive, which delegates to the shared
+ * directional sweep (`flagship/skeleton/shimmerSweep.tsx`, P1-2) and honours
+ * `useReducedMotion` internally.
  */
 export function MasonrySkeleton({
   numColumns = 2,
@@ -40,7 +41,7 @@ export function MasonrySkeleton({
   // gutter — so the loading frame lands on the same silhouette.
   //
   // The gutter must be the SAME constant the real grid reads, not a
-  // lookalike. It used to be `Space.xs + 2` (6) against the grid's
+  // lookalike. It used to be `Space.xsSm` (6) against the grid's
   // `DISCOVERY_GRID_GAP` (9) while this comment claimed they matched: at a
   // 390pt viewport that is 1.5pt of column-width error per column plus a 2pt
   // height delta, so every discovery load visibly settled when the response

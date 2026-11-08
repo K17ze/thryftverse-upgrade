@@ -9,7 +9,7 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { AspectRatio, Control, LetterSpacing, Radius, Space, Stroke } from '../theme/designTokens';
+import { AspectRatio, Control, HitSlop, LetterSpacing, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipState } from '../components/flagship/FlagshipState';
 import { AppIcon } from '../components/common/AppIcon';
@@ -366,7 +366,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
           <View style={[styles.qrError, { borderColor: colors.dangerBorder }]}>
             <AppIcon name="alert-circle-outline" size={IconSize.xl} color="dangerText" opticalCenter accessible={false} />
             <Text style={[styles.qrErrorText, { color: colors.dangerText }]}>Could not generate QR code</Text>
-            <AnimatedPressable onPress={() => void fetchEnrollment()} scaleValue={0.96}>
+            <AnimatedPressable onPress={() => void fetchEnrollment()} scaleValue={0.97}>
               <Text style={[styles.qrRetry, { color: colors.brand }]}>Try again</Text>
             </AnimatedPressable>
           </View>
@@ -392,8 +392,15 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
               <Text style={[styles.manualKeyValue, { color: colors.textPrimary }]} numberOfLines={2}>
                 {manualKey}
               </Text>
-              <AnimatedPressable onPress={handleCopyKey} scaleValue={0.92} hapticFeedback="light">
-                <AppIcon name="copy-outline" size={IconSize.md} color="brand" opticalCenter accessible={false} />
+              <AnimatedPressable
+                onPress={handleCopyKey}
+                scaleValue={0.97}
+                hapticFeedback="light"
+                accessibilityRole="button"
+                accessibilityLabel="Copy manual key"
+                hitSlop={HitSlop.around(IconSize.md)}
+              >
+                <AppIcon name="copy-outline" size={IconSize.md} color="brand" opticalCenter decorative />
               </AnimatedPressable>
             </View>
           ) : null}
@@ -756,7 +763,7 @@ function createStyles(colors: ThemeColors) {
   recoveryCodeIndex: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    width: Space.lg - Space.xs,
+    width: Space.mdLg,
     textAlign: 'right' },
   recoveryCodeValue: {
     flex: 1,

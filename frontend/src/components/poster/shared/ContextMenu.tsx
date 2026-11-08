@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     height: SheetChrome.grabber.height,
     borderRadius: SheetChrome.grabber.borderRadius,
     alignSelf: 'center',
-    marginBottom: Space.sm + Space.xs },
+    marginBottom: Space.smMd },
   title: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

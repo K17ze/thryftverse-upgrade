@@ -8,7 +8,7 @@
  * straightening (the frame is owned by the inscribed-rect math until the
  * angle returns to 0).
  */
-import { useCallback, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import {
   useSharedValue,
   withSpring,
@@ -63,11 +63,28 @@ export function useCropGestures({
   const dragStartX = useSharedValue(0);
   const dragStartY = useSharedValue(0);
   const isGestureActive = useSharedValue(0);
+  const panStarted = useSharedValue(0);
+  const pinchStarted = useSharedValue(0);
+
+  // Pan and pinch are composed simultaneously. Keep their edits inside one
+  // logical undo transaction so a second recognizer cannot replace the
+  // snapshot captured by the first one.
+  const activeUndoGestures = useRef(0);
+  const beginGestureUndo = useCallback(() => {
+    if (activeUndoGestures.current === 0) beginUndoTransaction();
+    activeUndoGestures.current += 1;
+  }, [beginUndoTransaction]);
+  const finishGestureUndo = useCallback(() => {
+    if (activeUndoGestures.current === 0) return;
+    activeUndoGestures.current -= 1;
+    if (activeUndoGestures.current === 0) commitUndoTransaction();
+  }, [commitUndoTransaction]);
 
   const panGesture = Gesture.Pan()
     .onStart(() => {
+      panStarted.value = 1;
       isGestureActive.value = 1;
-      runOnJS(beginUndoTransaction)();
+      runOnJS(beginGestureUndo)();
       dragStartX.value = cropXSV.value;
       dragStartY.value = cropYSV.value;
       panStartImageX.value = imagePanXSV.value;
@@ -92,12 +109,14 @@ export function useCropGestures({
         cropYSV.value = Math.max(0, Math.min(maxY, dragStartY.value + dy));
       }
     })
-    .onEnd(() => {
-      isGestureActive.value = 0;
+    .onFinalize(() => {
+      if (panStarted.value !== 1) return;
+      panStarted.value = 0;
+      isGestureActive.value = pinchStarted.value;
       if (imageZoomSV.value <= 1.01) {
         runOnJS(setCropRectFromSV)();
       }
-      runOnJS(commitUndoTransaction)();
+      runOnJS(finishGestureUndo)();
     });
 
   const setCropRectFromSV = useCallback(() => {
@@ -110,20 +129,25 @@ export function useCropGestures({
   // ── Pinch to zoom the image within the frame (Instagram-style) ───
   const pinchGesture = Gesture.Pinch()
     .onStart(() => {
+      pinchStarted.value = 1;
+      isGestureActive.value = 1;
       pinchStartZoom.value = imageZoomSV.value;
-      runOnJS(beginUndoTransaction)();
+      runOnJS(beginGestureUndo)();
     })
     .onUpdate((e) => {
       const next = Math.max(1, Math.min(4, pinchStartZoom.value * e.scale));
       imageZoomSV.value = next;
     })
-    .onEnd(() => {
+    .onFinalize(() => {
+      if (pinchStarted.value !== 1) return;
+      pinchStarted.value = 0;
+      isGestureActive.value = panStarted.value;
       if (imageZoomSV.value < 1.01) {
         imageZoomSV.value = withSpring(1, spring.tap);
         imagePanXSV.value = withSpring(0, spring.tap);
         imagePanYSV.value = withSpring(0, spring.tap);
       }
-      runOnJS(commitUndoTransaction)();
+      runOnJS(finishGestureUndo)();
     });
 
   // Compose pan + pinch. Suspended while straightening — the frame is owned

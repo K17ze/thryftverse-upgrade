@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, StatusBar } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -46,7 +47,7 @@ export function EmptyMarketState({
         contentContainerStyle={styles.emptyMarketContainer}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.brand}

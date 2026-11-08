@@ -1,5 +1,5 @@
-import { Space } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { ChromeGeometry, Space } from '../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import React, { useState, useMemo } from 'react';
 import {
   View,
@@ -110,7 +110,7 @@ export default function ForgotPasswordScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View>
-          <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">{t('reset.title')}</Text>
+          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityRole="header">{t('reset.title')}</Text>
         </View>
 
         {isSent ? (
@@ -118,12 +118,12 @@ export default function ForgotPasswordScreen() {
             style={styles.successState}
           >
             <AppIcon name="mailUnread" size={IconSize.display} color="successText" accessible={false} />
-            <Text style={styles.successText} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite">
+            <Text style={styles.successText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityLiveRegion="polite">
               {t('reset.sentTo', { email })}
             </Text>
             {/* Spam-folder hint — guides the user if the email does not
                 arrive immediately. Honest guidance, not a claim. */}
-            <Text style={styles.spamHint} maxFontSizeMultiplier={1.3}>
+            <Text style={styles.spamHint} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {t('reset.spamHint')}
             </Text>
             {/* Resend action — re-sends the reset link to the same address.
@@ -140,7 +140,7 @@ export default function ForgotPasswordScreen() {
               accessibilityHint={t('reset.resendActionHint')}
             />
             {!!resendMsg && (
-              <Text style={styles.resendMsg} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite">
+              <Text style={styles.resendMsg} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityLiveRegion="polite">
                 {resendMsg}
               </Text>
             )}
@@ -156,7 +156,7 @@ export default function ForgotPasswordScreen() {
           <View
             style={styles.form}
           >
-            <Text style={styles.subtitle} maxFontSizeMultiplier={1.3}>{t('reset.subtitle')}</Text>
+            <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('reset.subtitle')}</Text>
             <AppInput
               label={t('login.emailLabel')}
               placeholder={t('login.emailPlaceholder')}
@@ -173,7 +173,7 @@ export default function ForgotPasswordScreen() {
             />
 
             {isOffline && (
-              <Text style={styles.offlineText} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite">
+              <Text style={styles.offlineText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityLiveRegion="polite">
                 {t('errors.offline')}
               </Text>
             )}
@@ -204,7 +204,7 @@ export default function ForgotPasswordScreen() {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   content: { flex: 1, paddingHorizontal: Space.lg },
-  contentContainer: { justifyContent: 'center', flexGrow: 1, paddingBottom: Space.xl },
+  contentContainer: { justifyContent: 'center', flexGrow: 1, paddingBottom: ChromeGeometry.screenBottomInset },
   title: { fontSize: TypographyV2.display.size, fontFamily: TypographyV2.display.fontFamily, color: colors.textPrimary, lineHeight: TypographyV2.display.lineHeight, letterSpacing: TypographyV2.display.letterSpacing, marginBottom: Space.lg },
   subtitle: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textSecondary, marginBottom: Space.xl, lineHeight: TypographyV2.sectionTitle.lineHeight },
 

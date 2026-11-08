@@ -106,7 +106,7 @@ export const CoOwnInstrumentCard = React.memo(function CoOwnInstrumentCard({
       <AnimatedPressable
         onPress={onToggleWatch}
         style={styles.watchButton}
-        scaleValue={0.94}
+        scaleValue={0.97}
         activeOpacity={0.82}
         accessibilityRole="button"
         accessibilityLabel={isWatched ? `Remove ${title} from watchlist` : `Add ${title} to watchlist`}

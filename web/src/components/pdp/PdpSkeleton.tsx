@@ -66,7 +66,7 @@ export function PdpSkeleton() {
           {/* CTA grammar — Buy now (lg), offer + bag pair (md), quiet
               message link, then the favourite/metrics action row. */}
           <div className="flex flex-col gap-2">
-            <Skeleton className="h-13 rounded-md" />
+            <Skeleton className="h-12 rounded-md" />
             <div className="flex gap-2">
               <Skeleton className="h-11 flex-1 rounded-md" />
               <Skeleton className="h-11 w-20 rounded-md" />

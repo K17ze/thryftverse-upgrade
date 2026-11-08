@@ -5,7 +5,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Control, AvatarSize, IconGrammar } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -85,7 +85,7 @@ export function ChatTopBar({
             onPress={onCloseSearch ?? onBack}
             style={styles.backBtn}
             activeOpacity={0.6}
-            scaleValue={0.92}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityLabel={t('search.closeSearch')}
             accessibilityRole="button"
@@ -114,7 +114,7 @@ export function ChatTopBar({
                   onPress={onPreviousResult}
                   style={styles.searchNavBtn}
                   activeOpacity={0.6}
-                  scaleValue={0.92}
+                  scaleValue={0.97}
                   hapticFeedback="light"
                   accessibilityLabel={t('search.previousResult')}
                   accessibilityRole="button"
@@ -127,7 +127,7 @@ export function ChatTopBar({
                   onPress={onNextResult}
                   style={styles.searchNavBtn}
                   activeOpacity={0.6}
-                  scaleValue={0.92}
+                  scaleValue={0.97}
                   hapticFeedback="light"
                   accessibilityLabel={t('search.nextResult')}
                   accessibilityRole="button"
@@ -144,7 +144,7 @@ export function ChatTopBar({
             onPress={onBack}
             style={styles.backBtn}
             activeOpacity={0.6}
-            scaleValue={0.92}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityLabel={t('common.goBack')}
             accessibilityRole="button"
@@ -209,14 +209,14 @@ export function ChatTopBar({
                     <Text
                       style={styles.signalText}
                       numberOfLines={1}
-                      maxFontSizeMultiplier={2}
+                      maxFontSizeMultiplier={MAX_FONT_SCALE.content}
                       accessibilityLabel={signal.spoken ?? signal.text}
                     >
                       {signal.text}
                     </Text>
                   </View>
                 ) : (
-                  <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={2}>
+                  <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {signal.text}
                   </Text>
                 )
@@ -230,7 +230,7 @@ export function ChatTopBar({
                 onPress={onSearch}
                 style={styles.iconBtn}
                 activeOpacity={0.6}
-                scaleValue={0.92}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityLabel={isSearchActive ? t('search.closeSearch') : t('search.placeholder')}
                 accessibilityRole="button"
@@ -244,7 +244,7 @@ export function ChatTopBar({
                 onPress={onInfo}
                 style={styles.iconBtn}
                 activeOpacity={0.6}
-                scaleValue={0.92}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityLabel={variant === 'group' ? 'Group info' : 'Chat info'}
                 accessibilityRole="button"
@@ -314,7 +314,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     height: Control.hit,
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: -2 },
+    marginLeft: -Space.xxs },
   center: {
     flex: 1,
     flexDirection: 'row',

@@ -4,14 +4,14 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { AvatarSize, Control, Radius, Space } from '../theme/designTokens';
+import { ChromeGeometry, AvatarSize, Control, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { EmptyState } from '../components/EmptyState';
@@ -183,7 +183,7 @@ export default function SellerReviewsScreen({ navigation, route }: Props) {
         ListEmptyComponent={listState}
         ListFooterComponent={listFooter}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefetching && !isFetchingNextPage}
             onRefresh={handleRefresh}
             tintColor={colors.brand}
@@ -268,7 +268,7 @@ function createStyles(colors: ThemeColors) {
       paddingTop: 0,
     },
     listContent: {
-      paddingBottom: Space.xxl,
+      paddingBottom: ChromeGeometry.screenBottomInset,
     },
     footerAction: {
       minHeight: Control.row,

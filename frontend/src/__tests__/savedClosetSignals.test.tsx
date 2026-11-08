@@ -160,7 +160,6 @@ vi.mock('../services/savedListsApi', () => ({
   fetchSavedList: vi.fn(),
   setSavedListItem: vi.fn(),
 }));
-
 import { fetchSavedList } from '../services/savedListsApi';
 import { useClosetData } from '../hooks/closet/useClosetData';
 

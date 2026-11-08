@@ -15,6 +15,7 @@ import { Caption, BodyEmphasis } from '../ui/Text';
 import { CachedImage } from '../CachedImage';
 import { colorForId, initialsFromName } from '../../utils/avatarColor';
 import { useStore } from '../../store/useStore';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { Conversation } from '../../domain';
 import { BottomSheet } from '../BottomSheet';
 import { IconSize } from '../../theme/iconTokens';
@@ -46,6 +47,7 @@ export function ForwardSheet({
   onClose,
 }: ForwardSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   const currentUserId = useStore((s) => s.currentUser?.id);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [query, setQuery] = useState('');
@@ -78,24 +80,24 @@ export function ForwardSheet({
 
           <View style={styles.header}>
             <BodyEmphasis color={colors.textPrimary} style={styles.title}>
-              Forward to…
+              {t('forwardSheet.title')}
             </BodyEmphasis>
             <AnimatedPressable
               onPress={onClose}
               activeOpacity={0.7}
-              scaleValue={0.9}
+              scaleValue={0.97}
               hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
               accessibilityRole="button"
-              accessibilityLabel="Close forward sheet"
+              accessibilityLabel={t('forwardSheet.closeA11y')}
             >
-              <Text style={styles.closeText}>Cancel</Text>
+              <Text style={styles.closeText}>{t('common.cancel')}</Text>
             </AnimatedPressable>
           </View>
 
           <View style={styles.searchWrap}>
             <TextInput
               style={styles.searchInput}
-              placeholder="Search conversations"
+              placeholder={t('forwardSheet.searchPlaceholder')}
               placeholderTextColor={colors.textMuted}
               value={query}
               onChangeText={setQuery}
@@ -108,7 +110,7 @@ export function ForwardSheet({
             data={filteredConversations}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => {
-              const title = item.title ?? 'Conversation';
+              const title = item.title ?? t('common.conversationFallback');
               const initials = initialsFromName(title);
               // Same seed grammar as inbox rows and the thread top bar:
               // groups by conversation id, DMs by counterparty user id —
@@ -122,7 +124,7 @@ export function ForwardSheet({
                   onPress={() => handleSelect(item.id)}
                   style={styles.convRow}
                   accessibilityRole="button"
-                  accessibilityLabel={`Forward to ${title}`}
+                  accessibilityLabel={t('forwardSheet.toA11y', { name: title })}
                 >
                   {item.avatar ? (
                     <CachedImage uri={item.avatar} style={styles.avatar} />
@@ -145,7 +147,7 @@ export function ForwardSheet({
             ItemSeparatorComponent={() => <View style={styles.rowSeparator} />}
             ListEmptyComponent={
               <View style={styles.emptyState}>
-                <Caption color={colors.textMuted}>No conversations found</Caption>
+                <Caption color={colors.textMuted}>{t('inbox.noMatches')}</Caption>
               </View>
             }
             style={styles.list}
@@ -159,7 +161,7 @@ export function ForwardSheet({
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     content: {
-      paddingHorizontal: Space.lg - 4,
+      paddingHorizontal: Space.mdLg,
       paddingBottom: Space.xl + 14,
     },
     header: {

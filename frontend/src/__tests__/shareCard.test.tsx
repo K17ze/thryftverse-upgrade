@@ -60,7 +60,6 @@ vi.mock('../i18n/useAppTranslation', () => ({
     },
   }),
 }));
-
 import { ShareCard } from '../components/share/ShareCard';
 import {
   buildListingShareUrl,

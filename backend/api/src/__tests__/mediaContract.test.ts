@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import Fastify from 'fastify';
-import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMultipartUploadCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMultipartUploadCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { config } from '../config.js';
 import { createMultipartUpload, internalS3 } from '../lib/s3.js';
 import { registerUploadRoutes } from '../routes/uploads.js';
@@ -334,12 +334,30 @@ describe('multipart recovery contract', () => {
     return { app, session, receipt, writes, query };
   }
 
+  // Minimal ISO-BMFF header — box size + 'ftyp' + 'mp42' major brand —
+  // what assertObjectMatchesUploadPolicy's magic-byte sniff expects for
+  // a declared video/mp4 object.
+  const MP4_SNIFF_PREFIX = Buffer.concat([
+    Buffer.from([0x00, 0x00, 0x00, 0x18]),
+    Buffer.from('ftypmp42', 'latin1'),
+    Buffer.alloc(20),
+  ]);
+
+  function sniffableObjectBody() {
+    return (async function* () {
+      yield MP4_SNIFF_PREFIX;
+    })();
+  }
+
   function mockStorage() {
     return vi.spyOn(internalS3, 'send').mockImplementation(async (command) => {
       if (command instanceof CreateMultipartUploadCommand) return { UploadId: 's3-1' };
       if (command instanceof CompleteMultipartUploadCommand) return { Location: publicUrl };
       if (command instanceof AbortMultipartUploadCommand) return {};
       if (command instanceof HeadObjectCommand) return { ContentType: 'video/mp4', ContentLength: sizeBytes };
+      if (command instanceof GetObjectCommand) {
+        return { Body: sniffableObjectBody(), ContentLength: MP4_SNIFF_PREFIX.length };
+      }
       throw new Error('Unexpected storage operation');
     });
   }
@@ -451,6 +469,9 @@ describe('multipart recovery contract', () => {
     send.mockImplementation(async (command) => {
       if (command instanceof CompleteMultipartUploadCommand) throw Object.assign(new Error('Already assembled'), { name: 'NoSuchUpload' });
       if (command instanceof HeadObjectCommand) return { ContentType: 'video/mp4', ContentLength: sizeBytes };
+      if (command instanceof GetObjectCommand) {
+        return { Body: sniffableObjectBody(), ContentLength: MP4_SNIFF_PREFIX.length };
+      }
       throw new Error('Unexpected storage operation');
     });
     const { app } = harness();

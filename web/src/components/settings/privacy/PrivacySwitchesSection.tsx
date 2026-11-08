@@ -53,7 +53,7 @@ export function PrivacySwitchesSection({
     return (
       <div role="status" aria-busy aria-label="Loading privacy settings">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-13 w-full rounded-none" />
+          <Skeleton key={i} className="h-12 w-full rounded-none" />
         ))}
       </div>
     );

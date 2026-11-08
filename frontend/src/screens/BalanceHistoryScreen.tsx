@@ -8,8 +8,8 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useStore } from '../store/useStore';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { listUserTransactions, UserTransaction } from '../services/commerceApi';
-import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
-import { Space } from '../theme/designTokens';
+import { FlagshipScreen, FlagshipHeader, FlagshipState, SkeletonBlock, SkeletonTextLine } from '../components/flagship';
+import { Control, Radius, Space } from '../theme/designTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
@@ -155,7 +155,9 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
       }
     >
       {isLoading ? (
-        <FlagshipState variant="loading" />
+        // EBAY-011: the loading state is a same-slot skeleton matching the
+        // ledger's final geometry (hero + ORDER LEDGER rows), not a spinner.
+        <LedgerSkeleton />
       ) : isError ? (
         // The headline is the app-wide wording for a failed load or a lost connection, in the
         // user's language. Only the sentence under it is specific to this object - a balance
@@ -235,6 +237,11 @@ export default function BalanceHistoryScreen({ navigation }: Props) {
   );
 }
 
+/** Transaction-type circle leading each row. Not an avatar rung (24/32/40/48);
+ *  it is this row's own geometry — and the row hairline's inset follows it, the
+ *  same divider-inset grammar as OrderLedgerRow's THUMB_SIZE. */
+const TX_ICON_SIZE = 36;
+
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   // ── Net flow hero — flat, no card ──
@@ -276,11 +283,11 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     paddingHorizontal: Space.md,
     paddingVertical: Space.smPlus,
-    minHeight: 56,
+    minHeight: Control.row,
     gap: Space.smPlus },
   txIcon: {
-    width: 36,
-    height: 36,
+    width: TX_ICON_SIZE,
+    height: TX_ICON_SIZE,
     alignItems: 'center',
     justifyContent: 'center' },
   txInfo: {
@@ -308,7 +315,7 @@ function createStyles(colors: ThemeColors) {
   separator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.borderSubtle,
-    marginLeft: Space.md + 36 + Space.smPlus },
+    marginLeft: Space.md + TX_ICON_SIZE + Space.smPlus },
   loadMoreBtn: {
     alignItems: 'center',
     paddingVertical: Space.md,
@@ -323,3 +330,67 @@ function createStyles(colors: ThemeColors) {
     color: colors.brand,
     letterSpacing: TypographyV2.body.letterSpacing } });
 }
+
+// ── Ledger skeleton (EBAY-011 same-slot loading) ──
+// Reserves the payout ledger's final geometry: the net-flow hero
+// (label / priceHero value / meta subtitle), the ORDER LEDGER section label,
+// and Control.row transaction rows (36pt icon slot + two meta lines +
+// priceList amount) — the same paddings and line heights the live rows
+// declare, so data landing causes no reflow.
+function LedgerSkeleton() {
+  return (
+    <View>
+      <View style={ledgerSkeletonStyles.hero}>
+        <SkeletonTextLine width="34%" height={TypographyV2.meta.lineHeight} />
+        <SkeletonTextLine
+          width="46%"
+          height={TypographyV2.priceHero.lineHeight}
+          style={{ marginTop: Space.xs }}
+        />
+        <SkeletonTextLine
+          width="26%"
+          height={TypographyV2.meta.lineHeight}
+          style={{ marginTop: Space.xs }}
+        />
+      </View>
+      <View style={ledgerSkeletonStyles.sectionLabel}>
+        <SkeletonTextLine width={112} height={TypographyV2.meta.lineHeight} />
+      </View>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <View key={i} style={ledgerSkeletonStyles.txRow}>
+          <SkeletonBlock
+            width={TX_ICON_SIZE}
+            height={TX_ICON_SIZE}
+            radius={Radius.sm}
+          />
+          <View style={ledgerSkeletonStyles.txInfo}>
+            <SkeletonTextLine width="58%" height={TypographyV2.meta.lineHeight} />
+            <SkeletonTextLine width="38%" height={TypographyV2.meta.lineHeight} />
+          </View>
+          <SkeletonTextLine width={64} height={TypographyV2.priceList.lineHeight} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const ledgerSkeletonStyles = StyleSheet.create({
+  hero: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.md,
+    paddingBottom: Space.sm },
+  sectionLabel: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.lg,
+    paddingBottom: Space.sm },
+  txRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.smPlus,
+    minHeight: Control.row,
+    gap: Space.smPlus },
+  txInfo: {
+    flex: 1,
+    gap: Space.xxs },
+});

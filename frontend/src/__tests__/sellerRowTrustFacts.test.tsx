@@ -19,7 +19,6 @@
  *
  * @see docs/flagship-elevation/IMPLEMENTATION-LOG.md
  */
-
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';

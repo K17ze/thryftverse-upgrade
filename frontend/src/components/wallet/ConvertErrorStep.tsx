@@ -1,8 +1,5 @@
 import React from 'react';
-import { View, Text } from 'react-native';
-import { AppIcon } from '../common/AppIcon';
-
-import { AppButton } from '../ui/AppButton';
+import { FlagshipState } from '../flagship/FlagshipState';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createConvertStyles } from './convertStyles';
 
@@ -13,42 +10,24 @@ interface Props {
 }
 
 // ERROR STATE — failed conversion with try-again / cancel recovery.
+// An area-level failure, not a control-local spinner: the canonical error
+// surface owns the icon/title/recovery grammar — the same anatomy
+// WalletExchangeScreen's ErrorState renders through FlagshipState.
 export function ConvertErrorStep({ errorMessage, onTryAgain, onCancel }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createConvertStyles(colors), [colors]);
 
   return (
-    <View
+    <FlagshipState
+      variant="error"
       style={styles.centeredStep}
-    >
-      <AppIcon name="closeCircle" size="xxl" color="dangerText" style={styles.stepIcon} decorative />
-      <Text style={[styles.stepTitle, { color: colors.textPrimary }]}>
-        Conversion failed
-      </Text>
-      <Text
-        style={[styles.stepSubtitle, { color: colors.textSecondary }]}
-        numberOfLines={4}
-      >
-        {errorMessage}
-      </Text>
-      <View style={styles.authActions}>
-        <AppButton
-          title="Try again"
-          onPress={onTryAgain}
-          variant="primary"
-          style={styles.authActionBtn}
-          accessibilityLabel="Try the conversion again"
-          accessibilityHint="Returns to the review step"
-        />
-        <AppButton
-          title="Cancel"
-          onPress={onCancel}
-          variant="secondary"
-          style={styles.authActionBtn}
-          accessibilityLabel="Cancel and go back"
-          accessibilityHint="Returns to the amount step"
-        />
-      </View>
-    </View>
+      icon="closeCircle"
+      title="Conversion failed"
+      subtitle={errorMessage}
+      actionLabel="Try again"
+      onAction={onTryAgain}
+      secondaryActionLabel="Cancel"
+      onSecondaryAction={onCancel}
+    />
   );
 }

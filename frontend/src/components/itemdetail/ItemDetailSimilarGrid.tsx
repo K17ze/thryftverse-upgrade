@@ -12,7 +12,7 @@ import {
 } from '../../platform/product';
 import { CommerceDetailSection } from '../commerce/detail';
 import { Space, FontFamily, AspectRatio, HitSlop } from '../../theme/designTokens';
-import { TypographyV2, numericPriceListStyle } from '../../theme/typography.v2';
+import { TypographyV2, numericPriceListStyle, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -88,16 +88,16 @@ export function ItemDetailSimilarGrid({
                   style={styles.moreLikeThisImage}
                 />
               )}
-              <Text style={[styles.moreLikeThisTitle, { color: colors.textPrimary }]} numberOfLines={2} maxFontSizeMultiplier={2}>
+              <Text style={[styles.moreLikeThisTitle, { color: colors.textPrimary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {simItem.title}
               </Text>
               {simItem.brand ? (
-                <Text style={[styles.moreLikeThisMeta, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={2}>
+                <Text style={[styles.moreLikeThisMeta, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {simItem.brand}
                 </Text>
               ) : null}
               {simPriceFormatted ? (
-                <Text style={[styles.moreLikeThisPrice, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={2}>
+                <Text style={[styles.moreLikeThisPrice, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {simPriceFormatted}
                 </Text>
               ) : null}

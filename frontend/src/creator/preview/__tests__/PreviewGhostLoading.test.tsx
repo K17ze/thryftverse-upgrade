@@ -21,7 +21,6 @@ const MOCK_COLORS = {
 vi.mock('../../../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors: MOCK_COLORS }),
 }));
-
 import { PreviewGhostLoading } from '../PreviewGhostLoading';
 import type { CreatorDocument } from '../../core/projectStore/composition';
 import { Radius } from '../../../theme/designTokens';

@@ -186,7 +186,7 @@ function InboxRowBase({
               style={[styles.requestBtnDecline, t.requestBtnDecline]}
               onPress={() => onDeclineRequest(item.id)}
               activeOpacity={0.85}
-              scaleValue={0.96}
+              scaleValue={0.97}
               hapticFeedback="light"
               hitSlop={{ top: 4, bottom: 4 }}
               accessibilityLabel={tr('requests.declineMessageRequest')}
@@ -198,7 +198,7 @@ function InboxRowBase({
               style={[styles.requestBtnAccept, t.requestBtnAccept]}
               onPress={() => onAcceptRequest(item.id)}
               activeOpacity={0.85}
-              scaleValue={0.96}
+              scaleValue={0.97}
               hapticFeedback="medium"
               hitSlop={{ top: 4, bottom: 4 }}
               accessibilityLabel={tr('requests.acceptMessageRequest')}

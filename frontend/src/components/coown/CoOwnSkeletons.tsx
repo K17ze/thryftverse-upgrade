@@ -1,15 +1,23 @@
 import React from 'react';
-import { View, StyleSheet, useWindowDimensions, DimensionValue } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, ExchangeLayout } from '../../theme/designTokens';
+import { ButtonGeometry, Space, Radius, ExchangeLayout, Stroke } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
+import { SkeletonBlock as FlagshipSkeletonBlock } from '../flagship/skeleton/SkeletonPrimitives';
 
 // ── Shared shimmer-free skeleton primitives ──
 // Deterministic, layout-matching placeholders. No random values.
 // Resemble the final layout shape so the loading → populated transition is smooth.
+//
+// These compositions delegate to the flagship `SkeletonBlock` primitive
+// (UX-polish audit P1-2 convergence) with `shimmer={false}` — the co-own
+// surfaces deliberately ship static placeholders (see the file header),
+// and the shared primitive keeps `colors.surfaceAlt` geometry identical.
+// The local default radius stays `Radius.md` to preserve each composition's
+// measured look.
 
-function SkeletonBlock({ width, height, radius = Radius.md }: { width: DimensionValue; height: number; radius?: number }) {
-  const { colors } = useAppTheme();
-  return <View style={{ width, height, borderRadius: radius, backgroundColor: colors.surfaceAlt }} />;
+function SkeletonBlock({ width, height, radius = Radius.md }: { width: number | string; height: number; radius?: number }) {
+  return <FlagshipSkeletonBlock width={width} height={height} radius={radius} shimmer={false} />;
 }
 
 // ── Hub skeletons ──
@@ -63,7 +71,7 @@ export function CoOwnAssetDetailSkeleton() {
   return (
     <View style={[styles.detailSkeleton, { backgroundColor: colors.background }]}>
       {/* Media stage — unobstructed hero */}
-      <SkeletonBlock width={width} height={heroHeight} radius={0} />
+      <SkeletonBlock width={width} height={heroHeight} radius={Radius.none} />
       {/* Collectible-first identity — flat canvas, no card.
           Matches AssetDetailScreen collectibleIdentity:
           eyebrow + title group, issuer row, price, availability. */}
@@ -233,7 +241,7 @@ export function CoOwnLeaderboardSkeleton() {
 
 export function CoOwnValueStripSkeleton() {
   const { width } = useWindowDimensions();
-  const colWidth = (width - Space.xl - Space.md) / 3;
+  const colWidth = (width - Space.md) / 3;
 
   return (
     <View style={[styles.wrap, { paddingVertical: Space.sm }]}>
@@ -342,7 +350,75 @@ export function CoOwnCandleChartSkeleton() {
   );
 }
 
+// ── Issuance list skeleton ──
+// Matches CoOwnIssuancesScreen live rows: a details column (title, allocation
+// meta, status line) beside a secondary AppButton, inside the screen's padded
+// list. Replaces the screen's full-area ActivityIndicator (EBAY-011: the
+// skeleton is the same-slot component, not a spinner).
+
+export function CoOwnIssuanceListSkeleton({ count = 5 }: { count?: number }) {
+  return (
+    <View style={styles.issuanceSkeletonContent}>
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} style={styles.issuanceSkeletonRow}>
+          <View style={styles.issuanceSkeletonDetails}>
+            <SkeletonBlock width="72%" height={TypographyV2.bodyStrong.lineHeight} radius={Radius.sm} />
+            <SkeletonBlock width="88%" height={TypographyV2.body.lineHeight} radius={Radius.sm} />
+            <SkeletonBlock width="46%" height={TypographyV2.meta.lineHeight} radius={Radius.sm} />
+          </View>
+          <SkeletonBlock width={ButtonGeometry.lg.minHeight * 3} height={ButtonGeometry.lg.minHeight} radius={ButtonGeometry.lg.radius} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ── Recurring order card skeleton ──
+// Matches CoOwnRecurringScreen order cards: a bordered lg-radius card
+// (padding md, gap sm) holding a title line, two meta lines and the
+// secondary cancel control — replaces the section's loading spinner.
+
+export function CoOwnRecurringOrderSkeleton({ count = 3 }: { count?: number }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={styles.recurringSkeletonList}>
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} style={[styles.recurringSkeletonCard, { borderColor: colors.border }]}>
+          <SkeletonBlock width="58%" height={TypographyV2.bodyStrong.lineHeight} radius={Radius.sm} />
+          <SkeletonBlock width="82%" height={TypographyV2.body.lineHeight} radius={Radius.sm} />
+          <SkeletonBlock width="64%" height={TypographyV2.meta.lineHeight} radius={Radius.sm} />
+          <SkeletonBlock width={ButtonGeometry.sm.minHeight * 4} height={ButtonGeometry.sm.minHeight} radius={ButtonGeometry.sm.radius} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  issuanceSkeletonContent: {
+    padding: Space.lg,
+    gap: Space.md,
+  },
+  issuanceSkeletonRow: {
+    paddingVertical: Space.md,
+    gap: Space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  issuanceSkeletonDetails: {
+    flex: 1,
+    gap: Space.xs,
+  },
+  recurringSkeletonList: {
+    gap: Space.md,
+  },
+  recurringSkeletonCard: {
+    borderWidth: Stroke.standard,
+    borderRadius: Radius.lg,
+    padding: Space.md,
+    gap: Space.sm,
+  },
   detailSkeleton: {
     flex: 1,
   },

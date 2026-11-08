@@ -2,12 +2,12 @@ import React from 'react';
 import { ListPrefetch } from '../constants/listPrefetch';
 import {
   ActivityIndicator,
-  RefreshControl,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { RouteProp, useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
@@ -24,7 +24,7 @@ import { fetchCoOwnPortfolioProjection, type CoOwnPositionVM } from '../services
 import { useToast } from '../context/ToastContext';
 import { useBackendData } from '../context/BackendDataContext';
 import { Radius, Space, Typography, Stroke, Control, LetterSpacing } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { haptics } from '../utils/haptics';
 import { getCategoryFocalPoint } from '../utils/media';
 import { CoOwnMarketControls, type CoOwnSortOption } from '../components/coown/CoOwnMarketControls';
@@ -44,6 +44,7 @@ import {
   type CoOwnMarketHighlight,
 } from '../components/coown';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { SyndicatePoolsPanel } from '../components/coown/syndicate/SyndicatePoolsPanel';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { formatCoOwnGbp, formatRatePercent, percentNumberToRatio } from '../utils/currency';
 
@@ -113,6 +114,7 @@ const SECTION_TITLES: Record<HubSegment, string> = {
   offerings: 'Offerings',
   trading: 'Trading',
   watchlist: 'Watchlist',
+  pools: 'Pools',
 };
 
 /** Map legacy route param values (defined in RootStackParamList, which we
@@ -348,7 +350,7 @@ export default function CoOwnHubScreen() {
     });
 
     listCoOwnAssetsPage({ limit: CATALOGUE_PAGE_SIZE, search: queryRef.current.trim() || undefined, sort: API_SORT[sortRef.current],
-      segment: segmentRef.current === 'watchlist' ? undefined : segmentRef.current })
+      segment: segmentRef.current === 'watchlist' || segmentRef.current === 'pools' ? undefined : segmentRef.current })
       .then(page => {
         if (cancelled || !mountedRef.current || epoch !== catalogueEpochRef.current) return;
         nextCursorRef.current = page.nextCursor;
@@ -422,9 +424,9 @@ export default function CoOwnHubScreen() {
       cursor,
       search: queryRef.current.trim() || undefined,
       sort: API_SORT[sortRef.current],
-      // Watchlist returned above — this branch only ever pages offerings or
-      // trading.
-      segment: segmentRef.current,
+      // Watchlist returned above; pools render their own surface — this
+      // branch only ever pages offerings or trading.
+      segment: segmentRef.current === 'pools' ? undefined : segmentRef.current,
     })
       .then((page) => {
         // Discard if the catalogue was refreshed while this page was in
@@ -777,7 +779,7 @@ export default function CoOwnHubScreen() {
             <View style={[styles.inlineState, { borderBottomColor: colors.border }]}>
               <View style={styles.inlineStateBody}>
                 <Text style={[styles.inlineStateTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.25}>Positions unavailable</Text>
-                <Text style={[styles.inlineStateText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>Your markets are still available. Retry to load portfolio holdings.</Text>
+                <Text style={[styles.inlineStateText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Your markets are still available. Retry to load portfolio holdings.</Text>
               </View>
               <AnimatedPressable
                 onPress={() => loadData()}
@@ -932,13 +934,17 @@ export default function CoOwnHubScreen() {
   ]);
 
   // Fixed segment selector — always at the top, directly under the header.
+  // Pools have their own list/detail surface and no catalogue search, so the
+  // market controls hide while that segment is active.
   const segmentTabs = (
     <>
-    <CoOwnMarketControls query={query} onQueryChange={setQuery} sort={sortBy} onSortChange={value => {
-      setSortBy(value);
-      flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
-    }}
-      placeholder={activeSegment === 'watchlist' ? 'Search watchlist' : 'Search Co-Own'} />
+    {activeSegment !== 'pools' ? (
+      <CoOwnMarketControls query={query} onQueryChange={setQuery} sort={sortBy} onSortChange={value => {
+        setSortBy(value);
+        flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
+      }}
+        placeholder={activeSegment === 'watchlist' ? 'Search watchlist' : 'Search Co-Own'} />
+    ) : null}
     <CoOwnSegmentTabs
       activeSegment={activeSegment}
       onSelect={value => { setActiveSegment(value); flashListRef.current?.scrollToOffset({ offset: 0, animated: false }); }}
@@ -968,6 +974,25 @@ export default function CoOwnHubScreen() {
       </Text>
     </AnimatedPressable>
   ) : null;
+
+  // Pools segment — group-buy pools live on their own endpoints and don't
+  // depend on the asset catalogue paging/sync state, so this branch sits
+  // ahead of every catalogue-gated return below.
+  if (activeSegment === 'pools') {
+    return (
+      <FlagshipScreen
+        header={<FlagshipHeader title="Co-Own" onBack={handleBack} rightAction={headerRightAction} />}
+        scrollEnabled={false}
+        contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
+      >
+        {segmentTabs}
+        <SyndicatePoolsPanel
+          userId={actingUserId}
+          onOpenAsset={(assetId) => navigation.navigate('AssetDetail', { assetId })}
+        />
+      </FlagshipScreen>
+    );
+  }
 
   if (isSyncing && remoteAssets.length === 0) {
     return (
@@ -1057,7 +1082,7 @@ export default function CoOwnHubScreen() {
         onEndReachedThreshold={ListPrefetch.roster}
         ListFooterComponent={listFooter}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
             tintColor={colors.textSecondary}

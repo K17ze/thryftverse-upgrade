@@ -544,7 +544,6 @@
       "newMessages": "नए संदेश",
       "undo": "पूर्ववत करें",
       "message": "संदेश",
-      "mediaPress": "मीडिया प्रेस",
       "messageSent": "संदेश भेजा गया",
       "sending": "भेजा जा रहा है…",
       "draft": "ड्राफ़्ट",
@@ -950,6 +949,15 @@
       "unsettledSaleProceeds": "अनसेटल्ड बिक्री आय",
       "withdrawable": "निकालने योग्य",
       "sellerEarnings": "विक्रेता आय",
+      "sendMoney": "पैसे भेजें",
+      "sendMoneySubtitle": "प्राप्तकर्ता, कोट की गई ट्रांसफ़र और ट्रांसफ़र इतिहास",
+      "sendMoneyA11y": "पैसे भेजें और प्राप्तकर्ता प्रबंधित करें",
+      "sellerSegments": {
+        "available": "{{amount}} उपलब्ध",
+        "pending": "{{amount}} लंबित",
+        "inReserve": "{{amount}} रिज़र्व में",
+        "exceptionHeld": "{{amount}} रोकी हुई — डिलीवरी अपवाद"
+      },
       "earnings": {
         "awaitingDelivery": "डिलीवरी की प्रतीक्षा",
         "heldUntil": "{{date}} तक रोकी हुई",
@@ -990,7 +998,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "पोस्ट हुआ"
+          "posted": "पोस्ट हुआ",
+          "reserved": "आरक्षित",
+          "settled": "निपटाया गया",
+          "reversed": "उलटा गया"
         },
         "date": "तारीख़",
         "type": "प्रकार",
@@ -2110,8 +2121,8 @@
         "body": "यह लोड हो रहा है, कृपया प्रतीक्षा करें।"
       },
       "empty": {
-        "headline": "अभी कोई सामग्री नहीं",
-        "body": "सामग्री उपलब्ध होने पर यहाँ दिखेगी।"
+        "headline": "अभी दिखाने के लिए कुछ नहीं",
+        "body": "जल्दी वापस आएँ — कोने-कोने में कुछ-न-कुछ नया होता ही है।"
       },
       "error": {
         "headline": "यह लोड नहीं हो सका",
@@ -2588,6 +2599,9 @@
         "publicationSuccess": "निर्धारित पोस्ट प्रकाशित",
         "publicationBlocked": "निर्धारित पोस्ट अवरोधित",
         "publicationFailed": "निर्धारित पोस्ट विफल",
+        "listingActivated": "निर्धारित पोस्ट प्रकाशित हो गई है",
+        "listingHeld": "निर्धारित पोस्ट स्थगित",
+        "listingBlocked": "निर्धारित पोस्ट बाधित",
         "operatorReply": "सहायता ने उत्तर दिया",
         "infoRequested": "सहायता को जानकारी चाहिए",
         "caseResolved": "केस हल हुआ",

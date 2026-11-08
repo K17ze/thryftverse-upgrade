@@ -21,6 +21,7 @@ import {
   projectCompositionDocumentForPreview,
   resolveTimelineVideoSourcePosition,
 } from "@/lib/creator/compositionPreviewModel";
+import { IconButton } from "@/components/ui/IconButton";
 
 type CreatorPage = CreatorDocument["pages"][number];
 type CreatorLayer = CreatorPage["layers"][number];
@@ -640,8 +641,8 @@ export function CanonicalTimeline({
         {document.pages.map((page, index) => (
           <span key={page.id} className="inline-flex items-center gap-1 rounded border border-border-subtle px-2 py-1 text-meta">
             Frame {index + 1}
-            <button type="button" aria-label={`Move frame ${index + 1} earlier`} disabled={index === 0} onClick={() => movePage(index, index - 1)} className="px-1 disabled:opacity-30">↑</button>
-            <button type="button" aria-label={`Move frame ${index + 1} later`} disabled={index === document.pages.length - 1} onClick={() => movePage(index, index + 1)} className="px-1 disabled:opacity-30">↓</button>
+            <IconButton name="chevronUp" size={14} aria-label={`Move frame ${index + 1} earlier`} disabled={index === 0} onClick={() => movePage(index, index - 1)} />
+            <IconButton name="chevronDown" size={14} aria-label={`Move frame ${index + 1} later`} disabled={index === document.pages.length - 1} onClick={() => movePage(index, index + 1)} />
           </span>
         ))}
       </div>

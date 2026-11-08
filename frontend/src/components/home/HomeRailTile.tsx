@@ -7,7 +7,7 @@ import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { openProductDetail } from '../../platform/product/openProductDetail';
@@ -68,14 +68,14 @@ export function HomeRailTile({ item }: HomeRailTileProps) {
         ) : null}
       </View>
       {item.brand ? (
-        <Text style={styles.brand} numberOfLines={1} maxFontSizeMultiplier={1.5}>
+        <Text style={styles.brand} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
           {item.brand}
         </Text>
       ) : null}
-      <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.5}>
+      <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {item.title}
       </Text>
-      <Text style={styles.price} numberOfLines={1} maxFontSizeMultiplier={1.5}>
+      <Text style={styles.price} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {formatFromFiat(item.price, 'GBP')}
       </Text>
     </AnimatedPressable>

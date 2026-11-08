@@ -5,6 +5,15 @@
 
 import type { CheckoutVerification, VerificationPath } from './verification';
 import type { SellerPolicySnapshot, StorefrontPolicies } from '../api/services/storefront';
+import type {
+  DispatchExtension as CanonicalDispatchExtension,
+  FulfilmentSnapshot as CanonicalFulfilmentSnapshot,
+  OrderAuthenticationStatus as CanonicalOrderAuthenticationStatus,
+  OrderSaleReceipt as CanonicalOrderSaleReceipt,
+  SaleReceiptClipStatus as CanonicalSaleReceiptClipStatus,
+  SaleReceiptTimelineEntry as CanonicalSaleReceiptTimelineEntry,
+} from '../../../../packages/contracts/orders';
+import type { ChatConversationType } from '../../../../packages/contracts/chat';
 
 export type ListingCondition =
   | 'New with tags'
@@ -740,35 +749,18 @@ export type OrderWorkflowStatus =
  * Immutable purchased-shipping snapshot — survives the seller's later
  * shipping-settings changes (mobile P0.2). The seller's dispatch flow shows
  * the exact service the buyer paid for.
+ *
+ * Canonical wire shape — packages/contracts/orders FulfilmentSnapshot.
  */
-export interface FulfilmentSnapshot {
-  quoteId: string | null;
-  quoteHash: string | null;
-  carrierId: string | null;
-  serviceCode: string | null;
-  serviceName: string | null;
-  deliveryMode: 'integrated' | 'manual' | 'local' | 'unknown';
-  etaMinDays: number | null;
-  etaMaxDays: number | null;
-  trackingIncluded: boolean;
-  shipByDate: string | null;
-  destinationSummary: string | null;
-  parcelProfile: { maxWeightKg: number | null; maxLengthCm: number | null } | null;
-  dispatchSlaDays?: number | null;
-}
+export type FulfilmentSnapshot = CanonicalFulfilmentSnapshot;
 
 /**
  * Seller-proposed dispatch extension — only 'pending' extensions surface on
  * the order payload; accepted/declined ones are folded into shipByDate.
+ *
+ * Canonical wire shape — packages/contracts/orders DispatchExtension.
  */
-export interface DispatchExtension {
-  id: string;
-  days: number;
-  proposedShipBy: string;
-  proposedBy: string;
-  status: 'pending' | 'accepted' | 'declined';
-  createdAt: string;
-}
+export type DispatchExtension = CanonicalDispatchExtension;
 
 /** One carrier-scan event on the parcel trail — authored evidence, not a
  *  fabricated promise. `tone` marks failure/exception events. */
@@ -781,19 +773,9 @@ export interface OrderTrackingEvent {
   tone?: 'normal' | 'warning' | 'danger';
 }
 
-export type OrderAuthenticationStatus =
-  | 'not_requested'
-  | 'request_pending'
-  | 'pending_ai_triage'
-  | 'ai_triage_complete'
-  | 'pending_expert_review'
-  | 'expert_review_complete'
-  | 'pending_lab_analysis'
-  | 'lab_analysis_complete'
-  | 'authenticated'
-  | 'counterfeit'
-  | 'inconclusive'
-  | 'cancelled';
+/** Canonical pipeline vocabulary — packages/contracts/orders
+ *  OrderAuthenticationStatus. */
+export type OrderAuthenticationStatus = CanonicalOrderAuthenticationStatus;
 
 export interface OrderAuthenticationBadge {
   type: 'AI_VERIFIED' | 'EXPERT_VERIFIED' | 'LAB_CERTIFIED' | string;
@@ -815,51 +797,18 @@ export interface OrderAuthentication {
 // the order was not a live sale (honest absence, not an error).
 
 /** Clip verdicts the API emits — each non-'available' state is an honest
- *  reason, never a fabricated clip. */
-export type SaleReceiptClipStatus =
-  | 'available'
-  | 'pending'
-  | 'no_recording'
-  | 'recording_disabled'
-  | 'expired';
+ *  reason, never a fabricated clip. Canonical — packages/contracts/orders
+ *  SaleReceiptClipStatus. */
+export type SaleReceiptClipStatus = CanonicalSaleReceiptClipStatus;
 
 /** One sanitized sale-moment entry — 'bid' rows come from the bid ledger,
- *  'lot.*' rows from the lot event log. */
-export interface SaleReceiptTimelineEntry {
-  type: string;
-  at: string;
-  actorId?: string | null;
-  amountGbp?: number | null;
-  orderId?: string | null;
-  extensionCount?: number | null;
-}
+ *  'lot.*' rows from the lot event log. Canonical — packages/contracts/orders
+ *  SaleReceiptTimelineEntry. */
+export type SaleReceiptTimelineEntry = CanonicalSaleReceiptTimelineEntry;
 
-export interface OrderSaleReceipt {
-  orderId: string;
-  lotId: string;
-  sessionId: string;
-  sessionTitle: string;
-  listingId: string;
-  lotNumber: number;
-  soldAt: string;
-  salePriceGbp: number;
-  currency: string;
-  /** Bounded retention deadline — the API withholds the clip past this. */
-  receiptExpiresAt: string | null;
-  expired: boolean;
-  issuedAt?: string | null;
-  clip: {
-    status: SaleReceiptClipStatus;
-    /** Session recording URL — only present when status is 'available'. */
-    url: string | null;
-    /** Lot-open/close offsets inside the session recording (seconds). */
-    startSeconds: number | null;
-    endSeconds: number | null;
-    /** 'session_recording' — the URL is the whole-show recording; the
-     *  bounds mark the sale segment inside it. */
-    source: 'session_recording' | null;
-  };
-  timeline: SaleReceiptTimelineEntry[];
+/** Canonical wire shape — packages/contracts/orders OrderSaleReceipt —
+ *  plus the client-only `isPreview` fixture marker. */
+export interface OrderSaleReceipt extends CanonicalOrderSaleReceipt {
   /** Client-side marker set only by fixture mode — the simulated receipt is
    *  always labelled as preview in the UI, never passed off as a clip. */
   isPreview?: boolean;
@@ -1197,7 +1146,9 @@ export interface SizeGuide {
 // GROUP CONVERSATIONS — mirrors mobile domain/conversation.ts
 // ============================================================================
 
-export type ConversationType = 'dm' | 'group';
+/** Canonical thread-kind vocabulary — packages/contracts/chat
+ *  ChatConversationType ('dm' | 'group'). */
+export type ConversationType = ChatConversationType;
 
 /** Lightweight member record on a conversation — displayName falls back to
  *  username; identityVerified drives the verified badge, not email. */

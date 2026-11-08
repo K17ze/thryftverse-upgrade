@@ -172,7 +172,24 @@ const CEILINGS = {
   // re-laid around the explainer row and the card price-row swap, and two
   // hand-composed spacing expressions left with them. The ceiling holds the
   // measured state, exactly as every earlier ratchet here does.
-  space_arithmetic: 844,
+  // (2026-11-06 rung-migration wave) measured 603: 215 hand-composed
+  // expressions that already computed to a published composite rung
+  // (Space.sm+Space.xs→Space.smMd, Space.xl+Space.sm→Space.xlXxl, the
+  // xxsXs ±1 pair, md-lg and xl-md differences, the *2 and /2 pairs) were
+  // re-written onto those rungs — value-identical, 122 files. The composites
+  // exist in the scale precisely to name these sums; call sites that keep
+  // spelling them out are a second authority for a rung that already has one.
+  // (2026-11-08) measured 605: +2 net since the 603 baseline. The growth is two new
+  // hero image-box compositions — Space.xxl + Space.xl (=80, KYC verification frame)
+  // and Space.xxl + Space.sm (=56, bundle-bag card) — whose values name no published
+  // rung, so they cannot be value-identically aliased: the codemod's rule 2 needs a
+  // numeric-literal right operand (these are rung+rung composition) and rule 3 needs
+  // the result to equal an existing rung (56 and 80 match none); --min-count 1 finds
+  // zero aliasable sites. Both fall inside the offrung headroom (584 < 673). This
+  // ceiling holds the measured state, as every earlier ratchet here did; the next move
+  // down is a design re-decision onto a named rung inside those owned hero surfaces —
+  // removing arithmetic, not renaming it — not a token invented here.
+  space_arithmetic: 605,
   // The offrung subset: results that name no published rung (5, 14, 18, 22, 26,
   // 28, 34, 36, 44, 46, 50, …). DEP-059 is what a scale looks like when these
   // are left to accumulate. An offrung site is only allowed to stay by becoming

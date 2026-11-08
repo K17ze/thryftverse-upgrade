@@ -17,6 +17,7 @@ export const MIN_SUPPORTED_SCHEMA_VERSION = 1;
 export const MAX_SUPPORTED_SCHEMA_VERSION = LATEST_DOCUMENT_VERSION;
 
 import { walkMediaReferences, isLocalUri } from './mediaReferenceWalker';
+import { compilePinsToKeyframes } from '../../engine/pinResolver';
 
 // ── Contract validation result ────────────────────────────────────
 export interface ContractValidationResult {
@@ -411,8 +412,13 @@ function lookNeedsCompositionDocument(
 export function serialiseCompositionDocument(
   doc: CreatorDocument,
 ): CreatorDocument | undefined {
+  // Object pins compile to dense transform keyframes for the publish
+  // payload: the backend composition renderer honors keyframes but does
+  // not know `layer.pin` — the derived copy renders the glued pose
+  // honestly instead of silently dropping the pin. The stored draft
+  // keeps `pin` untouched (compile returns a new document).
   if (doc.type === 'poster') {
-    return withMediaAsCanvasBackground(doc);
+    return compilePinsToKeyframes(withMediaAsCanvasBackground(doc));
   }
   if (doc.type === 'look') {
     const page = doc.pages[0];
@@ -424,7 +430,7 @@ export function serialiseCompositionDocument(
       return currentArea > largestArea ? current : largest;
     });
     return lookNeedsCompositionDocument(doc, page, mediaLayer)
-      ? withMediaAsCanvasBackground(doc)
+      ? compilePinsToKeyframes(withMediaAsCanvasBackground(doc))
       : undefined;
   }
   return undefined;

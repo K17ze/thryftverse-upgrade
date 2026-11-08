@@ -156,7 +156,7 @@ export function MessageContextMenu({
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   content: {
-    paddingHorizontal: Space.lg - 4,
+    paddingHorizontal: Space.mdLg,
     paddingBottom: Space.xl + 14,
   },
   previewRow: {

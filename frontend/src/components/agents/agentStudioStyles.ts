@@ -30,7 +30,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.sm,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + Space.xs,
+      paddingVertical: Space.smMd,
       minHeight: Control.row },
     flatRowText: {
       flex: 1,
@@ -335,7 +335,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      paddingVertical: Space.sm + Space.xs,
+      paddingVertical: Space.smMd,
       paddingHorizontal: Space.md },
     skeletonIcon: {
       width: Space.lg + Space.xs,
@@ -359,7 +359,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + Space.xs,
+      paddingVertical: Space.smMd,
       minHeight: Control.row },
     createAgentText: {
       fontSize: TypographyV2.body.size,

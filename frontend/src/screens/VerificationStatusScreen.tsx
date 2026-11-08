@@ -5,14 +5,14 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
-  RefreshControl,
   ActivityIndicator,
   Linking } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control, Stroke } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Control, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState, FlagshipFormSection } from '../components/flagship';
 import { SettingsInfoBanner } from '../components/settings/SettingsInfoBanner';
@@ -23,6 +23,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { fetchKycStatus, type KycStatus } from '../services/complianceApi';
 import { parseApiError } from '../lib/apiClient';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VerificationStatus'>;
 
@@ -39,6 +40,7 @@ interface TimelineStep {
 export default function VerificationStatusScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('verification');
   const { show } = useToast();
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
@@ -62,13 +64,13 @@ export default function VerificationStatusScreen({ navigation }: Props) {
       setBackendStatus(res.kycStatus);
     } catch (err) {
       const isNetworkError = isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
-      const parsed = parseApiError(err, isNetworkError ? 'You appear to be offline. Check your connection and try again.' : undefined);
+      const parsed = parseApiError(err, isNetworkError ? t('statusScreen.offlineFallback') : undefined);
       setError(parsed.message);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [currentUser?.id, isOffline]);
+  }, [currentUser?.id, isOffline, t]);
 
   useEffect(() => {
     void loadStatus();
@@ -112,28 +114,28 @@ export default function VerificationStatusScreen({ navigation }: Props) {
 
     return [
       {
-        label: 'Email confirmed',
-        detail: emailVerified ? 'Verified' : 'Pending — check your inbox',
+        label: t('statusScreen.timeline.emailLabel'),
+        detail: emailVerified ? t('statusScreen.timeline.emailVerified') : t('statusScreen.timeline.emailPending'),
         status: emailVerified ? 'complete' : 'pending',
         icon: emailVerified ? 'checkmark-circle' : 'mail-outline' },
       {
-        label: 'Identity details',
+        label: t('statusScreen.timeline.identityLabel'),
         detail:
           effectiveStatus === 'unverified'
-            ? 'Not started'
-            : 'Submitted',
+            ? t('statusScreen.timeline.identityNotStarted')
+            : t('statusScreen.timeline.identitySubmitted'),
         status: effectiveStatus === 'unverified' ? 'pending' : 'complete',
         icon: 'person-outline' },
       {
-        label: 'Document check',
+        label: t('statusScreen.timeline.documentLabel'),
         detail:
           docStatus === 'approved'
-            ? 'Approved'
+            ? t('statusScreen.timeline.documentApproved')
             : docStatus === 'submitted'
-            ? 'Submitted — under review'
+            ? t('statusScreen.timeline.documentSubmitted')
             : docStatus === 'rejected'
-            ? 'Rejected'
-            : 'Not submitted',
+            ? t('statusScreen.timeline.documentRejected')
+            : t('statusScreen.timeline.documentNotSubmitted'),
         status:
           docStatus === 'approved'
             ? 'complete'
@@ -144,15 +146,15 @@ export default function VerificationStatusScreen({ navigation }: Props) {
             : 'pending',
         icon: 'card-outline' },
       {
-        label: 'Selfie & liveness',
+        label: t('statusScreen.timeline.livenessLabel'),
         detail:
           livenessStatus === 'passed'
-            ? 'Passed'
+            ? t('statusScreen.timeline.livenessPassed')
             : livenessStatus === 'pending'
-            ? 'Under review'
+            ? t('statusScreen.timeline.livenessPending')
             : livenessStatus === 'failed'
-            ? 'Failed — retake required'
-            : 'Not submitted',
+            ? t('statusScreen.timeline.livenessFailed')
+            : t('statusScreen.timeline.livenessNotSubmitted'),
         status:
           livenessStatus === 'passed'
             ? 'complete'
@@ -161,17 +163,17 @@ export default function VerificationStatusScreen({ navigation }: Props) {
             : 'pending',
         icon: 'scan-outline' },
       {
-        label: 'Final review',
+        label: t('statusScreen.timeline.finalLabel'),
         detail:
           effectiveStatus === 'verified'
-            ? 'Approved'
+            ? t('statusScreen.timeline.finalApproved')
             : effectiveStatus === 'in_review'
-            ? 'In review'
+            ? t('statusScreen.timeline.finalInReview')
             : effectiveStatus === 'rejected'
-            ? 'Declined'
+            ? t('statusScreen.timeline.finalDeclined')
             : effectiveStatus === 'expired'
-            ? 'Expired'
-            : 'Awaiting submission',
+            ? t('statusScreen.timeline.finalExpired')
+            : t('statusScreen.timeline.finalAwaiting'),
         status:
           effectiveStatus === 'verified'
             ? 'complete'
@@ -180,25 +182,25 @@ export default function VerificationStatusScreen({ navigation }: Props) {
             : 'pending',
         icon: 'checkmark-circle-outline' },
     ];
-  }, [backendStatus, emailVerified, effectiveStatus]);
+  }, [backendStatus, emailVerified, effectiveStatus, t]);
 
   // ── States ──
   if (isLoading) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Verification Status" onBack={() => navigation.goBack()} />}>
-        <FlagshipState variant="loading" title="Loading verification status..." />
+      <FlagshipScreen header={<FlagshipHeader title={t('statusScreen.title')} onBack={() => navigation.goBack()} />}>
+        <FlagshipState variant="loading" title={t('statusScreen.loading')} />
       </FlagshipScreen>
     );
   }
 
   if (error && !backendStatus) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Verification Status" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('statusScreen.title')} onBack={() => navigation.goBack()} />}>
         <FlagshipState
           variant="error"
-          title="Could not load status"
+          title={t('statusScreen.errorTitle')}
           subtitle={error}
-          actionLabel="Try again"
+          actionLabel={t('status.retry')}
           onAction={() => void loadStatus()}
         />
       </FlagshipScreen>
@@ -207,7 +209,7 @@ export default function VerificationStatusScreen({ navigation }: Props) {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Verification Status" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('statusScreen.title')} onBack={() => navigation.goBack()} />}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
       <ScrollView
@@ -215,7 +217,7 @@ export default function VerificationStatusScreen({ navigation }: Props) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={colors.textMuted} />
+          <AppRefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={colors.textMuted} />
         }
       >
         {/* ── Status hero ── */}
@@ -226,21 +228,21 @@ export default function VerificationStatusScreen({ navigation }: Props) {
           <View>
             <FlagshipFormSection
               variant="flat"
-              title="Build buyer trust"
+              title={t('statusScreen.unverified.sectionTitle')}
               style={styles.section}
             >
               <View style={styles.panelContent}>
                 <Text style={[styles.panelBody, { color: colors.textSecondary }]}>
-                  Verified sellers get a trust badge, higher listing visibility, and access to higher selling limits. The process takes a few minutes to complete and is typically reviewed within 24 hours.
+                  {t('statusScreen.unverified.body')}
                 </Text>
                 <AnimatedPressable
                   style={styles.primaryBtn}
                   onPress={handleStartVerification}
                   hapticFeedback="medium"
                   accessibilityRole="button"
-                  accessibilityLabel="Start verification"
+                  accessibilityLabel={t('statusScreen.unverified.ctaA11y')}
                 >
-                  <Text style={styles.primaryBtnText}>Start verification</Text>
+                  <Text style={styles.primaryBtnText}>{t('statusScreen.unverified.cta')}</Text>
                 </AnimatedPressable>
               </View>
             </FlagshipFormSection>
@@ -251,18 +253,18 @@ export default function VerificationStatusScreen({ navigation }: Props) {
           <View>
             <FlagshipFormSection
               variant="flat"
-              title="What we are checking"
+              title={t('statusScreen.inReview.sectionTitle')}
               style={styles.section}
             >
               <View style={styles.panelContent}>
-                <ReviewCheckItem icon="document-text-outline" text="Your identity details match the document provided" colors={colors} styles={styles} />
-                <ReviewCheckItem icon="scan-outline" text="Document is genuine and not tampered with" colors={colors} styles={styles} />
-                <ReviewCheckItem icon="happy-outline" text="Selfie matches the document photo" colors={colors} styles={styles} />
-                <ReviewCheckItem icon="lock-closed-outline" text="Sanctions and fraud screening" colors={colors} styles={styles} />
+                <ReviewCheckItem icon="document-text-outline" text={t('statusScreen.inReview.checkIdentity')} colors={colors} styles={styles} />
+                <ReviewCheckItem icon="scan-outline" text={t('statusScreen.inReview.checkDocument')} colors={colors} styles={styles} />
+                <ReviewCheckItem icon="happy-outline" text={t('statusScreen.inReview.checkSelfie')} colors={colors} styles={styles} />
+                <ReviewCheckItem icon="lock-closed-outline" text={t('statusScreen.inReview.checkScreening')} colors={colors} styles={styles} />
                 <View style={[styles.etaBanner, { backgroundColor: colors.surfaceAlt }]}>
                   <AppIcon concept="pending" size="sm" color="warningText" decorative />
                   <Text style={[styles.etaText, { color: colors.textSecondary }]}>
-                    Estimated review time: within 24 hours
+                    {t('statusScreen.inReview.eta')}
                   </Text>
                 </View>
               </View>
@@ -274,14 +276,14 @@ export default function VerificationStatusScreen({ navigation }: Props) {
           <View>
             <FlagshipFormSection
               variant="flat"
-              title="Your verification benefits"
+              title={t('statusScreen.verified.sectionTitle')}
               style={styles.section}
             >
               <View style={styles.panelContent}>
-                <BenefitItem icon="checkmark-circle-outline" text="Verified seller badge on your profile and listings" colors={colors} styles={styles} />
-                <BenefitItem icon="trending-up-outline" text="Higher listing visibility in search and discovery" colors={colors} styles={styles} />
-                <BenefitItem icon="layers-outline" text="Higher selling limits and Co-Own eligibility" colors={colors} styles={styles} />
-                <BenefitItem icon="people-outline" text="Buyer trust — verified sellers sell faster" colors={colors} styles={styles} />
+                <BenefitItem icon="checkmark-circle-outline" text={t('statusScreen.verified.benefitBadge')} colors={colors} styles={styles} />
+                <BenefitItem icon="trending-up-outline" text={t('statusScreen.verified.benefitVisibility')} colors={colors} styles={styles} />
+                <BenefitItem icon="layers-outline" text={t('statusScreen.verified.benefitLimits')} colors={colors} styles={styles} />
+                <BenefitItem icon="people-outline" text={t('statusScreen.verified.benefitTrust')} colors={colors} styles={styles} />
               </View>
             </FlagshipFormSection>
           </View>
@@ -291,21 +293,21 @@ export default function VerificationStatusScreen({ navigation }: Props) {
           <View>
             <FlagshipFormSection
               variant="flat"
-              title="Renew your verification"
+              title={t('statusScreen.expired.sectionTitle')}
               style={styles.section}
             >
               <View style={styles.panelContent}>
                 <Text style={[styles.panelBody, { color: colors.textSecondary }]}>
-                  Identity verifications lapse over time. Renewing restores your verified badge, listing visibility and selling limits.
+                  {t('statusScreen.expired.body')}
                 </Text>
                 <AnimatedPressable
                   style={styles.primaryBtn}
                   onPress={handleResubmit}
                   hapticFeedback="medium"
                   accessibilityRole="button"
-                  accessibilityLabel="Renew verification"
+                  accessibilityLabel={t('statusScreen.expired.ctaA11y')}
                 >
-                  <Text style={styles.primaryBtnText}>Renew verification</Text>
+                  <Text style={styles.primaryBtnText}>{t('statusScreen.expired.cta')}</Text>
                 </AnimatedPressable>
               </View>
             </FlagshipFormSection>
@@ -316,21 +318,21 @@ export default function VerificationStatusScreen({ navigation }: Props) {
           <View>
             <FlagshipFormSection
               variant="flat"
-              title="Verification declined"
+              title={t('statusScreen.rejected.sectionTitle')}
               style={styles.section}
             >
               <View style={styles.panelContent}>
                 <Text style={[styles.panelBody, { color: colors.textSecondary }]}>
-                  Your submission could not be verified. This can happen if the document was unclear, the selfie did not match, or details did not match our records. Review and resubmit.
+                  {t('statusScreen.rejected.body')}
                 </Text>
                 <AnimatedPressable
                   style={styles.primaryBtn}
                   onPress={handleResubmit}
                   hapticFeedback="medium"
                   accessibilityRole="button"
-                  accessibilityLabel="Resubmit verification"
+                  accessibilityLabel={t('statusScreen.rejected.ctaA11y')}
                 >
-                  <Text style={styles.primaryBtnText}>Resubmit verification</Text>
+                  <Text style={styles.primaryBtnText}>{t('statusScreen.rejected.cta')}</Text>
                 </AnimatedPressable>
               </View>
             </FlagshipFormSection>
@@ -341,7 +343,7 @@ export default function VerificationStatusScreen({ navigation }: Props) {
         <View>
           <FlagshipFormSection
             variant="flat"
-            title="Verification timeline"
+            title={t('statusScreen.timeline.sectionTitle')}
             style={styles.section}
           >
             <View style={styles.timelineList}>
@@ -361,17 +363,17 @@ export default function VerificationStatusScreen({ navigation }: Props) {
         {/* ── Trust & privacy note ── */}
         <SettingsInfoBanner
           icon="lock-closed-outline"
-          text="Your verification data is encrypted, used only for identity checks, and deleted after review. It is never shared publicly."
+          text={t('statusScreen.trustNote')}
         />
 
         <Pressable
           style={styles.footerLink}
           onPress={() => Linking.openURL('https://thryftverse.com/verification')}
           accessibilityRole="link"
-          accessibilityLabel="Read the verification guide on the web"
+          accessibilityLabel={t('statusScreen.guideLinkA11y')}
         >
           <Text style={[styles.footerLinkText, { color: colors.brand }]}>
-            Read our verification guide
+            {t('statusScreen.guideLink')}
           </Text>
         </Pressable>
       </ScrollView>
@@ -384,6 +386,7 @@ export default function VerificationStatusScreen({ navigation }: Props) {
 // subtitle-size title carry the visual hierarchy (per AGENTS.md flat canvas).
 function StatusHero({ status }: { status: EffectiveStatus }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('verification');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const config = STATUS_HERO_CONFIG[status];
   const accentColor =
@@ -406,10 +409,10 @@ function StatusHero({ status }: { status: EffectiveStatus }) {
       />
       <View style={styles.statusHeroBody}>
         <Text style={[styles.statusHeroTitle, { color: colors.textPrimary }]}>
-          {config.title}
+          {t(config.titleKey)}
         </Text>
         <Text style={[styles.statusHeroSubtitle, { color: colors.textSecondary }]}>
-          {config.subtitle}
+          {t(config.subtitleKey)}
         </Text>
       </View>
     </View>
@@ -418,31 +421,31 @@ function StatusHero({ status }: { status: EffectiveStatus }) {
 
 const STATUS_HERO_CONFIG: Record<
   EffectiveStatus,
-  { title: string; subtitle: string; icon: React.ComponentProps<typeof Ionicons>['name']; accent: 'brand' | 'success' | 'warning' | 'danger' }
+  { titleKey: string; subtitleKey: string; icon: React.ComponentProps<typeof Ionicons>['name']; accent: 'brand' | 'success' | 'warning' | 'danger' }
 > = {
   unverified: {
-    title: 'Not verified',
-    subtitle: 'Verify your identity to unlock seller benefits',
+    titleKey: 'statusScreen.hero.unverified.title',
+    subtitleKey: 'statusScreen.hero.unverified.subtitle',
     icon: 'alert-circle-outline',
     accent: 'brand' },
   in_review: {
-    title: 'In review',
-    subtitle: 'We are checking your submission — typically within 24 hours',
+    titleKey: 'statusScreen.hero.inReview.title',
+    subtitleKey: 'statusScreen.hero.inReview.subtitle',
     icon: 'hourglass-outline',
     accent: 'warning' },
   verified: {
-    title: 'Verified',
-    subtitle: 'Your identity is confirmed. You have the verified seller badge.',
+    titleKey: 'statusScreen.hero.verified.title',
+    subtitleKey: 'statusScreen.hero.verified.subtitle',
     icon: 'checkmark-circle',
     accent: 'success' },
   rejected: {
-    title: 'Verification declined',
-    subtitle: 'Your submission could not be verified. Resubmit to try again.',
+    titleKey: 'statusScreen.hero.rejected.title',
+    subtitleKey: 'statusScreen.hero.rejected.subtitle',
     icon: 'close-circle-outline',
     accent: 'danger' },
   expired: {
-    title: 'Verification expired',
-    subtitle: 'A previously confirmed verification has lapsed. Renew to keep the verified badge.',
+    titleKey: 'statusScreen.hero.expired.title',
+    subtitleKey: 'statusScreen.hero.expired.subtitle',
     icon: 'time-outline',
     accent: 'warning' } };
 
@@ -522,7 +525,7 @@ function createStyles(colors: ThemeColors) {
     scrollContent: {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
-      paddingBottom: Space.xl },
+      paddingBottom: ChromeGeometry.screenBottomInset },
     statusHero: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -601,7 +604,7 @@ function createStyles(colors: ThemeColors) {
     timelineConnector: {
       width: StyleSheet.hairlineWidth,
       flex: 1,
-      minHeight: Space.md + Space.xs,
+      minHeight: Space.mdLg,
       marginTop: Space.xxs },
     timelineBody: {
       flex: 1,

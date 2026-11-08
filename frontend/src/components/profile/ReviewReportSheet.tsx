@@ -171,7 +171,7 @@ function createStyles(colors: ThemeColors) {
     reasonRow: {
       paddingVertical: Space.mdLg,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      minHeight: 52,
+      minHeight: Control.row,
       justifyContent: 'center' },
     reasonLabel: {
       fontSize: TypographyV2.bodyStrong.size,

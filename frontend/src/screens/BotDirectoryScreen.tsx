@@ -107,7 +107,7 @@ export default function BotDirectoryScreen({ navigation }: Props) {
             <AnimatedPressable
               onPress={() => navigation.navigate('BotBuilder', {})}
               style={styles.headerAction}
-              scaleValue={0.92}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
               accessibilityLabel={
@@ -165,7 +165,7 @@ export default function BotDirectoryScreen({ navigation }: Props) {
                 key={category}
                 onPress={() => setSelectedCategory(category)}
                 style={[styles.filterChip, selected && styles.filterChipSelected]}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="selection"
                 hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                 accessibilityRole="tab"
@@ -218,7 +218,7 @@ export default function BotDirectoryScreen({ navigation }: Props) {
                 <AnimatedPressable
                   onPress={() => navigation.navigate('BotDetail', { botId: agent.id })}
                   style={styles.agentRow}
-                  scaleValue={0.99}
+                  scaleValue={0.985}
                   hapticFeedback="light"
                   accessibilityRole="button"
                   accessibilityLabel={t('directory.viewA11y', { name: agent.name })}
@@ -290,7 +290,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center' },
   yourAgentsCopy: {
     flex: 1,
-    gap: Space.xs - 1 },
+    gap: Space.xxsXs },
   yourAgentsTitle: {
     color: colors.textPrimary,
     fontFamily: Typography.family.semibold,

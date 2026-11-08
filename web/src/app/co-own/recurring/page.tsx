@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cancelCoOwnRecurringOrder, createCoOwnRecurringOrder, fetchCoOwnAssets, fetchCoOwnRecurringOrders, type CoOwnRecurringOrder } from '@/lib/api/services/coown';
 import type { CoOwnAsset } from '@/lib/contracts/coown';
 import { gbp } from '@/components/coown/format';
+import { formatDate } from '@/lib/utils/format';
 
 const FREQUENCIES = [
   { value: 'weekly', label: 'Weekly' },
@@ -37,8 +38,8 @@ export default function CoOwnRecurringPage() {
   const [frequency, setFrequency] = useState<CoOwnRecurringOrder['frequency']>('weekly');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-
-  const selectedAsset = useMemo(() => assets.find((asset) => asset.id === assetId) ?? null, [assets, assetId]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   async function loadAssets(): Promise<CoOwnAsset[]> {
     const items: CoOwnAsset[] = [];
@@ -54,6 +55,21 @@ export default function CoOwnRecurringPage() {
     return items;
   }
 
+  async function load() {
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const [nextOrders, nextAssets] = await Promise.all([fetchCoOwnRecurringOrders(), loadAssets()]);
+      setOrders(nextOrders);
+      setAssets(nextAssets);
+      setAssetId((current) => current || nextAssets[0]?.id || '');
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
     void Promise.all([fetchCoOwnRecurringOrders(), loadAssets()])
       .then(([nextOrders, nextAssets]) => {
@@ -61,31 +77,26 @@ export default function CoOwnRecurringPage() {
         setAssets(nextAssets);
         setAssetId((current) => current || nextAssets[0]?.id || '');
       })
-      .catch(() => setMessage('Could not load recurring orders'));
+      .catch(() => setLoadError(true))
+      .finally(() => setLoading(false));
   }, []);
-
-  async function refresh() {
-    const [nextOrders, nextAssets] = await Promise.all([fetchCoOwnRecurringOrders(), loadAssets()]);
-    setOrders(nextOrders);
-    setAssets(nextAssets);
-  }
 
   async function create() {
     const amount = Number(units);
-    if (!assetId || !Number.isInteger(amount) || amount < 1) {
+    if (!assetId || !Number.isSafeInteger(amount) || amount < 1) {
       setMessage('Choose a market and a whole number of units');
       return;
     }
-    const capGbp = maxPrice ? Number(maxPrice) : undefined;
-    if (capGbp !== undefined && (!Number.isFinite(capGbp) || capGbp <= 0)) {
-      setMessage('Enter a valid GBP price cap');
+    const cap = maxPrice.trim();
+    if (cap && (!/^\d+(?:\.\d{1,2})?$/.test(cap) || !Number.isSafeInteger(Math.round(Number(cap) * 100)) || Number(cap) <= 0)) {
+      setMessage('Enter a price cap greater than zero, with up to 2 decimal places');
       return;
     }
     setBusy(true);
     setMessage('');
     try {
-      await createCoOwnRecurringOrder({ assetId, unitsPerExecution: amount, frequency, maxPriceGbpMinor: capGbp == null ? undefined : Math.round(capGbp * 100) });
-      await refresh();
+      const order = await createCoOwnRecurringOrder({ assetId, unitsPerExecution: amount, frequency, maxPriceGbpMinor: cap ? Math.round(Number(cap) * 100) : undefined });
+      setOrders((current) => [order, ...current.filter((item) => item.id !== order.id)]);
       setMessage('Recurring order scheduled');
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Could not schedule order');
@@ -99,7 +110,8 @@ export default function CoOwnRecurringPage() {
     setMessage('');
     try {
       await cancelCoOwnRecurringOrder(id);
-      await refresh();
+      setOrders((current) => current.map((order) => order.id === id ? { ...order, active: false } : order));
+      setMessage('Schedule cancelled');
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Could not cancel schedule');
     } finally {
@@ -108,11 +120,12 @@ export default function CoOwnRecurringPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10">
+    <main className="mx-auto max-w-page px-5 py-10">
       <p className="text-meta uppercase tracking-wide text-text-muted">Co-Own</p>
-      <h1 className="mt-1 text-3xl font-semibold text-text-primary">Recurring orders</h1>
-      <p className="mt-2 text-sm text-text-secondary">Scheduled co-own buys.</p>
+      <h1 className="mt-1 text-screen-title font-semibold text-text-primary">Recurring orders</h1>
+      <p className="mt-2 text-caption text-text-secondary">Scheduled co-own buys.</p>
       <p className="mt-1 text-meta text-text-muted">A scheduled buy runs at its next date when the market and your available balance meet the order rules. Each run is capped by current Co-Own policy.</p>
+      {loadError && <div role="alert" className="mt-6 flex flex-wrap items-center gap-3 text-caption text-danger-text">Could not load recurring orders. <button className={SECONDARY_BUTTON_CLASS} onClick={() => void load()}>Try again</button></div>}
       <div className="mt-6 grid gap-4">
         <label className="grid gap-1 text-meta text-text-secondary">Market
           <select className={INPUT_CLASS} value={assetId} onChange={(event) => setAssetId(event.target.value)}>
@@ -143,21 +156,21 @@ export default function CoOwnRecurringPage() {
             ))}
           </div>
         </fieldset>
-        <div><button className={`${PRIMARY_BUTTON_CLASS} w-full sm:w-auto`} disabled={busy || !assetId} onClick={() => void create()}>{busy ? 'Working…' : 'Schedule buy'}</button></div>
+        <div><button className={`${PRIMARY_BUTTON_CLASS} w-full sm:w-auto`} disabled={busy || loading || loadError || !assetId} onClick={() => void create()}>{busy ? 'Working…' : 'Schedule buy'}</button></div>
         {message && <p role="status" className="text-meta text-text-secondary">{message}</p>}
       </div>
       <section className="mt-10">
-        <h2 className="text-xl font-medium text-text-primary">Your schedules</h2>
-        {orders.length === 0 ? <p className="mt-3 text-sm text-text-muted">No recurring orders yet.</p> : <ul className="mt-4 grid gap-3">
+        <h2 className="text-section-title font-medium text-text-primary">Your schedules</h2>
+        {loading ? <p className="mt-3 text-meta text-text-muted">Loading schedules…</p> : loadError ? null : orders.length === 0 ? <p className="mt-3 text-meta text-text-muted">No recurring orders yet.</p> : <ul className="mt-4 grid gap-3">
           {orders.map((order) => {
             const asset = assets.find((candidate) => candidate.id === order.assetId);
             return <li key={order.id} className="rounded-md border border-border-subtle p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold text-text-primary">{asset?.title ?? order.assetId}</p>
-                  <p className="mt-1 text-sm text-text-secondary tnum">{formatUnits(order.unitsPerExecution)} units · {FREQUENCY_LABELS[order.frequency] ?? order.frequency} · next {new Date(order.nextExecutionAt).toLocaleDateString()}</p>
+                  <p className="mt-1 text-numeric-meta text-text-secondary tnum">{formatUnits(order.unitsPerExecution)} units · {FREQUENCY_LABELS[order.frequency] ?? order.frequency} · next {formatDate(order.nextExecutionAt)}</p>
                   <p className="mt-1 text-meta text-text-muted tnum">{formatUnits(order.executionsCount)} submitted · {order.active ? 'Active' : 'Cancelled'}</p>
-                  {order.lastExecutionStatus && <p className="mt-1 text-meta text-text-secondary">Last run {order.lastExecutionStatus}{order.lastExecutionAt ? ` · ${new Date(order.lastExecutionAt).toLocaleString()}` : ''}</p>}
+                  {order.lastExecutionStatus && <p className="mt-1 text-meta text-text-secondary">Last run {order.lastExecutionStatus}{order.lastExecutionAt ? ` · ${new Date(order.lastExecutionAt).toLocaleString('en-GB')}` : ''}</p>}
                   {order.lastExecutionError && <p role="alert" className="mt-1 text-meta text-danger-text">{order.lastExecutionError}</p>}
                 </div>
                 {order.active && <button className={SECONDARY_BUTTON_CLASS} disabled={busy} onClick={() => void cancel(order.id)}>Cancel schedule</button>}

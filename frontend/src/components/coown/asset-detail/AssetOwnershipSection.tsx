@@ -687,7 +687,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
-    minHeight: 56,
+    minHeight: Control.row,
   },
   offerBody: { flex: 1, gap: Space.xs },
   offerValue: {

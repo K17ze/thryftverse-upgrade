@@ -20,7 +20,6 @@
  *   - designTokens Stroke.emphasis (2pt) for selection borders only.
  *   - useHaptic `selection` for the tap acknowledgement.
  */
-
 import React from 'react';
 import { View, StyleSheet, ScrollView, Pressable, Image, Text } from 'react-native';
 import type { TransitionPreset } from './TransitionTypes';

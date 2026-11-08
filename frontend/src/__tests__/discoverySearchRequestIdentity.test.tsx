@@ -51,7 +51,6 @@ vi.mock('../services/searchHistory', () => ({
 vi.mock('../hooks/useHaptic', () => ({
   useHaptic: () => ({ light: vi.fn(), medium: vi.fn(), selection: vi.fn(), success: vi.fn() }),
 }));
-
 import { useDiscoverySearch } from '../hooks/discovery/useDiscoverySearch';
 
 const DEBOUNCE_MS = 180;

@@ -44,7 +44,6 @@ const CONTAIN_RATIO_DIVERGENCE = 1.8;
 const DOT_MAX_PAGES = 5;
 /** Swipe hint auto-dismiss delay (Agency Effect research, 2026). */
 const SWIPE_HINT_DELAY_MS = 2800;
-
 import { clamp, rubberBand as applyRubberBand } from '../../utils/posterPhysics';
 
 export interface LookMediaCarouselPage {

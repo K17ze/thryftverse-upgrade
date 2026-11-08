@@ -8,7 +8,6 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { FontFamily, LetterSpacing } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
-import { HapticPatterns } from '../../utils/hapticPatterns';
 import { formatCountdownSentence } from '../../utils/auctionDetailLogic';
 import { CommerceDetailStateDock } from '../commerce/detail';
 import { RootStackParamList } from '../../navigation/types';
@@ -185,7 +184,12 @@ export function AuctionDetailDock({
       </Text>
     ) : undefined;
 
-    // Reserve not met — seller can accept highest bid; others get discovery.
+    // Reserve not met — seller can accept highest bid or relist (the
+    // stateAction model's 'relist' verb was unreachable here: this
+    // branch owns the dock and never routed it). Relist takes the
+    // secondary slot — eBay's post-unsold grammar — and reuses the same
+    // CreateAuction listingId prefill the seller centre's unsold rows
+    // already navigate with.
     if (isReserveNotMet) {
       if (isSeller && auction.bidCount > 0) {
         return (
@@ -203,12 +207,47 @@ export function AuctionDetailDock({
             }}
             secondaryAction={auction.listingId
               ? {
-                  label: 'Manage',
-                  onPress: () => navigation.navigate('ManageListing', { itemId: auction.listingId!, listingKind: 'auction' }),
-                  accessibilityLabel: 'Manage this auction listing',
+                  label: 'Relist',
+                  onPress: () => {
+                    haptics.tap();
+                    navigation.navigate('CreateAuction', { listingId: auction.listingId! });
+                  },
+                  accessibilityLabel: 'Relist this auction',
                   primary: false,
                 }
               : undefined}
+          />
+        );
+      }
+      // No bids — the seller's honest next step is still relist (there
+      // is no highest bid to accept).
+      if (isSeller) {
+        return (
+          <CommerceDetailStateDock
+            stateBadge={postEndBadge}
+            value={terminalPrimaryText}
+            valueEquivalent={terminalEquivalentText ?? undefined}
+            valueLabel="Highest bid"
+            primaryAction={auction.listingId
+              ? {
+                  label: 'Relist',
+                  onPress: () => {
+                    haptics.tap();
+                    navigation.navigate('CreateAuction', { listingId: auction.listingId! });
+                  },
+                  accessibilityLabel: 'Relist this auction',
+                }
+              : {
+                  label: 'Seller centre',
+                  onPress: () => navigation.navigate('SellerAuctionCentre'),
+                  accessibilityLabel: 'Open seller auction centre',
+                }}
+            secondaryAction={{
+              label: 'Discover similar',
+              onPress: () => navigation.navigate('AuctionHome'),
+              accessibilityLabel: 'Discover similar auctions',
+              primary: false,
+            }}
           />
         );
       }
@@ -423,12 +462,14 @@ export function AuctionDetailDock({
           label: primaryLabel,
           onPress: () => {
             if (primaryType === 'placeBid' || primaryType === 'increaseBid' || primaryType === 'bidAgain') {
-              HapticPatterns.bidPlaced();
+              // Sheet-open press ack — bidPlaced is reserved for the
+              // confirmed commit inside BidSheet/PreBidSheet.
+              haptics.tap();
               openBidSheet();
             } else if (primaryType === 'placePreBid') {
               // Scheduled lot — the commit is an absentee pre-bid; the
               // sheet owns entry/review/submit and the withdraw path.
-              HapticPatterns.bidPlaced();
+              haptics.tap();
               openPreBidSheet();
             } else if (primaryType === 'watchAuction') {
               haptics.selection();
@@ -451,6 +492,16 @@ export function AuctionDetailDock({
             } else if (primaryType === 'viewPerformance') {
               haptics.tap();
               navigation.navigate('SellerAuctionCentre');
+            } else if (primaryType === 'relist') {
+              // G-06: the stateAction model can emit 'relist' for an
+              // unsold lot — route it to the create flow's listingId
+              // prefill so the seller re-lists the same item, not a copy.
+              haptics.tap();
+              if (auction.listingId) {
+                navigation.navigate('CreateAuction', { listingId: auction.listingId });
+              } else {
+                navigation.navigate('SellerAuctionCentre');
+              }
             }
           },
           loading: isSubmittingBid || isSubmittingPreBid || watchToggling,

@@ -30,7 +30,7 @@ export function SendSkeleton() {
         <Skeleton className="h-3 w-36" />
         <Skeleton className="mt-3 h-12 w-52" />
         <Skeleton className="mt-6 h-24 w-full rounded-lg" />
-        <Skeleton className="mt-8 h-13 w-full rounded-md" />
+        <Skeleton className="mt-8 h-12 w-full rounded-md" />
       </div>
     </div>
   );

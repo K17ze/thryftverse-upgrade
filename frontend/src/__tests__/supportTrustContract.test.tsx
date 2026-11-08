@@ -14,7 +14,6 @@
  *    re-fetch, the composer retry must dedupe before re-sending, and the
  *    ticket list must never mislabel an unknown backend status.
  */
-
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
@@ -79,7 +78,6 @@ vi.mock('../i18n/useAppTranslation', () => {
     }),
   };
 });
-
 import { SupportStateBanner } from '../components/supportconversation/SupportStateBanner';
 import {
   authorLabel,

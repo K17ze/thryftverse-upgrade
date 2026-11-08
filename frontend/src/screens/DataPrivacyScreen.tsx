@@ -25,7 +25,6 @@
  * The category list is no longer this screen's own. It is the same eight groups the export screen shows,
  * from frontend/src/lib/dataExportGroups.ts, so the journey says one thing about a person's data.
  */
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Linking } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';

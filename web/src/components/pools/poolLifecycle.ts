@@ -9,7 +9,12 @@
  *  - execute: POST /co-own/syndicates/:id/execute — organizer-only, on
  *    a funded pool; settles the pooled buy against the asset's primary
  *    allocation and records proportional member holdings.
- * 'dissolved' remains a status the backend sets, not a client action.
+ *  - dissolve: POST /co-own/syndicates/:id/dissolve — organizer recourse
+ *    (C1) on any still-open pool, funded included; refunds every member's
+ *    commitment to their wallet in the segments it was debited from.
+ *    Fixture pools can't dissolve — there is no escrow ledger to refund
+ *    against, so preview mode refuses honestly rather than marking a
+ *    pool dissolved without moving money.
  *
  * Fixture mode keeps the session-store posture: a contribution debits
  * the wallet's GBP pocket when it lands, so withdrawal is a real refund
@@ -156,7 +161,9 @@ export function usePoolLifecycle() {
      */
     async execute(pool: Syndicate): Promise<LifecycleResult> {
       if (DATA_MODE !== 'live') {
-        return { ok: false, reason: 'Pooled buys settle automatically in preview.' };
+        // Preview pools have no order book — the pooled buy is a manual
+        // organizer action on the live backend, never automatic.
+        return { ok: false, reason: 'Pooled buys can\u2019t be executed in preview.' };
       }
       try {
         const updated = await syndicatesService.executeSyndicate(pool.id);
@@ -166,6 +173,28 @@ export function usePoolLifecycle() {
         return {
           ok: false,
           reason: parseApiError(error, 'The pooled buy failed — try again.').message,
+        };
+      }
+    },
+
+    /**
+     * Organizer closes an open pool — funded included — and every
+     * member's escrowed commitment refunds in one transaction. Live
+     * only: fixture pools have no wallet ledger to refund against, so
+     * preview refuses instead of faking a dissolve.
+     */
+    async dissolve(pool: Syndicate): Promise<LifecycleResult> {
+      if (DATA_MODE !== 'live') {
+        return { ok: false, reason: 'Preview pools can\u2019t be dissolved.' };
+      }
+      try {
+        const updated = await syndicatesService.dissolveSyndicate(pool.id);
+        applyLiveUpdate(updated, false);
+        return { ok: true };
+      } catch (error) {
+        return {
+          ok: false,
+          reason: parseApiError(error, 'The pool could not be dissolved — try again.').message,
         };
       }
     },

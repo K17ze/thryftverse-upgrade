@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, RefreshControl, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
@@ -174,7 +175,7 @@ export default function PortfolioScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.textSecondary}

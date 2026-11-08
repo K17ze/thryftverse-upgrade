@@ -92,7 +92,7 @@ export function ConnectedAccountsView() {
     return (
       <div role="status" aria-busy aria-label="Loading connected accounts">
         {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-13 w-full rounded-none" />
+          <Skeleton key={i} className="h-12 w-full rounded-none" />
         ))}
       </div>
     );

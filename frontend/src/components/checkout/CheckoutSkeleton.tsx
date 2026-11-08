@@ -12,6 +12,12 @@ import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 // CheckoutSkeleton — matches the final checkout layout geometry so the
 // loading-to-populated transition has no layout shift. Per AGENTS.md §14:
 // "Skeletons should resemble the final layout."
+//
+// Static placeholders by design (same choice as CoOwnSkeletons and
+// ProductDetailSkeleton): geometry-matched `surfaceAlt` blocks on the
+// contract-paired CommerceLayout rungs, shimmer opt-in per surface — the
+// shared sweep grammar lives in flagship/skeleton/shimmerSweep.tsx
+// (UX-polish audit P1-2).
 export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
   const insets = useSafeAreaInsets();
   const skeletonStyles = useMemo(() => StyleSheet.create({

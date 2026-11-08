@@ -11,7 +11,6 @@ import { useCreator } from '../../studio/CreatorContext';
 import { useDrawingPersistence } from './useDrawingPersistence';
 import { drawingAuthoringSize, type DrawLayer } from './drawingViewport';
 import type { DrawingScene } from './DrawingCompositionStage';
-
 import { Control, Space } from '../../../theme/designTokens';
 interface DrawingWorkspaceAdapterProps {
   onClose: () => void;

@@ -129,8 +129,8 @@ export function ShopBoostSection({
                 <p className="tnum mt-1 text-meta text-text-muted">
                   {formatPrice(shopBoost.boost.chargedTodayMinor / 100)} charged
                   today · {formatPrice(shopBoost.boost.totalSpendGbp)} all time ·{' '}
-                  {shopBoost.boost.impressions.toLocaleString()} impressions ·{' '}
-                  {shopBoost.boost.clicks.toLocaleString()} taps
+                  {shopBoost.boost.impressions.toLocaleString('en-GB')} impressions ·{' '}
+                  {shopBoost.boost.clicks.toLocaleString('en-GB')} taps
                   {shopBoost.boost.exhaustedListings > 0
                     ? ` · ${shopBoost.boost.exhaustedListings} stopped — balance ran out`
                     : ''}

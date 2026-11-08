@@ -22,7 +22,6 @@ vi.mock('../hooks/useHaptic', () => ({
   useHaptic: () => ({ warning: vi.fn(), error: vi.fn(), impact: vi.fn(), selection: vi.fn(), success: vi.fn() }),
 }));
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => false }));
-
 import { CreatorDestructiveButton } from '../creator/controls/CreatorDestructiveButton';
 
 function render(element: React.ReactElement) {
@@ -38,7 +37,12 @@ function resolvedStyle(instance: TestRenderer.ReactTestInstance) {
 }
 
 function buttonView(tree: TestRenderer.ReactTestRenderer) {
-  return tree.root.findByType('ReanimatedView' as any);
+  // The component draws its box on the styled View inside the canonical AnimatedPressable
+  // (borderColor is dangerText in both resting and confirming states), not on a
+  // Reanimated primitive. Locate the real node the danger roles are applied to.
+  return tree.root.findAll(
+    (n) => typeof n.type === 'string' && resolvedStyle(n).borderColor === sentinel.dangerText,
+  )[0];
 }
 
 describe('CreatorDestructiveButton danger token roles', () => {
@@ -47,7 +51,7 @@ describe('CreatorDestructiveButton danger token roles', () => {
     const style = resolvedStyle(buttonView(tree));
     expect(style.backgroundColor).toBe('transparent');
     expect(style.borderColor).toBe(sentinel.dangerText);
-    const label = tree.root.findByType('ReanimatedText' as any);
+    const label = tree.root.findByType('Text' as any);
     expect(resolvedStyle(label).color).toBe(sentinel.dangerText);
   });
 
@@ -57,7 +61,7 @@ describe('CreatorDestructiveButton danger token roles', () => {
     const style = resolvedStyle(buttonView(tree));
     expect(style.backgroundColor).toBe(sentinel.danger);
     expect(style.borderColor).toBe(sentinel.dangerText);
-    const label = tree.root.findByType('ReanimatedText' as any);
+    const label = tree.root.findByType('Text' as any);
     expect(resolvedStyle(label).color).toBe(sentinel.textInverse);
   });
 

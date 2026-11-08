@@ -8,6 +8,7 @@ import {
 import { recoveryMediaMatches } from '../../core/projectStore/mediaReferenceWalker';
 import { CreatorDraftService } from '../../core/projectStore/drafts';
 import { ProjectStore, AssetRegistry, CrashJournal } from '../../core/projectStore';
+import { RecoveryJournalChangedError } from '../../core/projectStore/CrashJournal';
 import type { ProjectPackage } from '../../core/projectStore';
 import type { CreatorInitialMedia } from '../../../navigation/types';
 import type { JournalEntry } from '../../core/projectStore/projectTypes';
@@ -58,6 +59,7 @@ export function useProjectStore({
   const crashJournalRef = useRef<CrashJournal | null>(null);
   const projectIdRef = useRef<string | null>(null);
   const [hasPendingRecovery, setHasPendingRecovery] = useState(false);
+  const offeredRecoveryRef = useRef<JournalEntry | null>(null);
 
   // Deferred readiness — the store initializes asynchronously on mount.
   // A recovery action landing before init resolves awaits this deferred
@@ -95,7 +97,8 @@ export function useProjectStore({
         crashJournalRef.current = journal;
         // The store is ready — drain any recovery-model write that was
         // deferred while the journal was unwritable (scheduleWriteRetry).
-        void CreatorDraftService.flushPendingRecoveryWrites().catch(() => {});
+        await CreatorDraftService.flushPendingRecoveryWrites().catch(() => {});
+        if (!mounted) return;
         const pending = await journal.readRecoverable();
         if (!mounted || !pending) return;
         // A recovery model is bound to the session it was captured in —
@@ -110,6 +113,7 @@ export function useProjectStore({
           ? parseCreatorDocument(pending.data).document
           : undefined;
         if (pendingDoc && !recoveryMediaMatches(pendingDoc, incomingMediaUris)) return;
+        offeredRecoveryRef.current = pending;
         setHasPendingRecovery(true);
       } catch {
         // Project store is optional — AsyncStorage drafts remain the fallback.
@@ -139,6 +143,15 @@ export function useProjectStore({
       // already cleared by readRecoverable.
       const pending = await journal.readRecoverable();
       if (!pending) {
+        offeredRecoveryRef.current = null;
+        setHasPendingRecovery(false);
+        return;
+      }
+      // The prompt authorizes the snapshot that was shown, not a newer
+      // entry which may have replaced it while the user was deciding.
+      const offered = offeredRecoveryRef.current;
+      if (!offered || JSON.stringify(pending) !== JSON.stringify(offered)) {
+        offeredRecoveryRef.current = null;
         setHasPendingRecovery(false);
         return;
       }
@@ -153,7 +166,11 @@ export function useProjectStore({
       // stamp never blocks the restore itself.
       const stamped: JournalEntry = await journal
         .recordRecoveryAttempt(pending)
-        .catch(() => pending);
+        .catch((error: unknown) => {
+          if (error instanceof RecoveryJournalChangedError) throw error;
+          return pending;
+        });
+      offeredRecoveryRef.current = stamped;
       // Recover the interrupted document, never an unrelated recent project.
       // The journal revision may be newer than the last disk checkpoint.
       const snapshot = safeValidateDocument(stamped.data);
@@ -184,6 +201,13 @@ export function useProjectStore({
           return;
         }
       }
+      // Loading and media resolution can yield while a newer recovery model
+      // is written. Never apply the older snapshot after that replacement.
+      if (!journal.isCurrent(stamped)) {
+        offeredRecoveryRef.current = null;
+        setHasPendingRecovery(false);
+        return;
+      }
       setDocument(recovered);
       setIsDirty(true);
       // The next confirmed save checkpoints the journal, preserving retry
@@ -197,11 +221,24 @@ export function useProjectStore({
   const dismissRecovery = useCallback(async () => {
     await readyRef.current?.promise;
     const journal = crashJournalRef.current;
-    if (journal) {
-      void journal.checkpoint();
+    const offered = offeredRecoveryRef.current;
+    try {
+      if (journal && offered && !(await journal.commitIfCurrent(offered))) {
+        const latest = await journal.readRecoverable();
+        const latestDoc = latest?.data ? parseCreatorDocument(latest.data).document : undefined;
+        if (latest && (!draftId || latest.projectId === draftId) &&
+            (!latestDoc || recoveryMediaMatches(latestDoc, incomingMediaUris))) {
+          offeredRecoveryRef.current = latest;
+          return;
+        }
+      }
+    } catch {
+      // Retain the prompt so the user can retry a failed disk write.
+      return;
     }
+    offeredRecoveryRef.current = null;
     setHasPendingRecovery(false);
-  }, []);
+  }, [draftId, incomingMediaUris]);
 
   // ── Asset import via durable AssetRegistry ─────────────────────────
   // Copies a media file into project storage so it survives gallery deletion.

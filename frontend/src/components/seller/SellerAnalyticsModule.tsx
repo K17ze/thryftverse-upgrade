@@ -11,7 +11,6 @@
  * no fabricated zeros, no fake trends, no empty-state chrome. A flat
  * trend (|pct| < 0.5) reads as neutral "Flat", never green.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

@@ -6,7 +6,6 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
-
 import { useAppTheme } from '../theme/ThemeContext';
 import { Space, DockConstants } from '../theme/designTokens';
 import { AppIcon } from '../components/common/AppIcon';
@@ -39,7 +38,6 @@ import { specValidationOptions } from '../services/listingMediaSpec';
 import { useTaxonomy } from '../context/TaxonomyContext';
 import type { TemplateFields } from '../services/listingTemplatesApi';
 import type { PickerMode } from '../utils/sellScreenLogic';
-
 import ShippingPickerSheet from '../components/sell/ShippingPickerSheet';
 import { normaliseNativeTemplateFields } from '../components/sell/nativeTemplateFields';
 import { SellMediaSection } from '../components/sell/SellMediaSection';
@@ -385,7 +383,7 @@ export default function SellScreen() {
             size={IconSize.md}
             color="textPrimary"
             onPress={() => navigation.goBack()}
-            accessibilityLabel="Close and go back"
+            accessibilityLabel={tListing('create.a11y.closeAndGoBack')}
           />
           <Text style={[styles.navTitle, themed.navTitle]}>{t('listing.create.title')}</Text>
           {/* Transient "Saved" indicator — subtle checkmark that fades after
@@ -524,7 +522,6 @@ export default function SellScreen() {
             onOpenConditionPicker={() => openPicker('Condition')}
             price={price}
             onChangePrice={(v) => { handlePriceChange(v); setErrors((p) => ({ ...p, price: '' })); }}
-            currencySymbol={currencySymbol}
             currencyCode={currency.currencyCode}
             hasValidPrice={hasValidPrice}
             numericPrice={numericPrice}
@@ -583,7 +580,6 @@ export default function SellScreen() {
             onAcceptsOffersChange={setAcceptsOffers}
             minOfferPct={minOfferPct}
             onMinOfferPctChange={(v) => { setMinOfferPct(v.replace(/[^0-9]/g, '')); setErrors((p) => ({ ...p, minOfferPct: '' })); }}
-            currencySymbol={currencySymbol}
             hasValidPrice={hasValidPrice}
             numericPrice={numericPrice}
             hasDiscount={hasDiscount}

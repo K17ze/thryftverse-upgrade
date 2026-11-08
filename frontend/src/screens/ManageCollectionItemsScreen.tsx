@@ -14,7 +14,7 @@ import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, AspectRatio, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, AspectRatio, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -166,14 +166,14 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           {formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}
         </Text>
         <View>
-          <Pressable disabled={reordering||collection.itemIds.indexOf(item.id)===0} accessibilityRole="button" accessibilityLabel={`Move ${item.title} earlier`} onPress={()=>void reorder(item.id,-1)}><Text style={{color:colors.brand,padding:Space.xs}}>↑</Text></Pressable>
-          <Pressable disabled={reordering||collection.itemIds.indexOf(item.id)===collection.itemIds.length-1} accessibilityRole="button" accessibilityLabel={`Move ${item.title} later`} onPress={()=>void reorder(item.id,1)}><Text style={{color:colors.brand,padding:Space.xs}}>↓</Text></Pressable>
+          <Pressable style={styles.reorderBtn} hitSlop={HitSlop.around(Control.chromeCompact)} disabled={reordering||collection.itemIds.indexOf(item.id)===0} accessibilityRole="button" accessibilityLabel={`Move ${item.title} earlier`} onPress={()=>void reorder(item.id,-1)}><AppIcon concept="chevron-up" size="compact" color="brand" decorative /></Pressable>
+          <Pressable style={styles.reorderBtn} hitSlop={HitSlop.around(Control.chromeCompact)} disabled={reordering||collection.itemIds.indexOf(item.id)===collection.itemIds.length-1} accessibilityRole="button" accessibilityLabel={`Move ${item.title} later`} onPress={()=>void reorder(item.id,1)}><AppIcon concept="chevron-down" size="compact" color="brand" decorative /></Pressable>
         </View>
         <AnimatedPressable
           style={styles.removeBtn}
           onPress={() => handleRemove(item.id, item.title)}
           activeOpacity={0.7}
-          scaleValue={0.9}
+          scaleValue={0.97}
           hapticFeedback="light"
           accessibilityLabel="Remove from collection"
           accessibilityRole="button"
@@ -213,7 +213,7 @@ export default function ManageCollectionItemsScreen({ navigation, route }: Props
           style={[styles.addBtn, isAdding && styles.addBtnLoading]}
           onPress={() => void handleAdd(item.id)}
           activeOpacity={0.7}
-          scaleValue={0.9}
+          scaleValue={0.97}
           hapticFeedback="light"
           disabled={isAdding}
           accessibilityLabel={`Add ${item.title} to collection`}
@@ -365,15 +365,22 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       letterSpacing: TypographyV2.body.letterSpacing },
     removeBtn: {
-      width: Space.xl + Space.sm,
-      height: Space.xl + Space.sm,
+      width: Space.xlXxl,
+      height: Space.xlXxl,
+      borderRadius: Radius.md,
+      backgroundColor: 'transparent',
+      justifyContent: 'center',
+      alignItems: 'center' },
+    reorderBtn: {
+      width: Space.xlXxl,
+      height: Space.xl,
       borderRadius: Radius.md,
       backgroundColor: 'transparent',
       justifyContent: 'center',
       alignItems: 'center' },
     addBtn: {
-      width: Space.xl + Space.sm,
-      height: Space.xl + Space.sm,
+      width: Space.xlXxl,
+      height: Space.xlXxl,
       borderRadius: Radius.md,
       backgroundColor: 'transparent',
       justifyContent: 'center',

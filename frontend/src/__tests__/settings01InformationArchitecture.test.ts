@@ -181,6 +181,18 @@ describe('SETTINGS-01 — Settings information architecture, ownership and subpa
       expect(controlSrc).toContain('accountControl.exportTitle');
     });
 
+    it('makes the "Security, sessions, password" settings subtitle true', () => {
+      // SettingsAccountSection advertises AccountControl with
+      // rows.accountControlSubtitle = "Security, sessions, password" — the
+      // screen therefore routes to each owner surface (ChangePassword,
+      // TwoFactorSetup, AccountSecurity) instead of being an export-only
+      // dead end that contradicts the row's promise.
+      expect(controlSrc).toContain("navigate('ChangePassword')");
+      expect(controlSrc).toContain("navigate('TwoFactorSetup')");
+      expect(controlSrc).toContain("navigate('AccountSecurity')");
+      expect(controlSrc).toContain("navigate('DataExport')");
+    });
+
     it('does not surface unsupported deactivation in production UI', () => {
       // Per SETTINGS-MASTER §12.1: Remove unsupported Deactivate Account from
       // production UI. Do not replace it with "Coming soon" or "Not available."

@@ -29,7 +29,7 @@ export function InboxSyncBanner({ onRetry }: InboxSyncBannerProps) {
       <AnimatedPressable
         onPress={() => void onRetry()}
         activeOpacity={0.7}
-        scaleValue={0.95}
+        scaleValue={0.97}
         hapticFeedback="light"
         accessibilityLabel={t('inbox.retryLoad')}
         accessibilityRole="button"
@@ -67,7 +67,7 @@ export function InboxListingFilterBanner({ title, onShowAll }: InboxListingFilte
           onShowAll();
         }}
         activeOpacity={0.7}
-        scaleValue={0.95}
+        scaleValue={0.97}
         hapticFeedback="light"
         accessibilityLabel={t('inbox.showAllConversations')}
         accessibilityHint={t('inbox.showAllConversationsHint')}

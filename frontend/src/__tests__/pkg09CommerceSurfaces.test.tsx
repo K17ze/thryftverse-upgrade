@@ -419,7 +419,6 @@ vi.mock('expo-linear-gradient', () => ({
 }));
 
 // ── Imports under test (after mocks) ────────────────────────────────────────
-
 import LiveShoppingHomeScreen from '../screens/LiveShoppingHomeScreen';
 import { ClosetGrid } from '../components/myprofile/ClosetGrid';
 import { CheckoutFooter } from '../components/checkout/CheckoutFooter';

@@ -106,7 +106,6 @@ vi.mock('../components/EmptyState', () => ({
 vi.mock('../utils/imagePreloader', () => ({
   preloadCriticalImages: vi.fn(),
 }));
-
 import { PinterestMasonryGrid } from '../components/discover/PinterestMasonryGrid';
 
 // ── Fixtures ──

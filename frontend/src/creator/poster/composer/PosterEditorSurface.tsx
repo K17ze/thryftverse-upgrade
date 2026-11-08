@@ -13,7 +13,6 @@ import type { EdgeInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
 import type { PanGesture } from 'react-native-gesture-handler';
 import type { useAnimatedStyle } from 'react-native-reanimated';
-
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { RootStackParamList } from '../../../navigation/types';
 import type { CreatorPage } from '../../core/projectStore/composition';

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Control, LetterSpacing, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -69,6 +69,20 @@ function badgeColor(tone: BadgeTone, colors: ReturnType<typeof useAppTheme>['col
   }
 }
 
+/** Chip fill behind the badge — the `*Subtle` partner of `badgeColor`'s ink,
+ *  per the token contract that replaced `${color}NN` hex-alpha. Neutral
+ *  tones take `surfaceAlt`, the same quiet disc the thumb fallback uses on
+ *  this surface. */
+function badgeSubtleColor(tone: BadgeTone, colors: ReturnType<typeof useAppTheme>['colors']): string {
+  switch (tone) {
+    case 'brand': return colors.brandSubtle;
+    case 'success': return colors.successSubtle;
+    case 'warning': return colors.warningSubtle;
+    case 'danger': return colors.dangerSubtle;
+    default: return colors.surfaceAlt;
+  }
+}
+
 export function ChatListingContextBar({
   context,
   priceDisplay,
@@ -84,6 +98,7 @@ export function ChatListingContextBar({
 
   const badge = deriveStatusBadge(context);
   const badgeClr = badge ? badgeColor(badge.tone, colors) : colors.textMuted;
+  const badgeBg = badge ? badgeSubtleColor(badge.tone, colors) : colors.surfaceAlt;
 
   const handlePress = context.order && onPressOrder ? onPressOrder : onPress;
 
@@ -116,7 +131,7 @@ export function ChatListingContextBar({
       <AnimatedPressable
         onPress={handlePress}
         activeOpacity={0.7}
-        scaleValue={0.99}
+        scaleValue={0.985}
         hapticFeedback="light"
         accessibilityRole="button"
         // The row's label is what a screen reader hears for the whole row — the children's own
@@ -146,14 +161,14 @@ export function ChatListingContextBar({
           {standing ? (
             <View style={styles.standingRow}>
               <AppIcon name="star" variant="filled" size="micro" color={colors.warningText} />
-              <Text style={styles.standingText} numberOfLines={1} maxFontSizeMultiplier={2}>
+              <Text style={styles.standingText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {standing.phrase}
               </Text>
             </View>
           ) : null}
         </View>
         {badge && (
-          <View style={[styles.badge, { backgroundColor: `${badgeClr}1A` }]}>
+          <View style={[styles.badge, { backgroundColor: badgeBg }]}>
             <View style={[styles.badgeDot, { backgroundColor: badgeClr }]} />
             <Text style={[styles.badgeText, { color: badgeClr }]} numberOfLines={1}>
               {badge.label}

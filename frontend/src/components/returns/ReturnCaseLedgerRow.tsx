@@ -39,7 +39,6 @@
  * reader owes, that statement *is* the control: the same words, now pressable,
  * shown once.
  */
-
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

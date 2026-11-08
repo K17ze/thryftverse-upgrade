@@ -4,7 +4,6 @@
  * Pure presentation; all state lives in useGroupMembersAddFlow. Extracted
  * verbatim from GroupMembersScreen.
  */
-
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -12,6 +11,7 @@ import { AppIcon } from '../common/AppIcon';
 import { AppSearchBar } from '../ui/AppSearchBar';
 import { BodyEmphasis, Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createGroupMembersStyles } from './createGroupMembersStyles';
 import type { UserSearchResult } from '../../services/profileApi';
 import { HitSlop } from '../../theme/designTokens'
@@ -47,13 +47,14 @@ export function GroupMembersAddSection({
   onConfirm,
 }: GroupMembersAddSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = useMemo(() => createGroupMembersStyles(colors), [colors]);
 
   return (
     <View style={styles.addMembersSection}>
       <View style={styles.addMembersHeader}>
         <AppSearchBar
-          placeholder="Search by username..."
+          placeholder={t('create.searchPlaceholder')}
           value={addQuery}
           onChangeText={onAddQueryChange}
           onClear={() => onAddQueryChange('')}
@@ -63,9 +64,9 @@ export function GroupMembersAddSection({
           onPress={onCancel}
           hitSlop={HitSlop.around(IconSize.compact)}
           accessibilityRole="button"
-          accessibilityLabel="Cancel add members"
+          accessibilityLabel={t('add.cancelA11y')}
         >
-          <Text style={styles.cancelText}>Cancel</Text>
+          <Text style={styles.cancelText}>{t('common:buttons.cancel')}</Text>
         </Pressable>
       </View>
 
@@ -77,12 +78,12 @@ export function GroupMembersAddSection({
 
       {!isSearching && searchError ? (
         <Caption color={colors.dangerText} style={styles.searchStatusText}>
-          {isOffline ? 'You are offline. ' : ''}{searchError}
+          {isOffline ? `${t('common:states.youAreOffline')} ` : ''}{searchError}
         </Caption>
       ) : null}
 
       {!isSearching && hasSearched && searchResults.length === 0 && !searchError ? (
-        <Caption color={colors.textMuted} style={styles.searchStatusText}>No users found.</Caption>
+        <Caption color={colors.textMuted} style={styles.searchStatusText}>{t('add.noUsers')}</Caption>
       ) : null}
 
       {!isSearching && searchResults.length > 0 && (
@@ -95,7 +96,7 @@ export function GroupMembersAddSection({
                   onPress={() => onToggleSelect(user.id)}
                   style={styles.searchResultRow}
                   accessibilityRole="button"
-                  accessibilityLabel={`Select ${user.displayName ?? user.username}`}
+                  accessibilityLabel={t('create.selectA11y', { name: user.displayName ?? user.username })}
                 >
                   <View style={[styles.memberAvatarV2, { backgroundColor: colors.surfaceAlt }]}>
                     <Text style={styles.memberAvatarTextV2}>
@@ -126,14 +127,14 @@ export function GroupMembersAddSection({
           scaleValue={0.97}
           hapticFeedback="medium"
           accessibilityRole="button"
-          accessibilityLabel="Add selected members"
+          accessibilityLabel={t('add.addSelected')}
           style={styles.addConfirmBtn}
         >
           {isAdding ? (
             <ActivityIndicator size="small" color={colors.surface} />
           ) : (
             <Text style={styles.addConfirmText}>
-              Add {selectedToAdd.size} member{selectedToAdd.size === 1 ? '' : 's'}
+              {t('add.addCount', { count: selectedToAdd.size })}
             </Text>
           )}
         </AnimatedPressable>

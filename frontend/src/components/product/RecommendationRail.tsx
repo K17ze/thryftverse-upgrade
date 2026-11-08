@@ -131,8 +131,8 @@ export function RecommendationRail({
   // objects in the first viewport. Height is derived from width via the 3:4
   // ratio so the frame always matches the image crop.
   const cardWidth = isComplementary
-    ? (screenWidth - Space.xl - Space.md) / 2.0
-    : (screenWidth - Space.xl - Space.md) / 2.15;
+    ? (screenWidth - Space.md) / 2.0
+    : (screenWidth - Space.md) / 2.15;
   const cardHeight = Math.round(cardWidth / AspectRatio.portrait);
   const showAccent = isPersonalised;
 

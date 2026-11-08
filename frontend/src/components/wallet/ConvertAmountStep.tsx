@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { HitSlop } from '../../theme/designTokens';
 import { useHaptic } from '../../hooks/useHaptic';

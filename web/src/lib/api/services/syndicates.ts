@@ -47,7 +47,15 @@ import type {
 
 type SyndicateMemberApi = CoOwnSyndicateMemberContract;
 type SyndicateExecutionApi = CoOwnSyndicateExecutionContract;
-type SyndicateApi = CoOwnSyndicateReadContract;
+/** The shared contract predates the C1 lifecycle columns — the wire
+ *  parser passes unknown keys through, so the deadline/funded-price
+ *  fields are typed here at the boundary instead of editing
+ *  packages/contracts (outside this change's ownership). */
+type SyndicateApi = CoOwnSyndicateReadContract & {
+  fundingDeadline?: string | null;
+  executionDeadline?: string | null;
+  fundedPriceGbp?: number | null;
+};
 
 // ── Boundary mapping — parse once here, never in components ───────────
 
@@ -92,6 +100,9 @@ function mapSyndicate(row: SyndicateApi): Syndicate {
     members: (row.members ?? []).map(mapMember),
     executions: (row.executions ?? []).map(mapExecution),
     createdAt: String(row.createdAt),
+    fundingDeadline: row.fundingDeadline ?? null,
+    executionDeadline: row.executionDeadline ?? null,
+    fundedPriceGbp: row.fundedPriceGbp ?? null,
   };
 }
 
@@ -252,6 +263,18 @@ export async function withdrawFromSyndicate(
 export async function executeSyndicate(syndicateId: string): Promise<Syndicate> {
   const payload = parseCoOwnSyndicateResponse<SyndicateApi>(await fetchJson<unknown>(
     `/co-own/syndicates/${encodeURIComponent(syndicateId)}/execute`,
+    { method: 'POST' },
+    { maxRetries: 0 },
+  ));
+  return mapSyndicate(payload.syndicate);
+}
+
+/** POST /co-own/syndicates/:id/dissolve — organizer recourse (C1):
+ *  closes an open pool (funded included) and refunds every member's
+ *  commitment to their wallet in the segments it was debited from. */
+export async function dissolveSyndicate(syndicateId: string): Promise<Syndicate> {
+  const payload = parseCoOwnSyndicateResponse<SyndicateApi>(await fetchJson<unknown>(
+    `/co-own/syndicates/${encodeURIComponent(syndicateId)}/dissolve`,
     { method: 'POST' },
     { maxRetries: 0 },
   ));

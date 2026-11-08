@@ -82,7 +82,6 @@ vi.mock('../hooks/useHaptic', () => ({
 // i18n initialises on import (expo-localization is mocked in setup.ts);
 // the real 'profile' namespace resource drives the rendered copy.
 import '../i18n/i18n';
-
 import { fetchUserPublicMoodboards, type Moodboard } from '../services/moodboardApi';
 import {
   moodboardsToBoardItems,

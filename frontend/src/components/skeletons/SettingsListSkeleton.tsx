@@ -6,7 +6,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 
 function SettingsRow() {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, paddingVertical: Space.sm + Space.xs, gap: Space.sm + Space.xs }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: Space.md, paddingVertical: Space.smMd, gap: Space.smMd }}>
       <SkeletonLoader width={Control.hit} height={Control.hit} borderRadius={Radius.full} />
       <View style={{ flex: 1, gap: Space.xs / 4 }}>
         <SkeletonLoader width="55%" height={TypographyV2.bodyStrong.size} borderRadius={Radius.sm} />

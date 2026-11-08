@@ -15,7 +15,6 @@
  * the options scroll under a fixed title so eight reasons do not compress into
  * half-height rows.
  */
-
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet, type BottomSheetVariant } from '../BottomSheet';
@@ -78,7 +77,7 @@ export function ChatReportReasonSheet({
           style={styles.cancelRow}
           onPress={onDismiss}
           activeOpacity={0.72}
-          scaleValue={0.995}
+          scaleValue={0.985}
           accessibilityRole="button"
           accessibilityLabel={cancelLabel}
         >
@@ -92,7 +91,7 @@ export function ChatReportReasonSheet({
           style={[styles.reasonRow, index < rows.length - 1 && styles.reasonSeparator]}
           onPress={() => choose(reason.key)}
           activeOpacity={0.68}
-          scaleValue={0.99}
+          scaleValue={0.985}
           hapticFeedback="selection"
           accessibilityRole="button"
           accessibilityLabel={t(reason.labelKey)}

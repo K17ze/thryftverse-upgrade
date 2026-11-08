@@ -9,7 +9,6 @@
  * pinned issue navigator at the bottom. One radius grammar, one stroke
  * grammar, one press feedback, full state coverage.
  */
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,

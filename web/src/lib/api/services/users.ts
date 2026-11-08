@@ -12,6 +12,11 @@ import {
   type UserTransactionApi,
 } from '../mappers';
 import type { Review, Transaction, User } from '@/lib/contracts/domain';
+import type {
+  BlockedUserEntry as ContractBlockedUserEntry,
+  FollowListUser as ContractFollowListUser,
+  UpdateProfileInput,
+} from '../../../../../packages/contracts/profile';
 
 export interface PublicProfile {
   user: User;
@@ -218,31 +223,9 @@ export async function fetchUserReviews(
 // settings → Personal info uses this; public profile fields go through the
 // same endpoint on mobile.
 
-export interface UpdateMyProfileInput {
-  displayName?: string;
-  username?: string;
-  bio?: string;
-  location?: string;
-  website?: string;
-  pronouns?: string;
-  gender?: string;
-  /** AI-generated-content creator flag (PATCH /users/me, backend
-   *  users.ts:165). */
-  isAiCreator?: boolean;
-  /** Contact phone — editable from settings → Personal info. */
-  phone?: string;
-  /** Legacy URL path — the backend only accepts a URL that resolves to
-   *  the caller's own upload_finalizations row (else 422 MEDIA_NOT_OWNED).
-   *  Null clears the field. New uploads should go through
-   *  avatarAssetId/coverAssetId below. */
-  avatar?: string | null;
-  coverPhoto?: string | null;
-  /** Verified-asset path (preferred, backend users.ts:177-178): the
-   *  mediaAssets id returned by uploads.finalize — the server resolves
-   *  the canonical URL after checking ownership + publishable state. */
-  avatarAssetId?: string;
-  coverAssetId?: string;
-}
+/** PATCH /users/me input — the canonical contract
+ *  (packages/contracts/profile UpdateProfileInput). */
+export type UpdateMyProfileInput = UpdateProfileInput;
 
 export async function updateMyProfile(input: UpdateMyProfileInput): Promise<void> {
   await fetchJson('/users/me', {
@@ -315,14 +298,9 @@ export function unrestrictUser(userId: string) {
 /** GET /users/me/blocked-users — the viewer's blocked list (mobile
  *  getBlockedUsers). The platform enforces blocks server-side; this list
  *  is the management surface's truth. */
-export interface BlockedUserEntry {
-  userId: string;
-  username: string;
-  displayName: string | null;
-  avatarUrl: string | null;
-  blockedAt: string;
-  reason: string | null;
-}
+/** GET /users/me/blocked-users row — canonical contract
+ *  (packages/contracts/profile BlockedUserEntry). */
+export type BlockedUserEntry = ContractBlockedUserEntry;
 
 export async function fetchBlockedUsers(
   signal?: AbortSignal,
@@ -347,19 +325,12 @@ export async function fetchFollowingIds(userId: string, signal?: AbortSignal): P
 
 // ── Follow lists (mobile profileApi.fetchFollowers / fetchFollowing) ──────────
 
-export interface FollowListUser {
-  id: string;
-  username: string;
-  displayName: string | null;
-  avatar: string | null;
-  /** Whether the authenticated viewer currently follows this row. */
-  isFollowing?: boolean;
-  /** Whether the viewer and this row follow each other. Declared for
-   *  contract parity with mobile; the backend doesn't emit it yet. */
-  isMutual?: boolean;
-  /** Verified marker — absent today; readers must stay fail-closed. */
+/** Follow-list row — canonical contract (packages/contracts/profile
+ *  FollowListUser) plus the web-only `isVerified` hint (absent today;
+ *  readers must stay fail-closed). */
+export type FollowListUser = ContractFollowListUser & {
   isVerified?: boolean;
-}
+};
 
 async function fetchFollowList(
   userId: string,

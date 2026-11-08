@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { Control, FontFamily, HitSlop, Space, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { IconSize } from '../../theme/iconTokens';
 
@@ -26,7 +26,7 @@ function CheckoutPartialDataBannerBase({ icon, message, actionLabel, onAction }:
   return (
     <View style={styles.banner}>
       <AppIcon name={icon} size="sm" color="warningText" decorative />
-      <Text style={styles.message} numberOfLines={3} maxFontSizeMultiplier={2}>
+      <Text style={styles.message} numberOfLines={3} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {message}
       </Text>
       <Pressable
@@ -37,7 +37,7 @@ function CheckoutPartialDataBannerBase({ icon, message, actionLabel, onAction }:
         accessibilityLabel={actionLabel}
         accessibilityHint="Retry loading the missing checkout details"
       >
-        <Text style={styles.actionText} maxFontSizeMultiplier={2}>{actionLabel}</Text>
+        <Text style={styles.actionText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{actionLabel}</Text>
       </Pressable>
     </View>
   );

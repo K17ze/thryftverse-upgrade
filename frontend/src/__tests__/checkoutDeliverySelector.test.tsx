@@ -9,7 +9,7 @@ vi.mock('react-native', () => {
   const Pressable = ({ disabled, onPress, ...props }: Record<string, unknown>) => ReactModule.createElement('Pressable', {
     ...props, disabled, onPress: disabled ? undefined : onPress,
   });
-  return { View: 'View', Text: 'Text', Pressable, StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 } };
+  return { View: 'View', Text: 'Text', Pressable, StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 }, Platform: { OS: 'android', select: (o: Record<string, unknown>) => o.android ?? o.default }, I18nManager: { isRTL: false } };
 });
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors }) }));
 vi.mock('../hooks/useFormattedPrice', () => ({ useFormattedPrice: () => ({ formatFromFiat: (value: number) => `£${value.toFixed(2)}` }) }));
@@ -22,7 +22,7 @@ vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (ke
 }[key] ?? key) }) }));
 vi.mock('../i18n', () => ({ t: (key: string) => ({
   'checkout.postage.default.label': 'Standard delivery', 'checkout.postage.default.eta': 'Estimated delivery',
-}[key] ?? key) }));
+}[key] ?? key), EN_TRANSLATIONS: {}, ES_TRANSLATION_PATCH: {}, FR_TRANSLATION_PATCH: {}, DE_TRANSLATION_PATCH: {}, maintainedOverridesFor: () => ({}) }));
 vi.mock('../components/BottomSheet', () => {
   const ReactModule = require('react');
   return { BottomSheet: ({ children, ...props }: { children: React.ReactNode }) => ReactModule.createElement('BottomSheet', props, children) };
@@ -31,7 +31,6 @@ vi.mock('@expo/vector-icons', () => {
   const ReactModule = require('react');
   return { Ionicons: ({ name }: { name: string }) => ReactModule.createElement('Icon', { name }) };
 });
-
 import { Pressable, Text } from 'react-native';
 import { BottomSheet } from '../components/BottomSheet';
 import { CheckoutDeliverySelector } from '../components/checkout/CheckoutDeliverySelector';

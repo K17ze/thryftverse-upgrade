@@ -15,7 +15,6 @@
  * - Tap a memory to read it in full and forget it
  * - Full state coverage: loading / error / empty / populated / syncing
  */
-
 import React from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';

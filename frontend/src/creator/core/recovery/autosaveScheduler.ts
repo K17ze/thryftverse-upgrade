@@ -30,8 +30,8 @@
  */
 
 export interface AutosaveSchedulerOptions {
-  /** Persist the current working document. May be async. */
-  onSave: () => void | Promise<void>;
+  /** Persist the current working document. Return `deferred` when it is temporarily blocked. */
+  onSave: () => void | 'deferred' | 'rerun' | Promise<void | 'deferred' | 'rerun'>;
   /** Idle debounce after the last edit. Default 4000 (4s). */
   idleMs?: number;
   /**
@@ -84,6 +84,8 @@ export class AutosaveScheduler {
   private retryTimer: unknown = null;
   private retries = 0;
   private inFlight = false;
+  private deferred = false;
+  private deferredWakeRequested = false;
   private disposed = false;
 
   constructor(options: AutosaveSchedulerOptions) {
@@ -120,6 +122,7 @@ export class AutosaveScheduler {
   noteEdit(): void {
     if (this.disposed) return;
     this.dirty = true;
+    if (this.deferred) return;
     if (this.inFlight) {
       // The save in flight already captured its revision — this edit
       // needs a trailing pass once it settles.
@@ -138,6 +141,20 @@ export class AutosaveScheduler {
   requestSaveNow(): void {
     if (this.disposed) return;
     this.dirty = true;
+    if (this.deferred) return;
+    this.flush();
+  }
+
+  /** Resume a parked save after its external blocker is known to be gone. */
+  wakeDeferred(): void {
+    if (this.disposed) return;
+    if (this.inFlight) {
+      this.deferredWakeRequested = true;
+      return;
+    }
+    if (!this.deferred) return;
+    this.deferred = false;
+    this.dirty = true;
     this.flush();
   }
 
@@ -148,6 +165,8 @@ export class AutosaveScheduler {
    */
   markClean(): void {
     this.dirty = false;
+    this.deferred = false;
+    this.deferredWakeRequested = false;
     this.retries = 0;
     this.cancelTimer('idleTimer');
     this.cancelTimer('capTimer');
@@ -178,7 +197,38 @@ export class AutosaveScheduler {
     this.inFlight = true;
     void Promise.resolve()
       .then(() => this.onSave())
-      .then(() => {
+      .then((outcome) => {
+        if (outcome === 'rerun') {
+          // The save covered an older document identity; pick up the
+          // current document once this serialization slot is released.
+          this.retries = 0;
+          this.deferred = false;
+          this.rerunRequested = false;
+          this.deferredWakeRequested = false;
+          if (this.dirty) {
+            this.arm('idleTimer', this.idleMs, () => this.flush());
+            this.armCap();
+          }
+          return;
+        }
+        if (outcome === 'deferred') {
+          // A temporary veto (for example, a draft inside its delete-undo
+          // window) is neither a successful save nor a storage failure. Keep
+          // dirty state but do not spend the failure retry budget. An explicit
+          // wake-up or a later edit will try again.
+          this.retries = 0;
+          this.deferred = true;
+          this.rerunRequested = false;
+          if (this.deferredWakeRequested) {
+            this.deferredWakeRequested = false;
+            this.deferred = false;
+            this.arm('idleTimer', this.idleMs, () => this.flush());
+            this.armCap();
+          }
+          return;
+        }
+        this.deferred = false;
+        this.deferredWakeRequested = false;
         this.retries = 0;
         this.onSaved?.();
         if (this.rerunRequested) {

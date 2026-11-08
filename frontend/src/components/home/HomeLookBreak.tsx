@@ -3,9 +3,9 @@ import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FeedLayout } from '../../theme/designTokens';
+import { Space, Radius } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -28,16 +28,19 @@ export interface HomeLookBreakLook {
 export interface HomeLookBreakProps {
   looks: HomeLookBreakLook[];
   windowWidth: number;
+  /** Content-container inset = edge rail − per-cell pad; widened by the
+   *  window gutter (eBay EBAY-003) on medium/expanded windows. */
+  gridInset: number;
 }
 
-export function HomeLookBreak({ looks, windowWidth }: HomeLookBreakProps) {
+export function HomeLookBreak({ looks, windowWidth, gridInset }: HomeLookBreakProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const navigation = useNavigation<NavT>();
 
   return (
-    <View style={[styles.flashListItem, { width: windowWidth - FeedLayout.gridContentInset * 2 }]}>
+    <View style={[styles.flashListItem, { width: windowWidth - gridInset * 2 }]}>
       <View style={styles.inner}>
         <View style={styles.headerRow}>
           <Text style={styles.headerLabel} maxFontSizeMultiplier={1.4}>
@@ -62,7 +65,7 @@ export function HomeLookBreak({ looks, windowWidth }: HomeLookBreakProps) {
               />
               {look.taggedCount && look.taggedCount > 0 ? (
                 <View style={styles.taggedBadge}>
-                  <Text style={styles.taggedBadgeText} maxFontSizeMultiplier={2}>
+                  <Text style={styles.taggedBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {look.taggedCount} items
                   </Text>
                 </View>

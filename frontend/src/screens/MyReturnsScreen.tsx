@@ -51,9 +51,9 @@
  * deciding an appeal, or to money already on its way offers no control, and says so
  * by offering nothing.
  */
-
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -77,6 +77,7 @@ import {
   type ReturnCaseListItem,
 } from '../services/returnsApi';
 import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 /** A page is the number of cases a person can actually read at once, not the
  *  server's ceiling. What is beyond it is reached by continuing the list, so a
@@ -87,6 +88,7 @@ export default function MyReturnsScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('returns');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { isOffline } = useConnectivity();
 
@@ -183,11 +185,11 @@ export default function MyReturnsScreen() {
     } catch {
       // The rows already loaded stay on screen. What failed is one page, and it
       // is stated as one page, where the reader would ask for it again.
-      setPaginationError('Couldn’t load more returns.');
+      setPaginationError(t('loadMoreFailed'));
     } finally {
       setIsLoadingMoreSynced(false);
     }
-  }, [setIsLoadingMoreSynced]);
+  }, [setIsLoadingMoreSynced, t]);
 
   const handleLoadMore = useCallback(() => {
     if (!hasMore) return;
@@ -248,7 +250,7 @@ export default function MyReturnsScreen() {
     // account of what has happened on this return is part of reading it, and picking
     // one field out of a response is how a record goes missing.
     loadCase: getReturnCaseById,
-    caseGoneMessage: 'This return is no longer on your account.',
+    caseGoneMessage: t('caseGone'),
     onAccepted: () => load('refresh'),
   });
 
@@ -258,9 +260,9 @@ export default function MyReturnsScreen() {
         <EmptyState
           icon="cloud-offline-outline"
           density="compact"
-          title="Couldn’t load your returns"
-          subtitle="Your returns are on your account. This read is what failed."
-          ctaLabel="Try again"
+          title={t('emptyLoadTitle')}
+          subtitle={t('emptyLoadSubtitle')}
+          ctaLabel={t('tryAgain')}
           onCtaPress={() => void load('initial')}
         />
       );
@@ -269,14 +271,14 @@ export default function MyReturnsScreen() {
       <EmptyState
         icon="return-down-back-outline"
         density="compact"
-        title="No returns"
-        subtitle="Nothing you’ve bought is in a returns process."
-        hint="A return is opened from the order it belongs to."
-        ctaLabel="View orders"
+        title={t('emptyTitle')}
+        subtitle={t('emptySubtitle')}
+        hint={t('emptyHint')}
+        ctaLabel={t('emptyCta')}
         onCtaPress={() => navigation.navigate('MyOrders')}
       />
     );
-  }, [load, loadFailed, navigation]);
+  }, [load, loadFailed, navigation, t]);
 
   const renderListFooter = useCallback(() => {
     if (isLoadingMore) {
@@ -292,10 +294,10 @@ export default function MyReturnsScreen() {
             onPress={() => void loadMore()}
             hitSlop={HitSlop.around(IconSize.micro)}
             accessibilityRole="button"
-            accessibilityLabel="Try loading more returns"
-            accessibilityHint="Repeats the page of returns that failed to load"
+            accessibilityLabel={t('retryA11y')}
+            accessibilityHint={t('retryHint')}
           >
-            <Text style={styles.staleRetry}>Retry</Text>
+            <Text style={styles.staleRetry}>{t('retry')}</Text>
           </Pressable>
         </View>
       );
@@ -308,10 +310,10 @@ export default function MyReturnsScreen() {
           style={({ pressed }) => [styles.loadMoreRow, pressed && styles.loadMoreRowPressed]}
           onPress={() => void loadMore()}
           accessibilityRole="button"
-          accessibilityLabel="Load more returns"
-          accessibilityHint={`Adds the next ${PAGE_SIZE} returns to this list`}
+          accessibilityLabel={t('loadMoreA11y')}
+          accessibilityHint={t('loadMoreHint', { count: PAGE_SIZE })}
         >
-          <Text style={styles.loadMoreText}>Load more returns</Text>
+          <Text style={styles.loadMoreText}>{t('loadMore')}</Text>
         </Pressable>
       );
     }
@@ -321,17 +323,17 @@ export default function MyReturnsScreen() {
       // better.
       return (
         <View style={styles.footerEnd}>
-          <Text style={styles.footerEndText}>That’s every return on this account.</Text>
+          <Text style={styles.footerEndText}>{t('endOfList')}</Text>
         </View>
       );
     }
     return null;
-  }, [hasMore, isLoadingMore, items.length, loadMore, paginationError, styles]);
+  }, [hasMore, isLoadingMore, items.length, loadMore, paginationError, styles, t]);
 
   return (
     <View style={styles.container}>
       <ScreenHeader
-        title="Returns"
+        title={t('title')}
         variant="large"
         onBack={() => navigation.goBack()}
         style={{
@@ -348,9 +350,9 @@ export default function MyReturnsScreen() {
       {counts && counts.openTotal > 0 ? (
         <View style={styles.summaryRow}>
           <Text style={styles.summaryText}>
-            {counts.openTotal === 1 ? '1 open return' : `${counts.openTotal} open returns`}
+            {t('summaryOpen', { count: counts.openTotal })}
             {counts.awaitingViewerCount
-              ? ` · ${counts.awaitingViewerCount} waiting on you`
+              ? t('summaryWaiting', { count: counts.awaitingViewerCount })
               : ''}
           </Text>
         </View>
@@ -362,14 +364,14 @@ export default function MyReturnsScreen() {
 
       {!isOffline && refreshFailed && items.length > 0 ? (
         <View style={styles.staleRow}>
-          <Text style={styles.staleText}>Couldn’t refresh — showing what was loaded</Text>
+          <Text style={styles.staleText}>{t('staleText')}</Text>
           <Pressable
             onPress={() => void load('refresh')}
             hitSlop={HitSlop.around(IconSize.micro)}
             accessibilityRole="button"
-            accessibilityLabel="Retry refreshing your returns"
+            accessibilityLabel={t('refreshRetryA11y')}
           >
-            <Text style={styles.staleRetry}>Retry</Text>
+            <Text style={styles.staleRetry}>{t('retry')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -397,7 +399,7 @@ export default function MyReturnsScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={() => void load('refresh')}
             tintColor={colors.textSecondary}

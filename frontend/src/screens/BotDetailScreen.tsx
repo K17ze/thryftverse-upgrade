@@ -337,7 +337,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                 onPress={() => navigation.navigate('BotBuilder', { botId: bot.id })}
                 style={styles.headerAction}
                 activeOpacity={0.68}
-                scaleValue={0.92}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
                 accessibilityLabel={t('myBots.editA11y')}
@@ -349,7 +349,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
         />
       }
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.identity}>
           <View style={styles.identityIcon}>
             <AgentIcon
@@ -443,7 +443,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                   onPress={handleClearPlayground}
                   style={styles.clearButton}
                   activeOpacity={0.68}
-                  scaleValue={0.96}
+                  scaleValue={0.97}
                   hapticFeedback="light"
                   accessibilityRole="button"
                   accessibilityLabel={t('detail.clearPlayground')}
@@ -454,7 +454,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
             </View>
 
             {playgroundTurns.length > 0 ? (
-              <ScrollView
+              <ScrollView keyboardShouldPersistTaps="handled"
                 ref={scrollRef}
                 style={styles.transcript}
                 contentContainerStyle={styles.transcriptContent}
@@ -528,7 +528,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                   (!playgroundMessage.trim() || playgroundLoading) && styles.sendButtonDisabled,
                 ]}
                 activeOpacity={0.68}
-                scaleValue={0.92}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="button"
                 accessibilityLabel={t('detail.runTest')}
@@ -581,7 +581,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                         onPress={() => handleRollback(version.id, version.versionNumber)}
                         style={styles.rollbackButton}
                         activeOpacity={0.68}
-                        scaleValue={0.96}
+                        scaleValue={0.97}
                         hapticFeedback="light"
                         accessibilityRole="button"
                         accessibilityLabel={t('detail.rollbackA11y', { version: version.versionNumber })}
@@ -642,7 +642,7 @@ function createStyles(colors: ThemeColors) {
   skeletonIdentity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + Space.xs },
+    gap: Space.smMd },
   skeletonIdentityCopy: {
     flex: 1 },
   skeletonSection: {
@@ -659,7 +659,7 @@ function createStyles(colors: ThemeColors) {
   identity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm + Space.xs,
+    gap: Space.smMd,
     paddingTop: Space.sm },
   identityIcon: {
     width: Control.hit,

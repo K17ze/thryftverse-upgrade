@@ -41,7 +41,7 @@ function MatrixRow({
   onPref: (channel: NotifChannel, key: NotificationPrefKey, v: boolean) => void;
 }) {
   return (
-    <div className="flex min-h-13 items-center gap-2 px-4 py-2.5 sm:px-5">
+    <div className="flex min-h-12 items-center gap-2 px-4 py-2.5 sm:px-5">
       <div className="min-w-0 flex-1">
         <p className="text-body text-text-primary">{def.label}</p>
         <p className="clamp-1 text-caption text-text-muted">{def.sub}</p>

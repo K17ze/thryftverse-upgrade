@@ -19,7 +19,7 @@ export function createCreatorAnalyticsStyles(colors: ThemeColors) {
     periodRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.sm + Space.xs },
+      gap: Space.smMd },
     periodTab: {
       alignItems: 'center',
       paddingVertical: Space.xs,
@@ -92,7 +92,7 @@ export function createCreatorAnalyticsStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xxs,
       paddingHorizontal: Space.xs + 1,
-      paddingVertical: Space.xs - 1,
+      paddingVertical: Space.xxsXs,
       borderRadius: Radius.full },
     heroDeltaText: {
       fontSize: TypographyV2.meta.size,
@@ -135,7 +135,7 @@ export function createCreatorAnalyticsStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs + 1,
-      paddingHorizontal: Space.sm + Space.xs,
+      paddingHorizontal: Space.smMd,
       paddingVertical: Space.sm,
       borderRadius: Radius.sm,
       marginTop: Space.md },
@@ -236,7 +236,7 @@ export function createContentRowStyles(colors: ThemeColors) {
       justifyContent: 'center' },
     info: {
       flex: 1,
-      gap: Space.xs - 1 },
+      gap: Space.xxsXs },
     title: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.semibold,

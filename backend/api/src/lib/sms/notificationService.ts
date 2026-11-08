@@ -1,4 +1,5 @@
 import { sendTemplatedSms, type SmsTemplate, type SmsTemplateParams } from './templates.js';
+import { logger } from '../logger.js';
 
 export interface SmsNotificationResult {
   success: boolean;
@@ -18,6 +19,16 @@ export function isValidE164PhoneNumber(phoneNumber: string): boolean {
   return E164_PATTERN.test(phoneNumber);
 }
 
+/**
+ * Mask a phone number for logs — keeps the country-code prefix and last
+ * two digits for support correlation without writing full PII to log
+ * sinks (audit: SMS logging leaked recipient numbers).
+ */
+function maskPhoneNumber(phoneNumber: string): string {
+  if (phoneNumber.length <= 6) return '***';
+  return `${phoneNumber.slice(0, 4)}***${phoneNumber.slice(-2)}`;
+}
+
 function logNotificationAttempt(input: {
   channel: 'sms';
   template: string;
@@ -29,7 +40,7 @@ function logNotificationAttempt(input: {
   const payload: Record<string, unknown> = {
     channel: input.channel,
     template: input.template,
-    to: input.to,
+    to: maskPhoneNumber(input.to),
     success: input.success,
   };
   if (input.orderId) {
@@ -38,7 +49,7 @@ function logNotificationAttempt(input: {
   if (input.error) {
     payload.error = input.error;
   }
-  console.log('[SMS notification] %j', payload);
+  logger.info(payload, 'sms.notification.attempt');
 }
 
 async function dispatch<T extends SmsTemplate>(input: {

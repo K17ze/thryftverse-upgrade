@@ -661,8 +661,9 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.meta.letterSpacing,
       fontFamily: TypographyV2.meta.fontFamily },
     badgeMuted: {
-      // TODO: replace `${colors.textMuted}15` with textMutedSubtle token when available
-      backgroundColor: `${colors.textMuted}15` },
+      // Neutral muted fill — surfaceAlt is the semantic subtle-surface
+      // token (same mapping resolveStatusSubtleColor uses for 'muted').
+      backgroundColor: colors.surfaceAlt },
     badgeMutedText: {
       color: colors.textMuted },
     badgeBrand: {

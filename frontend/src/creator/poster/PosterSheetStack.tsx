@@ -19,7 +19,6 @@
 import React from 'react';
 import type { ViewStyle, TextStyle } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
-
 import { Space } from '../../theme/designTokens';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { CreatorLayersSheet } from '../surfaces/CreatorLayersSheet';

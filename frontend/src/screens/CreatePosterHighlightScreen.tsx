@@ -47,7 +47,7 @@ const COVER_THUMB_W = 52;
 export default function CreatePosterHighlightScreen({ navigation, route }: Props) {
   const { colors, isDark } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
-  const THUMB_SIZE = (SCREEN_W - Space.xl - Space.sm * (NUM_COLS - 1)) / NUM_COLS;
+  const THUMB_SIZE = (SCREEN_W - Space.lg * (NUM_COLS - 1)) / NUM_COLS;
   const styles = React.useMemo(() => createStyles(colors, THUMB_SIZE), [colors, THUMB_SIZE]);
   const { show } = useToast();
   const { t } = useAppTranslation('poster');
@@ -558,7 +558,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
               </View>
             </View>
             {selectedFrameList.length > 1 && (
-              <ScrollView
+              <ScrollView keyboardShouldPersistTaps="handled"
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.coverSelector}
@@ -572,7 +572,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
                       key={frame.key}
                       onPress={() => setCover(frame.frameId)}
                       style={[styles.coverThumbWrap, isCover && styles.coverThumbActive]}
-                      scaleValue={0.94}
+                      scaleValue={0.97}
                       hapticFeedback="light"
                       accessibilityLabel={isCover ? t('highlightCreate.coverCurrentA11y') : t('highlightCreate.coverSetA11y')}
                       accessibilityHint={t('highlightCreate.coverThumbHint')}

@@ -492,6 +492,7 @@ export function buildDirectViewModel(input: DirectAdapterInput): ProductDetailVi
     protectionPolicy: commerce.protectionPolicy,
     sellerPolicies: commerce.sellerPolicies ?? null,
     returnPolicy: commerce.returnPolicy,
+    shippingOptions: commerce.shippingOptions ?? null,
     authenticity: commerce.authenticity,
   } : undefined);
 
@@ -501,7 +502,10 @@ export function buildDirectViewModel(input: DirectAdapterInput): ProductDetailVi
     originalPrice: listing.originalPrice ?? null,
     buyerProtectionTotal: commerce?.estimatedTotal ?? null,
     commerce: commerceContext,
-    quantity: null,
+    // Authoritative stock count from the detail emit
+    // (listings.quantity_available). Null stays unknown — the UI hides
+    // the quantity stepper rather than guessing.
+    quantity: listing.quantityAvailable ?? null,
     shippingMethod: commerce?.shippingMethod ?? listing.shippingMethod ?? null,
     shippingPayer: ((commerce?.shippingPayer ?? listing.shippingPayer) as 'buyer' | 'seller' | null) ?? null,
     deliveryEstimateStart: null,

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { LetterSpacing, Radius, Space, State, Stroke } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -108,7 +108,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: Stroke.standard,
     backgroundColor: colors.surfaceAlt,
     paddingHorizontal: Space.md,
-    minHeight: 52,
+    minHeight: Control.row,
     gap: Space.sm },
   rowDisabled: {
     // A locked select field's chosen value is still content to read — the

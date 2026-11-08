@@ -40,7 +40,7 @@ export function ScrollToBottomFAB({
         accessibilityLabel={t('inbox.scrollToBottom', { unread })}
         accessibilityHint={t('inbox.scrollToBottomHint')}
         activeOpacity={0.7}
-        scaleValue={0.92}
+        scaleValue={0.97}
         hapticFeedback="light"
       >
         <AppIcon concept="chevron-down" size="md" color="textPrimary" />

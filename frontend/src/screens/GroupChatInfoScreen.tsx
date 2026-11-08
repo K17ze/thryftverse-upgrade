@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlagshipHeader, FlagshipScreen, FlagshipFormSection } from '../components/flagship';
 import { Caption } from '../components/ui/Text';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useHaptic } from '../hooks/useHaptic';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { RootStackParamList } from '../navigation/types';
@@ -46,6 +47,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'GroupChatInfo'>;
 export default function GroupChatInfoScreen({ navigation, route }: Props) {
   const { conversationId } = route.params ?? {};
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const { isOffline } = useConnectivity();
@@ -137,7 +139,7 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Group details"
+          title={t('infoScreen.detailsTitle')}
           onBack={() => navigation.goBack()}
           rightAction={
             <GroupInfoHeaderAction
@@ -164,7 +166,7 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
       >
         {/* ── Identity ── */}
         <GroupInfoHero
-          title={conversation.title || 'Group chat'}
+          title={conversation.title || t('info.untitled')}
           groupId={conversation.id}
           coverPhoto={displayCoverPhoto}
           avatarUri={displayAvatar}
@@ -183,25 +185,25 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
           actions={[
             {
               key: 'theme',
-              label: 'Theme',
+              label: t('infoScreen.themeShort'),
               icon: 'palette',
               onPress: () => setIsThemeSheetVisible(true),
             },
             {
               key: 'search',
-              label: 'Search',
+              label: t('infoScreen.searchAction'),
               icon: 'search',
               onPress: () =>
                 navigation.navigate('GroupChat', {
                   groupId: conversationId,
-                  groupName: conversation.title ?? 'Group',
+                  groupName: conversation.title ?? t('info.untitled'),
                   initialSearch: true,
                 }),
-              accessibilityLabel: 'Search messages in conversation',
+              accessibilityLabel: t('infoScreen.searchMessagesA11y'),
             },
             {
               key: 'add',
-              label: canAddMembers ? 'Add' : 'Invite',
+              label: canAddMembers ? t('infoScreen.add') : t('infoScreen.invite'),
               icon: canAddMembers ? 'person-add-outline' : 'link',
               onPress: () => {
                 if (canAddMembers) {
@@ -210,26 +212,26 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
                   void shareGroupInvite(conversation.title);
                 }
               },
-              accessibilityLabel: canAddMembers ? 'Add members' : 'Invite friends',
+              accessibilityLabel: canAddMembers ? t('members.addMembers') : t('infoScreen.inviteFriendsA11y'),
             },
             {
               key: 'mute',
-              label: isMuted ? 'Muted' : 'Mute',
+              label: isMuted ? t('infoScreen.muted') : t('infoScreen.mute'),
               icon: isMuted ? 'notificationsOff' : 'notifications',
               active: isMuted,
               busy: isTogglingMute,
               onPress: toggleMute,
-              accessibilityLabel: isMuted ? 'Unmute group' : 'Mute group',
+              accessibilityLabel: isMuted ? t('infoScreen.unmute') : t('infoScreen.muteA11y'),
             },
           ]}
         />
 
         {/* ── Media ── */}
-        <FlagshipFormSection title="Media" variant="flat">
+        <FlagshipFormSection title={t('infoScreen.sectionMedia')} variant="flat">
           <GroupInfoRow
             icon="images"
-            label="Media, links and docs"
-            detail={mediaItems.length > 0 ? `${mediaItems.length}` : 'None'}
+            label={t('infoScreen.mediaLinkDocs')}
+            detail={mediaItems.length > 0 ? `${mediaItems.length}` : t('infoScreen.noneDetail')}
             onPress={() => navigation.navigate('SharedConversationMedia', { conversationId })}
             isLast={visualMediaItems.length === 0 && mediaState !== 'loading'}
           />
@@ -248,23 +250,23 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
         </FlagshipFormSection>
 
         {/* ── Settings ── */}
-        <FlagshipFormSection title="Settings" variant="flat">
+        <FlagshipFormSection title={t('infoScreen.sectionSettings')} variant="flat">
           <GroupInfoRow
             icon="palette"
-            label="Chat theme"
+            label={t('infoScreen.chatTheme')}
             detail={
               preferences.query.isFetching
-                ? 'Loading…'
+                ? t('infoScreen.themeLoading')
                 : preferences.query.isError
-                  ? 'Check saved theme'
+                  ? t('infoScreen.themeCheckSaved')
                   : preferences.query.data?.theme
             }
             onPress={() => setIsThemeSheetVisible(true)}
           />
           <GroupInfoRow
             icon={isMuted ? 'notificationsOff' : 'notifications'}
-            label="Notifications"
-            detail={isMuted ? 'Muted' : 'All'}
+            label={t('infoScreen.notifications')}
+            detail={isMuted ? t('infoScreen.muted') : t('infoScreen.all')}
             onPress={toggleMute}
             disabled={isTogglingMute}
             busy={isTogglingMute}
@@ -279,12 +281,12 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
         <FlagshipFormSection variant="flat">
           <GroupInfoRow
             icon="people"
-            label="Create a similar group"
-            subtitle="Start with the same members that you can add or remove"
+            label={t('infoScreen.createSimilar')}
+            subtitle={t('infoScreen.createSimilarSub')}
             onPress={() =>
               navigation.navigate('CreateGroupChat', {
                 prefillMemberIds: conversation.participantIds,
-                prefillTitle: `${conversation.title || 'Group'} (Clone)`,
+                prefillTitle: t('infoScreen.cloneTitle', { title: conversation.title || t('info.untitled') }),
               })
             }
             isLast
@@ -331,7 +333,7 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
           <GroupInfoRow
             icon="pin"
             iconColor={colors.brand}
-            label={conversation.isPinned ? 'Unpin from inbox' : 'Pin to inbox'}
+            label={conversation.isPinned ? t('infoScreen.unpin') : t('infoScreen.pin')}
             labelColor={colors.brand}
             onPress={togglePin}
             disabled={isTogglingPin}
@@ -340,7 +342,7 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
           <GroupInfoRow
             icon="trash"
             iconColor={colors.dangerText}
-            label="Clear chat"
+            label={t('confirm.clearLabel')}
             labelColor={colors.dangerText}
             onPress={clearChat}
             isLast
@@ -352,7 +354,7 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
           <GroupInfoRow
             icon="log-out-outline"
             iconColor={colors.dangerText}
-            label={isLeaving ? 'Leaving…' : 'Exit group'}
+            label={isLeaving ? t('edit.leaving') : t('infoScreen.exitGroup')}
             labelColor={colors.dangerText}
             onPress={leaveGroup}
             busy={isLeaving}
@@ -360,7 +362,7 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
           <GroupInfoRow
             icon="flag"
             iconColor={colors.dangerText}
-            label="Report group"
+            label={t('infoScreen.reportGroup')}
             labelColor={colors.dangerText}
             onPress={() => navigation.navigate('Report', { type: 'group', targetId: conversationId })}
             isLast
@@ -403,11 +405,11 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
         canManageMembers={isGroupManager}
         isSelfMember={selectedMember?.id === currentUser?.id}
         memberAdminActionLabel={
-          selectedMember?.role === 'admin' ? 'Dismiss as admin' : 'Make group admin'
+          selectedMember?.role === 'admin' ? t('infoScreen.dismissAdmin') : t('infoScreen.makeAdmin')
         }
-        memberRemoveLabel="Remove from group"
+        memberRemoveLabel={t('infoScreen.removeFromGroup')}
         memberMessageLabel={
-          selectedMember ? `Message @${selectedMember.username}` : 'Message member'
+          selectedMember ? t('infoScreen.messageA11y', { username: selectedMember.username }) : t('infoScreen.messageMember')
         }
         onViewMemberProfile={(userId) => {
           setSelectedMember(null);
@@ -428,8 +430,8 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
         conversationCreatedAt={conversation.createdAt}
         memberLabel={memberLabel}
         memberRole={(userId) => conversation.memberRoles?.[userId]}
-        activityTitle="Member Activity"
-        activitySubtitle="Join and role events for this group."
+        activityTitle={t('infoScreen.memberActivity')}
+        activitySubtitle={t('infoScreen.memberActivitySub')}
       />
     </FlagshipScreen>
   );

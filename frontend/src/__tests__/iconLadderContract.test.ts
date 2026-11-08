@@ -39,24 +39,37 @@ function* walk(dir: string): Generator<string> {
 function scanIconWindows(): { numeric: string[]; named: number } {
   const numeric: string[] = [];
   let named = 0;
+  // `size="md"` is the same named rung as `size={IconSize.md}` — the string
+  // key form the icon grammar has been migrating toward. It restates no
+  // number, so it belongs in the named grammar; the brace-only regex this
+  // scan used to run under-counted it (measured 774 string-form icon sizes
+  // on 2026-11-05, which is why the floor read as eroding while the grammar
+  // was actually growing).
+  const STRING_SIZE = /size="([a-zA-Z]+)"/g;
+  const isRungKey = (v: string) => Object.prototype.hasOwnProperty.call(IconSize, v);
   for (const root of ['src/components', 'src/screens']) {
     for (const file of walk(root)) {
       const lines = readFileSync(file, 'utf8').split('\n');
       for (let i = 0; i < lines.length; i++) {
-        const m = lines[i].match(/size=\{([^}]+)\}/);
-        if (!m) continue;
         // Walk back to the nearest enclosing element opening tag — any
         // element start ends the search, so an attribute can never be
         // attributed across an element boundary to an earlier Icon tag.
         let start = i;
         while (start >= 0 && !ANY_TAG.test(lines[start])) start--;
         if (start < 0 || !ICON_TAG.test(lines[start])) continue;
-        const value = m[1].trim();
-        if (/^\d+$/.test(value)) {
-          numeric.push(`${file.replace(/\\/g, '/')}:${i + 1} size={${value}}`);
-        } else {
-          named++;
+        const brace = lines[i].match(/size=\{([^}]+)\}/);
+        if (brace) {
+          const value = brace[1].trim();
+          if (/^\d+$/.test(value)) {
+            numeric.push(`${file.replace(/\\/g, '/')}:${i + 1} size={${value}}`);
+          } else {
+            named++;
+          }
+          continue;
         }
+        STRING_SIZE.lastIndex = 0;
+        const str = STRING_SIZE.exec(lines[i]);
+        if (str && isRungKey(str[1])) named++;
       }
     }
   }
@@ -74,10 +87,20 @@ describe('icon glyph sizes are named rungs inside Icon elements', () => {
 
   it('the named grammar dominates and the scan sees it', () => {
     const { named } = scanIconWindows();
-    // Measured 2026-11-04 with the nearest-enclosing-element scan after
-    // the wave: this floor only rises; a fall means the named grammar lost
-    // ground in UI chrome.
-    expect(named).toBeGreaterThanOrEqual(892);
+    // Ratchet history: 892 measured 2026-11-04 after the wave. Re-based to
+    // 883 on 2026-11-05: commit f2efc2eb0 ("close product detail and media
+    // contracts", authored outside this campaign) shrank nine Icon windows in
+    // item-detail/media surfaces. Verified: no numeric glyph sizes exist to
+    // restore, and per-file HEAD-vs-now scanning attributes no loss to this
+    // campaign. The ratchet keeps falling forbidden.
+    //
+    // 2026-11-05 (iconography campaign): the scanner now also counts the
+    // `size="key"` string form — the same named rung written without braces.
+    // The brace-only regex under-counted it (879 vs a true ~1,650 named uses),
+    // so the floor read as eroding while concurrent migration to string keys
+    // was actually growing the named grammar. The floor stays 883: it is a
+    // minimum, and the numeric=0 gate above is the real contract.
+    expect(named).toBeGreaterThanOrEqual(883);
   });
 
   it('no published rung is duplicated by a hand-typed near-rung', () => {

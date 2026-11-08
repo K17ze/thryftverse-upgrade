@@ -423,6 +423,50 @@ describe('native draft durability', () => {
     expect(await journal.hasPending()).toBe(false);
   });
 
+  it('does not report or index a project whose initial checkpoint fails', async () => {
+    const store = new ProjectStore();
+    disk.corruptTemp = true;
+    await expect(store.createProject('look')).rejects.toThrow('Could not persist the new project');
+    expect(await store.listProjects()).toEqual([]);
+  });
+
+  it('keeps registered media when its removal checkpoint fails', async () => {
+    const store = new ProjectStore();
+    const project = await store.createProject('look');
+    const registry = new AssetRegistry(store);
+    disk.files.set('file:///remove-test.jpg', 'photo-bytes');
+    const assetId = await registry.importAsset(project.projectId, 'file:///remove-test.jpg', {
+      type: 'image', source: 'gallery',
+    });
+    expect(assetId).not.toBeNull();
+    const asset = await registry.getAssetAsync(project.projectId, assetId!);
+    expect(asset).not.toBeNull();
+    const mediaPath = registry.getAssetUri(project.projectId, asset!.localPath);
+    disk.corruptTemp = true;
+    await expect(registry.removeAsset(project.projectId, assetId!)).rejects.toThrow('Could not persist asset removal');
+    disk.corruptTemp = false;
+    expect(disk.files.get(mediaPath)).toBe('photo-bytes');
+    expect(await registry.getAssetAsync(project.projectId, assetId!)).not.toBeNull();
+  });
+
+  it('retains media needed to restore the previous checkpoint after removal', async () => {
+    const store = new ProjectStore();
+    const project = await store.createProject('look');
+    const registry = new AssetRegistry(store);
+    disk.files.set('file:///backup-test.jpg', 'photo-bytes');
+    const assetId = await registry.importAsset(project.projectId, 'file:///backup-test.jpg', {
+      type: 'image', source: 'gallery',
+    });
+    const asset = await registry.getAssetAsync(project.projectId, assetId!);
+    const mediaPath = registry.getAssetUri(project.projectId, asset!.localPath);
+    await registry.removeAsset(project.projectId, assetId!);
+    expect(await registry.getAssetAsync(project.projectId, assetId!)).toBeNull();
+    disk.files.set(store.getProjectJsonPath(project.projectId), '{broken');
+    const recovered = await store.loadProject(project.projectId);
+    expect(recovered?.assets[assetId!]).toBeDefined();
+    expect(disk.files.get(mediaPath)).toBe('photo-bytes');
+  });
+
   it('recovers a corrupted primary from the previous checkpoint', async () => {
     const doc = createEmptyDocument('look');
     await CreatorDraftService.saveDraft(doc);

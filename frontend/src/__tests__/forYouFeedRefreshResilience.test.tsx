@@ -42,7 +42,6 @@ vi.mock('../services/listingMapper', () => ({
   }),
   isDisplayReadyListing: () => true,
 }));
-
 import { useForYouFeed } from '../hooks/useForYouFeed';
 
 type HookValue = ReturnType<typeof useForYouFeed>;

@@ -201,6 +201,17 @@ function getStateConfig(
   }
 }
 
+/** Status-badge chip fill — the `*Subtle` partner of the config's
+ *  `iconColor` ink, per the token contract that replaced `${color}NN`
+ *  hex-alpha. `iconColor` is only ever brand / successText / warningText /
+ *  dangerText, so anything unmatched falls back to the brand tint. */
+function badgeSubtleColor(iconColor: string, colors: ThemeColors): string {
+  if (iconColor === colors.successText) return colors.successSubtle;
+  if (iconColor === colors.warningText) return colors.warningSubtle;
+  if (iconColor === colors.dangerText) return colors.dangerSubtle;
+  return colors.brandSubtle;
+}
+
 // ── Component ────────────────────────────────────────────────────────────────
 
 export function CommerceStateCard({
@@ -256,7 +267,7 @@ export function CommerceStateCard({
           <View style={styles.titleLine}>
             <Text style={styles.title} numberOfLines={1}>{config.title}</Text>
             {config.badgeLabel && (
-              <View style={[styles.statusBadge, { backgroundColor: `${config.iconColor}15` }]}>
+              <View style={[styles.statusBadge, { backgroundColor: badgeSubtleColor(config.iconColor, colors) }]}>
                 <Text style={[styles.statusBadgeText, { color: config.iconColor }]}>
                   {config.badgeLabel}
                 </Text>
@@ -359,7 +370,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     headerBody: {
       flex: 1,
-      gap: 1,
+      gap: Space.xxs,
     },
     titleLine: {
       flexDirection: 'row',

@@ -386,6 +386,7 @@ export function CanonicalDocumentComposer({
         );
         return;
       }
+      creator.assertNoPendingCreatorSchedule(window.localStorage, user.id, document.id);
       const submitted = document;
       const result = await creator.saveCreatorDocumentRecoverably(submitted, submitted.serverVersion);
       markServerSaved(submitted, { ...submitted, serverVersion: result.serverVersion, documentHash: result.documentHash });
@@ -441,8 +442,7 @@ export function CanonicalDocumentComposer({
         return;
       }
       const submitted = document;
-      await creator.saveCreatorDocumentRecoverably(submitted, submitted.serverVersion);
-      const result = await creator.fetchCreatorDocument(document.id);
+      const result = await creator.prepareCreatorDocumentForPublication(submitted);
       markServerSaved(submitted, result);
       await creator.scheduleCreatorDocumentRecoverably(
         window.localStorage,
@@ -487,24 +487,15 @@ export function CanonicalDocumentComposer({
         );
         return;
       }
-      let current = document.documentHash
-        ? document
-        : await creator.fetchCreatorDocument(document.id);
-      const saved = await creator.saveCreatorDocumentRecoverably(
-        current,
-        current.serverVersion,
-      );
-      current = {
-        ...current,
-        serverVersion: saved.serverVersion,
-        documentHash: saved.documentHash,
-      };
-      markServerSaved(document, current);
+      creator.assertNoPendingCreatorSchedule(window.localStorage, user.id, document.id);
+      const submitted = document;
+      const current = await creator.prepareCreatorDocumentForPublication(submitted);
+      markServerSaved(submitted, current);
       const result = await creator.publishCreatorDocumentRecoverably(
         window.localStorage,
         user.id,
         current,
-        saved.documentHash,
+        current.documentHash,
       );
       show(`Published revision ${result.revisionNumber}`, "success");
       onSaved();
@@ -607,6 +598,10 @@ export function CanonicalDocumentComposer({
   const renderFrame = async (pageIndex: number) => {
     setRenderingPage(pageIndex);
     try {
+      if (user?.id) {
+        creator.assertNoPendingCreatorSchedule(window.localStorage, user.id, document.id);
+        creator.assertNoPendingCreatorPublication(window.localStorage, user.id, document.id);
+      }
       const submitted = document;
       const saved = await creator.saveCreatorDocumentRecoverably(
         submitted,
@@ -635,6 +630,10 @@ export function CanonicalDocumentComposer({
     setVideoExportError(null);
     setRenderingVideo(true);
     try {
+      if (user?.id) {
+        creator.assertNoPendingCreatorSchedule(window.localStorage, user.id, document.id);
+        creator.assertNoPendingCreatorPublication(window.localStorage, user.id, document.id);
+      }
       const submitted = document;
       const saved = await creator.saveCreatorDocumentRecoverably(submitted, submitted.serverVersion);
       const current = {
@@ -1052,6 +1051,12 @@ export function CanonicalDocumentComposer({
                 disabled={saving}
                 className="mt-2 text-danger-text underline"
                 onClick={() => {
+                  try {
+                    if (user?.id) creator.assertNoPendingCreatorSchedule(window.localStorage, user.id, document.id);
+                  } catch (error) {
+                    show(parseApiError(error, "Couldn’t cancel schedule").message, "error");
+                    return;
+                  }
                   setSaving(true);
                   void creator
                     .cancelCreatorDocumentSchedule(document.id)

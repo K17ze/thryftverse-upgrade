@@ -116,7 +116,7 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
               </AnimatedPressable>
             </View>
           ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetsScroll}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetsScroll}>
               {filterPresets.map((preset) => (
                 <View key={preset.id} style={styles.presetChipWrap}>
                   <AnimatedPressable

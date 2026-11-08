@@ -47,6 +47,7 @@ export function AuctionDetailInfoSections({
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
   const { width, fontScale } = useWindowDimensions();
+  const leadingBid = bidActivity.find((bid) => bid.retractedAt == null);
 
   return (
     <>
@@ -84,18 +85,17 @@ export function AuctionDetailInfoSections({
         })()}
       </CommerceDetailSection>
 
-      {(auction.bidCount > 0 || bidActivityError) && (
+      {(auction.bidCount > 0 || bidActivity.length > 0 || bidActivityError) && (
         <CommerceDetailSection label="Bid activity" divider variant="editorial">
         {bidActivityError ? (
           <CommerceDetailUnavailableInline
             title="Bid activity unavailable"
             body="Pull to refresh and try again."
           />
-        ) : auction.bidCount > 0 && bidActivity.length > 0 ? (
+        ) : auction.bidCount > 0 && leadingBid ? (
           (() => {
             // "Leading bid" means the standing leader — a withdrawn
             // row can never own it, even while it still heads the list.
-            const leadingBid = bidActivity.find((bid) => bid.retractedAt == null) ?? bidActivity[0];
             const topBid = formatBidActivityRow(leadingBid, 0, formatFromFiat, serverNow);
             const stacked = fontScale > 1.2 || width < 390 || topBid.amountText.length > 14;
             return (
@@ -116,12 +116,14 @@ export function AuctionDetailInfoSections({
             );
           })()
         ) : null}
-        {auction.bidCount > 0 && (
+        {(auction.bidCount > 0 || bidActivity.length > 0) && (
           <CommerceDetailDisclosureRow
             label="View bid history"
-            count={auction.bidCount}
+            count={auction.bidCount > 0 ? auction.bidCount : undefined}
             onPress={onViewAllBids}
-            accessibilityLabel={`View all ${auction.bidCount} ${auction.bidCount === 1 ? 'bid' : 'bids'}`}
+            accessibilityLabel={auction.bidCount > 0
+              ? `View all ${auction.bidCount} ${auction.bidCount === 1 ? 'bid' : 'bids'}`
+              : 'View bid history'}
           />
         )}
         </CommerceDetailSection>

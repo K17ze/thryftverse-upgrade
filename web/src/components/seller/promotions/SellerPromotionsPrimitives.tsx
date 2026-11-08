@@ -62,8 +62,8 @@ export function PromotionStatsLine({ promotionId }: { promotionId: string }) {
   const s = stats.data;
   return (
     <p className="tnum mt-1.5 text-meta text-text-muted">
-      {s.chargedDays} day{s.chargedDays === 1 ? '' : 's'} billed · {s.impressions.toLocaleString()}{' '}
-      impressions · {s.clicks.toLocaleString()} taps
+      {s.chargedDays} day{s.chargedDays === 1 ? '' : 's'} billed · {s.impressions.toLocaleString('en-GB')}{' '}
+      impressions · {s.clicks.toLocaleString('en-GB')} taps
     </p>
   );
 }
@@ -84,11 +84,11 @@ export function PromotionStatsCells({ promotionId }: { promotionId: string }) {
   return (
     <>
       <p className="tnum text-body font-medium text-text-primary">
-        {s.impressions.toLocaleString()}
+        {s.impressions.toLocaleString('en-GB')}
         <span className="text-meta font-normal text-text-muted"> impressions</span>
       </p>
       <p className="tnum mt-0.5 text-meta text-text-muted">
-        {s.clicks.toLocaleString()} taps · {s.chargedDays} day
+        {s.clicks.toLocaleString('en-GB')} taps · {s.chargedDays} day
         {s.chargedDays === 1 ? '' : 's'} billed
       </p>
     </>

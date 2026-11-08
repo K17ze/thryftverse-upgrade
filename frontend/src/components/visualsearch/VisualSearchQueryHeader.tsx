@@ -74,7 +74,7 @@ function VisualSearchQueryHeaderBase({
           style={styles.queryThumbRemove}
           onPress={onRemove}
           activeOpacity={0.85}
-          hitSlop={12}
+          hitSlop={HitSlop.around(IconSize.standard)}
           accessibilityRole="button"
           accessibilityLabel={t('query.removePhoto')}
           accessibilityHint={t('query.removePhotoHint')}

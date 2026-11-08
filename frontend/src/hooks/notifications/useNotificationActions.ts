@@ -7,7 +7,10 @@ import { useStore } from '../../store/useStore';
 import {
   markNotificationRead,
   markAllNotificationsRead,
-  deleteNotificationEvent } from '../../services/notificationsApi';
+  deleteNotificationEvent,
+  type NotificationRoute,
+  type NotificationRouteAction } from '../../services/notificationsApi';
+import { respondDispatchExtension } from '../../services/commerceApi';
 import { ApiRequestError } from '../../lib/apiClient';
 import { resolveNotificationRoute } from '../../utils/notificationRouting';
 import { namespaceT } from '../../i18n/i18n';
@@ -37,6 +40,15 @@ async function markEventReadTolerant(eventId: string): Promise<void> {
   } catch (error) {
     if (isNotificationNotFound(error)) return;
     throw error;
+  }
+}
+
+// Wait for every member before reconciling: Promise.all rejects early while
+// other writes may still succeed after the ensuing feed refresh.
+async function settleMemberWrites(writes: Promise<void>[]): Promise<void> {
+  const results = await Promise.allSettled(writes);
+  if (results.some((result) => result.status === 'rejected')) {
+    throw new Error('One or more notification updates failed');
   }
 }
 
@@ -73,6 +85,18 @@ export function useNotificationActions({
   // Tab/app badge propagation (§37.6): mark-as-read must update the global
   // unread count immediately, not wait for the next app-state poll.
   const setNotificationCount = useStore((state) => state.setNotificationCount);
+  const userId = useStore((state) => state.currentUser?.id ?? null);
+  const identity = React.useRef({ userId, generation: 0, mounted: true });
+  if (identity.current.userId !== userId) {
+    identity.current = { userId, generation: identity.current.generation + 1, mounted: true };
+  }
+  React.useEffect(() => {
+    identity.current.mounted = true;
+    return () => { identity.current.mounted = false; };
+  }, []);
+  const isCurrent = (generation: number, owner: string | null) =>
+    identity.current.mounted && identity.current.generation === generation &&
+    (useStore.getState().currentUser?.id ?? null) === owner;
 
   // Aggregated cards carry a synthetic `agg:` render id — mutations must fan
   // out to the real member event ids or they silently no-op server-side.
@@ -89,20 +113,26 @@ export function useNotificationActions({
   const handleSwipeMarkRead = React.useCallback(
     async (notification: NotificationCard) => {
       if (notification.read) return;
+      const { generation, userId: owner } = identity.current;
       const previousRead = notification.read;
       const unreadDelta = notification.aggregatedUnreadCount ?? 1;
+      const ids = new Set(unreadMemberIds(notification));
       setNotifications((prev) =>
-        prev.map((item) => (item.id === notification.id ? { ...item, read: true } : item))
+        prev.map((item) => (ids.has(item.id) ? { ...item, read: true } : item))
       );
       try {
-        await Promise.all(unreadMemberIds(notification).map(markEventReadTolerant));
+        await settleMemberWrites(unreadMemberIds(notification).map(markEventReadTolerant));
+        if (!isCurrent(generation, owner)) return;
         setNotificationCount(Math.max(0, useStore.getState().notificationCount - unreadDelta));
         show(t('toasts.markedRead'), 'success');
         onMutated?.();
       } catch {
+        if (!isCurrent(generation, owner)) return;
         setNotifications((prev) =>
-          prev.map((item) => (item.id === notification.id ? { ...item, read: previousRead } : item))
+          prev.map((item) => (ids.has(item.id) ? { ...item, read: previousRead } : item))
         );
+        // Some members may have succeeded before another request failed.
+        onMutated?.();
         show(t('toasts.markReadFailed'), 'error');
       }
     },
@@ -111,24 +141,37 @@ export function useNotificationActions({
 
   const handleSwipeDismiss = React.useCallback(
     (notification: NotificationCard) => {
+      const { generation, userId: owner } = identity.current;
       const previousNotifications = notifications;
       // Dismissing an unread card removes it from the feed — mirror the
       // badge decrement optimistically and restore it if the delete fails.
       const unreadDelta = notification.read
         ? 0
         : (notification.aggregatedUnreadCount ?? 1);
-      setNotifications((previous) => previous.filter((item) => item.id !== notification.id));
+      const ids = new Set(memberIds(notification));
+      setNotifications((previous) => previous.filter((item) => !ids.has(item.id)));
       if (unreadDelta > 0) {
         setNotificationCount(Math.max(0, useStore.getState().notificationCount - unreadDelta));
       }
       haptics.tap();
-      void Promise.all(memberIds(notification).map(deleteNotificationEvent)).then(() => {
+      void settleMemberWrites(memberIds(notification).map(deleteNotificationEvent)).then(() => {
+        if (!isCurrent(generation, owner)) return;
         onMutated?.();
       }).catch(() => {
-        setNotifications(previousNotifications);
+        if (!isCurrent(generation, owner)) return;
+        setNotifications((current) => {
+          const restored = [...current];
+          for (const [index, item] of previousNotifications.entries()) {
+            if (ids.has(item.id) && !restored.some((existing) => existing.id === item.id)) {
+              restored.splice(Math.min(index, restored.length), 0, item);
+            }
+          }
+          return restored;
+        });
         if (unreadDelta > 0) {
           setNotificationCount(useStore.getState().notificationCount + unreadDelta);
         }
+        onMutated?.();
         show(t('toasts.deleteFailed'), 'error');
       });
     },
@@ -142,51 +185,77 @@ export function useNotificationActions({
     }
 
     haptics.success();
+    const { generation, userId: owner } = identity.current;
     const previousNotifications = notifications;
     setNotifications((previous) => previous.map((item) => ({ ...item, read: true })));
     try {
       await markAllNotificationsRead();
+      if (!isCurrent(generation, owner)) return;
       setNotificationCount(0);
       show(t('toasts.markedAllRead'), 'success');
       onMutated?.();
     } catch {
-      setNotifications(previousNotifications);
+      if (!isCurrent(generation, owner)) return;
+      const previouslyUnread = new Set(previousNotifications.filter((item) => !item.read).map((item) => item.id));
+      setNotifications((current) => current.map((item) =>
+        previouslyUnread.has(item.id) ? { ...item, read: false } : item
+      ));
+      onMutated?.();
       show(t('toasts.markAllFailed'), 'error');
     }
   }, [hasUnread, notifications, show, setNotifications, setNotificationCount, onMutated]);
 
-  const handleOpenNotification = React.useCallback(
-    async (notification: NotificationCard) => {
-      if (!notification.read) {
-        const previousRead = notification.read;
-        const unreadDelta = notification.aggregatedUnreadCount ?? 1;
-        setNotifications((previous) =>
-          previous.map((item) => (item.id === notification.id ? { ...item, read: true } : item))
-        );
-        try {
-          await Promise.all(unreadMemberIds(notification).map(markEventReadTolerant));
-          // Read the badge from the store at apply time — the render-captured
-          // `notificationCount` goes stale when several opens happen between
-          // renders.
-          setNotificationCount(Math.max(0, useStore.getState().notificationCount - unreadDelta));
-          onMutated?.();
-        } catch {
-          setNotifications((previous) =>
-            previous.map((item) => (item.id === notification.id ? { ...item, read: previousRead } : item))
-          );
-        }
-      }
+  /**
+   * Navigate to a route-contract target. `resolveNotificationRoute`
+   * validates the screen name and required params — an action route that
+   * fails validation falls back to the notification's primary route rather
+   * than navigating somewhere broken.
+   */
+  const navigateToRoute = React.useCallback(
+    (route: NotificationRoute | null | undefined, payload: Record<string, unknown> | null | undefined): boolean => {
+      const resolved = resolveNotificationRoute(route, payload);
+      if (!resolved) return false;
+      const navigateTo = navigation.navigate as (
+        screen: string,
+        params?: Record<string, unknown>
+      ) => void;
+      navigateTo(resolved.screen, 'params' in resolved ? resolved.params : undefined);
+      return true;
+    },
+    [navigation]
+  );
 
-      const route = resolveNotificationRoute(notification.route, notification.payload);
-      if (route) {
-        // Route screens are resolved dynamically from the payload — the
-        // navigate signature is widened once here rather than casting at
-        // each call site.
-        const navigateTo = navigation.navigate as (
-          screen: string,
-          params?: Record<string, unknown>
-        ) => void;
-        navigateTo(route.screen, 'params' in route ? route.params : undefined);
+  /** Optimistic mark-read shared by open and inline-action paths. */
+  const markReadOptimistic = React.useCallback(
+    (notification: NotificationCard) => {
+      if (notification.read) return;
+      const { generation, userId: owner } = identity.current;
+      const previousRead = notification.read;
+      const unreadDelta = notification.aggregatedUnreadCount ?? 1;
+      const ids = new Set(unreadMemberIds(notification));
+      setNotifications((previous) =>
+        previous.map((item) => (ids.has(item.id) ? { ...item, read: true } : item))
+      );
+      void settleMemberWrites(unreadMemberIds(notification).map(markEventReadTolerant)).then(() => {
+        if (!isCurrent(generation, owner)) return;
+        setNotificationCount(Math.max(0, useStore.getState().notificationCount - unreadDelta));
+        onMutated?.();
+      }).catch(() => {
+        if (!isCurrent(generation, owner)) return;
+        setNotifications((previous) =>
+          previous.map((item) => (ids.has(item.id) ? { ...item, read: previousRead } : item))
+        );
+        onMutated?.();
+      });
+    },
+    [setNotifications, setNotificationCount, onMutated]
+  );
+
+  const handleOpenNotification = React.useCallback(
+    (notification: NotificationCard) => {
+      markReadOptimistic(notification);
+
+      if (navigateToRoute(notification.route, notification.payload)) {
         return;
       }
 
@@ -201,7 +270,62 @@ export function useNotificationActions({
 
       show(t('toasts.noDestination'), 'info');
     },
-    [navigation, show, notifications, setNotifications, setNotificationCount, onMutated]
+    [navigation, show, markReadOptimistic, navigateToRoute]
+  );
+
+  /**
+   * Execute a route-contract inline action (RN-report G2). Only verbs the
+   * contract declares are honoured:
+   *
+   * - `dispatch_extension_respond` → POST
+   *   /orders/:id/dispatch-extension/respond — the same endpoint the
+   *   OrderDetail extension card calls. Success toasts the outcome and
+   *   re-syncs; failure toasts and leaves the row untouched (the event
+   *   itself was already marked read optimistically).
+   * - `navigate` (or a server 'open' action) → deep link through
+   *   resolveNotificationRoute, falling back to the primary route.
+   *
+   * The notification is marked read on ANY action press — taking the verb
+   * is engagement with the event.
+   */
+  const handleNotificationAction = React.useCallback(
+    (notification: NotificationCard, action: NotificationRouteAction) => {
+      markReadOptimistic(notification);
+
+      if (
+        action.kind === 'dispatch_extension_respond' &&
+        action.orderId &&
+        typeof action.accept === 'boolean'
+      ) {
+        haptics.tap();
+        const { generation, userId: owner } = identity.current;
+        void respondDispatchExtension(action.orderId, action.accept, action.extensionId)
+          .then(() => {
+            if (!isCurrent(generation, owner)) return;
+            show(
+              t(action.accept ? 'toasts.extensionAccepted' : 'toasts.extensionDeclined'),
+              'success',
+            );
+            onMutated?.();
+          })
+          .catch(() => {
+            if (!isCurrent(generation, owner)) return;
+            show(t('toasts.actionFailed'), 'error');
+          });
+        return;
+      }
+
+      // Navigation verbs — explicit action route first (e.g. the bid sheet),
+      // then the notification's primary route.
+      if (action.route && navigateToRoute(action.route, notification.payload)) {
+        return;
+      }
+      if (navigateToRoute(notification.route, notification.payload)) {
+        return;
+      }
+      show(t('toasts.noDestination'), 'info');
+    },
+    [markReadOptimistic, navigateToRoute, show, onMutated]
   );
 
   return {
@@ -209,5 +333,6 @@ export function useNotificationActions({
     handleSwipeDismiss,
     handleMarkAllAsRead,
     handleOpenNotification,
+    handleNotificationAction,
   };
 }

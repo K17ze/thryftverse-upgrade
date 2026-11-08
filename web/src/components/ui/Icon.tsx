@@ -224,21 +224,9 @@ import {
 } from 'react-icons/io5';
 import type { IconType } from 'react-icons';
 import { HOUSE_GLYPHS, type HouseGlyphName } from './HouseGlyphs';
-
-/** Optical size bands — the only intended `size` values (charter §4).
- *  UI band (12–24) covers inline glyphs; display band (32–64) is reserved
- *  for EmptyState / error / hero / picker moments. */
-export const ICON_SIZE_BANDS = [12, 14, 16, 18, 20, 22, 24, 32, 40, 48, 64] as const;
-export type IconSizeBand = (typeof ICON_SIZE_BANDS)[number];
-
-/** Snap any pixel size to the nearest band; ties keep the smaller band. */
-export function snapIconSize(n: number): IconSizeBand {
-  let best: IconSizeBand = ICON_SIZE_BANDS[0];
-  for (const band of ICON_SIZE_BANDS) {
-    if (Math.abs(band - n) < Math.abs(best - n)) best = band;
-  }
-  return best;
-}
+import { snapIconSize } from './iconSize';
+export { ICON_SIZE_BANDS, snapIconSize } from './iconSize';
+export type { IconSizeBand } from './iconSize';
 
 /** Semantic names — mirror SemanticIconMap keys exactly. */
 const ICONS = {

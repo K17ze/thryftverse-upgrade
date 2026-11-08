@@ -34,6 +34,13 @@ export const RECOVERY_EXPIRY_MS = 24 * 60 * 60 * 1000;
  */
 export const MAX_RECOVERY_ATTEMPTS = 3;
 
+export class RecoveryJournalChangedError extends Error {
+  constructor() {
+    super('The recovery journal changed before this operation completed.');
+    this.name = 'RecoveryJournalChangedError';
+  }
+}
+
 export class CrashJournal {
   private journalPath: string;
 
@@ -106,6 +113,31 @@ export class CrashJournal {
     file.write('');
   }
 
+  /** Clear only the snapshot the caller inspected; a newer write belongs to
+   * another operation and must survive an old recovery action. */
+  async commitIfCurrent(expected: JournalEntry): Promise<boolean> {
+    const file = new File(this.journalPath);
+    if (!this.matchesCurrent(file, expected)) return false;
+    file.write('');
+    return true;
+  }
+
+  /** Check synchronously so callers can apply a verified snapshot without
+   * yielding to another journal write between the check and the update. */
+  isCurrent(expected: JournalEntry): boolean {
+    return this.matchesCurrent(new File(this.journalPath), expected);
+  }
+
+  private matchesCurrent(file: File, expected: JournalEntry): boolean {
+    if (!file.exists) return false;
+    const raw = file.textSync();
+    try {
+      return JSON.stringify(JSON.parse(raw)) === JSON.stringify(expected);
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Alias for `commit()` — kept for backward compatibility.
    */
@@ -146,18 +178,18 @@ export class CrashJournal {
     if (!entry) return null;
     if (entry.hasUserEdit === false) {
       // Pristine session — operation marker only, nothing to restore.
-      await this.commit();
+      await this.commitIfCurrent(entry);
       return null;
     }
     const lastEdit = entry.lastEditTime ?? entry.timestamp;
     if (typeof lastEdit === 'number' && now - lastEdit > RECOVERY_EXPIRY_MS) {
       console.warn('[CrashJournal] Recovery data is >24 hours old; discarding.');
-      await this.commit();
+      await this.commitIfCurrent(entry);
       return null;
     }
     if ((entry.recoveryAttempts ?? 0) >= MAX_RECOVERY_ATTEMPTS) {
       console.warn('[CrashJournal] Max recovery attempts reached; discarding.');
-      await this.commit();
+      await this.commitIfCurrent(entry);
       return null;
     }
     return entry;
@@ -170,6 +202,10 @@ export class CrashJournal {
    * lives in the model rather than in memory.
    */
   async recordRecoveryAttempt(entry: JournalEntry): Promise<JournalEntry> {
+    const file = new File(this.journalPath);
+    if (!this.matchesCurrent(file, entry)) {
+      throw new RecoveryJournalChangedError();
+    }
     const stamped: JournalEntry = {
       ...entry,
       recoveryAttempts: (entry.recoveryAttempts ?? 0) + 1,
@@ -195,7 +231,7 @@ export class CrashJournal {
       const stamped = await this.recordRecoveryAttempt(entry);
       const success = await recover(stamped);
       if (success) {
-        await this.commit();
+        await this.commitIfCurrent(stamped);
       }
       return stamped;
     } catch (err) {

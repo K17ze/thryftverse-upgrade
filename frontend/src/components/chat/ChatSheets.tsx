@@ -1,10 +1,7 @@
 import React, { useCallback, useState } from "react";
-
 import * as Clipboard from "expo-clipboard";
-
 import { useToast } from "../../context/ToastContext";
 import { useAppTranslation } from "../../i18n/useAppTranslation";
-
 import {
   ChatActionSheet,
   type ChatAction } from "./ChatActionSheet";
@@ -18,10 +15,8 @@ import { ChatReportReasonSheet } from "../report/ChatReportReasonSheet";
 import {
   forwardMessageToConversation,
   isForwardableMessage } from "./forwardMessage";
-
 import { reportConversationOnApi } from "../../services/chatApi";
 import type { ChatReportReason } from "../../utils/reportLogic";
-
 import { type Message } from "../../hooks/chat";
 import type { ConversationConfirmationRequest } from "../../hooks/chat/useConversationMessages";
 import type { Conversation } from "../../domain";

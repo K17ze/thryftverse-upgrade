@@ -3,8 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
-  RefreshControl,
   ActivityIndicator } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
@@ -22,10 +22,9 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { FlashList } from '@shopify/flash-list';
-
-import { Space, Radius, Stroke, HitSlop } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SavedAddresses'>;
 
@@ -49,6 +48,7 @@ function formatAddressDetail(address: CommerceAddress): string {
 
 export default function SavedAddressesScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('addresses');
   const currentUser = useStore((state) => state.currentUser);
   const savedAddress = useStore((state) => state.savedAddress);
   const saveAddress = useStore((state) => state.saveAddress);
@@ -101,7 +101,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
         }
         setLoadState(items.length > 0 ? 'populated' : 'empty');
       } catch (error) {
-        const parsed = parseApiError(error, 'Could not load addresses.');
+        const parsed = parseApiError(error, t('loadFailedFallback'));
         if (isRefresh) {
           show(parsed.message, 'error');
         }
@@ -134,7 +134,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
         setIsRefreshing(false);
       }
     },
-    [currentUser?.id, savedAddress, addresses.length, saveAddress, clearSavedAddress, show]
+    [currentUser?.id, savedAddress, addresses.length, saveAddress, clearSavedAddress, show, t]
   );
 
   useEffect(() => {
@@ -145,14 +145,14 @@ export default function SavedAddressesScreen({ navigation }: Props) {
     (address: CommerceAddress) => {
       setConfirmSheet({
         visible: true,
-        title: 'Remove address?',
-        message: `The address for ${address.name} will be removed from your saved addresses.`,
-        confirmLabel: 'Remove',
-        cancelLabel: 'Cancel',
+        title: t('removeTitle'),
+        message: t('removeMessage', { name: address.name }),
+        confirmLabel: t('remove'),
+        cancelLabel: t('cancel'),
         onConfirm: async () => {
           const userId = currentUser?.id;
           if (!userId || address.id === undefined) {
-            show('Unable to remove this address right now.', 'error');
+            show(t('removeFailed'), 'error');
             return;
           }
           setDeletingId(address.id);
@@ -180,9 +180,9 @@ export default function SavedAddressesScreen({ navigation }: Props) {
                   isDefault: newDefault.isDefault });
               }
             }
-            show('Address removed', 'success');
+            show(t('removedToast', { defaultValue: 'Address removed' }), 'success');
           } catch (error) {
-            const parsed = parseApiError(error, 'Could not remove address.');
+            const parsed = parseApiError(error, t('removeErrorFallback'));
             show(parsed.message, 'error');
           } finally {
             setDeletingId(null);
@@ -190,7 +190,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
         },
         variant: 'danger' });
     },
-    [addresses, currentUser?.id, savedAddress?.id, clearSavedAddress, saveAddress, show, haptic]
+    [addresses, currentUser?.id, savedAddress?.id, clearSavedAddress, saveAddress, show, haptic, t]
   );
 
   const handleEdit = useCallback(
@@ -229,7 +229,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
                 {isDefault ? (
                   <View style={[styles.defaultBadge, { backgroundColor: colors.brandSubtle }]}>
                     <AppIcon name="checkmark-circle-outline" size={IconSize.micro} color="brand" opticalCenter accessible={false} />
-                    <Text style={[styles.defaultBadgeText, { color: colors.brand }]}>DEFAULT</Text>
+                    <Text style={[styles.defaultBadgeText, { color: colors.brand }]}>{t('defaultBadge', { defaultValue: 'DEFAULT' })}</Text>
                   </View>
                 ) : null}
               </View>
@@ -237,23 +237,23 @@ export default function SavedAddressesScreen({ navigation }: Props) {
                 <AnimatedPressable
                   onPress={() => handleEdit(address)}
                   hitSlop={{ top: HitSlop.around(IconSize.micro), bottom: HitSlop.around(IconSize.micro), left: HitSlop.around(IconSize.micro), right: HitSlop.around(IconSize.micro) }}
-                  scaleValue={0.95}
+                  scaleValue={0.97}
                   hapticFeedback="light"
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit address for ${address.name}`}
+                  accessibilityLabel={t('editA11y', { name: address.name, defaultValue: 'Edit address for {{name}}' })}
                 >
-                  <Text style={[styles.editAction, { color: colors.brand }]}>Edit</Text>
+                  <Text style={[styles.editAction, { color: colors.brand }]}>{t('edit')}</Text>
                 </AnimatedPressable>
                 <AnimatedPressable
                   onPress={() => handleDelete(address)}
                   // The glyph-only box is 16pt; the previous per-side mix left
                   // the horizontal target at 32pt. Derive all four sides → 48.
                   hitSlop={HitSlop.around(IconSize.sm)}
-                  scaleValue={0.95}
+                  scaleValue={0.97}
                   hapticFeedback="light"
                   disabled={isDeleting}
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove address for ${address.name}`}
+                  accessibilityLabel={t('removeA11y', { name: address.name, defaultValue: 'Remove address for {{name}}' })}
                 >
                   {isDeleting ? (
                     <ActivityIndicator size="small" color={colors.dangerText} />
@@ -280,8 +280,10 @@ export default function SavedAddressesScreen({ navigation }: Props) {
         </View>
       );
     },
-    [colors, deletingId, handleEdit, handleDelete]
+    [colors, deletingId, handleEdit, handleDelete, t]
   );
+
+  const defaultAddressName = addresses.find((a) => a.isDefault)?.name;
 
   const renderItem = useCallback(
     ({ item, index }: { item: CommerceAddress; index: number }) => renderAddressCard(item, index),
@@ -292,21 +294,21 @@ export default function SavedAddressesScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Saved addresses"
+          title={t('title')}
           subtitle={
             loadState === 'populated'
-              ? `${addresses.length} saved`
-              : 'Delivery addresses'
+              ? t('countSaved', { count: addresses.length })
+              : t('subtitleDelivery')
           }
           onBack={() => navigation.goBack()}
           rightAction={
             <AnimatedPressable
               onPress={handleAdd}
-              scaleValue={0.92}
+              scaleValue={0.97}
               hapticFeedback="light"
               style={[styles.addBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
               accessibilityRole="button"
-              accessibilityLabel="Add new address"
+              accessibilityLabel={t('addA11y')}
             >
               <AppIcon name="add" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
             </AnimatedPressable>
@@ -320,10 +322,10 @@ export default function SavedAddressesScreen({ navigation }: Props) {
         data={loadState === 'populated' ? addresses : []}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
-        contentContainerStyle={{ paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: Space.xl }}
+        contentContainerStyle={{ paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: ChromeGeometry.screenBottomInset }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={() => void fetchAddresses(true)}
             tintColor={colors.textMuted}
@@ -333,10 +335,10 @@ export default function SavedAddressesScreen({ navigation }: Props) {
           loadState === 'populated' ? (
             <View style={styles.postureSummary}>
               <Text style={[styles.postureTitle, { color: colors.textPrimary }]}>
-                {addresses.length} address{addresses.length === 1 ? '' : 'es'}
+                {t('postureCount', { count: addresses.length })}
               </Text>
               <Text style={[styles.postureSubtitle, { color: colors.textSecondary }]}>
-                {addresses.find((a) => a.isDefault) ? `${addresses.find((a) => a.isDefault)?.name} is default` : 'No default set'}
+                {defaultAddressName ? t('defaultSet', { name: defaultAddressName }) : t('noDefault')}
               </Text>
             </View>
           ) : null
@@ -344,7 +346,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
         ListFooterComponent={
           loadState === 'populated' ? (
             <Text style={[styles.listFootnote, { color: colors.textMuted }]}>
-              Addresses are used at checkout and for delivery. The default address is selected automatically.
+              {t('footnote')}
             </Text>
           ) : null
         }
@@ -365,17 +367,17 @@ export default function SavedAddressesScreen({ navigation }: Props) {
             <FlagshipState
               variant="empty"
               icon="location-outline"
-              title="No saved addresses"
-              subtitle="Add a delivery address for faster checkout. Add multiple addresses and choose a default."
-              actionLabel="Add address"
+              title={t('emptyTitle')}
+              subtitle={t('emptySubtitle')}
+              actionLabel={t('emptyCta', { defaultValue: 'Add address' })}
               onAction={handleAdd}
             />
           ) : loadState === 'error' ? (
             <FlagshipState
               variant="error"
-              title="Could not load addresses"
-              subtitle="Check your connection and try again."
-              actionLabel="Retry"
+              title={t('errorTitle')}
+              subtitle={t('errorSubtitle')}
+              actionLabel={t('errorRetry')}
               onAction={() => void fetchAddresses()}
             />
           ) : null
@@ -399,8 +401,8 @@ export default function SavedAddressesScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   addBtn: {
-    width: Space.xl + Space.sm,
-    height: Space.xl + Space.sm,
+    width: Space.xlXxl,
+    height: Space.xlXxl,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
@@ -452,7 +454,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingHorizontal: Space.xsSm,
-    paddingVertical: Space.xs - 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.full },
   defaultBadgeText: {
     fontSize: TypographyV2.meta.size,

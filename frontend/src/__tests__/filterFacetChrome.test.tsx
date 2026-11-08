@@ -48,7 +48,6 @@ vi.mock('../context/SettingsPreferencesContext', () => ({
   }),
 }));
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: prefs.show }) }));
-
 import { StyleSheet, TextInput } from 'react-native';
 import { FilterChrome } from '../components/filters/filterStyles';
 import { FilterFooter } from '../components/filters/FilterFooter';

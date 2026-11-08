@@ -67,6 +67,9 @@ export interface MarketAuction {
   /** Pending absentee commitments on a scheduled lot — the public
    *  count only; amounts are private until the go-live fold. */
   preBidCount?: number;
+  /** Total watchers — emitted by the detail read today; home/list rows
+   *  gain it via the G-15 merge patch (optional until then). */
+  watcherCount?: number;
   lifecycle: AuctionLifecycle;
   terminalReason: AuctionTerminalReason;
   viewerState: AuctionViewerState;
@@ -1618,6 +1621,34 @@ export async function acceptHighestBid(
 ): Promise<MarketAuction> {
   const payload = await fetchJson<AcceptHighestBidResponse>(
     `/auctions/${encodeURIComponent(auctionId)}/accept-highest-bid`,
+    { method: 'POST' }
+  );
+  return payload.auction;
+}
+
+// ── End early — POST /auctions/:auctionId/end-early ──────────────────
+// eBay grammar: a seller may end a live auction before ends_at. With no
+// bids the honest action is cancel (void); with bids the lot SELLS to the
+// standing high bidder and enters the normal payment flow. Refusals:
+// 403 not the seller, 409 AUCTION_NOT_LIVE / NO_BIDS (use cancel) /
+// RESERVE_NOT_MET (eBay blocks early end below reserve too).
+
+export interface EndAuctionEarlyResponse {
+  ok: true;
+  auction: {
+    id: string;
+    status: string;
+    winnerBidderId?: string | null;
+    winningBidGbp?: number;
+    paymentDeadlineAt?: string;
+  };
+}
+
+export async function endAuctionEarly(
+  auctionId: string
+): Promise<EndAuctionEarlyResponse['auction']> {
+  const payload = await fetchJson<EndAuctionEarlyResponse>(
+    `/auctions/${encodeURIComponent(auctionId)}/end-early`,
     { method: 'POST' }
   );
   return payload.auction;
@@ -3473,6 +3504,16 @@ export interface Syndicate {
   members: SyndicateMember[];
   executions: SyndicateExecution[];
   createdAt: string;
+  /** C1 lifecycle deadlines (ISO) — null only on pre-migration payloads.
+   * fundingDeadline bounds the raise; once funded, executionDeadline
+   * bounds how long the organizer has to run the pooled buy before the
+   * pool auto-dissolves and every commitment refunds. */
+  fundingDeadline?: string | null;
+  fundedAt?: string | null;
+  executionDeadline?: string | null;
+  /** C4: the unit price the funding target was measured against —
+   * discloses drift vs. the price the pooled buy actually fills at. */
+  fundedPriceGbp?: number | null;
 }
 
 /** Creation bounds — kept narrow so pools stay group buys, not solo
@@ -3620,6 +3661,22 @@ export async function executeSyndicate(syndicateId: string): Promise<Syndicate> 
   try {
     const payload = parseCoOwnSyndicateResponse<Syndicate>(await fetchJson<unknown>(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}/execute`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' } }
+    ));
+    return payload.syndicate;
+  } catch (error) {
+    return rethrowSyndicateUnavailable(error);
+  }
+}
+
+/** Organizer recourse (C1): dissolve an open pool — every member's
+ *  commitment refunds to their wallet in the same segments it was
+ *  debited from, inside one transaction. Allowed on funded pools too so
+ *  escrowed money is never hostage to organizer inaction. */
+export async function dissolveSyndicate(syndicateId: string): Promise<Syndicate> {
+  try {
+    const payload = parseCoOwnSyndicateResponse<Syndicate>(await fetchJson<unknown>(
+      `/co-own/syndicates/${encodeURIComponent(syndicateId)}/dissolve`,
       { method: 'POST', headers: { 'Content-Type': 'application/json' } }
     ));
     return payload.syndicate;

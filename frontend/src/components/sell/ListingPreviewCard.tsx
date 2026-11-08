@@ -17,10 +17,9 @@
  *   the seller picked and the real title/price they entered. No fabricated
  *   likes, views, or seller stats.
  */
-
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
-
+import { View, Text, StyleSheet } from 'react-native';
+import { CachedImage } from '../CachedImage';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import {
@@ -89,10 +88,10 @@ export function ListingPreviewCard({
         {/* Media — portrait 3:4 */}
         <View style={styles.imageWrap}>
           {hasPhoto ? (
-            <Image
-              source={{ uri: coverPhotoUri! }}
+            <CachedImage
+              uri={coverPhotoUri!}
               style={styles.image}
-              resizeMode="cover"
+              contentFit="cover"
               accessible={false}
             />
           ) : (
@@ -118,10 +117,10 @@ export function ListingPreviewCard({
           {hasSeller ? (
             <View style={styles.sellerRow}>
               {sellerAvatar ? (
-                <Image
-                  source={{ uri: sellerAvatar }}
+                <CachedImage
+                  uri={sellerAvatar}
                   style={styles.sellerAvatar}
-                  resizeMode="cover"
+                  contentFit="cover"
                   accessible={false}
                 />
               ) : (

@@ -14,7 +14,6 @@ vi.mock('../../platform/keyboard/KeyboardProvider', () => ({
   KeyboardAwareScrollView: (props: { children?: React.ReactNode }) =>
     React.createElement('KeyboardAwareScrollView', { testID: 'scroll' }, props.children),
 }));
-
 import { SheetGestureContext, SheetScrollView, useSheetScrollGesture } from './SheetScrollView';
 
 function render(ui: React.ReactElement) {

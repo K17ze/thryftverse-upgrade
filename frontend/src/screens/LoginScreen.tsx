@@ -15,6 +15,7 @@ import { markInteractive } from '../platform/monitoring';
 import { track } from '../analytics';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { Control, HitSlop } from '../theme/designTokens';
+import { MAX_FONT_SCALE } from '../theme/typography.v2';
 import {
   LoginTwoFactorFields,
   LoginSocialSection,
@@ -104,7 +105,7 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
           <View>
-            <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">{t('login.welcomeTitle')}</Text>
+            <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityRole="header">{t('login.welcomeTitle')}</Text>
 
             <View style={styles.form}>
               <AppInput
@@ -145,7 +146,7 @@ export default function LoginScreen() {
                   >
                     <AppIcon
                       name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                      size={20}
+                      size={IconSize.md}
                       color="textMuted"
                       accessible={false}
                     />
@@ -171,7 +172,7 @@ export default function LoginScreen() {
                 accessibilityLabel={t('login.forgotPassword')}
                 accessibilityHint={t('login.forgotPasswordHint')}
               >
-                <Text style={styles.forgotText} maxFontSizeMultiplier={1.3}>{t('login.forgotPassword')}</Text>
+                <Text style={styles.forgotText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('login.forgotPassword')}</Text>
               </AnimatedPressable>
 
               {/* Primary action — visually dominant, placed immediately after
@@ -203,7 +204,7 @@ export default function LoginScreen() {
 
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText} maxFontSizeMultiplier={1.3}>{t('login.moreOptions')}</Text>
+                <Text style={styles.dividerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('login.moreOptions')}</Text>
                 <View style={styles.dividerLine} />
               </View>
 

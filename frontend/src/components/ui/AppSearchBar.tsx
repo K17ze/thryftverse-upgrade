@@ -11,7 +11,6 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, ChromeGeometry, Stroke, HitSlop, State } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
-
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 
@@ -71,6 +70,8 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
       <TextInput
         ref={ref}
         {...inputProps}
+          autoCorrect={inputProps?.autoCorrect ?? false}
+          autoCapitalize={inputProps?.autoCapitalize ?? 'none'}
         style={styles.input}
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
@@ -94,7 +95,7 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
           onPress={handleClear}
           disabled={disabled}
           hapticFeedback="light"
-          scaleValue={0.96}
+          scaleValue={0.97}
           activeOpacity={0.65}
           hitSlop={HitSlop.around(IconSize.md)}
           accessibilityLabel="Clear search"
@@ -114,7 +115,7 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
           onPress={onCameraPress}
           disabled={disabled}
           hapticFeedback="light"
-          scaleValue={0.95}
+          scaleValue={0.97}
           activeOpacity={0.7}
           hitSlop={HitSlop.around(IconSize.md)}
           accessibilityLabel="Visual camera search"

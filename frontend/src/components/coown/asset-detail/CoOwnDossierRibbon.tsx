@@ -8,7 +8,7 @@ import { IconSize } from '../../../theme/iconTokens';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Control, Space } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import { formatContractRatePercent } from '../assetFeeDisclosure';
 
@@ -73,8 +73,8 @@ export function CoOwnDossierRibbon({ asset, onOpenDossier }: CoOwnDossierRibbonP
         decorative
       />
       <View style={styles.copy}>
-        <Text style={[styles.title, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>Asset dossier</Text>
-        <Text style={[styles.fragments, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+        <Text style={[styles.title, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Asset dossier</Text>
+        <Text style={[styles.fragments, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {preview || 'Condition, custody, fees & documents'}
         </Text>
       </View>

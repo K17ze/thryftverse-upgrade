@@ -80,6 +80,19 @@ export interface ListingQAProps {
    *  The prop is reactive: blocking while the sheet is open swaps the
    *  composer out immediately. */
   isSellerBlocked?: boolean;
+  /** Render without the card chrome — margins, padding, radius and
+   *  surface fill drop to zero so the block sits flush inside a flat
+   *  PDP section instead of nesting a card in a card. Default false
+   *  keeps the sheet's original card treatment. */
+  flat?: boolean;
+  /** Cap the rendered thread count. The API returns newest-first, so
+   *  the preview shows the most recent questions; the full archive
+   *  stays reachable via `onViewAll` (the Q&A sheet). Omit for the
+   *  unbounded sheet view. */
+  maxItems?: number;
+  /** Renders a "View all questions" row under a capped preview —
+   *  typically opens the Q&A sheet archive. */
+  onViewAll?: () => void;
 }
 
 /**
@@ -91,7 +104,10 @@ export function ListingQA({
   listingId,
   currentUserName,
   isSeller,
-  isSellerBlocked = false }: ListingQAProps) {
+  isSellerBlocked = false,
+  flat = false,
+  maxItems,
+  onViewAll }: ListingQAProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [questions, setQuestions] = useState<ListingQuestion[]>([]);
@@ -224,8 +240,12 @@ export function ListingQA({
     return `${Math.floor(diff / 86400000)}d ago`;
   };
 
+  const visibleQuestions =
+    maxItems != null && maxItems > 0 ? questions.slice(0, maxItems) : questions;
+  const hasHiddenQuestions = questions.length > visibleQuestions.length;
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, flat && styles.containerFlat]}>
       {/* Section header */}
       <View style={styles.headerRow}>
         <AppIcon name="inbox" size="compact" color="textPrimary" decorative />
@@ -237,9 +257,10 @@ export function ListingQA({
         )}
       </View>
 
-      {/* Ask question input — hidden when the viewer blocked the seller.
-          Public Q&A stays readable below; only the submission affordance
-          is gated, with the relationship state stated plainly (S20-06). */}
+      {/* Ask question input — hidden when the viewer blocked the seller,
+          and hidden from the seller themselves: the backend refuses
+          self-questions (403), so a composer here would be a dead
+          affordance. Public Q&A stays readable below either way. */}
       {isSellerBlocked ? (
         <View style={styles.blockedNotice}>
           <AppIcon concept="block" size="sm" color="textMuted" decorative />
@@ -247,7 +268,7 @@ export function ListingQA({
             You blocked this seller — unblock them to ask a question.
           </Text>
         </View>
-      ) : (
+      ) : isSeller ? null : (
         <View style={styles.askRow}>
           <TextInput
             style={styles.askInput}
@@ -298,14 +319,15 @@ export function ListingQA({
           <AppIcon concept="chat" size="xl" color="textMuted" decorative />
           <Text style={styles.emptyText}>No questions yet</Text>
           {/* The invitation to ask is itself an affordance — suppress it
-              when the viewer cannot ask (S20-06). */}
-          {!isSellerBlocked ? (
+              when the viewer cannot ask (blocked seller, or the seller
+              themselves — the backend refuses self-questions). */}
+          {!isSellerBlocked && !isSeller ? (
             <Text style={styles.emptySubtext}>Be the first to ask about this item</Text>
           ) : null}
         </View>
       ) : (
         <View style={styles.qList}>
-          {questions.map((q) => (
+          {visibleQuestions.map((q) => (
             <Pressable
               key={q.id}
               style={styles.qItem}
@@ -396,6 +418,24 @@ export function ListingQA({
           ))}
         </View>
       )}
+
+      {/* Capped-preview escape hatch — the inline PDP block shows the
+          newest threads; the sheet owns the full archive. Only rendered
+          when the preview actually hides threads AND a destination was
+          provided. */}
+      {hasHiddenQuestions && onViewAll ? (
+        <Pressable
+          style={({ pressed }) => [styles.viewAllRow, pressed && styles.answerBtnPressed]}
+          onPress={() => { haptic.light(); onViewAll(); }}
+          accessibilityRole="button"
+          accessibilityLabel={`View all ${questions.length} questions`}
+        >
+          <Text style={styles.viewAllText}>
+            {`View all ${questions.length} question${questions.length === 1 ? '' : 's'}`}
+          </Text>
+          <AppIcon name="chevron-forward" size="xs" color="brand" decorative />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -411,6 +451,16 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
+  // Flat PDP embedding — the surrounding CommerceDetailSection owns the
+  // page inset and hairline; the card chrome would double both.
+  containerFlat: {
+    marginHorizontal: 0,
+    marginTop: 0,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    borderRadius: Radius.none,
+    backgroundColor: 'transparent',
+    borderWidth: 0 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -596,5 +646,16 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    fontStyle: 'italic' } });
+    fontStyle: 'italic' },
+  viewAllRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.xs,
+    paddingVertical: Space.sm,
+    alignSelf: 'stretch' },
+  viewAllText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.brand } });
 }

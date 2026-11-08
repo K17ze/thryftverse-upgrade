@@ -13,6 +13,10 @@ import { useDisplayCurrency } from '@/lib/currency';
 interface WalletSellerEarningsStripProps {
   available: number;
   pending: number;
+  /** GBP held by delivery exceptions — seller money on hold, shown as
+   *  its own row so the strip never disappears while exception-held
+   *  funds exist. */
+  exceptionHeld?: number;
   currency: string;
   balanceHidden?: boolean;
 }
@@ -20,13 +24,16 @@ interface WalletSellerEarningsStripProps {
 export function WalletSellerEarningsStrip({
   available,
   pending,
+  exceptionHeld = 0,
   currency,
   balanceHidden = false,
 }: WalletSellerEarningsStripProps) {
   // Display-currency pref — liquidity figures convert post-hydration; the
   // wallet's own currency renders until a real rate exists.
   const { formatPrice } = useDisplayCurrency();
-  if (available <= 0 && pending <= 0) return null;
+  // Exception-held money is seller money too — the strip must not return
+  // null while it is the only balance left.
+  if (available <= 0 && pending <= 0 && exceptionHeld <= 0) return null;
 
   const mask = (val: string) => (balanceHidden ? '••••••' : val);
 
@@ -73,6 +80,27 @@ export function WalletSellerEarningsStrip({
             </div>
             <span className="tnum text-body font-semibold text-warning-text">
               {mask(formatPrice(pending, currency))}
+            </span>
+          </div>
+        ) : null}
+
+        {/* Delivery-exception hold — neither available nor pending; its
+            own row so the amount is never conflated with either. */}
+        {exceptionHeld > 0 ? (
+          <div className="flex items-baseline justify-between py-3">
+            <div className="flex items-center gap-2">
+              <Icon name="info" size={16} className="text-warning-text" />
+              <div>
+                <span className="text-body text-text-secondary">
+                  On hold — delivery exception
+                </span>
+                <p className="text-meta text-text-muted">
+                  Funds held pending resolution
+                </p>
+              </div>
+            </div>
+            <span className="tnum text-body font-semibold text-warning-text">
+              {mask(formatPrice(exceptionHeld, currency))}
             </span>
           </div>
         ) : null}

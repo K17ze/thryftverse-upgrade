@@ -65,7 +65,11 @@ export function SettingsRow({ icon, label, subtitle, value, href, onClick, dange
     </>
   );
 
-  const className = `flex min-h-13 w-full items-center ${
+  // The settings row is the 48dp row class every reference names (eBay's
+  // `abc_action_button_min_height_material` and Vinted's settings rows draw
+  // 48); min-h, never h — the row grows with long titles and large text.
+  // This mirrors the native SettingsRow, which adopts Control.row (48).
+  const className = `flex min-h-12 w-full items-center ${
     icon ? 'gap-1' : 'gap-3'
   } px-4 py-2 text-left sm:px-5`;
 

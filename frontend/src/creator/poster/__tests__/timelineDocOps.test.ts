@@ -4,7 +4,10 @@ import {
   duplicateClipPage,
   deleteClipPage,
   retimePageOverlays,
+  pageSpanMs,
+  pageStartMsById,
 } from '../timeline/TimelineDocOps';
+import { projectTimeline } from '../../core/playback';
 import type {
   CreatorDocument,
   CreatorLayer,
@@ -204,6 +207,24 @@ describe('duplicateClipPage', () => {
     const textDoc = makeDoc([makePage('p1', [makeTextLayer('t1')])]);
     expect(duplicateClipPage(textDoc, 0, 't1')).toBeNull();
   });
+
+  it('shifts cloned overlay timeRanges by the projected span, not stale page.durationMs', () => {
+    // page.durationMs (5000) is a denormalized field that trim/speed ops
+    // leave stale — the media layer's real projected span is the 10000ms
+    // trim window. The clone's overlays must shift by the projected span
+    // or they land halfway inside the wrong window.
+    const doc = makeDoc([
+      makePage('p1', [
+        makeMediaLayer('m1'),
+        makeTextLayer('t1', { timeRange: { startMs: 1000, endMs: 2000 } }),
+      ], { durationMs: 5000 }),
+    ]);
+    const result = duplicateClipPage(doc, 0, 'm1', 'x1');
+    expect(result).not.toBeNull();
+    const clone = result!.document.pages[1];
+    const clonedText = clone.layers.find((l) => l.id === 't1_dup_x1')!;
+    expect(clonedText.timeRange).toEqual({ startMs: 11000, endMs: 12000 });
+  });
 });
 
 // ── deleteClipPage ───────────────────────────────────────────────────
@@ -320,6 +341,58 @@ describe('retimePageOverlays', () => {
     expect(retimePageOverlays(doc, doc, 'missing', 'scale')).toBe(doc);
     // Same doc — nothing changed.
     expect(retimePageOverlays(doc, doc, 'p1', 'scale')).toBe(doc);
+  });
+});
+
+// ── Canonical span parity ────────────────────────────────────────────
+// pageSpanMs/pageStartMsById must agree with projectTimeline — the
+// projector is the single source of truth for clip positions. These
+// tests pin the cases where the old local span re-implementation
+// diverged: hidden media layers, image pages, and missing-duration
+// fallbacks.
+
+describe('pageSpanMs / pageStartMsById — projector parity', () => {
+  it('matches the projected clip duration for video, image, hidden-media and media-less pages', () => {
+    // `hidden` is a layer-level field, not payload — build it explicitly.
+    const hiddenMedia = { ...makeMediaLayer('m3'), hidden: true } as CreatorLayer;
+    const doc = makeDoc([
+      makePage('p1', [makeMediaLayer('m1')]), // video → 10000ms trim window
+      // Image media pages hold for the authored duration, not a trim
+      // window — the projector ignores trim fields for stills.
+      makePage('p2', [makeMediaLayer('m2', { mediaType: 'image' })], { durationMs: 3000 }),
+      // A hidden media layer is not a clip — the page is media-less and
+      // occupies its authored durationMs.
+      makePage('p3', [hiddenMedia], { durationMs: 2000 }),
+      makePage('p4', [makeTextLayer('t1')], { durationMs: 4000 }),
+    ]);
+    const projected = projectTimeline(doc);
+    const clipSpanByPage = new Map(projected.clips.map((c) => [c.pageId, c.durationMs]));
+
+    expect(clipSpanByPage.get('p1')).toBe(10000);
+    expect(clipSpanByPage.get('p2')).toBe(3000);
+    expect(clipSpanByPage.has('p3')).toBe(false);
+    expect(clipSpanByPage.has('p4')).toBe(false);
+
+    expect(pageSpanMs(doc.pages[0])).toBe(clipSpanByPage.get('p1'));
+    expect(pageSpanMs(doc.pages[1])).toBe(clipSpanByPage.get('p2'));
+    expect(pageSpanMs(doc.pages[2])).toBe(2000);
+    expect(pageSpanMs(doc.pages[3])).toBe(4000);
+  });
+
+  it('folds page starts identically to the projector across transition boundaries', () => {
+    const doc = makeDoc([
+      makePage('p1', [makeMediaLayer('m1')], { transitionId: 'fade', transitionDurationMs: 500 }),
+      makePage('p2', [makeMediaLayer('m2')]),
+      makePage('p3', [makeMediaLayer('m3')]),
+    ]);
+    const projected = projectTimeline(doc);
+    const starts = pageStartMsById(doc);
+    for (const clip of projected.clips) {
+      expect(starts.get(clip.pageId)).toBe(clip.timelineStartMs);
+    }
+    // The folded walk's end equals the projector's total duration.
+    const last = doc.pages[doc.pages.length - 1];
+    expect((starts.get(last.id) ?? 0) + pageSpanMs(last)).toBe(projected.totalDurationMs);
   });
 });
 

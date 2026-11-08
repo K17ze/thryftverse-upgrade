@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
-
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useGalleriaStyles } from '../../hooks/galleria';

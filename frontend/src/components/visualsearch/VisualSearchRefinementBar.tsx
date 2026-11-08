@@ -75,7 +75,7 @@ function VisualSearchRefinementBarBase({
       <Text style={styles.refinementLabel}>{t('refine.describeLabel')}</Text>
       <View style={styles.textInputWrap}>
         <AppIcon name="search-outline" size={IconSize.compact} color={colors.textMuted} style={styles.textInputIcon} accessible={false} />
-        <TextInput
+        <TextInput autoCorrect={false} autoCapitalize="none"
           style={styles.textInput}
           value={description}
           onChangeText={onChangeDescription}
@@ -94,7 +94,7 @@ function VisualSearchRefinementBarBase({
       </View>
 
       {availableCategories.length > 0 && (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.categoryRail}

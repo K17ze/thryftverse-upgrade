@@ -43,6 +43,7 @@ export type { EvaluatedEffect } from './EffectEvaluator';
 // Timeline projector
 export {
   projectTimeline,
+  projectedPageSpanMs,
   findActiveClip,
   findVisibleOverlays,
   computeSourceTime,

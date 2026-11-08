@@ -6,14 +6,13 @@
  * actions sheet — every row is a single pressable target so the entire
  * height is a 44pt+ hit area.
  */
-
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export type GroupMemberRole = 'owner' | 'admin' | 'member';
@@ -54,7 +53,7 @@ export function GroupMemberRow({
       disabled={disabled || !onPress}
       style={styles.row}
       activeOpacity={0.72}
-      scaleValue={0.99}
+      scaleValue={0.985}
       hapticFeedback="light"
       accessibilityRole="button"
       accessibilityLabel={`${isYou ? `${name}, you` : name}${badgeLabel ? `, ${badgeLabel}` : ''}`}
@@ -118,7 +117,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: Space.md,
     paddingVertical: Space.smPlus,
-    minHeight: 56,
+    minHeight: Control.row,
     gap: Space.smMd,
   },
   avatar: {

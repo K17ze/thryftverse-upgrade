@@ -41,6 +41,10 @@ export interface KycConfig {
   onfidoApiBaseUrl: string;
 }
 
+// KYC vendor calls block the verification flow — bound every request so a
+// hung provider fails fast instead of stalling the session.
+const KYC_HTTP_TIMEOUT_MS = 10_000;
+
 /**
  * Select the best KYC provider for a given country.
  * Stripe Identity is primary; Persona is fallback for US/CA;
@@ -86,6 +90,7 @@ export async function createPersonaInquiry(input: {
           },
         },
       }),
+      signal: AbortSignal.timeout(KYC_HTTP_TIMEOUT_MS),
     }
   );
 
@@ -130,6 +135,7 @@ export async function createOnfidoApplicant(input: {
         email: input.inquiry.email,
         country: input.inquiry.country,
       }),
+      signal: AbortSignal.timeout(KYC_HTTP_TIMEOUT_MS),
     }
   );
 
@@ -152,6 +158,7 @@ export async function createOnfidoApplicant(input: {
         applicant_id: applicantData.id,
         referrer: input.inquiry.redirectUrl,
       }),
+      signal: AbortSignal.timeout(KYC_HTTP_TIMEOUT_MS),
     }
   );
 

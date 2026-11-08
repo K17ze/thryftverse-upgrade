@@ -1,7 +1,7 @@
 import React from 'react';
 import { AccessibilityRole, ActivityIndicator, PressableProps, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { ButtonGeometry, PressScale, Space, State, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 
@@ -147,10 +147,10 @@ export function AppButton({
       disableAnimation={false}
       scaleValue={PressScale.gentle}
       hapticFeedback={resolvedHaptic}
-      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityLabel={accessibilityLabel ?? [title, subtitle].filter(Boolean).join(', ')}
       accessibilityHint={accessibilityHint}
       accessibilityRole={accessibilityRole}
-      accessibilityState={accessibilityState}
+      accessibilityState={{ ...accessibilityState, busy: !!loading || !!accessibilityState?.busy }}
       onLongPress={onLongPress}
     >
       <View style={[styles.contentRow, resolvedAlign === 'center' && styles.contentCentered, contentStyle]}>
@@ -164,7 +164,7 @@ export function AppButton({
               </View>
             ) : null}
             <View style={[styles.textCol, resolvedAlign === 'center' && styles.textColCentered]}>
-              <Text maxFontSizeMultiplier={2} style={[styles.title, size === 'sm' && styles.titleSm, { color: tokens.titleColor }, titleStyle]}>{title}</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.content} style={[styles.title, size === 'sm' && styles.titleSm, { color: tokens.titleColor }, titleStyle]}>{title}</Text>
               {subtitle ? (
                 <Text style={[styles.subtitle, { color: tokens.subtitleColor }, subtitleStyle]}>{subtitle}</Text>
               ) : null}

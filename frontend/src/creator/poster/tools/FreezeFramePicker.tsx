@@ -20,7 +20,6 @@
  *   - designTokens Stroke.emphasis for the active button border.
  *   - Matches KeyframeEditor / SpeedCurveEditor visual style.
  */
-
 import React, { useCallback, useState } from 'react';
 import {
   View,

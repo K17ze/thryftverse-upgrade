@@ -188,6 +188,13 @@ export function useConversationMessages({
   const composerSendingRef = useRef(false);
   const pushPermissionAskedRef = useRef(false);
   const lastBatchReadRef = useRef<string | null>(null);
+  // Monotonic request id for head-sync ordering. NetInfo reconnect, AppState
+  // foreground, realtime resnapshot and manual retry can all overlap
+  // syncMessagesFromApi calls; only the newest response may write state, so
+  // a slower, staler fetch can never regress the merged list (e.g. re-mark a
+  // confirmed 'sent' message 'failed'). Mirrors the searchEpochRef /
+  // peopleReqIdRef staleness pattern in useDiscoverySearch.
+  const syncRequestIdRef = useRef(0);
 
   // Tracks how many messages the user has seen when last at the bottom.
   // When the user scrolls up, new messages arriving increment the unread
@@ -202,10 +209,17 @@ export function useConversationMessages({
   // NetInfo listener — offline state + reconcile on reconnect
   const syncMessagesFromApi = useCallback(async () => {
     if (!conversationId) return;
+    // Request-ordering guard: capture the newest sync id. A response that
+    // resolves after a newer sync started is stale — it is dropped entirely
+    // (state writes AND loading/error bookkeeping) so last-writer-wins can
+    // no longer regress fresher state.
+    const requestId = ++syncRequestIdRef.current;
+    const isLatestSync = () => requestId === syncRequestIdRef.current;
     setIsSyncing(true);
     setSyncError(false);
     try {
       const { messages: apiMessages, oldestCursor: oc, newestCursor: nc, hasMore } = await fetchConversationMessagesFromApi(conversationId);
+      if (!isLatestSync()) return;
       if (!apiMessages.length) {
         // P1-02: An empty full sync is authoritative — the server has no
         // messages for this conversation. Converge the local state to the
@@ -302,9 +316,17 @@ export function useConversationMessages({
       }
       setNewestCursor(nc);
     } catch {
-      setSyncError(true);
+      // A stale sync's failure must not flip the error flag for the newer
+      // in-flight sync that superseded it.
+      if (isLatestSync()) {
+        setSyncError(true);
+      }
     } finally {
-      setIsSyncing(false);
+      // Only the newest sync owns the syncing flag — a stale completion must
+      // not clear it while a newer fetch is still in flight.
+      if (isLatestSync()) {
+        setIsSyncing(false);
+      }
     }
   }, [conversationId, currentUser?.id, replaceConversationMessages]);
 

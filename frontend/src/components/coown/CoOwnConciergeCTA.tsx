@@ -12,7 +12,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/09 Phase 6 §3 + 07 §1.5.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

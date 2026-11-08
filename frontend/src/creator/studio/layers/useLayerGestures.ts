@@ -86,6 +86,37 @@ function releaseMultiDragOnUI(channel: MultiDragChannel, owner: string, epoch: n
   channel.owner.value = '';
 }
 
+/** Axis-aligned (post-rotation) hit box for pin-target picking — the
+ *  dragged sticker's centre is tested against each sibling's rotated
+ *  rect on the UI thread. Siblings arrive z-ordered ascending; the scan
+ *  runs topmost-first so the top layer under the finger wins. */
+export interface PinTargetBox {
+  id: string;
+  cx: number;
+  cy: number;
+  halfW: number;
+  halfH: number;
+  rotationDeg: number;
+}
+
+function pinTargetAtPoint(px: number, py: number, targets: readonly PinTargetBox[]): string {
+  'worklet';
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i];
+    const dx = px - t.cx;
+    const dy = py - t.cy;
+    // Inverse of the clockwise rotate(θ) used for rendering — map the
+    // point into the target's local (unrotated) frame.
+    const rad = (-t.rotationDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const lx = dx * cos - dy * sin;
+    const ly = dx * sin + dy * cos;
+    if (Math.abs(lx) <= t.halfW && Math.abs(ly) <= t.halfH) return t.id;
+  }
+  return '';
+}
+
 export interface LayerGestureParams {
   layer: CreatorLayer;
   siblingLayers: CreatorLayer[];
@@ -117,6 +148,20 @@ export interface LayerGestureParams {
   onGuidesChange?: (guides: { vertical: number[]; horizontal: number[]; center: boolean } | null) => void;
   isInTrashZoneSV?: SharedValue<number>;
   onTrashZoneEnter?: (layerId: string) => void;
+  /** Object pinning — when true this layer's next pan is a pin-drag:
+   *  the sticker tracks pin candidates and releasing over one calls
+   *  onPinCommit instead of a plain transform commit. */
+  pinArmed?: boolean;
+  /** Canvas-level shared value holding the hovered pin-target layer id
+   *  ('' = none) — written on the UI thread during an armed drag, read
+   *  by every layer's pinHoverStyle for the outline. */
+  pinHoverSV?: SharedValue<string>;
+  /** Static pin-candidate boxes (px) for the UI-thread hit test —
+   *  supplied by LayerRenderer, only while pinArmed. */
+  pinTargets?: readonly PinTargetBox[];
+  /** Fired on pin-drag release over a target: (layerId, targetLayerId,
+   *  dropX, dropY) with drop coords normalized to canvas size. */
+  onPinCommit?: (layerId: string, targetLayerId: string, dropX: number, dropY: number) => void;
   translateX: SharedValue<number>;
   translateY: SharedValue<number>;
   scaleSV: SharedValue<number>;
@@ -171,6 +216,10 @@ export function useLayerGestures({
   onGuidesChange,
   isInTrashZoneSV,
   onTrashZoneEnter,
+  pinArmed = false,
+  pinHoverSV,
+  pinTargets,
+  onPinCommit,
   translateX,
   translateY,
   scaleSV,
@@ -313,13 +362,27 @@ export function useLayerGestures({
       const updates: Partial<CreatorLayer> = {};
       if ((parts & PAN_PART) !== 0) { updates.x = values.x / canvasWidth; updates.y = values.y / canvasHeight; }
       if ((parts & TRANSFORM_PARTS) !== 0) { updates.scale = values.scale; updates.rotation = values.rotation; }
+      // Object pin: an armed drag that released over a target commits a
+      // pin (the parent resolves the anchor + writes the transform) —
+      // it never becomes a plain move. Any OTHER pan on a pinned layer
+      // tears the pin off: dragging a glued sticker is a deliberate
+      // unpin, and leaving `pin` set would snap it straight back.
+      if (pinArmed && !isMultiSelectActive && onPinCommit && pinHoverSV) {
+        const targetId = pinHoverSV.value;
+        pinHoverSV.value = '';
+        if (targetId) {
+          onPinCommit(layer.id, targetId, values.x / canvasWidth, values.y / canvasHeight);
+          return;
+        }
+      }
+      if (layer.pin && (parts & PAN_PART) !== 0) updates.pin = undefined;
       if (scaleSnapped) haptic.selection();
       else if (snapped || (parts & HANDLE_PARTS) !== 0) haptic.light();
       onTransformChange?.(layer.id, updates);
     } finally {
       notifyCompletion(revision);
     }
-  }, [isMultiSelectActive, multiDrag, onMultiDragCommit, commitMultiDrag, layer.id, canvasWidth, canvasHeight, haptic, onTransformChange, notifyCompletion]);
+  }, [isMultiSelectActive, multiDrag, onMultiDragCommit, commitMultiDrag, layer.id, layer.pin, canvasWidth, canvasHeight, haptic, onTransformChange, notifyCompletion, pinArmed, pinHoverSV, onPinCommit]);
 
   const deleteManipulation = useCallback((revision: number) => {
     if (!live.current) return;
@@ -338,6 +401,7 @@ export function useLayerGestures({
       translateX.value = next.origin.x; translateY.value = next.origin.y;
       scaleSV.value = next.origin.scale; rotationSV.value = next.origin.rotation;
       wasInTrashZoneSV.value = 0;
+      if (pinHoverSV) pinHoverSV.value = '';
       if (isInTrashZoneSV) isInTrashZoneSV.value = 0;
       if (multiDrag && multiDrag.owner.value === layer.id && multiDrag.epoch.value === multiEpoch.value) {
         multiDrag.active.value = 0; multiDrag.dx.value = 0; multiDrag.dy.value = 0; multiDrag.owner.value = '';
@@ -376,6 +440,7 @@ export function useLayerGestures({
     const transformed = (next.participants & TRANSFORM_PARTS) !== 0
       && (settled.values.scale !== next.origin.scale || settled.values.rotation !== next.origin.rotation);
     if (!moved && !transformed) {
+      if (pinHoverSV) pinHoverSV.value = '';
       if (groupDrag && multiDrag) releaseMultiDragOnUI(multiDrag, layer.id, multiEpoch.value);
       runOnJS(notifyCompletion)(next.revision);
       return;
@@ -400,7 +465,7 @@ export function useLayerGestures({
     runOnJS(commitManipulation)(settled.values, next.origin, next.participants, multiEpoch.value, settled.snapped, settled.scaleSnapped, next.revision, positions);
   }, [session, translateX, translateY, scaleSV, rotationSV, wasInTrashZoneSV, isInTrashZoneSV, multiDrag, multiEpoch,
     layer.id, layer.width, layer.height, manipulationActiveSV, notifyCompletion, liftSV, setShowGuides, onGuidesChange,
-    canvasWidth, canvasHeight, isMultiSelectActive, onDelete, deleteManipulation, onMultiDragCommit, commitManipulation, pendingTransform, scaleSnapAllowedSV]);
+    canvasWidth, canvasHeight, isMultiSelectActive, onDelete, deleteManipulation, onMultiDragCommit, commitManipulation, pendingTransform, scaleSnapAllowedSV, pinHoverSV]);
 
   const panGesture = useMemo(
     () =>
@@ -417,6 +482,7 @@ export function useLayerGestures({
           didSnap.value = 0;
           snapIndexXSV.value = -1;
           snapIndexYSV.value = -1;
+          if (pinHoverSV) pinHoverSV.value = '';
           // Claim the shared multi-drag channel before the JS round-trip —
           // peers start following on the very next UI frame. The epoch bump
           // invalidates any still-in-flight commit from a previous drag.
@@ -465,6 +531,12 @@ export function useLayerGestures({
           }
           translateX.value = newX;
           translateY.value = newY;
+          // Armed pin drag — hit-test the dragged centre against sibling
+          // boxes on the UI thread and publish the hovered target so its
+          // outline renders without a JS round-trip per frame.
+          if (pinArmed && pinHoverSV && pinTargets) {
+            pinHoverSV.value = pinTargetAtPoint(newX, newY, pinTargets);
+          }
           if (isMultiSelectActive && multiDrag && onMultiDragCommit) {
             // Peer layers follow these shared values on the UI thread —
             // no runOnJS, no React re-render per frame.
@@ -487,7 +559,7 @@ export function useLayerGestures({
           }
         })
         .onFinalize((_event, success) => finishManipulation(PAN_PART, success)),
-    [mode, layer.locked, layer.id, translateX, translateY, startX, startY, beginManipulation, finishManipulation, session, multiEpoch, isMultiSelectActive, onMultiDragStart, onMultiDragCommit, onDelete, canvasWidth, canvasHeight, isInTrashZoneSV, wasInTrashZoneSV, onTrashZoneEnter, haptic, snapTargetX, snapTargetY, didSnap, snapIndexXSV, snapIndexYSV, multiDrag, handlePress, setShowGuides]
+    [mode, layer.locked, layer.id, translateX, translateY, startX, startY, beginManipulation, finishManipulation, session, multiEpoch, isMultiSelectActive, onMultiDragStart, onMultiDragCommit, onDelete, canvasWidth, canvasHeight, isInTrashZoneSV, wasInTrashZoneSV, onTrashZoneEnter, pinArmed, pinHoverSV, pinTargets, haptic, snapTargetX, snapTargetY, didSnap, snapIndexXSV, snapIndexYSV, multiDrag, handlePress, setShowGuides]
   );
 
   const pinchGesture = useMemo(

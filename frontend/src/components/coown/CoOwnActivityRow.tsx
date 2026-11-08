@@ -80,6 +80,10 @@ export function CoOwnActivityRow({
   const { colors } = useAppTheme();
   const statusCfg = STATUS_LABELS[status];
   const statusColor = statusCfg.color === 'success' ? colors.successText : statusCfg.color === 'danger' ? colors.dangerText : colors.textSecondary;
+  // Pill fills are the `*Subtle` partners of the status ink — the token
+  // contract that replaced `color + 'NN'` hex-alpha. Neutral status ink
+  // (textSecondary) takes `surfaceAlt`, the quiet-chip fill.
+  const statusPillColor = statusCfg.color === 'success' ? colors.successSubtle : statusCfg.color === 'danger' ? colors.dangerSubtle : colors.surfaceAlt;
   const isBuy = side === 'buy';
 
   // Phase 6: status transition indicator
@@ -92,6 +96,11 @@ export function CoOwnActivityRow({
     : settlementState === 'failed' || settlementState === 'reversed'
       ? colors.dangerText
       : colors.textSecondary;
+  const settlementPillColor = settlementState === 'settled'
+    ? colors.successSubtle
+    : settlementState === 'failed' || settlementState === 'reversed'
+      ? colors.dangerSubtle
+      : colors.surfaceAlt;
 
   return (
     <Pressable
@@ -132,12 +141,12 @@ export function CoOwnActivityRow({
           )}
         </View>
         <View style={styles.footerRow}>
-          <View style={[styles.statusPill, { backgroundColor: statusColor + '18' }]}>
+          <View style={[styles.statusPill, { backgroundColor: statusPillColor }]}>
             <Text style={[styles.statusText, { color: statusColor }]}>{statusCfg.label}</Text>
           </View>
           {/* Doc 10 §3.3: settlement finality badge */}
           {settlementCfg && (
-            <View style={[styles.settlementPill, { backgroundColor: settlementColor + '12' }]}>
+            <View style={[styles.settlementPill, { backgroundColor: settlementPillColor }]}>
               <AppIcon name={settlementCfg.icon} size="micro" color={settlementColor} decorative />
               <Text style={[styles.settlementText, { color: settlementColor }]} numberOfLines={1}>
                 {settlementCfg.label}{settlementEtaLabel ? ` · ${settlementEtaLabel}` : ''}

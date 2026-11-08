@@ -4,7 +4,6 @@ import NetInfo from '@react-native-community/netinfo';
 import { useBackendData } from '../../context/BackendDataContext';
 import { useStore } from '../../store/useStore';
 import { fetchConversationsFromApi } from '../../services/chatApi';
-import { useHaptic } from '../useHaptic';
 import { useVisuallyComplete } from '../../performance/visuallyComplete';
 
 /**
@@ -13,7 +12,6 @@ import { useVisuallyComplete } from '../../performance/visuallyComplete';
  * the visually-complete readiness milestones.
  */
 export function useInboxData() {
-  const haptic = useHaptic();
   const { refreshListings } = useBackendData();
   const upsertConversation = useStore((state) => state.upsertConversation);
   const markConversationsLoaded = useStore((state) => state.markConversationsLoaded);
@@ -73,7 +71,7 @@ export function useInboxData() {
   }, [isLoading, reportReady]);
 
   const handleRefresh = async () => {
-    haptic.patterns.refresh();
+    // Pull haptic owned by AppRefreshControl — fires once per gesture.
     setRefreshing(true);
     setSyncError('');
     await refreshListings();

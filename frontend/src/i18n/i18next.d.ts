@@ -93,6 +93,25 @@ declare module 'i18next' {
       // `bulkListing.*` flat table; the namespace mirror is what the
       // maintained-copy bridge translates for all thirteen locales.
       bulkListing: (typeof flattenedResources)['bulkListing'];
+      // First-run personalisation surface (audience grid, discovery
+      // preference rows, reset sheet) — canonical option values stay
+      // English enums synced to the account; only labels are translated.
+      personalisation: (typeof flattenedResources)['personalisation'];
+      // Withdraw flow chrome owned by the screen orchestrator; the step
+      // components still read the legacy `withdraw.*` flat table.
+      withdraw: (typeof flattenedResources)['withdraw'];
+      // Bank-payout gate screen (deep-link destination explaining that
+      // payout details are collected by the provider's hosted onboarding).
+      addBank: (typeof flattenedResources)['addBank'];
+      // Buyer's returns ledger — header, triage summary, empty/error
+      // states and pagination footer.
+      returns: (typeof flattenedResources)['returns'];
+      // Saved delivery addresses list — rows, empty/error states and the
+      // remove-address confirmation.
+      addresses: (typeof flattenedResources)['addresses'];
+      // Post-purchase review composer — rating scale, photo attach,
+      // publish states and toasts.
+      reviews: (typeof flattenedResources)['reviews'];
     };
   }
 }

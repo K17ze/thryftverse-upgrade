@@ -23,15 +23,15 @@
  *     declines sibling pending offers on the same listing.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Control } from '../theme/designTokens';
+import { ChromeGeometry, Space, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
@@ -524,7 +524,7 @@ export default function OffersScreen() {
   );
 
   const handleRefresh = useCallback(async () => {
-    haptic.patterns.refresh();
+    // Pull haptic owned by AppRefreshControl — fires once per gesture.
     setRefreshing(true);
     await loadOffers();
     setRefreshing(false);
@@ -687,7 +687,7 @@ export default function OffersScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl
+            <AppRefreshControl
               refreshing={refreshing}
               onRefresh={() => void handleRefresh()}
               tintColor={colors.textMuted}
@@ -755,7 +755,9 @@ const createStyles = (colors: ThemeColors) =>
     },
     listContent: {
       flexGrow: 1,
-      paddingBottom: Space.xxl,
+      // Root-pushed: no bar floats here, but the list must clear the home-
+    // indicator band (root-screen clearance, ChromeGeometry.screenBottomInset).
+    paddingBottom: ChromeGeometry.screenBottomInset,
     },
     skeletonList: {
       paddingTop: Space.xs,

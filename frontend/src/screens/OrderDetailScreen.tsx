@@ -67,6 +67,7 @@ import {
   createOrderDetailThemedStyles } from '../components/orders/orderDetailScreenStyles';
 import { HitSlop } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type RouteT = RouteProp<RootStackParamList, 'OrderDetail'>;
 
@@ -80,6 +81,7 @@ export default function OrderDetailScreen() {
   const { orderId, returnCaseId } = route.params ?? {};
   const { colors } = useAppTheme();
   const { show } = useToast();
+  const { t: orderT } = useAppTranslation('orders');
 
   // The return case this screen is about: the exact case the reader was pointed
   // at when they came from their own list of returns, otherwise the order's
@@ -156,16 +158,16 @@ export default function OrderDetailScreen() {
     haptics.heavyPress();
     setConfirmSheet({
       visible: true,
-      title: 'Ask Thryft to step in?',
-      message: 'Our team will review the case and decide the outcome. The seller will no longer be able to resolve it directly.',
-      confirmLabel: 'Ask Thryft to step in',
-      cancelLabel: 'Not yet',
+      title: orderT('detail.stepInTitle'),
+      message: orderT('detail.stepInBody'),
+      confirmLabel: orderT('detail.stepInConfirm'),
+      cancelLabel: orderT('detail.notYet'),
       variant: 'default',
       onConfirm: async () => {
         setIsStepInSubmitting(true);
         try {
           await requestReturnStepIn(returnCase.id);
-          show('Thryft is now reviewing this case.', 'success');
+          show(orderT('detail.stepInDone'), 'success');
           await refreshReturnCase();
         } catch (error) {
           show(parseApiError(error).message, 'error');
@@ -278,9 +280,9 @@ export default function OrderDetailScreen() {
               onPress={() => { haptics.tap(); void refreshOrder(false); }}
               hitSlop={{ top: HitSlop.around(IconSize.compact), bottom: HitSlop.around(IconSize.compact), left: HitSlop.around(IconSize.compact), right: HitSlop.around(IconSize.compact) }}
               accessibilityRole="button"
-              accessibilityLabel="Retry refresh"
+              accessibilityLabel={orderT('detail.retryRefreshA11y')}
             >
-              <Text style={[styles.retryLink, themed.retryLink]}>Retry</Text>
+              <Text style={[styles.retryLink, themed.retryLink]}>{orderT('detail.retry')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -345,10 +347,10 @@ export default function OrderDetailScreen() {
               haptics.heavyPress();
               setConfirmSheet({
                 visible: true,
-                title: 'Everything is OK?',
-                message: 'By confirming, you confirm the item matches the listing. This releases the held funds to the seller. This action cannot be undone.',
-                confirmLabel: 'Confirm receipt',
-                cancelLabel: 'Not yet',
+                title: orderT('detail.confirmReceiptTitle'),
+                message: orderT('detail.confirmReceiptBody'),
+                confirmLabel: orderT('detail.confirmReceipt'),
+                cancelLabel: orderT('detail.notYet'),
                 onConfirm: () => {
                   void handleDeliver().finally(() => {
                     setConfirmSheet((prev) => ({ ...prev, visible: false }));

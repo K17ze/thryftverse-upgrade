@@ -10,7 +10,6 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, Elevation, HitSlop, Radius, Space } from '../../theme/designTokens';
@@ -48,7 +47,7 @@ export const SelectionControl = React.memo(function SelectionControl({
       ]}
       onPress={onPress}
       activeOpacity={0.8}
-      scaleValue={0.94}
+      scaleValue={0.97}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}

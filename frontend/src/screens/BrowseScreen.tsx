@@ -2,7 +2,6 @@ import React, { useEffect, useMemo } from 'react';
 import { StatusBar, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useIsFocused, useRoute, useScrollToTop } from '@react-navigation/native';
-
 import { useAppTheme } from '../theme/ThemeContext';
 import { FeedLayout } from '../theme/designTokens';
 // Side-effect import: initializes i18next for this screen's namespaced copy.
@@ -15,6 +14,7 @@ import { useStore } from '../store/useStore';
 import { useBackendData } from '../context/BackendDataContext';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
 import { SaveToCollectionModal } from '../components/closet/SaveToCollectionModal';
+import { useWindowGutter } from '../hooks/useBreakpoint';
 import { useDynamicAlgorithmSignals } from '../hooks/useDynamicAlgorithmSignals';
 import {
   useBrowseSortMenu,
@@ -49,13 +49,17 @@ export default function BrowseScreen() {
   // grid-columns contract pins this call so any baked-width style can never
   // drift from the cells PinterestMasonryGrid actually draws.
   const itemWidth = FeedLayout.tileWidth(windowWidth, gridColumns);
+  // Window-size page gutter (eBay EBAY-003): the grid edge and the chrome
+  // rail widen together on medium/expanded windows — 16pt keyline on
+  // compact, 32/48 beyond — so tiles and header land on one rail.
+  const windowGutter = useWindowGutter();
   const {
     signals: browseSignals,
     activeSignal: activeBrowseSignal,
     selectSignal: selectBrowseSignal,
   } = useDynamicAlgorithmSignals({ surface: 'browse' });
 
-  const styles = useMemo(() => createBrowseStyles(colors), [colors]);
+  const styles = useMemo(() => createBrowseStyles(colors, windowGutter), [colors, windowGutter]);
 
   const route = useRoute<BrowseRoute>();
   const { title, categoryId, subcategoryId, searchQuery } = route.params || { title: 'Browse All', categoryId: 'search' };
@@ -221,6 +225,7 @@ export default function BrowseScreen() {
         hasAnyFiltering={hasAnyFiltering}
         categoryId={categoryId}
         columns={gridColumns}
+        pageEdge={windowGutter}
         onClearFilters={handleClearFilters}
         onRetryListings={() => void refreshListings()}
         onRetryBackend={retryBackendListings}

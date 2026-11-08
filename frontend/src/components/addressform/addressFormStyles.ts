@@ -133,7 +133,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
     lineHeight: TypographyV2.meta.lineHeight,
     letterSpacing: TypographyV2.meta.letterSpacing },
   defaultSwitch: {
-    width: Space.xxl - Space.sm,
+    width: Space.xlXxl,
     height: Space.lg,
     borderRadius: Radius.full,
     borderWidth: Stroke.standard,

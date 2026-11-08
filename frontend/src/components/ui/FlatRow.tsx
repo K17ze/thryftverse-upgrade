@@ -20,13 +20,11 @@
  * and does not meet the card budget criteria (draggable, transactional state,
  * media with intrinsic shape, temporary callout).
  */
-
 import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Image,
   type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -34,6 +32,7 @@ import { Control, FontFamily, LetterSpacing, Radius, Space } from '../../theme/d
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
+import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
 
 // ---------------------------------------------------------------------------
@@ -183,14 +182,14 @@ export function FlatRow({
       <View style={styles.contentRow}>
         {/* Leading thumbnail (square, rounded) — takes precedence */}
         {thumbnailUri ? (
-          <Image
-            source={{ uri: thumbnailUri }}
+          <CachedImage
+            uri={thumbnailUri}
             style={[styles.thumbnail, { width: thumbnailSize, height: thumbnailSize, borderRadius: thumbnailRadius }]}
             accessibilityLabel={label}
           />
         ) : imageUri ? (
-          <Image
-            source={{ uri: imageUri }}
+          <CachedImage
+            uri={imageUri}
             style={[styles.image, { width: imageSize, height: imageSize, borderRadius: imageRadius }]}
             accessibilityLabel={label}
           />
@@ -271,7 +270,7 @@ export function FlatRow({
           style={[
             styles.separator,
             { backgroundColor: colors.border },
-            separatorInset && { marginLeft: Space.md + leadingWidth + Space.sm + Space.xs },
+            separatorInset && { marginLeft: Space.md + leadingWidth + Space.smMd },
           ]}
         />
       ) : null}
@@ -354,7 +353,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end' },
   badge: {
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center' },

@@ -54,7 +54,6 @@ const PALETTE = {
 vi.mock('../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors: PALETTE }),
 }));
-
 import {
   HOUSE_GLYPHS,
   HOUSE_GLYPH_NAMES,

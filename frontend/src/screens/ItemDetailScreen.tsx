@@ -3,8 +3,8 @@ import {
   View,
   StyleSheet,
   StatusBar,
-  RefreshControl,
 } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -23,17 +23,17 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useMotionConfig } from '../hooks/useMotionConfig';
-import { useBreakpoint } from '../hooks/useBreakpoint';
+import { useBreakpoint, useWindowGutter } from '../hooks/useBreakpoint';
 import { Motion } from '../theme/motionTokens';
 import { useBackendData } from '../context/BackendDataContext';
-
 import {
   BundleUpsellRow,
   SeenInLooksRail,
+  RecommendationRail,
+  ListingQA,
 } from '../components/product';
 import {
   CommerceDetailSection,
-  CommerceDetailDisclosureRow,
   CommerceDetailUnavailableInline,
   CommerceDetailOfflineBanner,
   CommerceMediaHero,
@@ -50,10 +50,12 @@ import {
   ItemDetailPriceMarket,
   ItemDetailSimilarGrid,
   ItemDetailFooterNotices,
+  ItemDetailRecentlyViewed,
   ItemDetailSheets,
 } from '../components/itemdetail';
 import {
   ProductAnalytics,
+  isRecommendationLook,
   type ProductMediaItem,
 } from '../platform/product';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
@@ -67,6 +69,7 @@ import { useItemDetailDismiss } from '../hooks/itemDetail/useItemDetailDismiss';
 import { useItemDetailOverlays } from '../hooks/itemDetail/useItemDetailOverlays';
 import { buildItemDetailDerived } from '../hooks/itemDetail/itemDetailDerived';
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus';
+import { useRecentlyViewedListings, type RecentListingEntry } from '../hooks/useRecentlyViewed';
 import { queryKeys } from '../platform/server/queryKeys';
 
 type ItemDetailRoute = RouteProp<RootStackParamList, 'ItemDetail'>;
@@ -78,6 +81,13 @@ export default function ItemDetailScreen() {
   const navigation = useNavigation<ItemDetailNav>();
   const insets = useSafeAreaInsets();
   const { height: screenHeight, isCommerceCompact: isCompactScreen } = useBreakpoint();
+  // Window-size content gutter (eBay EBAY-003): body sections self-pad at
+  // the 16pt keyline (Space.md); the scroll container adds only the DELTA
+  // to the resolved window gutter so every padded child lands on the
+  // widened rail, while the hero counter-margins back to full-bleed —
+  // edge-to-edge media is an existing layout contract and stays intact.
+  const windowGutter = useWindowGutter();
+  const gutterDelta = Math.max(0, windowGutter - Space.md);
   const { isOffline } = useConnectivity();
   const reducedMotion = useReducedMotion();
   const { spring } = useMotionConfig();
@@ -196,6 +206,10 @@ export default function ItemDetailScreen() {
   } = actions;
   const isItemSavedAnywhere = useStore((state) => state.isItemSavedAnywhere);
   const savedProduct = useProductSave(itemId ?? '', () => overlay.open.collection());
+  // Shared recently-viewed history — the PDP records into it (see
+  // useItemDetailData) and the tail rail reads it back. Same store Home
+  // mounts, so visits stay consistent across surfaces.
+  const recentlyViewed = useRecentlyViewedListings();
 
   // ── Media stage (active image index + full-screen viewer) ──
   const media = useItemDetailMedia({ listing: item, listingId: itemId, initialMediaUri });
@@ -376,6 +390,36 @@ export default function ItemDetailScreen() {
     });
   };
 
+  // ── Recommendation rail ownership ──
+  // Every backend-computed section mounts exactly once. Three sections
+  // already have dedicated richer surfaces on this screen and are
+  // excluded here so impressions are never double-attributed:
+  //   more_from_seller → BundleUpsellRow (bundle framing + BundleBag)
+  //   seen_in_looks    → SeenInLooksRail (look cards, not listings)
+  //   similar_style / same_brand → ItemDetailSimilarGrid — but only when
+  //     the grid will actually render (its >=3-item gate). When it
+  //     self-omits, the section flows into the generic rails below so
+  //     real backend items are never hidden by a dedup rule.
+  const gridCandidate = recommendationSections.find((s) => s.key === 'similar_style')
+    ?? recommendationSections.find((s) => s.key === 'same_brand');
+  const gridRenders = !!gridCandidate
+    && gridCandidate.items.length >= 3
+    && gridCandidate.items.filter((i) => !isRecommendationLook(i)).length >= 3;
+  const gridOwnedKey = gridRenders ? gridCandidate!.key : null;
+  const dedicatedSectionKeys = new Set<string>(['more_from_seller', 'seen_in_looks']);
+  if (gridOwnedKey) dedicatedSectionKeys.add(gridOwnedKey);
+  // Remaining computed sections render as honest horizontal rails in
+  // backend order (same_size_condition, better_price, complete_the_look,
+  // inspired_by_saves, continue_exploring, …). RecommendationRail
+  // self-omits on empty sections, so nothing renders without real items.
+  const pdpRecommendationRails = recommendationSections.filter(
+    (s) => !dedicatedSectionKeys.has(s.key),
+  );
+
+  const handlePressRecentlyViewed = (entry: RecentListingEntry, index: number) => {
+    handlePressRecommendation({ id: entry.id }, 'recently_viewed', index);
+  };
+
   // When any sheet/overlay is open, the whole screen content behind it is
   // hidden from screen readers. This must live on a container that wraps ALL
   // behind-the-sheet chrome (header, scroll content, action dock) — not just
@@ -409,11 +453,11 @@ export default function ItemDetailScreen() {
 
       <Reanimated.ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: scrollBottomPadding }}
+        contentContainerStyle={{ paddingBottom: scrollBottomPadding, paddingHorizontal: gutterDelta }}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.brand}
@@ -430,7 +474,7 @@ export default function ItemDetailScreen() {
             stage now carries the published closeup radius (heroMedia) on its
             own hero container; this screen-level clip stays as the block's
             outer frame so the rounding holds over the thumbnail rail zone. */}
-        <View style={styles.heroMediaClip}>
+        <View style={[styles.heroMediaClip, { marginHorizontal: -gutterDelta }]}>
         <CommerceMediaHero
           media={mediaItems}
           category={item.category ?? undefined}
@@ -548,17 +592,11 @@ export default function ItemDetailScreen() {
           }}
         />
 
-        {/* Seller identity and its working follow/message/shop actions,
-            followed by the seller's other listings. */}
+        {/* Seller identity and its working follow/message/shop actions.
+            The seller's other listings render once, richer, in
+            BundleUpsellRow below — the old hardcoded empty-rail dead
+            path was removed from this component entirely. */}
         <ItemDetailSellerSection
-          item={item}
-          // The same `more_from_seller` items used to render twice on this screen:
-          // once here as a plain rail and once in BundleUpsellRow below. Both carried
-          // the same section key, so every impression and tap was attributed twice and
-          // the page repeated the same eight listings below the fold. BundleUpsellRow
-          // is the richer surface (bundle framing + the BundleBag entry), so the rail
-          // is suppressed here rather than keeping two owners for one section.
-          railItems={[]}
           seller={seller}
           isOwner={capabilities.isOwner}
           isSellerBlocked={isSellerBlocked}
@@ -577,8 +615,6 @@ export default function ItemDetailScreen() {
           }}
           onMessage={handleMessageSeller}
           onViewShop={handleViewSeller}
-          onPressRailItem={(railItem, index) =>
-            handlePressRecommendation(railItem, 'more_from_seller', index)}
         />
 
         {/* ── Price history & market ──
@@ -604,31 +640,27 @@ export default function ItemDetailScreen() {
           onTogglePriceAlert={handleTogglePriceAlert}
         />
 
-        {/* The whole section hides when neither row can render (e.g. the
-            owner viewing their own listing with no public questions). */}
+        {/* ── Questions & answers — inline public Q&A (web parity) ──
+            The ask composer posts to the PUBLIC Q&A archive
+            (/listings/:id/questions), not a DM — matching the web PDP.
+            The newest threads render inline (maxItems) with a "View all"
+            escape into the Q&A sheet, which remains the full archive +
+            seller answer surface. The whole section keeps the existing
+            honesty gate: buyers who cannot transact, owners with zero
+            public questions, suspended-seller viewers and blocked
+            viewers only see the section when real questions exist. */}
         {(capabilities.isAvailable && !capabilities.isOwner && seller?.reachState !== 'suspended' && !isSellerBlocked)
           || (qaSummary?.questionCount ?? listingEngagement?.questionCount) ? (
-        <CommerceDetailSection label="Questions" variant="compact" divider>
-          {/* "Ask a question" opens a direct message with the seller — the
-              structured public Q&A stays discoverable as the archive row
-              below whenever answered questions exist. */}
-          {capabilities.isAvailable && !capabilities.isOwner && seller?.reachState !== 'suspended' && !isSellerBlocked ? (
-            <CommerceDetailDisclosureRow
-              label="Ask the seller a question"
-              onPress={handleMessageSeller}
-              leadingIcon="chatbubble-ellipses-outline"
-              accessibilityLabel="Message the seller a question"
-            />
-          ) : null}
-          {(qaSummary?.questionCount ?? listingEngagement?.questionCount) ? (
-            <CommerceDetailDisclosureRow
-              label="View all questions"
-              count={qaSummary?.questionCount ?? listingEngagement?.questionCount}
-              onPress={() => overlay.open.qa()}
-              leadingIcon="help-circle-outline"
-              accessibilityLabel="View questions and answers"
-            />
-          ) : null}
+        <CommerceDetailSection variant="compact" divider>
+          <ListingQA
+            listingId={item.id}
+            currentUserName={currentUser?.username ?? 'You'}
+            isSeller={(item.sellerId ?? item.seller?.id) === currentUser?.id}
+            isSellerBlocked={isSellerBlocked}
+            flat
+            maxItems={3}
+            onViewAll={() => overlay.open.qa()}
+          />
         </CommerceDetailSection>
         ) : null}
 
@@ -667,6 +699,32 @@ export default function ItemDetailScreen() {
             onPressItem={(look) => navigation.navigate('LookDetail', { lookId: look.id })}
           />
         ) : null}
+
+        {/* ── Remaining backend-computed recommendation sections ──
+            Every section GET /listings/:id/recommendations computes that
+            is not already owned by a dedicated surface above mounts here
+            as an honest horizontal rail (same_size_condition,
+            better_price, complete_the_look, inspired_by_saves,
+            continue_exploring, …). RecommendationRail self-omits on
+            empty item lists, so a section with no real results renders
+            nothing — never a padded or fabricated rail. */}
+        {pdpRecommendationRails.map((section) => (
+          <RecommendationRail
+            key={section.key}
+            section={section}
+            listingId={item.id}
+            onPressItem={handlePressRecommendation}
+          />
+        ))}
+
+        {/* Recently viewed — continue-browsing module fed by the shared
+            visit history this screen records into. Self-omits when the
+            only entry is the current listing. */}
+        <ItemDetailRecentlyViewed
+          entries={recentlyViewed.entries}
+          currentListingId={item.id}
+          onPressItem={handlePressRecentlyViewed}
+        />
 
         {/* Trust tail: quiet fact rows gated on the real seller/commerce
             payload — buyer protection (→ terms sheet), secure checkout

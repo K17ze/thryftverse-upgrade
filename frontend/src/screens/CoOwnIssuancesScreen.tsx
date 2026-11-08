@@ -1,11 +1,12 @@
 import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { CoOwnIssuanceListSkeleton } from '../components/coown/CoOwnSkeletons';
 import { AppButton } from '../components/ui/AppButton';
 import { listCoOwnAssetsPage, type MarketCoOwnAsset } from '../services/marketApi';
 import { formatFiatAmount } from '../utils/currency';
@@ -42,7 +43,7 @@ export default function CoOwnIssuancesScreen() {
   useFocusEffect(React.useCallback(() => { void load(); }, [load]));
 
   return <FlagshipScreen header={<FlagshipHeader title="My issuances" subtitle="Issued markets and unsigned previews" onBack={() => navigation.goBack()} />}>
-    {loading ? <ActivityIndicator color={colors.brand} style={styles.loading} /> : error ? <View style={styles.state}><Text accessibilityRole="alert" style={{ color: colors.dangerText }}>{error}</Text><AppButton title="Retry" onPress={() => void load()} /></View> : assets.length === 0 ? <View style={styles.state}><Text style={{ color: colors.textSecondary }}>You have not issued a Co-Own market yet.</Text></View> : <ScrollView contentContainerStyle={styles.content}>
+    {loading ? <CoOwnIssuanceListSkeleton /> : error ? <View style={styles.state}><Text accessibilityRole="alert" style={{ color: colors.dangerText }}>{error}</Text><AppButton title="Retry" onPress={() => void load()} /></View> : assets.length === 0 ? <View style={styles.state}><Text style={{ color: colors.textSecondary }}>You have not issued a Co-Own market yet.</Text></View> : <ScrollView contentContainerStyle={styles.content}>
       {assets.map((asset) => {
         const preview = asset.listingTier === 'preview';
         const delisted = asset.listingTier === 'delisted';
@@ -64,4 +65,4 @@ export default function CoOwnIssuancesScreen() {
   </FlagshipScreen>;
 }
 
-const styles = StyleSheet.create({ content: { padding: Space.lg, gap: Space.md }, row: { paddingVertical: Space.md, borderBottomWidth: StyleSheet.hairlineWidth, gap: Space.md }, details: { gap: Space.xs }, title: { fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight, fontWeight: '700' }, loading: { marginTop: Space.xxl }, state: { padding: Space.lg, gap: Space.md } });
+const styles = StyleSheet.create({ content: { padding: Space.lg, gap: Space.md }, row: { paddingVertical: Space.md, borderBottomWidth: StyleSheet.hairlineWidth, gap: Space.md }, details: { gap: Space.xs }, title: { fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight, fontWeight: '700' }, state: { padding: Space.lg, gap: Space.md } });

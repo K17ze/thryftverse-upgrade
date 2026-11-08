@@ -11,7 +11,6 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet, ImageStyle } from 'react-native';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, Elevation, LetterSpacing } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -46,7 +45,7 @@ export const PickerTile = React.memo(function PickerTile({ item, onPress }: Pick
       style={[styles.pickerTile, { width: PICKER_TILE_SIZE }]}
       onPress={onPress}
       activeOpacity={0.85}
-      scaleValue={0.96}
+      scaleValue={0.97}
       accessibilityRole="button"
       accessibilityLabel={t('picker.addItem', { title: item.title, price: priceLabel })}
       accessibilityHint={t('picker.addToCanvas')}

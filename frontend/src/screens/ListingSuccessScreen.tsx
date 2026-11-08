@@ -19,7 +19,7 @@ import { CachedImage } from '../components/CachedImage';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
 import { Typography, Space, Radius, FontSize, Stroke, Control } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { trackingPxForSize, TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { ElevatedSurface } from '../components/ui/ElevatedSurface';
 import { AppStatusPill } from '../components/ui/AppStatusPill';
@@ -568,7 +568,9 @@ function createStyles(colors: ThemeColors) {
     lineHeight: FontSize.hero + 4,
     fontFamily: Typography.family.bold,
     color: colors.textPrimary,
-    letterSpacing: -2.2,
+    // The published em curve keyed to the hero size — legacy hand-typed
+    // -2.2 overshot the curve the display roles carry.
+    letterSpacing: trackingPxForSize(FontSize.hero),
     marginBottom: Space.xs },
   heroSubText: {
     fontSize: TypographyV2.body.size,
@@ -656,8 +658,8 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.md },
   actionIconBox: {
-    width: Space.xl + Space.sm,
-    height: Space.xl + Space.sm,
+    width: Space.xlXxl,
+    height: Space.xlXxl,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },

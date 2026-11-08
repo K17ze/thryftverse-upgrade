@@ -36,7 +36,6 @@
  * - Invalid colors never enter persisted state.
  * - One undo entry per committed color choice.
  */
-
 import React, { useState, useCallback, useEffect } from 'react';
 import {
   StyleSheet,
@@ -49,7 +48,6 @@ import { Space, Radius, Stroke, Control } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { PressScale } from '../shared/CreatorAnimations';
-
 import { SVPlane } from './SVPlane';
 import { HueSlider } from './HueSlider';
 import { AlphaSlider } from './AlphaSlider';
@@ -58,7 +56,6 @@ import { NumericColorFields } from './NumericColorFields';
 import { Eyedropper } from './Eyedropper';
 import { RecentColors } from './RecentColors';
 import { ProjectPalette } from './ProjectPalette';
-
 import {
   rgbToHsv,
   hsvToRgb,

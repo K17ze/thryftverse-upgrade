@@ -11,8 +11,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Control, HitSlop, Radius, Space } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { ChromeGeometry, Control, HitSlop, Radius, Space } from '../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { AppInput } from '../components/ui/AppInput';
 import { AppButton } from '../components/ui/AppButton';
@@ -26,6 +26,7 @@ import {
   type KycStatus } from '../services/complianceApi';
 import { parseApiError } from '../lib/apiClient';
 import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'KYCVerification'>;
 
@@ -65,6 +66,7 @@ function formatDob(text: string): string {
 
 export default function KYCVerificationScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('verification');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
   const haptic = useHaptic();
@@ -134,23 +136,23 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   // ── Validation ──
   const validateForm = useCallback(() => {
     const errs: Record<string, string> = {};
-    if (!legalName.trim()) errs.legalName = 'Legal full name is required';
+    if (!legalName.trim()) errs.legalName = t('kycScreen.legalNameRequired');
     if (!dob.trim()) {
-      errs.dob = 'Date of birth is required';
+      errs.dob = t('kycScreen.dobRequired');
     } else if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dob.trim())) {
-      errs.dob = 'Use DD/MM/YYYY format';
+      errs.dob = t('kycScreen.dobFormat');
     } else if (!toIsoDate(dob)) {
-      errs.dob = 'Enter a valid date of birth';
+      errs.dob = t('kycScreen.dobInvalid');
     }
     setFormErrors(errs);
     return Object.keys(errs).length === 0;
-  }, [legalName, dob]);
+  }, [legalName, dob, t]);
 
   // ── Submit: create provider session and hand off ──
   const handleVerify = useCallback(async () => {
     if (isOffline) {
       haptic.medium();
-      show('You appear to be offline. Check your connection and try again.', 'error');
+      show(t('kycScreen.offlineBody'), 'error');
       return;
     }
     if (!validateForm()) {
@@ -158,12 +160,12 @@ export default function KYCVerificationScreen({ navigation }: Props) {
       return;
     }
     if (!currentUser?.id) {
-      show('Log in to verify your identity.', 'error');
+      show(t('kycScreen.signInError'), 'error');
       return;
     }
     const isoDob = toIsoDate(dob);
     if (!isoDob) {
-      setFormErrors((prev) => ({ ...prev, dob: 'Enter a valid date of birth' }));
+      setFormErrors((prev) => ({ ...prev, dob: t('kycScreen.dobInvalid') }));
       haptic.medium();
       return;
     }
@@ -203,13 +205,13 @@ export default function KYCVerificationScreen({ navigation }: Props) {
       await Linking.openURL(url);
     } catch (err) {
       const isNetworkError = isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
-      const parsed = parseApiError(err, isNetworkError ? 'You appear to be offline. Check your connection and try again.' : undefined);
+      const parsed = parseApiError(err, isNetworkError ? t('kycScreen.offlineBody') : undefined);
       show(parsed.message, 'error');
       haptic.error();
     } finally {
       setIsSubmitting(false);
     }
-  }, [isOffline, validateForm, currentUser?.id, legalName, dob, haptic, show, updateCoOwnCompliance]);
+  }, [isOffline, validateForm, currentUser?.id, legalName, dob, haptic, show, updateCoOwnCompliance, t]);
 
   const handleBack = useCallback(() => {
     haptic.light();
@@ -219,24 +221,24 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   const openStripePrivacy = useCallback(() => {
     haptic.light();
     Linking.openURL(STRIPE_PRIVACY_URL).catch(() => {
-      show('Could not open the link.', 'error');
+      show(t('kycScreen.linkError'), 'error');
     });
-  }, [haptic, show]);
+  }, [haptic, show, t]);
 
   // ── Render: provider-unavailable error state ──
   if (providerUnavailable) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Identity verification" onBack={handleBack} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('kycScreen.title')} onBack={handleBack} />}>
         <FlagshipState
           variant="unavailable"
-          title="Verification is temporarily unavailable"
-          subtitle="Please try again later."
-          actionLabel="Try again"
+          title={t('kycScreen.unavailableTitle')}
+          subtitle={t('kycScreen.unavailableBody')}
+          actionLabel={t('kycScreen.tryAgain')}
           onAction={() => {
             setProviderUnavailable(false);
             haptic.medium();
           }}
-          secondaryActionLabel="Go back"
+          secondaryActionLabel={t('kycScreen.goBack')}
           onSecondaryAction={handleBack}
           style={styles.stateFill}
         />
@@ -247,12 +249,12 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   // ── Render: offline (no cached status) ──
   if (isOffline && statusPhase !== 'ready') {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Identity verification" onBack={handleBack} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('kycScreen.title')} onBack={handleBack} />}>
         <FlagshipState
           variant="offline"
-          title="You're offline"
-          subtitle="Check your connection and try again."
-          actionLabel="Try again"
+          title={t('kycScreen.offlineTitle')}
+          subtitle={t('kycScreen.offlineBody')}
+          actionLabel={t('kycScreen.tryAgain')}
           onAction={loadStatus}
           style={styles.stateFill}
         />
@@ -263,10 +265,10 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   // ── Render: status loading ──
   if (statusPhase === 'loading') {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Identity verification" onBack={handleBack} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('kycScreen.title')} onBack={handleBack} />}>
         <FlagshipState
           variant="loading"
-          title="Checking your details"
+          title={t('kycScreen.checkingDetails')}
           style={styles.stateFill}
         />
       </FlagshipScreen>
@@ -276,14 +278,14 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   // ── Render: status fetch error ──
   if (statusPhase === 'error') {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Identity verification" onBack={handleBack} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('kycScreen.title')} onBack={handleBack} />}>
         <FlagshipState
           variant="error"
-          title="Couldn't load verification status"
-          subtitle="We couldn't reach the verification service. Tap below to try again."
-          actionLabel="Retry"
+          title={t('kycScreen.loadErrorTitle')}
+          subtitle={t('kycScreen.loadErrorBody')}
+          actionLabel={t('kycScreen.retry')}
           onAction={loadStatus}
-          secondaryActionLabel="Go back"
+          secondaryActionLabel={t('kycScreen.goBack')}
           onSecondaryAction={handleBack}
           style={styles.stateFill}
         />
@@ -300,21 +302,21 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   // ── Render: in-review (pending / in_review) ──
   if (awaitingProvider || status === 'pending') {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Identity verification" onBack={handleBack} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('kycScreen.title')} onBack={handleBack} />}>
         <View style={styles.stateFill} accessibilityLiveRegion="polite">
           <View style={styles.stateIconWrap} accessible={false}>
             <AppIcon name="hourglass-outline" size="xl" color="warningText" decorative />
           </View>
-          <Text style={styles.stateTitle} maxFontSizeMultiplier={1.3}>Checking your details</Text>
-          <Text style={styles.stateBody} maxFontSizeMultiplier={1.3}>
-            Stripe is reviewing your verification. We'll notify you when it's done.
+          <Text style={styles.stateTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('kycScreen.checkingDetails')}</Text>
+          <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('kycScreen.pendingBody')}
           </Text>
           <AppButton
-            title="View verification status"
+            title={t('kycScreen.viewStatus')}
             variant="secondary"
             size="md"
             onPress={() => navigation.navigate('VerificationStatus')}
-            accessibilityLabel="View verification status"
+            accessibilityLabel={t('kycScreen.viewStatusA11y')}
             hapticFeedback="light"
             style={styles.stateAction}
           />
@@ -322,9 +324,9 @@ export default function KYCVerificationScreen({ navigation }: Props) {
             onPress={handleBack}
             hitSlop={HitSlop.around(Control.row)}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('kycScreen.goBack')}
           >
-            <Text style={styles.stateSecondary}>Not now</Text>
+            <Text style={styles.stateSecondary}>{t('kycScreen.notNow')}</Text>
           </Pressable>
         </View>
       </FlagshipScreen>
@@ -334,21 +336,21 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   // ── Render: verified ──
   if (status === 'verified') {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Identity verification" onBack={handleBack} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('kycScreen.title')} onBack={handleBack} />}>
         <View style={styles.stateFill} accessibilityLiveRegion="polite">
           <View style={[styles.stateIconWrap, { backgroundColor: colors.successSubtle, borderRadius: Radius.full }]} accessible={false}>
             <AppIcon concept="success" variant="filled" size="xl" color="successText" decorative />
           </View>
-          <Text style={styles.stateTitle} maxFontSizeMultiplier={1.3}>Identity checked</Text>
-          <Text style={styles.stateBody} maxFontSizeMultiplier={1.3}>
-            Your identity has been verified.
+          <Text style={styles.stateTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('kycScreen.verifiedTitle')}</Text>
+          <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('kycScreen.verifiedBody')}
           </Text>
           <AppButton
-            title="View verification status"
+            title={t('kycScreen.viewStatus')}
             variant="secondary"
             size="md"
             onPress={() => navigation.navigate('VerificationStatus')}
-            accessibilityLabel="View verification status"
+            accessibilityLabel={t('kycScreen.viewStatusA11y')}
             hapticFeedback="light"
             style={styles.stateAction}
           />
@@ -356,9 +358,9 @@ export default function KYCVerificationScreen({ navigation }: Props) {
             onPress={handleBack}
             hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('kycScreen.goBack')}
           >
-            <Text style={styles.stateSecondary}>Done</Text>
+            <Text style={styles.stateSecondary}>{t('kycScreen.done')}</Text>
           </Pressable>
         </View>
       </FlagshipScreen>
@@ -368,24 +370,24 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   // ── Render: rejected / declined ──
   if (status === 'rejected') {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Identity verification" onBack={handleBack} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('kycScreen.title')} onBack={handleBack} />}>
         <View style={styles.stateFill} accessibilityLiveRegion="polite">
           <View style={[styles.stateIconWrap, { backgroundColor: colors.dangerSubtle, borderRadius: Radius.full }]} accessible={false}>
             <AppIcon name="closeCircle" size="xl" color="dangerText" decorative />
           </View>
-          <Text style={styles.stateTitle} maxFontSizeMultiplier={1.3}>Verification wasn't approved</Text>
-          <Text style={styles.stateBody} maxFontSizeMultiplier={1.3}>
-            We couldn't confirm your identity this time. Contact support for help.
+          <Text style={styles.stateTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('kycScreen.rejectedTitle')}</Text>
+          <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('kycScreen.rejectedBody')}
           </Text>
           <AppButton
-            title="Try again"
+            title={t('kycScreen.tryAgain')}
             variant="primary"
             size="md"
             onPress={() => {
               haptic.medium();
               setKycStatus((prev) => prev ? { ...prev, status: 'not_started' } : prev);
             }}
-            accessibilityLabel="Start verification again"
+            accessibilityLabel={t('kycScreen.rejectedRetryA11y')}
             hapticFeedback="medium"
             style={styles.stateAction}
           />
@@ -393,9 +395,9 @@ export default function KYCVerificationScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('VerificationStatus')}
             hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
-            accessibilityLabel="Contact support or view status"
+            accessibilityLabel={t('kycScreen.contactSupportA11y')}
           >
-            <Text style={styles.stateSecondary}>Contact support</Text>
+            <Text style={styles.stateSecondary}>{t('kycScreen.contactSupport')}</Text>
           </Pressable>
         </View>
       </FlagshipScreen>
@@ -405,24 +407,24 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   // ── Render: expired ──
   if (status === 'expired') {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Identity verification" onBack={handleBack} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('kycScreen.title')} onBack={handleBack} />}>
         <View style={styles.stateFill} accessibilityLiveRegion="polite">
           <View style={[styles.stateIconWrap, { backgroundColor: colors.warningSubtle, borderRadius: Radius.full }]} accessible={false}>
             <AppIcon concept="pending" size="xl" color="warningText" decorative />
           </View>
-          <Text style={styles.stateTitle} maxFontSizeMultiplier={1.3}>Verification expired</Text>
-          <Text style={styles.stateBody} maxFontSizeMultiplier={1.3}>
-            Your previous verification has expired.
+          <Text style={styles.stateTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('kycScreen.expiredTitle')}</Text>
+          <Text style={styles.stateBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('kycScreen.expiredBody')}
           </Text>
           <AppButton
-            title="Verify again"
+            title={t('kycScreen.verifyAgain')}
             variant="primary"
             size="md"
             onPress={() => {
               haptic.medium();
               setKycStatus((prev) => prev ? { ...prev, status: 'not_started' } : prev);
             }}
-            accessibilityLabel="Start verification again"
+            accessibilityLabel={t('kycScreen.verifyAgainA11y')}
             hapticFeedback="medium"
             style={styles.stateAction}
           />
@@ -430,9 +432,9 @@ export default function KYCVerificationScreen({ navigation }: Props) {
             onPress={handleBack}
             hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('kycScreen.goBack')}
           >
-            <Text style={styles.stateSecondary}>Not now</Text>
+            <Text style={styles.stateSecondary}>{t('kycScreen.notNow')}</Text>
           </Pressable>
         </View>
       </FlagshipScreen>
@@ -442,7 +444,7 @@ export default function KYCVerificationScreen({ navigation }: Props) {
   // ── Render: entry form (not_started) ──
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Identity verification" onBack={handleBack} />}
+      header={<FlagshipHeader title={t('kycScreen.title')} onBack={handleBack} />}
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
@@ -456,54 +458,54 @@ export default function KYCVerificationScreen({ navigation }: Props) {
             the minimal identity inputs the provider needs to seed the
             session, and a single primary action. No step wizard, no capture
             tiles, no review summary. */}
-        <Text style={styles.entryBody} maxFontSizeMultiplier={1.3}>
-          We need to confirm who you are before you can sell and trade on Thryftverse.
+        <Text style={styles.entryBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+          {t('kycScreen.entryBody')}
         </Text>
 
         <View style={styles.fieldGroup}>
           <AppInput
-            label="Legal full name"
+            label={t('kyc.fullNameLabel')}
             value={legalName}
             onChangeText={setLegalName}
             placeholder="Jane Doe"
             errorText={formErrors.legalName}
             autoCapitalize="words"
-            accessibilityLabel="Legal full name"
+            accessibilityLabel={t('kyc.fullNameA11y')}
           />
           <AppInput
-            label="Date of birth"
+            label={t('kyc.dobLabel')}
             value={dob}
-            onChangeText={(t) => {
-              setDob(formatDob(t));
+            onChangeText={(v) => {
+              setDob(formatDob(v));
               if (formErrors.dob) setFormErrors((prev) => { const next = { ...prev }; delete next.dob; return next; });
             }}
             placeholder="DD/MM/YYYY"
             errorText={formErrors.dob}
             keyboardType="numeric"
             maxLength={10}
-            accessibilityLabel="Date of birth"
-            helperText="Format: DD/MM/YYYY"
+            accessibilityLabel={t('kyc.dobA11y')}
+            helperText={t('kyc.dobHint')}
           />
         </View>
 
         {/* Country is fixed for this release; shown as a read-only row so the
             user knows what region the provider is configured for. */}
         <View style={[styles.countryRow, { borderBottomColor: colors.border }]}>
-          <Text style={styles.countryLabel}>Country</Text>
-          <Text style={styles.countryValue}>United Kingdom</Text>
+          <Text style={styles.countryLabel}>{t('kycScreen.countryLabel')}</Text>
+          <Text style={styles.countryValue}>{t('kycScreen.countryValue')}</Text>
         </View>
 
         <View style={styles.privacyNote}>
-          <Text style={styles.privacyText} maxFontSizeMultiplier={1.3}>
-            Stripe handles your document and selfie capture under their privacy policy.
+          <Text style={styles.privacyText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('kycScreen.privacyNote')}
           </Text>
           <Pressable
             onPress={openStripePrivacy}
             hitSlop={HitSlop.around(IconSize.compact)}
             accessibilityRole="link"
-            accessibilityLabel="Read Stripe's privacy policy"
+            accessibilityLabel={t('kycScreen.privacyLinkA11y')}
           >
-            <Text style={styles.privacyLink}>How Stripe handles your data</Text>
+            <Text style={styles.privacyLink}>{t('kycScreen.privacyLink')}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -511,13 +513,13 @@ export default function KYCVerificationScreen({ navigation }: Props) {
       {/* Footer: one dominant primary action + a restrained secondary. */}
       <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
         <AppButton
-          title="Verify identity"
+          title={t('kyc.submit')}
           variant="primary"
           size="lg"
           onPress={handleVerify}
           loading={isSubmitting}
-          accessibilityLabel="Verify identity with Stripe"
-          accessibilityHint="Opens Stripe's secure identity verification"
+          accessibilityLabel={t('kycScreen.submitA11yWithProvider')}
+          accessibilityHint={t('kycScreen.submitHint')}
           hapticFeedback="medium"
           style={styles.footerPrimary}
         />
@@ -525,9 +527,9 @@ export default function KYCVerificationScreen({ navigation }: Props) {
           onPress={handleBack}
           style={styles.footerSecondary}
           accessibilityRole="button"
-          accessibilityLabel="Not now, go back"
+          accessibilityLabel={t('kycScreen.notNow')}
         >
-          <Text style={styles.footerSecondaryText}>Not now</Text>
+          <Text style={styles.footerSecondaryText}>{t('kycScreen.notNow')}</Text>
         </Pressable>
       </View>
     </FlagshipScreen>
@@ -583,7 +585,7 @@ function createStyles(colors: ThemeColors) {
     scrollContent: {
       paddingHorizontal: Space.md,
       paddingTop: Space.md,
-      paddingBottom: Space.xl },
+      paddingBottom: ChromeGeometry.screenBottomInset },
     entryTitle: {
       fontSize: TypographyV2.screenTitle.size,
       fontFamily: TypographyV2.screenTitle.fontFamily,

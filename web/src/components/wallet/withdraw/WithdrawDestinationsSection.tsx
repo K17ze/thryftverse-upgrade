@@ -113,7 +113,7 @@ export function WithdrawDestinationsSection({
                   aria-checked={checked}
                   disabled={!selectable}
                   onClick={() => selectable && onSelectDestination(d.id)}
-                  className={`pressable flex min-h-13 w-full items-center gap-3 py-2.5 text-left ${
+                  className={`pressable flex min-h-12 w-full items-center gap-3 py-2.5 text-left ${
                     selectable ? '' : 'opacity-60'
                   }`}
                 >
@@ -148,7 +148,7 @@ export function WithdrawDestinationsSection({
             <button
               type="button"
               onClick={onOpenAddFlow}
-              className="pressable flex min-h-13 w-full items-center gap-3 py-2.5 text-left"
+              className="pressable flex min-h-12 w-full items-center gap-3 py-2.5 text-left"
             >
               <span className="flex h-11 w-9 shrink-0 items-center text-brand">
                 <Icon name="plus" size={18} />

@@ -331,6 +331,22 @@ function projectOverlay(
 // ── Helpers ─────────────────────────────────────────────────────────
 
 /**
+ * The timeline span a page occupies in the canonical projection — the
+ * same value `projectTimeline` assigns the page's clip (its projected
+ * `durationMs` for media pages, the authored `durationMs` for media-less
+ * pages). Document-level timeline ops (overlay reflow, page-start folds,
+ * clip duplication) delegate here so their boundary math can never drift
+ * from playback or the exported sequence — previously each consumer
+ * re-implemented the span and they disagreed on hidden media layers,
+ * image pages, and missing-duration fallbacks.
+ */
+export function projectedPageSpanMs(page: CreatorPage): number {
+  const mediaLayer = findMediaLayer(page);
+  const clip = mediaLayer ? projectClip(mediaLayer, page, 0) : null;
+  return clip ? clip.durationMs : (page.durationMs ?? 0);
+}
+
+/**
  * Find the active clip at a given timeline position.
  *
  * @param timeline  The projected timeline.

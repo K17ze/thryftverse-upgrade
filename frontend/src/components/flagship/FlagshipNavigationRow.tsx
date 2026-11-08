@@ -16,7 +16,6 @@
  * For settings rows with toggles, use SettingsRow.
  * This component is the simplest, most focused navigation primitive.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

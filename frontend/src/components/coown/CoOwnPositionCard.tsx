@@ -506,7 +506,7 @@ const styles = StyleSheet.create({
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: Space.xs,
     flexWrap: 'wrap',
   },
   statusDot: {

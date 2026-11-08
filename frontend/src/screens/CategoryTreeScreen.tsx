@@ -13,7 +13,7 @@ import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useToast } from '../context/ToastContext';
 import { useTaxonomy } from '../context/TaxonomyContext';
-import { Space, Radius, Control, Stroke, LetterSpacing } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Control, Stroke, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { VisualCategoryTile } from '../components/discover/VisualCategoryTile';
 import { DiscoverySectionHeader } from '../components/discover/DiscoverySectionHeader';
@@ -92,7 +92,7 @@ export default function CategoryTreeScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pageContent}>
           <View style={styles.editorialHeader}>
             <AnimatedPressable
               style={styles.backBtn}
@@ -159,8 +159,13 @@ export default function CategoryTreeScreen() {
       <SafeAreaView style={styles.container} edges={['top']}>
         <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
         <View style={styles.editorialHeader}>
-          <AnimatedPressable style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" />
+          <AnimatedPressable
+            style={styles.backBtn}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
           <Text style={styles.editorialTitle}>Category unavailable</Text>
         </View>
@@ -185,11 +190,16 @@ export default function CategoryTreeScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pageContent}>
         {/* Editorial header */}
         <View style={styles.editorialHeader}>
-          <AnimatedPressable style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" />
+          <AnimatedPressable
+            style={styles.backBtn}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
           <Text style={styles.editorialTitle}>{categoryPrefix}</Text>
         </View>
@@ -300,6 +310,9 @@ function createStyles(colors: ThemeColors) {
       flexWrap: 'wrap',
       gap: Space.sm },
 
+    // Explore-tab nested: the tab bar floats over this page (scroll-bottom
+    // contract, ChromeGeometry docs).
+    pageContent: { paddingBottom: ChromeGeometry.scrollBottomInset },
     section: {
       marginTop: Space.md,
       paddingHorizontal: Space.md },

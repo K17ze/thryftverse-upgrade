@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { formatTime } from '../../utils/dateFormat';
@@ -96,7 +96,7 @@ function OrderHoldNoticeBase({
       />
       <Text
         style={[styles.text, { color: lapsed ? colors.warningText : colors.textMuted }]}
-        maxFontSizeMultiplier={2}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       >
         {message}
       </Text>

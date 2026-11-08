@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Conversation } from '../../domain';
-import { Space, Typography, Radius } from '../../theme/designTokens';
+import { Control, Space, Typography, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -90,7 +90,7 @@ export function ConversationManagementRow({
         style={styles.main}
         onPress={onOpen}
         activeOpacity={0.7}
-        scaleValue={0.99}
+        scaleValue={0.985}
         accessibilityRole="button"
         accessibilityLabel={t('inbox.openConversation', { title: identity.title })}
       >
@@ -132,7 +132,7 @@ export function ConversationManagementRow({
         style={styles.action}
         onPress={onAction}
         activeOpacity={0.65}
-        scaleValue={0.94}
+        scaleValue={0.97}
         hapticFeedback={destructive ? 'medium' : 'light'}
         accessibilityRole="button"
         accessibilityLabel={t('inbox.performAction', { action: actionLabel, title: identity.title })}
@@ -144,7 +144,7 @@ export function ConversationManagementRow({
           style={styles.secondaryAction}
           onPress={onSecondaryAction}
           activeOpacity={0.65}
-          scaleValue={0.94}
+          scaleValue={0.97}
           hapticFeedback={secondaryDestructive ? 'medium' : 'light'}
           accessibilityRole="button"
           accessibilityLabel={t('inbox.performSecondaryAction', {
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   copy: {
     minWidth: 0,
     flex: 1,
-    gap: 3 },
+    gap: Space.xxsXs },
   titleRow: {
     minWidth: 0,
     flexDirection: 'row',
@@ -214,11 +214,11 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight },
   action: {
     width: 52,
-    minHeight: 52,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   secondaryAction: {
     width: 52,
-    minHeight: 52,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' } });

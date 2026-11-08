@@ -12,7 +12,6 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { HomeDiscoveryCard } from '../discover/HomeDiscoveryCard';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
 import { HomeLookBreak } from './HomeLookBreak';
-
 import { isLookMarker, isSupportMarker, type FeedDataItem } from '../../presentation/homeFeedComposition';
 export { isLookMarker, isSupportMarker } from '../../presentation/homeFeedComposition';
 export type { FeedDataItem, LookFeedMarker } from '../../presentation/homeFeedComposition';
@@ -53,6 +52,9 @@ export interface HomeMasonryFeedProps {
   refreshControl?: React.ReactNode;
   gridTileWidth: number;
   windowWidth: number;
+  /** Edge rail → tile visual edge (window gutter — eBay EBAY-003). Defaults
+   *  to the compact 16pt keyline when omitted. */
+  gridEdgeMargin?: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   formatPrice: (...args: any[]) => string;
   onTilePress: (routeId: string | undefined, initialMediaUri?: string) => void;
@@ -78,6 +80,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   refreshControl,
   gridTileWidth,
   windowWidth,
+  gridEdgeMargin = FeedLayout.gridEdgeMargin,
   formatPrice,
   onTilePress,
   onTileLongPress,
@@ -95,6 +98,9 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   // with the same rungs every grid surface uses. Spans below clamp to this
   // count, so a full-span break always spans the row it belongs to.
   const feedColumns = FeedLayout.columnsFor(windowWidth);
+  // Content-container inset = edge rail minus the per-cell pad — the same
+  // split FeedLayout.gridContentInset/gridEdgeMargin encode for compact.
+  const gridInset = gridEdgeMargin - Space.xs;
 
   // FlashList v2 performance: getItemType for heterogeneous row recycling.
   const getItemType = React.useCallback(
@@ -106,14 +112,14 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   // all visible items on every parent state change.
   const renderFeedItem = React.useCallback(
     ({ item, index }: { item: FeedDataItem; index: number }) => {
-      if (isSupportMarker(item)) return <View style={{ width: windowWidth - FeedLayout.gridContentInset * 2 }}>{supportingContent}</View>;
+      if (isSupportMarker(item)) return <View style={{ width: windowWidth - gridInset * 2 }}>{supportingContent}</View>;
       if (isLookMarker(item)) {
-        return <HomeLookBreak looks={item.looks} windowWidth={windowWidth} />;
+        return <HomeLookBreak looks={item.looks} windowWidth={windowWidth} gridInset={gridInset} />;
       }
       // Featured tiles span both columns — pass the full row width so the
       // media and identity/price scale up for the editorial rhythm break.
       const tileWidth = item.featured
-        ? Math.floor(windowWidth - FeedLayout.gridEdgeMargin * 2)
+        ? Math.floor(windowWidth - gridEdgeMargin * 2)
         : gridTileWidth;
       return (
         <View style={styles.flashListItem}>

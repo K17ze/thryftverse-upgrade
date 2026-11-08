@@ -11,7 +11,6 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
 import { DEFAULT_BROWSE_FILTERS } from '../store/browseFilterContexts';
 import { useDiscoverySearch } from '../hooks/discovery/useDiscoverySearch';
 

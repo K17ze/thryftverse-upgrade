@@ -13,6 +13,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useVoiceRecorder } from '../../hooks/chat/useVoiceRecorder';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface VoiceMessageRecorderProps {
   onSend: (draft: {
@@ -58,6 +59,7 @@ export function VoiceMessageRecorder({
   onRecordingStateChange,
   disabled = false }: VoiceMessageRecorderProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const recorder = useVoiceRecorder();
@@ -101,8 +103,8 @@ export function VoiceMessageRecorder({
         style={styles.container}
         accessibilityRole="button"
         accessibilityState={{ disabled: true }}
-        accessibilityLabel="Voice messages are not available"
-        accessibilityHint="Audio recording is not supported in this build"
+        accessibilityLabel={t('voice.notAvailable')}
+        accessibilityHint={t('voice.notSupportedHint')}
       >
         <View style={styles.micBtn}>
           <AppIcon name="mic-off" size={IconGrammar.standard} color={colors.textMuted} />
@@ -118,7 +120,7 @@ export function VoiceMessageRecorder({
         onPress={() => recorder.requestPermission()}
         style={styles.container}
         accessibilityRole="button"
-        accessibilityLabel="Microphone permission denied. Tap to request permission."
+        accessibilityLabel={t('voice.micPermission')}
       >
         <View style={styles.micBtn}>
           <AppIcon name="mic-off" size={IconGrammar.standard} color={colors.warningText} />
@@ -146,21 +148,21 @@ export function VoiceMessageRecorder({
           onPress={handleDeletePreview}
           style={styles.previewActionBtn}
           accessibilityRole="button"
-          accessibilityLabel="Delete recording and start over"
+          accessibilityLabel={t('voice.deleteRecording')}
         >
           <AppIcon name="trash" size={IconSize.md} color={colors.dangerText} />
         </Pressable>
         <View style={styles.previewInfo}>
           <AppIcon name="checkmark-circle" size={IconSize.xs} color={colors.successText} />
           <Text style={styles.previewDuration}>{recorder.durationLabel}</Text>
-          <Text style={styles.previewHint}>Ready to send</Text>
+          <Text style={styles.previewHint}>{t('voice.readyToSend')}</Text>
         </View>
         <Pressable
           onPress={handleSendPreview}
           style={styles.sendPreviewBtn}
           accessibilityRole="button"
-          accessibilityLabel="Send voice message"
-          accessibilityHint="Sends the recording. Cannot be undone."
+          accessibilityLabel={t('voice.sendVoice')}
+          accessibilityHint={t('voice.sendVoiceHint')}
         
           hitSlop={HitSlop.around(Control.iconCompact)}>
           <AppIcon name="arrow-up" size={IconSize.compact} color={colors.textInverse} />
@@ -196,8 +198,8 @@ export function VoiceMessageRecorder({
           onPress={handleStop}
           style={styles.stopBtn}
           accessibilityRole="button"
-          accessibilityLabel="Stop recording and review"
-          accessibilityHint="Tap to finish recording. Review before sending."
+          accessibilityLabel={t('voice.stopRecording')}
+          accessibilityHint={t('voice.stopRecordingHint')}
         
           hitSlop={HitSlop.around(Control.iconCompact)}>
           <AppIcon name="stop" variant="filled" size={IconSize.sm} color={colors.textInverse} />
@@ -206,7 +208,7 @@ export function VoiceMessageRecorder({
           onPress={handleCancel}
           style={styles.cancelBtn}
           accessibilityRole="button"
-          accessibilityLabel="Cancel recording and delete it"
+          accessibilityLabel={t('voice.cancelRecording')}
         
           hitSlop={HitSlop.around(Control.iconCompact)}>
           <AppIcon name="close" size={IconSize.md} color={colors.dangerText} />
@@ -222,8 +224,8 @@ export function VoiceMessageRecorder({
       disabled={disabled || !recorder.canStart}
       style={styles.container}
       accessibilityRole="button"
-      accessibilityLabel="Record voice message"
-      accessibilityHint="Tap to start recording. Tap stop to review before sending."
+      accessibilityLabel={t('voice.recordVoice')}
+      accessibilityHint={t('voice.recordVoiceHint')}
       accessibilityState={{ disabled: disabled || !recorder.canStart }}
     >
       <View style={[styles.micBtn, disabled && styles.micBtnDisabled]}>

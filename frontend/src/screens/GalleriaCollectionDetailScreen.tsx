@@ -4,9 +4,9 @@ import {
   Text,
   StyleSheet,
   useWindowDimensions,
-  RefreshControl,
   ImageStyle,
   ScrollView } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import Reanimated, {
   useSharedValue,
   useAnimatedScrollHandler,
@@ -398,7 +398,7 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
         scrollEventThrottle={16}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor="transparent"

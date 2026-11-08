@@ -114,8 +114,8 @@ export const ICON_COLOR_ROLES = Object.freeze(Object.keys(IconColorRoleMap) as I
  * already publish, given their real role — a glyph inside a compact control,
  * and a standard navigation/action glyph — in the scale that owns them.
  * `designTokens.ts` now aliases them to this table; the contract test
- * `iconScaleSingleSourceContract.test.ts` fails if a number ever appears in
- * the other files again.
+ * `iconLadderContract.test.ts` fails if a numeric glyph size ever appears
+ * inside an Icon element again.
  *
  * Reference practice: the four REA'd APKs reference dimensions by name rather
  * than writing numbers per widget (`.flagship/oct13-rea/digest-*.md`,
@@ -400,6 +400,15 @@ export const SemanticIconMap = {
   location: { outline: 'location-outline', filled: 'location', description: 'Geographic location' },
   notifications: { outline: 'notifications-outline', filled: 'notifications', description: 'Push notifications' },
 
+  // Connectivity & state
+  // `offline` was in the SemanticIconName union with no registry entry, so
+  // `name="offline"` fell through to the raw-glyph path and rendered a name
+  // the font does not ship — three production call sites (AgentLedgerScreen,
+  // BlockedUsersScreen, ConnectedAccountsScreen) drew a missing glyph. The
+  // pair is real in the glyphmap ('cloud-offline' verified shipped), so the
+  // filled member is honest state grammar, not an invented variant.
+  offline: { outline: 'cloud-offline-outline', filled: 'cloud-offline', description: 'Offline / no connection' },
+
   // Concept aliases — additional names required by the IconConcept alias
   // layer below. These extend the canonical registry so there is a single
   // source of truth for every glyph used in the app.
@@ -512,7 +521,6 @@ export type SemanticIconName =
   | 'notifications'
   | 'menu'
   | 'sort'
-  | 'flag'
   | 'remove'
   | 'bag'
   | 'offer'
@@ -810,8 +818,12 @@ export interface ResolveIconNameOptions {
  *   registry pair regardless of `active`, exactly as `variant` always has.
  * - Raw Ionicons names that are pair members (`'heart-outline'`, `'flash'`,
  *   `'briefcase'`…) resolve to the requested member.
- * - Raw names with no real partner (`'cloud-offline-outline'`…) return
- *   unchanged in either state — no filled variant is ever invented.
+ * - Raw names with no real partner (`'alert-sharp'` — a real glyph with no
+ *   outline sibling — or any `logo-*` mark) return unchanged in either
+ *   state — no filled variant is ever invented. (`'cloud-offline-outline'`
+ *   used to be this doc's example; it has a real filled partner
+ *   `'cloud-offline'` in the shipped glyphmap and joined the pair table when
+ *   the `offline` semantic name was registered.)
  * - House-drawn nouns (`'verified'`, `'box'`…) have no Ionicons pair and
  *   return unchanged; `AppIcon` routes them to `HOUSE_GLYPHS` first.
  */

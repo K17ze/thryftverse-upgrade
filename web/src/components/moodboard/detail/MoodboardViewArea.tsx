@@ -284,7 +284,7 @@ export function MoodboardViewArea({
             <EmptyState
               icon="layers"
               title="This board is empty"
-              subtitle="Add saved items or favourites to start building it."
+              subtitle="Add saved or wishlist items to start building it."
               actionLabel="Add items"
               onAction={onOpenImport}
               compact

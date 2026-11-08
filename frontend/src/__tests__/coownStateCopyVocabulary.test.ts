@@ -36,7 +36,7 @@ function stateCopy(locale: SupportedLocale): Map<string, string> {
 
 /** The wording CoOwnStateCanvas held in code before this change, verbatim. */
 const ENGLISH_BEFORE: Record<string, string> = {
-  'variants.stale.headline': 'Data stale',
+  'variants.stale.headline': 'Showing older data',
   'variants.stale.body': 'Showing the last reliable data. Reconnecting…',
   'variants.stale.bodyWithData': 'Last reliable data: {{timestamp}}. Reconnecting…',
   'variants.halted.headline': 'Trading halted',

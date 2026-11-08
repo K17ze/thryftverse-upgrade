@@ -1,5 +1,4 @@
 import { View, Text } from 'react-native';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { AppIcon } from '../common/AppIcon';

@@ -11,7 +11,6 @@
  *    with automatic dark/light mode switching.
  * 5. Full Accessibility: Standardized screen-reader accessibility labeling.
  */
-
 import React, { memo } from 'react';
 import { View, StyleSheet, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -101,14 +100,23 @@ export interface AppIconProps {
   glyphStyle?: StyleProp<TextStyle>;
   /**
    * The glyph carries no meaning on its own — the label belongs to the control
-   * it sits inside. `decorative` hides the glyph from accessibility services,
-   * which is what a trailing chevron, a disclosure caret, a status dot or a
-   * row's leading icon all need. Before this prop existed every call site that
-   * wanted it wrote its own `accessibilityElementsHidden` +
-   * `importantForAccessibility` pair, and the ones that did not think about it
-   * — the raw `<Ionicons>` call sites the icon-grammar audit counts — wrote
-   * neither, so TalkBack read a private-use codepoint out loud inside an
-   * already-labelled button.
+   * it sits inside. `decorative` declares that intent explicitly; it is what a
+   * trailing chevron, a disclosure caret, a status dot or a row's leading icon
+   * all are.
+   *
+   * Hiding is now the primitive's default posture rather than opt-in: a glyph
+   * announces itself to screen readers only when it carries a label
+   * (`accessibilityLabel`) or is explicitly marked `accessible`. Before this,
+   * hiding required `decorative`, so the call sites that never declared intent
+   * — including every `accessible={false}` site, which the prop docs always
+   * described as "not accessible" — left the private-use codepoint exposed at
+   * `importantForAccessibility='auto'`, and TalkBack read it out loud inside
+   * an already-labelled button (the defect the N4 milestone documented at
+   * `accessible={false}` sites). The wrapped render path below already hid
+   * every non-accessible child via `no-hide-descendants`; this makes the bare
+   * glyph path agree with it. `decorative` is kept as explicit documentation
+   * of intent and still resolves identically — it can never hide a labelled
+   * glyph, because an explicit label always wins.
    */
   decorative?: boolean;
   /**
@@ -129,7 +137,9 @@ export interface AppIconProps {
    */
   accessibilityLabel?: string;
   /**
-   * Whether the icon is standalone accessible (defaults to true if accessibilityLabel is set).
+   * Whether the icon is standalone accessible. Defaults to true when
+   * `accessibilityLabel` is set; `false` explicitly keeps the glyph out of
+   * the accessibility tree (the same posture `decorative` declares).
    */
   accessible?: boolean;
   /**
@@ -187,11 +197,14 @@ export const AppIcon = memo(function AppIcon({
   // `opticalCenter` does not apply here: these were composed on the grid, so
   // their mass is already where it was placed.
   const isAccessible = accessible ?? Boolean(accessibilityLabel);
-  // A decorative glyph carries no meaning of its own — the control it sits
-  // inside owns the label. Hiding it is the primitive's job, not each call
-  // site's, and it is not a style choice: leaving it visible makes TalkBack
-  // read a private-use codepoint out loud inside an already-labelled button.
-  const hiddenFromAccessibility = Boolean(decorative) && !isAccessible;
+  // A glyph is presentational unless it declares otherwise: the control it
+  // sits inside owns the label. Hiding is the default posture, not the
+  // `decorative` opt-in it used to be — see the `decorative` prop docs for
+  // the PUA-codepoint defect this closes and the wrapped path's existing
+  // `no-hide-descendants` behaviour it aligns with. An explicit label (or
+  // `accessible`) always wins, so `decorative` can never mute a labelled
+  // glyph.
+  const hiddenFromAccessibility = !isAccessible;
 
   // A composed indicator dot — the Gestalt Indicator, decoration for the icon
   // that carries it. Never announces itself; meaning lives on the icon's or

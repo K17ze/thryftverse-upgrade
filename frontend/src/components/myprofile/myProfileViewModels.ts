@@ -14,6 +14,13 @@ import type { CompletionFocus } from '../../hooks/myprofile/types';
  *   125000     → "125K"
  *   1250000    → "1.2M"
  *   12500000   → "12M"
+ *
+ * NOT a duplicate of utils/numberFormat.formatCompactCount — this one
+ * rounds (toFixed/Math.round) at 100K/1M/10M tier boundaries with no
+ * billion tier and passes negatives/NaN through, while formatCompactCount
+ * floors at 1K/1M/1B and coerces non-finite/negative input to "0".
+ * Outputs differ (e.g. 1,250,000 → "1.3M" here vs "1.2M" there), so this
+ * stays local rather than delegating.
  */
 export function formatCompact(n: number): string {
   if (n < 1000) return String(n);

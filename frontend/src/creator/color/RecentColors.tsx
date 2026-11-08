@@ -10,7 +10,6 @@
  * This component is purely presentational — it renders the swatches
  * and calls onPick when one is tapped.
  */
-
 import React from 'react';
 import { StyleSheet, ScrollView, Pressable, ViewStyle } from 'react-native';
 import { Control, Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';

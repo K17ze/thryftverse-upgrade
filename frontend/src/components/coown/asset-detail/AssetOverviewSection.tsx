@@ -2,8 +2,8 @@ import React from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Control, FontFamily, HitSlop, PressScale, Space } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { Control, FontFamily, HitSlop, PressScale, Space } from '../../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { formatCoOwnGbp, formatRatePercent, percentNumberToRatio } from '../../../utils/currency';
 import { fetchCoOwnPriceHistory, type MarketCoOwnAsset, type PriceCandle } from '../../../services/marketApi';
@@ -211,35 +211,35 @@ export function AssetOverviewSection({
           legally is before the chart. Flat rows, hairline separators;
           every row renders only when the contract supplies data. */}
       <View style={[styles.ownBlock, { borderTopColor: colors.borderSubtle }]}>
-        <Text style={[styles.ownLead, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>
+        <Text style={[styles.ownLead, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {ownershipLead}
         </Text>
         {vehicleRowValue ? (
           <View style={styles.ownRow}>
-            <Text style={[styles.ownRowLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.ownRowLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               Legal vehicle
             </Text>
-            <Text style={[styles.ownRowValue, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.ownRowValue, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {vehicleRowValue}
             </Text>
           </View>
         ) : null}
         {governingLawValue ? (
           <View style={styles.ownRow}>
-            <Text style={[styles.ownRowLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.ownRowLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               Governing law
             </Text>
-            <Text style={[styles.ownRowValue, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.ownRowValue, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {governingLawValue}
             </Text>
           </View>
         ) : null}
         {asset.rights && asset.rights.transferable != null ? (
           <View style={styles.ownRow}>
-            <Text style={[styles.ownRowLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.ownRowLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               Transferability
             </Text>
-            <Text style={[styles.ownRowValue, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.ownRowValue, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {asset.rights.transferable ? 'Transferable' : 'Not transferable'}
             </Text>
           </View>
@@ -253,7 +253,7 @@ export function AssetOverviewSection({
             accessibilityLabel="Ownership rights and prospectus"
             accessibilityHint="Opens the asset prospectus with issuer, legal vehicle, economics, fees, conflicts and key risks."
           >
-            <Text style={[styles.ownLinkText, { color: colors.brand }]} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.ownLinkText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               Ownership rights & prospectus
             </Text>
             <AppIcon

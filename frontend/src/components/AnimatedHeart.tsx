@@ -125,7 +125,8 @@ export function AnimatedHeart({
   }, [burstProgress, reducedMotionEnabled, size]);
 
   const handleToggle = () => {
-    haptic.medium();
+    // Directional haptic: 'like' pattern on save, light tap on unsave.
+    if (isActive) haptic.light(); else haptic.patterns.like();
     onToggle();
 
     if (!isActive) {

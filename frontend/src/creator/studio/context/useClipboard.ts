@@ -24,7 +24,8 @@ export function useClipboard({
   const [clipboard, setClipboard] = useState<CreatorLayer | null>(null);
 
   const copyLayer = useCallback((layerId: string) => {
-    const layer = document.pages[activePageIndex].layers.find((l) => l.id === layerId);
+    // `?.` — an out-of-range activePageIndex must not crash the copy verb.
+    const layer = document.pages[activePageIndex]?.layers.find((l) => l.id === layerId);
     if (layer) {
       setClipboard({ ...layer });
       haptics.selection();

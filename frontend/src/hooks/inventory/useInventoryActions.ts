@@ -202,7 +202,9 @@ export function useInventoryActions({
   }, [pendingActionIds, setListings, haptic, show]);
 
   const handleDelete = useCallback((item: ListingApiItem) => {
-    haptic.heavy();
+    // Light tap for opening the confirm sheet — the 'delete' pattern is
+    // reserved for the confirmed delete below.
+    haptic.light();
     setConfirmSheet({
       visible: true,
       title: t('inventory.confirmDeleteTitle'),
@@ -216,6 +218,8 @@ export function useInventoryActions({
         setListings((prev) => prev.filter((l) => l.id !== item.id));
         try {
           await deleteListingOnApi(item.id);
+          // 'delete' compound pattern — confirmed destructive commit.
+          haptic.patterns.delete();
           show(t('inventory.rowDeleted'), 'success');
         } catch (err) {
           // Re-fetch to restore on failure
@@ -324,7 +328,9 @@ export function useInventoryActions({
   const handleBulkDelete = useCallback(() => {
     const ids = Array.from(selectedIds);
     if (ids.length === 0) return;
-    haptic.heavy();
+    // Light tap for opening the confirm sheet — the 'delete' pattern is
+    // reserved for the confirmed bulk delete below.
+    haptic.light();
     setConfirmSheet({
       visible: true,
       title: t('inventory.confirmBulkDeleteTitle', { count: ids.length, plural: ids.length === 1 ? '' : 's' }),
@@ -369,6 +375,8 @@ export function useInventoryActions({
             }
           }
           if (response.state === 'complete') {
+            // 'delete' compound pattern — all items confirmed deleted.
+            haptic.patterns.delete();
             show(t('inventory.bulkAllDeleted', { count: ids.length, plural: ids.length === 1 ? '' : 's' }), 'success');
             exitSelectionMode();
           } else {

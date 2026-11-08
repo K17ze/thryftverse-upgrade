@@ -4,8 +4,8 @@ import {
   Alert,
   Text,
   Pressable,
-  RefreshControl,
   ScrollView } from 'react-native';
+import { AppRefreshControl } from '../../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { AppIcon } from '../../components/common/AppIcon';
 import { FlagshipState } from '../../components/flagship/FlagshipState';
@@ -344,7 +344,7 @@ export function CreatorDraftListScreen() {
         renderItem={renderItem}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => { void loadDrafts(); }} />
+          <AppRefreshControl refreshing={refreshing} onRefresh={() => { void loadDrafts(); }} />
         }
         ListEmptyComponent={error ? null : folderFilter !== 'all' ? (
           <View style={styles.emptyState}>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconSize } from '../../theme/iconTokens';
@@ -30,6 +31,7 @@ export function GroupDescriptionBar({
   onPress,
 }: GroupDescriptionBarProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -37,7 +39,7 @@ export function GroupDescriptionBar({
       onPress={onPress}
       style={styles.container}
       accessibilityRole="button"
-      accessibilityLabel="Group description"
+      accessibilityLabel={t('a11y.description')}
       accessibilityHint={description}
     >
       <AppIcon name="people-outline" size={IconSize.sm} color={colors.textMuted} />
@@ -49,7 +51,7 @@ export function GroupDescriptionBar({
           onPress={onDismiss}
           hitSlop={HitSlop.around(IconSize.sm)}
           accessibilityRole="button"
-          accessibilityLabel="Dismiss group description"
+          accessibilityLabel={t('a11y.dismissDescription')}
         >
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>

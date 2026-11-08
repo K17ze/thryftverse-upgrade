@@ -8,7 +8,6 @@
  * text-only destructive affordance at the bottom — never equal in weight to
  * the primary action.
  */
-
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,

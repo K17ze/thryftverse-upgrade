@@ -314,7 +314,7 @@ function createStyles(colors: ThemeColors) {
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.smPlus, minHeight: Space.xxl + Space.xxl + Space.xs },
   skeletonAvatar: { width: Space.xl + Space.smMd, height: Space.xl + Space.smMd, borderRadius: Radius.full, backgroundColor: colors.surfaceAlt },
   skeletonIdentity: { flex: 1, gap: Space.xs },
-  skeletonName: { width: Space.xxl + Space.xxl + Space.xs + Space.xs, height: TypographyV2.body.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },
+  skeletonName: { width: Space.xxl + Space.xxl + Space.sm, height: TypographyV2.body.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },
   skeletonHandle: { width: Space.xxl + Space.xxl - Space.xs, height: TypographyV2.meta.size, borderRadius: Radius.sm, backgroundColor: colors.surfaceAlt },
   // States
   footerIndicator: { paddingVertical: Space.md, alignItems: 'center' } });

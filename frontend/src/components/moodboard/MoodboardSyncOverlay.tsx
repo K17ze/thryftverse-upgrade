@@ -13,7 +13,6 @@ import {
   StyleSheet,
   ActivityIndicator,
   Pressable } from 'react-native';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, Elevation, HitSlop, Radius, Space, Stroke } from '../../theme/designTokens';

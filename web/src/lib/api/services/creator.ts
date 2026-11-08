@@ -285,6 +285,15 @@ export async function saveCreatorDocumentRecoverably(
   }
 }
 
+/** Save the editor's snapshot before publication, including when its cached
+ * hash is missing. The save returns the authoritative hash for that snapshot. */
+export async function prepareCreatorDocumentForPublication(
+  document: CreatorDocument,
+): Promise<CreatorDocument & { documentHash: string }> {
+  const saved = await saveCreatorDocumentRecoverably(document, document.serverVersion);
+  return { ...document, serverVersion: saved.serverVersion, documentHash: saved.documentHash };
+}
+
 export interface CreatorPublicationResult {
   ok: boolean;
   publicationId: string;
@@ -451,6 +460,18 @@ export async function recoverCreatorDocumentPublication(
   });
 }
 
+/** Export saves the document first, so it must not advance the saved revision
+ * while a publication of the previous revision is awaiting reconciliation. */
+export function assertNoPendingCreatorPublication(
+  storage: Storage,
+  ownerId: string,
+  documentId: string,
+): void {
+  if (readAttempt(storage, ownerId, `creator-publication:${documentId}`)) {
+    throw new Error("A previous publication needs recovery. Select Publish now or Save document before exporting.");
+  }
+}
+
 export async function recoverCreatorDocumentSchedule(
   storage: Storage,
   ownerId: string,
@@ -474,6 +495,18 @@ export async function recoverCreatorDocumentSchedule(
     submit: (key, command) =>
       scheduleCreatorDocument(command.document, command.dueAt, key),
   });
+}
+
+/** A schedule whose response was lost must be reconciled before another
+ * document mutation can replace its saved revision or cancel a stale view. */
+export function assertNoPendingCreatorSchedule(
+  storage: Storage,
+  ownerId: string,
+  documentId: string,
+): void {
+  if (readAttempt(storage, ownerId, `creator-schedule:${documentId}`)) {
+    throw new Error("A previous schedule needs recovery. Choose a date and select Save and schedule before continuing.");
+  }
 }
 
 export async function publishCreatorDocumentRecoverably(

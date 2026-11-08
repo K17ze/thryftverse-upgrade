@@ -37,6 +37,7 @@ import {
 } from '@/components/checkout/checkoutViewModel';
 import { useDisplayCurrency } from '@/lib/currency';
 import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
+import { computeIncludedVat } from '@/lib/commerce/vatDisclosure';
 
 /** The parcel's carrier only when every item in it names the same
  *  shippingMethod — a mixed or silent group has no honest carrier line. */
@@ -244,6 +245,12 @@ export function OrderSummary({
     liveDelivery && postagePendingFor(items, delivery, liveQuotes, combinedPostage);
   const payableTotal =
     Math.round((totals.total - bundleDiscount) * 100) / 100;
+  // VAT-included disclosure — the same integer-pence decomposition the
+  // backend freezes into the quote snapshot and mobile states on its
+  // order summary. Display-only: it decomposes tax already inside the
+  // payable gross, never a charge of its own. '—' while live postage is
+  // unresolved, matching the Total row — the gross isn't final yet.
+  const vatIncludedGbp = computeIncludedVat(payableTotal).taxIncludedGbp;
   // Live ledger label — one qualifying seller names its pct; several
   // sellers (each with their own pct) read flat "Bundle saving".
   const liveBundleLabel =
@@ -317,6 +324,16 @@ export function OrderSummary({
           </dt>
           <dd className={postagePending ? 'text-text-muted' : 'tnum text-text-primary'}>
             {postagePending ? 'Calculating…' : formatPrice(totals.shippingFee)}
+          </dd>
+        </div>
+        {/* eBay order-summary taxonomy (mobile CheckoutFooter /
+            CheckoutBreakdownSheet parity): VAT is a first-class row
+            directly after shipping and before fees/discounts/total — a
+            disclosure of VAT already inside the prices, never a charge. */}
+        <div className="flex justify-between text-body text-text-secondary">
+          <dt>VAT included</dt>
+          <dd className={postagePending ? 'text-text-muted' : 'tnum text-text-primary'}>
+            {postagePending ? '—' : formatPrice(vatIncludedGbp)}
           </dd>
         </div>
         <div className="flex justify-between text-body text-text-secondary">

@@ -102,7 +102,9 @@ export class AssetRegistry {
     };
 
     // Persist the asset entry into the project package.
-    const project = await this.projectStore.loadProject(projectId);
+    const project = await this.projectStore.updateProject(projectId, (current) => {
+      current.assets[assetId] = entry;
+    });
     if (!project) {
       // Clean up the copied file if the project can't be loaded.
       try {
@@ -111,18 +113,6 @@ export class AssetRegistry {
         // Non-fatal.
       }
       console.warn(`[AssetRegistry] Could not load project ${projectId} to register asset.`);
-      return null;
-    }
-
-    project.assets[assetId] = entry;
-    const saved = await this.projectStore.saveProject(project);
-    if (!saved) {
-      console.warn(`[AssetRegistry] Failed to persist asset entry for ${assetId}.`);
-      try {
-        if (destFile.exists) destFile.delete();
-      } catch {
-        // An orphan can be cleaned later; it is never reported as imported.
-      }
       return null;
     }
 
@@ -196,15 +186,13 @@ export class AssetRegistry {
       }
 
       // Record dimensions on the asset entry.
-      const project = await this.projectStore.loadProject(projectId);
-      if (project) {
-        const a = project.assets[assetId];
-        if (a) {
-          a.width = a.width ?? result.width;
-          a.height = a.height ?? result.height;
-          await this.projectStore.saveProject(project);
+      await this.projectStore.updateProject(projectId, (project) => {
+        const asset = project.assets[assetId];
+        if (asset) {
+          asset.width = asset.width ?? result.width;
+          asset.height = asset.height ?? result.height;
         }
-      }
+      });
       return thumbRelPath;
     } catch (err) {
       console.warn(`[AssetRegistry] Thumbnail generation failed for ${assetId}:`, err);
@@ -221,46 +209,24 @@ export class AssetRegistry {
     assetId: string,
     updates: Partial<Pick<ProjectAssetEntry, 'width' | 'height' | 'durationMs'>>,
   ): Promise<void> {
-    const project = await this.projectStore.loadProject(projectId);
-    if (!project) return;
-    const asset = project.assets[assetId];
-    if (!asset) return;
-    project.assets[assetId] = { ...asset, ...updates };
-    await this.projectStore.saveProject(project);
+    await this.projectStore.updateProject(projectId, (project) => {
+      const asset = project.assets[assetId];
+      if (asset) project.assets[assetId] = { ...asset, ...updates };
+    });
   }
 
-  /** Remove an asset (and its file + thumbnail). */
+  /** Remove an asset from the current project. Its bytes remain with the
+   * project while the previous checkpoint may still reference them. */
   async removeAsset(projectId: string, assetId: string): Promise<void> {
-    const project = await this.projectStore.loadProject(projectId);
-    if (!project) return;
-    const asset = project.assets[assetId];
-    if (!asset) return;
-
-    // Delete the copied media file.
-    const assetAbsPath = this.getAssetUri(projectId, asset.localPath);
-    const assetFile = new File(assetAbsPath);
-    if (assetFile.exists) {
-      try {
-        assetFile.delete();
-      } catch {
-        // Non-fatal.
-      }
+    // The previous checkpoint is retained as a backup and still references
+    // this asset. Removing its bytes here would make that backup unrecoverable.
+    // Project deletion removes the project-owned media directory as a whole.
+    const updated = await this.projectStore.updateProject(projectId, (project) => {
+      delete project.assets[assetId];
+    });
+    if (!updated && await this.projectStore.loadProject(projectId)) {
+      throw new Error('Could not persist asset removal');
     }
-
-    // Delete the thumbnail if it follows the convention.
-    const thumbRelPath = `thumbnails/${assetId}_thumb.jpg`;
-    const thumbAbsPath = this.getAssetUri(projectId, thumbRelPath);
-    const thumbFile = new File(thumbAbsPath);
-    if (thumbFile.exists) {
-      try {
-        thumbFile.delete();
-      } catch {
-        // Non-fatal.
-      }
-    }
-
-    delete project.assets[assetId];
-    await this.projectStore.saveProject(project);
   }
 
   /**

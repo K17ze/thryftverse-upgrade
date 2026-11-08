@@ -8,7 +8,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/04 §A7 + 03 §2.10.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -443,7 +442,7 @@ const styles = StyleSheet.create({
   },
   provenanceContent: {
     flex: 1,
-    gap: 1,
+    gap: Space.xxs,
   },
   provenanceEvent: {
     fontSize: TypographyV2.body.size,

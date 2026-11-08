@@ -71,7 +71,7 @@ export function Dac7Section({ flow, completed, savedCountry }: Dac7SectionProps)
                 returnKeyType="done"
               />
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('dac7.countryLabel')}</Text>
-              <ScrollView
+              <ScrollView keyboardShouldPersistTaps="handled"
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 style={styles.countryScroll}

@@ -221,7 +221,9 @@ function SignupForm() {
         ) : null}
 
         <Button type="submit" variant="primary" size="lg" fullWidth disabled={submitting}>
-          {submitting ? 'Creating your account' : 'Sign up'}
+          {/* Mobile canonical: SignUpScreen's commit reads "Create Account"
+              / "Creating account..." — the same flow, same words. */}
+          {submitting ? 'Creating account…' : 'Create Account'}
         </Button>
       </form>
 

@@ -27,7 +27,6 @@ vi.mock('../preferences/profileMediaPreferences', () => ({
   setStoredUserCoverForUser: (...args: unknown[]) => coverUserWriteMock(...args),
 }));
 vi.mock('../utils/createStableId', () => ({ makeStableId: stableIdMock }));
-
 import { useProfileMediaUpload } from '../hooks/useProfileMediaUpload';
 import { setAccountScope } from '../lib/accountScope';
 

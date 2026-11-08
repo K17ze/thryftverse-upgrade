@@ -5,10 +5,10 @@
  * landed server-side). Presentation only; extracted verbatim from
  * EditGroupScreen.
  */
-
 import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { Caption } from '../ui/Text';
@@ -29,6 +29,7 @@ export function EditGroupIssueBanner({
   onCheckResult,
 }: EditGroupIssueBannerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.issue} accessibilityLiveRegion="polite">
@@ -43,14 +44,14 @@ export function EditGroupIssueBanner({
             activeOpacity={0.65}
             scaleValue={0.98}
             accessibilityRole="button"
-            accessibilityLabel="Check group update result"
+            accessibilityLabel={t('edit.checkResultA11y')}
             accessibilityState={{ busy: isChecking }}
           >
             {isChecking ? (
               <ActivityIndicator size="small" color={colors.brand} />
             ) : null}
             <Text style={styles.checkResultText}>
-              {isChecking ? 'Checking…' : 'Check result'}
+              {isChecking ? t('edit.checking') : t('edit.checkResult')}
             </Text>
           </AnimatedPressable>
         ) : null}

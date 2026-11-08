@@ -350,6 +350,22 @@ export function formatFiatAmount(
   }
 }
 
+/**
+ * A ledger amount carried in minor units (hundredths of the major unit —
+ * the creator-earnings ledger's `amountMinor` convention) written as
+ * currency. The sign is assembled outside the formatter so a negative
+ * amount always reads "-£1.23" rather than depending on where the
+ * engine's currency style places its minus sign.
+ */
+export function formatFiatMinorUnits(
+  minorUnits: number,
+  currencyCode: SupportedCurrencyCode,
+): string {
+  const sign = minorUnits < 0 ? '-' : '';
+  const major = Math.abs(minorUnits) / 100;
+  return `${sign}${formatFiatAmount(major, currencyCode)}`;
+}
+
 export interface FormatPriceParams {
   izeAmount: number;
   displayMode: CurrencyDisplayMode;

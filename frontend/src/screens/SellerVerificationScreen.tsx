@@ -4,14 +4,14 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  RefreshControl,
   ScrollView,
   FlatList } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AppIcon } from '../components/common/AppIcon';
-import { Space, Radius, LetterSpacing, Stroke, Control } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, LetterSpacing, Stroke, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { CachedImage } from '../components/CachedImage';
@@ -258,7 +258,7 @@ export default function SellerVerificationScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
             tintColor={colors.textMuted}
@@ -339,7 +339,7 @@ function createStyles(colors: ThemeColors) {
     scrollContent: {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
-      paddingBottom: Space.xl },
+      paddingBottom: ChromeGeometry.screenBottomInset },
     summaryBanner: {
       flexDirection: 'row',
       alignItems: 'center',

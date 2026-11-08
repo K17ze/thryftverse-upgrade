@@ -5,6 +5,9 @@ import { AppSwitch } from '../primitives';
 import { t } from '../../i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
+import { PriceInput } from '../price/PriceInput';
+import { CURRENCIES } from '../../constants/currencies';
+import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import TagInputWithSuggestions from './TagInputWithSuggestions';
 import { SustainabilityTags } from './SustainabilityTags';
 import { SellDisclosureRow, SellFieldLabel, SellHairline } from './SellFieldChrome';
@@ -51,7 +54,6 @@ interface SellEnhanceSectionProps {
   onAcceptsOffersChange: (value: boolean) => void;
   minOfferPct: string;
   onMinOfferPctChange: (text: string) => void;
-  currencySymbol: string;
   hasValidPrice: boolean;
   numericPrice: number;
   hasDiscount: boolean;
@@ -94,7 +96,6 @@ export function SellEnhanceSection({
   onAcceptsOffersChange,
   minOfferPct,
   onMinOfferPctChange,
-  currencySymbol,
   hasValidPrice,
   numericPrice,
   hasDiscount,
@@ -105,11 +106,14 @@ export function SellEnhanceSection({
   const { colors } = useAppTheme();
   const themed = useSellFormThemedStyles();
   const { t: tSell } = useAppTranslation('sell');
+  const { currencySymbol } = useFormattedPrice();
 
   const pct = Number(minOfferPct);
+  // `numericPrice` is the GBP list price (priceGbp on the wire) — the floor
+  // hint must name GBP, not the reader's display currency.
   const floorHint = (() => {
     if (minOfferPct.trim() !== '' && hasValidPrice && Number.isInteger(pct) && pct >= 0 && pct <= 100) {
-      return t('listing.create.minOfferFloorHint', { amount: `${currencySymbol}${((numericPrice * pct) / 100).toFixed(2)}` });
+      return t('listing.create.minOfferFloorHint', { amount: `${CURRENCIES.GBP.symbol}${((numericPrice * pct) / 100).toFixed(2)}` });
     }
     if (minOfferPct.trim() === '') {
       return t('listing.create.minOfferHelper');
@@ -192,19 +196,16 @@ export function SellEnhanceSection({
               {/* Original price — discount framing against the list price;
                   labeled explicitly. */}
               <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.originalPrice')}</Text>
-              <View style={styles.priceInputRow}>
-                <Text style={[styles.currencySymbol, themed.currencySymbol]}>{currencySymbol}</Text>
-                <TextInput
-                  style={[styles.priceInput, themed.priceInput]}
-                  placeholder="0"
-                  placeholderTextColor={colors.textMuted}
-                  keyboardType="decimal-pad"
-                  value={originalPrice}
-                  onChangeText={(v) => onOriginalPriceChange(sanitizeDecimalInput(v))}
-                  maxLength={8}
-                  accessibilityLabel={t('listing.create.originalPrice')}
-                />
-              </View>
+              {/* Persists as `originalPriceGbp` — GBP-denominated entry. */}
+              <PriceInput
+                variant="field"
+                currencyCode="GBP"
+                value={originalPrice}
+                onChangeText={(v) => onOriginalPriceChange(sanitizeDecimalInput(v))}
+                placeholder="0"
+                maxLength={8}
+                accessibilityLabel={t('listing.create.originalPrice')}
+              />
               {hasDiscount ? (
                 <Text style={[styles.discountPreview, themed.discountPreview]}>{t('listing.create.discountOffOriginal', { percent: discountPercent })}</Text>
               ) : null}

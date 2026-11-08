@@ -26,7 +26,6 @@ import {
   ActivityIndicator,
   PanResponder } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Stroke, Control, HitSlop } from '../theme/designTokens';
@@ -818,7 +817,7 @@ function Header({ title, onBack, colors, styles }: HeaderProps) {
         onPress={onBack}
         accessibilityRole="button"
         accessibilityLabel={t('actions.goBack')}
-        scaleValue={0.92}
+        scaleValue={0.97}
         hapticFeedback="light"
         activeOpacity={0.62}
       >

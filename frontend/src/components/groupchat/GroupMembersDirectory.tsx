@@ -6,13 +6,13 @@
  * "see all" overflow row and the member-activity entry point. Flat canvas:
  * structure comes from inset hairlines and the section header, not cards.
  */
-
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, FontFamily, HitSlop, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { GroupInfoRow } from './GroupInfoRow';
@@ -72,6 +72,7 @@ export function GroupMembersDirectory({
   onViewActivity,
 }: GroupMembersDirectoryProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -98,7 +99,7 @@ export function GroupMembersDirectory({
     <View>
       <View style={styles.headerRow}>
         <Text style={[styles.headerLabel, { color: colors.textMuted }]}>
-          {memberCount} member{memberCount === 1 ? '' : 's'}
+          {t('members.totalCount', { count: memberCount })}
         </Text>
         <AnimatedPressable
           onPress={() => {
@@ -109,10 +110,10 @@ export function GroupMembersDirectory({
           }}
           style={styles.searchToggle}
           activeOpacity={0.7}
-          scaleValue={0.92}
+          scaleValue={0.97}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel={isSearchOpen ? 'Close member search' : 'Search members'}
+          accessibilityLabel={isSearchOpen ? t('invite.closeSearch') : t('invite.searchA11y')}
         >
           <AppIcon
             name={isSearchOpen ? 'close' : 'search'}
@@ -134,24 +135,24 @@ export function GroupMembersDirectory({
           ]}
         >
           <AppIcon name="search" size="xs" color="textMuted" accessible={false} />
-          <TextInput
+          <TextInput autoCorrect={false}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search member name or @handle..."
+            placeholder={t('invite.searchPlaceholder')}
             placeholderTextColor={colors.textMuted}
             style={[styles.searchInput, { color: colors.textPrimary }]}
             autoFocus
             autoCapitalize="none"
             onFocus={() => setIsSearchFocused(true)}
             onBlur={() => setIsSearchFocused(false)}
-            accessibilityLabel="Search members"
+            accessibilityLabel={t('invite.searchA11y')}
           />
           {searchQuery.length > 0 ? (
             <Pressable
               onPress={() => setSearchQuery('')}
               hitSlop={HitSlop.around(IconSize.xs)}
               accessibilityRole="button"
-              accessibilityLabel="Clear member search"
+              accessibilityLabel={t('invite.clearSearch')}
             >
               <AppIcon name="close-circle-outline" size="xs" color="textMuted" accessible={false} />
             </Pressable>
@@ -164,14 +165,14 @@ export function GroupMembersDirectory({
           <GroupInfoRow
             icon="person-add-outline"
             iconColor={colors.brand}
-            label="Add members"
+            label={t('members.addMembers')}
             labelColor={colors.brand}
             onPress={onAddMembers}
           />
           <GroupInfoRow
             icon="link"
             iconColor={colors.brand}
-            label="Invite to group via link"
+            label={t('invite.inviteViaLink')}
             labelColor={colors.brand}
             busy={inviteBusy}
             onPress={onInvitePrimary}
@@ -201,10 +202,10 @@ export function GroupMembersDirectory({
               onPress={onCopyInvite}
               style={styles.inviteBtn}
               activeOpacity={0.7}
-              scaleValue={0.9}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Copy invite link"
+              accessibilityLabel={t('invite.copyLink')}
             >
               <AppIcon name="copy-outline" size="sm" color="brand" accessible={false} />
             </AnimatedPressable>
@@ -212,10 +213,10 @@ export function GroupMembersDirectory({
               onPress={onShareInvite}
               style={styles.inviteBtn}
               activeOpacity={0.7}
-              scaleValue={0.9}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Share invite link"
+              accessibilityLabel={t('invite.shareLink')}
             >
               <AppIcon name="share" size="sm" color="brand" accessible={false} />
             </AnimatedPressable>
@@ -223,10 +224,10 @@ export function GroupMembersDirectory({
               onPress={onRevokeInvite}
               style={styles.inviteBtn}
               activeOpacity={0.7}
-              scaleValue={0.9}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Revoke invite link"
+              accessibilityLabel={t('invite.revokeLink')}
             >
               <AppIcon name="trash" size="sm" color="dangerText" accessible={false} />
             </AnimatedPressable>
@@ -236,7 +237,7 @@ export function GroupMembersDirectory({
 
       {displayedMembers.length === 0 ? (
         <View style={styles.emptyRow}>
-          <Caption color={colors.textMuted}>No members match your search</Caption>
+          <Caption color={colors.textMuted}>{t('invite.noMatches')}</Caption>
         </View>
       ) : (
         displayedMembers.map((member, index) => {
@@ -248,7 +249,7 @@ export function GroupMembersDirectory({
           return (
             <GroupMemberRow
               key={member.id}
-              name={isYou ? 'You' : member.displayName ?? member.username}
+              name={isYou ? t('members.you') : member.displayName ?? member.username}
               handle={`@${member.username}`}
               avatarUrl={member.avatar}
               role={role}
@@ -262,14 +263,14 @@ export function GroupMembersDirectory({
       {showSeeAll ? (
         <GroupInfoRow
           icon="more"
-          label={`See all (${memberCount} members)`}
+          label={t('invite.seeAllMembers', { count: memberCount })}
           onPress={onSeeAll}
         />
       ) : null}
 
       <GroupInfoRow
         icon="list-outline"
-        label="View member changes"
+        label={t('invite.viewChanges')}
         onPress={onViewActivity}
         isLast
       />

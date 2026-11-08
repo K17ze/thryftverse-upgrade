@@ -8,6 +8,7 @@ export type OrderClassification =
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES, sellerReturnAction } from '../../utils/returnCase';
 import type { ReturnCaseStatus } from '../../services/returnsApi';
+import { namespaceT } from '../../i18n/i18n';
 
 export type OrderRole = 'buyer' | 'seller';
 
@@ -160,27 +161,31 @@ export function returnCaseActionLine(input: {
   return { text: `${verb} by ${input.formatDate(input.respondBy)}`, overdue: false };
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  created: 'Awaiting payment',
-  paid: 'Paid',
-  processing: 'Processing',
-  preparing: 'Preparing',
-  shipped: 'Shipped',
-  'in transit': 'In transit',
-  'out for delivery': 'Out for delivery',
-  delivered: 'Delivered',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-  refunded: 'Refunded',
-  refunding: 'Refund in progress',
-  'delivery failed': 'Delivery failed',
-  returned: 'Returned',
-};
+// The statuses the orders catalogue carries a label for; anything else
+// degrades to a title-cased form of the server's own word.
+const ORDER_STATUS_I18N_KEYS: ReadonlySet<string> = new Set([
+  'created',
+  'paid',
+  'processing',
+  'preparing',
+  'shipped',
+  'in transit',
+  'out for delivery',
+  'delivered',
+  'completed',
+  'cancelled',
+  'refunded',
+  'refunding',
+  'delivery failed',
+  'returned',
+]);
 
 export function humaniseStatus(status: string): string {
   const normalised = normaliseOrderStatus(status);
-  if (!normalised) return 'Status unavailable';
-  if (STATUS_LABELS[normalised]) return STATUS_LABELS[normalised];
+  if (!normalised) return namespaceT('orders')('status.unavailable');
+  if (ORDER_STATUS_I18N_KEYS.has(normalised)) {
+    return namespaceT('orders')(`status.${normalised}.label`);
+  }
   return normalised
     .split(' ')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
@@ -236,6 +241,50 @@ export function getStatusColor(
       return colors.commerceTrust;
     default:
       return colors.textMuted;
+  }
+}
+
+/**
+ * Status badge as a semantic token pair — background tint + foreground ink.
+ *
+ * Every order surface that renders a status pill (orders ledger row, receipt
+ * stamp, detail header) must draw both halves from the theme's `*Subtle` /
+ * `*Text` roles rather than concatenating an alpha suffix onto a resolved
+ * colour (`${color}15` is a hex-alpha hack the token contract exists to
+ * replace). The foreground returned here is exactly what `getStatusColor`
+ * resolves for the same status, so a badge cannot drift into showing one
+ * colour on the dot and a different one on the label.
+ *
+ * Tone → token map (mirrors getStatusColor's branch logic):
+ *  - success  → successSubtle  / successText
+ *  - danger   → dangerSubtle   / dangerText
+ *  - pending  → warningSubtle  / warningText
+ *  - active   → commerceTrustSubtle / commerceTrust for pre-transit stages;
+ *               discoverySubtle / social for in-transit stages (the rose
+ *               accent family — discoverySubtle is its only published tint)
+ *  - muted    → surfaceAlt     / textMuted (same neutral chip orderDetailLogic
+ *               uses for unrecognised statuses)
+ */
+export function getStatusBadgeColors(
+  status: string,
+  colors: ThemeColors,
+): { background: string; foreground: string } {
+  const key = normaliseOrderStatus(status);
+  const tone = getStatusTone(key);
+  switch (tone) {
+    case 'success':
+      return { background: colors.successSubtle, foreground: colors.successText };
+    case 'danger':
+      return { background: colors.dangerSubtle, foreground: colors.dangerText };
+    case 'pending':
+      return { background: colors.warningSubtle, foreground: colors.warningText };
+    case 'active':
+      if (key === 'shipped' || key === 'in transit' || key === 'out for delivery') {
+        return { background: colors.discoverySubtle, foreground: colors.social };
+      }
+      return { background: colors.commerceTrustSubtle, foreground: colors.commerceTrust };
+    default:
+      return { background: colors.surfaceAlt, foreground: colors.textMuted };
   }
 }
 

@@ -22,10 +22,12 @@ import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
 import { FlagshipScreen, FlagshipHeader, FlagshipStickyFooter, FlagshipFormSection } from '../components/flagship';
 import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 export default function ChangePasswordScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { show } = useToast();
+  const { t } = useAppTranslation('auth');
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const twoFactorEnabled = useStore((s) => s.twoFactorEnabled);
@@ -42,40 +44,40 @@ export default function ChangePasswordScreen() {
   const handleUpdate = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
       haptics.error();
-      show('Fill in all fields', 'error');
+      show(t('changePassword.errorFillAll'), 'error');
       return;
     }
     if (newPassword.length < 8) {
       haptics.error();
-      show('New password must be at least 8 characters', 'error');
+      show(t('changePassword.errorTooShort'), 'error');
       return;
     }
     if (currentPassword === newPassword) {
       haptics.error();
-      show('New password must be different from current password', 'error');
+      show(t('changePassword.errorSameAsCurrent'), 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
       haptics.error();
-      show('New passwords do not match', 'error');
+      show(t('changePassword.errorMismatch'), 'error');
       return;
     }
     setIsUpdating(true);
     try {
       await changePassword({ currentPassword, newPassword });
       haptics.success();
-      show('Password updated successfully', 'success');
+      show(t('changePassword.updated'), 'success');
       navigation.goBack();
     } catch (error: unknown) {
       haptics.error();
-      show(error instanceof Error ? error.message : 'Unable to change password', 'error');
+      show(error instanceof Error ? error.message : t('changePassword.failed'), 'error');
     } finally {
       setIsUpdating(false);
     }
   };
 
   const eyeIcon = (
-    <AnimatedPressable onPress={() => setIsSecure(!isSecure)} hitSlop={HitSlop.around(IconSize.md)} accessibilityRole="button" accessibilityLabel={isSecure ? 'Show passwords' : 'Hide passwords'}>
+    <AnimatedPressable onPress={() => setIsSecure(!isSecure)} hitSlop={HitSlop.around(IconSize.md)} accessibilityRole="button" accessibilityLabel={isSecure ? t('changePassword.showPasswords') : t('changePassword.hidePasswords')}>
       <AppIcon
         name={isSecure ? 'eyeOff' : 'eye'}
         size="md"
@@ -87,13 +89,13 @@ export default function ChangePasswordScreen() {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Change Password" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('changePassword.title')} onBack={() => navigation.goBack()} />}
       keyboardAvoiding
       stickyFooter={
         <FlagshipStickyFooter
           actions={[
             {
-              label: isUpdating ? 'Updating…' : 'Change password',
+              label: isUpdating ? t('changePassword.ctaInProgress') : t('changePassword.cta'),
               onPress: handleUpdate,
               variant: 'primary',
               disabled: isUpdating,
@@ -104,7 +106,7 @@ export default function ChangePasswordScreen() {
     >
       {/* Security — one section label. 2FA status as a flat inline banner,
           separated from the action row. No grey card, no icon circle. */}
-      <SettingsSection title="Security">
+      <SettingsSection title={t('changePassword.sectionTitle')}>
         {!twoFactorEnabled && (
           <View style={styles.banner}>
             <AppIcon
@@ -115,47 +117,47 @@ export default function ChangePasswordScreen() {
             />
             <View style={styles.bannerText}>
               <Text style={[styles.bannerTitle, { color: colors.textPrimary }]}>
-                2FA not enabled
+                {t('changePassword.twoFactorBannerTitle')}
               </Text>
               <Text style={[styles.bannerSubtitle, { color: colors.textSecondary }]}>
-                Add two-factor authentication for stronger protection
+                {t('changePassword.twoFactorBannerSubtitle')}
               </Text>
             </View>
           </View>
         )}
         <SettingsRow
-          title={twoFactorEnabled ? 'Two-factor authentication' : 'Set up 2FA'}
-          subtitle={twoFactorEnabled ? 'Enabled' : 'Strengthen your account security'}
+          title={twoFactorEnabled ? t('changePassword.twoFactorRowTitleOn') : t('changePassword.twoFactorRowTitleOff')}
+          subtitle={twoFactorEnabled ? t('changePassword.twoFactorRowSubtitleOn') : t('changePassword.twoFactorRowSubtitleOff')}
           icon="lock-closed-outline"
           iconColor={twoFactorEnabled ? colors.successText : undefined}
           onPress={() => navigation.navigate('TwoFactorSetup')}
-          accessibilityLabel="Two-factor authentication"
-          accessibilityHint={twoFactorEnabled ? 'View two-factor settings' : 'Set up two-factor authentication'}
+          accessibilityLabel={t('changePassword.twoFactorRowA11y')}
+          accessibilityHint={twoFactorEnabled ? t('changePassword.twoFactorHintOn') : t('changePassword.twoFactorHintOff')}
         />
         <SettingsRow
-          title="Security & sessions"
-          subtitle="Review signed-in devices, passkeys and sign out of others"
+          title={t('changePassword.sessionsRowTitle')}
+          subtitle={t('changePassword.sessionsRowSubtitle')}
           icon="phone-portrait-outline"
           onPress={() => navigation.navigate('AccountSecurity')}
-          accessibilityLabel="Security and sessions"
-          accessibilityHint="Opens the account security screen"
+          accessibilityLabel={t('changePassword.sessionsRowA11y')}
+          accessibilityHint={t('changePassword.sessionsRowHint')}
         />
       </SettingsSection>
 
       {/* Flat intro — no hero card. Just a plain description. */}
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        Use a unique password you don't use elsewhere.
+        {t('changePassword.intro')}
       </Text>
 
       {/* Flat form — no card wrapper. Fields carry their own boundary. */}
         <FlagshipFormSection variant="flat">
           <AppInput
             variant="section"
-            label="Current password"
+            label={t('changePassword.currentLabel')}
             value={currentPassword}
             onChangeText={setCurrentPassword}
             secureTextEntry={isSecure}
-            placeholder="Enter current password"
+            placeholder={t('changePassword.currentPlaceholder')}
             rightAction={eyeIcon}
             appearance="filled"
             autoComplete="current-password"
@@ -164,11 +166,11 @@ export default function ChangePasswordScreen() {
           />
           <AppInput
             variant="section"
-            label="New password"
+            label={t('changePassword.newLabel')}
             value={newPassword}
             onChangeText={setNewPassword}
             secureTextEntry={isSecure}
-            placeholder="Enter new password"
+            placeholder={t('changePassword.newPlaceholder')}
             appearance="filled"
             autoComplete="new-password"
             textContentType="newPassword"
@@ -182,12 +184,12 @@ export default function ChangePasswordScreen() {
           )}
           <AppInput
             variant="section"
-            label="Confirm new password"
+            label={t('changePassword.confirmLabel')}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry={isSecure}
-            placeholder="Re-enter new password"
-            errorText={passwordsMismatch ? 'Passwords do not match' : undefined}
+            placeholder={t('changePassword.confirmPlaceholder')}
+            errorText={passwordsMismatch ? t('changePassword.mismatch') : undefined}
             appearance="filled"
             autoComplete="new-password"
             textContentType="newPassword"
@@ -198,7 +200,7 @@ export default function ChangePasswordScreen() {
             <View style={styles.matchRow}>
               <View style={[styles.matchDot, { backgroundColor: passwordsMatch ? colors.success : colors.danger }]} />
               <Text style={[styles.matchText, { color: passwordsMatch ? colors.successText : colors.dangerText }]}>
-                {passwordsMatch ? 'Passwords match' : 'Passwords do not match'}
+                {passwordsMatch ? t('changePassword.matchLabel') : t('changePassword.mismatch')}
               </Text>
             </View>
           )}
@@ -206,9 +208,9 @@ export default function ChangePasswordScreen() {
             onPress={() => navigation.navigate('ForgotPassword')}
             style={styles.forgotPasswordLink}
             accessibilityRole="button"
-            accessibilityLabel="Forgot password"
+            accessibilityLabel={t('changePassword.forgotA11y')}
           >
-            <Text style={[styles.forgotPasswordText, { color: colors.brand }]}>Forgot password?</Text>
+            <Text style={[styles.forgotPasswordText, { color: colors.brand }]}>{t('changePassword.forgotLink')}</Text>
           </AnimatedPressable>
         </FlagshipFormSection>
 
@@ -221,7 +223,7 @@ export default function ChangePasswordScreen() {
             decorative
           />
           <Text style={[styles.sessionsNoteText, { color: colors.textMuted }]}>
-            After changing your password, you'll stay signed in on this device. Review your active sessions to sign out of other devices.
+            {t('changePassword.sessionsNote')}
           </Text>
         </View>
     </FlagshipScreen>

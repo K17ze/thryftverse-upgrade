@@ -16,7 +16,6 @@
  * The default variant passes the dominant price and label into the dock's
  * value cluster so the left side is never empty.
  */
-
 import React from 'react';
 import { Text, View, Pressable, StyleSheet } from 'react-native';
 import { CommerceDetailStateDock } from '../../commerce/detail/CommerceDetailStateDock';

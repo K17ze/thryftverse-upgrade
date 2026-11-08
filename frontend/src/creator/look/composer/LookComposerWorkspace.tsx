@@ -7,7 +7,6 @@
  * inside the CreatorEntryEditorCrossfade transition. All state and
  * handlers come from useLookComposerController via the `vm` bag.
  */
-
 import React from 'react';
 import { View } from 'react-native';
 // Always-dark editor canvas (EditorCanvas) — the composer is a dark room

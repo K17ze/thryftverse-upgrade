@@ -12,8 +12,14 @@ import type { ThemeColors } from '../../theme/ThemeContext';
  * `priceText` is retained verbatim: the creator sticker-card parity suite
  * (creator/export/__tests__/stickerCardParity.test.ts) reads this file as
  * evidence that the marketplace price role paints tabular figures.
+ *
+ * `gutter` is the page edge → chrome rail. It defaults to the 16pt keyline
+ * and callers on medium/expanded windows pass the window gutter (eBay
+ * EBAY-003) so header, filter chrome and banners land on the same rail as
+ * the grid tiles below them. Only page-level horizontal pads/margins read
+ * it — control-internal padding keeps its own rhythm.
  */
-export function createBrowseStyles(colors: ThemeColors) {
+export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.md) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
 
@@ -21,7 +27,7 @@ export function createBrowseStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: Space.md,
+      paddingHorizontal: gutter,
       paddingTop: Space.xs,
       paddingBottom: Space.sm,
       gap: Space.xs },
@@ -44,7 +50,7 @@ export function createBrowseStyles(colors: ThemeColors) {
       marginTop: Space.xs },
 
     filterBar: { paddingBottom: Space.sm },
-    filterRow: { paddingHorizontal: Space.md, gap: Space.xsSm, alignItems: 'center' },
+    filterRow: { paddingHorizontal: gutter, gap: Space.xsSm, alignItems: 'center' },
     filterPill: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -89,7 +95,7 @@ export function createBrowseStyles(colors: ThemeColors) {
     sortTriggerText: { color: colors.textSecondary, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
     sortTriggerTextActive: { color: colors.textPrimary, fontFamily: TypographyV2.meta.fontFamily },
     sortMenu: {
-      marginHorizontal: Space.md,
+      marginHorizontal: gutter,
       marginBottom: Space.sm,
       borderRadius: Radius.md,
       overflow: 'hidden',
@@ -115,7 +121,7 @@ export function createBrowseStyles(colors: ThemeColors) {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
-      paddingHorizontal: Space.md,
+      paddingHorizontal: gutter,
       gap: Space.xs,
       paddingBottom: Space.sm },
     activeBadge: {
@@ -140,7 +146,7 @@ export function createBrowseStyles(colors: ThemeColors) {
       paddingBottom: Space.sm,
     },
     signalSubRailContent: {
-      paddingHorizontal: Space.md,
+      paddingHorizontal: gutter,
       gap: Space.xs,
       alignItems: 'center',
     },
@@ -198,7 +204,7 @@ export function createBrowseStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily },
     syncRetryBanner: {
-      marginHorizontal: Space.md,
+      marginHorizontal: gutter,
       marginBottom: Space.smPlus },
 
     // Retained for the cross-surface parity contract (see header note) —

@@ -1,10 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
 import {
   View,
-  RefreshControl,
   StatusBar,
   StyleSheet,
   Text } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -34,6 +34,7 @@ import {
   buildSellerTabs,
   type FlatListItem } from '../components/auction/sellerAuctionCentreViewModels';
 import { createSellerAuctionCentreScreenStyles } from '../components/auction/sellerAuctionCentreScreenStyles';
+import { ChromeGeometry } from '../theme/designTokens';
 import {
   useSellerAuctionCentreData,
   useSellerAuctionTabScroll } from '../hooks/auction';
@@ -259,7 +260,7 @@ export default function SellerAuctionCentreScreen() {
         ItemSeparatorComponent={renderSeparator}
         contentContainerStyle={[
           styles.listContent,
-          stats.total === 0 && !loading && !error && { paddingBottom: 120 + insets.bottom },
+          stats.total === 0 && !loading && !error && { paddingBottom: ChromeGeometry.scrollBottomInset + insets.bottom },
         ]}
         showsVerticalScrollIndicator={false}
         // FlashList v2 has no windowSize/maxToRenderPerBatch (FlatList props).
@@ -267,7 +268,7 @@ export default function SellerAuctionCentreScreen() {
         // approximates the requested windowSize={7} (≈7 viewports of coverage).
         drawDistance={2000}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor={colors.brand}

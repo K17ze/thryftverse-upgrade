@@ -6,14 +6,13 @@
  * (The API accepts optional evidenceUrls; the claim form does not collect
  * evidence yet — the ticket detail screen is the follow-up surface.)
  */
-
 import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  RefreshControl,
   TextInput } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -180,7 +179,7 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
     <FlagshipScreen header={<FlagshipHeader title={t('header.buyerProtection')} onBack={() => navigation.goBack()} />}>
       <KeyboardAwareScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />}
+        refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />}
         showsVerticalScrollIndicator={false}
       >
         {/* Coverage summary — status banner with circular icon */}

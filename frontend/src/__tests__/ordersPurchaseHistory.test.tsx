@@ -258,7 +258,6 @@ vi.mock('react-native', async () => {
     default: { ...(actual.default as Record<string, unknown>), TextInput: FocusableTextInput },
   };
 });
-
 import '../i18n/i18n';
 import MyOrdersScreen, {
   PURCHASE_HISTORY_LIST_BOTTOM_INSET,

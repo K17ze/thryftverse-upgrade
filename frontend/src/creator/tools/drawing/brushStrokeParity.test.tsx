@@ -29,7 +29,6 @@ vi.mock('@shopify/react-native-skia', () => ({
   },
 }));
 vi.mock('./EmojiStroke', () => ({ EmojiStroke: () => null }));
-
 import { brushStrokeElements } from './drawingSkia';
 import { StrokePath, LiveStrokePath } from './drawingSkia';
 

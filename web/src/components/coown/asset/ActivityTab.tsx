@@ -244,8 +244,8 @@ function CorporateActionRow({ action }: { action: CorporateAction }) {
         <p className="mt-0.5 text-meta text-text-muted">{corporateActionKindLabel(action)}</p>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-text-secondary">
           <span className="tnum">
-            {action.votesFor.toLocaleString()} for ·{' '}
-            {action.votesAgainst.toLocaleString()} against
+            {action.votesFor.toLocaleString('en-GB')} for ·{' '}
+            {action.votesAgainst.toLocaleString('en-GB')} against
           </span>
           <span aria-hidden="true" className="text-text-muted">·</span>
           <span className="tnum">

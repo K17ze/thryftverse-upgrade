@@ -22,7 +22,6 @@ import TestRenderer, { act } from 'react-test-renderer';
  *  - pre-fix reconcileBoard swallowed fetch errors → flushOutbox reported
  *    'applied'/'synced' for unverified state.
  */
-
 import { useMoodboardBoard } from '../components/moodboard/useMoodboardBoard';
 import { useMoodboardHistory } from '../components/moodboard/useMoodboardHistory';
 import {

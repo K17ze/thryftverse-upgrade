@@ -66,7 +66,7 @@ export function MoodboardPosterFrame({ moodboardId, width, height }: MoodboardPo
           lineHeight: TypographyV2.meta.lineHeight,
           fontWeight: TypographyV2.meta.weight as '400' | '500' | '600' | '700',
           letterSpacing: TypographyV2.meta.letterSpacing,
-          maxWidth: width - Space.sm * 4 } }),
+          maxWidth: width - Space.xl } }),
     [width, height, colors],
   );
 

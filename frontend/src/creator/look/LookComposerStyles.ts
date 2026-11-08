@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Typography, FontFamily, FontSize, Control, Stroke, Elevation } from '../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, FontSize, Control, Stroke, Elevation, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SheetChrome } from '../../theme/sheetChrome';
 
@@ -86,7 +86,9 @@ export const lookComposerStyles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    zIndex: 100 },
+    // Persistent bottom chrome = the ladder's sticky rung (the overflow menu
+    // above it sits at 120, ordered against this rung by construction).
+    zIndex: ZIndex.sticky },
   bottomBar: {
     paddingVertical: Space.xs },
   // ── Layout panel ──

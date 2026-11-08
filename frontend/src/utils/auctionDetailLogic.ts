@@ -249,7 +249,7 @@ export function resolveAuctionPresentationState(
         urgency: 'none',
         showBidControls: false,
         showLiveIndicator: false,
-        accessibilityHint: 'You won this auction. Tap to view result and complete payment.',
+        accessibilityHint: 'Your auction has settled. Tap to view the result.',
       };
     }
     if (isSeller) {
@@ -1205,6 +1205,10 @@ export interface BidActivityDisplayRow {
   /** Withdrawn ledger row — the bid stays visible, marked "Retracted"
    *  and muted, but can never hold the top-bid emphasis. */
   isRetracted: boolean;
+  /** Server-generated proxy defence/advance row (is_auto) — renders the
+   *  "Automatic" tag so a defence row at a higher amount is never read
+   *  as the same person bidding repeatedly (G-11). */
+  isAuto: boolean;
   relativeTime: string | null;
 }
 
@@ -1254,6 +1258,7 @@ export function formatBidActivityRow(
     amountGbp: number;
     createdAt: string;
     isViewer: boolean;
+    isAuto?: boolean;
     retractedAt?: string | null;
   },
   index: number,
@@ -1265,8 +1270,9 @@ export function formatBidActivityRow(
     amountText: formatFromFiat(bid.amountGbp, DEFAULT_CURRENCY_CODE),
     bidderLabel: anonymizeBidder(bid.bidderUsername, bid.isViewer),
     isViewer: bid.isViewer,
-    isTopBid: index === 0,
+    isTopBid: index === 0 && bid.retractedAt == null,
     isRetracted: bid.retractedAt != null,
+    isAuto: bid.isAuto === true,
     relativeTime: formatRelativeTime(bid.createdAt, serverNow ?? null),
   };
 }

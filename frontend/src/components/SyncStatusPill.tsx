@@ -67,11 +67,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: Space.xs,
     borderWidth: Stroke.standard,
     borderRadius: Radius.full,
     paddingHorizontal: Space.smPlus,
-    paddingVertical: 5,
+    paddingVertical: Space.xs,
     maxWidth: 150 },
   pillCompact: {
     paddingHorizontal: Space.sm,

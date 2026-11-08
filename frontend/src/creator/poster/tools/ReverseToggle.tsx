@@ -12,7 +12,6 @@
  *   - AGENTS.md §13 / §27.9: haptic `selection` on toggle.
  *   - designTokens Control.hit (44pt), Stroke.emphasis for the active border.
  */
-
 import React, { useCallback } from 'react';
 import { Text, StyleSheet, ViewStyle } from 'react-native';
 import { CreatorGlyph } from '../../controls/CreatorGlyph';

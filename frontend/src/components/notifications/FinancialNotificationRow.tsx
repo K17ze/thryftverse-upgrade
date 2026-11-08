@@ -6,7 +6,8 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import {
   NotificationRowBase,
-  NotificationStatusIcon } from './NotificationRowBase';
+  NotificationStatusIcon,
+  type NotificationInlineAction } from './NotificationRowBase';
 import {
   Space,
   FontFamily } from '../../theme/designTokens';
@@ -35,6 +36,9 @@ export interface FinancialNotificationRowProps {
   onPress: () => void;
   actionLabel?: string;
   onActionPress?: () => void;
+  /** Structured inline verbs (route-contract actions[]) — replaces the
+   *  single actionLabel affordance when present. */
+  inlineActions?: NotificationInlineAction[];
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
@@ -82,6 +86,39 @@ export function resolveFinancialVisual(eventType: NotificationEventV2['eventType
     case 'coown_drip_receipt':
       // DRIP reinvestment loop — a repeat cycle.
       return { icon: 'repeat-outline', accentKey: 'successText', typeLabel: label('dripReceipt') };
+    // Co-own order lifecycle — pooled-order fill states. Filled/partial are
+    // money-moved outcomes; cancelled/expired/rejected are the failure side.
+    case 'coown_order_filled':
+      return { icon: 'checkmark-done-outline', accentKey: 'successText', typeLabel: label('orderFilled') };
+    case 'coown_order_partially_filled':
+      // Part of the pool filled — the stacked-sheets mark reads "partial".
+      return { icon: 'albums-outline', accentKey: 'successText', typeLabel: label('orderPartiallyFilled') };
+    case 'coown_order_cancelled':
+      return { icon: 'close-circle-outline', accentKey: 'warningText', typeLabel: label('orderCancelled') };
+    case 'coown_order_expired':
+      return { icon: 'time-outline', accentKey: 'warningText', typeLabel: label('orderExpired') };
+    case 'coown_order_rejected':
+      return { icon: 'hand-left-outline', accentKey: 'dangerText', typeLabel: label('orderRejected') };
+    // Co-own syndicate lifecycle — the member pool funded, executed its
+    // pooled buy, or dissolved with refunds.
+    case 'coown_syndicate_funded':
+      // The pool reached its target — people-circle reads "community pooled".
+      return { icon: 'people-circle-outline', accentKey: 'successText', typeLabel: label('syndicateFunded') };
+    case 'coown_syndicate_executed':
+      // Pooled capital merged into the buy — the merge glyph is the metaphor.
+      return { icon: 'git-merge-outline', accentKey: 'successText', typeLabel: label('syndicateExecuted') };
+    case 'coown_syndicate_dissolved':
+      return { icon: 'unlink-outline', accentKey: 'warningText', typeLabel: label('syndicateDissolved') };
+    // Co-own buyout lifecycle — offer opened to holders (action), then
+    // expired or settled.
+    case 'coown_buyout_opened':
+      // An offer is on the table — the price tag is the "offer" metaphor.
+      return { icon: 'pricetag-outline', accentKey: 'warningText', typeLabel: label('buyoutOpened') };
+    case 'coown_buyout_expired':
+      return { icon: 'hourglass-outline', accentKey: 'warningText', typeLabel: label('buyoutExpired') };
+    case 'coown_buyout_settled':
+      // Deal done, asset transferred — the diamond is the settled-value mark.
+      return { icon: 'diamond-outline', accentKey: 'successText', typeLabel: label('buyoutSettled') };
     default:
       return { icon: 'wallet-outline', accentKey: 'successText', typeLabel: label('transaction') };
   }
@@ -95,6 +132,7 @@ export function FinancialNotificationRow({
   onPress,
   actionLabel,
   onActionPress,
+  inlineActions,
   accessibilityActions,
   onAccessibilityAction }: FinancialNotificationRowProps) {
   const { colors } = useAppTheme();
@@ -134,6 +172,7 @@ export function FinancialNotificationRow({
       onPress={onPress}
       actionLabel={actionLabel}
       onActionPress={onActionPress}
+      inlineActions={inlineActions}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}

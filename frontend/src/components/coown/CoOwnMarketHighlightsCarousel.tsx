@@ -13,10 +13,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
+import { withAlpha } from '../poster/shared/colorUtils';
 
 export interface CoOwnMarketHighlight {
   id: string;
@@ -133,22 +134,27 @@ export function CoOwnMarketHighlightsCarousel({
           emptyIcon="diamond-outline"
           focalPoint={item.focalPoint}
         />
-        {/* Media scrim — alpha suffixes on colors.shadow, the theme's scrim
+        {/* Media scrim — alpha channels on colors.shadow, the theme's scrim
             base, which stays dark-on-image in both themes. The Gradients
             export has no scrim ramp, so the stops are built here from the
-            token rather than from literal rgba values. */}
+            token rather than from literal rgba values; withAlpha keeps the
+            exact '00'/'33'/'C7' stops without hex-alpha string concat. */}
         <LinearGradient
-          colors={[`${colors.shadow}00`, `${colors.shadow}33`, `${colors.shadow}C7`]}
+          colors={[
+            withAlpha(colors.shadow, 0),
+            withAlpha(colors.shadow, 0.2),
+            withAlpha(colors.shadow, 0.78),
+          ]}
           locations={[0.35, 0.58, 1]}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
         <View style={styles.statusBadge}>
           <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-          <Text style={styles.statusText} numberOfLines={1} maxFontSizeMultiplier={1.3}>{item.statusLabel}</Text>
+          <Text style={styles.statusText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{item.statusLabel}</Text>
         </View>
         <View style={styles.content}>
-          <Text style={styles.category} numberOfLines={1} maxFontSizeMultiplier={1.3}>{item.categoryLabel}</Text>
+          <Text style={styles.category} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{item.categoryLabel}</Text>
           <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={1.25}>{item.title}</Text>
           <View style={styles.priceRow}>
             <Text style={styles.price} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} maxFontSizeMultiplier={1.25}>{item.unitPriceLabel}</Text>
@@ -168,7 +174,7 @@ export function CoOwnMarketHighlightsCarousel({
           </View>
           <View style={styles.footerRow}>
             <View style={styles.availabilityGroup}>
-              <Text style={styles.availability} numberOfLines={1} maxFontSizeMultiplier={1.3}>{item.availabilityLabel}</Text>
+              <Text style={styles.availability} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{item.availabilityLabel}</Text>
               <View style={styles.progressTrack}>
                 <View style={[styles.progressFill, { width: `${Math.min(100, Math.max(0, item.allocatedPct))}%` }]} />
               </View>
@@ -212,7 +218,7 @@ export function CoOwnMarketHighlightsCarousel({
         windowSize={5}
       />
       <View style={styles.indicatorRow}>
-        <Text style={[styles.indicatorText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
+        <Text style={[styles.indicatorText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {activeIndex + 1} of {items.length}
         </Text>
         {items.length > 1 ? (
@@ -363,7 +369,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     height: 32,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: Space.xs,
     paddingLeft: Space.sm,
   },
   marketActionText: {

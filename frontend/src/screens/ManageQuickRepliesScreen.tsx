@@ -183,7 +183,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
         </Pressable>
         <AnimatedPressable
           onPress={() => openEdit(index)}
-          scaleValue={0.9}
+          scaleValue={0.97}
           hapticFeedback="light"
           disabled={isOffline}
           accessibilityLabel={t('quickReplies.editIconA11y', { index: index + 1 })}
@@ -194,7 +194,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
         </AnimatedPressable>
         <AnimatedPressable
           onPress={() => handleDelete(index)}
-          scaleValue={0.9}
+          scaleValue={0.97}
           hapticFeedback="medium"
           disabled={isOffline}
           accessibilityLabel={t('quickReplies.deleteIconA11y', { index: index + 1 })}
@@ -220,7 +220,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
           rightAction={
             <AnimatedPressable
               onPress={openAdd}
-              scaleValue={0.9}
+              scaleValue={0.97}
               hapticFeedback="medium"
               disabled={loading || quickRepliesLoadFailed || isOffline}
               accessibilityLabel={t('quickReplies.addA11y')}
@@ -293,7 +293,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
               <Text style={styles.modalTitle}>{modalTitle}</Text>
               <AnimatedPressable
                 onPress={closeModal}
-                scaleValue={0.9}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityLabel={t('quickReplies.closeEditorA11y')}
                 accessibilityRole="button"
@@ -347,7 +347,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
             <View style={styles.modalActions}>
               <AnimatedPressable
                 onPress={closeModal}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityLabel={t('common.cancel')}
                 accessibilityRole="button"
@@ -357,7 +357,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
               </AnimatedPressable>
               <AnimatedPressable
                 onPress={handleSave}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="medium"
                 disabled={!!validationError || submitting || isOffline}
                 accessibilityLabel={editingIndex !== null ? t('quickReplies.saveA11y') : t('quickReplies.addReplyA11y')}

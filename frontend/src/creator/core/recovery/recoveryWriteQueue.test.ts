@@ -43,14 +43,18 @@ class FakeStore implements RecoveryWriteTarget {
 function harness(options: ConstructorParameters<typeof RecoveryWriteQueue>[1] = {}) {
   const store = new FakeStore();
   const tasks: Array<{ task: () => void; delayMs: number }> = [];
-  const unschedule = vi.fn();
+  const unschedule = vi.fn((timer: unknown) => {
+    const index = tasks.indexOf(timer as (typeof tasks)[number]);
+    if (index >= 0) tasks.splice(index, 1);
+  });
   const onWriteRetried = vi.fn();
   const onWriteExhausted = vi.fn();
   const queue = new RecoveryWriteQueue(store, {
     baseDelayMs: 100,
     schedule: (task, delayMs) => {
-      tasks.push({ task, delayMs });
-      return tasks.length;
+      const scheduled = { task, delayMs };
+      tasks.push(scheduled);
+      return scheduled;
     },
     unschedule,
     onWriteRetried,
@@ -147,6 +151,7 @@ describe('RecoveryWriteQueue', () => {
 
     await queue.clearRecoveryModel();
     expect(store.cleared).toBe(1);
+    expect(tasks).toHaveLength(0);
     expect(queue.hasPendingWrite).toBe(false);
 
     await runScheduled();
@@ -158,11 +163,36 @@ describe('RecoveryWriteQueue', () => {
     store.failures = 1;
     await queue.writeRecoveryModel(makeEntry('proj_a'));
 
-    queue.discardPending('proj_b');
+    await queue.discardPending('proj_b');
     expect(queue.hasPendingWrite).toBe(true);
 
-    queue.discardPending('proj_a');
+    await queue.discardPending('proj_a');
     expect(queue.hasPendingWrite).toBe(false);
+  });
+
+  it('waits for a deleted draft’s in-flight write before cleanup proceeds', async () => {
+    let finish!: () => void;
+    let started!: () => void;
+    const writeStarted = new Promise<void>((resolve) => { started = resolve; });
+    const blocked = new Promise<void>((resolve) => { finish = resolve; });
+    let durable: JournalEntry | null = null;
+    const queue = new RecoveryWriteQueue({
+      async writeRecoveryModel(entry) { started(); await blocked; durable = entry; },
+      async clearRecoveryModel() { durable = null; },
+    });
+    const write = queue.writeRecoveryModel(makeEntry('proj_a'));
+    await writeStarted;
+    let cleanupRan = false;
+    const cleanup = queue.discardPending('proj_a').then(() => {
+      cleanupRan = true;
+      if (durable?.projectId === 'proj_a') durable = null;
+    });
+    await Promise.resolve();
+    expect(cleanupRan).toBe(false);
+    finish();
+    await Promise.all([write, cleanup]);
+    expect(cleanupRan).toBe(true);
+    expect(durable).toBeNull();
   });
 
   it('dedupes concurrent flushes onto a single store write', async () => {
@@ -174,5 +204,49 @@ describe('RecoveryWriteQueue', () => {
     const [a, b] = await Promise.all([queue.flushPending(), queue.flushPending()]);
     expect([a, b]).toEqual([true, true]);
     expect(store.written).toEqual([entry]);
+  });
+
+  it('clears only after an initial write has completed', async () => {
+    let release!: () => void;
+    const started = new Promise<void>((resolveStarted) => {
+      release = resolveStarted;
+    });
+    let finish!: () => void;
+    const blocked = new Promise<void>((resolveFinish) => { finish = resolveFinish; });
+    let durable: JournalEntry | null = null;
+    const queue = new RecoveryWriteQueue({
+      async writeRecoveryModel(entry) { release(); await blocked; durable = entry; },
+      async clearRecoveryModel() { durable = null; },
+    });
+    const write = queue.writeRecoveryModel(makeEntry());
+    await started;
+    const clear = queue.clearRecoveryModel();
+    finish();
+    await Promise.all([write, clear]);
+    expect(durable).toBeNull();
+    expect(queue.hasPendingWrite).toBe(false);
+  });
+
+  it('orders a newer write after an in-flight write and checkpoint', async () => {
+    let finish!: () => void;
+    let notifyStarted!: () => void;
+    const started = new Promise<void>((resolve) => { notifyStarted = resolve; });
+    const blocked = new Promise<void>((resolve) => { finish = resolve; });
+    const events: string[] = [];
+    const queue = new RecoveryWriteQueue({
+      async writeRecoveryModel(entry) {
+        if (entry.timestamp === 1000) { notifyStarted(); await blocked; }
+        events.push(`write:${entry.timestamp}`);
+      },
+      async clearRecoveryModel() { events.push('clear'); },
+    });
+    const first = queue.writeRecoveryModel(makeEntry('proj_a', 1000));
+    await started;
+    const clear = queue.clearRecoveryModel();
+    const next = queue.writeRecoveryModel(makeEntry('proj_a', 2000));
+    finish();
+    await Promise.all([first, clear, next]);
+    expect(events).toEqual(['write:1000', 'clear', 'write:2000']);
+    expect(queue.hasPendingWrite).toBe(false);
   });
 });

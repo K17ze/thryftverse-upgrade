@@ -7,9 +7,9 @@
  * authoritative — this screen shows real data with proper loading/error/empty
  * states.
  */
-
 import React from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -315,7 +315,7 @@ export default function DistributionHistoryScreen() {
           onAction={() => { haptics.tap(); handleBack(); }}
         />
       ) : distributionScope === 'asset_aggregates' ? (
-        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />}>
+        <ScrollView contentContainerStyle={styles.content} refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />}>
           <View style={styles.section}>
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textPrimary }]}>Public distribution history</Text>
             <Text style={[styles.sectionBody, { color: colors.textSecondary }]}>These are asset level totals. They do not describe payments to your account.</Text>
@@ -333,7 +333,7 @@ export default function DistributionHistoryScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl
+            <AppRefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
               tintColor={colors.textSecondary}

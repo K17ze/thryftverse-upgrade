@@ -7,7 +7,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, HitSlop } from '../theme/designTokens';
+import { ChromeGeometry, Space, HitSlop} from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
@@ -211,6 +211,7 @@ function createStyles(colors: ThemeColors) {
     skeletonWrap: {
       paddingTop: Space.sm },
     listContent: {
+      paddingBottom: ChromeGeometry.screenBottomInset,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border },

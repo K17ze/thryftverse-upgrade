@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { AppIcon } from '../components/common/AppIcon';
 import { Control } from '../theme/designTokens';
+import { MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppInput } from '../components/ui/AppInput';
@@ -76,7 +77,7 @@ export default function AuthLandingScreen() {
           >
             {t('landing.headline')}
           </Text>
-          <Text style={styles.heroSupport} maxFontSizeMultiplier={1.3}>
+          <Text style={styles.heroSupport} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {t('landing.support')}
           </Text>
         </View>
@@ -89,7 +90,7 @@ export default function AuthLandingScreen() {
             accessibilityLiveRegion="assertive"
           >
             <AppIcon concept="error" size="compact" color="dangerText" decorative />
-            <Text style={styles.errorBannerText} maxFontSizeMultiplier={1.3}>{authError}</Text>
+            <Text style={styles.errorBannerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{authError}</Text>
             <Pressable
               onPress={() => setAuthError(null)}
               hitSlop={Control.hit / 2}
@@ -116,11 +117,11 @@ export default function AuthLandingScreen() {
               <View style={[styles.twoFactorNoticeIcon, { backgroundColor: colors.commerceTrustSubtle }]}>
                 <AppIcon concept="lock" size="compact" color="commerceTrust" decorative />
               </View>
-              <Text style={styles.twoFactorNoticeTitle} maxFontSizeMultiplier={1.3}>
+              <Text style={styles.twoFactorNoticeTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('twoFactor.title')}
               </Text>
             </View>
-            <Text style={styles.twoFactorNoticeBody} maxFontSizeMultiplier={1.3}>
+            <Text style={styles.twoFactorNoticeBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {t('twoFactor.body')}
             </Text>
 
@@ -172,7 +173,7 @@ export default function AuthLandingScreen() {
               accessibilityHint={magicLinkUseRecovery ? t('twoFactor.useAuthenticatorHint') : t('twoFactor.useRecoveryHint')}
               style={styles.twoFactorNoticeToggle}
             >
-              <Text style={styles.twoFactorNoticeToggleText} maxFontSizeMultiplier={1.3}>
+              <Text style={styles.twoFactorNoticeToggleText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {magicLinkUseRecovery ? t('twoFactor.useAuthenticator') : t('twoFactor.useRecovery')}
               </Text>
             </Pressable>
@@ -181,7 +182,7 @@ export default function AuthLandingScreen() {
               <Text
                 style={styles.twoFactorNoticeError}
                 accessibilityLiveRegion="assertive"
-                maxFontSizeMultiplier={1.3}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
               >
                 {magicLinkTwoFactorError}
               </Text>
@@ -213,7 +214,7 @@ export default function AuthLandingScreen() {
               accessibilityHint={t('twoFactor.cancelHint')}
               style={styles.twoFactorNoticeCancel}
             >
-              <Text style={styles.twoFactorNoticeCancelText} maxFontSizeMultiplier={1.3}>
+              <Text style={styles.twoFactorNoticeCancelText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('common:buttons.cancel')}
               </Text>
             </Pressable>
@@ -221,7 +222,7 @@ export default function AuthLandingScreen() {
         ) : null}
 
         {isMagicLinkLoading && (
-          <Text style={styles.magicLinkLoadingText} accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3}>
+          <Text style={styles.magicLinkLoadingText} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {t('signIn.magicLinkLoading')}
           </Text>
         )}
@@ -235,7 +236,7 @@ export default function AuthLandingScreen() {
           {isOffline ? (
             <View style={styles.offlineNotice} accessibilityLiveRegion="polite">
               <AppIcon name="cloud-offline-outline" size="xs" color="warningText" decorative />
-              <Text style={styles.offlineNoticeText} maxFontSizeMultiplier={1.3}>
+              <Text style={styles.offlineNoticeText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('errors.offline')}
               </Text>
             </View>
@@ -288,7 +289,7 @@ export default function AuthLandingScreen() {
               it promotes to the filled primary slot. */}
           {hasAppleSignIn || hasGoogleOAuth ? (
             <>
-              <Text style={styles.orSeparator} maxFontSizeMultiplier={1.3} accessible={false}>
+              <Text style={styles.orSeparator} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessible={false}>
                 {t('signIn.orSeparator')}
               </Text>
               <AnimatedPressable
@@ -314,7 +315,7 @@ export default function AuthLandingScreen() {
               accessibilityLabel={t('signIn.signUpWithEmail')}
               accessibilityHint={t('signIn.signUpHint')}
             >
-              <Text style={[styles.textLinkText, { color: colors.textInverse }]} maxFontSizeMultiplier={1.3}>
+              <Text style={[styles.textLinkText, { color: colors.textInverse }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('signIn.signUpWithEmail')}
               </Text>
             </Pressable>
@@ -331,7 +332,7 @@ export default function AuthLandingScreen() {
             {socialLoading === 'passkey' ? (
               <ActivityIndicator color={colors.textSecondary} size="small" />
             ) : (
-              <Text style={styles.textLinkText} maxFontSizeMultiplier={1.3}>
+              <Text style={styles.textLinkText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('signIn.passkeyAction')}
               </Text>
             )}
@@ -344,13 +345,13 @@ export default function AuthLandingScreen() {
             accessibilityLabel={t('signIn.loginExistingLabel')}
             accessibilityHint={t('signIn.loginHint')}
           >
-            <Text style={styles.textLinkText} maxFontSizeMultiplier={1.3}>
+            <Text style={styles.textLinkText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {t('signIn.loginExisting')}
             </Text>
           </Pressable>
 
           {/* Legal links remain separate from authentication actions. */}
-          <Text style={styles.termsText} maxFontSizeMultiplier={1.3}>
+          <Text style={styles.termsText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {legalParts.map((part, index) => {
               if (part === '{{terms}}') {
                 return (
@@ -418,7 +419,7 @@ export default function AuthLandingScreen() {
               ) : (
                 <>
                   <AppIcon name="construct-outline" size={IconSize.xs} color="textMuted" decorative />
-                  <Text style={styles.devBypassText} maxFontSizeMultiplier={1.3}>{t('landing.devBypass')}</Text>
+                  <Text style={styles.devBypassText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('landing.devBypass')}</Text>
                 </>
               )}
             </AnimatedPressable>

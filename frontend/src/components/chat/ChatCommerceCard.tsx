@@ -1,21 +1,15 @@
 import React, { useMemo } from "react";
-
 import { View, StyleSheet } from "react-native";
-
 import { MarketplaceChatCard } from "./MarketplaceChatCard";
-
 import { useAppTheme } from "../../theme/ThemeContext";
 import { Space } from "../../theme/designTokens";
 import { useStore } from "../../store/useStore";
 import { useTranslation } from "../../i18n/i18n";
-
 import {
   isTrustedSystemMessage,
   resolveSystemMessageProvenance } from "../../utils/systemMessageProvenance";
-
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../navigation/types";
-
 import { type Message } from "../../hooks/chat";
 import { type SupportedCurrencyCode } from "../../constants/currencies";
 import type { CurrencyDisplayMode } from "../../utils/currency";

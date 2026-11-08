@@ -71,6 +71,9 @@ export interface AuctionHomeItem {
   /** Pending absentee commitments on a scheduled lot — the public
    *  count only; the wire never projects amounts to spectators. */
   preBidCount?: number;
+  /** Total watchers — present once the server emits it on list/home
+   *  rows (G-15); cards render "N watching" only when the fact exists. */
+  watcherCount?: number;
   buyNowPriceGbp: number | null;
   reservePriceGbp: number | null;
   viewerState: AuctionViewerState;
@@ -369,6 +372,7 @@ export function toViewModel(api: MarketAuction): AuctionHomeItem {
     minimumNextBidGbp: api.minimumNextBidGbp,
     bidCount: api.bidCount,
     preBidCount: api.preBidCount,
+    watcherCount: api.watcherCount,
     buyNowPriceGbp: api.buyNowPriceGbp,
     reservePriceGbp: api.reservePriceGbp ?? null,
     viewerState: api.viewerState,

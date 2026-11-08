@@ -100,7 +100,7 @@ const flagStyles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xxs,
     paddingHorizontal: Space.sm,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.full },
   statusDot: {
     width: 7,

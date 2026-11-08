@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   },
   identity: {
     flex: 1,
-    gap: 3,
+    gap: Space.xxsXs,
   },
   nameRow: {
     flexDirection: 'row',

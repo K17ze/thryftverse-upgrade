@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { RefreshControl, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
-
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { SyncRetryBanner } from '../components/SyncRetryBanner';
@@ -220,7 +220,7 @@ export default function SellerHubScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
+        refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
       >
         {/* Ambient notices — import partial-state banner + away row. */}
         <SellerHubNotices

@@ -52,7 +52,7 @@ export function ProfileUtilityRail({ items }: { items: UtilityItem[] }) {
             style={styles.item}
             onPress={item.onPress}
             activeOpacity={0.68}
-            scaleValue={0.96}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
             accessibilityLabel={item.accessibilityLabel}

@@ -66,12 +66,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs },
   containerCompact: {
-    gap: Space.xs - 1 },
+    gap: Space.xxsXs },
   familyChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs - 1,
-    paddingVertical: Space.xs - 1,
+    gap: Space.xxsXs,
+    paddingVertical: Space.xxsXs,
     paddingHorizontal: Space.sm,
     backgroundColor: colors.overlay,
     borderRadius: Radius.lg },
@@ -84,7 +84,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   familyLabelCompact: {
     fontSize: TypographyV2.meta.size },
   accentChip: {
-    paddingVertical: Space.xs - 1,
+    paddingVertical: Space.xxsXs,
     paddingHorizontal: Space.sm,
     borderRadius: Radius.lg },
   accentLabel: {

@@ -3,9 +3,9 @@ import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Control, Stroke } from '../../../theme/designTokens';
+import { Space, Control, Stroke } from '../../../theme/designTokens';;
 import { FontFamily } from '../../../theme/fontFamily';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../../AnimatedPressable';
 import { CommerceDetailIdentity } from './CommerceDetailIdentity';
@@ -108,7 +108,7 @@ export function CommerceIdentityBlock({
                 accessibilityLabel={`Condition: ${item.condition}. Tap for definition.`}
                 accessibilityRole="button"
               >
-                <Text style={[styles.conditionChipText, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>
+                <Text style={[styles.conditionChipText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {item.condition}
                 </Text>
                 <AppIcon
@@ -120,7 +120,7 @@ export function CommerceIdentityBlock({
               </AnimatedPressable>
             ) : null}
             {attributeLine ? (
-              <Text style={[styles.attributeText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+              <Text style={[styles.attributeText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {attributeLine}
               </Text>
             ) : null}
@@ -134,7 +134,7 @@ export function CommerceIdentityBlock({
               accessibilityLabel="View size guide"
               accessibilityRole="button"
             >
-              <Text style={[styles.sizeGuideLink, { color: colors.brand }]} maxFontSizeMultiplier={2}>
+              <Text style={[styles.sizeGuideLink, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 Size guide
               </Text>
             </AnimatedPressable>
@@ -150,7 +150,7 @@ export function CommerceIdentityBlock({
           below the attribute row. Kept separate because it is a
           price-adjacent fact, not an attribute. */}
       {priceIzeText ? (
-        <Text style={[styles.izeText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+        <Text style={[styles.izeText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {priceIzeText}
         </Text>
       ) : null}

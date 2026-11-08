@@ -29,7 +29,6 @@ vi.mock('../components/ui/AppButton', async () => {
   const React = await import('react');
   return { AppButton: (props: React.ComponentProps<typeof import('../components/ui/AppButton').AppButton>) => React.createElement('AppButton', props) };
 });
-
 import { SaveToCollectionModal } from '../components/closet/SaveToCollectionModal';
 import { useStore } from '../store/useStore';
 

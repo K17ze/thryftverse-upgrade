@@ -174,6 +174,18 @@ export function AuctionBidHistorySheet({
                       {isTopBid && (
                         <Text style={[styles.topBidLabel, { color: colors.successText }]}>Top bid</Text>
                       )}
+                      {/* G-11: proxy defence rows carry the leader's id at
+                          a higher amount — unmarked they read as the same
+                          person bidding repeatedly. eBay marks automatic
+                          bids distinctly; we do the same. */}
+                      {row.isAuto && (
+                        <Text
+                          testID={`bid-history-row-${bid.id}-auto`}
+                          style={[styles.autoBidLabel, { color: colors.textMuted }]}
+                        >
+                          Automatic
+                        </Text>
+                      )}
                     </View>
                   </View>
                   <View style={styles.bidRowRight}>
@@ -202,7 +214,7 @@ export function AuctionBidHistorySheet({
                         hitSlop={HitSlop.around(IconSize.sm)}
                         style={({ pressed }) => pressed && { opacity: 0.5 }}
                         accessibilityRole="button"
-                        accessibilityLabel="Retract your bid"
+                        accessibilityLabel={`Retract your bid of ${row.amountText}`}
                       >
                         <Text style={[styles.retractLabel, { color: colors.textSecondary }]}>Retract</Text>
                       </Pressable>
@@ -316,6 +328,13 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.semibold,
     letterSpacing: TypographyV2.meta.letterSpacing,
+  },
+  autoBidLabel: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.medium,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontStyle: 'italic',
   },
   noBidsText: {
     fontSize: TypographyV2.body.size,

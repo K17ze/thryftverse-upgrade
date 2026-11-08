@@ -9,7 +9,6 @@
  * Used inside a CartesianChart's `renderOutside` callback where
  * Skia elements are composited above the chart marks.
  */
-
 import React from 'react';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 import { RoundedRect, Text as SkiaText, type SkFont } from '@shopify/react-native-skia';

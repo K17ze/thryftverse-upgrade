@@ -307,7 +307,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       fontFamily: Typography.family.bold,
       fontSize: TypographyV2.display.size,
-      letterSpacing: -0.4,
+      letterSpacing: TypographyV2.display.letterSpacing,
       textAlign: 'center' },
     iconBox: {
       width: 96,

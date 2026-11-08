@@ -6,8 +6,8 @@ import {
   StyleSheet,
   Pressable,
   ActivityIndicator,
-  RefreshControl,
   TextInput } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
@@ -28,7 +28,7 @@ import { useConnectivity } from '../hooks/useConnectivity';
 import { ElevatedSurface } from '../components/ui/ElevatedSurface';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { OrdersTabRail, OrdersTab } from '../components/orders/OrdersTabRail';
-import { OrderLedgerRow, OrderViewModel } from '../components/orders/OrderLedgerRow';
+import { OrderLedgerRow, THUMB_SIZE, OrderViewModel } from '../components/orders/OrderLedgerRow';
 import { OrderRowSkeleton } from '../components/skeletons/OrderRowSkeleton';
 import {
   OrdersFilterSheet,
@@ -40,7 +40,7 @@ import {
   resolveCapabilities,
   type OrderRole } from '../components/orders/orderCapabilities';
 import type { RootStackParamList } from '../navigation/types';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { IconSize } from '../theme/iconTokens';
 
 interface DateGroup {
@@ -101,6 +101,7 @@ export default function MyOrdersScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'MyOrders'>>();
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
+  const { t: orderT } = useAppTranslation('orders');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
   const currentUser = useStore((state) => state.currentUser);
@@ -473,8 +474,8 @@ export default function MyOrdersScreen() {
       return (
         <EmptyState
           icon="bag-outline"
-          title="Sign in to view orders"
-          ctaLabel="Sign in"
+          title={orderT('list.signInTitle')}
+          ctaLabel={orderT('list.signInCta')}
           onCtaPress={() => navigation.navigate('Login')}
         />
       );
@@ -484,8 +485,8 @@ export default function MyOrdersScreen() {
       return (
         <EmptyState
           icon="search-outline"
-          title={`No orders matching "${debouncedQuery.trim()}"`}
-          ctaLabel="Clear search"
+          title={orderT('list.searchNoResultsTitle', { query: debouncedQuery.trim() })}
+          ctaLabel={orderT('list.clearSearch')}
           onCtaPress={handleClearSearch}
         />
       );
@@ -495,8 +496,8 @@ export default function MyOrdersScreen() {
       return (
         <EmptyState
           icon="document-text-outline"
-          title="No orders match these filters"
-          ctaLabel="Clear filters"
+          title={orderT('list.filterNoResultsTitle')}
+          ctaLabel={orderT('list.clearFilters')}
           onCtaPress={() => {
             setFilter({ classification: 'all', year: null });
             setSearchQuery('');
@@ -510,8 +511,8 @@ export default function MyOrdersScreen() {
       return (
         <EmptyState
           icon="bag-outline"
-          title="No purchases yet"
-          ctaLabel="Browse items"
+          title={orderT('list.emptyBuyingTitle')}
+          ctaLabel={orderT('list.emptyBuyingCta')}
           onCtaPress={() => navigation.navigate('MainTabs')}
         />
       );
@@ -521,8 +522,8 @@ export default function MyOrdersScreen() {
       return (
         <EmptyState
           icon="checkmark-done-outline"
-          title="No completed orders"
-          ctaLabel="Browse items"
+          title={orderT('list.emptyCompletedTitle')}
+          ctaLabel={orderT('list.emptyBuyingCta')}
           onCtaPress={() => navigation.navigate('MainTabs')}
         />
       );
@@ -532,8 +533,8 @@ export default function MyOrdersScreen() {
       return (
         <EmptyState
           icon="bag-outline"
-          title="No orders yet"
-          ctaLabel="Start shopping"
+          title={orderT('list.emptyAllTitle')}
+          ctaLabel={orderT('list.emptyAllCta')}
           onCtaPress={() => navigation.navigate('MainTabs')}
         />
       );
@@ -542,12 +543,12 @@ export default function MyOrdersScreen() {
     return (
       <EmptyState
         icon="bag-handle-outline"
-        title="No sales yet"
-        ctaLabel="List an item"
+        title={orderT('list.emptySellingTitle')}
+        ctaLabel={orderT('list.emptySellingCta')}
         onCtaPress={() => navigation.navigate('Sell')}
       />
     );
-  }, [viewerId, debouncedQuery, hasActiveFilter, activeTab, navigation, handleClearSearch]);
+  }, [viewerId, debouncedQuery, hasActiveFilter, activeTab, navigation, handleClearSearch, orderT]);
 
   const renderLoading = useCallback(() => (
     <OrderRowSkeleton count={6} />
@@ -556,8 +557,8 @@ export default function MyOrdersScreen() {
   const renderError = useCallback(() => (
     <View style={styles.errorContainer}>
       <AppIcon name="cloud-offline-outline" size="xxl" color="textMuted" decorative />
-      <Text style={styles.errorTitle}>{isOffline ? 'You are offline' : 'Orders could not be loaded'}</Text>
-      <Text style={styles.errorSubtitle}>{isOffline ? 'Check your connection and try again.' : 'Tap below to try again.'}</Text>
+      <Text style={styles.errorTitle}>{isOffline ? orderT('list.offlineTitle') : orderT('list.loadErrorTitle')}</Text>
+      <Text style={styles.errorSubtitle}>{isOffline ? orderT('list.offlineSubtitle') : orderT('list.loadErrorSubtitle')}</Text>
       <Pressable
         style={styles.retryBtn}
         onPress={() => {
@@ -566,19 +567,19 @@ export default function MyOrdersScreen() {
           void fetchOrders();
         }}
         accessibilityRole="button"
-        accessibilityLabel="Retry loading orders"
+        accessibilityLabel={orderT('list.retryLoadingA11y')}
       >
-        <Text style={styles.retryBtnText}>Retry</Text>
+        <Text style={styles.retryBtnText}>{orderT('list.retry')}</Text>
       </Pressable>
     </View>
-  ), [fetchOrders, isOffline, colors.textMuted]);
+  ), [fetchOrders, isOffline, colors.textMuted, orderT]);
 
   const renderListFooter = useCallback(() => (
     <View>
       {isLoadingMore ? (
         <View style={styles.footerLoading}>
           <ActivityIndicator size="small" color={colors.textSecondary} />
-          <Text style={styles.footerLoadingText}>Loading more…</Text>
+          <Text style={styles.footerLoadingText}>{orderT('list.loadingMore')}</Text>
         </View>
       ) : paginationError ? (
         <View style={styles.footerError}>
@@ -590,14 +591,14 @@ export default function MyOrdersScreen() {
             }}
             hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="button"
-            accessibilityLabel="Retry loading more orders"
+            accessibilityLabel={orderT('list.retryMoreA11y')}
           >
-            <Text style={styles.retryLink}>Retry</Text>
+            <Text style={styles.retryLink}>{orderT('list.retry')}</Text>
           </Pressable>
         </View>
       ) : !nextCursor && orders.length > 0 ? (
         <View style={styles.footerEnd}>
-          <Text style={styles.footerEndText}>All orders loaded</Text>
+          <Text style={styles.footerEndText}>{orderT('list.allLoaded')}</Text>
         </View>
       ) : null}
 
@@ -609,35 +610,34 @@ export default function MyOrdersScreen() {
           onPress={() => { haptics.tap(); navigation.navigate('HelpSupport'); }}
           hitSlop={{ top: 8, bottom: 8 }}
           accessibilityRole="button"
-          accessibilityLabel="Get help with an order"
+          accessibilityLabel={orderT('list.getHelp')}
         >
           <AppIcon name="help-buoy-outline" size={IconSize.sm} color="textMuted" decorative />
-          <Text style={styles.supportRowText}>Get help with an order</Text>
+          <Text style={styles.supportRowText}>{orderT('list.getHelp')}</Text>
           <AppIcon concept="chevron-right" size={IconSize.xs} color="textMuted" decorative />
         </Pressable>
       ) : null}
     </View>
-  ), [isLoadingMore, paginationError, nextCursor, orders.length, fetchOrders, navigation, colors]);
+  ), [isLoadingMore, paginationError, nextCursor, orders.length, fetchOrders, navigation, colors, orderT]);
 
   const filterSummary = useMemo(() => {
     const parts: string[] = [];
     if (filter.classification !== 'all') {
-      const labels: Record<FilterClassification, string> = {
-        all: 'All',
-        needs_action: 'Needs action',
-        active: 'Active',
-        completed: 'Completed',
-        cancelled: 'Cancelled' };
+      const labels: Record<Exclude<FilterClassification, 'all'>, string> = {
+        needs_action: orderT('list.filterClassification.needs_action'),
+        active: orderT('list.filterClassification.active'),
+        completed: orderT('list.filterClassification.completed'),
+        cancelled: orderT('list.filterClassification.cancelled') };
       parts.push(labels[filter.classification]);
     }
     if (filter.year) parts.push(String(filter.year));
     return parts.join(' · ');
-  }, [filter]);
+  }, [filter, orderT]);
 
   return (
     <View style={styles.container}>
       <ScreenHeader
-        title="Orders"
+        title={orderT('list.title')}
         variant="large"
         onBack={() => navigation.goBack()}
         style={{
@@ -656,11 +656,11 @@ export default function MyOrdersScreen() {
           style={styles.headerTextAction}
           onPress={handleFindOrders}
           accessibilityRole="button"
-          accessibilityLabel="Find orders"
-          accessibilityHint="Focuses the order search field"
+          accessibilityLabel={orderT('list.findA11y')}
+          accessibilityHint={orderT('list.findA11yHint')}
           testID="orders-header-action-find"
         >
-          <Text style={styles.headerActionText}>Find</Text>
+          <Text style={styles.headerActionText}>{orderT('list.find')}</Text>
         </Pressable>
 
         <View style={styles.headerActionEnd}>
@@ -671,21 +671,21 @@ export default function MyOrdersScreen() {
             style={styles.headerTextAction}
             onPress={() => navigation.navigate('MyReturns')}
             accessibilityRole="button"
-            accessibilityLabel="Your returns"
+            accessibilityLabel={orderT('list.returnsA11y')}
             testID="orders-header-action-returns"
           >
-            <Text style={styles.headerActionText}>Returns</Text>
+            <Text style={styles.headerActionText}>{orderT('list.returns')}</Text>
           </Pressable>
           <Pressable
             style={styles.headerTextAction}
             onPress={() => setFilterSheetVisible(true)}
             accessibilityRole="button"
-            accessibilityLabel={`Filter orders${filterSummary ? `, current filter: ${filterSummary}` : ''}`}
+            accessibilityLabel={hasActiveFilter && filterSummary ? orderT('list.filterA11yActive', { summary: filterSummary }) : orderT('list.filterA11y')}
             accessibilityState={{ selected: hasActiveFilter }}
             testID="orders-header-action-filter"
           >
             <Text style={[styles.headerActionText, hasActiveFilter && styles.headerActionTextActive]}>
-              Filter
+              {orderT('list.filter')}
             </Text>
           </Pressable>
         </View>
@@ -702,11 +702,11 @@ export default function MyOrdersScreen() {
           onPress={() => setFilter({ classification: 'needs_action', year: null })}
           hitSlop={HitSlop.around(IconSize.lg)}
           accessibilityRole="button"
-          accessibilityLabel={`${needsActionCount} orders need your attention. Tap to view.`}
+          accessibilityLabel={orderT('list.needsActionA11y', { count: needsActionCount })}
         >
           <AppIcon concept="error" size="sm" color="brand" decorative />
           <Text style={[styles.needsActionText, { color: colors.brand }]}>
-            {needsActionCount} {needsActionCount === 1 ? 'order' : 'orders'} need{needsActionCount === 1 ? 's' : ''} your attention
+            {orderT('list.needsAction', { count: needsActionCount })}
           </Text>
           <AppIcon concept="chevron-right" size="xs" color="textMuted" decorative />
         </Pressable>
@@ -718,21 +718,21 @@ export default function MyOrdersScreen() {
           <TextInput
             ref={searchInputRef}
             style={styles.searchInput}
-            placeholder="Search orders"
+            placeholder={orderT('list.searchPlaceholder')}
             placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             autoCorrect={false}
             autoCapitalize="none"
             returnKeyType="search"
-            accessibilityLabel="Search orders"
+            accessibilityLabel={orderT('list.searchA11y')}
           />
           {searchQuery.length > 0 && (
             <Pressable
               onPress={handleClearSearch}
               hitSlop={HitSlop.around(IconSize.sm)}
               accessibilityRole="button"
-              accessibilityLabel="Clear search"
+              accessibilityLabel={orderT('list.clearSearch')}
             >
               <AppIcon concept="close" variant="filled" size="sm" color="textMuted" decorative />
             </Pressable>
@@ -747,9 +747,9 @@ export default function MyOrdersScreen() {
             onPress={() => setFilter({ classification: 'all', year: null })}
             hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="button"
-            accessibilityLabel="Clear filters"
+            accessibilityLabel={orderT('list.clearA11y')}
           >
-            <Text style={styles.clearFilterText}>Clear</Text>
+            <Text style={styles.clearFilterText}>{orderT('list.clear')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -763,14 +763,14 @@ export default function MyOrdersScreen() {
       {!isOffline && loadError && orders.length > 0 ? (
         <View style={styles.staleBanner}>
           <AppIcon name="cloud-offline-outline" size="xs" color="textMuted" decorative />
-          <Text style={styles.staleBannerText}>Couldn’t refresh — showing saved orders</Text>
+          <Text style={styles.staleBannerText}>{orderT('list.staleBanner')}</Text>
           <Pressable
             onPress={() => { haptics.tap(); void handleRefresh(); }}
             hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="button"
-            accessibilityLabel="Retry refreshing orders"
+            accessibilityLabel={orderT('list.staleRetryA11y')}
           >
-            <Text style={styles.staleBannerRetry}>Retry</Text>
+            <Text style={styles.staleBannerRetry}>{orderT('list.retry')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -792,7 +792,7 @@ export default function MyOrdersScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
             tintColor={colors.textSecondary}
@@ -933,7 +933,10 @@ function createStyles(colors: ThemeColors) {
   separator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.borderSubtle,
-    marginLeft: Space.md + 80 + Space.md },
+    // Inset the hairline past the row's leading media: gutter + the real
+    // thumb width + gutter — the row's geometry, not a guessed number
+    // (the same divider-inset grammar as OrderLedgerRow's THUMB_SIZE).
+    marginLeft: Space.md + THUMB_SIZE + Space.md },
   errorContainer: {
     alignItems: 'center',
     justifyContent: 'center',

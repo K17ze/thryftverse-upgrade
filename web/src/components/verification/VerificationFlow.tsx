@@ -65,7 +65,7 @@ function VerificationSkeleton() {
         <Skeleton className="h-16 w-full rounded-lg" />
         <Skeleton className="h-16 w-full rounded-lg" />
       </div>
-      <Skeleton className="mt-8 h-13 w-full" />
+      <Skeleton className="mt-8 h-12 w-full" />
     </div>
   );
 }

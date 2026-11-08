@@ -50,6 +50,7 @@ import {
   DensityConfig,
   useDensity,
 } from '../../theme/density';
+import { useWindowGutter } from '../../hooks/useBreakpoint';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 
@@ -67,7 +68,13 @@ interface BaseShellProps {
 
 /** Resolve a density config, falling back to the shell's default. */
 function useResolveDensity(density: Density | undefined, fallback: Density): DensityConfig {
-  return useDensity(density ?? fallback);
+  const cfg = useDensity(density ?? fallback);
+  // Window-size gutter (eBay EBAY-003): the density gutter is the compact
+  // floor — editorial keeps its 20pt premium on phones — while medium and
+  // expanded windows lift every shell to the shared 32/48 window gutter so
+  // wide windows stop reading as a stretched phone app.
+  const windowGutter = useWindowGutter();
+  return { ...cfg, gutter: Math.max(cfg.gutter, windowGutter) };
 }
 
 // ---------------------------------------------------------------------------

@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useCurrencyContext } from '../../context/CurrencyContext';
-import { toIze, formatIzeAmount, type SupportedCurrencyCode } from '../../utils/currency';
+import { toIze, formatIzeAmount, type SupportedCurrencyCode, groupedNumber } from '../../utils/currency';
 
 /**
  * Suggested minimum bid step for a given opening floor (display-currency
@@ -97,7 +97,7 @@ export function AuctionBidLadderPreview({
             </View>
             <View style={styles.rungValuesRow}>
               <Text style={styles.rungPrimaryValue}>
-                {startingBid > 0 ? `${currencyCode} ${startingBid.toFixed(2)}` : '—'}
+                {startingBid > 0 ? `${currencyCode} ${groupedNumber(startingBid, 2)}` : '—'}
               </Text>
               {startingIze ? <Text style={styles.rungSecondaryValue}>{startingIze}</Text> : null}
             </View>
@@ -115,11 +115,11 @@ export function AuctionBidLadderPreview({
           <View style={styles.rungContent}>
             <View style={styles.rungLabelRow}>
               <Text style={styles.rungTitle}>Min Next Valid Bid</Text>
-              <Text style={styles.rungIncrementTag}>+{currencyCode} {increment.toFixed(2)}</Text>
+              <Text style={styles.rungIncrementTag}>+{currencyCode} {groupedNumber(increment, 2)}</Text>
             </View>
             <View style={styles.rungValuesRow}>
               <Text style={styles.rungPrimaryValue}>
-                {nextBid > 0 ? `${currencyCode} ${nextBid.toFixed(2)}` : '—'}
+                {nextBid > 0 ? `${currencyCode} ${groupedNumber(nextBid, 2)}` : '—'}
               </Text>
               <Text style={styles.rungNote}>Minimum bid step</Text>
             </View>
@@ -147,7 +147,7 @@ export function AuctionBidLadderPreview({
             </View>
             <View style={styles.rungValuesRow}>
               <Text style={[styles.rungPrimaryValue, !reservePrice && styles.rungValueMuted]}>
-                {reservePrice ? `${currencyCode} ${reservePrice.toFixed(2)}` : 'Will sell at any bid'}
+                {reservePrice ? `${currencyCode} ${groupedNumber(reservePrice, 2)}` : 'Will sell at any bid'}
               </Text>
               {reserveIze ? <Text style={styles.rungSecondaryValue}>{reserveIze}</Text> : null}
             </View>
@@ -169,7 +169,7 @@ export function AuctionBidLadderPreview({
               </View>
               <View style={styles.rungValuesRow}>
                 <Text style={styles.rungPrimaryValueHighlight}>
-                  {currencyCode} {buyNowPrice.toFixed(2)}
+                  {currencyCode} {groupedNumber(buyNowPrice, 2)}
                 </Text>
                 {buyNowIze ? <Text style={styles.rungSecondaryValue}>{buyNowIze}</Text> : null}
               </View>
@@ -220,7 +220,7 @@ function createStyles(colors: ThemeColors) {
     },
     rungRow: {
       flexDirection: 'row',
-      minHeight: 52,
+      minHeight: Control.row,
     },
     rungIndicatorCol: {
       width: 24,

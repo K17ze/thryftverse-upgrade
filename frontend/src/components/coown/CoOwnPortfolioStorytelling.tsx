@@ -8,7 +8,6 @@
  *
  * Source §3.4, §7.5, §11.7.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';

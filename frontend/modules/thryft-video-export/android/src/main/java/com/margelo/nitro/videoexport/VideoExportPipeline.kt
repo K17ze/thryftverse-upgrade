@@ -35,6 +35,8 @@ package com.margelo.nitro.videoexport
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -60,6 +62,7 @@ import androidx.media3.transformer.VideoEncoderSettings
 import com.google.common.collect.ImmutableList
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -110,8 +113,7 @@ object VideoExportPipeline {
     session: VideoExportSession,
   ): VideoExportResult {
     val outputFile = File(
-      context.cacheDir, "thryft-export-${request.request.sessionId}.mp4")
-    outputFile.delete()
+      context.cacheDir, "thryft-export-${UUID.randomUUID()}.mp4")
     session.outputFile = outputFile
 
     if (session.cancelled.get()) throw VideoExportException.cancelled()
@@ -141,6 +143,8 @@ object VideoExportPipeline {
   ): VideoExportResult {
     val sourcePath = filePathOf(request.request.sourceUri)
     val extractor = MediaExtractor()
+    var muxer: MediaMuxer? = null
+    var completed = false
     // The stream copy preserves the source's elementary streams, so the
     // output's video rate is whatever the source track declares — read it
     // while the format is in hand for `measuredBitrateKbps` reporting.
@@ -152,8 +156,9 @@ object VideoExportPipeline {
         throw VideoExportException.invalidInput(
           "Source file cannot be opened at '$sourcePath'.")
       }
-      val muxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-      val trackMap = HashMap<Int, Int>()
+      val outputMuxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+      muxer = outputMuxer
+      val trackMap = linkedMapOf<Int, Int>()
       var videoTrackIndex = -1
       for (i in 0 until extractor.trackCount) {
         val format = extractor.getTrackFormat(i)
@@ -173,12 +178,14 @@ object VideoExportPipeline {
             null
           }
         }
-        trackMap[i] = muxer.addTrack(format)
+        trackMap[i] = outputMuxer.addTrack(format)
       }
       if (videoTrackIndex < 0) {
         throw VideoExportException.invalidInput("Source asset has no video track.")
       }
-      muxer.start()
+      val rotation = sourceRotationDegrees(request.request.sourceUri)
+      if (rotation != null) outputMuxer.setOrientationHint(rotation)
+      outputMuxer.start()
 
       val buffer = java.nio.ByteBuffer.allocate(8 * 1024 * 1024)
       val info = android.media.MediaCodec.BufferInfo()
@@ -188,43 +195,57 @@ object VideoExportPipeline {
         totalUs = format.getLong(MediaFormat.KEY_DURATION)
       } catch (_: Throwable) { /* duration unknown — progress stays nominal */ }
 
-      var wroteAny = false
-      for ((srcTrack, dstTrack) in trackMap) {
+      var wroteVideo = false
+      for ((trackIndex, track) in trackMap.entries.withIndex()) {
+        val (srcTrack, dstTrack) = track
         extractor.selectTrack(srcTrack)
+        // Each track is copied independently. The extractor remains at end
+        // of stream after the previous track, so seek after selecting the new
+        // one or audio and other later tracks can be silently omitted.
+        extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         while (true) {
           if (session.cancelled.get()) {
-            // `stop()` throws when nothing was written — the partial file
-            // is deleted either way.
-            try { muxer.stop() } catch (_: IllegalStateException) {}
-            muxer.release()
-            outputFile.delete()
             throw VideoExportException.cancelled()
           }
+          buffer.clear()
           val size = extractor.readSampleData(buffer, 0)
           if (size < 0) break
           info.offset = 0
           info.size = size
           info.presentationTimeUs = extractor.sampleTime
-          info.flags = extractor.sampleFlags
-          muxer.writeSampleData(dstTrack, buffer, info)
-          wroteAny = true
+          val flags = extractor.sampleFlags
+          if (flags and (MediaExtractor.SAMPLE_FLAG_ENCRYPTED or MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0) {
+            throw VideoExportException.invalidInput("Encrypted or partial samples cannot be copied into an MP4 export.")
+          }
+          // Extractor and codec flags are distinct bit sets: only the sync
+          // bit has the same meaning for the muxer.
+          info.flags = if (flags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+          outputMuxer.writeSampleData(dstTrack, buffer, info)
+          if (srcTrack == videoTrackIndex) wroteVideo = true
           if (totalUs > 0) {
-            session.progress = min(RENDERING_DONE_PROGRESS, extractor.sampleTime / totalUs.toDouble())
+            val trackProgress = (extractor.sampleTime / totalUs.toDouble()).coerceIn(0.0, 1.0)
+            val copyProgress = RENDERING_DONE_PROGRESS * (trackIndex + trackProgress) / trackMap.size
+            session.progress = max(session.progress, copyProgress)
           }
           extractor.advance()
         }
         extractor.unselectTrack(srcTrack)
       }
-      try { muxer.stop() } catch (_: IllegalStateException) {
-        if (!wroteAny) {
-          outputFile.delete()
-          throw VideoExportException.invalidInput(
-            "Source asset produced no samples — cannot remux.")
+      if (!wroteVideo) throw VideoExportException.invalidInput(
+        "Source asset produced no video samples — cannot remux.")
+      outputMuxer.stop()
+      completed = true
+    } finally {
+      try {
+        muxer?.release()
+      } catch (error: Throwable) {
+        completed = false
+        throw error
+      } finally {
+        try { extractor.release() } finally {
+          if (!completed) outputFile.delete()
         }
       }
-      muxer.release()
-    } finally {
-      extractor.release()
     }
     if (session.cancelled.get()) {
       // Same rule as the encode path: a copy the user stopped is not an export,
@@ -306,6 +327,8 @@ object VideoExportPipeline {
               // list; addListener is the only supported registration.
               .addListener(object : Transformer.Listener {
                 override fun onCompleted(c: Composition, result: ExportResult) {
+                  session.clearCancelAction()
+                  session.transformer.set(null)
                   exportResult.set(result)
                   // The encode is done; the file is not. See RENDERING_DONE_PROGRESS.
                   session.progress = max(session.progress, RENDERING_DONE_PROGRESS)
@@ -319,6 +342,8 @@ object VideoExportPipeline {
                   result: ExportResult,
                   exception: ExportException,
                 ) {
+                  session.clearCancelAction()
+                  session.transformer.set(null)
                   outputFile.delete()
                   continuation.resumeWithException(
                     if (session.cancelled.get()) VideoExportException.cancelled()
@@ -334,9 +359,26 @@ object VideoExportPipeline {
             session.transformer.set(transformer)
             transformer.start(composition, outputFile.absolutePath)
 
+            // Media3 requires cancel() on its application looper, and does
+            // not call its listener after cancellation. Settle the suspended
+            // export ourselves so the JS promise cannot hang indefinitely.
+            val mainHandler = Handler(Looper.getMainLooper())
+            session.installCancelAction {
+              mainHandler.post {
+                if (continuation.isActive) {
+                  transformer.cancel()
+                  outputFile.delete()
+                  continuation.resumeWithException(VideoExportException.cancelled())
+                }
+              }
+            }
+
             continuation.invokeOnCancellation {
-              transformer.cancel()
-              outputFile.delete()
+              session.clearCancelAction()
+              mainHandler.post {
+                transformer.cancel()
+                outputFile.delete()
+              }
             }
           }
         }
@@ -360,6 +402,8 @@ object VideoExportPipeline {
         session.progress = 1.0
         result
       } finally {
+        session.clearCancelAction()
+        session.transformer.set(null)
         poller.cancel()
       }
     }
@@ -727,6 +771,16 @@ object VideoExportPipeline {
       val rotation = retriever.extractMetadata(
         MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toInt() ?: 0
       if (rotation == 90 || rotation == 270) Pair(h, w) else Pair(w, h)
+    } finally {
+      retriever.release()
+    }
+  }
+
+  private fun sourceRotationDegrees(uri: String): Int? {
+    val retriever = retrieverFor(uri)
+    return try {
+      val value = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull()
+      value?.takeIf { it == 0 || it == 90 || it == 180 || it == 270 }
     } finally {
       retriever.release()
     }

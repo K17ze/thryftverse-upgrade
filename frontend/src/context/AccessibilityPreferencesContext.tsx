@@ -9,7 +9,6 @@
  * Per audit 12: "reduced motion verified", "all flagship screens work at
  * 200% text", "no essential action is color-only".
  */
-
 import React from 'react';
 import {
   AccessibilityPreferences,

@@ -11,7 +11,6 @@
  * tabular numerals for all money, neutral palette with status colour
  * used only where it carries information.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';

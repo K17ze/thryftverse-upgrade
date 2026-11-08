@@ -6,6 +6,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { closetStyles, useClosetThemedStyles } from '../closet/closetStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 interface SavedEndingSoonChipProps {
   /** Live-auction count for the active tab — parent renders the chip only
@@ -52,7 +53,7 @@ export function SavedEndingSoonChip({ count, active, onToggle }: SavedEndingSoon
           active && closetStyles.filterChipTextActive,
           active && t.filterChipTextActive,
         ]}
-        maxFontSizeMultiplier={2}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       >
         {label}
       </Text>

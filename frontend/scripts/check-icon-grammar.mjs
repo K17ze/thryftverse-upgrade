@@ -42,7 +42,11 @@
  *      set declared in theme/iconTokens.ts (IconColorRoleMap). [warn]
  *  12. undeclared-icon-intent  — <AppIcon>/<AppGlyph> with none of
  *      decorative/accessible/accessibilityLabel (and no spread that could
- *      carry them): the icon's accessibility intent is undeclared. [info]
+ *      carry them): the icon's accessibility intent is undeclared. Since the
+ *      glyph layers made "presentational" the default posture, an undeclared
+ *      glyph is hidden rather than announced — this rule remains the review
+ *      prompt that confirms each one is genuinely decorative (and catches
+ *      the ones that should have carried a label). [info]
  *
  * Enforcement: warn-only by default (exit 0) — a large migration backlog
  * exists, matching check-surface-density.mjs semantics. `--strict` exits 1

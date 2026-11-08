@@ -1,5 +1,4 @@
 import React, { useMemo } from "react";
-
 import { TypographyV2 } from '../../theme/typography.v2';import { View, Text, StyleSheet, Pressable } from "react-native";
 import { Space, Radius } from "../../theme/designTokens";
 import { useAppTheme } from "../../theme/ThemeContext";
@@ -9,7 +8,10 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control } from '../../theme/designTokens';
 import { BottomSheet } from '../BottomSheet';
 
-export type ChatAction = "gallery" | "camera" | "document" | "location" | "agent" | "offer" | "share_listing";
+// "location" was removed: no expo-location dependency, no backend message
+// type, and no consumer of pendingLocation ever existed — the sheet never
+// rendered the row, so the only reachable behaviour was a "coming soon" toast.
+export type ChatAction = "gallery" | "camera" | "document" | "agent" | "offer" | "share_listing";
 
 interface ChatActionSheetProps {
   visible: boolean;

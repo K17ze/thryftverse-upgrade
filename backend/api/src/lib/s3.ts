@@ -13,6 +13,11 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { config } from '../config.js';
+import {
+  isUploadSniffableContentType,
+  isUploadSniffCompatible,
+  sniffUploadContentType,
+} from './uploadSniff.js';
 
 const internalS3 = new S3Client({
   region: config.s3Region,
@@ -139,6 +144,53 @@ export async function putJsonObject(
 
 export class UploadedObjectPolicyError extends Error {}
 
+/**
+ * Bytes fetched for magic-byte verification at finalization. Every
+ * sniffable signature fits well inside this window (the PDF scan looks
+ * at the first 1 KiB per spec).
+ */
+const UPLOAD_SNIFF_PREFIX_BYTES = 4096;
+
+/**
+ * Read only the leading bytes of an object via a bounded ranged GET.
+ * Defensive cap mirrors getObjectBounded: a server that ignores Range
+ * must not stream a whole object into memory.
+ */
+async function getObjectPrefix(key: string, maxBytes: number): Promise<Buffer> {
+  const result = await internalS3.send(
+    new GetObjectCommand({
+      Bucket: config.s3Bucket,
+      Key: key,
+      Range: `bytes=0-${maxBytes - 1}`,
+    })
+  );
+  if (!result.Body) {
+    throw new Error(`S3 object not found: ${key}`);
+  }
+  const body = result.Body as AsyncIterable<Uint8Array> & { destroy?: (error?: Error) => void };
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  try {
+    for await (const chunk of body) {
+      const remaining = maxBytes - bytes;
+      if (remaining <= 0) {
+        break;
+      }
+      if (chunk.byteLength <= remaining) {
+        chunks.push(Buffer.from(chunk));
+        bytes += chunk.byteLength;
+      } else {
+        chunks.push(Buffer.from(chunk.subarray(0, remaining)));
+        bytes = maxBytes;
+        break;
+      }
+    }
+  } finally {
+    body.destroy?.();
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function assertObjectMatchesUploadPolicy(
   key: string,
   expectedContentType: string,
@@ -151,12 +203,24 @@ export async function assertObjectMatchesUploadPolicy(
     })
   );
 
+  const normalizedExpected = normalizedContentType(expectedContentType);
   const actualContentType = normalizedContentType(result.ContentType ?? '');
-  if (actualContentType !== normalizedContentType(expectedContentType)) {
+  if (actualContentType !== normalizedExpected) {
     throw new UploadedObjectPolicyError('UPLOADED_OBJECT_CONTENT_TYPE_MISMATCH');
   }
   if (result.ContentLength !== expectedSizeBytes) {
     throw new UploadedObjectPolicyError('UPLOADED_OBJECT_SIZE_MISMATCH');
+  }
+
+  // Magic-byte verification: the stored Content-Type is client-declared
+  // metadata, so compare the object's leading bytes against the declared
+  // type before trusting it. Only types with reliable signatures are
+  // checked — see lib/uploadSniff.ts for the compatibility map.
+  if (isUploadSniffableContentType(normalizedExpected)) {
+    const sniffed = sniffUploadContentType(await getObjectPrefix(key, UPLOAD_SNIFF_PREFIX_BYTES));
+    if (sniffed === null || !isUploadSniffCompatible(normalizedExpected, sniffed)) {
+      throw new UploadedObjectPolicyError('UPLOADED_OBJECT_CONTENT_MISMATCH');
+    }
   }
 }
 

@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
     left: Space.xs,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: Space.xs,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
     borderRadius: Radius.full,
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   },
   marketIdentity: {
     flex: 1,
-    gap: 1,
+    gap: Space.xxs,
     minWidth: 0,
   },
   marketTicker: {

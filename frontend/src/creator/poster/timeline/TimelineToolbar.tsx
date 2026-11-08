@@ -17,7 +17,6 @@ import {
   isTimelineGestureActive,
 } from './TimelineGestureRegistry';
 import { getToolLabel, getSliderLabel } from '../../core/a11y/CanvasAccessibilityLabels';
-
 import { IconSize } from '../../../theme/iconTokens';
 import { ScrimChrome } from '../../shared/scrimChrome';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';

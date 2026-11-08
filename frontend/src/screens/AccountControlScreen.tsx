@@ -18,6 +18,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { SettingsSection } from '../components/settings/SettingsSection';
+import { SettingsRow } from '../components/settings/SettingsRow';
 import { Space, Radius, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 type Props = NativeStackScreenProps<RootStackParamList, 'AccountControl'>;
@@ -25,6 +26,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AccountControl'>;
 export default function AccountControlScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const currentUser = useStore((state) => state.currentUser);
+  const twoFactorEnabled = useStore((state) => state.twoFactorEnabled);
   const { show } = useToast();
   const { t: ts } = useAppTranslation('settings');
   const haptic = useHaptic();
@@ -69,6 +71,33 @@ export default function AccountControlScreen({ navigation }: Props) {
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
+        {/* Security & sessions — the settings hub row promises "Security,
+            sessions, password" for this destination (rows.accountControl
+            Subtitle); these rows make the promise true by routing to the
+            surfaces that already own each concern. */}
+        <SettingsSection title={ts('accountControl.securityTitle')}>
+          <SettingsRow
+            glyph="security-lock"
+            title={ts('rows.changePassword')}
+            subtitle={ts('accountControl.passwordSubtitle')}
+            onPress={() => navigation.navigate('ChangePassword')}
+            isFirst
+          />
+          <SettingsRow
+            glyph="security-lock"
+            title={ts('accountControl.twoFactorRow')}
+            subtitle={twoFactorEnabled ? ts('rows.twoFAEnabled') : ts('rows.twoFADisabled')}
+            onPress={() => navigation.navigate('TwoFactorSetup')}
+          />
+          <SettingsRow
+            glyph="history-clock"
+            title={ts('rows.devicesSessions')}
+            subtitle={ts('rows.devicesSessionsSubtitle')}
+            onPress={() => navigation.navigate('AccountSecurity')}
+            isLast
+          />
+        </SettingsSection>
+
         {/* Download data — flat section, no card wrapper or decorative icon circle */}
         <SettingsSection
           title={ts('accountControl.exportTitle')}
@@ -93,12 +122,20 @@ export default function AccountControlScreen({ navigation }: Props) {
               )}
             </AnimatedPressable>
           </View>
+          {/* The request above starts the export; its async lifecycle
+              (processing → ready → expired) is owned by DataExport. */}
+          <SettingsRow
+            icon="download"
+            title={ts('accountControl.exportStatusRow')}
+            subtitle={ts('accountControl.exportStatusSubtitle')}
+            onPress={() => navigation.navigate('DataExport')}
+            isLast
+          />
         </SettingsSection>
 
         {/* Delete account — removed from this screen. The destructive
             delete ritual lives at the bottom of the settings hub as a
-            dedicated danger row (§4 destructive separation principle).
-            AccountControl now focuses on data export only. */}
+            dedicated danger row (§4 destructive separation principle). */}
       </KeyboardAwareScrollView>
     </FlagshipScreen>
   );

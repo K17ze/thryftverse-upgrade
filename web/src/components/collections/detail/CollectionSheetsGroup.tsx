@@ -302,7 +302,7 @@ export function CollectionSheetsGroup({
       >
         <div className="px-5 py-5">
           <p className="text-body text-text-secondary">
-            Delete “{title}”? The items stay in your saved and favourites.
+            Delete “{title}”? The items stay in your saved items and wishlist.
           </p>
           <div className="mt-5 flex gap-3">
             <Button

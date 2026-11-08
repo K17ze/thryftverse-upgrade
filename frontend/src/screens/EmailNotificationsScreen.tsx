@@ -9,13 +9,15 @@
  * Flat composition per AGENTS.md §4: hairline separators, no decorative icon
  * chrome, one-line rows.
  */
-
 import React from 'react';
-import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import type { IoniconsGlyphName } from '../theme/iconTokens';
+import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space } from '../theme/designTokens';
+import { ChromeGeometry, Radius, Space } from '../theme/designTokens';
+import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
@@ -126,7 +128,6 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
   const [isLoading, setIsLoading] = React.useState(true);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [updatingKeys, setUpdatingKeys] = React.useState<Set<string>>(new Set());
 
   const load = React.useCallback(async () => {
     try {
@@ -145,24 +146,20 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
     void load();
   }, [load]);
 
+  // Currently unreachable — every row is disabled while email delivery does
+  // not exist (G1). Kept wired so re-enabling is a one-line change once a
+  // real sender gate reads user_email_preferences.
   const handleToggle = async (category: CategoryConfig, value: boolean) => {
     if (!preferences) return;
     haptic.selection();
     // Optimistic update
     setPreferences({ ...preferences, [category.key]: value });
-    setUpdatingKeys((prev) => new Set(prev).add(category.key));
     try {
       await updateEmailPreferences({ [category.key]: value });
     } catch {
       // Revert on failure
       setPreferences({ ...preferences, [category.key]: !value });
       show(t('email.updateFailed'), 'error');
-    } finally {
-      setUpdatingKeys((prev) => {
-        const next = new Set(prev);
-        next.delete(category.key);
-        return next;
-      });
     }
   };
 
@@ -185,7 +182,7 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={() => {
               setIsRefreshing(true);
@@ -207,23 +204,41 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
             }}
           />
         ) : (
-          GROUPS.map((group) => (
-            <SettingsSection key={group.titleKey} title={t(`email.groups.${group.titleKey}`)} noCard>
-              {group.categories.map((category, idx) => (
-                <SettingsRow
-                  key={category.key}
-                  icon={category.icon}
-                  title={t(`email.categories.${category.key}`)}
-                  value={category.locked ? t('email.alwaysOn') : undefined}
-                  toggleValue={preferences?.[category.key] ?? category.defaultEnabled}
-                  onToggle={(v) => handleToggle(category, v)}
-                  disabled={updatingKeys.has(category.key) || category.locked}
-                  isFirst={idx === 0}
-                  isLast={idx === group.categories.length - 1}
-                />
-              ))}
-            </SettingsSection>
-          ))
+          <>
+            {/* RN-report G1: user_email_preferences is a dead store — no
+                notification producer reads it and no email sender exists for
+                notification mail (only authEmail for auth flows). The toggles
+                stay visible so users can see their saved choices, but they
+                are disabled and the banner says plainly that nothing is
+                delivered. When a real sender gate ships, remove the banner
+                and re-enable the rows. */}
+            <View style={styles.unavailableNotice} accessibilityLiveRegion="polite">
+              <AppIcon name="mail-outline" size="sm" color="textSecondary" />
+              <View style={styles.unavailableNoticeText}>
+                <Text style={styles.unavailableTitle}>{t('email.unavailableTitle')}</Text>
+                <Text style={styles.unavailableBody}>{t('email.unavailableBody')}</Text>
+              </View>
+            </View>
+            {GROUPS.map((group) => (
+              <SettingsSection key={group.titleKey} title={t(`email.groups.${group.titleKey}`)} noCard>
+                {group.categories.map((category, idx) => (
+                  <SettingsRow
+                    key={category.key}
+                    icon={category.icon}
+                    title={t(`email.categories.${category.key}`)}
+                    value={category.locked ? t('email.alwaysOn') : undefined}
+                    toggleValue={preferences?.[category.key] ?? category.defaultEnabled}
+                    onToggle={(v) => handleToggle(category, v)}
+                    // Email delivery does not exist — every toggle is inert
+                    // until a real sender gate reads these preferences.
+                    disabled
+                    isFirst={idx === 0}
+                    isLast={idx === group.categories.length - 1}
+                  />
+                ))}
+              </SettingsSection>
+            ))}
+          </>
         )}
 
         <View style={{ height: Space.xxl }} />
@@ -236,6 +251,28 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     loadingBody: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    scrollContent: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
+    scrollContent: { paddingHorizontal: Space.md, paddingBottom: ChromeGeometry.screenBottomInset },
+    unavailableNotice: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: Space.sm,
+      paddingVertical: Space.sm,
+      paddingHorizontal: Space.md,
+      marginBottom: Space.md,
+      borderRadius: Radius.lg,
+      backgroundColor: colors.surfaceAlt ?? colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border },
+    unavailableNoticeText: { flex: 1 },
+    unavailableTitle: {
+      // Service-unavailable notice: title/body pair on the body +
+      // captionElevated rungs they already rendered at.
+      fontSize: TypographyV2.body.size,
+      fontWeight: '600',
+      color: colors.textPrimary },
+    unavailableBody: {
+      fontSize: TypographyV2.captionElevated.size,
+      color: colors.textSecondary,
+      marginTop: Space.xxs },
   });
 }

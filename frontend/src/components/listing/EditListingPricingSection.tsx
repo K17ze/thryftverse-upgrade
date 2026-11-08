@@ -1,16 +1,17 @@
 import React from 'react';
 import { View, Text, TextInput, type LayoutChangeEvent } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { useCurrencyPref } from '../../hooks/useCurrencyPref';
 import { CURRENCIES } from '../../constants/currencies';
 import { AppIcon } from '../common/AppIcon';
 import { AppSwitch } from '../primitives';
+import { PriceInput } from '../price/PriceInput';
 import type { SoldCompsResult } from '../../hooks/useSoldComps';
 import type { PriceVsMarket } from './editListingViewModels';
 import { t, getI18nLocale } from '../../i18n';
 import { formatDateRange } from '../../utils/dateFormat';
 import { EditListingHairline, EditListingFieldLabel } from './EditListingFieldChrome';
 import { editListingStyles as styles, useEditListingThemedStyles } from './editListingStyles';
+import { groupedNumber } from '../../utils/currency';
 
 interface EditListingPricingSectionProps {
   price: string;
@@ -59,8 +60,13 @@ export function EditListingPricingSection({
 }: EditListingPricingSectionProps) {
   const { colors } = useAppTheme();
   const themed = useEditListingThemedStyles();
-  const { currencyCode } = useCurrencyPref();
-  const currencySymbol = CURRENCIES[currencyCode].symbol;
+  // Every money value in this section is GBP-denominated: `price`/
+  // `originalPrice` persist verbatim into `priceGbp`/`originalPriceGbp`,
+  // comps arrive in their declared currency, and the offer-floor hint is
+  // a fraction of the GBP list price. The glyphs name those currencies —
+  // not the reader's display currency, which these raw numbers are not.
+  const gbpSymbol = CURRENCIES.GBP.symbol;
+  const compsSymbol = CURRENCIES[soldComps.currency].symbol;
   // Freshness window for the sold-comparables hint — '' when the comps
   // carry no usable date range (client-derived fallback, missing fields).
   const soldCompsWindow = formatDateRange(soldComps.dateFrom, soldComps.dateTo, getI18nLocale());
@@ -74,16 +80,18 @@ export function EditListingPricingSection({
           label={t('listing.create.price')}
           status={hasValidPrice ? 'filled' : 'required'}
         />
-        <View style={styles.priceRow}>
-          <Text style={[styles.currencySymbol, themed.currencySymbol]}>{currencySymbol}</Text>
-          <TextInput
-            style={[styles.fieldInput, themed.fieldInput, styles.priceInput, isEditingRestricted && styles.fieldInputDisabled]}
+        {/* GBP-denominated entry — the value PATCHes `priceGbp` verbatim.
+            The restricted-edit dim is applied on the wrapper because
+            PriceInput's own chrome doesn't carry a disabled treatment. */}
+        <View style={isEditingRestricted ? styles.priceInputDisabledWrap : undefined}>
+          <PriceInput
+            variant="field"
+            currencyCode="GBP"
             value={price}
             onChangeText={onChangePrice}
             placeholder="0.00"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="decimal-pad"
             editable={!isEditingRestricted}
+            accessibilityLabel={t('listing.create.price')}
           />
         </View>
         {hasDiscount && (
@@ -95,15 +103,15 @@ export function EditListingPricingSection({
               <AppIcon name="cash-outline" size="micro" color="textMuted" opticalCenter accessible={false} />
               <Text style={[styles.soldCompsText, themed.soldCompsText]}>
                 {soldCompsWindow
-                  ? t('comps.soldRangeWindow', { min: `${currencySymbol}${soldComps.minPrice.toFixed(0)}`, max: `${currencySymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize, window: soldCompsWindow })
-                  : t('listing.create.soldCompsRange', { min: `${currencySymbol}${soldComps.minPrice.toFixed(0)}`, max: `${currencySymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize })}
+                  ? t('comps.soldRangeWindow', { min: `${compsSymbol}${groupedNumber(soldComps.minPrice, 0)}`, max: `${compsSymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize, window: soldCompsWindow })
+                  : t('listing.create.soldCompsRange', { min: `${compsSymbol}${groupedNumber(soldComps.minPrice, 0)}`, max: `${compsSymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize })}
               </Text>
             </View>
             {soldComps.medianPrice != null && (
               <View style={styles.soldCompsHint}>
                 <AppIcon name="bulb-outline" size="micro" color="brand" opticalCenter accessible={false} />
                 <Text style={[styles.soldCompsText, themed.priceSuggestion]}>
-                  {t('listing.create.suggestedPrice', { amount: `${currencySymbol}${soldComps.medianPrice.toFixed(0)}` })}
+                  {t('listing.create.suggestedPrice', { amount: `${compsSymbol}${groupedNumber(soldComps.medianPrice, 0)}` })}
                 </Text>
               </View>
             )}
@@ -145,16 +153,15 @@ export function EditListingPricingSection({
 
       <View style={styles.fieldGroup}>
         <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.originalPrice')}</Text>
-        <View style={styles.priceRow}>
-          <Text style={[styles.currencySymbol, themed.currencySymbol]}>{currencySymbol}</Text>
-          <TextInput
-            style={[styles.fieldInput, themed.fieldInput, styles.priceInput, isEditingRestricted && styles.fieldInputDisabled]}
+        <View style={isEditingRestricted ? styles.priceInputDisabledWrap : undefined}>
+          <PriceInput
+            variant="field"
+            currencyCode="GBP"
             value={originalPrice}
             onChangeText={onChangeOriginalPrice}
             placeholder="0.00"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="decimal-pad"
             editable={!isEditingRestricted}
+            accessibilityLabel={t('listing.create.originalPrice')}
           />
         </View>
       </View>
@@ -203,7 +210,7 @@ export function EditListingPricingSection({
           if (trimmed !== '' && Number.isFinite(numericPrice) && numericPrice > 0 && Number.isInteger(pct) && pct >= 0 && pct <= 100) {
             return (
               <Text style={[styles.soldCompsText, themed.soldCompsText]}>
-                {t('listing.create.minOfferFloorHint', { amount: `${currencySymbol}${((numericPrice * pct) / 100).toFixed(2)}` })}
+                {t('listing.create.minOfferFloorHint', { amount: `${gbpSymbol}${groupedNumber((numericPrice * pct) / 100, 2)}` })}
               </Text>
             );
           }

@@ -1,4 +1,4 @@
-﻿import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { CheckoutSellerPolicies } from '../components/checkout/CheckoutSellerPolicies';
 import {
   View,
@@ -7,10 +7,10 @@ import {
   ScrollView,
   StatusBar,
   Platform,
-  RefreshControl,
   AccessibilityInfo,
   findNodeHandle,
 } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useA11yAudit } from '../hooks/useA11yAudit';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,6 +25,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { useWindowGutter } from '../hooks/useBreakpoint';
 import { isPaymentMethodAllowed } from '../utils/capabilityPolicy';
 import { calculatePlatformChargeGbp } from '../utils/currencyAuthoringFlows';
 import { useBackendData } from '../context/BackendDataContext';
@@ -47,7 +48,8 @@ import { computeIncludedVatGbp } from '../components/checkout/vatDisclosure';
 import { CheckoutSheets } from '../components/checkout/CheckoutSheets';
 import { isPlatformPaySupported } from '@stripe/stripe-react-native';
 import { isStripeMobileReady, subscribeStripeMobileReady } from '../platform/payments/stripeMobile';
-import { STAGE_LABELS, SELLER_COVERED_POSTAGE_LABEL } from '../utils/checkoutFlow';
+import { checkoutStageLabel, sellerCoveredPostageLabel } from '../utils/checkoutFlow';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { CommerceDetailOfflineBanner } from '../components/commerce/detail';
 import { BuyerProtectionStrip } from '../components/product';
 import { haptics } from '../utils/haptics';
@@ -55,7 +57,7 @@ import { getListingCoverUri } from '../utils/media';
 import { Space, FontFamily } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useCheckoutData } from '../hooks/checkout/useCheckoutData';
-import { toIze } from '../utils/currency';
+import { toIze, groupedNumber } from '../utils/currency';
 import { useCheckoutHydration } from '../hooks/checkout/useCheckoutHydration';
 import { useCheckoutPaymentFlow } from '../hooks/checkout/useCheckoutPaymentFlow';
 import { useCheckoutSelectionActions } from '../hooks/checkout/useCheckoutSelectionActions';
@@ -75,7 +77,7 @@ type RouteT = RouteProp<RootStackParamList, 'Checkout'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 // POST /orders rejects walletDebitGbp > 0 (WALLET_SPLIT_TENDER_UNSUPPORTED)
-// â€” keep the balance-at-checkout section off until the order contract
+// — keep the balance-at-checkout section off until the order contract
 // supports split tender. Full-order 1ZE payment stays available via the
 // payment-method option.
 const CHECKOUT_SPLIT_TENDER_ENABLED = false;
@@ -87,9 +89,16 @@ export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavT>();
   const route = useRoute<RouteT>();
-  const { itemId, orderId, reservationId, quantity } = route.params ?? {};
+  const { itemId, orderId, reservationId, quantity, bundleListingIds } = route.params ?? {};
   const { colors, isDark } = useAppTheme();
+  const { t: checkoutT } = useAppTranslation('commerce');
   const reducedMotionEnabled = useReducedMotion();
+  // Window-size content gutter (eBay EBAY-003): every checkout region
+  // self-pads at the 16pt keyline (Space.md), so the wrapper adds only the
+  // delta to the resolved window gutter — header, form and pay footer all
+  // land on the widened rail while compact stays byte-identical.
+  const windowGutter = useWindowGutter();
+  const gutterDelta = Math.max(0, windowGutter - Space.md);
   const { isOffline } = useConnectivity();
   const { listings } = useBackendData();
 
@@ -110,14 +119,14 @@ export default function CheckoutScreen() {
   const upsertConversation = useStore((state) => state.upsertConversation);
 
   // Measured footer height drives the scroll padding so large-text checkout
-  // (200% dynamic type â€” S21-01) never hides content behind the sticky
+  // (200% dynamic type — S21-01) never hides content behind the sticky
   // summary/pay column. 0 = not yet measured; falls back to the legacy inset.
   const [footerHeight, setFooterHeight] = useState(0);
   const [addCardSheetVisible, setAddCardSheetVisible] = useState(false);
   const [paymentSelectorVisible, setPaymentSelectorVisible] = useState(false);
   const [deliverySelectorVisible, setDeliverySelectorVisible] = useState(false);
   const [breakdownSheetVisible, setBreakdownSheetVisible] = useState(false);
-  // Item verification add-on â€” a request flag on the order (no fee; the
+  // Item verification add-on — a request flag on the order (no fee; the
   // backend exposes no verification price). For order-bound checkout the
   // stored order flag is the source of truth (hydrated below).
   const [verificationRequested, setVerificationRequested] = useState(false);
@@ -164,7 +173,7 @@ export default function CheckoutScreen() {
   const sellerPolicyReview = resolveCheckoutSellerPolicyReview(postageOption.quoteId, shippingQuotes, boundOrder);
 
   // Wallet balance for balance-at-checkout toggle.
-  // useOnezePayment â€” when true, the buyer pays the full order total
+  // useOnezePayment — when true, the buyer pays the full order total
   // directly from their 1ZE wallet via the oneze_internal gateway.
   const {
     walletBalance,
@@ -182,11 +191,11 @@ export default function CheckoutScreen() {
     postagePriceGbp: postageOption.buyerPostageGbp ?? postageOption.priceFromGbp,
   });
 
-  // Inline validation â€” set when the user taps Pay but fields are missing.
+  // Inline validation — set when the user taps Pay but fields are missing.
   // Errors clear automatically as fields become valid (computed from state).
   const [hasAttemptedPay, setHasAttemptedPay] = useState(false);
 
-  // 1ZE requirement estimate â€” the same GBPâ†’1ZE conversion the wallet
+  // 1ZE requirement estimate — the same GBPâ†’1ZE conversion the wallet
   // debit applies (at-par via the FX bridge). The server-provided
   // `onezeRequiredIze` overrides this once an intent response carries it.
   const estimatedGrossGbp = (boundOrder?.subtotalGbp ?? item?.price ?? 0)
@@ -221,6 +230,7 @@ export default function CheckoutScreen() {
     itemId: itemId ?? '',
     item,
     quantity,
+    bundleListingIds,
     boundOrderId: orderId,
     boundReservationId: reservationId,
     boundOrder,
@@ -241,7 +251,7 @@ export default function CheckoutScreen() {
   });
 
   // Order-bound checkout: hydrate the stored verification flag once the
-  // bound order arrives. Local toggles win afterwards â€” boundOrder only
+  // bound order arrives. Local toggles win afterwards — boundOrder only
   // changes on refetch.
   const boundOrderVerification = boundOrder?.verificationRequested;
   useEffect(() => {
@@ -276,7 +286,7 @@ export default function CheckoutScreen() {
   }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
 
   // --- Delivery selection change ---
-  // The selector opens when more than one persisted server quote exists â€”
+  // The selector opens when more than one persisted server quote exists —
   // capability carriers alone aren't selectable (they carry no quoteId the
   // order route requires).
   const canChangePostage = shippingQuotes.filter(quote => quote.quoteId?.trim()).length > 1;
@@ -326,7 +336,7 @@ export default function CheckoutScreen() {
   }, [isSelectingDelivery, payWithPlatformWallet]);
 
   // Order-bound checkout (accepted offer / resumed order): the order is the
-  // source of truth for price â€” the listing is paused server-side after a
+  // source of truth for price — the listing is paused server-side after a
   // seller accepts, so feed-cached fields only fill presentation gaps the
   // order snapshot lacks (title, media). orderId wins over itemId when both
   // route params are present.
@@ -395,11 +405,11 @@ export default function CheckoutScreen() {
 
   // --- Seller holiday mode ---
   // POST /orders hard-rejects checkout for an effectively-away seller
-  // (409 SELLER_AWAY) â€” the trust query mirrors that state so the buyer
+  // (409 SELLER_AWAY) — the trust query mirrors that state so the buyer
   // is told up front instead of discovering it after pressing Pay.
   // Order-bound checkout (paying for an accepted offer created before
   // the seller went away) is NOT blocked: the order already exists and
-  // its dispatch deadline shifts to after the seller's return â€” the
+  // its dispatch deadline shifts to after the seller's return — the
   // delivery row carries that expectation instead of a hard guard.
   const checkoutSellerId = displayItem?.sellerId || displayItem?.seller?.id || undefined;
   const { data: checkoutSellerTrust } = useSellerTrust(checkoutSellerId);
@@ -450,12 +460,12 @@ export default function CheckoutScreen() {
     backendPaymentMethods.length,
   ]);
 
-  // Accessibility: payment/order errors must take screen-reader focus â€” the
+  // Accessibility: payment/order errors must take screen-reader focus — the
   // error card sits mid-scroll and a screen reader would otherwise miss the
   // failure entirely. Focus moves to the error text (the announcement is the
   // fallback for platforms where focus fails). Sheets announce their own
-  // title+message on open â€” and BottomSheet moves focus to sheet content via
-  // useModalFocusManagement â€” so the modal context switch is explicit
+  // title+message on open — and BottomSheet moves focus to sheet content via
+  // useModalFocusManagement — so the modal context switch is explicit
   // (audit P3-15).
   const orderErrorRef = useRef<Text>(null);
   useEffect(() => {
@@ -474,7 +484,7 @@ export default function CheckoutScreen() {
     }
   }, [confirmSheet.visible, confirmSheet.title, confirmSheet.message]);
 
-  // Device-level platform-pay support â€” queried once on mount. Lives above
+  // Device-level platform-pay support — queried once on mount. Lives above
   // every early return: hooks must run unconditionally.
   const [platformPaySupported, setPlatformPaySupported] = useState(false);
   const stripeReady = React.useSyncExternalStore(subscribeStripeMobileReady, isStripeMobileReady, () => false);
@@ -497,15 +507,15 @@ export default function CheckoutScreen() {
   // Order-bound guards resolve before any listing-derived state: the order
   // is the source of truth and its listing may be paused (buyer-invisible).
   if (orderId && !currentUser) {
-    // Hydration is gated on userId â€” a signed-out buyer can never load the
+    // Hydration is gated on userId — a signed-out buyer can never load the
     // bound order, so show the sign-in guard instead of an endless skeleton.
     return (
-      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel="Close">
+      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel={checkoutT('checkout.closeCheckout')}>
         <CheckoutGuardState
           icon="lock-closed-outline"
-          title="Sign in to checkout"
-          body="You need to be signed in to complete your purchase."
-          ctaLabel="Sign in"
+          title={checkoutT('checkout.signInToCheckout')}
+          body={checkoutT('checkout.signInBody')}
+          ctaLabel={checkoutT('checkout.signIn')}
           onCtaPress={() => navigation.navigate('Login')}
         />
       </CheckoutGuardScaffold>
@@ -516,21 +526,21 @@ export default function CheckoutScreen() {
     const deadEnd = boundOrderIssue === 'expired'
       ? {
           icon: 'time-outline' as const,
-          title: 'This offer reservation has expired',
-          body: 'The time to pay for your accepted offer has passed. Ask the seller to send a new offer.',
+          title: checkoutT('checkout.offerExpiredTitle'),
+          body: checkoutT('checkout.offerExpiredBody'),
         }
       : {
           icon: 'alert-circle-outline' as const,
-          title: 'This order is no longer awaiting payment',
-          body: 'It may already be paid, cancelled, or have a payment in progress.',
+          title: checkoutT('checkout.orderNotPayableTitle'),
+          body: checkoutT('checkout.orderNotPayableBody'),
         };
     return (
-      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel="Close">
+      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel={checkoutT('checkout.closeCheckout')}>
         <CheckoutGuardState
           icon={deadEnd.icon}
           title={deadEnd.title}
           body={deadEnd.body}
-          ctaLabel="Go back"
+          ctaLabel={checkoutT('checkout.goBack')}
           onCtaPress={() => navigation.goBack()}
         />
       </CheckoutGuardScaffold>
@@ -539,12 +549,12 @@ export default function CheckoutScreen() {
 
   if (orderId && boundOrderLoadFailed) {
     return (
-      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel="Close">
+      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel={checkoutT('checkout.closeCheckout')}>
         <CheckoutGuardState
           icon="cloud-offline-outline"
-          title="This order could not be loaded"
-          body="Check your connection and try again."
-          ctaLabel="Try again"
+          title={checkoutT('checkout.orderLoadFailedTitle')}
+          body={checkoutT('checkout.orderLoadFailedBody')}
+          ctaLabel={checkoutT('checkout.tryAgain')}
           onCtaPress={() => void hydrateCheckout()}
         />
       </CheckoutGuardScaffold>
@@ -552,7 +562,7 @@ export default function CheckoutScreen() {
   }
 
   if (!displayItem) {
-    // Order-bound: the order fetch is still in flight â€” keep the skeleton
+    // Order-bound: the order fetch is still in flight — keep the skeleton
     // geometry rather than flashing an "unavailable" state.
     if (orderId) {
       return (
@@ -563,12 +573,12 @@ export default function CheckoutScreen() {
       );
     }
     return (
-      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel="Close">
+      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel={checkoutT('checkout.closeCheckout')}>
         <EmptyState
           icon="warning-outline"
-          title="Item unavailable"
-          subtitle="This listing can no longer be purchased."
-          ctaLabel="Go back"
+          title={checkoutT('checkout.itemUnavailable')}
+          subtitle={checkoutT('checkout.listingNoLongerPurchasable')}
+          ctaLabel={checkoutT('checkout.goBack')}
           onCtaPress={() => navigation.goBack()}
         />
       </CheckoutGuardScaffold>
@@ -577,12 +587,12 @@ export default function CheckoutScreen() {
 
   if (!currentUser) {
     return (
-      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel="Close">
+      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel={checkoutT('checkout.closeCheckout')}>
         <CheckoutGuardState
           icon="lock-closed-outline"
-          title="Sign in to checkout"
-          body="You need to be signed in to complete your purchase."
-          ctaLabel="Sign in"
+          title={checkoutT('checkout.signInToCheckout')}
+          body={checkoutT('checkout.signInBody')}
+          ctaLabel={checkoutT('checkout.signIn')}
           onCtaPress={() => navigation.navigate('Login')}
         />
       </CheckoutGuardScaffold>
@@ -591,35 +601,35 @@ export default function CheckoutScreen() {
 
   if (isSelfPurchase) {
     return (
-      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel="Close">
+      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel={checkoutT('checkout.closeCheckout')}>
         <CheckoutGuardState
           icon="person-circle-outline"
-          title="Cannot purchase your own listing"
-          body="You cannot buy an item you listed for sale."
-          ctaLabel="Go back"
+          title={checkoutT('checkout.cannotPurchaseOwnListing')}
+          body={checkoutT('checkout.cannotBuyOwnItem')}
+          ctaLabel={checkoutT('checkout.goBack')}
           onCtaPress={() => navigation.goBack()}
         />
       </CheckoutGuardScaffold>
     );
   }
 
-  // Seller away â€” a new order cannot be created (409 SELLER_AWAY), so
+  // Seller away — a new order cannot be created (409 SELLER_AWAY), so
   // the whole checkout surface is a factual pause state rather than a
   // Pay button that can only fail. The return date is shown only when
   // the seller published one. Order-bound checkout skips this guard:
   // the order already exists and remains payable.
   if (sellerAway && !orderId) {
     return (
-      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel="Close">
+      <CheckoutGuardScaffold onClose={() => navigation.goBack()} closeAccessibilityLabel={checkoutT('checkout.closeCheckout')}>
         <CheckoutGuardState
           icon="sunny-outline"
-          title="Seller away"
+          title={checkoutT('checkout.sellerAwayTitle')}
           body={
             sellerBackLabel
-              ? `This seller's shop is paused until ${sellerBackLabel}. Check back then.`
-              : "This seller's shop is paused while they are away. Check back later."
+              ? checkoutT('checkout.sellerAwayBodyDated', { date: sellerBackLabel })
+              : checkoutT('checkout.sellerAwayBody')
           }
-          ctaLabel="Go back"
+          ctaLabel={checkoutT('checkout.goBack')}
           onCtaPress={() => navigation.goBack()}
         />
       </CheckoutGuardScaffold>
@@ -651,7 +661,7 @@ export default function CheckoutScreen() {
   // The bound order's stored platform charge is authoritative; the listing
   // path derives it from the item price as before.
   const PLATFORM_CHARGE = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(displayItem.price);
-  // W30-A: what the buyer pays for postage â€” a bound order's persisted
+  // W30-A: what the buyer pays for postage — a bound order's persisted
   // fee wins; otherwise the quote's buyerPostageGbp (0 when the listing
   // is seller-covered), with priceFromGbp only as the pre-v2 fallback.
   const POSTAGE_FEE = boundOrder?.postageFeeGbp
@@ -660,22 +670,22 @@ export default function CheckoutScreen() {
   const postageSellerCovered =
     boundOrder?.postageModel === 'seller_covered' || postageOption.sellerCovered === true;
   const postageDisplayLabel = postageSellerCovered
-    ? SELLER_COVERED_POSTAGE_LABEL
+    ? sellerCoveredPostageLabel()
     : formatFromFiat(POSTAGE_FEE, 'GBP');
   // Money source of truth: a bound order's subtotal is the server-locked
-  // price (e.g. an accepted offer), not the listing's current price â€”
+  // price (e.g. an accepted offer), not the listing's current price —
   // displaying displayItem.price here would misquote the order total.
   const orderSubtotal = boundOrder?.subtotalGbp ?? displayItem.price;
   const GROSS_TOTAL = orderSubtotal + PLATFORM_CHARGE + POSTAGE_FEE;
   // VAT-included disclosure. Prices are VAT-inclusive GBP, so this is a disclosure
-  // ONLY â€” it never enters GROSS_TOTAL or TOTAL and never changes a charge. The
+  // ONLY — it never enters GROSS_TOTAL or TOTAL and never changes a charge. The
   // same integer-pence helper the backend freezes into the quote snapshot, so the
   // footer, the breakdown sheet and the receipt all state the same tax component.
   // Plain derived value, like GROSS_TOTAL beside it, not a hook: this line sits
   // after the guard returns (seller-away, hydrating skeleton), and a hook below an
   // early return breaks hook ordering between renders (react-hooks/rules-of-hooks).
   const VAT_INCLUDED_LABEL = formatFromFiat(computeIncludedVatGbp(GROSS_TOTAL).taxIncludedGbp, 'GBP');
-  // Wallet split-tender has no order-bound endpoint â€” hide the toggle and
+  // Wallet split-tender has no order-bound endpoint — hide the toggle and
   // never subtract balance from an order-bound total.
   const balanceApplied = useBalance && !orderId ? Math.min(walletBalance, GROSS_TOTAL) : 0;
   const TOTAL = Math.max(0, GROSS_TOTAL - balanceApplied);
@@ -690,14 +700,14 @@ export default function CheckoutScreen() {
   // becomes secondary ("Pay with card"), creating a clear hierarchy that
   // surfaces biometric one-tap payment before manual card entry.
   //
-  // The capability flag says the merchant/gateway allows the tender â€” the
+  // The capability flag says the merchant/gateway allows the tender — the
   // device check says this device can actually present it (a card in
   // Wallet, Google Pay provisioned). A capability-only "Pay with Apple Pay"
-  // CTA on an unprovisioned device is a false promise â€” gate on both.
+  // CTA on an unprovisioned device is a false promise — gate on both.
   // The capability check FAILS CLOSED (explicit `false` fallback): when the
   // capability fetch failed, checkoutCapabilities is null and the branded
   // tender CTA must not render next to the "could not verify payment
-  // capabilities" banner â€” an affordance the surface can't back.
+  // capabilities" banner — an affordance the surface can't back.
   const walletAvailable = !isSubmitting && platformPaySupported && (
     (Platform.OS === 'ios' && isPaymentMethodAllowed(checkoutCapabilities, 'apple_pay', false))
     || (Platform.OS === 'android' && isPaymentMethodAllowed(checkoutCapabilities, 'google_pay', false))
@@ -723,7 +733,7 @@ export default function CheckoutScreen() {
       grossTotal: GROSS_TOTAL,
       savedPaymentMethod,
       checkoutCapabilities,
-      // Order-bound checkout has no split-tender â€” the wallet toggle is
+      // Order-bound checkout has no split-tender — the wallet toggle is
       // hidden and must not mark the payment step complete.
       useBalance: useBalance && !orderId,
       walletBalance,
@@ -747,7 +757,7 @@ export default function CheckoutScreen() {
   });
 
   // When any sheet is open, everything behind it (header, scroll content,
-  // pay footer) is hidden from screen readers â€” not just the ScrollView â€”
+  // pay footer) is hidden from screen readers — not just the ScrollView —
   // so TalkBack cannot reach Pay while a sheet covers it (audit M2). The
   // sheets stay OUTSIDE this container: BottomSheet renders in-tree, so
   // hiding an ancestor would hide the sheet itself.
@@ -762,14 +772,15 @@ export default function CheckoutScreen() {
         accessibilityElementsHidden={anySheetVisible}
         importantForAccessibility={anySheetVisible ? 'no-hide-descendants' : 'auto'}
       >
+      <View style={{ flex: 1, paddingHorizontal: gutterDelta }}>
       {/* 1. Compact close header */}
       <CheckoutHeader onClose={handleClose} closeAccessibilityLabel="Close checkout" />
 
       <CommerceDetailOfflineBanner isOffline={isOffline} />
 
-      {/* 1a. Compact progress indicator â€” three logical sections shown as a
+      {/* 1a. Compact progress indicator — three logical sections shown as a
           thin dot row. Reduces anxiety by making the checkout scope visible
-          at a glance (2026 UX research). No large stepper â€” just dots and
+          at a glance (2026 UX research). No large stepper — just dots and
           labels, sober and informational. */}
       <CheckoutProgressDots
         deliveryComplete={deliveryStepComplete}
@@ -777,7 +788,7 @@ export default function CheckoutScreen() {
         reviewComplete={reviewStepComplete}
       />
 
-      {/* Partial-data inline prompt (Â§14). Quiet, friendly â€” the checkout is
+      {/* Partial-data inline prompt (Â§14). Quiet, friendly — the checkout is
           still usable. Distinct from full error states. */}
       {partialDataPrompt ? (
         <CheckoutPartialDataBanner
@@ -793,7 +804,7 @@ export default function CheckoutScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: (footerHeight > 0 ? footerHeight + Space.md : 300) + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefreshCheckout}
             tintColor={colors.textMuted}
@@ -809,7 +820,7 @@ export default function CheckoutScreen() {
             id: resolvedSeller.id,
             username: resolvedSeller.username,
             avatar: resolvedSeller.avatar,
-            // Seller trust facts for the eBay item-card feedback line â€”
+            // Seller trust facts for the eBay item-card feedback line —
             // the trust query wins over the order snapshot's seller stub.
             rating: checkoutSellerTrust?.rating ?? (resolvedSeller as { rating?: number | null }).rating ?? null,
             reviewCount: checkoutSellerTrust?.reviewCount ?? (resolvedSeller as { reviewCount?: number | null }).reviewCount ?? null,
@@ -839,19 +850,19 @@ export default function CheckoutScreen() {
           deliveryRow={{
             label: 'Delivery',
             title: postageOption.label,
-            subtitle: `${postageOption.etaLabel}${postageOption.liveQuote ? '' : ' (Estimated)'}${postageOption.tracking ? ' Â· Tracking' : ''}`,
+            subtitle: `${postageOption.etaLabel}${postageOption.liveQuote ? '' : ' (Estimated)'}${postageOption.tracking ? ' · Tracking' : ''}`,
             actionLabel: postageDisplayLabel,
             onPress: canChangePostage ? handleDeliveryPress : undefined,
             icon: 'car-outline',
             isFilled: !!postageOption.carrierId,
             // Order-bound checkout for an away seller: the order stays
-            // payable but dispatch waits for the seller's return â€” the
+            // payable but dispatch waits for the seller's return — the
             // ETA label still describes transit time, so the away shift
             // is stated here rather than baked into a fabricated date.
             warningText: sellerAway
               ? sellerBackLabel
-                ? `Seller away until ${sellerBackLabel} â€” ships after they return`
-                : 'Seller away â€” ships after they return'
+                ? `Seller away until ${sellerBackLabel} — ships after they return`
+                : 'Seller away — ships after they return'
               : undefined,
             errorText: !postageOption.carrierId
               ? 'Shipping not available for your region'
@@ -883,7 +894,7 @@ export default function CheckoutScreen() {
                 : undefined,
             errorText: suppressPaymentError ? undefined : (inlinePaymentError ?? paymentError ?? undefined),
             accessibilityLabel: useOnezePayment
-              ? `1ZE Wallet payment, ${onezeBalance.toLocaleString()} 1ZE available. Switch to card payment.`
+              ? `1ZE Wallet payment, ${groupedNumber(onezeBalance, 2)} 1ZE available. Switch to card payment.`
               : savedPaymentMethod
                 ? `Payment method: ${savedPaymentMethod.label}${savedPaymentMethod.details ? `, ${savedPaymentMethod.details}` : ''}. Change payment method.`
                 : 'Add payment method',
@@ -892,7 +903,7 @@ export default function CheckoutScreen() {
           onezeOption={onezeBalance > 0 && !balanceLoading && !useOnezePayment
             ? {
                 onezeBalance,
-                // 1ZE-denominated requirement â€” the option renders this as
+                // 1ZE-denominated requirement — the option renders this as
                 // "N 1ZE needed", so it must be a 1ZE amount, not GBP.
                 neededAmount: onezeRequiredIze ?? onezeRequiredEstimate,
                 onPress: () => { haptics.tap(); setUseOnezePayment(true); setHasAttemptedPay(false); if (useBalance) setUseBalance(false); },
@@ -900,7 +911,7 @@ export default function CheckoutScreen() {
             : undefined}
         />
 
-        {/* Balance load failure â€” the position fetch failed, so the 1ZE
+        {/* Balance load failure — the position fetch failed, so the 1ZE
             option and wallet toggle stay hidden rather than rendering
             fabricated zeros. An inline error + retry takes their place. */}
         {balanceError ? (
@@ -910,7 +921,7 @@ export default function CheckoutScreen() {
           />
         ) : null}
 
-        {/* 5aa. Item verification add-on â€” a request flag on the order, no
+        {/* 5aa. Item verification add-on — a request flag on the order, no
             charge (the backend exposes no verification price). Rendered
             with the selection-adjacent toggles so it reads as part of the
             checkout configuration, not a marketing upsell. */}
@@ -920,21 +931,21 @@ export default function CheckoutScreen() {
           onToggle={() => void handleVerificationToggle()}
         />
 
-        {/* 5b. Buyer protection strip â€” the single authored trust moment,
+        {/* 5b. Buyer protection strip — the single authored trust moment,
             placed after selection rows and before the price breakdown.
             Per Design.md: "Trust information must appear before the
             irreversible payment step." The footer trust badges were removed
-            to avoid duplicate trust signalling â€” this strip carries the
+            to avoid duplicate trust signalling — this strip carries the
             escrow narrative; the breakdown sheet has the full policy. */}
         <View style={styles.protectionStripWrap}>
           <BuyerProtectionStrip compact />
         </View>
 
-        {/* 6a. Balance-at-checkout toggle â€” kept inline so the user can
+        {/* 6a. Balance-at-checkout toggle — kept inline so the user can
             apply wallet credit before reviewing the compact total in the
             sticky footer. Hidden when 1ZE payment is selected (1ZE is the
             full payment source, no split-tender needed). Gated off
-            entirely until the order contract supports split tender â€”
+            entirely until the order contract supports split tender —
             POST /orders rejects walletDebitGbp > 0 with
             WALLET_SPLIT_TENDER_UNSUPPORTED, so an offered toggle would be
             a guaranteed-failure dead path. */}
@@ -952,11 +963,11 @@ export default function CheckoutScreen() {
           />
         ) : null}
 
-        {/* 6b. Listing-hold deadline â€” the server holds the item for the
+        {/* 6b. Listing-hold deadline — the server holds the item for the
             reservation TTL written with this order, measured from the database
             clock that also enforces it. Rendered from the payload's own answer
             (expiresAt + reservation status + the backend's expired flag); the
-            notice renders nothing when none of them exists â€” a guessed
+            notice renders nothing when none of them exists — a guessed
             countdown is worse than none. */}
         <CheckoutReservationNotice
           expiresAt={checkoutExpiresAt}
@@ -964,18 +975,18 @@ export default function CheckoutScreen() {
           reservationExpired={reservationExpired}
         />
 
-        {/* 7. Transaction feedback â€” canonical PaymentStateBanner (audit P0) */}
+        {/* 7. Transaction feedback — canonical PaymentStateBanner (audit P0) */}
         {stage !== 'idle' ? (
           <PaymentStateBanner
             stage={stage}
-            label={STAGE_LABELS[stage]}
+            label={checkoutStageLabel(stage)}
             colors={colors}
             reducedMotion={reducedMotionEnabled}
             actionLabel={
               stage === 'unknown_outcome'
                 ? isCheckingPaymentStatus
-                  ? 'Checkingâ€¦'
-                  : 'Check payment status'
+                  ? checkoutT('checkout.checkingStatus')
+                  : checkoutT('checkout.checkPaymentStatus')
                 : undefined
             }
             onAction={stage === 'unknown_outcome' ? handleCheckPaymentStatus : undefined}
@@ -987,7 +998,7 @@ export default function CheckoutScreen() {
           <CheckoutOrderError
             ref={orderErrorRef}
             message={orderError}
-            // Terminal issues never offer a retry that cannot succeed â€”
+            // Terminal issues never offer a retry that cannot succeed —
             // 'sold'/'seller_unavailable' get no action; 'released' gets a
             // "Buy again" that mints a fresh order; an insufficient 1ZE
             // balance gets the card switch, not a doomed wallet retry.
@@ -1004,10 +1015,10 @@ export default function CheckoutScreen() {
             }
             retryLabel={
               paymentIssue === 'released'
-                ? 'Buy again'
+                ? checkoutT('checkout.buyAgain')
                 : paymentIssue === 'insufficient_oneze'
-                  ? 'Pay by card'
-                  : 'Retry payment'
+                  ? checkoutT('checkout.payByCard')
+                  : checkoutT('checkout.retryPayment')
             }
           />
         ) : null}
@@ -1045,7 +1056,7 @@ export default function CheckoutScreen() {
         isSubmitting={isSubmitting}
         walletAvailable={walletAvailable}
         // Branded tender CTAs fail closed: unverified capabilities (null
-        // after a failed fetch) mean no wallet button â€” never a promise the
+        // after a failed fetch) mean no wallet button — never a promise the
         // surface can't back (P2).
         showApplePay={Platform.OS === 'ios' && platformPaySupported && isPaymentMethodAllowed(checkoutCapabilities, 'apple_pay', false) && !isSubmitting}
         showGooglePay={Platform.OS === 'android' && platformPaySupported && isPaymentMethodAllowed(checkoutCapabilities, 'google_pay', false) && !isSubmitting}
@@ -1056,13 +1067,14 @@ export default function CheckoutScreen() {
         onHeightChange={setFooterHeight}
       />
 
-      {/* Non-blocking progress overlay â€” keeps checkout visible (Â§14) */}
+      {/* Non-blocking progress overlay — keeps checkout visible (Â§14) */}
       {(stage === 'creating_order' || stage === 'opening_payment' || stage === 'authenticating') && (
         <CheckoutProgressOverlay
-          label={STAGE_LABELS[stage]}
+          label={checkoutStageLabel(stage)}
           colors={colors}
         />
       )}
+      </View>
       </View>
 
       {/* Sheets */}

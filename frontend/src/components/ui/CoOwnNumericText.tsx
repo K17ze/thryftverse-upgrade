@@ -19,7 +19,6 @@
  *
  * See docs/coown/flagship-exchange-upgrade/02 §2 + 04 §A11.
  */
-
 import React from 'react';
 import { Text as RNText, StyleProp, TextStyle } from 'react-native';
 import { Numeric, FontFamily } from '../../theme/designTokens';

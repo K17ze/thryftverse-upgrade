@@ -19,18 +19,16 @@
  *   - AGENTS.md §17 (Motion and interaction)
  */
 import React, { useCallback } from 'react';
-import { StyleSheet, View, Text, Pressable } from 'react-native';
+import { StyleSheet, View, Text } from 'react-native';
 import Reanimated, {
-  useSharedValue,
   useAnimatedStyle,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
-
+import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { Control, PressScale, Radius, Space, HitSlop } from '../../theme/designTokens';
-import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -44,7 +42,6 @@ const HIT_TARGET = HitSlop.target;
 const HIT_MIN = Control.hit;
 const BACKPLATE_SIZE = Control.chromeCompact;
 const PRESS_SCALE = PressScale.tap;
-const DISABLED_OPACITY = 0.4;
 const SELECTED_BACKPLATE_ALPHA = 0.12;
 const INDICATOR_DOT_SIZE = 4;
 const PIN_SIZE = 6;
@@ -100,8 +97,6 @@ export function CreatorToolButton({
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
 
-  const pressedSV = useSharedValue(0);
-
   // Tool buttons float on scrim chrome over media. Keep the role semantic so
   // the same intent remains legible in both light and dark themes.
   const glyphColorRole = active
@@ -110,35 +105,14 @@ export function CreatorToolButton({
       : 'scrim' as const
     : 'scrimMuted' as const;
 
-  const springConfig = reduceMotion ? REDUCED_SPRING : Motion.spring.tap;
-
-  const handlePressIn = useCallback(() => {
-    if (disabled || loading) return;
-    pressedSV.value = withSpring(1, springConfig);
-  }, [disabled, loading, pressedSV, springConfig]);
-
-  const handlePressOut = useCallback(() => {
-    if (disabled || loading) return;
-    pressedSV.value = withSpring(0, springConfig);
-  }, [disabled, loading, pressedSV, springConfig]);
-
   const handlePress = useCallback(() => {
-    if (disabled || loading) return;
+    // Loading keeps the button inert: disableAnimation suppresses the
+    // press spring and this guard suppresses the haptic + callback —
+    // matching the previous Pressable disabled={isDisabled} contract.
+    if (loading) return;
     haptic.selection();
     onPress?.();
-  }, [disabled, loading, haptic, onPress]);
-
-  const animatedStyle = useAnimatedStyle(() => {
-    if (reduceMotion) {
-      return {
-        transform: [{ scale: 1 }],
-        opacity: 1 - 0.3 * pressedSV.value,
-      };
-    }
-    return {
-      transform: [{ scale: 1 - (1 - PRESS_SCALE) * pressedSV.value }],
-    };
-  });
+  }, [loading, haptic, onPress]);
 
   // Backplate only for 'fill' style
   const backplateStyle = useAnimatedStyle(() => {
@@ -174,11 +148,16 @@ export function CreatorToolButton({
   const showLabel = label !== undefined && label !== '';
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      disabled={isDisabled}
+      // `disabled` covers the real disabled state only; `loading` uses
+      // disableAnimation + the onPress guard so the control stays
+      // full-opacity and inert, exactly as before.
+      disabled={disabled}
+      disableAnimation={loading}
+      scaleValue={PRESS_SCALE}
+      activeOpacity={1}
+      hapticFeedback="none"
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
@@ -191,7 +170,6 @@ export function CreatorToolButton({
       style={{
         width: targetSize,
         minHeight: targetSize,
-        opacity: disabled ? DISABLED_OPACITY : 1,
         alignItems: 'center',
         justifyContent: 'center',
         position: 'relative',
@@ -228,8 +206,9 @@ export function CreatorToolButton({
         />
       )}
 
-      {/* Content: glyph + optional label (animated scale) */}
-      <Reanimated.View style={[styles.content, animatedStyle]}>
+      {/* Content: glyph + optional label (pressable carries canonical
+          scale/opacity feedback now) */}
+      <View style={styles.content}>
         {loading ? null : glyph ? (
           <CreatorGlyph
             name={glyph}
@@ -258,7 +237,7 @@ export function CreatorToolButton({
             {label}
           </Text>
         )}
-      </Reanimated.View>
+      </View>
 
       {/* Indicator dot (indicator style only) */}
       <Reanimated.View
@@ -269,7 +248,7 @@ export function CreatorToolButton({
         ]}
         pointerEvents="none"
       />
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

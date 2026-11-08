@@ -6,6 +6,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { createLoginScreenStyles } from './loginScreenStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 export interface LoginStatusFooterProps {
   infoMsg: string;
@@ -63,7 +64,7 @@ export const LoginStatusFooter: React.FC<LoginStatusFooterProps> = ({
       )}
 
       <View style={styles.switchRow}>
-        <Text style={styles.switchText} maxFontSizeMultiplier={1.3}>{t('signIn.newToApp')}</Text>
+        <Text style={styles.switchText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('signIn.newToApp')}</Text>
         <AnimatedPressable
           style={styles.switchLinkTarget}
           onPress={onSignUpPress}
@@ -72,7 +73,7 @@ export const LoginStatusFooter: React.FC<LoginStatusFooterProps> = ({
           accessibilityLabel={t('signIn.createAccount')}
           accessibilityHint={t('signIn.signUpHint')}
         >
-          <Text style={styles.switchLink} maxFontSizeMultiplier={1.3}>{t('signIn.createAccount')}</Text>
+          <Text style={styles.switchLink} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('signIn.createAccount')}</Text>
         </AnimatedPressable>
       </View>
     </View>

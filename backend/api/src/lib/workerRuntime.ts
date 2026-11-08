@@ -46,6 +46,7 @@ import {
   unitsToOnezeAmount,
   mapEventToPushCategory,
   isCriticalEventType,
+  resolveNotificationPushPreference,
   quietWindowDecision,
   normalizeOnezeCountryTag,
   roundTo,
@@ -171,14 +172,29 @@ export async function queueUserNotification(input: {
       // suppression — the retry would send a push the user opted out of.
       if (existingEvent?.status === 'queued') {
         const retryCategory = mapEventToPushCategory(existingEvent.event_type);
-        let retryShouldPush = false;
-        if (retryCategory) {
-          const retryPref = await db.query<{ enabled: boolean }>(
-            `SELECT enabled FROM notification_preferences WHERE user_id = $1 AND category = $2 LIMIT 1`,
-            [existingEvent.user_id, retryCategory]
+        const retryForced = input.forcePush === true && isCriticalEventType(existingEvent.event_type);
+        let retryMasterEnabled: boolean | undefined;
+        let retryCategoryEnabled: boolean | undefined;
+        if (retryCategory && !retryForced) {
+          // Master pause gates retries exactly like the initial enqueue —
+          // a pause written between insert and retry must still suppress.
+          const retryPref = await db.query<{ category: string; enabled: boolean }>(
+            `SELECT category, enabled FROM notification_preferences WHERE user_id = $1 AND category = ANY($2::text[])`,
+            [existingEvent.user_id, ['master', retryCategory]]
           );
-          retryShouldPush = !retryPref.rowCount || retryPref.rows[0].enabled;
+          const retryMaster = retryPref.rows.find((r) => r.category === 'master');
+          const retryCategoryRow = retryPref.rows.find((r) => r.category === retryCategory);
+          retryMasterEnabled = retryMaster?.enabled;
+          retryCategoryEnabled = retryCategoryRow?.enabled;
         }
+        const retryDecision = resolveNotificationPushPreference({
+          eventType: existingEvent.event_type,
+          pushCategory: retryCategory,
+          masterEnabled: retryMasterEnabled,
+          categoryEnabled: retryCategoryEnabled,
+          forcePush: retryForced,
+        });
+        const { shouldPush: retryShouldPush, suppressionReason: retrySuppressionReason } = retryDecision;
         if (retryShouldPush) {
           await enqueuePushNotificationJob({
             eventId: existingEvent.id,
@@ -192,8 +208,8 @@ export async function queueUserNotification(input: {
           });
         } else {
           await db.query(
-            `UPDATE notification_events SET status = 'suppressed', suppression_reason = 'preference' WHERE id = $1`,
-            [existingEvent.id]
+            `UPDATE notification_events SET status = 'suppressed', suppression_reason = $2 WHERE id = $1`,
+            [existingEvent.id, retrySuppressionReason]
           );
           recordPushDelivery({ provider: 'expo', status: 'suppressed' });
         }
@@ -209,26 +225,32 @@ export async function queueUserNotification(input: {
   // Unknown events (mapEventToPushCategory returns null) are in-app only;
   // they never bypass preferences with shouldPush=true.
   const pushCategory = mapEventToPushCategory(eventType);
-  let shouldPush = false;
-  let suppressionReason: string | null = null;
   const forced = input.forcePush === true && isCriticalEventType(eventType);
-  if (!pushCategory) {
-    shouldPush = false;
-    suppressionReason = 'unmapped_event_type';
-  } else if (forced) {
-    shouldPush = true;
-  } else {
-    const prefResult = await db.query<{ enabled: boolean }>(
-      `SELECT enabled FROM notification_preferences WHERE user_id = $1 AND category = $2 LIMIT 1`,
-      [input.userId, pushCategory]
+  let masterEnabled: boolean | undefined;
+  let categoryEnabled: boolean | undefined;
+  if (pushCategory && !forced) {
+    // Master pause + per-category toggle in one read. 'master' is the
+    // sentinel row written by PUT /notifications/preferences
+    // {masterEnabled}; absent means not paused. Forced (critical) events
+    // bypass both gates — the reporter is owed the safety outcome and an
+    // auction winner must still learn they won.
+    const prefResult = await db.query<{ category: string; enabled: boolean }>(
+      `SELECT category, enabled FROM notification_preferences WHERE user_id = $1 AND category = ANY($2::text[])`,
+      [input.userId, ['master', pushCategory]]
     );
-    if (prefResult.rowCount && !prefResult.rows[0].enabled) {
-      shouldPush = false;
-      suppressionReason = 'preference';
-    } else {
-      shouldPush = true;
-    }
+    const masterRow = prefResult.rows.find((r) => r.category === 'master');
+    const categoryRow = prefResult.rows.find((r) => r.category === pushCategory);
+    masterEnabled = masterRow?.enabled;
+    categoryEnabled = categoryRow?.enabled;
   }
+  const pushDecision = resolveNotificationPushPreference({
+    eventType,
+    pushCategory,
+    masterEnabled,
+    categoryEnabled,
+    forcePush: forced,
+  });
+  const { shouldPush, suppressionReason } = pushDecision;
 
   // Server-side quiet hours enforcement — timezone-aware deferral.
   // A notification inside the user's quiet window is not destroyed; the

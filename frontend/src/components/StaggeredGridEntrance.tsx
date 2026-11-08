@@ -14,7 +14,6 @@
  *     <ProductCard item={item} />
  *   </StaggeredItem>
  */
-
 import React from 'react';
 import { View, StyleProp, ViewStyle } from 'react-native';
 import Reanimated, {

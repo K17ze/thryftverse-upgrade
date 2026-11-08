@@ -20,9 +20,8 @@ import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useHaptic } from '../hooks/useHaptic';
 import { Motion } from '../theme/motionTokens';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
-
 import { Control, DockConstants, LetterSpacing, Radius, Space, Stroke, Typography } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -180,7 +179,10 @@ export default function SignUpScreen() {
     if (variety >= 4 && len >= 10) score++;
     if (score <= 1) return { level: 1, label: 'Weak', color: colors.dangerText };
     if (score === 2) return { level: 2, label: 'Fair', color: colors.warningText };
-    if (score === 3) return { level: 3, label: 'Good', color: colors.bronze };
+    // Strength labels follow the theme's *Text ladder (dangerText/warningText/
+    // successText): bronze sits in colors.ts's deprecated premium set and
+    // measured 3.97:1 as small text on dark surfaces — below WCAG AA 4.5.
+    if (score === 3) return { level: 3, label: 'Good', color: colors.successText };
     return { level: 4, label: 'Strong', color: colors.successText };
   }, [password, colors]);
 
@@ -355,7 +357,7 @@ export default function SignUpScreen() {
             layout={layoutAnimation}
           />
         </View>
-        <Text style={styles.progressText} maxFontSizeMultiplier={1.3}>
+        <Text style={styles.progressText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           Step {step + 1} of 3
         </Text>
       </View>
@@ -368,7 +370,7 @@ export default function SignUpScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View>
-          <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">{stepTitle}</Text>
+          <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityRole="header">{stepTitle}</Text>
           <Text style={styles.subtitle} maxFontSizeMultiplier={1.4}>{stepSubtitle}</Text>
 
           {/* Social signup — only on step 0, above the email field.
@@ -417,7 +419,7 @@ export default function SignUpScreen() {
 
               <View style={styles.socialDivider}>
                 <View style={styles.socialDividerLine} />
-                <Text style={styles.socialDividerText} maxFontSizeMultiplier={1.3}>or use email</Text>
+                <Text style={styles.socialDividerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>or use email</Text>
                 <View style={styles.socialDividerLine} />
               </View>
             </View>
@@ -427,7 +429,7 @@ export default function SignUpScreen() {
           {authError ? (
             <View style={styles.errorBanner} accessibilityRole="alert" accessibilityLiveRegion="assertive">
               <AppIcon concept="error" size="sm" color="dangerText" decorative />
-              <Text style={styles.errorBannerText} maxFontSizeMultiplier={1.3}>{authError}</Text>
+              <Text style={styles.errorBannerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{authError}</Text>
               <Pressable
                 onPress={() => setAuthError(null)}
                 hitSlop={Control.hit / 2}
@@ -521,7 +523,7 @@ export default function SignUpScreen() {
                       />
                       <Text
                         style={[styles.passwordReqText, req.met && { color: colors.textPrimary }]}
-                        maxFontSizeMultiplier={1.3}
+                        maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
                       >
                         {req.label}
                       </Text>
@@ -551,7 +553,7 @@ export default function SignUpScreen() {
                         />
                       ))}
                     </View>
-                    <Text style={[styles.strengthLabel, { color: passwordStrength.color }]} maxFontSizeMultiplier={1.3}>
+                    <Text style={[styles.strengthLabel, { color: passwordStrength.color }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                       {passwordStrength.label}
                     </Text>
                   </View>
@@ -623,7 +625,7 @@ export default function SignUpScreen() {
                       <AppIcon concept="check" size="sm" color="textInverse" decorative />
                     )}
                   </View>
-                  <Text style={styles.termsText} maxFontSizeMultiplier={1.3}>
+                  <Text style={styles.termsText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                     I agree to the Terms of Service and Privacy Policy
                   </Text>
                 </Pressable>
@@ -636,7 +638,7 @@ export default function SignUpScreen() {
                   >
                     <Text
                       style={styles.termsLink}
-                      maxFontSizeMultiplier={1.3}
+                      maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
                       suppressHighlighting
                     >
                       Terms of Service
@@ -650,7 +652,7 @@ export default function SignUpScreen() {
                   >
                     <Text
                       style={styles.termsLink}
-                      maxFontSizeMultiplier={1.3}
+                      maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
                       suppressHighlighting
                     >
                       Privacy Policy

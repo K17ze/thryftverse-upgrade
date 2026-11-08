@@ -33,5 +33,5 @@ export function WithdrawSkeleton({ onBack }: Props) {
 }
 
 const styles = StyleSheet.create({
-  skeletonContainer: { paddingHorizontal: Space.md + Space.xs, paddingTop: Space.md },
+  skeletonContainer: { paddingHorizontal: Space.mdLg, paddingTop: Space.md },
 });

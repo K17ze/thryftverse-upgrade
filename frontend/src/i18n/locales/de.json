@@ -544,7 +544,6 @@
       "newMessages": "Neue Nachrichten",
       "undo": "Rückgängig",
       "message": "Nachricht",
-      "mediaPress": "Medien-Tap",
       "messageSent": "Nachricht gesendet",
       "sending": "Wird gesendet…",
       "draft": "Entwurf",
@@ -950,6 +949,15 @@
       "unsettledSaleProceeds": "Unerledigte Verkaufserlöse",
       "withdrawable": "Abhebbar",
       "sellerEarnings": "Verkäufererlöse",
+      "sendMoney": "Geld senden",
+      "sendMoneySubtitle": "Empfänger, angebotene Überweisungen und Überweisungsverlauf",
+      "sendMoneyA11y": "Geld senden und Empfänger verwalten",
+      "sellerSegments": {
+        "available": "{{amount}} verfügbar",
+        "pending": "{{amount}} ausstehend",
+        "inReserve": "{{amount}} in Reserve",
+        "exceptionHeld": "{{amount}} zurückgehalten — Zustellungsproblem"
+      },
       "earnings": {
         "awaitingDelivery": "Warten auf Zustellung",
         "heldUntil": "Gehalten bis {{date}}",
@@ -990,7 +998,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "Gebucht"
+          "posted": "Gebucht",
+          "reserved": "Reserviert",
+          "settled": "Abgerechnet",
+          "reversed": "Storniert"
         },
         "date": "Datum",
         "type": "Typ",
@@ -2110,8 +2121,8 @@
         "body": "Einen Moment, es wird geladen."
       },
       "empty": {
-        "headline": "Noch nichts hier",
-        "body": "Inhalte erscheinen hier, sobald sie verfügbar sind."
+        "headline": "Noch nichts zu zeigen",
+        "body": "Schau bald wieder vorbei — es gibt immer etwas Neues."
       },
       "error": {
         "headline": "Das konnte nicht geladen werden",
@@ -2594,6 +2605,9 @@
         "publicationSuccess": "Geplanter Beitrag veröffentlicht",
         "publicationBlocked": "Geplanter Beitrag blockiert",
         "publicationFailed": "Geplanter Beitrag fehlgeschlagen",
+        "listingActivated": "Geplanter Beitrag ist jetzt live",
+        "listingHeld": "Geplanter Beitrag zurückgehalten",
+        "listingBlocked": "Geplanter Beitrag blockiert",
         "operatorReply": "Support hat geantwortet",
         "infoRequested": "Support benötigt Informationen",
         "caseResolved": "Fall gelöst",

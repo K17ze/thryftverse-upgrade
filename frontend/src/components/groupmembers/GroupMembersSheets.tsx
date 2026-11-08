@@ -4,7 +4,6 @@
  * presentation; state lives in useGroupMembersActions. Extracted verbatim
  * from GroupMembersScreen.
  */
-
 import React, { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';

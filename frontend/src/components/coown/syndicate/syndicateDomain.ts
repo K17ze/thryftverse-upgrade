@@ -54,6 +54,33 @@ export function syndicatePhase(s: Syndicate, asset: Pick<MarketCoOwnAsset, 'unit
   return remainingGbp(s, asset) <= 0.005 ? 'funded' : 'open';
 }
 
+/** The deadline that bounds the pool's current phase — funding while it
+ * raises, execution once funded (C1). Null on pre-migration payloads and
+ * on terminal pools. */
+export function activeDeadlineIso(
+  s: Syndicate,
+  asset: Pick<MarketCoOwnAsset, 'unitPriceGbp'>,
+): string | null {
+  if (s.status !== 'open') return null;
+  const phase = syndicatePhase(s, asset);
+  if (phase === 'funded') return s.executionDeadline ?? s.fundingDeadline ?? null;
+  return s.fundingDeadline ?? null;
+}
+
+/** True when the pool's active deadline has passed — the backend sweep
+ * dissolves+refunds on its next tick, so the UI can say "refunding
+ * shortly" rather than pretending the deadline is still live. */
+export function isDeadlinePassed(
+  s: Syndicate,
+  asset: Pick<MarketCoOwnAsset, 'unitPriceGbp'>,
+  now: number = Date.now(),
+): boolean {
+  const iso = activeDeadlineIso(s, asset);
+  if (!iso) return false;
+  const t = new Date(iso).getTime();
+  return Number.isFinite(t) && t <= now;
+}
+
 /** The cap gates joining — existing members can still top up. */
 export function isMemberCapReached(s: Syndicate): boolean {
   return s.members.length >= s.memberCap;

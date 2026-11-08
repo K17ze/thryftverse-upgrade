@@ -20,8 +20,14 @@ vi.mock('../services/commerceApi', () => ({
 vi.mock('../services/capabilitiesApi', () => ({
   getUserCountryCapabilities: services.getUserCountryCapabilities,
 }));
-vi.mock('../i18n', () => ({ t: (key: string) => key }));
-
+vi.mock('../i18n', () => ({
+  t: (key: string) => key,
+  EN_TRANSLATIONS: {},
+  ES_TRANSLATION_PATCH: {},
+  FR_TRANSLATION_PATCH: {},
+  DE_TRANSLATION_PATCH: {},
+  maintainedOverridesFor: () => ({}),
+}));
 import { useCheckoutHydration } from '../hooks/checkout/useCheckoutHydration';
 import type { Listing } from '../domain';
 import type { UserCountryCapabilities } from '../services/capabilitiesApi';

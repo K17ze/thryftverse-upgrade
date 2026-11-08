@@ -104,7 +104,7 @@ export function MobileTabBar() {
             onClick={() => {
               if (requireAuth('create_content')) router.push('/create');
             }}
-            className="pressable flex h-13 w-13 items-center justify-center"
+            className="pressable flex h-12 w-13 items-center justify-center"
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-text-inverse">
               <Icon name="plus" size={24} />

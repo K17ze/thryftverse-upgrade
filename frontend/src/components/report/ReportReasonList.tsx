@@ -36,7 +36,7 @@ export function ReportReasonList({ selectedReason, onSelect, styles }: ReportRea
             ]}
             onPress={() => onSelect(reason.key)}
             activeOpacity={0.68}
-            scaleValue={0.99}
+            scaleValue={0.985}
             hapticFeedback="selection"
             accessibilityRole="radio"
             accessibilityLabel={t(reason.labelKey)}

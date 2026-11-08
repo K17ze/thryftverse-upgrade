@@ -12,6 +12,8 @@
  * - Critical account notifications
  */
 
+import { logger } from '../logger.js';
+
 export interface SmsMessage {
   to: string;
   body: string;
@@ -33,13 +35,39 @@ export interface SmsProvider {
   send(message: SmsMessage): Promise<SmsResult>;
 }
 
-// ── Log provider (development) ────────────────────────────────────────
+// ── Log provider (development only) ──────────────────────────────────
 
 export class LogSmsProvider implements SmsProvider {
   readonly name = 'log';
 
   async send(message: SmsMessage): Promise<SmsResult> {
-    console.log(`[SMS] to=${message.to} body=${message.body}`);
+    // The log provider cannot deliver anything — it exists so local
+    // development can complete flows that need an out-of-band code.
+    // Outside explicit development/test it would silently drop
+    // notifications (including security codes) while reporting success,
+    // so report an honest failure and let callers surface the outage
+    // (audit: SMS fail-open).
+    const nodeEnv = process.env.NODE_ENV ?? 'development';
+    if (nodeEnv !== 'development' && nodeEnv !== 'test') {
+      logger.error(
+        { provider: this.name, nodeEnv, bodyLength: message.body.length },
+        'sms.provider.log_provider_outside_development',
+      );
+      return {
+        success: false,
+        error: 'SMS log provider cannot deliver messages outside development',
+        provider: this.name,
+      };
+    }
+
+    // Dev/test-only full-content log so developers can read the
+    // code/OTP. Unreachable in staging/production — the branch above
+    // returns first, so recipient numbers and message bodies never
+    // reach shared log sinks.
+    logger.info(
+      { to: message.to, body: message.body },
+      'sms.provider.log_send',
+    );
     return {
       success: true,
       messageId: `log_${Date.now()}`,
@@ -98,6 +126,9 @@ export class TwilioSmsProvider implements SmsProvider {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: body.toString(),
+        // Bound the call — a hung Twilio connection must not hold the
+        // request (and its recovery challenge) open indefinitely.
+        signal: AbortSignal.timeout(8000),
       });
 
       if (!response.ok) {
@@ -133,6 +164,26 @@ export class TwilioSmsProvider implements SmsProvider {
   }
 }
 
+// ── Unconfigured provider (misconfiguration) ─────────────────────────
+
+/**
+ * Returned when SMS_PROVIDER=twilio is selected but credentials are
+ * absent. Every send reports failure so callers surface the outage —
+ * previously this silently fell back to the log provider, which
+ * reported success while delivering nothing.
+ */
+export class UnconfiguredSmsProvider implements SmsProvider {
+  readonly name = 'unconfigured';
+
+  async send(_message: SmsMessage): Promise<SmsResult> {
+    return {
+      success: false,
+      error: 'SMS provider is not configured',
+      provider: this.name,
+    };
+  }
+}
+
 // ── Factory ───────────────────────────────────────────────────────────
 
 let cachedProvider: SmsProvider | null = null;
@@ -159,8 +210,20 @@ export function getSmsProvider(): SmsProvider {
     const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID;
 
     if (!accountSid || !authToken) {
-      console.warn('[SMS] Twilio provider selected but TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN not set — falling back to log provider');
-      cachedProvider = new LogSmsProvider();
+      // Surface the misconfiguration through the structured logger
+      // (metadata only — never the token values) and fail honestly so
+      // callers can alert/retry instead of dropping the message.
+      logger.error(
+        {
+          provider: 'twilio',
+          missing: [
+            ...(!accountSid ? ['TWILIO_ACCOUNT_SID'] : []),
+            ...(!authToken ? ['TWILIO_AUTH_TOKEN'] : []),
+          ],
+        },
+        'sms.provider.twilio_credentials_missing',
+      );
+      cachedProvider = new UnconfiguredSmsProvider();
       return cachedProvider;
     }
 

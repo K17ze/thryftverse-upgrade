@@ -42,7 +42,7 @@ function CheckoutBalanceSectionBase({ visible, useBalance, balanceLabel, savings
               <View style={[styles.balanceKnob, useBalance && styles.balanceKnobOn]} />
             </View>
             <View style={styles.balanceTextCol}>
-              <Text style={styles.balanceLabel} maxFontSizeMultiplier={2}>Use wallet balance</Text>
+              <Text style={styles.balanceLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Use wallet balance</Text>
               <Text style={styles.balanceAmount} maxFontSizeMultiplier={MAX_FONT_SCALE.financial} accessibilityLabel={`${balanceLabel} available`}>
                 {balanceLabel} available
               </Text>
@@ -54,7 +54,7 @@ function CheckoutBalanceSectionBase({ visible, useBalance, balanceLabel, savings
       {savingsAmount ? (
         <View style={styles.savingsBadge}>
           <AppIcon concept="wallet" size="micro" color="successText" decorative />
-          <Text style={styles.savingsText} maxFontSizeMultiplier={2}>
+          <Text style={styles.savingsText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             Saving {savingsAmount} with wallet balance
           </Text>
         </View>
@@ -85,7 +85,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     opacity: 0.7,
   },
   balanceSwitch: {
-    width: Space.xxl - Space.sm,
+    width: Space.xlXxl,
     height: Space.lg,
     borderRadius: RadiusRoleValue.pillAvatar,
     borderWidth: Stroke.standard,

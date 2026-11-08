@@ -152,7 +152,7 @@ export function ChatComposerBar({
       ) : null}
 
       {attachments.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attachmentStrip} contentContainerStyle={styles.attachmentStripContent}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.attachmentStrip} contentContainerStyle={styles.attachmentStripContent}>
           {attachments.map((att, i) => (
             // A real thumbnail, not a filename chip: eBay's composer previews the
             // attached image in a 100dp card inside a 116dp frame. `uri` is
@@ -191,7 +191,7 @@ export function ChatComposerBar({
       ) : null}
 
       {showQuickReplies ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickReplyStrip} contentContainerStyle={styles.quickReplyContent}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.quickReplyStrip} contentContainerStyle={styles.quickReplyContent}>
           {quickReplies.map((qr, i) => (
             <Pressable
               key={i}
@@ -215,7 +215,7 @@ export function ChatComposerBar({
             onPress={onAttachmentPress}
             style={styles.actionBtn}
             activeOpacity={0.7}
-            scaleValue={0.9}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityLabel={t('compose.addAttachment')}
             accessibilityRole="button"
@@ -261,7 +261,7 @@ export function ChatComposerBar({
             onPress={onSend}
             style={[styles.sendBtn, canSend && styles.sendBtnActive]}
             activeOpacity={0.7}
-            scaleValue={0.88}
+            scaleValue={0.97}
             hapticFeedback="medium"
             accessibilityLabel={isSending ? 'Sending message' : 'Send message'}
             accessibilityRole="button"
@@ -281,7 +281,7 @@ export function ChatComposerBar({
                 onPress={onCameraPress}
                 style={styles.actionBtn}
                 activeOpacity={0.7}
-                scaleValue={0.9}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityLabel={t('compose.openCamera')}
                 accessibilityRole="button"

@@ -15,7 +15,6 @@
 // Mount: feed surfaces pass the animated offset that tracks their
 // collapsing header (HomeScreen's headerHeightSV) so the row reads as
 // part of the header chrome, never floating mid-feed.
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, {

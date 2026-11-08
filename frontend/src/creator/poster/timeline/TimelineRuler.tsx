@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { runOnJS, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { FontFamily, HitSlop } from '../../../theme/designTokens';
+import { FontFamily, HitSlop, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -186,7 +186,7 @@ const rulerStyles = StyleSheet.create({
     fontFamily: FontFamily.medium,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
-    marginTop: 1,
+    marginTop: Space.xxs,
     fontVariant: ['tabular-nums'],
   },
 });

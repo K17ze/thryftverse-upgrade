@@ -28,6 +28,7 @@ import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/fla
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
 import { SettingsInfoBanner } from '../components/settings/SettingsInfoBanner';
+import { formatFullDateTime } from '../utils/dateFormat';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DataExport'>;
 
@@ -274,7 +275,7 @@ export default function DataExportScreen({ navigation }: Props) {
     if (!expiresAt) return null;
     const date = new Date(expiresAt);
     if (Number.isNaN(date.getTime())) return null;
-    return date.toLocaleString();
+    return formatFullDateTime(date);
   }, [expiresAt]);
 
   return (

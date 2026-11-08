@@ -1,5 +1,5 @@
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { formatFiatAmount } from '../../utils/currency';
+import { formatFiatMinorUnits } from '../../utils/currency';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type { Completeness } from '../../services/creatorAnalyticsApi';
 
@@ -23,10 +23,7 @@ export function formatDelta(changeRatio: number | null): string {
 }
 
 export function formatMoney(minor: number, currencyCode: SupportedCurrencyCode): string {
-  const sign = minor < 0 ? '-' : '';
-  const abs = Math.abs(minor);
-  const major = abs / 100;
-  return `${sign}${formatFiatAmount(major, currencyCode)}`;
+  return formatFiatMinorUnits(minor, currencyCode);
 }
 
 export function shortDate(iso: string): string {

@@ -68,7 +68,12 @@ describe('dynamic-type ceiling', () => {
   });
 
   it('SettingsRow grows with large text instead of fixing its height', () => {
-    expect(SETTINGS_ROW).toMatch(/minHeight:\s*56/);
+    // The settings row declares Control.row (48) as its floor — the named
+    // row box the references publish (ui_ebaybutton_height 48dp class);
+    // the earlier hand-typed 56 was one of the 24 undecided literals the
+    // 2026-11-05 control-height adoption closed. minHeight, never height:
+    // the row must still grow with dynamic type.
+    expect(SETTINGS_ROW).toMatch(/minHeight:\s*Control\.row/);
     expect(SETTINGS_ROW).not.toMatch(/^\s*height:\s*56/m);
   });
 });

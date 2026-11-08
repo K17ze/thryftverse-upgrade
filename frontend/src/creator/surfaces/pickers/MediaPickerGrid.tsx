@@ -7,7 +7,6 @@
  *
  * Extracted from MediaPicker.tsx (pure move — no behavior change).
  */
-
 import React from 'react';
 import { ListPrefetch } from '../../../constants/listPrefetch';
 import {

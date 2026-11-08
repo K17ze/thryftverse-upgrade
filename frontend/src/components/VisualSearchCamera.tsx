@@ -1,11 +1,12 @@
 import React from 'react';
-import { ActivityIndicator, Animated, GestureResponderEvent, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, GestureResponderEvent, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Camera, type CameraRef, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from './common/AppIcon';
+import { FlagshipState } from './flagship/FlagshipState';
 import { Typography, Radius, Space, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useToast } from '../context/ToastContext';
@@ -178,9 +179,12 @@ export default function VisualSearchCamera({
   const modePillBottom = bottomBarPad + SHUTTER_SIZE + Space.sm;
 
   if (permissionStatus === 'loading') {
+    // Resolving the permission is an area load, not a control-local
+    // spinner — the shared loading surface owns the grammar (shimmer +
+    // live region), same as CreatorCamera's PermissionState.
     return (
       <View style={styles.permissionOverlay}>
-        <ActivityIndicator size="large" color={colors.textPrimary} />
+        <FlagshipState variant="loading" title={t('camera.permissionTitle')} />
       </View>
     );
   }

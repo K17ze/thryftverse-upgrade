@@ -106,6 +106,10 @@ export function CoOwnTradeReceipt({
   const isBuy = side === 'buy';
   const statusCfg = STATUS_CONFIG[status];
   const statusColor = statusCfg.positive ? colors.successText : colors.textSecondary;
+  // Disc fill is the `*Subtle` partner of the status ink — the token
+  // contract that replaced `color + 'NN'` hex-alpha; the neutral ink takes
+  // `surfaceAlt`, the same fallback StatusIconChip uses for untinted discs.
+  const statusDiscColor = statusCfg.positive ? colors.successSubtle : colors.surfaceAlt;
 
   // Composite accessibility label for screen readers
   const a11yParts: string[] = [
@@ -129,7 +133,7 @@ export function CoOwnTradeReceipt({
     <View style={styles.wrap} accessibilityRole="summary" accessibilityLabel={a11yParts.join('. ')}>
       {/* Status header */}
       <View style={styles.statusHeader}>
-        <View style={[styles.statusIconWrap, { backgroundColor: statusColor + '22' }]}>
+        <View style={[styles.statusIconWrap, { backgroundColor: statusDiscColor }]}>
           <AppIcon name={statusCfg.icon} size="xl" color={statusColor} decorative />
         </View>
         <Text style={[styles.statusTitle, { color: colors.textPrimary }]} numberOfLines={1}>{statusCfg.label}</Text>

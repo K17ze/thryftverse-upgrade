@@ -96,7 +96,7 @@ export function InboxFilters({
                 onSelectSegment(tab.key);
               }}
               activeOpacity={0.85}
-              scaleValue={0.96}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
@@ -144,7 +144,7 @@ export function InboxFilters({
                   onSelectSecondaryFilter(chip.key);
                 }}
                 activeOpacity={0.85}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}

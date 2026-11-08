@@ -4,24 +4,25 @@
  * restricted state for members when group-info editing is admin-limited.
  * Presentation only; extracted verbatim from EditGroupScreen.
  */
-
 import React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { FlagshipHeader, FlagshipScreen } from '../flagship';
 import { Caption } from '../ui/Text';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space } from '../../theme/designTokens';
 
 export function EditGroupNotFound({ onBack }: { onBack: () => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Edit group" onBack={onBack} />}
+      header={<FlagshipHeader title={t('edit.title')} onBack={onBack} />}
       scrollEnabled={false}
     >
       <View style={styles.center}>
-        <Caption color={colors.textMuted}>Group not found</Caption>
+        <Caption color={colors.textMuted}>{t('info.notFound')}</Caption>
       </View>
     </FlagshipScreen>
   );
@@ -29,12 +30,13 @@ export function EditGroupNotFound({ onBack }: { onBack: () => void }) {
 
 export function EditGroupChecking({ onBack }: { onBack: () => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Edit group" onBack={onBack} />}
+      header={<FlagshipHeader title={t('edit.title')} onBack={onBack} />}
       scrollEnabled={false}
     >
-      <View style={styles.center} accessibilityLabel="Checking group permissions">
+      <View style={styles.center} accessibilityLabel={t('edit.checkingPermissions')}>
         <ActivityIndicator color={colors.textPrimary} />
       </View>
     </FlagshipScreen>
@@ -43,15 +45,16 @@ export function EditGroupChecking({ onBack }: { onBack: () => void }) {
 
 export function EditGroupRestricted({ onBack }: { onBack: () => void }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Group identity" onBack={onBack} />}
+      header={<FlagshipHeader title={t('edit.identityTitle')} onBack={onBack} />}
       scrollEnabled={false}
     >
       <View style={styles.center}>
         <AppIcon name="lock" size="lg" color="textMuted" accessible={false} />
         <Caption color={colors.textMuted} style={styles.permissionCopy}>
-          An owner or admin has limited group-info editing to admins.
+          {t('edit.restrictedBody')}
         </Caption>
       </View>
     </FlagshipScreen>

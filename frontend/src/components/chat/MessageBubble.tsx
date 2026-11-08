@@ -270,9 +270,9 @@ function MessageBubbleBase({
   // On-brand bubble meta (timestamps, tick glyphs): scrimText* is the wrong
   // token family — it is white-on-scrim chrome, which renders near-invisible
   // on the light `brand` bubble in dark mode (and ~2.9:1 on the dark bubble
-  // in light mode). 72%-alpha textInverse is the on-brand muted foreground:
-  // ~8.7:1 on dark-theme brand, ~9.5:1 on light-theme brand (wave33).
-  const metaColor = isMe ? `${colors.textInverse}B8` : colors.textMuted;
+  // in light mode). `onBrandMuted` is the semantic muted on-brand ink
+  // (reduced-alpha textInverse): ~8:1 effective on both brand fills (wave33).
+  const metaColor = isMe ? colors.onBrandMuted : colors.textMuted;
   const bubbleBorder = undefined;
 
   const isStandalone = isFirstInCluster && isLastInCluster;
@@ -459,7 +459,7 @@ function MessageBubbleBase({
           ]}
         >
           {replyTo ? (
-            <Pressable onPress={onReplyPress} style={[styles.replyBlock, { borderLeftColor: isMe ? `${colors.textInverse}80` : colors.border }]} accessibilityRole="button">
+            <Pressable onPress={onReplyPress} style={[styles.replyBlock, { borderLeftColor: isMe ? colors.onBrandBorder : colors.border }]} accessibilityRole="button">
               <Text style={[styles.replyName, { color: metaColor }]}>
                 {replyTo.senderName}
               </Text>
@@ -514,7 +514,7 @@ function MessageBubbleBase({
           {documentUri ? (
             <Pressable
               onPress={openDocument}
-              style={[styles.documentRow, { borderColor: isMe ? `${colors.textInverse}80` : colors.border }]}
+              style={[styles.documentRow, { borderColor: isMe ? colors.onBrandBorder : colors.border }]}
               accessibilityRole="button"
               accessibilityLabel={documentName ? `${t('messageActions.openDocument')} ${documentName}` : t('messageActions.openDocument')}
             >
@@ -639,7 +639,7 @@ function MessageBubbleBase({
                       accessibilityLabel={t('conversation.heldForReview')}
                     />
                     <Text
-                      style={[styles.readReceiptText, { color: `${colors.textInverse}B8` }]}
+                      style={[styles.readReceiptText, { color: colors.onBrandMuted }]}
                       accessibilityLabel={t('conversation.heldForReviewA11y')}
                     >
                       {t('conversation.heldForReview')}
@@ -675,7 +675,7 @@ function MessageBubbleBase({
                     />
                     {isRead && isLastInCluster ? (
                       <Text
-                        style={[styles.readReceiptText, { color: isMe ? `${colors.textInverse}B8` : colors.brand }]}
+                        style={[styles.readReceiptText, { color: isMe ? colors.onBrandMuted : colors.brand }]}
                         accessibilityLabel={isGroup ? `Read by ${readCount}` : 'Seen'}
                       >
                         {isGroup ? `Read by ${readCount}` : 'Seen'}
@@ -691,9 +691,9 @@ function MessageBubbleBase({
         </Pressable>
 
         {hasFailed && onRetry ? (
-          <Pressable onPress={onRetry} style={styles.retryBadge} accessibilityRole="button" accessibilityLabel="Retry sending message">
+          <Pressable onPress={onRetry} style={styles.retryBadge} accessibilityRole="button" accessibilityLabel={t('conversation.retrySending')}>
             <AppIcon name="refresh" variant="filled" size={IconSize.micro} color={colors.dangerText} />
-            <Text style={styles.retryText}>Tap to retry</Text>
+            <Text style={styles.retryText}>{t('conversation.tapToRetry')}</Text>
           </Pressable>
         ) : null}
 
@@ -730,7 +730,7 @@ function MessageBubbleBase({
         ) : null}
 
         {reactions && reactions.length > 0 ? (
-          <Pressable onPress={onReactionPress} style={[styles.reactions, isMe && styles.reactionsRight]} accessibilityRole="button" accessibilityLabel="Reactions" hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}>
+          <Pressable onPress={onReactionPress} style={[styles.reactions, isMe && styles.reactionsRight]} accessibilityRole="button" accessibilityLabel={t('conversation.messageReactions')} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}>
             {reactions.slice(0, 3).map((r, i) => (
               <Reanimated.View key={i} entering={reactionEntering} style={[styles.reactionChip, r.reactedByMe && styles.reactionChipActive]}>
                 <Text style={styles.reactionEmoji}>{r.emoji}</Text>
@@ -778,7 +778,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: 28 },
   bubbleColumn: {
     maxWidth: '75%',
-    gap: 3 },
+    gap: Space.xxsXs },
   senderLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -823,8 +823,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: Stroke.standard,
     borderColor: colors.dangerBorder },
   bubbleDraft: {
-    // TODO: no surfaceAltSubtle token available
-    backgroundColor: `${colors.surfaceAlt}80`,
+    // Agent drafts sit on the incoming side: `surface` is the canonical card
+    // surface — one step recessed from the `surfaceAlt` message bubble, which
+    // is exactly the muted read a draft needs (replaces the old 50%-alpha
+    // surfaceAlt wash; no surfaceAltSubtle token exists or is needed).
+    backgroundColor: colors.surface,
     borderWidth: Stroke.standard,
     borderColor: colors.borderSubtle },
   draftBadge: {
@@ -923,8 +926,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     position: 'absolute',
     top: '50%',
     left: '50%',
-    marginTop: -16,
-    marginLeft: -16,
+    marginTop: -Space.md,
+    marginLeft: -Space.md,
     width: 32,
     height: 32,
     borderRadius: Radius.full,
@@ -970,7 +973,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   reactionChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: Space.xxsXs,
     backgroundColor: colors.surface,
     borderRadius: Radius.full,
     paddingHorizontal: Space.sm - 1,

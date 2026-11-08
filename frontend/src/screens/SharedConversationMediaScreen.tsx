@@ -13,7 +13,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control, Stroke } from '../theme/designTokens';
+import { ChromeGeometry, Space, Radius, Control, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -260,7 +260,7 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
           selectionMode ? undefined : enterSelectionMode(item)
         }
         activeOpacity={0.85}
-        scaleValue={0.96}
+        scaleValue={0.97}
         hapticFeedback="light"
         accessibilityLabel={
           selectionMode
@@ -342,7 +342,7 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
           accessibilityLabel={t('sharedMedia.deleteSelected')}
           accessibilityHint={t('sharedMedia.removeSelectedHint', { count: selectedIds.size, plural: selectedIds.size === 1 ? '' : 's' })}
           accessibilityState={{ busy: isDeleting, disabled: selectedIds.size === 0 || isDeleting }}
-          scaleValue={0.96}
+          scaleValue={0.97}
           hapticFeedback="medium"
           activeOpacity={0.7}
         >
@@ -395,7 +395,7 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
                   setFilter(f);
                 }}
                 activeOpacity={0.7}
-                scaleValue={0.96}
+                scaleValue={0.97}
                 hapticFeedback="selection"
                 accessibilityRole="tab"
                 accessibilityLabel={t('sharedMedia.filter', { label })}
@@ -484,7 +484,7 @@ function createStyles(colors: ThemeColors) {
     listContent: {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
-      paddingBottom: Space.xxl },
+      paddingBottom: ChromeGeometry.screenBottomInset },
     footerLoading: {
       paddingVertical: Space.lg,
       alignItems: 'center' },

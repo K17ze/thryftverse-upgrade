@@ -18,7 +18,7 @@
  *   - AGENTS.md §27.9 (tab switch: sliding indicator + selection haptic + crossfade)
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Pressable, View, Text, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, Text, type LayoutChangeEvent } from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -26,10 +26,10 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-
 import { CreatorGlyph, IONICONS_MATCH_STROKE, type CreatorGlyphName } from './CreatorGlyph';
 import { AppIcon } from '../../components/common/AppIcon';
-import { Control, HitSlop, PressScale, Radius, Space, Stroke, IconGrammar } from '../../theme/designTokens';
+import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { Control, HitSlop, PressScale, Radius, Space, Stroke, IconGrammar, LetterSpacing } from '../../theme/designTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -227,28 +227,18 @@ interface SegmentButtonProps {
 }
 
 function SegmentButton({ segment, isActive, colors, onPress, children }: SegmentButtonProps) {
-  const reduceMotion = useReducedMotion();
-  const pressedSV = useSharedValue(0);
   const [focused, setFocused] = useState(false);
-  const springConfig = reduceMotion ? REDUCED_SPRING : Motion.spring.tap;
 
-  const handlePressIn = useCallback(() => {
-    pressedSV.value = withSpring(1, springConfig);
-  }, [pressedSV, springConfig]);
-
-  const handlePressOut = useCallback(() => {
-    pressedSV.value = withSpring(0, springConfig);
-  }, [pressedSV, springConfig]);
-
-  const pressedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - (1 - PressScale.tap) * pressedSV.value }],
-  }));
-
+  // Press feedback delegated to the canonical AnimatedPressable — it owns
+  // the flagship asymmetric spring (spring.tap press-down / spring.press
+  // release) and reduced-motion handling. activeOpacity 1 preserves the
+  // previous scale-only feedback (no opacity fade on this control).
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
+      scaleValue={PressScale.tap}
+      activeOpacity={1}
+      hapticFeedback="none"
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       accessibilityRole="tab"
@@ -264,8 +254,8 @@ function SegmentButton({ segment, isActive, colors, onPress, children }: Segment
       // 36 + HitSlop.chrome(6) + HitSlop.chrome(6) = 48pt.
       hitSlop={{ top: HitSlop.chrome, bottom: HitSlop.chrome }}
     >
-      <Reanimated.View style={pressedStyle}>{children}</Reanimated.View>
-    </Pressable>
+      {children}
+    </AnimatedPressable>
   );
 }
 
@@ -299,7 +289,7 @@ const styles = StyleSheet.create({
   },
   segmentLabel: {
     fontSize: TypographyV2.captionElevated.size,
-    letterSpacing: 0,
+    letterSpacing: LetterSpacing.normal,
   },
 });
 

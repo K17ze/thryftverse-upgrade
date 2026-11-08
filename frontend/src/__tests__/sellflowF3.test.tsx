@@ -19,7 +19,6 @@ import { readFileSync } from 'node:fs';
  *      stacking a second editor; the category label renders only when
  *      the value looks like display copy, not a kebab-case id.
  */
-
 import {
   buildAuctionPrefillSeed,
   isAuctionPickerEligibleStatus,

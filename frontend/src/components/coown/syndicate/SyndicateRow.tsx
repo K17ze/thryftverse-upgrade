@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
   },
   meterWrap: {
-    marginTop: Space.xxs + 1,
+    marginTop: Space.xxsXs,
   },
   facts: {
     fontSize: TypographyV2.meta.size,

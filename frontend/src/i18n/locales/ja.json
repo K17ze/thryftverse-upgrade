@@ -544,7 +544,6 @@
       "newMessages": "新着メッセージ",
       "undo": "元に戻す",
       "message": "メッセージ",
-      "mediaPress": "メディアプレス",
       "messageSent": "メッセージを送信しました",
       "sending": "送信中…",
       "draft": "下書き",
@@ -947,6 +946,15 @@
       "unsettledSaleProceeds": "未決済の売上",
       "withdrawable": "出金可能",
       "sellerEarnings": "販売者収益",
+      "sendMoney": "送金",
+      "sendMoneySubtitle": "受取人、見積もり済み送金、送金履歴",
+      "sendMoneyA11y": "送金と受取人の管理",
+      "sellerSegments": {
+        "available": "出金可能 {{amount}}",
+        "pending": "保留中 {{amount}}",
+        "inReserve": "リザーブ {{amount}}",
+        "exceptionHeld": "保留中 {{amount}} — 配送の例外"
+      },
       "earnings": {
         "awaitingDelivery": "商品のお届け待ち",
         "heldUntil": "{{date}}まで保留",
@@ -987,7 +995,10 @@
       },
       "txDetail": {
         "status": {
-          "posted": "処理済み"
+          "posted": "処理済み",
+          "reserved": "予約済み",
+          "settled": "精算済み",
+          "reversed": "取消済み"
         },
         "date": "日付",
         "type": "種類",
@@ -2106,8 +2117,8 @@
         "body": "読み込みが終わるまでしばらくお待ちください。"
       },
       "empty": {
-        "headline": "まだ何もありません",
-        "body": "コンテンツは利用可能になるとここに表示されます。"
+        "headline": "表示するものはまだありません",
+        "body": "また後で確認してください。いつも新しいものがあります。"
       },
       "error": {
         "headline": "読み込めませんでした",
@@ -2581,6 +2592,9 @@
         "publicationSuccess": "予約投稿が公開されました",
         "publicationBlocked": "予約投稿がブロックされました",
         "publicationFailed": "予約投稿に失敗しました",
+        "listingActivated": "予約投稿が公開されました",
+        "listingHeld": "予約投稿は保留中です",
+        "listingBlocked": "予約投稿はブロックされました",
         "operatorReply": "サポートからの返信",
         "infoRequested": "サポートが情報を求めています",
         "caseResolved": "ケースが解決しました",

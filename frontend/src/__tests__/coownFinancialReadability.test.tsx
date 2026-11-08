@@ -208,7 +208,6 @@ vi.mock('../components/common/AppIcon', () => {
     AppIcon: (props: Record<string, unknown>) => React.createElement('AppIcon', props),
   };
 });
-
 import { CoOwnOrderBook } from '../components/coown/CoOwnOrderBook';
 import { AssetMarketSection } from '../components/coown/asset-detail/AssetMarketSection';
 import { AssetDetailIdentity } from '../components/coown/asset-detail/AssetDetailIdentity';
@@ -230,7 +229,6 @@ vi.mock('../platform/screenCapture', () => ({ useScreenCaptureProtection: () => 
 vi.mock('../platform/server', () => ({ useInvalidateCoOwnAsset: () => vi.fn() }));
 vi.mock('../analytics/track', () => ({ track: vi.fn() }));
 vi.mock('../lib/apiClient', () => ({ parseApiError: vi.fn() }));
-
 import TradeConfirmScreen from '../screens/TradeConfirmScreen';
 import { CoOwnTradeComposer } from '../components/coown/CoOwnTradeComposer';
 

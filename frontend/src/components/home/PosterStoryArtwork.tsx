@@ -3,8 +3,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Video, ResizeMode } from '../compat/Video';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space, FontFamily } from '../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { isVideoUri } from '../../utils/media';
 import { safeValidateDocument, type CreatorDocument } from '../../creator/core/projectStore/composition';
 import { CreatorCanvas } from '../../creator/studio/CreatorCanvas';
@@ -64,7 +64,7 @@ export const PosterStoryArtwork = React.memo(function PosterStoryArtwork({ story
   const backgroundColor = firstFrame?.backgroundColor ?? colors.surfaceAlt;
   return (
     <View style={[styles.posterTextArtwork, { backgroundColor }]}>
-      <Text style={styles.posterTextArtworkCopy} numberOfLines={5} maxFontSizeMultiplier={2}>
+      <Text style={styles.posterTextArtworkCopy} numberOfLines={5} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {firstFrame?.caption || 'Poster'}
       </Text>
     </View>

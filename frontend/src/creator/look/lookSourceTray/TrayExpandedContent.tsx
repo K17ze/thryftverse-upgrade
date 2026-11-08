@@ -186,7 +186,7 @@ export function TrayExpandedContent({
 
       {/* Item thumbnails — horizontal scroll with draggable cards */}
       {!isSearching && !isSyncing && !isEmpty && !(lastError && activeTab !== 'search' && currentItems.length === 0) && (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.itemScroll}

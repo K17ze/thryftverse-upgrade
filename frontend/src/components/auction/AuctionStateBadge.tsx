@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, LetterSpacing } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -65,7 +65,9 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     backgroundColor: colors.danger,
   },
   label: {
+    // The state word is uppercase by design ("LIVE", "ENDED") — uppercase
+    // chrome gets the measured caps band, not a hand-typed px value.
     fontFamily: TypographyV2.display.fontFamily,
-    letterSpacing: 0.8,
+    letterSpacing: LetterSpacing.caps,
   },
 });

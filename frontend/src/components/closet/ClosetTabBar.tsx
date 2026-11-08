@@ -4,6 +4,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CLOSET_TABS } from '../../hooks/closet/constants';
 import { closetTabLabel, type ClosetTabKey } from '../../domain/closet';
 import { closetStyles, useClosetThemedStyles } from './closetStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 interface ClosetTabBarProps {
   activeTab: ClosetTabKey;
@@ -38,7 +39,7 @@ export function ClosetTabBar({ activeTab, counts, onTabChange }: ClosetTabBarPro
                   isActive && closetStyles.tabLabelActive,
                   isActive && t.tabLabelActive,
                 ]}
-                maxFontSizeMultiplier={2}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
               >
                 {tabLabel}
               </Text>

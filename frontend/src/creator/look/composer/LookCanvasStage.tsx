@@ -10,7 +10,8 @@ import { Control, Elevation, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
-import { CreatorCanvas, type CreatorCanvasProps } from '../../studio/CreatorCanvas';
+import { CreatorCanvas, isFullBleedMediaLayer, type CreatorCanvasProps } from '../../studio/CreatorCanvas';
+import { useLayerPinning } from '../../studio/useLayerPinning';
 import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
 import { TrashZone } from '../../surfaces/TrashZone';
 import { InlineTextEditor } from '../../tools/text/InlineTextEditor';
@@ -130,6 +131,31 @@ export function LookCanvasStage({
       ? ({ ...buildPosterTextLayer(), id: editingTextLayerId } as TextLayer)
       : null
   ), [editingTextLayerId, page]);
+
+  // ── Object pinning (Snap press-and-hold grammar) ──────────────────
+  // Same grammar as the Poster composer: "Pin to object" arms the
+  // selected layer, its next drag hit-tests siblings on the UI thread,
+  // and release over a target commits layer.pin + resolved transform.
+  // Look renders without a playback clock → pins resolve the authored
+  // pose (static), matching evaluateScene's timeMs === undefined path.
+  const pinning = useLayerPinning({
+    page,
+    canvasWidth,
+    canvasHeight,
+    pageDurationMs: page?.durationMs,
+    updateLayer,
+    haptic,
+  });
+  // The floating menu anchors to the primary selection — mirror that
+  // for the pin action's target layer. Base media never pins (it IS
+  // the canvas surface).
+  const pinSelectedLayer = React.useMemo(() => {
+    const id = selectedLayerIds?.[0] ?? selectedLayerId;
+    if (!id) return null;
+    const layer = page?.layers.find((l) => l.id === id) ?? null;
+    return layer && !isFullBleedMediaLayer(layer) ? layer : null;
+  }, [page, selectedLayerId, selectedLayerIds]);
+  const pinMenuActions = pinning.pinMenuActions(pinSelectedLayer);
   return (
     <>
       {/* ── Neutral workspace canvas ───────────────────────────────── */}
@@ -191,6 +217,9 @@ export function LookCanvasStage({
             manipulationActiveSV={manipulationActiveSV}
             onManipulationChange={setIsManipulating}
             isInTrashZoneSV={isInTrashZoneSV}
+            pinArmedLayerId={pinning.pinArmedLayerId}
+            onPinCommit={pinning.handlePinCommit}
+            onPinDisarm={pinning.disarmPin}
           />
 
           {/* Drag-to-trash overlay — fades in during layer drag, highlights
@@ -206,7 +235,7 @@ export function LookCanvasStage({
               Layers sheet (§3.3 gap: "z-order hidden in a sheet"). */}
           <LayerFloatingMenu
             visible={floatingMenuVisible && !isManipulating && !layoutPreviewPage}
-            actions={floatingMenuActions}
+            actions={[...floatingMenuActions, ...pinMenuActions]}
             x={floatingMenuPos.x - canvasHorizontalOffset}
             y={floatingMenuPos.y - canvasVerticalOffset}
             bounds={{ width: canvasWidth, height: canvasHeight }}

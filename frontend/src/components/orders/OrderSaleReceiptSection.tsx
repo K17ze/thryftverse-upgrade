@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AspectRatio, Control, HitSlop, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { MEDIA_STAGE_SURFACE } from '../../constants/colors';
 import { Video, ResizeMode } from '../compat/Video';
 import type {
@@ -110,11 +110,11 @@ function OrderSaleReceiptSectionBase({ receipt, salePriceLabel }: Props) {
     <View style={styles.section}>
       <View style={styles.headerRow}>
         <AppIcon concept="video" size="md" color="textSecondary" decorative />
-        <Text style={[styles.heading, themed.heading]} maxFontSizeMultiplier={2}>
+        <Text style={[styles.heading, themed.heading]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           Won live
         </Text>
       </View>
-      <Text style={[styles.meta, themed.meta]} maxFontSizeMultiplier={2}>
+      <Text style={[styles.meta, themed.meta]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {`“${receipt.sessionTitle}” · sold for ${salePriceLabel} · ${shortDate(receipt.soldAt)}`}
       </Text>
 
@@ -140,7 +140,7 @@ function OrderSaleReceiptSectionBase({ receipt, salePriceLabel }: Props) {
             }}
             accessibilityLabel={`Sale moment from ${receipt.sessionTitle}`}
           />
-          <Text style={[styles.meta, themed.meta]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.meta, themed.meta]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {clip.startSeconds != null && clip.endSeconds != null
               ? `${secondsLabel(clip.startSeconds)}–${secondsLabel(clip.endSeconds)} into the show`
               : 'Sale moment from the show'}
@@ -152,7 +152,7 @@ function OrderSaleReceiptSectionBase({ receipt, salePriceLabel }: Props) {
       ) : (
         <View style={[styles.clipFallback, themed.clipFallback]}>
           <AppIcon name="videocam-off-outline" size="standard" color="textMuted" decorative />
-          <Text style={[styles.meta, themed.meta, styles.clipFallbackText]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.meta, themed.meta, styles.clipFallbackText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {CLIP_STATE_COPY[
               clip.status === 'available' ? 'no_recording' : clip.status
             ]}
@@ -174,13 +174,13 @@ function OrderSaleReceiptSectionBase({ receipt, salePriceLabel }: Props) {
                     isSold ? themed.heading : themed.body,
                     isSold && styles.timelineLabelSold,
                   ]}
-                  maxFontSizeMultiplier={2}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE.content}
                   numberOfLines={1}
                 >
                   {timelineLabel(entry, salePriceLabel)}
                 </Text>
                 {at ? (
-                  <Text style={[styles.timelineTime, themed.meta]} maxFontSizeMultiplier={1.5}>
+                  <Text style={[styles.timelineTime, themed.meta]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
                     {at}
                   </Text>
                 ) : null}
@@ -198,7 +198,7 @@ function OrderSaleReceiptSectionBase({ receipt, salePriceLabel }: Props) {
           accessibilityLabel={`Show all ${receipt.timeline.length} events`}
           style={styles.showAll}
         >
-          <Text style={[styles.showAllText, themed.link]} maxFontSizeMultiplier={2}>
+          <Text style={[styles.showAllText, themed.link]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             Show all {receipt.timeline.length} events
           </Text>
         </Pressable>

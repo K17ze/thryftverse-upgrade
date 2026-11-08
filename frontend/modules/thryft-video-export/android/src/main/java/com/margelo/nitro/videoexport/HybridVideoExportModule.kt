@@ -34,13 +34,17 @@ class HybridVideoExportModule : HybridVideoExportModuleSpec() {
   }
 
   override fun exportVideo(request: VideoExportRequest): Promise<VideoExportResult> {
+    val session = VideoExportSession(request.sessionId)
+    if (!registry.register(session)) {
+      return Promise.async {
+        throw VideoExportException.invalidInput("An export with this session ID is already running.")
+      }
+    }
     return Promise.async {
-      val context = NitroModules.applicationContext
-        ?: throw VideoExportException.unsupported("No application context.")
-      val analysed = VideoExportRequestAnalysis.analyse(request)
-      val session = VideoExportSession(request.sessionId)
-      registry.register(session)
       try {
+        val context = NitroModules.applicationContext
+          ?: throw VideoExportException.unsupported("No application context.")
+        val analysed = VideoExportRequestAnalysis.analyse(request)
         val result = VideoExportPipeline.export(context, analysed, session)
         if (session.cancelled.get()) {
           // A cancellation that arrives after the pipeline finished is still a
@@ -54,7 +58,7 @@ class HybridVideoExportModule : HybridVideoExportModuleSpec() {
         }
         result
       } finally {
-        registry.unregister(request.sessionId)
+        registry.unregister(session)
       }
     }
   }

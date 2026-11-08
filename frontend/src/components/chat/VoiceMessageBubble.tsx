@@ -10,6 +10,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useVoicePlayer } from '../../hooks/chat/useVoicePlayer';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   requestVoicePlaybackUrlOnApi,
   fetchVoiceMessageDetailsOnApi } from '../../services/chatApi';
@@ -62,6 +63,7 @@ export function VoiceMessageBubble({
   moderationState = 'pending',
   accessibilityLabel }: VoiceMessageBubbleProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   const haptic = useHaptic();
   const styles = useMemo(() => createStyles(colors, isMe), [colors, isMe]);
 
@@ -107,10 +109,10 @@ export function VoiceMessageBubble({
       player.setPlaybackUrl(result.playbackUrl, result.expiresIn);
       return result.playbackUrl;
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not load voice');
+      setError(e instanceof Error ? e.message : t('voice.loadError'));
       return null;
     }
-  }, [conversationId, messageId, player]);
+  }, [conversationId, messageId, player, t]);
 
   const handlePress = useCallback(async () => {
     if (moderationState === 'blocked') {
@@ -184,9 +186,11 @@ export function VoiceMessageBubble({
   }, [waveformSamples]);
 
   // scrimText* is white-on-scrim chrome — near-invisible on the light
-  // `brand` isMe bubble in dark mode. Alpha'd textInverse is the on-brand
-  // muted foreground (wave33).
-  const barColor = isMe ? `${colors.textInverse}8C` : colors.textSecondary;
+  // `brand` isMe bubble in dark mode. `onBrandMuted` is the semantic
+  // reduced-alpha on-brand ink (wave33). The incoming side keeps
+  // textSecondary: it sits on the `surfaceAlt` bubble where the standard
+  // secondary ink already measures ≥4.5:1.
+  const barColor = isMe ? colors.onBrandMuted : colors.textSecondary;
   const activeBarColor = isMe ? colors.textInverse : colors.brand;
 
   return (
@@ -196,10 +200,12 @@ export function VoiceMessageBubble({
       hitSlop={HitSlop.around(IconSize.sm)}
       accessibilityLabel={
         accessibilityLabel ??
-        `Voice message, ${formatDuration(fetchedDuration)} long${isPlaying ? ', playing' : ''}`
+        t('voice.voiceMessage', {
+          duration: formatDuration(fetchedDuration),
+          state: isPlaying ? t('voice.statePlaying') : '' })
       }
       accessibilityRole="button"
-      accessibilityHint="Double tap to play or pause. Use actions to seek, change speed, or request transcript."
+      accessibilityHint={t('voice.playHint')}
     >
       <View style={styles.playBtn}>
         {isLoadingUrl ? (
@@ -264,7 +270,7 @@ export function VoiceMessageBubble({
           <Pressable
             onPress={handleCycleSpeed}
             style={styles.speedPill}
-            accessibilityLabel={`Playback speed ${player.playbackRate} times`}
+            accessibilityLabel={t('voice.playbackSpeed', { rate: player.playbackRate })}
             accessibilityRole="button"
           >
             <Text style={styles.speedText}>{player.playbackRate}×</Text>
@@ -292,7 +298,10 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
       width: 32,
       height: 32,
       borderRadius: Radius.full,
-      backgroundColor: isMe ? `${colors.textInverse}26` : colors.surfaceElevated,
+      // On the `brand` bubble the wash is `onBrandSubtle` (reduced-alpha
+      // textInverse); on the incoming `surfaceAlt` bubble the one-step-raised
+      // `surfaceElevated` is the same quiet fill in both themes.
+      backgroundColor: isMe ? colors.onBrandSubtle : colors.surfaceElevated,
       justifyContent: 'center',
       alignItems: 'center' },
     waveform: {
@@ -313,8 +322,9 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
     progressLineTrack: {
       height: 3,
       borderRadius: Radius.full,
-      // TODO: no textSecondarySubtle token available
-      backgroundColor: isMe ? `${colors.textInverse}26` : `${colors.textSecondary}30`,
+      // Same quiet-fill grammar as playBtn: on-brand wash vs one-step-raised
+      // surface on the incoming bubble.
+      backgroundColor: isMe ? colors.onBrandSubtle : colors.surfaceElevated,
       overflow: 'hidden' },
     progressLine: {
       height: 3,
@@ -326,14 +336,13 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
     duration: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
-      color: isMe ? `${colors.textInverse}B8` : colors.textMuted,
+      color: isMe ? colors.onBrandMuted : colors.textMuted,
       fontVariant: ['tabular-nums'] },
     speedPill: {
       paddingHorizontal: Space.xsSm,
       paddingVertical: Space.xxs,
       borderRadius: Radius.full,
-      // TODO: no textSecondarySubtle token available
-      backgroundColor: isMe ? `${colors.textInverse}26` : `${colors.textSecondary}15` },
+      backgroundColor: isMe ? colors.onBrandSubtle : colors.surfaceElevated },
     speedText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

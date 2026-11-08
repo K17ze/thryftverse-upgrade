@@ -1,26 +1,20 @@
 import React, { useMemo } from "react";
 import { HitSlop, LetterSpacing } from '../../theme/designTokens';
-
 import {
   View,
   Text,
   StyleSheet } from "react-native";
-
 import { AnimatedPressable } from "../AnimatedPressable";
 import { AppIcon } from "../common/AppIcon";
-
 import { useAppTheme } from "../../theme/ThemeContext";
 import { useHaptic } from "../../hooks/useHaptic";
 import { Space, Radius, Control, Stroke } from "../../theme/designTokens";
 import { TypographyV2 } from "../../theme/typography.v2";
-
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { describeChatSenderName } from '../../utils/chatSenderName';
-
 import {
   isFirstInCluster as isFirstInClusterHelper,
   isLastInCluster as isLastInClusterHelper } from "../../utils/messageGrouping";
-
 import { MessageBubble } from "./MessageBubble";
 import { LinkPreviewCard, extractFirstUrl } from "./LinkPreviewCard";
 import { ScamWarningCard } from "./ScamWarningCard";
@@ -30,16 +24,13 @@ import {
   ChatCommerceCard,
   isChatCommerceCardMessage,
   type ChatFormatPrice } from "./ChatCommerceCard";
-
 import {
   voteInPollOnApi,
   unvoteInPollOnApi } from "../../services/chatApi";
-
 import {
   type Message,
   formatDateSeparator,
   formatMessageTime } from "../../hooks/chat";
-
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../navigation/types";
 import { IconSize } from '../../theme/iconTokens';

@@ -6,10 +6,10 @@
  * change/remove — no duplicated text actions. Presentation only; pick
  * wiring and upload state stay in the orchestrator via useEditGroupMedia.
  */
-
 import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
@@ -43,6 +43,7 @@ export function EditGroupMediaSection({
   onPickAvatar,
 }: EditGroupMediaSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <>
@@ -57,11 +58,11 @@ export function EditGroupMediaSection({
           onPress={onPickCover}
           disabled={isUploadingCover || isSaving}
           style={styles.coverTarget}
-          scaleValue={0.99}
+          scaleValue={0.985}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel={coverDisplayUri ? 'Change cover photo' : 'Add cover photo'}
-          accessibilityHint="Opens options for camera, gallery, presets and remove"
+          accessibilityLabel={coverDisplayUri ? t('hero.changeCover') : t('create.addCover')}
+          accessibilityHint={t('create.mediaHint')}
           accessibilityState={{ busy: isUploadingCover, disabled: isSaving }}
         >
           {coverDisplayUri ? (
@@ -75,7 +76,7 @@ export function EditGroupMediaSection({
             <View style={[styles.coverPlaceholder, { backgroundColor: colors.surfaceAlt }]}>
               <AppIcon name="image" size="xl" color="textMuted" accessible={false} />
               <Text style={[styles.coverPlaceholderText, { color: colors.textMuted }]}>
-                Add cover photo
+                {t('create.addCover')}
               </Text>
             </View>
           )}
@@ -100,8 +101,8 @@ export function EditGroupMediaSection({
           scaleValue={0.98}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel={avatarDisplayUri ? 'Change group photo' : 'Add group photo'}
-          accessibilityHint="Opens options for camera, gallery, presets and remove"
+          accessibilityLabel={avatarDisplayUri ? t('hero.changePhoto') : t('hero.addPhoto')}
+          accessibilityHint={t('create.mediaHint')}
           accessibilityState={{ busy: isUploadingPhoto, disabled: isSaving }}
         >
           <GroupAvatarMosaic

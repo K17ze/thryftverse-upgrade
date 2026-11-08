@@ -4,17 +4,17 @@ import {
   Text,
   StyleSheet,
   StatusBar,
-  RefreshControl,
   AccessibilityInfo,
   ActivityIndicator,
   TextInput,
   useWindowDimensions } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation/types';
-import { AspectRatio, Control, Elevation, HitSlop, Radius, Space, Stroke, Typography } from '../theme/designTokens';
+import { ChromeGeometry, AspectRatio, Control, Elevation, HitSlop, Radius, Space, Stroke, Typography } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -72,7 +72,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
   const { colors, isDark } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
   // 16px screen padding + 8px gap between cards
-  const CARD_W = (SCREEN_W - Space.xl - Space.sm) / 2;
+  const CARD_W = (SCREEN_W - Space.lg) / 2;
   const CARD_H = CARD_W * (16 / 9);
   const styles = useMemo(() => createStyles(colors, CARD_W), [colors, CARD_W]);
   const { show } = useToast();
@@ -619,7 +619,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
         <View style={styles.searchRow}>
           <View style={styles.searchBar}>
             <AppIcon name="search-outline" size={IconSize.compact} color="textMuted" accessible={false} />
-            <TextInput
+            <TextInput autoCorrect={false} autoCapitalize="none"
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder={t('archive.searchPlaceholder')}
@@ -633,7 +633,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
                 onPress={() => setSearchQuery('')}
                 style={styles.searchClear}
                 activeOpacity={0.7}
-                scaleValue={0.9}
+                scaleValue={0.97}
                 hapticFeedback="light"
                 accessibilityLabel={t('archive.clearSearch')}
                 accessibilityRole="button"
@@ -652,7 +652,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
         numColumns={2}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={isRefreshing}
             onRefresh={() => loadArchive(true)}
             tintColor={colors.brand}
@@ -826,7 +826,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
     paddingTop: Space.xs },
   listContent: {
     paddingHorizontal: Space.md,
-    paddingBottom: Space.xl },
+    paddingBottom: ChromeGeometry.screenBottomInset },
   // Filter segmented control — flat, no card-on-card. Inactive is plain text,
   // active is a filled brand pill (Instagram-style).
   filterRow: {
@@ -945,7 +945,7 @@ function createStyles(colors: ThemeColors, cardW: number) {
   frameCountPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xs - 1,
+    gap: Space.xxsXs,
     alignSelf: 'flex-end',
     backgroundColor: colors.overlay,
     borderRadius: Radius.full,

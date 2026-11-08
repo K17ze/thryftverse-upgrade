@@ -4,14 +4,14 @@
  * orchestrator and the extracted components under cutoutSheet/.
  */
 import { StyleSheet } from 'react-native';
-import { Control, Space, Radius, FontFamily, Stroke, Typography } from '../../../theme/designTokens';
+import { Control, Space, Radius, FontFamily, Stroke, Typography, ZIndex } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { SheetChrome } from '../../../theme/sheetChrome';
 
 export const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    zIndex: 300 },
+    zIndex: ZIndex.modal },
   sheet: {
     position: 'absolute',
     bottom: 0,
@@ -20,7 +20,7 @@ export const styles = StyleSheet.create({
     borderTopLeftRadius: SheetChrome.radius,
     borderTopRightRadius: SheetChrome.radius,
     paddingTop: Space.sm,
-    zIndex: 301,
+    zIndex: ZIndex.modal + 1, // sits on its own backdrop, same stratum
     elevation: 24 },
   grabberWrap: {
     alignItems: 'center',

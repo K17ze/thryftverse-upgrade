@@ -83,9 +83,9 @@ export function HistoryView() {
   const { isGuest, sessionLoading } = useSession();
   const { data, isLoading, isError, refetch } = useWalletData();
   // Live mode reads the canonical wallet ledger — useWalletData only
-  // carries the first window, the feed widens the limit on "load more"
-  // (the endpoint paginates by limit alone). Disabled outside live mode
-  // (the fixture ledger already ships whole inside useWalletData).
+  // carries the first window, the feed pages strictly older rows through
+  // the server-issued keyset cursor on "load more". Disabled outside live
+  // mode (the fixture ledger already ships whole inside useWalletData).
   const isLive = DATA_MODE === 'live';
   const [assetFilter, setAssetFilter] = useState<WalletLedgerAssetFilter>('ALL');
   const txQuery = useWalletTransactions(assetFilter);
@@ -223,8 +223,9 @@ export function HistoryView() {
   };
 
   // "Load more" reveals buffered rows first; once the loaded slice is
-  // exhausted it widens the server-side window (limit grows, capped at
-  // the endpoint's max).
+  // exhausted it asks the server for the next keyset-cursor page (live
+  // mode). Filter changes reset visibleCount and, for the asset rail,
+  // restart the cursor feed at page one via the query key.
   const localRemaining = filtered.length - visible.length;
   const canFetchMore = isLive && txQuery.hasMore;
   const showLoadMore = localRemaining > 0 || canFetchMore;
@@ -354,8 +355,9 @@ export function HistoryView() {
             />
           </div>
 
-          {/* Load More Pagination — local reveal first, then a wider
-              server window via the wallet ledger feed (live mode). */}
+          {/* Load More Pagination — local reveal first, then the next
+              server keyset-cursor page via the wallet ledger feed (live
+              mode). */}
           {showLoadMore ? (
             <div className="mt-6 flex justify-center px-4 sm:px-6">
               <Button

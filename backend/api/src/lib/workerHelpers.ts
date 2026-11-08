@@ -180,7 +180,7 @@ export function mapEventToPushCategory(eventType: string): NotificationPushCateg
 
   // Creator scheduled-publication outcomes and internal ops alerts are
   // controllable system traffic — gated by news.
-  if (eventType.startsWith('scheduled_publication_')) return 'news';
+  if (eventType.startsWith('scheduled_publication_') || eventType.startsWith('listing_scheduled_') || eventType === 'listing_auto_relisted') return 'news';
   if (eventType === 'ops_alert') return 'news';
 
   // Generic and safety map to news (controllable, non-critical)
@@ -295,7 +295,7 @@ export function mapEventTypeToChannelId(eventType: string): string {
   if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auctions';
   if (eventType === 'chat_message' || eventType.startsWith('support.')) return 'messages';
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started') return 'social';
-  if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType.startsWith('offer_') || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_')) return 'news';
+  if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType.startsWith('offer_') || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_') || eventType.startsWith('listing_scheduled_') || eventType === 'listing_auto_relisted') return 'news';
   if (eventType === 'resolution_opened' || eventType === 'resolution_status_changed') return 'orders';
   // Smart Sell decisions ride the orders channel — mirrors the index.ts
   // copy of this mapper.
@@ -361,7 +361,7 @@ export function mapEventTypeToInterruptionLevel(eventType: string): 'passive' | 
   if (eventType === 'auction_bid') return 'passive';
   // Successful scheduled publishes are FYI; blocked/failed stay 'active'
   // because the creator needs to intervene.
-  if (eventType === 'scheduled_publication_success') return 'passive';
+  if (eventType === 'scheduled_publication_success' || eventType === 'listing_scheduled_activated' || eventType === 'listing_auto_relisted') return 'passive';
 
   // Active: default for most commerce events
   return 'active';
@@ -387,7 +387,7 @@ export function mapEventTypeToRelevanceScore(eventType: string): number {
   // Go-live alerts are ephemeral — rank with chat so summary surfaces them.
   if (eventType === 'live_started') return 0.6;
   if (eventType === 'price_drop') return 0.4;
-  if (eventType.startsWith('review_') || eventType.startsWith('scheduled_publication_')) return 0.3;
+  if (eventType.startsWith('review_') || eventType.startsWith('scheduled_publication_') || eventType.startsWith('listing_scheduled_') || eventType === 'listing_auto_relisted') return 0.3;
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller') return 0.2;
   return 0.1; // generic / unknown
 }
@@ -415,6 +415,34 @@ const CRITICAL_EVENT_TYPES = new Set([
 
 export function isCriticalEventType(eventType: string): boolean {
   return CRITICAL_EVENT_TYPES.has(eventType);
+}
+
+export interface NotificationPushPreferenceDecision {
+  shouldPush: boolean;
+  suppressionReason: 'unmapped_event_type' | 'master_paused' | 'preference' | null;
+}
+
+/** Resolve the shared push gate for fresh inserts and idempotent retries. */
+export function resolveNotificationPushPreference(input: {
+  eventType: string;
+  pushCategory: string | null;
+  masterEnabled?: boolean;
+  categoryEnabled?: boolean;
+  forcePush?: boolean;
+}): NotificationPushPreferenceDecision {
+  if (!input.pushCategory) {
+    return { shouldPush: false, suppressionReason: 'unmapped_event_type' };
+  }
+  if (input.forcePush === true && isCriticalEventType(input.eventType)) {
+    return { shouldPush: true, suppressionReason: null };
+  }
+  if (input.masterEnabled === false) {
+    return { shouldPush: false, suppressionReason: 'master_paused' };
+  }
+  if (input.categoryEnabled === false) {
+    return { shouldPush: false, suppressionReason: 'preference' };
+  }
+  return { shouldPush: true, suppressionReason: null };
 }
 
 // ─── API error helpers ─────────────────────────────────────────────────────

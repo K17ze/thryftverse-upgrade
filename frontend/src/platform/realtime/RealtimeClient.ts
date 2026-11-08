@@ -2,7 +2,11 @@
  * RealtimeClient — frontend WebSocket client for the Thryftverse realtime system.
  *
  * Connects to the backend's `/realtime/ws` endpoint and provides:
- *   - Automatic reconnection with exponential backoff + jitter
+ *   - Automatic reconnection with exponential backoff + jitter that never
+ *     gives up: after MAX_RECONNECT_ATTEMPTS it drops to a slow jittered
+ *     floor interval (RECONNECT_FLOOR_DELAY_MS) and keeps retrying
+ *   - Connect-attempt timeout so a half-open handshake can't wedge the
+ *     client in 'reconnecting' forever
  *   - Per-topic sequence tracking for gap detection
  *   - Automatic gap replay on reconnect (via `/realtime/replay`)
  *   - Dynamic topic subscription / unsubscription
@@ -47,6 +51,27 @@ const DEFAULT_RECONNECT_BASE_DELAY_MS = 500;
 const DEFAULT_RECONNECT_MAX_DELAY_MS = 30_000;
 const DEFAULT_HEARTBEAT_TIMEOUT_MS = 75_000;
 const MAX_RECONNECT_ATTEMPTS = 50;
+/**
+ * After the exponential backoff phase exhausts MAX_RECONNECT_ATTEMPTS, the
+ * client keeps retrying at this floor interval instead of giving up. Realtime
+ * must recover on its own when the backend/network does — relying on an
+ * unrelated auth poll to notice a 'disconnected' state couples two failure
+ * domains and silently removes the retry path.
+ */
+const RECONNECT_FLOOR_DELAY_MS = 60_000;
+/**
+ * A socket that never reaches OPEN (half-open TCP / stalled WS handshake)
+ * is dropped after this window so the backoff schedule can retry it. The
+ * heartbeat timer only arms on `open`, so without this a stuck CONNECTING
+ * socket would sit in 'reconnecting' forever.
+ */
+const CONNECT_TIMEOUT_MS = 30_000;
+/**
+ * Gap-check/replay fetches are bounded by this timeout. A hung (not refused)
+ * connection must abort rather than leave the check pending forever and
+ * stall sequence-gap detection while the socket itself stays healthy.
+ */
+const GAP_CHECK_TIMEOUT_MS = 10_000;
 
 // ── Utility ────────────────────────────────────────────────────────
 
@@ -58,6 +83,15 @@ function computeBackoffDelay(
 ): number {
   const exponential = Math.min(baseMs * Math.pow(2, attempt), maxMs);
   return Math.floor(exponential * Math.random());
+}
+
+/**
+ * Slow-floor retry delay used once the exponential phase is exhausted:
+ * 50–100% of the floor interval, jittered so a fleet of clients does not
+ * resynchronise their reconnects on the same recovery window.
+ */
+function computeFloorDelay(floorMs: number): number {
+  return Math.floor(floorMs * (0.5 + Math.random() * 0.5));
 }
 
 /** Convert an HTTP API base URL to a WebSocket URL. */
@@ -90,6 +124,7 @@ export class RealtimeClient {
   private state: RealtimeConnectionState = 'idle';
   private reconnectAttempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
   private heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
   private isIntentionallyClosed = false;
 
@@ -136,9 +171,16 @@ export class RealtimeClient {
     return Array.from(this.subscribedTopics);
   }
 
-  /** Open the WebSocket connection. No-op if already connected. */
+  /** Open the WebSocket connection. No-op if already connected or a
+   *  (re)connect attempt is already scheduled/in flight — 'reconnecting' is
+   *  guarded too so external connect() calls (e.g. the provider's auth poll)
+   *  cannot bypass the backoff/floor cadence with an immediate extra socket. */
   async connect(): Promise<void> {
-    if (this.state === 'connected' || this.state === 'connecting') {
+    if (
+      this.state === 'connected' ||
+      this.state === 'connecting' ||
+      this.state === 'reconnecting'
+    ) {
       return;
     }
     this.isIntentionallyClosed = false;
@@ -288,6 +330,7 @@ export class RealtimeClient {
 
     socket.onopen = () => {
       this.reconnectAttempt = 0;
+      this.clearConnectTimer();
       this.setState('connected');
       this.startHeartbeatTimer();
       // The server sends a 'connected' event with the confirmed topic list.
@@ -305,7 +348,15 @@ export class RealtimeClient {
     };
 
     socket.onclose = (event: CloseEvent) => {
+      // A socket that is no longer the tracked one (dropped by forceClose or
+      // replaced) reports its close late — its reconnect was already
+      // scheduled. Processing it again would double-count the attempt and
+      // stack reconnect timers.
+      if (this.ws !== socket) {
+        return;
+      }
       this.ws = null;
+      this.clearConnectTimer();
       this.clearHeartbeatTimer();
       this.subscribedTopics.clear();
 
@@ -322,20 +373,36 @@ export class RealtimeClient {
 
       this.scheduleReconnect();
     };
+
+    // Bound the CONNECTING window: the heartbeat timer only arms on `open`,
+    // so a half-open handshake would otherwise sit in 'reconnecting' forever
+    // now that connect() no longer bypasses the retry cadence.
+    this.startConnectTimer();
   }
 
   private scheduleReconnect(): void {
     if (this.isIntentionallyClosed) return;
-    if (this.reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) {
-      this.setState('disconnected');
-      return;
+
+    // Collapse duplicate schedules — back-to-back failure signals (e.g. a
+    // socket close racing a heartbeat force-close) must not stack timers.
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
     }
 
-    const delay = computeBackoffDelay(
-      this.reconnectAttempt,
-      this.config.reconnectBaseDelayMs,
-      this.config.reconnectMaxDelayMs,
-    );
+    // Bounded backoff that never gives up. While attempts remain, the delay
+    // is full-jitter exponential backoff capped at reconnectMaxDelayMs.
+    // Once MAX_RECONNECT_ATTEMPTS is exhausted the client drops to a slow
+    // jittered floor interval and keeps retrying — the socket recovers on
+    // its own as soon as the backend/network does.
+    const delay =
+      this.reconnectAttempt < MAX_RECONNECT_ATTEMPTS
+        ? computeBackoffDelay(
+            this.reconnectAttempt,
+            this.config.reconnectBaseDelayMs,
+            this.config.reconnectMaxDelayMs,
+          )
+        : computeFloorDelay(RECONNECT_FLOOR_DELAY_MS);
     this.reconnectAttempt += 1;
     this.setState('reconnecting');
 
@@ -507,22 +574,46 @@ export class RealtimeClient {
     }
   }
 
-  private async fetchSequenceCheck(
+  private fetchRealtimeEndpoint<T>(
+    url: string,
+    token: string,
+    notOk: () => T,
+  ): Promise<T> {
+    // AbortController-backed timeout matching the apiClient transport
+    // pattern — the signal stays armed through the body read so a stalled
+    // response can't leave the gap check pending forever. AbortSignal.timeout
+    // is not guaranteed on Hermes, hence the explicit controller.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), GAP_CHECK_TIMEOUT_MS);
+    return (async () => {
+      try {
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          return notOk();
+        }
+        return (await response.json()) as T;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    })();
+  }
+
+  private fetchSequenceCheck(
     topic: string,
     token: string,
   ): Promise<SequenceCheckResult> {
     const url = `${this.config.apiUrl}/realtime/seq?topic=${encodeURIComponent(topic)}`;
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!response.ok) {
-      return { ok: false, topic, seq: 0 };
-    }
-    const data = (await response.json()) as SequenceCheckResult;
-    return data;
+    return this.fetchRealtimeEndpoint<SequenceCheckResult>(url, token, () => ({
+      ok: false,
+      topic,
+      seq: 0,
+    }));
   }
 
-  private async fetchReplay(
+  private fetchReplay(
     topic: string,
     fromSeq: SequenceNumber,
     token: string,
@@ -530,14 +621,13 @@ export class RealtimeClient {
     const url =
       `${this.config.apiUrl}/realtime/replay` +
       `?topic=${encodeURIComponent(topic)}&fromSeq=${fromSeq}`;
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!response.ok) {
-      return { ok: false, topic, canReplay: false, currentSeq: 0, events: [] };
-    }
-    const data = (await response.json()) as ReplayResult;
-    return data;
+    return this.fetchRealtimeEndpoint<ReplayResult>(url, token, () => ({
+      ok: false,
+      topic,
+      canReplay: false,
+      currentSeq: 0,
+      events: [],
+    }));
   }
 
   // ── Internal: control messages ───────────────────────────────────
@@ -575,18 +665,43 @@ export class RealtimeClient {
     }
   }
 
-  private forceClose(): void {
-    if (this.ws) {
+  private forceClose(reason: 'heartbeat_timeout' | 'connect_timeout' = 'heartbeat_timeout'): void {
+    // Detach before close: a synchronously-dispatched onclose must see the
+    // socket as already dropped so it doesn't schedule a second reconnect.
+    const socket = this.ws;
+    this.ws = null;
+    if (socket) {
       try {
-        this.ws.close(4000, 'heartbeat_timeout');
+        socket.close(4000, reason);
       } catch {
         // Ignore.
       }
-      this.ws = null;
     }
+    this.clearConnectTimer();
     this.clearHeartbeatTimer();
     this.subscribedTopics.clear();
     this.scheduleReconnect();
+  }
+
+  // ── Internal: connect-attempt timeout ─────────────────────────────
+
+  private startConnectTimer(): void {
+    this.clearConnectTimer();
+    this.connectTimer = setTimeout(() => {
+      this.connectTimer = null;
+      // The socket never reached OPEN — a half-open TCP/WS handshake. Drop
+      // it so the bounded backoff schedule retries; the heartbeat timer
+      // only arms on `open`, so this is the only guard for the CONNECTING
+      // window.
+      this.forceClose('connect_timeout');
+    }, CONNECT_TIMEOUT_MS);
+  }
+
+  private clearConnectTimer(): void {
+    if (this.connectTimer) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
+    }
   }
 
   // ── Internal: state & timers ─────────────────────────────────────
@@ -605,6 +720,7 @@ export class RealtimeClient {
 
   private clearTimers(): void {
     this.clearHeartbeatTimer();
+    this.clearConnectTimer();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

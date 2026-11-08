@@ -18,7 +18,7 @@ export function createConvertStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: colors.background },
 
     skeletonContainer: {
-      paddingHorizontal: Space.md + Space.xs,
+      paddingHorizontal: Space.mdLg,
       paddingTop: Space.md },
 
     header: {
@@ -56,7 +56,7 @@ export function createConvertStyles(colors: ThemeColors) {
     stepIndicatorRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: Space.md + Space.xs,
+      paddingHorizontal: Space.mdLg,
       paddingVertical: Space.smPlus,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
@@ -87,7 +87,7 @@ export function createConvertStyles(colors: ThemeColors) {
 
     content: {
       flex: 1,
-      paddingHorizontal: Space.md + Space.xs },
+      paddingHorizontal: Space.mdLg },
 
     // -- Hero balance (flat, no card or decorative icon circle) --
     balanceBlock: {
@@ -113,7 +113,7 @@ export function createConvertStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: Space.xl + Space.xl - 8,
-      marginBottom: Space.sm + Space.xs },
+      marginBottom: Space.smMd },
     amountSuffix: {
       fontSize: TypographyV2.priceHero.size + 12,
       fontFamily: TypographyV2.priceHero.fontFamily,
@@ -178,7 +178,7 @@ export function createConvertStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.metaCopy.lineHeight,
       fontFamily: TypographyV2.metaCopy.fontFamily,
       letterSpacing: TypographyV2.metaCopy.letterSpacing,
-      marginTop: Space.sm + Space.xs },
+      marginTop: Space.smMd },
     rateTimestampRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -270,7 +270,7 @@ export function createConvertStyles(colors: ThemeColors) {
       maxWidth: 320 },
     footer: {
       paddingVertical: Space.mdLg,
-      paddingHorizontal: Space.md + Space.xs,
+      paddingHorizontal: Space.mdLg,
       borderTopWidth: Stroke.standard,
       borderTopColor: colors.border,
       backgroundColor: colors.background },
@@ -287,7 +287,7 @@ export function createConvertStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.body.fontFamily,
       fontVariant: ['tabular-nums'] },
     secondaryBtn: {
-      height: Space.xl + 8,
+      height: Space.xlXxl,
       borderRadius: Space.lg + 4,
       alignItems: 'center',
       justifyContent: 'center' } });

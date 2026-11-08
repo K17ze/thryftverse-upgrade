@@ -39,7 +39,7 @@ export function createFilterStyles(colors: ThemeColors) {
   // single owner; a sheet does not redraw the handle from local numbers.
   handleContainer: {
     alignItems: 'center',
-    paddingTop: Space.sm + Space.xxs,
+    paddingTop: Space.smPlus,
     paddingBottom: SheetChrome.handle.bottomPadding },
   // Fill is set by the header (border in dark, 20% black in light) matching the
   // house BottomSheet.
@@ -468,7 +468,7 @@ export function createFilterStyles(colors: ThemeColors) {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textMuted,
-    marginTop: Space.md + Space.xs },
+    marginTop: Space.mdLg },
   // Per-facet clear — the refinement panel's section-level Reset affordance
   // (search_result_filter_custom_price_evolved reset_button): a quiet text
   // action, never a contained button.

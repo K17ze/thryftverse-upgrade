@@ -219,6 +219,7 @@ export async function configureEmbedder(
         Authorization: `Bearer ${apiKey ?? ''}`,
       },
       body: JSON.stringify({ default: embedderConfig }),
+      signal: AbortSignal.timeout(MEILI_REQUEST_TIMEOUT_MS),
     },
   );
   if (!response.ok) {
@@ -498,6 +499,12 @@ const CATCH_UP_MAX_BATCHES = 500;
 const REINDEX_LEASE_NAME = 'search_reindex_global';
 const REINDEX_LEASE_TTL_MS = 5 * 60_000;
 const REINDEX_LEASE_HEARTBEAT_MS = 30_000;
+/**
+ * Per-request ceiling for raw Meilisearch HTTP calls in this module — the
+ * reindex polls and settings writes must abort on their own rather than
+ * hang a worker indefinitely (audit P2-2).
+ */
+const MEILI_REQUEST_TIMEOUT_MS = 15_000;
 
 export interface BlueGreenReindexResult {
   ok: boolean;
@@ -648,6 +655,7 @@ async function fetchMeiliTaskStatus(
   try {
     const response = await fetch(`${url}/tasks/${taskUid}`, {
       headers: { Authorization: `Bearer ${apiKey ?? ''}` },
+      signal: AbortSignal.timeout(MEILI_REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
       return null;
@@ -834,6 +842,7 @@ async function stagedEmbedderNames(
 ): Promise<string[] | null> {
   const response = await fetch(`${url}/indexes/${indexUid}/settings/embedders`, {
     headers: { Authorization: `Bearer ${apiKey ?? ''}` },
+    signal: AbortSignal.timeout(MEILI_REQUEST_TIMEOUT_MS),
   });
   if (!response.ok) {
     return null;

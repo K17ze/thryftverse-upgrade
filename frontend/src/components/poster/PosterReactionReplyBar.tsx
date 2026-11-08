@@ -313,7 +313,7 @@ export function PosterReactionReplyBar({
       {/* Quick reply suggestion chips.
           Horizontal scroll of tappable chips above the input for fast engagement. */}
       {showQuickReplies && allowReplies && (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.quickRepliesRow}
@@ -346,7 +346,7 @@ export function PosterReactionReplyBar({
           <AnimatedPressable
             onPress={toggleReactions}
             style={styles.iconBtn}
-            scaleValue={0.88}
+            scaleValue={0.97}
             activeOpacity={0.8}
             hapticFeedback="light"
             accessibilityLabel={t('replyBar.showReactions')}
@@ -519,7 +519,7 @@ function ReactionButton({
         styles.reactionBtn,
         isActive && styles.reactionActive,
       ]}
-      scaleValue={0.82}
+      scaleValue={0.97}
       activeOpacity={0.7}
       hapticFeedback="light"
       accessibilityLabel={t('replyBar.reactionA11y', { reaction: reaction.label })}

@@ -1,9 +1,11 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-
 import { AppIconButton } from '../common/AppIconButton';
 import { FlagshipNavigationRow } from '../flagship/FlagshipNavigationRow';
+import { useAppTheme } from '../../theme/ThemeContext';
+import { Radius } from '../../theme/designTokens';
+import { useSavedSearchAlerts } from '../../hooks/useSavedSearchAlerts';
 import type { BrowseStyles } from './browseStyles';
 
 interface BrowseHeaderProps {
@@ -52,12 +54,17 @@ export function BrowseHeader({
             onPress={() => navigation.navigate('PulseFeed')}
             accessibilityLabel="Pulse feed"
           />
-          <AppIconButton
-            name="bookmark"
-            variant="outline"
-            onPress={() => navigation.navigate('SavedSearches')}
-            accessibilityLabel="Saved searches"
-          />
+          {/* Depop DEP-053: the saved-search toolbar affordance carries a
+              highlight dot when a saved search has new matches — the same
+              "N new" signal the SavedSearchesScreen rows badge. */}
+          <SavedSearchAlertDot>
+            <AppIconButton
+              name="bookmark"
+              variant="outline"
+              onPress={() => navigation.navigate('SavedSearches')}
+              accessibilityLabel="Saved searches"
+            />
+          </SavedSearchAlertDot>
           <AppIconButton
             name="search"
             onPress={() => navigation.navigate('UnifiedDiscovery')}
@@ -83,5 +90,40 @@ export function BrowseHeader({
       />
 
     </>
+  );
+}
+
+/**
+ * Wraps the saved-searches entry point with Depop DEP-053's
+ * `savedSearchHighlight` affordance: a small brand dot while any alert-enabled
+ * saved search has new matches. The dot is decorative — the button's
+ * accessibility label stays "Saved searches" (the count itself is announced on
+ * the SavedSearchesScreen rows, which is the detail surface).
+ */
+function SavedSearchAlertDot({ children }: { children: React.ReactNode }) {
+  const { colors } = useAppTheme();
+  const alertResults = useSavedSearchAlerts();
+  const hasNew = alertResults.some((r) => r.newMatches > 0);
+  return (
+    <View>
+      {children}
+      {hasNew ? (
+        <View
+          pointerEvents="none"
+          accessible={false}
+          style={{
+            position: 'absolute',
+            top: 4,
+            right: 4,
+            width: 8,
+            height: 8,
+            borderRadius: Radius.sm,
+            backgroundColor: colors.brand,
+            borderWidth: 1.5,
+            borderColor: colors.background,
+          }}
+        />
+      ) : null}
+    </View>
   );
 }

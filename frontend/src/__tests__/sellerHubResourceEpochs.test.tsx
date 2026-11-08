@@ -58,7 +58,6 @@ vi.mock('../store/useStore', () => {
   useStore.getState = () => storeState;
   return { useStore };
 });
-
 import { useSellerHubResources } from '../hooks/useSellerHubResources';
 
 // ── The returns signal — a value the test flips to simulate a notice arriving ──

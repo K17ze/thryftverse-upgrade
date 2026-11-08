@@ -20,7 +20,6 @@ import {
   normalizedRoutePath,
   type ApiVersion,
 } from './lib/apiVersioning.js';
-import { validateCompositionDocument } from './lib/compositionValidation.js';
 import { settleCreatorEarningEntries } from './lib/creatorPayoutSettlement.js';
 import {
   loadPublishedSellerPolicies,
@@ -83,6 +82,8 @@ import {
   resolveCountryPricingQuote,
   resolveCountryPricingQuoteByCurrency,
   resolveInternalFxRate,
+  resolveCoOwnSettlementRateContext,
+  computeCoOwnSettlementUnits,
   setInternalFxRate,
   getOnezeAnchorConfig,
   setOnezeAnchorConfig,
@@ -262,8 +263,14 @@ import {
   createOtpauthUrl,
   generateRecoveryCodes,
   generateTotpSecret,
-  verifyTotp,
+  matchTotpCounter,
 } from './lib/totp.js';
+import {
+  clearTotpFailures,
+  consumeTotpCounter,
+  isTotpLockedOut,
+  recordTotpFailure,
+} from './lib/totpGuard.js';
 import {
   createShipment,
   getShippingQuotes,
@@ -342,22 +349,21 @@ import {
   type ListingMediaItem,
 } from './lib/media/listingMediaProjection.js';
 import {
-  mediaAssetPlaceholderByIdSql,
-  projectMediaPlaceholder,
-  type MediaPlaceholderSource,
-} from './lib/media/mediaPlaceholder.js';
-import {
   resolveProxyBidPlan,
   evaluateBidRetractionWindow,
   resolvePostRetractionResolution,
+  resolvePostRetractionIncrementGbp,
   BID_RETRACTION_REASONS,
   SELLER_BID_CANCEL_REASON,
+  resolveEffectiveBidIncrementGbp,
+  resolveMinimumNextBidGbp,
 } from './lib/auctionProxyBidding.js';
 import {
   evaluatePreBidPlacement,
   evaluatePreBidCancellation,
   foldDueAuctionPreBids,
 } from './lib/auctionPreBids.js';
+import { maskBidderHandle } from './lib/bidderMask.js';
 import {
   readDatabaseNow,
   resolveCanonicalLifecycle,
@@ -393,6 +399,7 @@ import {
   processAuctionOutboxBatch,
   processVendorSyncJob,
   reconcileMediaIngestJobs,
+  processPushQueueJob,
   expireStaleMultipartSessions,
   sweepOrphanedUploadIntents,
 } from './workers/handlers/index.js';
@@ -466,6 +473,7 @@ import { registerMoodboardRoutes } from './routes/moodboards.js';
 import { registerConversationalSearchRoutes } from './routes/conversationalSearch.js';
 import { registerVisualSearchRoutes } from './routes/visualSearch.js';
 import { registerPosterRoutes } from './routes/posters.js';
+import { registerPosterStoryRoutes } from './routes/posterStories.js';
 import { registerLookRoutes } from './routes/looks.js';
 import { registerSearchExtendedRoutes } from './routes/searchExtended.js';
 import { registerOracleRoutes } from './routes/oracle.js';
@@ -552,6 +560,8 @@ import {
   calculatePlatformChargeGbp as libCalculatePlatformChargeGbp,
   computeCheckoutOrderPricing,
   decidePostageCharge,
+  isDirectMarketplaceCheckoutSnapshot,
+  orderQuantityFromSnapshot,
   penceToGbp,
   postageBreakdownFromSnapshot,
   postageBreakdownSnapshot,
@@ -870,15 +880,29 @@ const userRateLimitHook = async (request: FastifyRequest, reply: FastifyReply) =
 
 // â”€â”€ Production auth gate for /documentation and /metrics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // In production, the Swagger UI (/documentation) and Prometheus metrics
-// (/metrics) endpoints expose operational detail that must not be publicly
-// accessible. When ADMIN_TOKEN is configured, requests must present it as a
-// Bearer token. In development the gate is skipped entirely.
+// (/metrics, /metrics/slo) endpoints expose operational detail that must
+// not be publicly accessible. When ADMIN_TOKEN is configured, requests must
+// present it as a Bearer token. When it is NOT configured the gate fails
+// closed (503) — these surfaces are never silently public in production.
+// In development the gate is skipped entirely.
 const isProduction = process.env.NODE_ENV === 'production';
+if (isProduction && !process.env.ADMIN_TOKEN) {
+  app.log.error(
+    'ADMIN_TOKEN is not set in production — /documentation, /metrics and /metrics/slo will return 503 until it is configured',
+  );
+}
 const docsAuthHook = async (request: FastifyRequest, reply: FastifyReply) => {
   if (!isProduction) return; // Allow in development
   const authHeader = request.headers.authorization;
   const expectedToken = process.env.ADMIN_TOKEN;
-  if (!expectedToken) return; // If no token configured, allow (with warning)
+  if (!expectedToken) {
+    reply.code(503).send({
+      ok: false,
+      error: 'Ops surface disabled: ADMIN_TOKEN is not configured',
+      code: 'OPS_SURFACE_DISABLED',
+    });
+    return;
+  }
   if (authHeader !== `Bearer ${expectedToken}`) {
     reply.code(401).send({ error: 'Unauthorized' });
   }
@@ -6962,6 +6986,7 @@ async function createGatewayPaymentIntent(input: {
         },
         meta: toStripeMetadata(baseMetadata),
       }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
@@ -7004,6 +7029,7 @@ async function createGatewayPaymentIntent(input: {
         },
         metadata: toStripeMetadata(baseMetadata),
       }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
@@ -7253,6 +7279,7 @@ async function createGatewayRefund(input: {
           Authorization: `Bearer ${config.flutterwaveSecretKey}`,
           'Content-Type': 'application/json',
         },
+        signal: AbortSignal.timeout(10_000),
       }
     );
     if (!lookupResponse.ok) {
@@ -7288,6 +7315,7 @@ async function createGatewayRefund(input: {
           comments: input.reason ?? `Thryftverse refund ${input.intentId}`,
           meta: toStripeMetadata(refundMetadata),
         }),
+        signal: AbortSignal.timeout(10_000),
       }
     );
     if (!refundResponse.ok) {
@@ -7335,6 +7363,7 @@ async function createGatewayRefund(input: {
         reason: input.reason ?? `Thryftverse refund ${input.intentId}`,
         metadata: toStripeMetadata(refundMetadata),
       }),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!refundResponse.ok) {
       throw createApiError(
@@ -7761,6 +7790,7 @@ async function settlePaymentIntent(
       postage_fee_gbp: number | string;
       total_gbp: number | string;
       shipping_carrier_id: string | null;
+      quote_snapshot: Record<string, unknown> | null;
     }>(
       `
         UPDATE orders
@@ -7795,12 +7825,17 @@ async function settlePaymentIntent(
           postage_fee_gbp,
           total_gbp
           ,shipping_carrier_id
+          ,quote_snapshot
       `,
       [updatedIntent.order_id]
     );
 
     const paidOrder = paidOrderResult.rows[0];
     if (paidOrder) {
+      // Exactly-once stock consumption: runs only inside the matched-paid
+      // branch, so idempotent settle replays and terminal intents can
+      // never decrement twice.
+      await decrementListingStockForPaidOrder(client, paidOrder);
       // O3: the remote_check verdict clock starts at paid — two business
       // days from orders.paid_at. WHERE sla_due_at IS NULL keeps repeats
       // no-ops (idempotent settle replays never shift the deadline).
@@ -8114,6 +8149,46 @@ async function settlePaymentIntent(
  * leaving the order stuck in 'created' with its listing reservation held
  * (a zombie order the buyer/seller could never act on).
  */
+/**
+ * Exactly-once stock decrement for a paid order.
+ *
+ * The order-status trigger marks the listing 'sold' on the created→paid
+ * transition (single-unit model). For direct marketplace checkouts the
+ * buyer may have taken fewer units than the shelf holds, so this helper
+ * applies the frozen quote_snapshot quantity under GREATEST(0, …) — the
+ * column CHECK can never be violated — and returns the listing to 'active'
+ * only when stock remains AND the order came from the quantity-aware
+ * direct checkout path. Auction wins, accepted offers and live-lot buys
+ * keep the trigger's terminal 'sold' semantics.
+ *
+ * Called from both paid-transition paths (provider settlement and the
+ * admin manual-pay route) so a manual settle cannot skip stock.
+ */
+async function decrementListingStockForPaidOrder(
+  client: DbQueryable,
+  order: { listing_id: string; quote_snapshot: unknown },
+): Promise<void> {
+  const quantity = orderQuantityFromSnapshot(order.quote_snapshot);
+  const directMarketplace = isDirectMarketplaceCheckoutSnapshot(order.quote_snapshot);
+  await client.query(
+    `
+      UPDATE listings
+      SET quantity_available = GREATEST(0, quantity_available - $2),
+          status = CASE
+            WHEN status = 'sold' AND $3::boolean AND quantity_available - $2 > 0 THEN 'active'
+            ELSE status
+          END,
+          pause_source = CASE
+            WHEN status = 'sold' AND $3::boolean AND quantity_available - $2 > 0 THEN NULL
+            ELSE pause_source
+          END,
+          updated_at = NOW()
+      WHERE id = $1
+    `,
+    [order.listing_id, quantity, directMarketplace]
+  );
+}
+
 async function markIntentFailed(
   db: DbQueryable,
   intentId: string,
@@ -8941,7 +9016,10 @@ async function queryProviderIntentStatus(
       const txRef = ref ?? intent.id;
       const response = await fetch(
         `https://api.flutterwave.com/v3/transactions?tx_ref=${encodeURIComponent(txRef)}`,
-        { headers: { Authorization: `Bearer ${config.flutterwaveSecretKey}` } }
+        {
+          headers: { Authorization: `Bearer ${config.flutterwaveSecretKey}` },
+          signal: AbortSignal.timeout(10_000),
+        }
       );
       if (!response.ok) {
         return 'query_failed';
@@ -8961,6 +9039,7 @@ async function queryProviderIntentStatus(
     if (intent.gateway_id === 'tap_gulf' && config.tapSecretKey && ref && ref.startsWith('chg_')) {
       const response = await fetch(`https://api.tap.company/v2/charges/${encodeURIComponent(ref)}`, {
         headers: { Authorization: `Bearer ${config.tapSecretKey}` },
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) {
         return 'query_failed';
@@ -10631,6 +10710,7 @@ const NOTIFICATION_EVENT_TYPES = [
   // this comment — the contract test scans the whole array source.)
   'order_delivery_failed', 'order_parcel_lost', 'order_parcel_damaged',
   'resolution_opened', 'resolution_status_changed',
+  'support_case_opened',
   'review_received', 'chat_message', 'payout_processed', 'refund_completed',
   'price_drop', 'saved_search_match',
   'offer_created', 'offer_countered', 'offer_accepted', 'offer_declined',
@@ -10639,6 +10719,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'auction_bid', 'auction_prebid', 'auction_cancelled', 'auction_reserve_not_met',
   'auction_sold_awaiting_payment', 'auction_payment_expired', 'auction_sold',
   'auction_bid_retracted',
+  'auction_started', 'auction_lost',
   'order_verification_verdict', 'order_verification_decision_required',
   'order_verification_sla_breached', 'order_verification_refund_initiated',
   'new_follower', 'new_listing_from_followed_seller',
@@ -10646,9 +10727,16 @@ const NOTIFICATION_EVENT_TYPES = [
   'payment_failed', 'dispatch_extension_proposed', 'dispatch_extension_responded',
   'review_response_received', 'review_moderated',
   'scheduled_publication_success', 'scheduled_publication_blocked', 'scheduled_publication_failed',
+  'listing_auto_relisted', 'listing_scheduled_activated',
+  'listing_scheduled_held', 'listing_scheduled_blocked',
   'support.operator_reply', 'support.information_requested', 'support.case_resolved',
+  'support.appeal_requested', 'support.resolution_accepted',
   'coown_buyout_accepted', 'coown_verification_demanded', 'coown_verification_responded',
   'coown_price_alert_triggered', 'coown_drip_receipt',
+  'coown_order_filled', 'coown_order_partially_filled', 'coown_order_cancelled',
+  'coown_order_expired', 'coown_order_rejected',
+  'coown_syndicate_funded', 'coown_syndicate_executed', 'coown_syndicate_dissolved',
+  'coown_buyout_opened', 'coown_buyout_expired', 'coown_buyout_settled',
   'ops_alert',
   'safety_outcome',
   'generic',
@@ -11088,244 +11176,6 @@ async function queueRefundCompletedNotification(input: {
   }
 }
 
-async function processPushQueueJob(job: {
-  eventId: string;
-  userId: string;
-  title: string;
-  body: string;
-  payload?: Record<string, unknown>;
-  eventType?: string;
-  actorUserId?: string | null;
-  route?: Record<string, unknown> | null;
-}): Promise<void> {
-  const devicesResult = await db.query<{
-    token: string;
-    provider: string;
-    platform: string;
-  }>(
-    `
-      SELECT token, provider, platform
-      FROM notification_devices
-      WHERE user_id = $1
-        AND is_active = TRUE
-      ORDER BY last_seen_at DESC
-    `,
-    [job.userId]
-  );
-
-  if (!devicesResult.rowCount) {
-    await db.query(
-      `
-        UPDATE notification_events
-        SET
-          status = 'failed',
-          provider_error = $2,
-          metadata = metadata || $3::jsonb
-        WHERE id = $1
-      `,
-      [job.eventId, 'no_active_device', toJsonString({ reason: 'No active device token' })]
-    );
-
-    recordPushDelivery({ provider: 'expo', status: 'failed' });
-    return;
-  }
-
-  const expoResponses: Array<Record<string, unknown>> = [];
-  const ticketIdTokenPairs: Array<{ ticketId: string; token: string }> = [];
-  const tokensToRevoke: string[] = [];
-  let ticketedCount = 0;
-  let ticketErrorCount = 0;
-
-  // Preview policy enforcement â€” transform title/body based on user preference.
-  let pushTitle = job.title;
-  let pushBody = job.body;
-  const previewCategory = mapEventToPushCategory(job.eventType ?? 'generic');
-  if (previewCategory) {
-    const previewResult = await db.query<{ preview_policy: string }>(
-      `SELECT preview_policy FROM notification_preferences WHERE user_id = $1 AND category = $2 LIMIT 1`,
-      [job.userId, previewCategory]
-    );
-    const policy = previewResult.rows[0]?.preview_policy ?? 'full';
-    if (policy === 'hidden') {
-      pushTitle = 'New notification';
-      pushBody = 'Tap to view';
-    } else if (policy === 'sender_only') {
-      pushBody = 'New message';
-    }
-  }
-
-  for (const device of devicesResult.rows) {
-    try {
-      const response = await fetch(config.expoPushApiUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: toJsonString({
-          to: device.token,
-          title: pushTitle,
-          body: pushBody,
-          channelId: mapEventTypeToChannelId(job.eventType ?? 'generic'),
-          interruptionLevel: mapEventTypeToInterruptionLevel(job.eventType ?? 'generic'),
-          relevanceScore: mapEventTypeToRelevanceScore(job.eventType ?? 'generic'),
-          data: {
-            ...(job.payload ?? {}),
-            eventId: job.eventId,
-            eventType: job.eventType ?? 'generic',
-            actorUserId: job.actorUserId ?? null,
-            route: job.route ?? null,
-          },
-        }),
-      });
-
-      if (!response.ok) {
-        expoResponses.push({
-          token: device.token,
-          provider: device.provider,
-          platform: device.platform,
-          ok: false,
-          error: `http_${response.status}`,
-        });
-        ticketErrorCount += 1;
-        continue;
-      }
-
-      const payload = (await response.json()) as Record<string, unknown>;
-      const tickets = Array.isArray(payload.data) ? payload.data : [payload.data];
-
-      for (const ticket of tickets) {
-        const t = ticket as Record<string, unknown>;
-        const ticketStatus = t.status as string;
-        const ticketId = t.id as string | undefined;
-        const ticketMessage = t.message as string | undefined;
-        const ticketDetails = t.details as Record<string, unknown> | undefined;
-        const ticketError = ticketDetails?.error as string | undefined;
-
-        expoResponses.push({
-          token: device.token,
-          provider: device.provider,
-          platform: device.platform,
-          ticketStatus,
-          ticketId: ticketId ?? null,
-          message: ticketMessage ?? null,
-          error: ticketError ?? null,
-          ok: ticketStatus === 'ok',
-        });
-
-        if (ticketStatus === 'ok' && ticketId) {
-          ticketIdTokenPairs.push({ ticketId, token: device.token });
-          ticketedCount += 1;
-        } else {
-          ticketErrorCount += 1;
-          recordPushTicketError({ provider: 'expo', error: ticketError ?? 'unknown' });
-          if (ticketError === 'DeviceNotRegistered') {
-            tokensToRevoke.push(device.token);
-          }
-        }
-      }
-    } catch (error) {
-      expoResponses.push({
-        token: device.token,
-        provider: device.provider,
-        platform: device.platform,
-        ok: false,
-        error: (error as Error).message,
-      });
-      ticketErrorCount += 1;
-    }
-  }
-
-  // Revoke DeviceNotRegistered tokens
-  if (tokensToRevoke.length > 0) {
-    await db.query(
-      `UPDATE notification_devices
-       SET is_active = FALSE, token_status = 'not_registered', last_seen_at = NOW()
-       WHERE token = ANY($1::text[])`,
-      [tokensToRevoke]
-    );
-  }
-
-  // P0 FIX: 'ticketed' means Expo accepted the payload (ticket status=ok).
-  // This is NOT device delivery. The event transitions to 'sent' only after
-  // the receipt reconciler confirms receipt status=ok from APNs/FCM.
-  const status = ticketedCount > 0 ? 'ticketed' : 'failed';
-  const firstTicketId = ticketIdTokenPairs[0]?.ticketId ?? null;
-
-  await db.query(
-    `
-      UPDATE notification_events
-      SET
-        status = $2,
-        sent_at = CASE WHEN $2 = 'sent' THEN NOW() ELSE sent_at END,
-        provider_message_id = COALESCE(provider_message_id, $3),
-        provider_ticket_ids = $4::jsonb,
-        provider_error = CASE WHEN $2 = 'failed' THEN $5 ELSE NULL END,
-        metadata = metadata || $6::jsonb
-      WHERE id = $1
-    `,
-    [
-      job.eventId,
-      status,
-      firstTicketId,
-      toJsonString(ticketIdTokenPairs),
-      ticketedCount > 0 ? null : 'delivery_failed',
-      toJsonString({
-        providerResponses: expoResponses,
-        ticketedCount,
-        ticketErrorCount,
-        tokensRevoked: tokensToRevoke.length,
-      }),
-    ]
-  );
-
-  recordPushDelivery({
-    provider: 'expo',
-    status: ticketedCount > 0 ? 'ticketed' : 'failed',
-  });
-
-  publishRealtimeEvent({
-    topic: `notifications.user:${job.userId}`,
-    type: ticketedCount > 0 ? 'notification.ticketed' : 'notification.failed',
-    userId: job.userId,
-    payload: {
-      id: job.eventId,
-      title: job.title,
-      body: job.body,
-      ticketedCount,
-      ticketErrorCount,
-    },
-  });
-}
-
-// The domain outbox drain lives in `src/workers/handlers/outboxDrainHandler.ts`
-// (`processDomainOutboxBatch`, imported from the handlers barrel above) so the
-// in-process worker and the standalone worker process share a single
-// implementation. The previous inline copy handled only a subset of event
-// types and threw on the rest — any event it claimed but could not handle
-// (e.g. offer.created / offer.declined / offer.expired / offer.cancelled /
-// offer.sibling_declined, content.published, order.fulfilled,
-// order.refunded) retried until it dead-lettered. Keeping one handler module
-// removes that mirror-drift hazard permanently.
-//
-// The same holds for the auction sweep: `sweepExpiredAuctions` is imported
-// from the handlers barrel (workers/handlers/auctionSweepHandler.ts). The
-// previous inline copy predated the T20 payment lifecycle — it settled any
-// auction past ends_at straight to 'ended'/sold, bypassing reserve
-// enforcement, awaiting_payment, and second-chance offers. Sharing the
-// handler removes that drift so the in-process and standalone workers run
-// identical lifecycle logic.
-
-/**
- * withScheduledJobGuard wraps an async job invocation with:
- * - A re-entrancy lock (prevents concurrent execution when an interval
- *   fires while a previous run is still in-flight)
- * - Structured start / completed / failed log lines with duration
- * - Prometheus duration histogram recording
- *
- * The lock is per-job-name and always released in `finally`.
- * Business logic inside `fn` is not modified.
- */
 const scheduledJobLocks = new Map<string, boolean>();
 
 async function withScheduledJobGuard<T>(
@@ -12242,6 +12092,7 @@ async function executeWisePlatformRevenueSweepTransfer(input: {
       targetAccount: Math.round(recipientAccountId),
       payOut: 'BANK_TRANSFER',
     }),
+    signal: AbortSignal.timeout(10_000),
   });
 
   const quotePayload = asObject(await quoteResponse.json().catch(() => ({})));
@@ -12286,6 +12137,7 @@ async function executeWisePlatformRevenueSweepTransfer(input: {
         reference: transferReference,
       },
     }),
+    signal: AbortSignal.timeout(10_000),
   });
 
   const transferPayload = asObject(await transferResponse.json().catch(() => ({})));
@@ -15069,6 +14921,21 @@ app.patch('/compliance/profile/:userId', async (request, reply) => {
     return { ok: false, error: 'Access denied' };
   }
 
+  // AML trade-limit ceilings are compliance-controlled: they feed
+  // evaluateMarketEligibility (lib/compliance.ts) as enforced caps, so a
+  // user must never raise their own limits. Only admins may change them —
+  // same trust boundary as the KYC-gated country change below.
+  const attemptsLimitChange =
+    payload.maxSingleTradeGbp !== undefined || payload.maxDailyVolumeGbp !== undefined;
+  if (attemptsLimitChange && authUser.role !== 'admin') {
+    reply.code(403);
+    return {
+      ok: false,
+      error: 'Trade limit fields require admin review.',
+      code: 'AML_LIMIT_ADMIN_ONLY',
+    };
+  }
+
   await ensureUserExists(userId);
   const current = await getOrCreateComplianceProfile(db, userId);
 
@@ -17592,11 +17459,34 @@ app.delete('/users/me', async (request, reply) => {
           `totp-factor:${userId}`
         );
         if (decrypted?.secret && typeof decrypted.secret === 'string') {
-          totpValid = verifyTotp(decrypted.secret, totpCode, {
+          // Shared TOTP lockout + replay guard (lib/totpGuard.ts) — the
+          // erasure re-auth consumes the same per-user budget and replay
+          // key as interactive 2FA and recovery challenges.
+          if (await isTotpLockedOut(redis, userId)) {
+            await appendComplianceAuditSafe(request, {
+              eventType: 'gdpr.erasure.reauth.failed',
+              subjectUserId: userId,
+              payload: { reason: 'totp_locked' },
+            });
+            reply.code(429);
+            return {
+              ok: false,
+              error: 'Too many failed two-factor attempts — try again later',
+            };
+          }
+          const matchedCounter = matchTotpCounter(decrypted.secret, totpCode, {
             stepSeconds: 30,
             digits: 6,
             window: 1,
           });
+          if (matchedCounter === null) {
+            await recordTotpFailure(redis, userId);
+          } else if (!(await consumeTotpCounter(redis, userId, matchedCounter))) {
+            await recordTotpFailure(redis, userId);
+          } else {
+            await clearTotpFailures(redis, userId);
+            totpValid = true;
+          }
         }
       }
       if (!totpValid) {
@@ -17919,6 +17809,7 @@ app.get('/listings', async (request, reply) => {
     shipping_method: string | null;
     shipping_payer: string | null;
     accepts_offers: boolean;
+    quantity_available: number;
     created_at: string;
     seller_username: string | null;
     like_count: number;
@@ -17930,7 +17821,7 @@ app.get('/listings', async (request, reply) => {
       SELECT
         l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
         l.status, l.category, l.subcategory, l.brand, l.size, l.condition, l.original_price_gbp, l.created_at,
-        l.shipping_method, l.shipping_payer, l.accepts_offers,
+        l.shipping_method, l.shipping_payer, l.accepts_offers, l.quantity_available,
         u.username AS seller_username,
         COALESCE(li.like_count, 0) AS like_count,
         a.ends_at AS auction_ends_at,
@@ -18043,6 +17934,7 @@ app.get('/listings', async (request, reply) => {
         // contract's `openToOffers` field; a false row is a real opt-out,
         // not an absent claim.
         openToOffers: row.accepts_offers,
+        quantityAvailable: row.quantity_available,
         seller: row.seller_username
           ? {
               id: row.seller_id,
@@ -18122,6 +18014,7 @@ app.post('/listings', {
           type: 'object',
           additionalProperties: { type: ['string', 'number', 'boolean'] },
         },
+        quantityAvailable: { type: 'integer', minimum: 1, maximum: 999 },
       },
     },
   },
@@ -18796,7 +18689,7 @@ app.get('/listings/:listingId', async (request, reply) => {
     attributes: Record<string, unknown> | null;
     min_offer_pct: number | null;
     accepts_offers: boolean;
-    quantity_available: number | null;
+    quantity_available: number;
     sustainability_tags: string[] | null;
     shipping_options: unknown;
     return_policy: unknown;
@@ -18807,6 +18700,7 @@ app.get('/listings/:listingId', async (request, reply) => {
     seller_avatar: string | null;
     seller_location: string | null;
     seller_created_at: string | null;
+    seller_reach_state: string | null;
   }>(
     `
       SELECT
@@ -18818,7 +18712,8 @@ app.get('/listings/:listingId', async (request, reply) => {
         l.attributes, l.min_offer_pct, l.accepts_offers,
         l.quantity_available, l.sustainability_tags, l.shipping_options, l.return_policy, l.scheduled_at, l.auto_relist_max, l.auto_relist_count,
         u.username AS seller_username, u.avatar AS seller_avatar,
-        u.location AS seller_location, u.created_at AS seller_created_at
+        u.location AS seller_location, u.created_at, u.reach_state AS seller_reach_state,
+        u.created_at AS seller_created_at
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
       WHERE l.id = $1
@@ -19037,6 +18932,7 @@ app.get('/listings/:listingId', async (request, reply) => {
             responseRate: sellerTrustResult.rows[0]?.response_rate != null ? Number(sellerTrustResult.rows[0].response_rate) : null,
             memberSince: row.seller_created_at ?? null,
             location: row.seller_location ?? null,
+            reachState: row.seller_reach_state ?? null,
           }
         : null,
       // Per spec 04_DIRECT Â§5: backend-backed engagement summary.
@@ -26400,7 +26296,7 @@ app.get('/wallet/1ze/:userId/position', async (request, reply) => {
   // store (ensureWallet/applyWalletLedgerDelta maintain it). The legacy
   // ize_wallet ledger account can diverge from it — reading it here would
   // report a stale position.
-  const [pricingQuote, userWalletResult, reserveSnapshot, reservedResult, redemptionResult, sequenceResult, haltState] = await Promise.all([
+  const [pricingQuote, userWalletResult, reserveSnapshot, reservedResult, redemptionResult, sequenceResult, haltState, pendingTopupResult, pendingTradeResult] = await Promise.all([
     resolveCountryPricingQuoteByCurrency(db, fiatCurrency),
     db.query<{ oneze_balance_units: string }>(
       'SELECT oneze_balance_units::text FROM wallets WHERE user_id = $1 LIMIT 1',
@@ -26441,6 +26337,32 @@ app.get('/wallet/1ze/:userId/position', async (request, reply) => {
       [userId]
     ),
     getOnezeMintBurnHaltState(),
+    // Paid-but-unminted wallet top-ups: the payment intent succeeded upstream
+    // but no committed mint exists yet, so the 1ZE is owed rather than held.
+    db.query<{ amount_gbp: string; amount_currency: string }>(
+      `
+        SELECT pi.amount_gbp::text AS amount_gbp, pi.amount_currency
+        FROM payment_intents pi
+        WHERE pi.user_id = $1
+          AND pi.channel = 'wallet_topup'
+          AND pi.status = 'succeeded'
+          AND UPPER(pi.amount_currency) = $2
+          AND NOT EXISTS (
+            SELECT 1 FROM wallet_ize_operations op
+            WHERE op.payment_intent_id = pi.id AND op.status = 'committed'
+          )
+      `,
+      [userId, fiatCurrency.toUpperCase()]
+    ),
+    // Co-Own sell-side proceeds awaiting DvP settlement.
+    db.query<{ notional_gbp: string; fee_gbp: string | null }>(
+      `
+        SELECT notional_gbp::text AS notional_gbp, fee_gbp::text AS fee_gbp
+        FROM coOwn_trades
+        WHERE seller_id = $1 AND settlement_status = 'pending'
+      `,
+      [userId]
+    ),
   ]);
   const userIze = unitsToOnezeAmount(
     Number(userWalletResult.rows[0]?.oneze_balance_units ?? 0)
@@ -26449,6 +26371,30 @@ app.get('/wallet/1ze/:userId/position', async (request, reply) => {
   const reservedForOrders = unitsToOnezeAmount(reservedForOrdersUnits);
   const redemptionInProgress = Number(redemptionResult.rows[0]?.redemption_ize ?? 0);
   const availableIze = Math.max(0, userIze - reservedForOrders);
+
+  // pendingDeposit: expected 1ZE from succeeded-but-unminted top-ups, priced
+  // with the same fee + FX formula /wallet/1ze/mint applies at commit time.
+  let pendingDeposit = 0;
+  for (const row of pendingTopupResult.rows) {
+    const netFiat = calculateWalletTopupFeeBreakdown(Number(row.amount_gbp)).netFiatAmount;
+    pendingDeposit += netFiat / pricingQuote.fxRate;
+  }
+  pendingDeposit = Number(pendingDeposit.toFixed(6));
+
+  // unsettledSaleProceeds: pending seller trades converted GBP->1ZE with the
+  // same settlement math the DvP path applies (floor per trade, minor units).
+  let unsettledSaleProceeds = 0;
+  if (pendingTradeResult.rows.length > 0) {
+    const settlementCtx = await resolveCoOwnSettlementRateContext(db);
+    let proceedsUnits = 0;
+    for (const row of pendingTradeResult.rows) {
+      proceedsUnits += computeCoOwnSettlementUnits(settlementCtx, {
+        notionalGbp: Number(row.notional_gbp),
+        feeGbp: Number(row.fee_gbp ?? 0),
+      }).sellerCreditUnits;
+    }
+    unsettledSaleProceeds = unitsToOnezeAmount(proceedsUnits);
+  }
   const settledCustomerClaim = userIze + redemptionInProgress;
   const serverTimestamp = new Date().toISOString();
   const positionRate = fiatCurrency.toUpperCase() === 'GBP' ? 1 : pricingQuote.netRedemption;
@@ -26492,9 +26438,12 @@ app.get('/wallet/1ze/:userId/position', async (request, reply) => {
       availableIze,
       reservedForOrders,
       redemptionInProgress,
+      // Reserved bucket: no 1ZE hold source table exists yet (order
+      // reservations, burns and ledger holds are all committed states), so
+      // this stays 0 until a holds table lands — do not fabricate.
       otherHolds: 0,
-      pendingDeposit: 0,
-      unsettledSaleProceeds: 0,
+      pendingDeposit,
+      unsettledSaleProceeds,
       settledCustomerClaim,
       withdrawable: availableIze,
       safeguarded: safeguarding?.safeguarded ?? false,
@@ -34894,6 +34843,7 @@ function serializeCheckoutOrder(row: CheckoutOrderRow) {
     buyerId: row.buyer_id,
     sellerId: row.seller_id,
     listingId: row.listing_id,
+    quantity: orderQuantityFromSnapshot(row.quote_snapshot),
     subtotalGbp: Number(row.subtotal_gbp),
     buyerProtectionFeeGbp: Number(row.buyer_protection_fee_gbp),
     // orders has no separate platform-charge column — the buyer-protection
@@ -34980,10 +34930,16 @@ app.post('/orders', async (request, reply) => {
     // purchase — free and renewable, so it can never be evidence.
     // Declaring extra ids can never manufacture a discount.
     bundleListingIds: z.array(z.string().min(2).max(80)).max(24).optional(),
+    // Units bought (migration 392 stock): optional integer 1..999, default 1.
+    // Part of the request identity — folded into requestHash below so a
+    // replay with a different count is a payload mismatch, not a silent
+    // single-unit replay.
+    quantity: z.number().int().min(1).max(999).optional(),
   });
 
   const payload = bodySchema.parse(request.body);
   const actorUserId = resolveAuthenticatedUserId(request, payload.buyerId);
+  const requestedQuantity = payload.quantity ?? 1;
 
   if (payload.walletDebitGbp !== undefined && payload.walletDebitGbp > 0) {
     reply.code(422);
@@ -34997,6 +34953,7 @@ app.post('/orders', async (request, reply) => {
   const requestHash = computeRequestHash({
     buyerId: actorUserId,
     listingId: payload.listingId,
+    quantity: requestedQuantity,
     addressId: payload.addressId ?? null,
     paymentMethodId: payload.paymentMethodId ?? null,
     paymentGatewayId: payload.paymentGatewayId ?? null,
@@ -35113,8 +35070,9 @@ app.post('/orders', async (request, reply) => {
       category: string | null;
       brand: string | null;
       shipping_payer: string | null;
+      quantity_available: number;
     }>(
-      `SELECT id, seller_id, price_gbp, status, category, brand, shipping_payer
+      `SELECT id, seller_id, price_gbp, status, category, brand, shipping_payer, quantity_available
        FROM listings
        WHERE id = $1
        LIMIT 1
@@ -35275,6 +35233,22 @@ app.post('/orders', async (request, reply) => {
       };
     }
 
+    // Stock gate (migration 392): the listing row is already held FOR
+    // UPDATE, so this check serialises against every concurrent checkout
+    // of the same units — the decrement at settlement is the only write
+    // that consumes stock, and it runs exactly once per paid order.
+    if (listing.quantity_available < requestedQuantity) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: `Only ${listing.quantity_available} unit${listing.quantity_available === 1 ? '' : 's'} of this item are available`,
+        code: 'INSUFFICIENT_STOCK',
+        availableQuantity: listing.quantity_available,
+        requestedQuantity,
+      };
+    }
+
     if (payload.addressId) {
       const addressOwner = await client.query(
         'SELECT id FROM user_addresses WHERE id = $1 AND user_id = $2 LIMIT 1',
@@ -35388,6 +35362,7 @@ app.post('/orders', async (request, reply) => {
     const postageDecision = decidePostageCharge(postageCtx);
     const pricing = computeCheckoutOrderPricing({
       listSubtotalGbp: Number(listing.price_gbp),
+      quantity: requestedQuantity,
       postageFeeGbp: penceToGbp(postageDecision.chargedPence),
       bundleDiscountPct: bundleContext.pct,
       bundleItemCount: bundleContext.itemCount,
@@ -35412,6 +35387,7 @@ app.post('/orders', async (request, reply) => {
       sellerPolicySnapshot: sellerPolicySnapshotFromMetadata(shippingQuote.metadata),
       source: 'direct',
       listingId: listing.id,
+      quantity: requestedQuantity,
       subtotalGbp,
       listSubtotalGbp: pricing.listSubtotalGbp,
       bundleDiscountGbp: pricing.bundleDiscountGbp,
@@ -35990,6 +35966,10 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       declaredListingIds: priorPostage?.groupListingIds ?? priorBundleListingIds,
     });
     const postageDecision = decidePostageCharge(postageCtx);
+    // The persisted gross subtotal already spans every unit the order
+    // priced — carry the frozen quantity through the snapshot and NEVER
+    // pass it to pricing again (that would multiply the extended base).
+    const orderedQuantity = orderQuantityFromSnapshot(order.quote_snapshot);
     const pricing = computeCheckoutOrderPricing({
       listSubtotalGbp,
       postageFeeGbp: penceToGbp(postageDecision.chargedPence),
@@ -36016,6 +35996,7 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       source: 'checkout_completion',
       orderId,
       listingId: order.listing_id,
+      quantity: orderedQuantity,
       subtotalGbp,
       listSubtotalGbp: pricing.listSubtotalGbp,
       bundleDiscountGbp: pricing.bundleDiscountGbp,
@@ -36277,6 +36258,7 @@ app.post('/orders/:orderId/pay', async (request, reply) => {
       postage_fee_gbp: number | string;
       total_gbp: number | string;
       shipping_carrier_id: string | null;
+      quote_snapshot: Record<string, unknown> | null;
     }>(
       `
         UPDATE orders
@@ -36294,7 +36276,8 @@ app.post('/orders/:orderId/pay', async (request, reply) => {
           buyer_protection_fee_gbp,
           postage_fee_gbp,
           total_gbp,
-          shipping_carrier_id
+          shipping_carrier_id,
+          quote_snapshot
       `,
       [orderId]
     );
@@ -36317,6 +36300,10 @@ app.post('/orders/:orderId/pay', async (request, reply) => {
     }
 
     const paidRow = paid.rows[0];
+
+    // Same exactly-once stock decrement as the provider settle path —
+    // a manual settle must not skip listings.quantity_available.
+    await decrementListingStockForPaidOrder(client, paidRow);
 
     // O3: remote_check verdict SLA anchors at paid — same write as the
     // payment-settle path (idempotent via sla_due_at IS NULL).
@@ -39452,6 +39439,8 @@ app.get('/auctions/home', async (request, reply) => {
       -- amounts (privacy is projection-level, not UI-only).
       (SELECT COUNT(*)::int FROM auction_prebids pb
         WHERE pb.auction_id = a.id AND pb.cancelled_at IS NULL AND pb.folded_at IS NULL) AS pre_bid_count,
+      (SELECT COUNT(*)::int FROM auction_watchlist awc
+        WHERE awc.auction_id = a.id) AS watcher_count,
       l.title,
       COALESCE(
         CASE WHEN cover_media.media_type = 'video' THEN cover_media.poster_url END,
@@ -39542,7 +39531,14 @@ app.get('/auctions/home', async (request, reply) => {
     });
     const currentBid = Number(row.current_bid_gbp);
     const minIncrement = Number(row.min_increment_gbp) || 0.01;
-    const minimumNextBid = roundTo(currentBid + minIncrement, 2);
+    const minimumNextBid = roundTo(
+      currentBid +
+        resolveEffectiveBidIncrementGbp({
+          currentBidGbp: currentBid,
+          sellerMinIncrementGbp: Number(row.min_increment_gbp) || 0.01,
+        }),
+      2,
+    );
 
     let viewerState: 'not_participating' | 'watching' | 'leading' | 'outbid' | 'won' | 'lost' | 'seller' = 'not_participating';
     const isWatched = !!row.is_watched;
@@ -39584,9 +39580,12 @@ app.get('/auctions/home', async (request, reply) => {
       currentBidGbp: currentBid,
       minimumNextBidGbp: minimumNextBid,
       buyNowPriceGbp: row.buy_now_price_gbp === null ? null : Number(row.buy_now_price_gbp),
-      reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+      reservePriceGbp: viewerUserId && row.seller_id === viewerUserId && row.reserve_price_gbp !== null
+        ? Number(row.reserve_price_gbp)
+        : null,
       bidCount: row.bid_count,
       preBidCount: Number(row.pre_bid_count ?? 0),
+      watcherCount: Number(row.watcher_count ?? 0),
       lifecycle: canonical.lifecycle,
       terminalReason: canonical.terminalReason,
       // Same post-end settlement state the /auctions list and detail emit —
@@ -40100,6 +40099,7 @@ app.get('/auctions', async (request, reply) => {
     viewer_highest_bid: string | null;
     auction_winner_id: string | null;
     pre_bid_count: number;
+    watcher_count: number;
     created_at: string;
   }>(
     `
@@ -40124,6 +40124,8 @@ app.get('/auctions', async (request, reply) => {
         -- their own commitment.
         (SELECT COUNT(*)::int FROM auction_prebids pb
           WHERE pb.auction_id = a.id AND pb.cancelled_at IS NULL AND pb.folded_at IS NULL) AS pre_bid_count,
+        (SELECT COUNT(*)::int FROM auction_watchlist awc
+          WHERE awc.auction_id = a.id) AS watcher_count,
         a.created_at,
         l.title,
         COALESCE(
@@ -40169,11 +40171,18 @@ app.get('/auctions', async (request, reply) => {
     const computedStatus = canonical.lifecycle;
     const currentBid = Number(row.current_bid_gbp);
     const minIncrement = Number(row.min_increment_gbp) || 0.01;
-    const minimumNextBid = roundTo(currentBid + minIncrement, 2);
+    const minimumNextBid = roundTo(
+      currentBid +
+        resolveEffectiveBidIncrementGbp({
+          currentBidGbp: currentBid,
+          sellerMinIncrementGbp: Number(row.min_increment_gbp) || 0.01,
+        }),
+      2,
+    );
     // Shared reserve resolver (routes/auctionBidTerms.ts) — the list card
     // and the detail/bid-terms payloads must never disagree on posture.
     const reserveStatus = resolveAuctionReserveStatus({
-      reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+      storedReservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
       currentBidGbp: currentBid,
     });
 
@@ -40217,7 +40226,9 @@ app.get('/auctions', async (request, reply) => {
       currentBidGbp: currentBid,
       minimumNextBidGbp: minimumNextBid,
       buyNowPriceGbp: row.buy_now_price_gbp === null ? null : Number(row.buy_now_price_gbp),
-      reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+      reservePriceGbp: viewerUserId && row.seller_id === viewerUserId && row.reserve_price_gbp !== null
+        ? Number(row.reserve_price_gbp)
+        : null,
       // 'not_set' auctions report met — the CTA is never gated by a
       // phantom floor. Same pair the detail payload and bid-terms serve.
       reserveStatus,
@@ -40225,6 +40236,7 @@ app.get('/auctions', async (request, reply) => {
       bidCount: row.bid_count,
       // Pending absentee commitments on scheduled lots — count only.
       preBidCount: Number(row.pre_bid_count ?? 0),
+      watcherCount: Number(row.watcher_count ?? 0),
       lifecycle: computedStatus,
       terminalReason: canonical.terminalReason,
       // Post-end settlement state (auctions.status) — emitted on list rows
@@ -40362,6 +40374,12 @@ app.post('/auctions', async (request, reply) => {
   if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()) || endsAt <= startsAt) {
     reply.code(400);
     return { ok: false, error: 'Auction timing is invalid' };
+  }
+
+  const MAX_AUCTION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+  if (endsAt.getTime() - startsAt.getTime() > MAX_AUCTION_DURATION_MS) {
+    reply.code(400);
+    return { ok: false, error: 'Auction duration cannot exceed 30 days' };
   }
 
   // Which status a new lot is created with decides which rail it appears in, and
@@ -40610,9 +40628,12 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
       id: row.id,
       auctionId: row.auction_id,
       bidderId: row.bidder_id,
-      // Masked on the client — emitted so bidder identity survives the
-      // bid-list read (detail's bidActivity already carries it).
-      bidderUsername: row.bidder_username ?? 'unknown',
+      // Masked at the source (G-02): everyone but the viewer sees the
+      // eBay-shape alias; the viewer's own row stays whole so the UI
+      // can say "You". bidActivity is masked identically.
+      bidderUsername: maskBidderHandle(row.bidder_username, {
+        isViewer: viewerUserId === row.bidder_id,
+      }),
       amountGbp: Number(row.amount_gbp),
       // Server-generated proxy defence/advance row — clients may tag it
       // "Automatic" in the bid ledger.
@@ -40721,6 +40742,7 @@ app.post('/auctions/:auctionId/bids', {
       listing_id: string;
       starts_at: string;
       ends_at: string;
+      starting_bid_gbp: number | string | null;
       current_bid_gbp: number | string;
       min_increment_gbp: number | string;
       bid_count: number;
@@ -40739,7 +40761,7 @@ app.post('/auctions/:auctionId/bids', {
     }>(
       `
         SELECT a.id, a.seller_id, a.listing_id, a.starts_at, a.ends_at,
-               a.current_bid_gbp, a.min_increment_gbp, a.bid_count,
+               a.starting_bid_gbp, a.current_bid_gbp, a.min_increment_gbp, a.bid_count,
                a.buy_now_price_gbp, a.cancelled_at, a.settled_at,
                a.winner_bidder_id, a.winner_bid_id,
                a.anti_sniping_enabled, a.anti_sniping_window_seconds,
@@ -40837,7 +40859,7 @@ app.post('/auctions/:auctionId/bids', {
     // again on the next write or sweep tick.
     const preBidFold = await foldDueAuctionPreBids(client, {
       auctionId,
-      minIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+      sellerMinIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
     });
     if (preBidFold.rowsWritten > 0) {
       request.log.info({ auctionId, folded: preBidFold.foldedPreBids }, 'Pre-bids folded into live ledger on first live write');
@@ -40877,7 +40899,10 @@ app.post('/auctions/:auctionId/bids', {
     // Post-fold standing price — the folded absentee stack sets the
     // floor this incoming bid must beat.
     const currentBid = preBidFold.currentBidGbp ?? Number(auction.current_bid_gbp);
-    const minIncrement = Number(auction.min_increment_gbp) || 0.01;
+    const minIncrement = resolveEffectiveBidIncrementGbp({
+      currentBidGbp: currentBid,
+      sellerMinIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+    });
     const amountGbp = roundTo(payload.amountGbp, 2);
     const maxBidGbp = payload.maxBidGbp === undefined ? null : roundTo(payload.maxBidGbp, 2);
     const minimumNextBid = roundTo(currentBid + minIncrement, 2);
@@ -41249,7 +41274,13 @@ app.post('/auctions/:auctionId/bids', {
             newBidAmountGbp: resolvedCurrentBidGbp,
             // The next bid must beat the resolved top price — the client
             // reads this to prefill the bid sheet (notificationRouting.ts).
-            minimumNextBidGbp: roundTo(resolvedCurrentBidGbp + minIncrement, 2),
+            // Proxy resolution can cross an increment tier. Recompute from
+            // the price the book actually settled at so the notification's
+            // prefilled bid is accepted by the next live-bid request.
+            minimumNextBidGbp: resolveMinimumNextBidGbp({
+              currentBidGbp: resolvedCurrentBidGbp,
+              sellerMinIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+            }),
             openBidSheet: true,
             auctionTitle: auction.listing_title ?? undefined,
             listingImage: auction.listing_image_url ?? undefined,
@@ -41556,20 +41587,32 @@ async function runAuctionBidRetraction(input: {
       [auctionId]
     );
 
-    const minIncrement = Number(auction.min_increment_gbp) || 0.01;
+    const remainingBidRows = remaining.rows.map((row) => ({
+      id: row.id,
+      bidderId: row.bidder_id,
+      amountGbp: Number(row.amount_gbp),
+      maxBidGbp: row.max_bid_gbp === null ? null : Number(row.max_bid_gbp),
+    }));
+    const minIncrement = resolvePostRetractionIncrementGbp({
+      rows: remainingBidRows,
+      fallbackCurrentBidGbp: Number(auction.current_bid_gbp),
+      sellerMinIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+    });
     const resolution = resolvePostRetractionResolution({
-      rows: remaining.rows.map((row) => ({
-        id: row.id,
-        bidderId: row.bidder_id,
-        amountGbp: Number(row.amount_gbp),
-        maxBidGbp: row.max_bid_gbp === null ? null : Number(row.max_bid_gbp),
-      })),
+      rows: remainingBidRows,
       incrementGbp: minIncrement,
       startingBidGbp: Number(auction.starting_bid_gbp),
     });
     const nextBidCount = remaining.rows.length;
     const resolvedCurrentBidGbp = resolution.currentBidGbp;
-    const minimumNextBid = roundTo(resolvedCurrentBidGbp + minIncrement, 2);
+    const minimumNextBid = roundTo(
+      resolvedCurrentBidGbp +
+        resolveEffectiveBidIncrementGbp({
+          currentBidGbp: resolvedCurrentBidGbp,
+          sellerMinIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+        }),
+      2,
+    );
 
     await client.query(
       `
@@ -42491,6 +42534,7 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
       listing_id: string;
       starts_at: string;
       ends_at: string;
+      starting_bid_gbp: number | string | null;
       current_bid_gbp: number | string;
       min_increment_gbp: number | string;
       bid_count: number;
@@ -42501,7 +42545,7 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
       winner_bid_id: number | null;
     }>(
       `
-        SELECT id, seller_id, listing_id, starts_at, ends_at, current_bid_gbp, min_increment_gbp, bid_count, buy_now_price_gbp, cancelled_at, settled_at, winner_bidder_id, winner_bid_id
+        SELECT id, seller_id, listing_id, starts_at, ends_at, starting_bid_gbp, current_bid_gbp, min_increment_gbp, bid_count, buy_now_price_gbp, cancelled_at, settled_at, winner_bidder_id, winner_bid_id
         FROM auctions
         WHERE id = $1
         FOR UPDATE
@@ -42573,7 +42617,7 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
     // opens — the ever-bid check below sees the folded rows.
     await foldDueAuctionPreBids(client, {
       auctionId,
-      minIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
+      sellerMinIncrementGbp: Number(auction.min_increment_gbp) || 0.01,
     });
 
     // eBay parity — Buy Now is withdrawn the moment bidding opens and is
@@ -42759,7 +42803,8 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
             bid_count = $3,
             winner_bidder_id = $4,
             winner_bid_id = $5,
-            status = 'ended',
+            status = 'awaiting_payment',
+            payment_deadline_at = NOW() + INTERVAL '72 hours',
             updated_at = NOW()
         WHERE id = $1
       `,
@@ -42793,6 +42838,34 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
       // Order already exists from a prior idempotent replay â€” reuse its ID
       orderId = existingOrder.rows[0].id;
     }
+
+    // The winner-pay route only accepts awaiting_payment/payment_expired,
+    // and the order status trigger refuses a 'paid' transition without an
+    // active checkout reservation — provision the 'auction'-source hold
+    // here, under the same transaction, before the idempotent success is
+    // stored. ON CONFLICT re-arms on replay rather than duplicating.
+    await client.query(
+      `
+        INSERT INTO listing_checkout_reservations (
+          id, offer_id, listing_id, buyer_id, seller_id,
+          order_id, source, status, expires_at
+        )
+        VALUES ($1, NULL, $2, $3, $4, $5, 'auction', 'active',
+                NOW() + INTERVAL '72 hours')
+        ON CONFLICT (order_id) DO UPDATE
+          SET status = 'active',
+              expires_at = EXCLUDED.expires_at,
+              cancelled_at = NULL,
+              updated_at = NOW()
+      `,
+      [
+        createRuntimeId('lres'),
+        auction.listing_id,
+        buyerId,
+        auction.seller_id,
+        orderId,
+      ]
+    );
 
     if (amlAssessment.shouldCreateAlert) {
       amlAlert = await createAmlAlert(client, {
@@ -42836,7 +42909,7 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
           currentBidGbp: transactionAmountGbp,
           bidCount: nextBidCount,
           isBuyNow: true,
-          status: 'ended',
+          status: 'awaiting_payment',
           winnerBidderId: buyerId,
         },
         aml: amlAlert
@@ -42845,16 +42918,11 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
       },
     });
 
-    // Mark the underlying listing as sold â€” the Buy Now is an immediate
-    // purchase, so the item is no longer available. This aligns auction
-    // Buy Now with the direct-checkout flow which also sets status = 'sold'
-    // via the reconcile_listing_checkout_from_order trigger.
-    await client.query(
-      `UPDATE listings
-       SET status = 'sold', pause_source = NULL, updated_at = NOW()
-       WHERE id = $1`,
-      [auction.listing_id]
-    );
+    // The listing stays paused under pause_source='auction' for the whole
+    // payment window: the winner-pay route binds the canonical order and
+    // the paid transition marks it sold, while an expired payment lets the
+    // sweep reactivate it (it only unpauses pause_source='auction' rows).
+    // Marking 'sold' here would strand unpaid wins as permanently sold.
 
     await client.query('COMMIT');
 
@@ -43127,11 +43195,18 @@ app.get('/auctions/:auctionId', async (request, reply) => {
   const computedStatus = canonical.lifecycle;
   const currentBid = Number(row.current_bid_gbp);
   const minIncrement = Number(row.min_increment_gbp) || 0.01;
-  const minimumNextBid = roundTo(currentBid + minIncrement, 2);
+  const minimumNextBid = roundTo(
+    currentBid +
+      resolveEffectiveBidIncrementGbp({
+        currentBidGbp: currentBid,
+        sellerMinIncrementGbp: Number(row.min_increment_gbp) || 0.01,
+      }),
+    2,
+  );
   // Shared reserve resolver (routes/auctionBidTerms.ts) — identical
   // posture to the list payload and GET .../bid-terms.
   const reserveStatus = resolveAuctionReserveStatus({
-    reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+    storedReservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
     currentBidGbp: currentBid,
   });
 
@@ -43179,7 +43254,7 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       FROM auction_bids ab
       LEFT JOIN users u ON u.id = ab.bidder_id
       WHERE ab.auction_id = $1
-      ORDER BY ab.amount_gbp DESC, ab.created_at ASC, ab.id DESC
+      ORDER BY ab.created_at DESC, ab.id DESC
       LIMIT 20
     `,
     [auctionId]
@@ -43264,7 +43339,10 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       buyNowWithdrawn: row.has_bid_history === true,
       // T07: authoritative reserve price from the auctions table.
       // NULL means no reserve set (auction is effectively reserve-met).
-      reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+      // G-01: the amount is seller-only — posture stays public.
+      reservePriceGbp: viewerUserId && row.seller_id === viewerUserId && row.reserve_price_gbp !== null
+        ? Number(row.reserve_price_gbp)
+        : null,
       // 'not_set' auctions report met — the CTA is never gated by a
       // phantom floor. Same pair the list payload and bid-terms serve.
       reserveStatus,
@@ -43315,7 +43393,9 @@ app.get('/auctions/:auctionId', async (request, reply) => {
     bidActivity: bidsResult.rows.map((b) => ({
       id: b.id,
       bidderId: b.bidder_id,
-      bidderUsername: b.bidder_username ?? 'unknown',
+      bidderUsername: maskBidderHandle(b.bidder_username, {
+        isViewer: viewerUserId === b.bidder_id,
+      }),
       amountGbp: Number(b.amount_gbp),
       createdAt: b.created_at,
       isAuto: b.is_auto === true,
@@ -43502,9 +43582,18 @@ app.get('/auctions/watchlist', async (request, reply) => {
       endsAt: row.ends_at,
       startingBidGbp: Number(row.starting_bid_gbp),
       currentBidGbp: currentBid,
-      minimumNextBidGbp: roundTo(currentBid + minIncrement, 2),
+      minimumNextBidGbp: roundTo(
+        currentBid +
+          resolveEffectiveBidIncrementGbp({
+            currentBidGbp: currentBid,
+            sellerMinIncrementGbp: Number(row.min_increment_gbp) || 0.01,
+          }),
+        2,
+      ),
       buyNowPriceGbp: row.buy_now_price_gbp === null ? null : Number(row.buy_now_price_gbp),
-      reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+      reservePriceGbp: viewerUserId && row.seller_id === viewerUserId && row.reserve_price_gbp !== null
+        ? Number(row.reserve_price_gbp)
+        : null,
       bidCount: row.bid_count,
       lifecycle: computedStatus,
       terminalReason: canonical.terminalReason,
@@ -44193,1995 +44282,9 @@ registerMoodboardRoutes({ app, db, createApiError, resolveAuthenticatedUserId, e
 
 registerConversationalSearchRoutes({ app, db, readDb });
 
-type PosterStoryAccessRow = {
-  id: string;
-  creator_id: string;
-  audience: 'public' | 'private';
-  status: 'active' | 'archived' | 'deleted';
-  expires_at: string;
-};
+// Poster stories / frames / stickers / highlights — extracted to routes/posterStories.ts
 
-function canViewerAccessPosterStory(
-  story: PosterStoryAccessRow,
-  viewerUserId: string | null,
-  options?: { includeExpiredForOwner?: boolean }
-): boolean {
-  if (story.status === 'deleted') return false;
-
-  if (viewerUserId && story.creator_id === viewerUserId) {
-    if (options?.includeExpiredForOwner) return true;
-    return true;
-  }
-
-  if (story.status !== 'active') return false;
-  if (story.audience !== 'public') return false;
-
-  const now = Date.now();
-  const expiresAtMs = new Date(story.expires_at).getTime();
-  if (expiresAtMs <= now) return false;
-
-  return true;
-}
-
-async function getAccessiblePosterStory(
-  storyId: string,
-  viewerUserId: string | null,
-  options?: { includeExpiredForOwner?: boolean }
-): Promise<PosterStoryAccessRow | null> {
-  const result = await db.query<PosterStoryAccessRow>(
-    `SELECT id, creator_id, audience, status, expires_at FROM poster_stories WHERE id = $1 LIMIT 1`,
-    [storyId]
-  );
-  if (!result.rowCount) return null;
-  const story = result.rows[0];
-  if (!canViewerAccessPosterStory(story, viewerUserId, options)) return null;
-  return story;
-}
-
-async function getAccessiblePosterFrame(
-  frameId: string,
-  viewerUserId: string | null
-): Promise<{ frame: Record<string, unknown>; story: PosterStoryAccessRow } | null> {
-  const frameResult = await db.query<{
-    id: string;
-    story_id: string | null;
-    creator_id: string;
-    media_url: string;
-    caption: string;
-    poster_caption: string;
-    media_type: string;
-    sort_order: number;
-    duration_ms: number;
-    background_color: string | null;
-    text_overlay: string | null;
-    poster_url: string | null;
-    download_media_url: string | null;
-  }>(
-    `SELECT id, story_id, creator_id, media_url, caption, poster_caption, media_type, sort_order, duration_ms, background_color, text_overlay,
-            poster_url, download_media_url
-     FROM posters WHERE id = $1 LIMIT 1`,
-    [frameId]
-  );
-  if (!frameResult.rowCount) return null;
-  const frame = frameResult.rows[0];
-  if (!frame.story_id) return null;
-
-  const story = await getAccessiblePosterStory(frame.story_id, viewerUserId);
-  if (!story) return null;
-
-  return { frame: frame as unknown as Record<string, unknown>, story };
-}
-
-async function enrichPosterFrames(
-  storyId: string,
-  viewerUserId: string | null
-): Promise<Array<Record<string, unknown>>> {
-  const framesResult = await db.query<{
-    id: string;
-    media_url: string;
-    caption: string;
-    poster_caption: string;
-    media_type: string;
-    sort_order: number;
-    duration_ms: number;
-    background_color: string | null;
-    text_overlay: string | null;
-    poster_url: string | null;
-    download_media_url: string | null;
-    frame_media: MediaPlaceholderSource | null;
-  }>(
-    `SELECT id, media_url, caption, poster_caption, media_type, sort_order, duration_ms, background_color, text_overlay,
-            poster_url, download_media_url,
-            ${mediaAssetPlaceholderByIdSql('posters.media_asset_id')} AS frame_media
-     FROM posters WHERE story_id = $1 ORDER BY sort_order ASC`,
-    [storyId]
-  );
-
-  const frameIds = framesResult.rows.map((r) => r.id);
-
-  const stickersResult = frameIds.length
-    ? await db.query<{
-        id: string;
-        frame_id: string;
-        type: string;
-        x: string;
-        y: string;
-        scale: string;
-        rotation: string;
-        payload: string;
-        sort_order: number;
-      }>(
-        `SELECT id, frame_id, type, x, y, scale, rotation, payload, sort_order
-         FROM poster_stickers WHERE frame_id = ANY($1) ORDER BY sort_order ASC`,
-        [frameIds]
-      )
-    : { rows: [] };
-
-  const stickersByFrame = new Map<string, Array<Record<string, unknown>>>();
-  for (const s of stickersResult.rows) {
-    const arr = stickersByFrame.get(s.frame_id) ?? [];
-    arr.push({
-      id: s.id,
-      type: s.type,
-      x: Number(s.x),
-      y: Number(s.y),
-      scale: Number(s.scale),
-      rotation: Number(s.rotation),
-      payload: typeof s.payload === 'string' ? JSON.parse(s.payload) : s.payload,
-      sortOrder: s.sort_order,
-    });
-    stickersByFrame.set(s.frame_id, arr);
-  }
-
-  const viewsResult = frameIds.length
-    ? await db.query<{ frame_id: string; count: string }>(
-        `SELECT frame_id, COUNT(*)::text AS count FROM poster_views WHERE frame_id = ANY($1) GROUP BY frame_id`,
-        [frameIds]
-      )
-    : { rows: [] };
-  const viewCountMap = new Map<string, number>();
-  for (const v of viewsResult.rows) {
-    viewCountMap.set(v.frame_id, Number(v.count));
-  }
-
-  const reactionsResult = frameIds.length
-    ? await db.query<{ frame_id: string; reaction: string; count: string }>(
-        `SELECT frame_id, reaction, COUNT(*)::text AS count FROM poster_reactions WHERE frame_id = ANY($1) GROUP BY frame_id, reaction`,
-        [frameIds]
-      )
-    : { rows: [] };
-  const reactionCountMap = new Map<string, Record<string, number>>();
-  for (const r of reactionsResult.rows) {
-    const m = reactionCountMap.get(r.frame_id) ?? {};
-    m[r.reaction] = Number(r.count);
-    reactionCountMap.set(r.frame_id, m);
-  }
-
-  const viewerReactionMap = new Map<string, string | null>();
-  if (viewerUserId && frameIds.length) {
-    const viewerReactions = await db.query<{ frame_id: string; reaction: string }>(
-      `SELECT frame_id, reaction FROM poster_reactions WHERE frame_id = ANY($1) AND user_id = $2`,
-      [frameIds, viewerUserId]
-    );
-    for (const r of viewerReactions.rows) {
-      viewerReactionMap.set(r.frame_id, r.reaction);
-    }
-  }
-
-  const viewerViewedSet = new Set<string>();
-  if (viewerUserId && frameIds.length) {
-    const viewerViews = await db.query<{ frame_id: string }>(
-      `SELECT frame_id FROM poster_views WHERE frame_id = ANY($1) AND viewer_id = $2`,
-      [frameIds, viewerUserId]
-    );
-    for (const v of viewerViews.rows) {
-      viewerViewedSet.add(v.frame_id);
-    }
-  }
-
-  return framesResult.rows.map((row) => ({
-    id: row.id,
-    mediaUrl: row.media_url,
-    posterUrl: row.poster_url,
-    downloadUrl: row.download_media_url,
-    // LQIP contract for story covers — decodable blurhash / LQIP data URI /
-    // authored focal point from the bound media asset; null when the frame
-    // predates the asset pipeline or is a text frame.
-    ...projectMediaPlaceholder(row.frame_media),
-    caption: row.poster_caption || row.caption,
-    mediaType: row.media_type,
-    sortOrder: row.sort_order,
-    durationMs: row.duration_ms,
-    backgroundColor: row.background_color,
-    textOverlay: row.text_overlay
-      ? (typeof row.text_overlay === 'string' ? JSON.parse(row.text_overlay) : row.text_overlay)
-      : null,
-    stickers: stickersByFrame.get(row.id) ?? [],
-    viewCount: viewCountMap.get(row.id) ?? 0,
-    reactions: reactionCountMap.get(row.id) ?? {},
-    viewerReaction: viewerReactionMap.get(row.id) ?? null,
-    seenByViewer: viewerViewedSet.has(row.id),
-  }));
-}
-
-async function enrichPosterStory(
-  storyRow: PosterStoryAccessRow & { allow_replies: boolean; allow_reactions: boolean; created_at: string; creator_username: string | null; creator_avatar: string | null; composition_document: unknown | null },
-  viewerUserId: string | null
-): Promise<Record<string, unknown>> {
-  const frames = await enrichPosterFrames(storyRow.id, viewerUserId);
-  const viewedFrameCount = frames.filter((f) => f.seenByViewer).length;
-  const isCreator = viewerUserId === storyRow.creator_id;
-
-  let uniqueViewerCount: number | undefined;
-  if (isCreator) {
-    const totalViews = await db.query<{ count: string }>(
-      `SELECT COUNT(DISTINCT viewer_id)::text AS count FROM poster_views pv
-       JOIN posters p ON p.id = pv.frame_id
-       WHERE p.story_id = $1`,
-      [storyRow.id]
-    );
-    uniqueViewerCount = Number(totalViews.rows[0]?.count ?? 0);
-  }
-
-  return {
-    id: storyRow.id,
-    creatorId: storyRow.creator_id,
-    creator: {
-      id: storyRow.creator_id,
-      username: storyRow.creator_username,
-      avatar: storyRow.creator_avatar,
-    },
-    audience: storyRow.audience,
-    allowReplies: storyRow.allow_replies,
-    allowReactions: storyRow.allow_reactions,
-    status: storyRow.status,
-    expiresAt: storyRow.expires_at,
-    createdAt: storyRow.created_at,
-    compositionDocument: storyRow.composition_document ?? undefined,
-    contentType: (storyRow as Record<string, unknown>).content_type ?? 'media',
-    moodboardId: (storyRow as Record<string, unknown>).moodboard_id ?? null,
-    frames,
-    seenByViewer: viewedFrameCount > 0,
-    viewedFrameCount,
-    totalFrameCount: frames.length,
-    uniqueViewerCount,
-  };
-}
-
-// â”€â”€ Poster Stories API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-// POST /poster-stories/moodboard â€” publish a moodboard as a poster story
-app.post('/poster-stories/moodboard', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const bodySchema = z.object({
-    moodboardId: z.string().min(2).max(120),
-    caption: z.string().max(2200).default(''),
-    expiresInHours: z.number().int().min(1).max(168).default(24),
-  });
-  const payload = bodySchema.parse(request.body);
-
-  // Validate the moodboard exists, is not deleted, and the actor has access
-  const boardResult = await db.query<{ id: string; creator_id: string; deleted_at: string | null }>(
-    `SELECT id, creator_id, deleted_at FROM moodboards WHERE id = $1 LIMIT 1`,
-    [payload.moodboardId]
-  );
-  if (!boardResult.rowCount || boardResult.rows[0].deleted_at) {
-    reply.code(404);
-    return { ok: false, error: 'Moodboard not found' };
-  }
-  const board = boardResult.rows[0];
-
-  // Check membership: creator or active member can publish
-  const isCreator = board.creator_id === actorUserId;
-  let isMember = isCreator;
-  if (!isCreator) {
-    const memberResult = await db.query<{ role: string }>(
-      `SELECT role FROM moodboard_members WHERE board_id = $1 AND user_id = $2 AND state = 'active'`,
-      [payload.moodboardId, actorUserId]
-    );
-    isMember = (memberResult.rowCount ?? 0) > 0;
-  }
-  if (!isMember) {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden: not a member of this moodboard' };
-  }
-
-  const storyId = `ps_mb_${payload.moodboardId}_${Date.now()}`;
-  const frameId = `frame_mb_${payload.moodboardId}_${Date.now()}`;
-  const posterId = `poster_mb_${payload.moodboardId}_${Date.now()}`;
-  const expiresAt = new Date(Date.now() + payload.expiresInHours * 3600_000).toISOString();
-
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-
-    // Create the story with moodboard content type
-    await client.query(
-      `INSERT INTO poster_stories (id, creator_id, audience, allow_replies, allow_reactions, status, expires_at, content_type, moodboard_id)
-       VALUES ($1, $2, 'public', true, true, 'active', $3, 'moodboard', $4)`,
-      [storyId, actorUserId, expiresAt, payload.moodboardId]
-    );
-
-    // Create a single frame that references the moodboard
-    await client.query(
-      `INSERT INTO posters (id, creator_id, story_id, media_url, caption, media_type, layout, status, expiry_hours, content_type, moodboard_id)
-       VALUES ($1, $2, $3, '', $4, 'text', 'single', 'published', $5, 'moodboard', $6)`,
-      [posterId, actorUserId, storyId, payload.caption, payload.expiresInHours, payload.moodboardId]
-    );
-
-    // Link the moodboard to the published poster
-    await client.query(
-      `UPDATE moodboards SET published_poster_id = $1 WHERE id = $2`,
-      [posterId, payload.moodboardId]
-    );
-
-    await client.query('COMMIT');
-    reply.code(201);
-    return { ok: true, storyId };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-});
-
-// POST /poster-stories â€” create story with frames and stickers in one transaction
-app.post('/poster-stories', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-
-  const stickerPayloadSchema = z.object({
-    text: z.string().max(500).optional(),
-    // The client textStyle contract (PosterTextStyle) has 13 presets; the
-    // wire enum must accept all of them — published drafts in the wild
-    // already carry the full set.
-    textStyle: z.enum([
-      'headline', 'editorial', 'clean', 'compact', 'handwritten', 'bubble',
-      'deco', 'poster', 'squeeze', 'signature', 'minimal', 'label', 'outline',
-    ]).optional(),
-    textColor: z.string().max(30).optional(),
-    backgroundColor: z.string().max(30).optional(),
-    alignment: z.enum(['left', 'center', 'right']).optional(),
-    userId: z.string().min(2).max(120).optional(),
-    username: z.string().max(120).optional(),
-    listingId: z.string().min(2).max(120).optional(),
-    snapshotTitle: z.string().max(200).optional(),
-    snapshotImageUrl: z.string().url().optional(),
-    snapshotPriceGbp: z.number().optional(),
-    lookId: z.string().min(2).max(120).optional(),
-    snapshotCaption: z.string().max(2200).optional(),
-    question: z.string().max(200).optional(),
-    // Poll is exactly 2 options; style_vote/quiz accept 2-4 (client
-    // VoteLayerPayloadSchema / QuizLayerPayloadSchema both allow 2-4).
-    options: z.array(z.object({ id: z.string().min(1).max(60), label: z.string().min(1).max(80) })).min(2).max(4).optional(),
-    correctOptionId: z.string().min(1).max(60).optional(),
-    // Question-box stickers carry `prompt` client-side; `question` is the
-    // wire/display field. Both are accepted so either spelling round-trips.
-    prompt: z.string().max(200).optional(),
-    placeholder: z.string().max(80).optional(),
-    // Countdown: `targetDate` is the wire field; `endDateTime` is the
-    // client payload field — accept both (serializers normalise to
-    // targetDate, drafts in the wild may carry endDateTime).
-    label: z.string().max(60).optional(),
-    targetDate: z.string().max(40).optional(),
-    endDateTime: z.string().max(40).optional(),
-    endLabel: z.string().max(60).optional(),
-    color: z.string().max(30).optional(),
-    // Emoji slider.
-    emoji: z.string().max(16).optional(),
-    sliderColor: z.string().max(30).optional(),
-    // Link chip — the CTA text is `ctaText` in the client payload.
-    url: z.string().url().optional(),
-    ctaText: z.string().max(40).optional(),
-    // Location chip.
-    placeName: z.string().max(80).optional(),
-    placeId: z.string().max(120).optional(),
-    countryCode: z.string().max(3).optional(),
-    // Hashtag chip.
-    tag: z.string().max(100).optional(),
-    // Music card — previewUrl/artworkUrl carry the uploaded track/art.
-    trackId: z.string().max(120).optional(),
-    trackName: z.string().max(120).optional(),
-    artistName: z.string().max(120).optional(),
-    artworkUrl: z.string().optional(),
-    previewUrl: z.string().optional(),
-    // Sticker expiry/countdown windows carried by interactive payloads.
-    timerMs: z.number().min(0).optional(),
-  });
-
-  const stickerSchema = z.object({
-    id: z.string().min(2).max(120),
-    type: z.enum(['text', 'mention', 'listing', 'look', 'style_vote', 'poll', 'quiz', 'question', 'countdown', 'emojiSlider', 'link', 'location', 'hashtag', 'music']),
-    x: z.number().min(0).max(1),
-    y: z.number().min(0).max(1),
-    scale: z.number().min(0.4).max(3).default(1),
-    rotation: z.number().default(0),
-    payload: stickerPayloadSchema,
-    sortOrder: z.number().int().default(0),
-  });
-
-  const frameSchema = z.object({
-    id: z.string().min(2).max(120),
-    mediaType: z.enum(['image', 'video', 'text']),
-    mediaUrl: z.string().url().optional(),
-    mediaFinalizationId: z.string().min(2).max(160).optional(),
-    mediaAssetId: z.string().min(2).max(160).optional(),
-    backgroundColor: z.string().max(30).optional(),
-    caption: z.string().max(2200).default(''),
-    durationMs: z.number().int().min(1000).max(30000).default(5000),
-    sortOrder: z.number().int().default(0),
-    stickers: z.array(stickerSchema).default([]),
-  });
-
-  const bodySchema = z.object({
-    id: z.string().min(2).max(120),
-    audience: z.enum(['public', 'private']).default('public'),
-    allowReplies: z.boolean().default(true),
-    allowReactions: z.boolean().default(true),
-    expiresInHours: z.number().int().min(1).max(168).default(24),
-    frames: z.array(frameSchema).min(1).max(10),
-    compositionDocument: z.unknown().optional(),
-  });
-
-  const payload = bodySchema.parse(request.body);
-  const payloadHash = crypto
-    .createHash('sha256')
-    .update(JSON.stringify(payload))
-    .digest('hex');
-
-  // Validate frame IDs unique
-  const frameIds = payload.frames.map((f) => f.id);
-  if (new Set(frameIds).size !== frameIds.length) {
-    reply.code(409);
-    return { ok: false, error: 'Duplicate frame IDs' };
-  }
-
-  // Validate media requirements
-  for (const frame of payload.frames) {
-    if (frame.mediaType === 'image' || frame.mediaType === 'video') {
-      if (!frame.mediaUrl) {
-        reply.code(400);
-        return { ok: false, error: `Frame ${frame.id}: ${frame.mediaType} requires mediaUrl` };
-      }
-      if (!frame.mediaFinalizationId) {
-        reply.code(422);
-        return {
-          ok: false,
-          error: `Frame ${frame.id}: verified upload finalization is required`,
-          code: 'MEDIA_FINALIZATION_REQUIRED',
-        };
-      }
-    }
-    // Validate sticker payloads per type
-    for (const sticker of frame.stickers) {
-      if (sticker.type === 'text' && !sticker.payload.text) {
-        reply.code(400);
-        return { ok: false, error: `Text sticker requires text payload` };
-      }
-      if (sticker.type === 'mention' && (!sticker.payload.userId || !sticker.payload.username)) {
-        reply.code(400);
-        return { ok: false, error: `Mention sticker requires userId and username` };
-      }
-      if (sticker.type === 'listing' && !sticker.payload.listingId) {
-        reply.code(400);
-        return { ok: false, error: `Listing sticker requires listingId` };
-      }
-      if (sticker.type === 'look' && (!sticker.payload.lookId || !sticker.payload.snapshotImageUrl)) {
-        reply.code(400);
-        return { ok: false, error: `Look sticker requires lookId and snapshotImageUrl` };
-      }
-      if (sticker.type === 'style_vote' && (!sticker.payload.question || !sticker.payload.options)) {
-        reply.code(400);
-        return { ok: false, error: `Style vote sticker requires question and two options` };
-      }
-      if (sticker.type === 'poll' && (!sticker.payload.question || !sticker.payload.options || sticker.payload.options.length !== 2)) {
-        reply.code(400);
-        return { ok: false, error: `Poll sticker requires question and exactly two options` };
-      }
-      if (sticker.type === 'quiz' && (!sticker.payload.question || !sticker.payload.options || !sticker.payload.correctOptionId)) {
-        reply.code(400);
-        return { ok: false, error: `Quiz sticker requires question, options and correctOptionId` };
-      }
-      if (sticker.type === 'question' && !sticker.payload.question && !sticker.payload.prompt) {
-        reply.code(400);
-        return { ok: false, error: `Question sticker requires a question or prompt` };
-      }
-      if (sticker.type === 'countdown' && !sticker.payload.targetDate && !sticker.payload.endDateTime) {
-        reply.code(400);
-        return { ok: false, error: `Countdown sticker requires targetDate` };
-      }
-      if (sticker.type === 'emojiSlider' && !sticker.payload.question) {
-        reply.code(400);
-        return { ok: false, error: `Emoji slider sticker requires a question` };
-      }
-      if (sticker.type === 'link' && !sticker.payload.url) {
-        reply.code(400);
-        return { ok: false, error: `Link sticker requires a url` };
-      }
-      if (sticker.type === 'location' && !sticker.payload.placeName) {
-        reply.code(400);
-        return { ok: false, error: `Location sticker requires a placeName` };
-      }
-      if (sticker.type === 'hashtag' && !sticker.payload.tag) {
-        reply.code(400);
-        return { ok: false, error: `Hashtag sticker requires a tag` };
-      }
-      if (sticker.type === 'music' && !sticker.payload.trackName) {
-        reply.code(400);
-        return { ok: false, error: `Music sticker requires a trackName` };
-      }
-    }
-  }
-
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [payload.id]);
-
-    // The document ID is the publication idempotency key. Lock and compare
-    // the accepted payload so a lost 201 response can be retried safely,
-    // while a reused key with different content fails closed.
-    const existing = await client.query<{
-      creator_id: string;
-      publication_payload_hash: string | null;
-    }>(
-      `SELECT creator_id, publication_payload_hash
-       FROM poster_stories
-       WHERE id = $1
-       LIMIT 1
-       FOR UPDATE`,
-      [payload.id],
-    );
-    if (existing.rowCount) {
-      const row = existing.rows[0];
-      if (
-        row.creator_id === actorUserId
-        && row.publication_payload_hash === payloadHash
-      ) {
-        await client.query('COMMIT');
-        reply.code(200);
-        return { ok: true, storyId: payload.id, replayed: true };
-      }
-      await client.query('ROLLBACK');
-      reply.code(409);
-      return {
-        ok: false,
-        error: row.creator_id === actorUserId
-          ? 'Publication key was already used with different content'
-          : 'Story ID belongs to another creator',
-        code: 'IDEMPOTENCY_CONFLICT',
-      };
-    }
-
-    const verifiedMediaByFrame = new Map<string, {
-      finalizationId: string;
-      mediaAssetId: string | null;
-      resolvedUrl: string;
-      posterUrl: string | null;
-      progressiveUrl: string;
-    }>();
-    for (const frame of payload.frames) {
-      if (frame.mediaType === 'text') continue;
-
-      const verified = await client.query<{
-        id: string;
-        owner_id: string;
-        public_url: string;
-        content_type: string;
-        status: string;
-        scope_ref_id: string | null;
-        media_asset_id: string | null;
-        media_asset_status: string | null;
-        canonical_url: string | null;
-        media_asset_poster_url: string | null;
-      }>(
-        `SELECT finalization.id, finalization.owner_id,
-                finalization.public_url, finalization.content_type,
-                finalization.status, finalization.scope_ref_id,
-                finalization.media_asset_id,
-                asset.status AS media_asset_status,
-                asset.canonical_url,
-                asset.metadata->>'posterUrl' AS media_asset_poster_url
-         FROM upload_finalizations finalization
-         LEFT JOIN media_assets asset
-           ON asset.id = finalization.media_asset_id
-         WHERE finalization.id = $1
-         LIMIT 1
-         FOR UPDATE OF finalization`,
-        [frame.mediaFinalizationId],
-      );
-      const receipt = verified.rows[0];
-      const expectedContentPrefix = frame.mediaType === 'video' ? 'video/' : 'image/';
-      const suppliedUrlMatches = receipt
-        && (receipt.public_url === frame.mediaUrl || receipt.canonical_url === frame.mediaUrl);
-      const suppliedAssetMatches = !frame.mediaAssetId
-        || receipt?.media_asset_id === frame.mediaAssetId;
-      const scopeMatches = !receipt?.scope_ref_id || receipt.scope_ref_id === payload.id;
-      if (
-        !receipt
-        || receipt.owner_id !== actorUserId
-        || receipt.status !== 'finalized'
-        || !receipt.content_type.startsWith(expectedContentPrefix)
-        || !suppliedUrlMatches
-        || !suppliedAssetMatches
-        || !scopeMatches
-      ) {
-        await client.query('ROLLBACK');
-        reply.code(422);
-        return {
-          ok: false,
-          error: `Frame ${frame.id} does not match its verified upload`,
-          code: 'MEDIA_RECEIPT_MISMATCH',
-        };
-      }
-      if (
-        config.mediaPublicationGateEnabled
-        && (receipt.media_asset_status !== 'published' || !receipt.canonical_url)
-      ) {
-        await client.query('ROLLBACK');
-        reply.code(409);
-        return {
-          ok: false,
-          error: `Frame ${frame.id} is still processing or under review`,
-          code: 'MEDIA_NOT_PUBLISHED',
-          mediaStatus: receipt.media_asset_status ?? 'missing',
-        };
-      }
-      verifiedMediaByFrame.set(frame.id, {
-        finalizationId: receipt.id,
-        mediaAssetId: receipt.media_asset_status === 'published'
-          ? receipt.media_asset_id
-          : null,
-        resolvedUrl: config.mediaPublicationGateEnabled
-          ? receipt.canonical_url!
-          : (receipt.canonical_url ?? receipt.public_url),
-        posterUrl: receipt.media_asset_poster_url ?? null,
-        progressiveUrl: receipt.public_url,
-      });
-    }
-
-    // Validate the composition document envelope (version, type, id)
-    // before persisting. The body is stored as opaque JSONB for WYSIWYG
-    // rendering, but the envelope must match the publication context.
-    const compositionValidation = validateCompositionDocument(
-      payload.compositionDocument,
-      { type: 'poster', id: payload.id },
-    );
-    if (!compositionValidation.ok) {
-      await client.query('ROLLBACK');
-      reply.code(422);
-      return {
-        ok: false,
-        error: compositionValidation.error,
-        code: compositionValidation.code,
-      };
-    }
-
-    const expiresAt = new Date(Date.now() + payload.expiresInHours * 60 * 60 * 1000);
-
-    await client.query(
-      `INSERT INTO poster_stories (
-         id, creator_id, audience, allow_replies, allow_reactions,
-         status, expires_at, composition_document, publication_payload_hash
-       )
-       VALUES ($1, $2, $3, $4, $5, 'active', $6, $7::jsonb, $8)`,
-      [
-        payload.id,
-        actorUserId,
-        payload.audience,
-        payload.allowReplies,
-        payload.allowReactions,
-        expiresAt,
-        payload.compositionDocument ? JSON.stringify(payload.compositionDocument) : null,
-        payloadHash,
-      ]
-    );
-
-    for (const frame of payload.frames) {
-      const verifiedMedia = verifiedMediaByFrame.get(frame.id);
-      await client.query(
-        `INSERT INTO posters (
-           id, creator_id, media_url, caption, poster_caption,
-           background_color, layout, status, expiry_hours, story_id,
-           media_type, sort_order, duration_ms, upload_finalization_id,
-           media_asset_id, poster_url, download_media_url
-         )
-         VALUES (
-           $1, $2, $3, $4, $4, $5, 'single', 'published', $6, $7,
-           $8, $9, $10, $11, $12, $13, $14
-         )`,
-        [
-          frame.id,
-          actorUserId,
-          verifiedMedia?.resolvedUrl ?? '',
-          frame.caption,
-          frame.backgroundColor ?? null,
-          payload.expiresInHours,
-          payload.id,
-          frame.mediaType,
-          frame.sortOrder,
-          frame.durationMs,
-          verifiedMedia?.finalizationId ?? null,
-          verifiedMedia?.mediaAssetId ?? null,
-          frame.mediaType === 'video' ? verifiedMedia?.posterUrl ?? null : null,
-          frame.mediaType === 'video' ? verifiedMedia?.progressiveUrl ?? null : null,
-        ]
-      );
-
-      if (verifiedMedia) {
-        await client.query(
-          `UPDATE upload_finalizations
-           SET scope = 'poster', scope_ref_id = $2, updated_at = NOW()
-           WHERE id = $1`,
-          [verifiedMedia.finalizationId, payload.id],
-        );
-        if (verifiedMedia.mediaAssetId) {
-          await client.query(
-            `INSERT INTO media_bindings (
-               id, media_asset_id, owner_id, target_type,
-               target_ref_id, role, sort_order
-             )
-             VALUES ($1, $2, $3, 'creator_document', $4, $5, $6)
-             ON CONFLICT (media_asset_id, target_type, target_ref_id, role)
-             DO UPDATE SET removed_at = NULL, sort_order = EXCLUDED.sort_order`,
-            [
-              `mbind_${crypto.randomUUID()}`,
-              verifiedMedia.mediaAssetId,
-              actorUserId,
-              payload.id,
-              `frame:${frame.sortOrder}`,
-              frame.sortOrder,
-            ],
-          );
-        }
-      }
-
-      for (const sticker of frame.stickers) {
-        await client.query(
-          `INSERT INTO poster_stickers (id, frame_id, type, x, y, scale, rotation, payload, sort_order)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-          [
-            sticker.id,
-            frame.id,
-            sticker.type,
-            sticker.x,
-            sticker.y,
-            sticker.scale,
-            sticker.rotation,
-            JSON.stringify(sticker.payload),
-            sticker.sortOrder,
-          ]
-        );
-      }
-    }
-
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-
-  reply.code(201);
-  return { ok: true, storyId: payload.id };
-});
-
-// GET /poster-stories â€” active story feed
-app.get('/poster-stories', async (request) => {
-  const querySchema = z.object({
-    creatorId: z.string().optional(),
-    active: z.coerce.boolean().default(true),
-    limit: z.coerce.number().int().min(1).max(120).default(40),
-  });
-  const params = querySchema.parse(request.query ?? {});
-  const viewerUserId = request.authUser?.userId ?? null;
-
-  const conditions: string[] = [`ps.status = 'active'`];
-  const args: unknown[] = [];
-
-  if (params.creatorId) {
-    conditions.push(`ps.creator_id = $${args.length + 1}`);
-    args.push(params.creatorId);
-  }
-
-  // Non-creator viewers only see public, non-expired
-  if (!params.creatorId || params.creatorId !== viewerUserId) {
-    conditions.push(`ps.audience = 'public'`);
-    conditions.push(`ps.expires_at > NOW()`);
-  }
-
-  const result = await db.query<{
-    id: string;
-    creator_id: string;
-    audience: string;
-    allow_replies: boolean;
-    allow_reactions: boolean;
-    status: string;
-    expires_at: string;
-    created_at: string;
-    creator_username: string | null;
-    creator_avatar: string | null;
-    composition_document: unknown | null;
-    content_type: string;
-    moodboard_id: string | null;
-  }>(
-    `SELECT ps.id, ps.creator_id, ps.audience, ps.allow_replies, ps.allow_reactions, ps.status, ps.expires_at, ps.created_at,
-       ps.composition_document, ps.content_type, ps.moodboard_id,
-       u.username AS creator_username, u.avatar AS creator_avatar
-     FROM poster_stories ps
-     LEFT JOIN users u ON u.id = ps.creator_id
-     WHERE ${conditions.join(' AND ')}
-     ORDER BY ps.created_at DESC
-     LIMIT $${args.length + 1}`,
-    [...args, params.limit]
-  );
-
-  const stories: Array<Record<string, unknown>> = [];
-  for (const row of result.rows) {
-    const storyRow: PosterStoryAccessRow = {
-      id: row.id,
-      creator_id: row.creator_id,
-      audience: row.audience as 'public' | 'private',
-      status: row.status as 'active' | 'archived' | 'deleted',
-      expires_at: row.expires_at,
-    };
-    if (!canViewerAccessPosterStory(storyRow, viewerUserId)) continue;
-    const enriched = await enrichPosterStory(
-      { ...row, allow_replies: row.allow_replies, allow_reactions: row.allow_reactions } as PosterStoryAccessRow & { allow_replies: boolean; allow_reactions: boolean; created_at: string; creator_username: string | null; creator_avatar: string | null; composition_document: unknown | null },
-      viewerUserId
-    );
-    stories.push(enriched);
-  }
-
-  // Sort: unseen first, then newest
-  stories.sort((a, b) => {
-    const aSeen = a.seenByViewer as boolean;
-    const bSeen = b.seenByViewer as boolean;
-    if (aSeen !== bSeen) return aSeen ? 1 : -1;
-    return new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime();
-  });
-
-  return { items: stories };
-});
-
-// GET /poster-stories/:storyId â€” story detail
-app.get('/poster-stories/:storyId', async (request, reply) => {
-  const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
-  const { storyId } = paramsSchema.parse(request.params);
-  const viewerUserId = request.authUser?.userId ?? null;
-
-  const story = await getAccessiblePosterStory(storyId, viewerUserId);
-  if (!story) {
-    reply.code(404);
-    return { ok: false, error: 'Story not found' };
-  }
-
-  const row = await db.query<{
-    id: string;
-    creator_id: string;
-    audience: string;
-    allow_replies: boolean;
-    allow_reactions: boolean;
-    status: string;
-    expires_at: string;
-    created_at: string;
-    creator_username: string | null;
-    creator_avatar: string | null;
-    composition_document: unknown | null;
-    content_type: string;
-    moodboard_id: string | null;
-  }>(
-    `SELECT ps.id, ps.creator_id, ps.audience, ps.allow_replies, ps.allow_reactions, ps.status, ps.expires_at, ps.created_at,
-       ps.composition_document, ps.content_type, ps.moodboard_id,
-       u.username AS creator_username, u.avatar AS creator_avatar
-     FROM poster_stories ps
-     LEFT JOIN users u ON u.id = ps.creator_id
-     WHERE ps.id = $1 LIMIT 1`,
-    [storyId]
-  );
-
-  if (!row.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Story not found' };
-  }
-
-  const enriched = await enrichPosterStory(
-    row.rows[0] as PosterStoryAccessRow & { allow_replies: boolean; allow_reactions: boolean; created_at: string; creator_username: string | null; creator_avatar: string | null; composition_document: unknown | null },
-    viewerUserId
-  );
-  return enriched;
-});
-
-// POST /poster-frames/:frameId/view â€” record view
-app.post('/poster-frames/:frameId/view', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
-  const { frameId } = paramsSchema.parse(request.params);
-
-  const accessible = await getAccessiblePosterFrame(frameId, actorUserId);
-  if (!accessible) {
-    reply.code(404);
-    return { ok: false, error: 'Frame not found' };
-  }
-
-  // Don't count creator self-view
-  if (accessible.story.creator_id === actorUserId) {
-    return { ok: true };
-  }
-
-  await db.query(
-    `INSERT INTO poster_views (frame_id, viewer_id, viewed_at)
-     VALUES ($1, $2, NOW())
-     ON CONFLICT (frame_id, viewer_id) DO UPDATE SET viewed_at = NOW()`,
-    [frameId, actorUserId]
-  );
-
-  const countResult = await db.query<{ count: string }>(
-    `SELECT COUNT(DISTINCT viewer_id)::text AS count FROM poster_views WHERE frame_id = $1`,
-    [frameId]
-  );
-
-  const isCreator = accessible.story.creator_id === actorUserId;
-  return {
-    ok: true,
-    uniqueViewerCount: isCreator ? Number(countResult.rows[0]?.count ?? 0) : undefined,
-  };
-});
-
-// POST /poster-frames/:frameId/reaction â€” react
-app.post('/poster-frames/:frameId/reaction', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
-  const { frameId } = paramsSchema.parse(request.params);
-  const bodySchema = z.object({
-    reaction: z.enum(['love', 'fire', 'style', 'want', 'wow', 'laugh']),
-  });
-  const { reaction } = bodySchema.parse(request.body);
-
-  const accessible = await getAccessiblePosterFrame(frameId, actorUserId);
-  if (!accessible) {
-    reply.code(404);
-    return { ok: false, error: 'Frame not found' };
-  }
-
-  // Check story allows reactions
-  if (!accessible.story.audience) {
-    reply.code(400);
-    return { ok: false, error: 'Reactions not available' };
-  }
-
-  const storyRow = await db.query<{ allow_reactions: boolean }>(
-    `SELECT allow_reactions FROM poster_stories WHERE id = $1 LIMIT 1`,
-    [accessible.story.id]
-  );
-  if (!storyRow.rows[0]?.allow_reactions) {
-    reply.code(400);
-    return { ok: false, error: 'Reactions are disabled for this story' };
-  }
-
-  // Creator reacting to own story
-  if (accessible.story.creator_id === actorUserId) {
-    reply.code(400);
-    return { ok: false, error: 'Cannot react to your own story' };
-  }
-
-  await db.query(
-    `INSERT INTO poster_reactions (frame_id, user_id, reaction)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (frame_id, user_id) DO UPDATE SET reaction = EXCLUDED.reaction, updated_at = NOW()`,
-    [frameId, actorUserId, reaction]
-  );
-
-  const countsResult = await db.query<{ reaction: string; count: string }>(
-    `SELECT reaction, COUNT(*)::text AS count FROM poster_reactions WHERE frame_id = $1 GROUP BY reaction`,
-    [frameId]
-  );
-  const reactionCounts: Record<string, number> = {};
-  for (const r of countsResult.rows) {
-    reactionCounts[r.reaction] = Number(r.count);
-  }
-
-  return { ok: true, reactionCounts, viewerReaction: reaction };
-});
-
-// DELETE /poster-frames/:frameId/reaction â€” remove reaction
-app.delete('/poster-frames/:frameId/reaction', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
-  const { frameId } = paramsSchema.parse(request.params);
-
-  const accessible = await getAccessiblePosterFrame(frameId, actorUserId);
-  if (!accessible) {
-    reply.code(404);
-    return { ok: false, error: 'Frame not found' };
-  }
-
-  await db.query(
-    `DELETE FROM poster_reactions WHERE frame_id = $1 AND user_id = $2`,
-    [frameId, actorUserId]
-  );
-
-  return { ok: true };
-});
-
-// POST /poster-frames/:frameId/replies â€” private reply
-app.post('/poster-frames/:frameId/replies', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
-  const { frameId } = paramsSchema.parse(request.params);
-  const bodySchema = z.object({
-    id: z.string().min(2).max(120),
-    body: z.string().trim().min(1).max(1000),
-  });
-  const payload = bodySchema.parse(request.body);
-
-  const accessible = await getAccessiblePosterFrame(frameId, actorUserId);
-  if (!accessible) {
-    reply.code(404);
-    return { ok: false, error: 'Frame not found' };
-  }
-
-  const storyRow = await db.query<{ allow_replies: boolean; creator_id: string }>(
-    `SELECT allow_replies, creator_id FROM poster_stories WHERE id = $1 LIMIT 1`,
-    [accessible.story.id]
-  );
-  if (!storyRow.rows[0]?.allow_replies) {
-    reply.code(400);
-    return { ok: false, error: 'Replies are disabled for this story' };
-  }
-
-  const creatorId = storyRow.rows[0].creator_id;
-  if (creatorId === actorUserId) {
-    reply.code(400);
-    return { ok: false, error: 'Cannot reply to your own story' };
-  }
-
-  await db.query(
-    `INSERT INTO poster_replies (id, frame_id, story_id, author_id, creator_id, body)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [payload.id, frameId, accessible.story.id, actorUserId, creatorId, payload.body]
-  );
-
-  reply.code(201);
-  return { ok: true, replyId: payload.id };
-});
-
-// GET /poster-stories/:storyId/replies â€” creator sees all replies
-app.get('/poster-stories/:storyId/replies', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
-  const { storyId } = paramsSchema.parse(request.params);
-
-  const story = await getAccessiblePosterStory(storyId, actorUserId, { includeExpiredForOwner: true });
-  if (!story) {
-    reply.code(404);
-    return { ok: false, error: 'Story not found' };
-  }
-
-  if (story.creator_id !== actorUserId) {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden' };
-  }
-
-  const result = await db.query<{
-    id: string;
-    frame_id: string;
-    author_id: string;
-    body: string;
-    created_at: string;
-    author_username: string | null;
-    author_avatar: string | null;
-  }>(
-    `SELECT pr.id, pr.frame_id, pr.author_id, pr.body, pr.created_at,
-       u.username AS author_username, u.avatar AS author_avatar
-     FROM poster_replies pr
-     LEFT JOIN users u ON u.id = pr.author_id
-     WHERE pr.story_id = $1
-     ORDER BY pr.created_at DESC`,
-    [storyId]
-  );
-
-  return {
-    items: result.rows.map((r) => ({
-      id: r.id,
-      frameId: r.frame_id,
-      authorId: r.author_id,
-      authorUsername: r.author_username,
-      authorAvatar: r.author_avatar,
-      body: r.body,
-      createdAt: r.created_at,
-    })),
-  };
-});
-
-// POST /poster-stickers/:stickerId/vote â€” style vote
-app.post('/poster-stickers/:stickerId/vote', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
-  const { stickerId } = paramsSchema.parse(request.params);
-  const bodySchema = z.object({ optionId: z.string().min(1).max(60) });
-  const { optionId } = bodySchema.parse(request.body);
-
-  const stickerResult = await db.query<{
-    id: string;
-    frame_id: string;
-    type: string;
-    payload: string;
-  }>(
-    `SELECT id, frame_id, type, payload FROM poster_stickers WHERE id = $1 LIMIT 1`,
-    [stickerId]
-  );
-  if (!stickerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Sticker not found' };
-  }
-  const sticker = stickerResult.rows[0];
-  if (sticker.type !== 'style_vote') {
-    reply.code(400);
-    return { ok: false, error: 'Sticker is not a style vote' };
-  }
-
-  const accessible = await getAccessiblePosterFrame(sticker.frame_id, actorUserId);
-  if (!accessible) {
-    reply.code(404);
-    return { ok: false, error: 'Frame not found' };
-  }
-
-  const payload = typeof sticker.payload === 'string' ? JSON.parse(sticker.payload) : sticker.payload;
-  const options = payload?.options as Array<{ id: string; label: string }> | undefined;
-  if (!options || !options.some((o) => o.id === optionId)) {
-    reply.code(400);
-    return { ok: false, error: 'Invalid option' };
-  }
-
-  await db.query(
-    `INSERT INTO poster_style_votes (sticker_id, user_id, option_id)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (sticker_id, user_id) DO UPDATE SET option_id = EXCLUDED.option_id`,
-    [stickerId, actorUserId, optionId]
-  );
-
-  const votesResult = await db.query<{ option_id: string; count: string }>(
-    `SELECT option_id, COUNT(*)::text AS count FROM poster_style_votes WHERE sticker_id = $1 GROUP BY option_id`,
-    [stickerId]
-  );
-  const voteCounts = new Map<string, number>();
-  let totalVotes = 0;
-  for (const v of votesResult.rows) {
-    voteCounts.set(v.option_id, Number(v.count));
-    totalVotes += Number(v.count);
-  }
-
-  const optionResults = (options ?? []).map((o) => ({
-    id: o.id,
-    label: o.label,
-    voteCount: voteCounts.get(o.id) ?? 0,
-    percentage: totalVotes > 0 ? Math.round(((voteCounts.get(o.id) ?? 0) / totalVotes) * 100) : 0,
-  }));
-
-  return {
-    selectedOptionId: optionId,
-    options: optionResults,
-    totalVotes,
-  };
-});
-
-// POST /poster-stickers/:stickerId/poll-vote â€” poll option vote
-app.post('/poster-stickers/:stickerId/poll-vote', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
-  const { stickerId } = paramsSchema.parse(request.params);
-  const bodySchema = z.object({ optionId: z.string().min(1).max(60) });
-  const { optionId } = bodySchema.parse(request.body);
-
-  const stickerResult = await db.query<{
-    id: string;
-    frame_id: string;
-    type: string;
-    payload: string;
-  }>(
-    `SELECT id, frame_id, type, payload FROM poster_stickers WHERE id = $1 LIMIT 1`,
-    [stickerId]
-  );
-  if (!stickerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Sticker not found' };
-  }
-  const sticker = stickerResult.rows[0];
-  if (sticker.type !== 'poll') {
-    reply.code(400);
-    return { ok: false, error: 'Sticker is not a poll' };
-  }
-
-  const accessible = await getAccessiblePosterFrame(sticker.frame_id, actorUserId);
-  if (!accessible) {
-    reply.code(404);
-    return { ok: false, error: 'Frame not found' };
-  }
-
-  const payload = typeof sticker.payload === 'string' ? JSON.parse(sticker.payload) : sticker.payload;
-  const options = payload?.options as Array<{ id: string; label: string }> | undefined;
-  if (!options || !options.some((o) => o.id === optionId)) {
-    reply.code(400);
-    return { ok: false, error: 'Invalid option' };
-  }
-
-  // Votes for every option-bearing sticker type share poster_style_votes —
-  // it keys on (sticker_id, user_id), so the type check lives at the route.
-  await db.query(
-    `INSERT INTO poster_style_votes (sticker_id, user_id, option_id)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (sticker_id, user_id) DO UPDATE SET option_id = EXCLUDED.option_id`,
-    [stickerId, actorUserId, optionId]
-  );
-
-  const votesResult = await db.query<{ option_id: string; count: string }>(
-    `SELECT option_id, COUNT(*)::text AS count FROM poster_style_votes WHERE sticker_id = $1 GROUP BY option_id`,
-    [stickerId]
-  );
-  const voteCounts = new Map<string, number>();
-  let totalVotes = 0;
-  for (const v of votesResult.rows) {
-    voteCounts.set(v.option_id, Number(v.count));
-    totalVotes += Number(v.count);
-  }
-
-  const optionResults = (options ?? []).map((o) => ({
-    id: o.id,
-    label: o.label,
-    voteCount: voteCounts.get(o.id) ?? 0,
-    percentage: totalVotes > 0 ? Math.round(((voteCounts.get(o.id) ?? 0) / totalVotes) * 100) : 0,
-  }));
-
-  return {
-    selectedOptionId: optionId,
-    options: optionResults,
-    totalVotes,
-  };
-});
-
-// POST /poster-stickers/:stickerId/quiz-vote â€” quiz answer vote + reveal
-app.post('/poster-stickers/:stickerId/quiz-vote', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
-  const { stickerId } = paramsSchema.parse(request.params);
-  const bodySchema = z.object({ optionId: z.string().min(1).max(60) });
-  const { optionId } = bodySchema.parse(request.body);
-
-  const stickerResult = await db.query<{
-    id: string;
-    frame_id: string;
-    type: string;
-    payload: string;
-  }>(
-    `SELECT id, frame_id, type, payload FROM poster_stickers WHERE id = $1 LIMIT 1`,
-    [stickerId]
-  );
-  if (!stickerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Sticker not found' };
-  }
-  const sticker = stickerResult.rows[0];
-  if (sticker.type !== 'quiz') {
-    reply.code(400);
-    return { ok: false, error: 'Sticker is not a quiz' };
-  }
-
-  const accessible = await getAccessiblePosterFrame(sticker.frame_id, actorUserId);
-  if (!accessible) {
-    reply.code(404);
-    return { ok: false, error: 'Frame not found' };
-  }
-
-  const payload = typeof sticker.payload === 'string' ? JSON.parse(sticker.payload) : sticker.payload;
-  const options = payload?.options as Array<{ id: string; label: string }> | undefined;
-  if (!options || !options.some((o) => o.id === optionId)) {
-    reply.code(400);
-    return { ok: false, error: 'Invalid option' };
-  }
-  const correctOptionId = typeof payload?.correctOptionId === 'string' ? payload.correctOptionId : null;
-  if (!correctOptionId) {
-    reply.code(400);
-    return { ok: false, error: 'Quiz sticker has no correct option' };
-  }
-
-  await db.query(
-    `INSERT INTO poster_style_votes (sticker_id, user_id, option_id)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (sticker_id, user_id) DO UPDATE SET option_id = EXCLUDED.option_id`,
-    [stickerId, actorUserId, optionId]
-  );
-
-  const votesResult = await db.query<{ option_id: string; count: string }>(
-    `SELECT option_id, COUNT(*)::text AS count FROM poster_style_votes WHERE sticker_id = $1 GROUP BY option_id`,
-    [stickerId]
-  );
-  const voteCounts = new Map<string, number>();
-  let totalVotes = 0;
-  for (const v of votesResult.rows) {
-    voteCounts.set(v.option_id, Number(v.count));
-    totalVotes += Number(v.count);
-  }
-
-  const optionResults = (options ?? []).map((o) => ({
-    id: o.id,
-    label: o.label,
-    voteCount: voteCounts.get(o.id) ?? 0,
-    percentage: totalVotes > 0 ? Math.round(((voteCounts.get(o.id) ?? 0) / totalVotes) * 100) : 0,
-  }));
-
-  // The reveal is only emitted here — a viewer who never voted never learns
-  // correctOptionId from this contract.
-  return {
-    selectedOptionId: optionId,
-    options: optionResults,
-    totalVotes,
-    isCorrect: optionId === correctOptionId,
-    correctOptionId,
-  };
-});
-
-// POST /poster-stickers/:stickerId/answer â€” question-sticker answer
-app.post('/poster-stickers/:stickerId/answer', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
-  const { stickerId } = paramsSchema.parse(request.params);
-  const bodySchema = z.object({ answer: z.string().trim().min(1).max(1000) });
-  const { answer } = bodySchema.parse(request.body);
-
-  const stickerResult = await db.query<{
-    id: string;
-    frame_id: string;
-    type: string;
-  }>(
-    `SELECT id, frame_id, type FROM poster_stickers WHERE id = $1 LIMIT 1`,
-    [stickerId]
-  );
-  if (!stickerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Sticker not found' };
-  }
-  const sticker = stickerResult.rows[0];
-  if (sticker.type !== 'question') {
-    reply.code(400);
-    return { ok: false, error: 'Sticker is not a question' };
-  }
-
-  const accessible = await getAccessiblePosterFrame(sticker.frame_id, actorUserId);
-  if (!accessible) {
-    reply.code(404);
-    return { ok: false, error: 'Frame not found' };
-  }
-
-  // Answers land in poster_replies like frame replies, minus the
-  // allow_replies gate — answering is the question sticker's purpose.
-  const answerId = `ans_${crypto.randomUUID()}`;
-  await db.query(
-    `INSERT INTO poster_replies (id, frame_id, story_id, author_id, creator_id, body)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [answerId, sticker.frame_id, accessible.story.id, actorUserId, accessible.story.creator_id, answer]
-  );
-
-  return { ok: true };
-});
-
-// GET /poster-stories/:storyId/activity â€” creator activity
-app.get('/poster-stories/:storyId/activity', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
-  const { storyId } = paramsSchema.parse(request.params);
-
-  const story = await getAccessiblePosterStory(storyId, actorUserId, { includeExpiredForOwner: true });
-  if (!story) {
-    reply.code(404);
-    return { ok: false, error: 'Story not found' };
-  }
-
-  if (story.creator_id !== actorUserId) {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden' };
-  }
-
-  const viewersResult = await db.query<{
-    viewer_id: string;
-    username: string | null;
-    avatar: string | null;
-    frame_count: string;
-    latest_viewed: string;
-  }>(
-    `SELECT pv.viewer_id, u.username, u.avatar,
-       COUNT(DISTINCT pv.frame_id)::text AS frame_count,
-       MAX(pv.viewed_at)::text AS latest_viewed
-     FROM poster_views pv
-     JOIN posters p ON p.id = pv.frame_id
-     LEFT JOIN users u ON u.id = pv.viewer_id
-     WHERE p.story_id = $1
-     GROUP BY pv.viewer_id, u.username, u.avatar
-     ORDER BY latest_viewed DESC`,
-    [storyId]
-  );
-
-  const reactionsResult = await db.query<{
-    user_id: string;
-    username: string | null;
-    avatar: string | null;
-    frame_id: string;
-    reaction: string;
-    created_at: string;
-  }>(
-    `SELECT pr.user_id, u.username, u.avatar, pr.frame_id, pr.reaction, pr.created_at
-     FROM poster_reactions pr
-     JOIN posters p ON p.id = pr.frame_id
-     LEFT JOIN users u ON u.id = pr.user_id
-     WHERE p.story_id = $1
-     ORDER BY pr.created_at DESC`,
-    [storyId]
-  );
-
-  const repliesResult = await db.query<{
-    id: string;
-    author_id: string;
-    author_username: string | null;
-    author_avatar: string | null;
-    frame_id: string;
-    body: string;
-    created_at: string;
-  }>(
-    `SELECT pr.id, pr.author_id, u.username AS author_username, u.avatar AS author_avatar,
-       pr.frame_id, pr.body, pr.created_at
-     FROM poster_replies pr
-     LEFT JOIN users u ON u.id = pr.author_id
-     WHERE pr.story_id = $1
-     ORDER BY pr.created_at DESC`,
-    [storyId]
-  );
-
-  const styleVotesResult = await db.query<{
-    sticker_id: string;
-    user_id: string;
-    username: string | null;
-    option_id: string;
-    created_at: string;
-  }>(
-    `SELECT psv.sticker_id, psv.user_id, u.username, psv.option_id, psv.created_at
-     FROM poster_style_votes psv
-     JOIN poster_stickers ps ON ps.id = psv.sticker_id
-     JOIN posters p ON p.id = ps.frame_id
-     LEFT JOIN users u ON u.id = psv.user_id
-     WHERE p.story_id = $1
-     ORDER BY psv.created_at DESC`,
-    [storyId]
-  );
-
-  return {
-    storyId,
-    viewers: viewersResult.rows.map((r) => ({
-      userId: r.viewer_id,
-      username: r.username,
-      avatar: r.avatar,
-      viewedFrameCount: Number(r.frame_count),
-      latestViewedAt: r.latest_viewed,
-    })),
-    reactions: reactionsResult.rows.map((r) => ({
-      userId: r.user_id,
-      username: r.username,
-      avatar: r.avatar,
-      frameId: r.frame_id,
-      reaction: r.reaction,
-      createdAt: r.created_at,
-    })),
-    replies: repliesResult.rows.map((r) => ({
-      id: r.id,
-      authorId: r.author_id,
-      authorUsername: r.author_username,
-      authorAvatar: r.author_avatar,
-      frameId: r.frame_id,
-      body: r.body,
-      createdAt: r.created_at,
-    })),
-    styleVotes: styleVotesResult.rows.map((r) => ({
-      stickerId: r.sticker_id,
-      userId: r.user_id,
-      username: r.username,
-      optionId: r.option_id,
-      createdAt: r.created_at,
-    })),
-  };
-});
-
-// GET /poster-stories/archive â€” owner archive
-app.get('/poster-stories/archive', async (request) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const querySchema = z.object({
-    includeActive: z.coerce.boolean().default(false),
-  });
-  const { includeActive } = querySchema.parse(request.query ?? {});
-
-  const conditions = [`ps.creator_id = $1`];
-  if (!includeActive) {
-    conditions.push(`(ps.status = 'archived' OR ps.expires_at <= NOW())`);
-  }
-
-  const result = await db.query<{
-    id: string;
-    creator_id: string;
-    audience: string;
-    allow_replies: boolean;
-    allow_reactions: boolean;
-    status: string;
-    expires_at: string;
-    created_at: string;
-    creator_username: string | null;
-    creator_avatar: string | null;
-    composition_document: unknown | null;
-  }>(
-    `SELECT ps.id, ps.creator_id, ps.audience, ps.allow_replies, ps.allow_reactions, ps.status, ps.expires_at, ps.created_at,
-       ps.composition_document,
-       u.username AS creator_username, u.avatar AS creator_avatar
-     FROM poster_stories ps
-     LEFT JOIN users u ON u.id = ps.creator_id
-     WHERE ${conditions.join(' AND ')}
-     ORDER BY ps.created_at DESC`,
-    [actorUserId]
-  );
-
-  const stories: Array<Record<string, unknown>> = [];
-  for (const row of result.rows) {
-    const enriched = await enrichPosterStory(
-      row as PosterStoryAccessRow & { allow_replies: boolean; allow_reactions: boolean; created_at: string; creator_username: string | null; creator_avatar: string | null; composition_document: unknown | null },
-      actorUserId
-    );
-    stories.push(enriched);
-  }
-
-  return { items: stories };
-});
-
-// POST /poster-stories/:storyId/archive â€” manual archive
-app.post('/poster-stories/:storyId/archive', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
-  const { storyId } = paramsSchema.parse(request.params);
-
-  const ownerResult = await db.query<{ creator_id: string }>(
-    `SELECT creator_id FROM poster_stories WHERE id = $1 LIMIT 1`,
-    [storyId]
-  );
-  if (!ownerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Story not found' };
-  }
-  if (ownerResult.rows[0].creator_id !== actorUserId && request.authUser?.role !== 'admin') {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden' };
-  }
-
-  await db.query(
-    `UPDATE poster_stories SET status = 'archived', archived_at = NOW() WHERE id = $1`,
-    [storyId]
-  );
-
-  return { ok: true };
-});
-
-// DELETE /poster-stories/:storyId â€” delete story
-app.delete('/poster-stories/:storyId', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
-  const { storyId } = paramsSchema.parse(request.params);
-
-  const ownerResult = await db.query<{ creator_id: string }>(
-    `SELECT creator_id FROM poster_stories WHERE id = $1 LIMIT 1`,
-    [storyId]
-  );
-  if (!ownerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Story not found' };
-  }
-  if (ownerResult.rows[0].creator_id !== actorUserId && request.authUser?.role !== 'admin') {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden' };
-  }
-
-  await db.query(`DELETE FROM poster_stories WHERE id = $1`, [storyId]);
-  return { ok: true };
-});
-
-// DELETE /poster-frames/:frameId â€” delete single frame
-app.delete('/poster-frames/:frameId', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
-  const { frameId } = paramsSchema.parse(request.params);
-
-  const frameResult = await db.query<{ creator_id: string; story_id: string | null }>(
-    `SELECT creator_id, story_id FROM posters WHERE id = $1 LIMIT 1`,
-    [frameId]
-  );
-  if (!frameResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Frame not found' };
-  }
-  const frame = frameResult.rows[0];
-  if (frame.creator_id !== actorUserId && request.authUser?.role !== 'admin') {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden' };
-  }
-
-  const storyId = frame.story_id;
-  await db.query(`DELETE FROM posters WHERE id = $1`, [frameId]);
-
-  // Check if any frames remain
-  if (storyId) {
-    const remaining = await db.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count FROM posters WHERE story_id = $1`,
-      [storyId]
-    );
-    if (Number(remaining.rows[0]?.count ?? 0) === 0) {
-      await db.query(`DELETE FROM poster_stories WHERE id = $1`, [storyId]);
-    } else {
-      // Reorder remaining frames
-      const remainingFrames = await db.query<{ id: string }>(
-        `SELECT id FROM posters WHERE story_id = $1 ORDER BY sort_order ASC`,
-        [storyId]
-      );
-      for (let i = 0; i < remainingFrames.rows.length; i++) {
-        await db.query(`UPDATE posters SET sort_order = $1 WHERE id = $2`, [i, remainingFrames.rows[i].id]);
-      }
-    }
-  }
-
-  return { ok: true };
-});
-
-// â”€â”€ Poster Highlights API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-// GET /users/:userId/poster-highlights â€” public
-app.get('/users/:userId/poster-highlights', async (request) => {
-  const paramsSchema = z.object({ userId: z.string().min(2).max(120) });
-  const { userId } = paramsSchema.parse(request.params);
-
-  const result = await db.query<{
-    id: string;
-    title: string;
-    cover_frame_id: string | null;
-    sort_order: number;
-    created_at: string;
-  }>(
-    `SELECT id, title, cover_frame_id, sort_order, created_at
-     FROM poster_highlights WHERE creator_id = $1
-     ORDER BY sort_order ASC`,
-    [userId]
-  );
-
-  const highlights: Array<Record<string, unknown>> = [];
-  for (const h of result.rows) {
-    const itemsResult = await db.query<{
-      frame_id: string;
-      sort_order: number;
-      media_url: string;
-      media_type: string;
-      poster_caption: string;
-      caption: string;
-      background_color: string | null;
-      preview_url: string | null;
-      download_url: string | null;
-    }>(
-      `SELECT phi.frame_id, phi.sort_order, p.media_url, p.media_type, p.poster_caption, p.caption, p.background_color,
-              COALESCE(p.poster_url, p.media_url) AS preview_url,
-              p.download_media_url AS download_url
-       FROM poster_highlight_items phi
-       JOIN posters p ON p.id = phi.frame_id
-       WHERE phi.highlight_id = $1
-       ORDER BY phi.sort_order ASC`,
-      [h.id]
-    );
-
-    let coverUrl: string | null = null;
-    if (h.cover_frame_id) {
-      const coverResult = await db.query<{ preview_url: string | null }>(
-        `SELECT COALESCE(poster_url, media_url) AS preview_url FROM posters WHERE id = $1 LIMIT 1`,
-        [h.cover_frame_id]
-      );
-      coverUrl = coverResult.rows[0]?.preview_url ?? null;
-    }
-
-    highlights.push({
-      id: h.id,
-      title: h.title,
-      coverFrameId: h.cover_frame_id,
-      coverUrl,
-      sortOrder: h.sort_order,
-      createdAt: h.created_at,
-      frames: itemsResult.rows.map((r) => ({
-        frameId: r.frame_id,
-        sortOrder: r.sort_order,
-        mediaUrl: r.media_url,
-        previewUrl: r.preview_url,
-        downloadUrl: r.download_url,
-        mediaType: r.media_type,
-        caption: r.poster_caption || r.caption,
-        backgroundColor: r.background_color,
-      })),
-    });
-  }
-
-  return { items: highlights };
-});
-
-// GET /poster-highlights/:highlightId — public. Single-highlight read so a
-// viewer deep-link resolves without knowing the owner (both clients
-// previously fanned out through the owner's list). Same payload shape as a
-// list row, plus creatorId for ownership checks.
-app.get('/poster-highlights/:highlightId', async (request, reply) => {
-  const paramsSchema = z.object({ highlightId: z.string().min(2).max(120) });
-  const { highlightId } = paramsSchema.parse(request.params);
-
-  const h = (
-    await db.query<{
-      id: string;
-      creator_id: string;
-      title: string;
-      cover_frame_id: string | null;
-      sort_order: number;
-      created_at: string;
-    }>(
-      `SELECT id, creator_id, title, cover_frame_id, sort_order, created_at
-       FROM poster_highlights WHERE id = $1 LIMIT 1`,
-      [highlightId]
-    )
-  ).rows[0];
-  if (!h) {
-    reply.code(404);
-    return { ok: false, error: 'highlight_not_found' };
-  }
-
-  const itemsResult = await db.query<{
-    frame_id: string;
-    sort_order: number;
-    media_url: string;
-    media_type: string;
-    poster_caption: string;
-    caption: string;
-    background_color: string | null;
-    preview_url: string | null;
-    download_url: string | null;
-  }>(
-    `SELECT phi.frame_id, phi.sort_order, p.media_url, p.media_type, p.poster_caption, p.caption, p.background_color,
-            COALESCE(p.poster_url, p.media_url) AS preview_url,
-            p.download_media_url AS download_url
-     FROM poster_highlight_items phi
-     JOIN posters p ON p.id = phi.frame_id
-     WHERE phi.highlight_id = $1
-     ORDER BY phi.sort_order ASC`,
-    [h.id]
-  );
-
-  let coverUrl: string | null = null;
-  if (h.cover_frame_id) {
-    const coverResult = await db.query<{ preview_url: string | null }>(
-      `SELECT COALESCE(poster_url, media_url) AS preview_url FROM posters WHERE id = $1 LIMIT 1`,
-      [h.cover_frame_id]
-    );
-    coverUrl = coverResult.rows[0]?.preview_url ?? null;
-  }
-
-  return {
-    id: h.id,
-    creatorId: h.creator_id,
-    title: h.title,
-    coverFrameId: h.cover_frame_id,
-    coverUrl,
-    sortOrder: h.sort_order,
-    createdAt: h.created_at,
-    frames: itemsResult.rows.map((r) => ({
-      frameId: r.frame_id,
-      sortOrder: r.sort_order,
-      mediaUrl: r.media_url,
-      previewUrl: r.preview_url,
-      downloadUrl: r.download_url,
-      mediaType: r.media_type,
-      caption: r.poster_caption || r.caption,
-      backgroundColor: r.background_color,
-    })),
-  };
-});
-
-// POST /poster-highlights â€” create highlight
-app.post('/poster-highlights', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const bodySchema = z.object({
-    id: z.string().min(2).max(120),
-    title: z.string().trim().min(1).max(40),
-    coverFrameId: z.string().min(2).max(120).optional(),
-    frameIds: z.array(z.string().min(2).max(120)).min(1),
-  });
-  const payload = bodySchema.parse(request.body);
-
-  // Verify all frames belong to the creator
-  for (const fid of payload.frameIds) {
-    const ownerResult = await db.query<{ creator_id: string }>(
-      `SELECT creator_id FROM posters WHERE id = $1 LIMIT 1`,
-      [fid]
-    );
-    if (!ownerResult.rowCount || ownerResult.rows[0].creator_id !== actorUserId) {
-      reply.code(403);
-      return { ok: false, error: `Frame ${fid} not owned by creator` };
-    }
-  }
-
-  if (payload.coverFrameId) {
-    const coverOwner = await db.query<{ creator_id: string }>(
-      `SELECT creator_id FROM posters WHERE id = $1 LIMIT 1`,
-      [payload.coverFrameId]
-    );
-    if (!coverOwner.rowCount || coverOwner.rows[0].creator_id !== actorUserId) {
-      reply.code(403);
-      return { ok: false, error: 'Cover frame not owned by creator' };
-    }
-  }
-
-  await db.query(
-    `INSERT INTO poster_highlights (id, creator_id, title, cover_frame_id, sort_order)
-     VALUES ($1, $2, $3, $4, 0)`,
-    [payload.id, actorUserId, payload.title, payload.coverFrameId ?? null]
-  );
-
-  for (let i = 0; i < payload.frameIds.length; i++) {
-    await db.query(
-      `INSERT INTO poster_highlight_items (highlight_id, frame_id, sort_order)
-       VALUES ($1, $2, $3)`,
-      [payload.id, payload.frameIds[i], i]
-    );
-  }
-
-  reply.code(201);
-  return { ok: true, highlightId: payload.id };
-});
-
-// PATCH /poster-highlights/:highlightId â€” update
-app.patch('/poster-highlights/:highlightId', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ highlightId: z.string().min(2).max(120) });
-  const { highlightId } = paramsSchema.parse(request.params);
-  const bodySchema = z.object({
-    title: z.string().trim().min(1).max(40).optional(),
-    coverFrameId: z.string().min(2).max(120).optional(),
-  });
-  const payload = bodySchema.parse(request.body);
-
-  const ownerResult = await db.query<{ creator_id: string }>(
-    `SELECT creator_id FROM poster_highlights WHERE id = $1 LIMIT 1`,
-    [highlightId]
-  );
-  if (!ownerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Highlight not found' };
-  }
-  if (ownerResult.rows[0].creator_id !== actorUserId) {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden' };
-  }
-
-  const updates: string[] = [];
-  const values: unknown[] = [];
-  let idx = 1;
-  if (payload.title !== undefined) {
-    updates.push(`title = $${idx++}`);
-    values.push(payload.title);
-  }
-  if (payload.coverFrameId !== undefined) {
-    updates.push(`cover_frame_id = $${idx++}`);
-    values.push(payload.coverFrameId);
-  }
-  if (updates.length) {
-    values.push(highlightId);
-    await db.query(`UPDATE poster_highlights SET ${updates.join(', ')} WHERE id = $${idx}`, values);
-  }
-
-  return { ok: true };
-});
-
-// DELETE /poster-highlights/:highlightId â€” delete
-app.delete('/poster-highlights/:highlightId', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ highlightId: z.string().min(2).max(120) });
-  const { highlightId } = paramsSchema.parse(request.params);
-
-  const ownerResult = await db.query<{ creator_id: string }>(
-    `SELECT creator_id FROM poster_highlights WHERE id = $1 LIMIT 1`,
-    [highlightId]
-  );
-  if (!ownerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Highlight not found' };
-  }
-  if (ownerResult.rows[0].creator_id !== actorUserId) {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden' };
-  }
-
-  await db.query(`DELETE FROM poster_highlights WHERE id = $1`, [highlightId]);
-  return { ok: true };
-});
-
-// POST /poster-highlights/:highlightId/frames â€” add frame
-app.post('/poster-highlights/:highlightId/frames', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({ highlightId: z.string().min(2).max(120) });
-  const { highlightId } = paramsSchema.parse(request.params);
-  const bodySchema = z.object({
-    frameId: z.string().min(2).max(120),
-  });
-  const { frameId } = bodySchema.parse(request.body);
-
-  const ownerResult = await db.query<{ creator_id: string }>(
-    `SELECT creator_id FROM poster_highlights WHERE id = $1 LIMIT 1`,
-    [highlightId]
-  );
-  if (!ownerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Highlight not found' };
-  }
-  if (ownerResult.rows[0].creator_id !== actorUserId) {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden' };
-  }
-
-  const frameOwner = await db.query<{ creator_id: string }>(
-    `SELECT creator_id FROM posters WHERE id = $1 LIMIT 1`,
-    [frameId]
-  );
-  if (!frameOwner.rowCount || frameOwner.rows[0].creator_id !== actorUserId) {
-    reply.code(403);
-    return { ok: false, error: 'Frame not owned by creator' };
-  }
-
-  const maxOrder = await db.query<{ max_order: number | null }>(
-    `SELECT MAX(sort_order) AS max_order FROM poster_highlight_items WHERE highlight_id = $1`,
-    [highlightId]
-  );
-  const nextOrder = (maxOrder.rows[0]?.max_order ?? -1) + 1;
-
-  await db.query(
-    `INSERT INTO poster_highlight_items (highlight_id, frame_id, sort_order)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (highlight_id, frame_id) DO NOTHING`,
-    [highlightId, frameId, nextOrder]
-  );
-
-  return { ok: true };
-});
-
-// DELETE /poster-highlights/:highlightId/frames/:frameId â€” remove frame
-app.delete('/poster-highlights/:highlightId/frames/:frameId', async (request, reply) => {
-  const actorUserId = resolveAuthenticatedUserId(request);
-  const paramsSchema = z.object({
-    highlightId: z.string().min(2).max(120),
-    frameId: z.string().min(2).max(120),
-  });
-  const { highlightId, frameId } = paramsSchema.parse(request.params);
-
-  const ownerResult = await db.query<{ creator_id: string }>(
-    `SELECT creator_id FROM poster_highlights WHERE id = $1 LIMIT 1`,
-    [highlightId]
-  );
-  if (!ownerResult.rowCount) {
-    reply.code(404);
-    return { ok: false, error: 'Highlight not found' };
-  }
-  if (ownerResult.rows[0].creator_id !== actorUserId) {
-    reply.code(403);
-    return { ok: false, error: 'Forbidden' };
-  }
-
-  await db.query(
-    `DELETE FROM poster_highlight_items WHERE highlight_id = $1 AND frame_id = $2`,
-    [highlightId, frameId]
-  );
-
-  return { ok: true };
-});
+registerPosterStoryRoutes({ app, db, resolveAuthenticatedUserId });
 
 // â”€â”€ Creator document routes (server-side draft persistence) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 

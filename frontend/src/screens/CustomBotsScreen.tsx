@@ -113,7 +113,7 @@ export default function CustomBotsScreen({ navigation }: Props) {
             <AnimatedPressable
               onPress={() => navigation.navigate('BotBuilder', {})}
               activeOpacity={0.7}
-              scaleValue={0.92}
+              scaleValue={0.97}
               hapticFeedback="light"
               accessibilityRole="button"
               accessibilityLabel={t('myBots.createA11y')}
@@ -321,7 +321,7 @@ function BotRow({
             style={styles.rowAction}
             onPress={onEdit}
             activeOpacity={0.7}
-            scaleValue={0.92}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
             accessibilityLabel={t('myBots.editA11y')}
@@ -333,7 +333,7 @@ function BotRow({
             style={styles.rowAction}
             onPress={onDelete}
             activeOpacity={0.7}
-            scaleValue={0.92}
+            scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
             accessibilityLabel={t('myBots.deleteA11y')}

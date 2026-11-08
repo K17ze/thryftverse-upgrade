@@ -477,8 +477,8 @@ function createStyles(colors: ThemeColors) {
       paddingTop: 0 },
     card: {
       backgroundColor: colors.surfaceElevated,
-      borderBottomLeftRadius: 0,
-      borderBottomRightRadius: 0,
+      borderBottomLeftRadius: Radius.none,
+      borderBottomRightRadius: Radius.none,
       borderTopLeftRadius: Radius.xl,
       borderTopRightRadius: Radius.xl,
       marginTop: 0,

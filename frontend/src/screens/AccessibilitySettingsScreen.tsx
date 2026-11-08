@@ -8,7 +8,6 @@
  * SettingsRow with transparent icon hit targets. Text size uses a visual
  * segmented selector with live preview.
  */
-
 import React from 'react';
 import {
   View,
@@ -18,8 +17,8 @@ import {
 import type { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Typography, LetterSpacing } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { ChromeGeometry, Space, Radius, Typography, LetterSpacing } from '../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SettingsSection } from '../components/settings/SettingsSection';
@@ -143,7 +142,7 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
                   accessibilityState={{ selected: isSelected }}
                 >
                   <Text
-                    maxFontSizeMultiplier={1.5}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
                     style={[
                       styles.textSizeSample,
                       { fontSize: option.sample },
@@ -153,7 +152,7 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
                     Aa
                   </Text>
                   <Text
-                    maxFontSizeMultiplier={1.5}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
                     style={[
                       styles.textSizeLabel,
                       isSelected && { color: colors.textInverse },
@@ -168,9 +167,9 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
 
           {/* Live preview — flat text block, no card wrapper.
               Shows how body text will look at the selected size. */}
-          <Text maxFontSizeMultiplier={1.5} style={styles.previewLabel}>{ts('accessibilitySettings.preview')}</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={styles.previewLabel}>{ts('accessibilitySettings.preview')}</Text>
           <Text
-            maxFontSizeMultiplier={1.5}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
             style={[
               styles.previewText,
               {
@@ -213,7 +212,7 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    scrollContent: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
+    scrollContent: { paddingHorizontal: Space.md, paddingBottom: ChromeGeometry.screenBottomInset },
 
     // Text size selector
     textSizeOptions: {
@@ -241,6 +240,5 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: LetterSpacing.caps,
       marginTop: Space.md,
       marginBottom: Space.sm },
-    previewText: {
-      letterSpacing: -0.2 } });
+    previewText: {} });
 }

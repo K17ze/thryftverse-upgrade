@@ -3,13 +3,11 @@ import {
   View,
   useWindowDimensions,
   ViewStyle,
-  StyleSheet,
   DimensionValue,
 } from 'react-native';
-import Reanimated from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Radius } from '../../../theme/designTokens';
-import { useSkeletonShimmer } from './useSkeletonShimmer';
+import { ShimmerSweepOverlay } from './shimmerSweep';
 
 /**
  * SkeletonPrimitives — the base building blocks for the flagship skeleton
@@ -23,9 +21,12 @@ import { useSkeletonShimmer } from './useSkeletonShimmer';
  *   - Shimmer must respect reduced motion and be subtle in dark mode.
  *
  * All colors come from theme tokens (`colors.surfaceAlt`). No hardcoded
- * values. The shimmer overlay is a subtle opacity pulse (not a gradient
- * sweep) so it is cheap on low-end devices and reads as a gentle "still
- * loading" breath rather than decoration.
+ * values. The shimmer overlay is the shared directional sweep
+ * (`shimmerSweep.tsx` — the ONE shimmer grammar per the UX-polish audit
+ * P1-2): the block's measured width drives one highlight band crossing
+ * left→right per `Motion.transitions.shimmer` cycle, parked invisible
+ * under reduced motion. The former whole-block opacity pulse is retired —
+ * every skeleton surface now sweeps identically.
  */
 
 /** Resolve a width that may be a number or a percentage string. */
@@ -34,13 +35,14 @@ function resolveWidth(width: number | string): DimensionValue {
 }
 
 /**
- * Base skeleton block — a gray placeholder with an optional subtle shimmer
- * overlay (opacity pulse, not a gradient sweep).
+ * Base skeleton block — a gray placeholder with an optional shimmer sweep
+ * overlay (the shared `ShimmerSweepOverlay` grammar).
  *
  * The block fills its declared `width` × `height` with `colors.surfaceAlt`
  * and rounds the corners with `radius` (default `Radius.sm`). When `shimmer`
- * is true and motion is not reduced, a subtle opacity pulse overlay breathes
- * on top of the block to signal "still loading".
+ * is true the directional sweep crosses the block once per shimmer cycle;
+ * under reduced motion the band parks off-block and the placeholder reads
+ * static.
  */
 export const SkeletonBlock = memo(function SkeletonBlock({
   width,
@@ -50,13 +52,12 @@ export const SkeletonBlock = memo(function SkeletonBlock({
   shimmer = true,
 }: {
   width: number | string;
-  height: number;
+  height: DimensionValue;
   radius?: number;
   style?: ViewStyle;
   shimmer?: boolean;
 }) {
   const theme = useAppTheme();
-  const { shimmerStyle, enabled } = useSkeletonShimmer(!shimmer);
 
   return (
     <View
@@ -71,15 +72,7 @@ export const SkeletonBlock = memo(function SkeletonBlock({
         style,
       ]}
     >
-      {enabled ? (
-        <Reanimated.View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: theme.colors.scrimTextPrimary },
-            shimmerStyle,
-          ]}
-        />
-      ) : null}
+      {shimmer ? <ShimmerSweepOverlay /> : null}
     </View>
   );
 });

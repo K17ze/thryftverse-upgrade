@@ -44,8 +44,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Control } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space, Control, Typography } from '../../theme/designTokens';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -196,14 +196,14 @@ export function ItemDetailTrustBlock({
             <View style={styles.labelCluster}>
               <Text
                 style={[styles.label, { color: colors.textPrimary }]}
-                maxFontSizeMultiplier={2}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
               >
                 {row.label}
               </Text>
               {row.detail ? (
                 <Text
                   style={[styles.detail, { color: colors.textMuted }]}
-                  maxFontSizeMultiplier={2}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE.content}
                 >
                   {row.detail}
                 </Text>

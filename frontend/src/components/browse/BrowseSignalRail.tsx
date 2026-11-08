@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, ScrollView } from 'react-native';
-
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useHaptic } from '../../hooks/useHaptic';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
 import type { BrowseStyles } from './browseStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 interface BrowseSignalRailProps {
   styles: BrowseStyles;
@@ -59,7 +59,7 @@ export function BrowseSignalRail({
                     styles.signalSubText,
                     isSelected && styles.signalSubTextActive,
                   ]}
-                 maxFontSizeMultiplier={2}>
+                 maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {signal.label}
                 </Text>
               </View>

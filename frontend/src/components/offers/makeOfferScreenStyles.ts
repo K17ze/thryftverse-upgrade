@@ -56,7 +56,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    paddingVertical: Space.sm + Space.xs,
+    paddingVertical: Space.smMd,
     minHeight: Control.row },
   messageActionText: {
     flex: 1,

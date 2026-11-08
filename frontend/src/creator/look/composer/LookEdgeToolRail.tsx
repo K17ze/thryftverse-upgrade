@@ -28,12 +28,10 @@
  * (getPrimaryTools / getOverflowTools / hasOverflow), so capability gating
  * and group authorship behave identically to the bottom rail.
  */
-
 import React, { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, { type useAnimatedStyle } from 'react-native-reanimated';
-
 import { Scrim, Space } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';

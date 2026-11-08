@@ -16,10 +16,8 @@
  *   Tags reflect seller-asserted attributes — they are not verified by a
  *   backend. The impact summary is illustrative and labelled honestly.
  */
-
 import React, { useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, AccessibilityInfo } from 'react-native';
-
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import {

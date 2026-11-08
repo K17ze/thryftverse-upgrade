@@ -92,7 +92,7 @@ function createStyles(colors: ThemeColors) {
     height: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     paddingHorizontal: Space.xxs,
     position: 'relative' },
   tabPressed: {

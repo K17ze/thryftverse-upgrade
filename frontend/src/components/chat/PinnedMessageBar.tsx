@@ -109,6 +109,6 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     countText: {
-      letterSpacing: 0,
+      letterSpacing: LetterSpacing.normal,
     },
   });

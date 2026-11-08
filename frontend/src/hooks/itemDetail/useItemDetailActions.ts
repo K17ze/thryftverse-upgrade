@@ -126,11 +126,13 @@ export function useItemDetailActions(
   }, [item, listingIsCurrent, requireAuth, toggleFav, isFav, show]);
 
   const handleDoubleTap = useCallback((): boolean => {
-    haptic.heavy();
     if (!item || !listingIsCurrent) return false;
     // Already saved — the heart state is truthful, allow the animation.
     if (isFav) return true;
     if (!requireAuth('save_item')) return false;
+    // 'like' pattern fires only on a committed save — never on a
+    // rejected/auth-walled double-tap.
+    haptic.patterns.like();
     toggleFav(item.id);
     show('Added to wishlist', 'success');
     return true;

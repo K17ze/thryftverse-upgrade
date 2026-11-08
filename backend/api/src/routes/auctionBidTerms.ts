@@ -7,6 +7,7 @@ import {
   BID_RETRACTION_REASONS,
   BID_RETRACTION_RECENT_BID_MS,
   evaluateBidRetractionWindow,
+  resolveEffectiveBidIncrementGbp,
 } from '../lib/auctionProxyBidding.js';
 import { resolveCanonicalLifecycle } from '../lib/auctionClock.js';
 
@@ -44,11 +45,11 @@ export type AuctionReserveStatus = 'not_set' | 'met' | 'not_met';
  * decision.
  */
 export function resolveAuctionReserveStatus(input: {
-  reservePriceGbp: number | null;
+  storedReservePriceGbp: number | null;
   currentBidGbp: number;
 }): AuctionReserveStatus {
-  if (input.reservePriceGbp === null) return 'not_set';
-  return input.currentBidGbp >= input.reservePriceGbp ? 'met' : 'not_met';
+  if (input.storedReservePriceGbp === null) return 'not_set';
+  return input.currentBidGbp >= input.storedReservePriceGbp ? 'met' : 'not_met';
 }
 
 // The lifecycle rule is imported from lib/auctionClock.ts. This file used to
@@ -145,14 +146,25 @@ export const registerAuctionBidTermsRoutes = ({
       now: new Date(auction.db_now),
     }).lifecycle;
     const currentBidGbp = Number(auction.current_bid_gbp);
-    const minIncrementGbp = Number(auction.min_increment_gbp) || 0.01;
+    const sellerMinIncrementGbp = Number(auction.min_increment_gbp) || 0.01;
     const reservePriceGbp =
       auction.reserve_price_gbp === null ? null : Number(auction.reserve_price_gbp);
+    const viewerIsSeller = viewer?.userId === auction.seller_id;
+
+    // The enforced step is the larger of the seller's configured floor and
+    // the price-scaled tier at the standing price (lib/auctionProxyBidding
+    // resolveEffectiveBidIncrementGbp). Projecting it here keeps the bid
+    // sheet's minimum honest; the write route resolves the same function
+    // under the row lock.
+    const effectiveIncrementGbp = resolveEffectiveBidIncrementGbp({
+      currentBidGbp,
+      sellerMinIncrementGbp,
+    });
 
     // Reserve posture via the shared resolver — GET /auctions and
     // GET /auctions/:auctionId project the identical status/met pair.
     const reserveStatus = resolveAuctionReserveStatus({
-      reservePriceGbp,
+      storedReservePriceGbp: reservePriceGbp,
       currentBidGbp,
     });
 
@@ -245,11 +257,20 @@ export const registerAuctionBidTermsRoutes = ({
         startsAt: auction.starts_at,
         endsAt: auction.ends_at,
         currentBidGbp,
-        minimumNextBidGbp: roundTo(currentBidGbp + minIncrementGbp, 2),
+        // The effective enforced step at the standing price — the bid
+        // sheet renders its increment chips from this so they can never
+        // promise a step the route will refuse.
+        minIncrementGbp: effectiveIncrementGbp,
+        minimumNextBidGbp: roundTo(currentBidGbp + effectiveIncrementGbp, 2),
         bidCount: auction.bid_count,
       },
       reserve: {
-        priceGbp: reservePriceGbp,
+        // G-01: the reserve FIGURE is seller-only at the wire — the same
+        // gate GET /auctions, GET /auctions/:id and the watchlist payload
+        // apply (merge patch in I-auct-MERGE-NOTES). Bidders still get the
+        // met/not_met/status trio so the 'Reserve not met' state renders
+        // honestly without revealing the number.
+        priceGbp: viewerIsSeller ? reservePriceGbp : null,
         met: reserveStatus !== 'not_met',
         status: reserveStatus,
       },
@@ -271,7 +292,7 @@ export const registerAuctionBidTermsRoutes = ({
       },
       viewerRole: !viewer
         ? 'anonymous'
-        : viewer.userId === auction.seller_id
+        : viewerIsSeller
           ? 'seller'
           : viewerTerms?.participant
             ? 'bidder'

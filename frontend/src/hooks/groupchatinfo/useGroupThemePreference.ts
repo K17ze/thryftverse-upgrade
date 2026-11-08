@@ -8,11 +8,13 @@
 
 import { useRef, useState } from 'react';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useChatPreferences } from '../useChatPreferences';
 import type { ChatTheme } from '../../services/chatPreferencesApi';
 
 export function useGroupThemePreference(conversationId: string) {
   const { show } = useToast();
+  const { t } = useAppTranslation('groups');
   const preferences = useChatPreferences(conversationId);
   const [themeSaveError, setThemeSaveError] = useState<string | null>(null);
   const [isThemeSheetVisible, setIsThemeSheetVisible] = useState(false);
@@ -28,7 +30,7 @@ export function useGroupThemePreference(conversationId: string) {
     try {
       await preferences.mutation.mutateAsync(theme);
       setIsThemeSheetVisible(false);
-      show('Chat theme saved', 'success');
+      show(t('toasts.themeSaved'), 'success');
     } catch {
       setThemeSaveError('Could not confirm the change. Check the saved theme or select it again to retry.');
     } finally {

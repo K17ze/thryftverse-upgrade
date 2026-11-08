@@ -333,7 +333,6 @@ vi.mock('../services/recommendationFeedbackApi', () => ({
   undoItemNotInterested: (...args: unknown[]) => h.undoItemNotInterested(...args),
 }));
 vi.mock('../navigation/types', () => ({}));
-
 import { DiscoveryFeedView } from '../components/discovery/DiscoveryFeedView';
 import { DiscoverySearchResultsView } from '../components/discovery/DiscoverySearchResultsView';
 import UnifiedDiscoveryScreen from '../screens/UnifiedDiscoveryScreen';

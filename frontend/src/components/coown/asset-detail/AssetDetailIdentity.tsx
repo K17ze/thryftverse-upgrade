@@ -18,7 +18,6 @@
  * family badge (redundant inside Co-Own). No card surface — flat on
  * canvas with a hairline separator.
  */
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../../common/AppIcon';

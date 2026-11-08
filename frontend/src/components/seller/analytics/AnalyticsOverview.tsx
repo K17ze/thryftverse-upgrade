@@ -10,6 +10,7 @@ import { haptics } from '../../../utils/haptics';
 import type { SellerAnalyticsModel } from './useSellerAnalytics';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { createAnalyticsStyles } from './analyticsStyles';
+import { groupedNumber } from '../../../utils/currency';
 
 type Colors = ThemeColors;
 type Styles = ReturnType<typeof createAnalyticsStyles>;
@@ -304,7 +305,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                   styles={styles}
                   colors={colors}
                   label="Impressions"
-                  value={impressionsValue.toLocaleString()}
+                  value={groupedNumber(impressionsValue, 0)}
                   subLabel="Times shown in discovery"
                   delta={null}
                   separated
@@ -325,7 +326,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                 styles={styles}
                 colors={colors}
                 label="Views"
-                value={totalViews != null ? totalViews.toLocaleString() : '—'}
+                value={totalViews != null ? groupedNumber(totalViews, 0) : '—'}
                 subLabel={totalViews != null ? `~${Math.round(totalViews / periodDays)}/day` : undefined}
                 delta={viewsDelta}
                 separated
@@ -335,7 +336,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                   styles={styles}
                   colors={colors}
                   label="Watchlist saves"
-                  value={totalSaves.toLocaleString()}
+                  value={groupedNumber(totalSaves, 0)}
                   delta={savesDelta}
                   separated
                 />
@@ -354,7 +355,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                 colors={colors}
                 label="Conversion rate"
                 value={conversionRate != null ? `${conversionRate.toFixed(1)}%` : '—'}
-                subLabel={itemsSold != null && totalViews != null ? `${itemsSold} sold ÷ ${totalViews.toLocaleString()} views` : undefined}
+                subLabel={itemsSold != null && totalViews != null ? `${itemsSold} sold ÷ ${groupedNumber(totalViews, 0)} views` : undefined}
                 delta={conversionDelta}
                 separated
               />

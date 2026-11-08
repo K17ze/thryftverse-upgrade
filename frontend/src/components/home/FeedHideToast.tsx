@@ -9,7 +9,6 @@
  * elevation, no icon confetti. Actions are text buttons; their 44pt
  * targets come from hitSlop, not oversized visible chrome (AGENTS.md §4).
  */
-
 import React from 'react';
 import {
   View,

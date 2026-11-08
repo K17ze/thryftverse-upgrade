@@ -4,8 +4,8 @@ import { IconSize } from '../../../theme/iconTokens';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Control, Space } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { Control, Space } from '../../../theme/designTokens';;
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface SellerPolicyDisclosureProps {
@@ -44,7 +44,7 @@ export function SellerPolicyDisclosure({ policies, initiallyExpanded = false }: 
           <Text style={[styles.title, { color: colors.textPrimary }]}>{t('sellerPolicies.title')}</Text>
           {!expanded ? (
             <Text style={[styles.preview, { color: colors.textSecondary }]} numberOfLines={2}
-              maxFontSizeMultiplier={2}>
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {preview}
             </Text>
           ) : null}
@@ -57,7 +57,7 @@ export function SellerPolicyDisclosure({ policies, initiallyExpanded = false }: 
           {entries.map(({ key, text }) => (
             <View key={key} style={styles.policy}>
               <Text style={[styles.policyLabel, { color: colors.textMuted }]}>{label(key)}</Text>
-              <Text style={[styles.policyText, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>{text}</Text>
+              <Text style={[styles.policyText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{text}</Text>
             </View>
           ))}
         </View>

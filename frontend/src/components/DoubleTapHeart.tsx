@@ -2,7 +2,6 @@
  * DoubleTapHeart - Instagram-style double-tap to like
  * Shows animated heart overlay on double tap
  */
-
 import React, { useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Animated, {
@@ -47,7 +46,7 @@ export function DoubleTapHeart({
 
   const triggerLike = useCallback(() => {
     if (!isLiked) {
-      haptic.medium();
+      haptic.patterns.like();
       onLike();
     }
 

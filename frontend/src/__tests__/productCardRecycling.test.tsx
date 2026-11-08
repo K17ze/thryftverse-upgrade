@@ -33,7 +33,10 @@ vi.mock('../components/product/SustainabilityBadge', () => ({ SustainabilityBadg
 vi.mock('../components/StaggeredGridEntrance', () => ({
   StaggeredItem: ({ children }: { children: React.ReactNode }) => children,
 }));
-
+// ProductDiscoveryTile paints its DEP-008 bottom scrim with expo-linear-gradient;
+// the native gradient view has no test-renderer host, so stub it like the
+// image primitives above.
+vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 import { ProductCard, ProductDiscoveryTile } from '../components/ProductCard';
 
 const listing = (id: string, image: string): Listing => ({

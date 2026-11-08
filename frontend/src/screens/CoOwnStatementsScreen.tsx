@@ -10,7 +10,7 @@ import { useToast } from '../context/ToastContext';
 import { fetchCoOwnTaxDocument, shareCoOwnTaxDocument, type CoOwnTaxDocument } from '../services/coOwnStatements';
 import { formatCoOwnGbp } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
-import { Radius, Space, Stroke } from '../theme/designTokens';
+import { ChromeGeometry, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -44,7 +44,7 @@ export default function CoOwnStatementsScreen() {
 
   return (
     <FlagshipScreen header={<FlagshipHeader title="Co-Own statements" subtitle="Annual GBP activity" onBack={() => navigation.goBack()} />}>
-      <ScrollView contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}>
         <Text style={[styles.intro, { color: colors.textSecondary }]}>UK tax years run from 6 April through 5 April. The statement includes settled trades and distributions.</Text>
         <TextInput value={taxYear} onChangeText={setTaxYear} placeholder="Tax year (optional, e.g. 2025-2026)" placeholderTextColor={colors.textMuted} autoCapitalize="none" accessibilityLabel="Tax year" style={[styles.input, { color: colors.textPrimary, borderColor: colors.border }]} />
         <AppButton title={loading ? 'Loading statement…' : 'Load statement'} onPress={() => void load()} disabled={loading} loading={loading} />
@@ -54,8 +54,17 @@ export default function CoOwnStatementsScreen() {
           <Text style={[styles.heading, { color: colors.textPrimary }]}>{statement.taxYear}</Text>
           <Text style={{ color: colors.textMuted }}>{statement.startDate} to {statement.endDate} (end exclusive, {statement.timezone})</Text>
           <Summary label="Purchases" minor={statement.summary.totalPurchasesGbpMinor} color={colors.textPrimary} borderColor={colors.borderSubtle} />
+          {(statement.summary.totalPurchaseFeesGbpMinor ?? 0) > 0 ? (
+            <Summary label="Purchase fees" minor={statement.summary.totalPurchaseFeesGbpMinor ?? 0} color={colors.textSecondary} borderColor={colors.borderSubtle} />
+          ) : null}
           <Summary label="Sales" minor={statement.summary.totalSalesGbpMinor} color={colors.textPrimary} borderColor={colors.borderSubtle} />
+          {(statement.summary.totalSaleFeesGbpMinor ?? 0) > 0 ? (
+            <Summary label="Sale fees" minor={statement.summary.totalSaleFeesGbpMinor ?? 0} color={colors.textSecondary} borderColor={colors.borderSubtle} />
+          ) : null}
           <Summary label="Distributions" minor={statement.summary.totalDistributionsGbpMinor} color={colors.textPrimary} borderColor={colors.borderSubtle} />
+          {(statement.summary.totalReinvestFailedGbpMinor ?? 0) > 0 ? (
+            <Summary label="Reinvest failed — retained, not credited" minor={statement.summary.totalReinvestFailedGbpMinor ?? 0} color={colors.dangerText} borderColor={colors.borderSubtle} />
+          ) : null}
           {/* Realised P&L is a direction, so its sign carries the state
               colour — the same coownUp/coownDown pair every other P&L
               surface uses. Zero stays neutral. */}
@@ -83,7 +92,7 @@ function Summary({ label, minor, color, valueColor, borderColor }: { label: stri
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Space.lg, gap: Space.md },
+  content: { padding: Space.lg, paddingBottom: ChromeGeometry.screenBottomInset, gap: Space.md },
   intro: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight },
   input: { borderWidth: Stroke.standard, borderRadius: Radius.md, padding: Space.md, fontSize: TypographyV2.body.size },
   spinner: { marginVertical: Space.md },

@@ -173,7 +173,6 @@ vi.mock('../services/liveShoppingApi', async (importOriginal) => {
     fetchLiveSessions: (...args: unknown[]) => fetchLiveSessionsMock(...args),
   };
 });
-
 import LiveShoppingHomeScreen from '../screens/LiveShoppingHomeScreen';
 import type { LiveSession } from '../services/liveShoppingApi';
 

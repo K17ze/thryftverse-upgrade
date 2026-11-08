@@ -11,6 +11,10 @@
 
 import type { Money } from './money.js';
 
+// Payment-provider calls sit on the checkout path — bound every request so
+// a hung provider fails fast instead of stalling the intent.
+const APM_HTTP_TIMEOUT_MS = 10_000;
+
 export type ApmType = 'paypal' | 'ideal' | 'upi' | 'bancontact';
 
 export interface ApmIntentInput {
@@ -66,6 +70,7 @@ export async function createPaypalOrder(input: {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: 'grant_type=client_credentials',
+      signal: AbortSignal.timeout(APM_HTTP_TIMEOUT_MS),
     }
   );
 
@@ -102,6 +107,7 @@ export async function createPaypalOrder(input: {
           cancel_url: input.returnUrl.replace('/return', '/cancel'),
         },
       }),
+      signal: AbortSignal.timeout(APM_HTTP_TIMEOUT_MS),
     }
   );
 
@@ -147,6 +153,7 @@ export async function capturePaypalOrder(input: {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: 'grant_type=client_credentials',
+      signal: AbortSignal.timeout(APM_HTTP_TIMEOUT_MS),
     }
   );
 
@@ -164,6 +171,7 @@ export async function capturePaypalOrder(input: {
         Authorization: `Bearer ${tokenData.access_token}`,
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(APM_HTTP_TIMEOUT_MS),
     }
   );
 
@@ -213,6 +221,7 @@ export async function createMollieApmPayment(input: {
       webhookUrl: input.returnUrl.replace('/return', '/webhooks/mollie'),
       metadata: input.metadata,
     }),
+    signal: AbortSignal.timeout(APM_HTTP_TIMEOUT_MS),
   });
 
   if (!response.ok) {

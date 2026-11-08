@@ -3,7 +3,6 @@
  * have committed, so the banner offers a real idempotent re-check instead
  * of fabricating a confirmation.
  */
-
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

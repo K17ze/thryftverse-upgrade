@@ -19,7 +19,6 @@
  * hooks/livestream, and each surface region is a domain component under
  * components/livestream.
  */
-
 import React, { useCallback, useState } from 'react';
 import {
   View,

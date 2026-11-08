@@ -1,13 +1,11 @@
 import React, { useMemo } from "react";
 import { HitSlop } from '../../theme/designTokens';
-
 import { View, StyleSheet } from "react-native";
-
 import { AppIcon } from "../common/AppIcon";
 import { AnimatedPressable } from "../AnimatedPressable";
 import { Caption } from "../ui/Text";
-
 import { useAppTheme } from "../../theme/ThemeContext";
+import { useAppTranslation } from "../../i18n/useAppTranslation";
 import { Space, Control } from "../../theme/designTokens";
 import { IconSize } from '../../theme/iconTokens';
 
@@ -24,6 +22,7 @@ export function ChatSelectionToolbar({
   onExit,
   onDelete }: ChatSelectionToolbarProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
 
   const styles = useMemo(() => StyleSheet.create({
     selectionToolbar: {
@@ -41,12 +40,12 @@ export function ChatSelectionToolbar({
       <AnimatedPressable
         onPress={onExit}
         activeOpacity={0.7}
-        scaleValue={0.92}
+        scaleValue={0.97}
         hapticFeedback="light"
         hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
         accessibilityRole="button"
-        accessibilityLabel="Exit selection mode"
-        accessibilityHint="Closes the message selection toolbar"
+        accessibilityLabel={t('conversation.exitSelectionMode')}
+        accessibilityHint={t('conversation.exitSelectionModeHint')}
       >
         <AppIcon
           name="close"
@@ -58,17 +57,17 @@ export function ChatSelectionToolbar({
         color={colors.textMuted}
         accessibilityLiveRegion="polite"
       >
-        {selectedCount} selected
+        {t('conversation.selectedCount', { count: selectedCount })}
       </Caption>
       <AnimatedPressable
         onPress={onDelete}
         activeOpacity={0.7}
-        scaleValue={0.92}
+        scaleValue={0.97}
         hapticFeedback="medium"
         hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 12, right: 12 }}
-        accessibilityLabel="Delete selected messages"
+        accessibilityLabel={t('conversation.deleteSelected')}
         accessibilityRole="button"
-        accessibilityHint="Permanently removes the selected messages from this conversation"
+        accessibilityHint={t('conversation.deleteSelectedHint')}
       >
         <AppIcon name="trash" size={Control.icon} color="dangerText" />
       </AnimatedPressable>

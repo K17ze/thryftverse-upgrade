@@ -99,7 +99,7 @@ export const EmojiSliderPicker = React.memo(function EmojiSliderPicker({ onClose
           accessibilityHint="Type the right-side label"
         />
         <Text style={styles.pickerSectionLabel}>Emoji</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.styleScroll}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.styleScroll}>
           {SLIDER_EMOJIS.map((e) => (
             <Pressable
               key={e}

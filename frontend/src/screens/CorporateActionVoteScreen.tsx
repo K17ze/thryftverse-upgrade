@@ -18,9 +18,9 @@
  * omitted, ineligible users see the server-supplied reason, and a closed
  * ballot never renders an interactive form.
  */
-
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -30,7 +30,7 @@ import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { Space, Radius, Control, Stroke } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { haptics } from '../utils/haptics';
 import { CoOwnStateCanvas, CoOwnOfflineBanner } from '../components/coown';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
@@ -47,6 +47,7 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { readerLocale } from '../utils/readerLocale';
+import { groupedNumber } from '../utils/currency';
 
 type RouteT = RouteProp<RootStackParamList, 'CorporateActionVote'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -348,7 +349,7 @@ export default function CorporateActionVoteScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, Space.md) + Space.xl }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={() => { haptics.tap(); setRefreshing(true); void load(); }}
             tintColor={colors.textSecondary}
@@ -368,42 +369,42 @@ export default function CorporateActionVoteScreen() {
         <View style={styles.section}>
           {action.perUnitValueGbpMinor != null && (
             <View style={styles.row}>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowLabel, { color: colors.textMuted }]}>Per-unit value</Text>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowValue, { color: colors.textPrimary }]}>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>Per-unit value</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: colors.textPrimary }]}>
                 {formatFromFiat(action.perUnitValueGbpMinor / 100)}
               </Text>
             </View>
           )}
           {action.totalValueGbpMinor != null && (
             <View style={styles.row}>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowLabel, { color: colors.textMuted }]}>Total value</Text>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowValue, { color: colors.textPrimary }]}>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>Total value</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: colors.textPrimary }]}>
                 {formatFromFiat(action.totalValueGbpMinor / 100)}
               </Text>
             </View>
           )}
           {action.recordDate != null && (
             <View style={styles.row}>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowLabel, { color: colors.textMuted }]}>Record date</Text>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowValue, { color: colors.textPrimary }]}>{formatDate(action.recordDate)}</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>Record date</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: colors.textPrimary }]}>{formatDate(action.recordDate)}</Text>
             </View>
           )}
           {action.exDate != null && (
             <View style={styles.row}>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowLabel, { color: colors.textMuted }]}>Ex-date</Text>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowValue, { color: colors.textPrimary }]}>{formatDate(action.exDate)}</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>Ex-date</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: colors.textPrimary }]}>{formatDate(action.exDate)}</Text>
             </View>
           )}
           {action.payableDate != null && (
             <View style={styles.row}>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowLabel, { color: colors.textMuted }]}>Payable date</Text>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowValue, { color: colors.textPrimary }]}>{formatDate(action.payableDate)}</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>Payable date</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: colors.textPrimary }]}>{formatDate(action.payableDate)}</Text>
             </View>
           )}
           {action.votingDeadline != null && (
             <View style={styles.row}>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowLabel, { color: colors.textMuted }]}>Voting deadline</Text>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.rowValue, { color: deadlinePassed ? colors.dangerText : colors.textPrimary }]}>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>Voting deadline</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: deadlinePassed ? colors.dangerText : colors.textPrimary }]}>
                 {formatDeadline(action.votingDeadline)}
               </Text>
             </View>
@@ -414,15 +415,15 @@ export default function CorporateActionVoteScreen() {
             carries no quorum configuration. */}
         {(quorumUnits != null || passThresholdPct != null) && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               Votes needed to pass
             </Text>
             {quorumUnits != null && (
               <>
                 <View style={styles.row}>
-                  <Text maxFontSizeMultiplier={1.5} style={[styles.rowLabel, { color: colors.textMuted }]}>Quorum</Text>
-                  <Text maxFontSizeMultiplier={1.5} style={[styles.rowValue, { color: colors.textPrimary }]}>
-                    {`${totalVotingPower.toLocaleString()} of ${quorumUnits.toLocaleString()} units voted${quorumPct != null ? ` (${quorumPct.toFixed(1)}%)` : ''}`}
+                  <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>Quorum</Text>
+                  <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: colors.textPrimary }]}>
+                    {`${groupedNumber(totalVotingPower, 0)} of ${groupedNumber(quorumUnits, 0)} units voted${quorumPct != null ? ` (${quorumPct.toFixed(1)}%)` : ''}`}
                   </Text>
                 </View>
                 <View
@@ -436,8 +437,8 @@ export default function CorporateActionVoteScreen() {
             )}
             {passThresholdPct != null && (
               <View style={styles.row}>
-                <Text maxFontSizeMultiplier={1.5} style={[styles.rowLabel, { color: colors.textMuted }]}>Pass threshold</Text>
-                <Text maxFontSizeMultiplier={1.5} style={[styles.rowValue, { color: colors.textPrimary }]}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowLabel, { color: colors.textMuted }]}>Pass threshold</Text>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.rowValue, { color: colors.textPrimary }]}>
                   {`${passThresholdPct.toFixed(0)}% of votes cast`}
                 </Text>
               </View>
@@ -449,7 +450,7 @@ export default function CorporateActionVoteScreen() {
             after a vote is cast or tallies refresh. */}
         {votes && votes.summary.length > 0 && totalVotingPower > 0 && (
           <View style={styles.section} accessibilityLiveRegion="polite">
-            <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               Current tally
             </Text>
             {VOTE_OPTIONS.map((opt) => {
@@ -459,20 +460,20 @@ export default function CorporateActionVoteScreen() {
               const color = opt.value === 'for' ? colors.successText : opt.value === 'against' ? colors.dangerText : colors.textMuted;
               return (
                 <View key={opt.value} style={styles.tallyRow}>
-                  <Text maxFontSizeMultiplier={1.5} style={[styles.tallyLabel, { color: colors.textSecondary }]}>
+                  <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.tallyLabel, { color: colors.textSecondary }]}>
                     {opt.label}
                   </Text>
                   <View style={[styles.tallyBar, { backgroundColor: colors.surfaceAlt }]}>
                     <View style={[styles.tallyFill, { width: `${pct}%`, backgroundColor: color }]} />
                   </View>
-                  <Text maxFontSizeMultiplier={1.5} style={[styles.tallyPct, { color }]}>
+                  <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.tallyPct, { color }]}>
                     {pct.toFixed(1)}%
                   </Text>
                 </View>
               );
             })}
-            <Text maxFontSizeMultiplier={1.5} style={[styles.tallyTotal, { color: colors.textMuted }]}>
-              {totalVotingPower.toLocaleString()} units voted
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.tallyTotal, { color: colors.textMuted }]}>
+              {groupedNumber(totalVotingPower, 0)} units voted
             </Text>
           </View>
         )}
@@ -480,7 +481,7 @@ export default function CorporateActionVoteScreen() {
         {/* Vote fetch error — surfaced with retry, not swallowed. */}
         {voteError && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.errorText, { color: colors.dangerText }]}>{voteError}</Text>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.errorText, { color: colors.dangerText }]}>{voteError}</Text>
             <AppButton
               title="Retry"
               onPress={() => { haptics.tap(); void loadVotes(); }}
@@ -499,8 +500,8 @@ export default function CorporateActionVoteScreen() {
             accessibilityLiveRegion="polite"
           >
             <AppIcon concept="success" variant="filled" size="sm" color="successText" decorative />
-            <Text maxFontSizeMultiplier={1.5} style={[styles.myVoteText, { color: colors.textPrimary }]}>
-              {`You voted ${voteLabel((receipt?.vote ?? myVote) as VoteChoice)}${myVotePower != null ? ` · ${myVotePower.toLocaleString()} units voting power` : ''}`}
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.myVoteText, { color: colors.textPrimary }]}>
+              {`You voted ${voteLabel((receipt?.vote ?? myVote) as VoteChoice)}${myVotePower != null ? ` · ${groupedNumber(myVotePower, 0)} units voting power` : ''}`}
             </Text>
           </View>
         )}
@@ -509,7 +510,7 @@ export default function CorporateActionVoteScreen() {
         {castUncertain && !voteError && (
           <View style={[styles.myVoteNote, { backgroundColor: colors.warningSubtle }]}>
             <AppIcon name="cloud-offline-outline" size="sm" color="warningText" decorative />
-            <Text maxFontSizeMultiplier={1.5} style={[styles.myVoteText, { color: colors.textPrimary }]}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.myVoteText, { color: colors.textPrimary }]}>
               Vote not confirmed — check back.
             </Text>
           </View>
@@ -519,7 +520,7 @@ export default function CorporateActionVoteScreen() {
         {!voteOpen && (
           <View style={[styles.myVoteNote, { backgroundColor: colors.surfaceAlt }]}>
             <AppIcon concept="lock" size="sm" color="textMuted" decorative />
-            <Text maxFontSizeMultiplier={1.5} style={[styles.myVoteText, { color: colors.textPrimary }]}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.myVoteText, { color: colors.textPrimary }]}>
               Voting closed
             </Text>
           </View>
@@ -529,7 +530,7 @@ export default function CorporateActionVoteScreen() {
         {voteOpen && eligibility && !eligibility.eligible && (
           <View style={[styles.myVoteNote, { backgroundColor: colors.warningSubtle }]}>
             <AppIcon concept="lock" size="sm" color="warningText" decorative />
-            <Text maxFontSizeMultiplier={1.5} style={[styles.myVoteText, { color: colors.textPrimary }]}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.myVoteText, { color: colors.textPrimary }]}>
               {eligibility.reason || 'You are not eligible to vote on this action'}
             </Text>
           </View>
@@ -539,12 +540,12 @@ export default function CorporateActionVoteScreen() {
             the sticky footer so it stays reachable regardless of scroll. */}
         {canVote && (
           <View style={styles.section} accessibilityRole="radiogroup" accessibilityLabel="Vote options">
-            <Text maxFontSizeMultiplier={1.5} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               {myVote ? 'Change your vote' : 'Cast your vote'}
             </Text>
             {eligibility && (
-              <Text maxFontSizeMultiplier={1.5} style={[styles.powerNote, { color: colors.textMuted }]}>
-                Your voting power: {eligibility.votingPowerUnits.toLocaleString()} units
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.powerNote, { color: colors.textMuted }]}>
+                Your voting power: {groupedNumber(eligibility.votingPowerUnits, 0)} units
               </Text>
             )}
             {VOTE_OPTIONS.map((opt) => {
@@ -571,7 +572,7 @@ export default function CorporateActionVoteScreen() {
                     color={selected ? 'brand' : 'textSecondary'}
                     decorative
                   />
-                  <Text maxFontSizeMultiplier={1.5} style={[styles.optionLabel, { color: colors.textPrimary }]}>
+                  <Text maxFontSizeMultiplier={MAX_FONT_SCALE.heading} style={[styles.optionLabel, { color: colors.textPrimary }]}>
                     {opt.label}
                   </Text>
                   <AppIcon

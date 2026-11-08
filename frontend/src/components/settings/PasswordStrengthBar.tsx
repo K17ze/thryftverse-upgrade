@@ -43,7 +43,10 @@ function strengthColor(strength: PasswordStrength, colors: ThemeColors): string 
     case 'weak':
       return colors.dangerText;
     case 'fair':
-      return colors.bronze;
+      // Same AA ladder as SignUpScreen's strength copy ('Fair' = warningText):
+      // bronze feeds this component's Text label too, where it measured
+      // 3.97:1 on dark surfaces — below AA. The bar fill gains from the lift.
+      return colors.warningText;
     case 'good':
       return colors.successText;
     case 'strong':

@@ -66,6 +66,7 @@ export function AuctionGridItem({
       valueState={valueState}
       priceLabel={resolvePriceLabel(item, timing)}
       bidCount={item.bidCount}
+      watcherCount={item.watcherCount}
       countdownText={timeLabel}
       urgent={urgency === 'finalMinutes' || urgency === 'endingSoon'}
       state={effectiveState}

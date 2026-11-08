@@ -6,6 +6,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { closetStyles, useClosetThemedStyles } from './closetStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 interface ClosetPriceDropChipProps {
   count: number;
@@ -49,7 +50,7 @@ export function ClosetPriceDropChip({ count, active, onToggle }: ClosetPriceDrop
           active && closetStyles.filterChipTextActive,
           active && t.filterChipTextActive,
         ]}
-        maxFontSizeMultiplier={2}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       >
         {label}
       </Text>

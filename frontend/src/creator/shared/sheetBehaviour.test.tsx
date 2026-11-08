@@ -90,7 +90,6 @@ vi.mock('../../theme/ThemeContext', () => ({
     },
   }),
 }));
-
 import { SheetContainer } from './CreatorAnimations';
 import { SheetChrome } from './sheetChrome';
 

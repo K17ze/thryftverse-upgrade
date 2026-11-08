@@ -1,5 +1,6 @@
 import type { ThemeColors } from '../theme/ThemeContext';
 import { t } from '../i18n';
+import { namespaceT } from '../i18n/i18n';
 import type { CommerceOrder, OrderParcelEvent } from '../services/commerceApi';
 import type { TimelineEntry } from '../components/orders/OrderTrackingTimeline';
 import { formatShortDateTime } from './dateFormat';
@@ -37,28 +38,14 @@ export function isKnownStatus(normalised: string): boolean {
 
 export function humaniseStatus(normalised: string): string {
   if (!normalised) {
-    return 'Status unavailable';
+    return namespaceT('orders')('status.unavailable');
   }
 
-  const map: Record<string, string> = {
-    'created': 'Awaiting payment',
-    'paid': 'Paid',
-    'processing': 'Processing',
-    'preparing': 'Preparing',
-    'shipped': 'Shipped',
-    'in transit': 'In transit',
-    'out for delivery': 'Out for delivery',
-    'delivered': 'Delivered',
-    'completed': 'Completed',
-    'cancelled': 'Cancelled',
-    'refunded': 'Refunded',
-    'refunding': 'Refund in progress',
-    'delivery failed': 'Delivery failed',
-    'returned': 'Returned',
-  };
-
-  if (map[normalised]) {
-    return map[normalised];
+  // Labels live in the orders catalogue so the order surfaces read in the
+  // reader's language; an unrecognised status still degrades to a
+  // title-cased form of whatever the server sent.
+  if (KNOWN_STATUSES.has(normalised)) {
+    return namespaceT('orders')(`status.${normalised}.label`);
   }
 
   return normalised
@@ -69,31 +56,14 @@ export function humaniseStatus(normalised: string): string {
 
 export function getStatusExplanation(normalised: string): string {
   if (!normalised) {
-    return 'The current status of this order is unavailable.';
+    return namespaceT('orders')('status.unavailableExplanation');
   }
 
-  const map: Record<string, string> = {
-    'created': 'Payment has not been confirmed yet.',
-    'paid': 'Payment has been confirmed. The seller has been notified.',
-    'processing': 'The order is being processed.',
-    'preparing': 'The seller is preparing the item.',
-    'shipped': 'The parcel has been dispatched.',
-    'in transit': 'The carrier has your parcel.',
-    'out for delivery': 'The parcel is out for delivery today.',
-    'delivered': 'Delivery has been confirmed.',
-    'completed': 'This order is complete.',
-    'cancelled': 'This order was cancelled.',
-    'refunded': 'This order was refunded.',
-    'refunding': 'A refund is in progress for this order. The outcome will update automatically.',
-    'delivery failed': 'The carrier could not complete delivery.',
-    'returned': 'The parcel was returned to the sender.',
-  };
-
-  if (map[normalised]) {
-    return map[normalised];
+  if (KNOWN_STATUSES.has(normalised)) {
+    return namespaceT('orders')(`status.${normalised}.explanation`);
   }
 
-  return 'The current status of this order is not fully recognised.';
+  return namespaceT('orders')('status.unrecognisedExplanation');
 }
 
 export type StatusTone = 'pending' | 'active' | 'success' | 'danger' | 'muted';

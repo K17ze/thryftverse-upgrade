@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/designTokens';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 // Side-effect import: initializes i18next so namespaced copy resolves even
 // when this bar mounts outside the app shell (tests, previews).
 import '../../i18n/i18n';
@@ -152,7 +152,7 @@ export function BrowseFilterBar({
               color={isCurrentSaved ? 'brand' : 'textSecondary'}
               accessible={false}
             />
-            <Text style={[styles.filterPillText, isCurrentSaved && styles.saveSearchTextActive]} maxFontSizeMultiplier={2}>
+            <Text style={[styles.filterPillText, isCurrentSaved && styles.saveSearchTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {isCurrentSaved ? t('filterBar.saved') : t('filterBar.saveSearch')}
             </Text>
           </AnimatedPressable>

@@ -41,7 +41,6 @@
  * All transition views are `pointerEvents="none"` — the composite never
  * eats layer gestures on the canvas beneath.
  */
-
 import React from 'react';
 import { findNodeHandle, StyleSheet, View, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -54,7 +53,6 @@ import {
   Skia,
   type SkImage,
 } from '@shopify/react-native-skia';
-
 import {
   rasterizeTransitionMask,
   MASK_RASTER_COLUMNS,

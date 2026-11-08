@@ -2,7 +2,6 @@
  * LiveItemSheet — item detail sheet for the current lot: media, title,
  * current bid, time remaining, and the place-bid / buy-now actions.
  */
-
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';

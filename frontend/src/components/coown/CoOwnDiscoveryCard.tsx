@@ -31,7 +31,7 @@ export function CoOwnDiscoveryCard({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
-  const cardWidth = (width - Space.xl - Space.sm) / 2;
+  const cardWidth = (width - Space.lg) / 2;
   const imageHeight = cardWidth * 1.25; // 4:5 editorial ratio
 
   const allocatedPct = totalUnits > 0 ? Math.round(((totalUnits - availableUnits) / totalUnits) * 100) : 0;
@@ -122,7 +122,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 3,
+    gap: Space.xxsXs,
   },
   unitPrice: {
     fontSize: TypographyV2.sectionTitle.size,

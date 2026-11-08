@@ -1049,7 +1049,7 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: Radius.full,
     borderWidth: Stroke.standard,
-    marginLeft: -12,
+    marginLeft: -Space.smMd,
     top: 10,
     ...Elevation.subtle },
   sweetSpotCaption: {

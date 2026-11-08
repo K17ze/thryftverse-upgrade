@@ -10,6 +10,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useHaptic } from '../useHaptic';
 import { createGroupConversationOnApi } from '../../services/chatApi';
 import { parseApiError } from '../../lib/apiClient';
@@ -30,6 +31,7 @@ export function useCreateGroupChat({ navigation, route }: Props) {
   const upsertConversation = useStore((state) => state.upsertConversation);
   const isBlockedUser = useStore((state) => state.isBlockedUser);
   const { show } = useToast();
+  const { t } = useAppTranslation('groups');
   const haptic = useHaptic();
 
   const { prefillMemberIds, prefillTitle } = route?.params ?? {};
@@ -180,7 +182,7 @@ export function useCreateGroupChat({ navigation, route }: Props) {
           media.presetCover?.finalizationId ?? media.groupMedia.cover.finalizationId ?? undefined });
 
       upsertConversation(conversation);
-      show('Group chat created.', 'success');
+      show(t('toasts.groupCreated'), 'success');
       // Reset the draft (fields, selection, staged media and the
       // idempotency key) before navigating away so re-entering the
       // flow starts clean instead of showing the previous group's data.

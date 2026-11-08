@@ -2158,6 +2158,295 @@ app.post('/auctions/:auctionId/accept-highest-bid', async (request, reply) => {
   }
 });
 
+// ── G-07: Seller end-early — sell to the high bidder ─────────────────
+// eBay grammar: a seller may end a live auction before ends_at. With no
+// bids the honest action is cancel (void — /cancel); with bids the lot
+// SELLS to the standing high bidder and enters the normal payment flow,
+// exactly as if ends_at had arrived. Reserve-not-met blocks the early
+// end (eBay refuses it too) — the seller's recourse is relist or wait.
+//
+// All emits are staged in auction_outbox on the SAME transaction client
+// so a rollback cannot leave a phantom "you won" — the same T2/R3
+// boundary the sweep passes and second-chance routes honour.
+
+app.post('/auctions/:auctionId/end-early', async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const paramsSchema = z.object({ auctionId: z.string().min(2) });
+  const { auctionId } = paramsSchema.parse(request.params);
+  const userId = request.authUser.userId;
+
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+
+    const auctionResult = await client.query<{
+      id: string;
+      seller_id: string;
+      listing_id: string;
+      title: string;
+      status: string;
+      cancelled_at: string | null;
+      settled_at: string | null;
+      paid_at: string | null;
+      winner_bidder_id: string | null;
+      reserve_price_gbp: string | null;
+      starts_at: string;
+      ends_at: string;
+    }>(
+      `SELECT a.id, a.seller_id, a.listing_id, l.title, a.status,
+              a.cancelled_at, a.settled_at, a.paid_at, a.winner_bidder_id,
+              a.reserve_price_gbp::text, a.starts_at::text, a.ends_at::text
+       FROM auctions a
+       INNER JOIN listings l ON l.id = a.listing_id
+       WHERE a.id = $1
+       FOR UPDATE OF a`,
+      [auctionId],
+    );
+
+    const auction = auctionResult.rows[0];
+    if (!auction) {
+      await client.query('ROLLBACK');
+      reply.code(404);
+      return { ok: false, error: 'Auction not found' };
+    }
+
+    if (auction.seller_id !== userId && request.authUser.role !== 'admin') {
+      await client.query('ROLLBACK');
+      reply.code(403);
+      return { ok: false, error: 'Only the seller can end this auction early', code: 'SELLER_RESTRICTED' };
+    }
+
+    // Only a genuinely live lot can be ended early: started, not yet
+    // past its close, and not already in a terminal/payment state. The
+    // stored status column lags canonical lifecycle for scheduled lots
+    // (they keep 'upcoming' while running), so the date columns decide.
+    if (
+      auction.cancelled_at ||
+      auction.settled_at ||
+      auction.paid_at ||
+      auction.winner_bidder_id ||
+      auction.status === 'settled' ||
+      auction.status === 'awaiting_payment' ||
+      auction.status === 'payment_expired' ||
+      auction.status === 'reserve_not_met'
+    ) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return { ok: false, error: 'Auction is not live', code: 'AUCTION_NOT_LIVE' };
+    }
+
+    const clockNow = await readDatabaseNow(client);
+    const nowMs = clockNow.getTime();
+    const startsMs = new Date(auction.starts_at).getTime();
+    const endsMs = new Date(auction.ends_at).getTime();
+    if (!(startsMs <= nowMs && endsMs > nowMs)) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return { ok: false, error: 'Auction is not live', code: 'AUCTION_NOT_LIVE' };
+    }
+
+    // eBay parity: ending early with no bids is a void — the seller uses
+    // cancel, which notifies stakeholders honestly. With bids, the lot
+    // sells to the standing high bidder.
+    const topBid = await client.query<{
+      id: number;
+      bidder_id: string;
+      amount_gbp: string;
+    }>(
+      `SELECT id, bidder_id, amount_gbp::text FROM auction_bids
+       WHERE auction_id = $1 AND retracted_at IS NULL
+       ORDER BY amount_gbp DESC, id DESC
+       LIMIT 1`,
+      [auctionId],
+    );
+
+    const top = topBid.rows[0];
+    if (!top) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'No bids to sell to — cancel the auction instead to void it',
+        code: 'NO_BIDS',
+      };
+    }
+
+    const topBidGbp = Number(top.amount_gbp);
+    const reserveGbp =
+      auction.reserve_price_gbp !== null ? Number(auction.reserve_price_gbp) : null;
+    if (reserveGbp !== null && topBidGbp < reserveGbp) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'Cannot end early — the reserve price has not been met',
+        code: 'RESERVE_NOT_MET',
+      };
+    }
+
+    // Seller reach: crowning a winner binds them to a payment obligation —
+    // a suspended seller cannot sell (same gate as accept-highest-bid).
+    const endEarlySellerReach = await getSellerReach(client, auction.seller_id);
+    if (endEarlySellerReach?.state === 'suspended') {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This seller is currently restricted — this auction cannot proceed to payment',
+        code: 'SELLER_RESTRICTED',
+      };
+    }
+
+    // The winner's payment window is measured by the database — same
+    // PAYMENT_DEADLINE_HOURS the sweep grants at natural close.
+    const paymentDeadline = new Date(
+      clockNow.getTime() + PAYMENT_DEADLINE_HOURS * 3600_000,
+    ).toISOString();
+
+    await client.query(
+      `UPDATE auctions
+       SET status = 'awaiting_payment',
+           winner_bidder_id = $2,
+           winner_bid_id = $3,
+           payment_deadline_at = $4,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [auctionId, top.bidder_id, top.id, paymentDeadline],
+    );
+
+    // ── Staged emissions (commit-or-rollback with the sale) ──
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auctionId,
+      eventType: 'auction.awaiting_payment',
+      deduplicationKey: `rt:auction.awaiting_payment:${auctionId}:${top.id}:end_early`,
+      actorId: userId,
+      delivery: {
+        delivery: 'realtime',
+        topic: `auction:${auctionId}`,
+        type: 'auction.awaiting_payment',
+        event: {
+          auctionId,
+          listingId: auction.listing_id,
+          winnerBidderId: top.bidder_id,
+          winnerAmountGbp: topBidGbp,
+          paymentDeadlineAt: paymentDeadline,
+          reason: 'seller_ended_early',
+        },
+        seq: true,
+        version: 1,
+      },
+    });
+
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auctionId,
+      eventType: 'auction_won',
+      deduplicationKey: `nt:auction-won-${auctionId}-${top.bidder_id}:end_early`,
+      actorId: userId,
+      delivery: {
+        delivery: 'notification',
+        notification: {
+          userId: top.bidder_id,
+          title: 'You won the auction',
+          body: `The seller ended ${auction.title} early — you won at £${topBidGbp.toFixed(2)}. Pay by ${new Date(paymentDeadline).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} to complete your purchase.`,
+          eventType: 'auction_won',
+          payload: {
+            auctionId,
+            listingId: auction.listing_id,
+            event: 'auction_won',
+            reason: 'seller_ended_early',
+            paymentDeadlineAt: paymentDeadline,
+          },
+          route: { screen: 'AuctionDetail', params: { auctionId } },
+          idempotencyKey: `auction-won-${auctionId}-${top.bidder_id}-end-early`,
+          metadata: { reason: 'seller_ended_early' },
+        },
+      },
+    });
+
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auctionId,
+      eventType: 'auction_sold_awaiting_payment',
+      deduplicationKey: `nt:auction-end-early-seller-${auctionId}`,
+      actorId: userId,
+      delivery: {
+        delivery: 'notification',
+        notification: {
+          userId: auction.seller_id,
+          title: 'Auction ended early — awaiting payment',
+          body: `${auction.title} ended early and sold at £${topBidGbp.toFixed(2)} to the highest bidder. Awaiting buyer payment.`,
+          eventType: 'auction_sold_awaiting_payment',
+          payload: { auctionId, listingId: auction.listing_id, event: 'auction_ended_early' },
+          route: { screen: 'AuctionDetail', params: { auctionId } },
+          idempotencyKey: `auction-end-early-seller-${auctionId}`,
+          metadata: { reason: 'seller_ended_early' },
+        },
+      },
+    });
+
+    // Losing bidders hear the result too — same contract the sweep's
+    // reserve-met close emits (G-04).
+    const losingBidders = await client.query<{ bidder_id: string }>(
+      `SELECT DISTINCT bidder_id FROM auction_bids
+       WHERE auction_id = $1 AND retracted_at IS NULL AND bidder_id <> $2`,
+      [auctionId, top.bidder_id],
+    );
+    for (const row of losingBidders.rows) {
+      await appendAuctionOutboxEvent(client, {
+        aggregateId: auctionId,
+        eventType: 'auction_lost',
+        deduplicationKey: `nt:auction-lost-${auctionId}-${row.bidder_id}:end_early`,
+        actorId: userId,
+        delivery: {
+          delivery: 'notification',
+          notification: {
+            userId: row.bidder_id,
+            title: 'Auction ended',
+            body: `${auction.title} ended early — sold to the highest bidder at £${topBidGbp.toFixed(2)}.`,
+            eventType: 'auction_lost',
+            payload: {
+              auctionId,
+              listingId: auction.listing_id,
+              event: 'auction_lost_bidder',
+              reason: 'seller_ended_early',
+              finalBidGbp: topBidGbp,
+            },
+            route: { screen: 'AuctionDetail', params: { auctionId } },
+            idempotencyKey: `auction-lost-${auctionId}-${row.bidder_id}-end-early`,
+            metadata: { reason: 'seller_ended_early' },
+          },
+        },
+      });
+    }
+
+    await client.query('COMMIT');
+
+    // Post-commit drain — never throws; undelivered rows ride the next
+    // scheduled sweep tick.
+    await drainAuctionOutbox('auction_end_early');
+
+    return {
+      ok: true,
+      auction: {
+        id: auctionId,
+        status: 'awaiting_payment',
+        winnerBidderId: top.bidder_id,
+        winningBidGbp: topBidGbp,
+        paymentDeadlineAt: paymentDeadline,
+      },
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    reply.code(500);
+    return { ok: false, error: `Unable to end auction early: ${(error as Error).message}` };
+  } finally {
+    client.release();
+  }
+});
+
 
 
 };

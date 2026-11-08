@@ -16,7 +16,6 @@ vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: harness.sho
 vi.mock('../context/BackendDataContext', () => ({ useBackendData: () => ({ listings: harness.listings }) }));
 vi.mock('../services/coOwnPortfolio', () => ({ fetchCoOwnPortfolioPositions: (...args: unknown[]) => harness.fetch(...args) }));
 vi.mock('../lib/apiClient', () => ({ parseApiError: () => ({ message: 'Unavailable' }) }));
-
 import { usePortfolioData } from '../hooks/portfolio/usePortfolioData';
 
 it('never carries a previous viewer total into the next account or accepts their late refresh', async () => {

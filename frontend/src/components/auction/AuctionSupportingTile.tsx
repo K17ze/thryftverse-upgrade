@@ -119,7 +119,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     backgroundColor: colors.danger },
   body: {
     paddingTop: Space.xs,
-    gap: 1 },
+    gap: Space.xxs },
   brand: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,

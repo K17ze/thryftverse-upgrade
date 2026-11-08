@@ -122,13 +122,13 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.brand,
       borderRadius: Radius.chat,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + Space.xs },
+      paddingVertical: Space.smMd },
     otherBubble: {
       maxWidth: '78%',
       backgroundColor: colors.surface,
       borderRadius: Radius.chat,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + Space.xs },
+      paddingVertical: Space.smMd },
 
     // ── Author label ──
     authorLabel: {

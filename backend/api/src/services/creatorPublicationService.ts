@@ -10,6 +10,7 @@ import { getObject, putBinaryObject } from '../lib/s3.js';
 import { logger } from '../lib/logger.js';
 import { requireDraftRole } from '../lib/creatorDocumentAccess.js';
 import { isMediaAssetPublishable } from '../lib/mediaLifecycle.js';
+import { isLocalCreatorMediaUri as isLocalUri } from './creatorMediaUri.js';
 
 /**
  * Creator publication orchestration service.
@@ -110,12 +111,6 @@ export interface PublishDocumentResult {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────
-
-const LOCAL_URI_PREFIXES = ['file://', 'ph://', 'asset://', 'data:', 'content://', 'assets-library://'];
-
-function isLocalUri(uri: string): boolean {
-  return LOCAL_URI_PREFIXES.some((prefix) => uri.startsWith(prefix));
-}
 
 interface VerifiedMedia {
   layerId: string;

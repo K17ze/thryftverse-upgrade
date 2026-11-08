@@ -5,7 +5,8 @@ import {
   ScrollView,
   TextInput,
   StyleSheet,
-  RefreshControl } from 'react-native';
+   } from 'react-native';
+import { AppRefreshControl } from '../AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -22,7 +23,8 @@ import type { AuctionScope, CategoryWorld } from '../../services/marketApi';
 import type {
   AuctionHomeItem,
   AuctionSearchState } from '../../utils/auctionHomeLogic';
-import type { FormatValueLockup } from '../../hooks/auctionhome';
+import type { FormatValueLockup } from '../../hooks/auctionhome';
+
 import { IconSize } from '../../theme/iconTokens';
 import { ListPrefetch } from '../../constants/listPrefetch';
 
@@ -96,11 +98,11 @@ export function SearchOverlay({
           hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           accessibilityRole="button"
           accessibilityLabel="Close search"
-          scaleValue={0.95}
+          scaleValue={0.97}
         >
           <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
         </AnimatedPressable>
-        <TextInput
+        <TextInput autoCorrect={false} autoCapitalize="none"
           value={query}
           onChangeText={onChangeQuery}
           placeholder={`Search ${scopeLabel.toLowerCase()} auctions…`}
@@ -115,7 +117,7 @@ export function SearchOverlay({
             hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
             accessibilityRole="button"
             accessibilityLabel="Clear search"
-            scaleValue={0.95}
+            scaleValue={0.97}
           >
             <AppIcon name="closeCircle" variant="filled" size="md" color="textMuted" decorative />
           </AnimatedPressable>
@@ -146,7 +148,7 @@ export function SearchOverlay({
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={
-            <RefreshControl
+            <AppRefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
               tintColor={colors.brand}
@@ -176,7 +178,7 @@ export function SearchOverlay({
                   hitSlop={HitSlop.around(IconSize.compact)}
                   accessibilityRole="button"
                   accessibilityLabel="Clear recent searches"
-                  scaleValue={0.95}
+                  scaleValue={0.97}
                 >
                   <Text style={styles.searchIdleClearBtn}>Clear</Text>
                 </AnimatedPressable>

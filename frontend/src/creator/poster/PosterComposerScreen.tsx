@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -344,6 +343,9 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     show,
     playbackClock: playback.playbackClock,
     playbackState: playback.playbackState,
+    // Share the playback hook's projection — the strip and playback
+    // consume one projectTimeline result per document change.
+    projectedTimeline: playback.projectedTimeline,
     selectedClipId,
     setSelectedClipId,
     selectedOverlayId,

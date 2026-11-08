@@ -8,7 +8,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, Stroke, Control, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -775,7 +775,7 @@ function createStyles(colors: ThemeColors) {
     section: {
       gap: Space.sm },
     sectionLabel: {
-      letterSpacing: 0 },
+      letterSpacing: LetterSpacing.normal },
     outcomeText: {
       fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight + 4,

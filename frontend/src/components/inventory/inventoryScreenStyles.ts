@@ -162,7 +162,7 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       justifyContent: 'center' },
     rowBody: {
       flex: 1,
-      gap: Space.xs - 1,
+      gap: Space.xxsXs,
       minWidth: 0 },
     rowTitle: {
       fontSize: TypographyV2.body.size,
@@ -208,7 +208,7 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
     metricItem: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs - 1 },
+      gap: Space.xxsXs },
     metricText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

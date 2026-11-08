@@ -9,7 +9,6 @@
  * 4. Light Haptics: Tactile feedback on press.
  * 5. Optical Glyph Scaling: Uses normalized IconSize tokens.
  */
-
 import React, { useCallback, memo } from 'react';
 import {
   StyleSheet,
@@ -29,7 +28,6 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-
 import { AppIcon, type AppIconProps } from './AppIcon';
 import {
   IconSize,
@@ -38,6 +36,7 @@ import {
   type IconSizeKey,
   type IoniconsGlyphName,
   type SemanticIconName,
+  type IconConcept,
   type IconColorRole,
 } from '../../theme/iconTokens';
 import { Control, FontFamily, Radius, Space, State, Stroke } from '../../theme/designTokens';
@@ -50,7 +49,14 @@ const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
 
 export interface AppIconButtonProps {
   /**
+   * Semantic icon concept ('search', 'cart', 'heart', etc.) resolved via the
+   * icon registry — the preferred way to specify an icon, same as on
+   * `AppIcon`. When provided this takes precedence over `name`.
+   */
+  concept?: IconConcept;
+  /**
    * Semantic name ('heart', 'cart', 'search', etc.) or direct Ionicons name.
+   * Ignored when `concept` is provided.
    */
   name: SemanticIconName | IoniconsGlyphName;
   /**
@@ -150,6 +156,7 @@ export interface AppIconButtonProps {
 }
 
 export const AppIconButton = memo(function AppIconButton({
+  concept,
   name,
   onPress,
   onLongPress,
@@ -177,6 +184,12 @@ export const AppIconButton = memo(function AppIconButton({
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
 
+  // Disabling a control while it is pressed can prevent Pressable from
+  // delivering press-out. Restore its resting appearance in that case.
+  React.useEffect(() => {
+    if (disabled || loading) scale.value = 1;
+  }, [disabled, loading, scale]);
+
   const handlePressIn = useCallback(() => {
     if (disabled || loading) return;
     if (reducedMotion) {
@@ -187,13 +200,12 @@ export const AppIconButton = memo(function AppIconButton({
   }, [disabled, loading, reducedMotion, scale]);
 
   const handlePressOut = useCallback(() => {
-    if (disabled || loading) return;
     if (reducedMotion) {
       scale.value = withTiming(1, { duration: Motion.duration.fast });
     } else {
       scale.value = withSpring(1, Motion.spring.settle);
     }
-  }, [disabled, loading, reducedMotion, scale]);
+  }, [reducedMotion, scale]);
 
   const handlePress = useCallback(
     (event: GestureResponderEvent) => {
@@ -216,10 +228,10 @@ export const AppIconButton = memo(function AppIconButton({
   let resolvedColor: keyof ThemeColors | string = colorRole
     ? IconColorRoleMap[colorRole]
     : color;
-  if (selected && containerVariant === 'tinted') {
-    resolvedColor = 'brand';
-  } else if (disabled) {
+  if (disabled) {
     resolvedColor = 'textMuted';
+  } else if (selected && containerVariant === 'tinted') {
+    resolvedColor = 'brand';
   }
 
   const resolvedIndicatorColor: string =
@@ -254,7 +266,7 @@ export const AppIconButton = memo(function AppIconButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled, selected, busy: loading }}
+      accessibilityState={{ disabled: disabled || loading, selected, busy: loading }}
       testID={testID}
       style={[
         styles.hitTarget,
@@ -306,6 +318,7 @@ export const AppIconButton = memo(function AppIconButton({
           />
         ) : (
           <AppIcon
+            concept={concept}
             name={name}
             size={size}
             color={resolvedColor}

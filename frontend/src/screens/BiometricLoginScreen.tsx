@@ -10,7 +10,7 @@ import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { Control, Space } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { restoreAuthSession } from '../services/authApi';
 import { track } from '../analytics';
 
@@ -176,7 +176,7 @@ export default function BiometricLoginScreen() {
           style={styles.biometricIcon}
         />
 
-        <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">
+        <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityRole="header">
           Welcome back
         </Text>
         <Text style={styles.subtitle} maxFontSizeMultiplier={1.4}>
@@ -188,7 +188,7 @@ export default function BiometricLoginScreen() {
         {error ? (
           <Text
             style={styles.errorText}
-            maxFontSizeMultiplier={1.3}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
             accessibilityLiveRegion="polite"
           >
             {error}
@@ -215,7 +215,7 @@ export default function BiometricLoginScreen() {
           accessibilityLabel="Sign in manually"
           accessibilityHint="Skips biometric authentication and goes to the sign-in screen"
         >
-          <Text style={styles.fallbackText} maxFontSizeMultiplier={1.3}>
+          <Text style={styles.fallbackText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             Sign in manually
           </Text>
         </AnimatedPressable>

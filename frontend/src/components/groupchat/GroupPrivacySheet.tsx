@@ -5,13 +5,13 @@
  * storage, staff do not read private conversations — and explicitly does
  * NOT claim end-to-end encryption (none exists server-side).
  */
-
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { AppButton } from '../ui/AppButton';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconSize } from '../../theme/iconTokens';
@@ -24,17 +24,18 @@ export function GroupPrivacySheet({
   onDismiss: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   return (
     <BottomSheet visible={visible} onDismiss={onDismiss} variant="transaction">
       <View style={styles.content}>
         <View style={styles.iconHeader}>
           <AppIcon name="shield-checkmark" size={IconSize.xxl} color="brand" accessible={false} />
         </View>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>How your messages are stored</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{t('privacySheet.title')}</Text>
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-          Your messages are transmitted over encrypted connections and stored securely on Thryftverse servers. Thryftverse staff do not read your private conversations, but messages are not end-to-end encrypted.
+          {t('privacySheet.body')}
         </Text>
-        <AppButton title="Understood" onPress={onDismiss} variant="primary" />
+        <AppButton title={t('privacySheet.understood')} onPress={onDismiss} variant="primary" />
       </View>
     </BottomSheet>
   );

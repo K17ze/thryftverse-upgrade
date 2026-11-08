@@ -3,10 +3,10 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
 import { Control, HitSlop, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
-import { toEtaLabelFromRange, SELLER_COVERED_POSTAGE_LABEL } from '../../utils/checkoutFlow';
+import { toEtaLabelFromRange, sellerCoveredPostageLabel } from '../../utils/checkoutFlow';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ShippingQuoteItem } from '../../services/commerceApi';
 import { IconSize } from '../../theme/iconTokens';
@@ -59,7 +59,7 @@ export function CheckoutDeliverySelector({
           // Keep buyer-billable postage semantics: carrier label cost is not
           // presented as the buyer's charge when the seller covers shipping.
           const priceLabel = quote.shippingPayer === 'seller'
-            ? SELLER_COVERED_POSTAGE_LABEL
+            ? sellerCoveredPostageLabel()
             : formatFromFiat(quote.buyerPostageGbp ?? quote.priceFromGbp, 'GBP');
           const meta = [eta, quote.tracking ? t('deliverySelector.tracked') : null,
             quote.live ? t('deliverySelector.live') : t('deliverySelector.estimated')]
@@ -84,9 +84,9 @@ export function CheckoutDeliverySelector({
                 decorative
               />
               <View style={styles.rowInfo}>
-                <Text style={styles.optionLabel} maxFontSizeMultiplier={2}>{quote.label}</Text>
-                <Text style={styles.optionMeta} maxFontSizeMultiplier={2}>{meta}</Text>
-                <Text style={styles.optionPrice} maxFontSizeMultiplier={2}>{priceLabel}</Text>
+                <Text style={styles.optionLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{quote.label}</Text>
+                <Text style={styles.optionMeta} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{meta}</Text>
+                <Text style={styles.optionPrice} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{priceLabel}</Text>
               </View>
             </Pressable>
           );

@@ -2,7 +2,8 @@ import React, { useState, useCallback } from 'react';
 import {
   View,
   StatusBar,
-  RefreshControl } from 'react-native';
+   } from 'react-native';
+import { AppRefreshControl } from '../components/AppRefreshControl';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
@@ -174,7 +175,7 @@ export default function ClosetScreen() {
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         refreshControl={
-          <RefreshControl
+          <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             tintColor="transparent"

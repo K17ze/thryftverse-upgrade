@@ -9,6 +9,7 @@ import { useState } from 'react';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useHaptic } from '../useHaptic';
 import { deleteConversationOnApi } from '../../services/chatApi';
 import type { Conversation } from '../../domain/conversation';
@@ -31,6 +32,7 @@ export function useGroupDangerActions({
   setConfirmSheet: GroupInfoConfirmSheetSetter;
 }) {
   const { show } = useToast();
+  const { t } = useAppTranslation('groups');
   const haptic = useHaptic();
   const deleteConversation = useStore((state) => state.deleteConversation);
   const replaceConversationMessages = useStore((state) => state.replaceConversationMessages);
@@ -39,15 +41,15 @@ export function useGroupDangerActions({
   const leaveGroup = () => {
     if (!conversation) return;
     if (conversation.ownerId === currentUserId || currentRole === 'owner') {
-      show('Transfer ownership before leaving this group.', 'info');
+      show(t('toasts.transferFirst'), 'info');
       navigation.navigate('GroupMembers', { conversationId });
       return;
     }
     setConfirmSheet({
       visible: true,
-      title: 'Leave group?',
-      message: 'You will be removed from this group on all devices. Other members will keep their copy.',
-      confirmLabel: 'Leave group',
+      title: t('members.leaveTitle'),
+      message: t('members.leaveMessage'),
+      confirmLabel: t('members.leaveConfirm'),
       variant: 'danger',
       onConfirm: async () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
@@ -56,10 +58,10 @@ export function useGroupDangerActions({
         try {
           await deleteConversationOnApi(conversationId, 'leave');
           deleteConversation(conversationId);
-          show('You left the group', 'info');
+          show(t('members.left'), 'info');
           navigation.navigate('MainTabs', { screen: 'Inbox' });
         } catch {
-          show('Could not leave group. Check your connection and try again.', 'error');
+          show(t('members.leaveFailed'), 'error');
         } finally {
           setIsLeaving(false);
         }
@@ -70,9 +72,9 @@ export function useGroupDangerActions({
   const clearChat = () => {
     setConfirmSheet({
       visible: true,
-      title: 'Clear chat messages?',
-      message: 'Messages in this chat will be deleted from your device.',
-      confirmLabel: 'Clear chat',
+      title: t('confirm.clearTitle'),
+      message: t('confirm.clearMessage'),
+      confirmLabel: t('confirm.clearLabel'),
       variant: 'danger',
       onConfirm: async () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
@@ -80,9 +82,9 @@ export function useGroupDangerActions({
         try {
           await deleteConversationOnApi(conversationId, 'me');
           replaceConversationMessages(conversationId, []);
-          show('Chat history cleared', 'info');
+          show(t('toasts.chatCleared'), 'info');
         } catch {
-          show('Could not clear chat messages.', 'error');
+          show(t('toasts.clearFailed'), 'error');
         }
       },
     });

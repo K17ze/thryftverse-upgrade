@@ -7,7 +7,6 @@
  * provide a field (seller avatar/name on real sessions, watcher counts,
  * current bid), the element is omitted rather than fabricated.
  */
-
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -220,7 +219,7 @@ export const UpcomingSessionRow = React.memo(function UpcomingSessionRow({
           onPress={() => onToggleReminder(session)}
           disabled={reminderPending}
           hapticFeedback="selection"
-          scaleValue={0.96}
+          scaleValue={0.97}
           accessibilityRole="button"
           accessibilityLabel={reminded ? t('upcoming.notified') : t('upcoming.notifyMe')}
           accessibilityState={{ selected: reminded, busy: reminderPending }}
@@ -378,9 +377,9 @@ const styles = StyleSheet.create({
   viewerChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.xxs + 1,
+    gap: Space.xxsXs,
     paddingHorizontal: Space.xsSm,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.sm,
   },
   viewerChipText: {
@@ -501,7 +500,7 @@ const styles = StyleSheet.create({
     bottom: Space.sm,
     right: Space.sm,
     paddingHorizontal: Space.xsSm,
-    paddingVertical: Space.xxs + 1,
+    paddingVertical: Space.xxsXs,
     borderRadius: Radius.sm,
   },
   replayDurationText: {

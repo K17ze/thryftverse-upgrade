@@ -4,10 +4,8 @@ import {
   Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { AppIcon } from '../components/common/AppIcon';
-
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
-
 import { useAppTheme } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
@@ -32,11 +30,11 @@ import { ConvertReceiptStep } from '../components/wallet/ConvertReceiptStep';
 import { ConvertErrorStep } from '../components/wallet/ConvertErrorStep';
 import { ConvertFooter } from '../components/wallet/ConvertFooter';
 import { createConvertStyles } from '../components/wallet/convertStyles';
-
 import { izeToUsd } from '../utils/currency';
 import { CURRENCIES } from '../constants/currencies';
 import { COPY } from '../constants/copy';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
+import { ChromeGeometry } from '../theme/designTokens';
 
 // WalletConvertScreen — thin orchestrator for the 1ZE → fiat convert
 // surface. Balance hydration lives in hooks/wallet/useConvertData, the
@@ -216,7 +214,7 @@ export default function WalletConvertScreen() {
 
       <KeyboardAwareScrollView
         style={styles.content}
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: ChromeGeometry.scrollBottomInset }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}

@@ -14,7 +14,6 @@ import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
 import { TextInput } from 'react-native';
-
 import {
   buildSellDraftPatch,
   readSellDraft,
@@ -130,7 +129,6 @@ vi.mock('../components/primitives', async (importOriginal) => {
 vi.mock('../components/listing/ListingMediaStudio', () => ({
   ListingMediaStudio: () => null,
 }));
-
 import { SellItemSpecificsSection } from '../components/sell/SellItemSpecificsSection';
 import { SellProgressBanner } from '../components/sell/SellProgressBanner';
 import { SellMediaSection } from '../components/sell/SellMediaSection';

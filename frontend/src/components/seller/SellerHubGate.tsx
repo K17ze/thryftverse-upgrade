@@ -9,7 +9,6 @@
  * Once an overview exists, none of these can reappear — a failed refresh
  * degrades rails inline, never tears down the surface.
  */
-
 import React from 'react';
 import { FlagshipScreen, FlagshipHeader, FlagshipState, SellerHubSkeleton } from '../flagship';
 

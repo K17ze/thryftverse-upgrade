@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   },
   identity: {
     flex: 1,
-    gap: 3,
+    gap: Space.xxsXs,
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
